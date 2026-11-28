@@ -687,7 +687,8 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
   // (Nov 28, phase 1) None of them painted here: the build's baked files, fetched and uploaded whole (town/baked.ts), then their decoded
   // copies let go: the GPU holds them (phase 1c).
   expect({ baked: paint.pictures.baked, open: paint.pictures.open }, "the first visit loads the build's baked pictures, and lets their decoded files go once uploaded").toEqual({ baked: true, open: false });
-  expect(paint.pictures.count, "pictures the loading screen put in place").toBeGreaterThan(2000);
+  // (Phase 3: 1,645, with one painting a roof and no wall again a step darker; over 2,300 until then.)
+  expect(paint.pictures.count, "pictures the loading screen put in place").toBeGreaterThan(1400);
   // Walking, then a full turn on the spot (360° in about 2 s), then zooming in and out: nothing painted, nothing uploaded (Eric's laptop,
   // Nov 25: "1063 uploads" in 15 s of walking, every worst frame one with uploads), no page started again. (The bosses hushed: a line
   // said is a new picture, its bubble, the one thing made as it comes.)

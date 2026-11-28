@@ -1,0 +1,12 @@
+Town phase 3 is done on `claude/town-phase3` (main merged in at 86f1d337, #1053 included). Helper: session_01JuCWRruL8DDNpKqAmDso8e.
+
+- The PR's title and body: `.pr-body.md` (first line the title). Label it `full-e2e`. No PR opened, no comment made.
+- Stills: branch `stills/town-phase3` (18 PNGs), their note in `.mockup`. Both roofs and the shader step are in: the roofs matched
+  (texel for texel but a slope's ink edge, 9 of 255 at most), so the baked roofs were not kept. No word came from the director
+  while I worked; say if the ink edge should be exact too.
+- The final build draws what the pushed "after" stills show (three views retaken after the merge: 0.01 to 0.7% of pixels differ,
+  the clouds' and figures' own movement).
+- Not run here: CI (no PR yet), the full e2e suite, the other @perf specs. Run here: see the PR body's last section.
+- For Eric, once it's live: a `/town?report` on his phone and laptop (the shader's step costs a GPU something I can't measure).
+- One thing left on this machine: port 8931 holds a wrangler that came back after one `fuser -k` (I stopped a run with `timeout`,
+  which orphaned it). I used 8941 and 8942 after that and left 8931 alone.
