@@ -203,7 +203,7 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
   return (
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
-      <span>
+      <span class="fd-live-text">
         <strong>{online}</strong>
         {games && ` · ${games}`}
       </span>

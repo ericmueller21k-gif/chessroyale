@@ -10181,6 +10181,13 @@ button.fd-logo {
 .fd-live strong {
   color: var(--fd-text);
 }
+/* One line whatever the numbers (Nov 28: "1,234 online · 123,456 games played today" wrapped at 320 px and pushed home down). */
+.fd-live-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .fd-dot {
   width: 10px;
   height: 10px;
@@ -16918,6 +16925,8 @@ img.qicon {
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rc-online b {
   color: var(--fd-text);
