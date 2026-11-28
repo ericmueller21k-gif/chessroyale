@@ -212,7 +212,8 @@ export const beatShot = (kit: BossKit, beat: Pick<BeatResult, "anim" | "shot">):
 export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "key" | "shot">, now: number, since: number): { anim: string; frame: number; tag: string } {
   const shotName = beatShot(kit, beat);
   const shot = kit.ch.anims[shotName];
-  if (shot && !shot.loop && (now - since < length(shot) || shotName === beat.loop)) {
+  // (A one-shot named as its loop holds its last frame, unless its kit names a loop of its own for it: beaten, Big Boy's defeatLoop.)
+  if (shot && !shot.loop && (now - since < length(shot) || (shotName === beat.loop && !kit.loops?.[beat.loop]))) {
     const frame = frameAt(shot, now - since);
     return { anim: shotName, frame, tag: `${beat.key}:${frame}` };
   }

@@ -263,6 +263,8 @@
  *                          king, high or low, from the left or right: a white flash and eight sparks bursting out.
  *   clawHit        square  hit<H|L><L|R> (ends empty, about 200 ms): a swipe of Dash's claws on a king, high or low, from
  *                          the left or right edge: three streaks raking down, white-hot, then his teal.
+ *   zapHit, bumpHit, cutHit  square  hit<H|L><L|R> (ends empty, about 200 ms): Chandy's round, Birdie's train's bump and
+ *                          the Stranger's cut on a king, high or low, from the left or right edge (effects/chandy.ts, birdie.ts, stranger.ts).
  *   lashHit        square  hit<F|B><L|R><c> (ends empty, about 200 ms): a lash of Hollow's strand landing on a king,
  *                          a forehand (high) or backhand (low, rising), from the left or right edge, in bulb color c.
  *   paintSplash    square  land<A|B|C> (a splash of paint lands over a piece: it spreads, `splat`; ends on hold's look),
@@ -594,6 +596,9 @@ export const EFFECTS: Record<EffectName, Effect> = {
   chipHit: { ch: EFFECT_SPRITES.chipHit, covers: "square", start: "hitUL", sounds: {} },
   flourHit: { ch: EFFECT_SPRITES.flourHit, covers: "square", start: "hitHL", sounds: {} },
   clawHit: { ch: EFFECT_SPRITES.clawHit, covers: "square", start: "hitHL", sounds: {} },
+  zapHit: { ch: EFFECT_SPRITES.zapHit, covers: "square", start: "hitHL", sounds: {} },
+  bumpHit: { ch: EFFECT_SPRITES.bumpHit, covers: "square", start: "hitHL", sounds: {} },
+  cutHit: { ch: EFFECT_SPRITES.cutHit, covers: "square", start: "hitHL", sounds: {} },
   // Don Dough's dough on its square (components/Zebra.tsx): it lands (`land`), proofs as its kind (`p` … `q`, loops), rises into his
   // piece (`<k>Rise`) or is squashed (`<k>Squash`). Its sounds: the plop, the swell and the oven's pop, the splat.
   zebraDough: { ch: EFFECT_SPRITES.zebraDough, covers: "square", start: "land", loop: "p", sounds: { plop: "zebraPlop", rise: "zebraRise", pop: "zebraOvenPop", squash: "zebraSquash" } },
@@ -854,6 +859,21 @@ export function flourItem(square: string, i: number, from: "L" | "R", since: num
 /** Wrangler's i-th crack of his lasso on the king's square (high, then low, in turn), from his side. */
 export function lassoItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
   return { square, name: "lassoHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
+}
+
+/** Chandy's i-th shot of his rifle on the king's square (at its head, then its chest, in turn), from his side. */
+export function zapItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
+  return { square, name: "zapHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
+}
+
+/** Birdie's i-th bump of his train's nose on the king's square (high, then low, in turn), from his side. */
+export function bumpItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
+  return { square, name: "bumpHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
+}
+
+/** The Stranger's i-th cut on the king's square (his cross-slash, then his sweep, in turn), from his side. */
+export function cutItem(square: string, i: number, from: "L" | "R", since: number): SquareItem {
+  return { square, name: "cutHit", anim: `hit${i % 2 ? "L" : "H"}${from}`, since };
 }
 
 /** Boingo's i-th pie in the king's face (at his head, then a little lower, in turn), from his side. */

@@ -916,8 +916,14 @@ below):
   the board's own square (eighths of `--board-size`); his thin ice (due to thaw) is the same block, clearer and cracked
   (Oct 12). QUEEN DOWN! and QUEEN SLAIN! play no sound for now (the gasp is
   kept, unused: `queenGasp`).
+- **Every boss's three moments** (Eric, Nov 28; docs/decisions/2026-11-28-boss-moments.md): every roster boss Eric meets has his own
+  strike (`kingAttack`, never the save's default slashes), a defeat that collapses (his `defeat`, then `loops.defeat` where he has one:
+  `showing` plays it after a one-shot of the same name) and a nervous `rattled` under `mood` (3+ pawns down). New ones stay inside the
+  figure's old rest bounds, so its bar and side numbers don't move. Checked in boss-character.test.ts ("his three moments").
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
-  Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King):
+  Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King; Chandy's, Birdie's and the
+  Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn
+  as his figure is then, `liveKingAttack`: Chandy's with his rifle's stage, `stages`, and Armored Birdie's, `poweredAnim`):
   purely cosmetic, no rule changes. Its kit's `kingAttack` (`KingAttackKit` in `kits.ts`: the character it's drawn
   from, its animation, its size in frame pixels a square, where it stands, its hit on the king's square) plays on the
   board beside a king, on the beats every boss shares (`KING_ATTACK` in `boss-timing.ts`: it drops in, lashes or
@@ -974,8 +980,8 @@ below):
     front on (Boingo, Hollow, Alfil) stays front on, and that the board mirrors him exactly when that keeps both toward
     the king, for a king on every file.
   - **Adding one for another boss:** its kit's `kingAttack` (an animation whose hits land on `kingAttackHits()`, cued,
-    lasting `KING_ATTACK.ms`), its hit effect, its `kingAttack` lines, and its id in `KING_ATTACKERS` (a unit test keeps
-    the two lists the same); its face's keys in the facing test, and its line in the "every square" test (both in
+    lasting `KING_ATTACK.ms`), its hit effect, its `kingAttack` lines, and its id in `KING_ATTACKERS` for it at his mate too (a unit
+    test keeps the two lists the same but for Chandy, Birdie and the Stranger); its face's keys in the facing test, and its line in the "every square" test (both in
     `packages/app/test/king-attack.test.ts`). Its cues' sounds are the kit's `sounds`, or the attack's own `sounds` map when a
     cue's name means something else in the kit (Timber: his attack's `whack` is his hammer, his kit's is the gnaw).
   - **Timber's** (Nov 2; the art's notes `scripts/boss-art/out/timber-king-attack-nov2.md` on `claude/boss-art`): `BOSS_BEAVER_ATTACK`

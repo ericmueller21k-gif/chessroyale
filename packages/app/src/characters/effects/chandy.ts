@@ -9,7 +9,7 @@
 import type { Anim, Character, Frame, Layer, Speck } from "../sprite.ts";
 import { lazyAnim, lazyParts } from "../sprite.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { SQUARE } from "./common.ts";
+import { SQUARE, hitAnims } from "./common.ts";
 
 export const CHANDY_FX_PALETTE: Record<string, string> = {
   k: "#06151c", // outline
@@ -605,3 +605,33 @@ export const CHANDY_FX = {
   DODGE_COL,
   DODGE_KING,
 } as const;
+
+/**
+ * A shot of his rifle on a king's square (his attack on a king: the God King's Last Stand, the loss screen; Eric, Nov 28): his energy
+ * round coming in level from his side, `hitH<L|R>` at its head, `hitL<L|R>` at its chest, a cyan streak ending in a white-hot burst,
+ * then fading. Each about 200 ms, ending empty.
+ */
+function zap(y: number, step: 0 | 1 | 2): Speck[] {
+  const out: Speck[] = [];
+  const end = 17;
+  const from = step === 2 ? 10 : 0;
+  const to = step === 0 ? 11 : end;
+  for (let x = from; x < to; x++) out.push([x, y, step === 2 ? "q" : x > to - 4 ? "Q" : "O"], [x, y + 1, step === 2 ? "q" : "F"]);
+  if (step > 0) {
+    const r = step === 1 ? 4 : 6;
+    const k = step === 1 ? "Q" : "F";
+    for (let i = -r; i <= r; i++) if (i) out.push([end + i, y, k], [end, y + i, k], ...(Math.abs(i) < r - 1 ? ([[end + i, y + i, "O"], [end + i, y - i, "O"]] as Speck[]) : []));
+    out.push([end, y, "Q"]);
+  }
+  return out;
+}
+export const ZAP_HIT: Character = {
+  id: "chandy-zap-hit",
+  name: "A shot of Chandy's rifle on a king",
+  w: SQUARE,
+  h: SQUARE,
+  foot: [16, 31],
+  palette: CHANDY_FX_PALETTE,
+  parts: {},
+  anims: { ...hitAnims([["H", 11]], zap), ...hitAnims([["L", 18]], zap) },
+};

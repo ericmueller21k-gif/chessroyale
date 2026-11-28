@@ -15,7 +15,7 @@
  */
 import type { Anim, Character, Frame, Speck } from "../sprite.ts";
 import { lazyAnim, lazyParts } from "../sprite.ts";
-import { SQUARE } from "./common.ts";
+import { SQUARE, hitAnims } from "./common.ts";
 
 export const STRANGER_FX_PALETTE: Record<string, string> = {
   k: "#0e1426", // outline
@@ -271,3 +271,37 @@ export const STRANGER_SQUARE: Character = {
 
 /** The board art's cues and their sounds (sound.ts names). */
 export const STRANGER_FX_SOUNDS = { freeze: "strangerFreeze", burn: "strangerBurn", shatter: "strangerShatter" } as const;
+
+/**
+ * A cut of his swords on a king's square (his attack on a king: the God King's Last Stand, the loss screen; Eric, Nov 28): `hitH<L|R>`
+ * his cross-slash, a fire stroke and an ice stroke crossing on the king; `hitL<L|R>` his sweep, the two strokes side by side across it.
+ * Drawn in, whole, fading; each about 200 ms, ending empty.
+ */
+const CUT_PALETTE: Record<string, string> = { w: "#ffffff", F: "#ffb347", f: "#e0601c", I: "#bfefff", i: "#4fb3e8" };
+function cut(y: number, step: 0 | 1 | 2): Speck[] {
+  const out: Speck[] = [];
+  const len = 20;
+  const from = step === 2 ? len / 2 : 0;
+  const to = step === 0 ? len / 2 : len;
+  const cross = y < 16;
+  for (let i = from; i < to; i++) {
+    const x = 6 + i;
+    const heart = step === 1 && i > 3 && i < len - 3;
+    if (cross) {
+      out.push([x, Math.round(y - 8 + i * 0.8), heart ? "w" : step === 2 ? "f" : "F"], [x, Math.round(y + 8 - i * 0.8), heart ? "w" : step === 2 ? "i" : "I"]);
+    } else {
+      out.push([x, Math.round(y - 2 + i * 0.15), heart ? "w" : step === 2 ? "f" : "F"], [x, Math.round(y + 2 + i * 0.15), heart ? "w" : step === 2 ? "i" : "I"]);
+    }
+  }
+  return out;
+}
+export const CUT_HIT: Character = {
+  id: "stranger-cut-hit",
+  name: "A cut of the Stranger's swords on a king",
+  w: SQUARE,
+  h: SQUARE,
+  foot: [16, 31],
+  palette: CUT_PALETTE,
+  parts: {},
+  anims: { ...hitAnims([["H", 12]], cut), ...hitAnims([["L", 20]], cut) },
+};
