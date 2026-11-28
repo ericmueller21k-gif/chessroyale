@@ -4744,7 +4744,7 @@ button.history-label {
 .vote-layer.animate .vote-pawn.vote-me {
   transition:
     left 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 450ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 280ms ease-in;
 }
 .vote-pawn.vote-me.can {
