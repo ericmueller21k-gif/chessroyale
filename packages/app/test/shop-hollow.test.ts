@@ -308,7 +308,7 @@ describe("the dog keeps the shop", () => {
 });
 
 describe("Hollow's Boss Crate", () => {
-  it("in BOSS_CRATES with his ride, Hollow's Bulb, first; its words as the others'", () => {
+  it("in BOSS_CRATES with his ride, Hollow's Smog, first; its words as the others'", () => {
     const crate = bossCrateOf("hollow")!;
     // (Wrangler's came after it, Nov 4.)
     expect(BOSS_CRATES).toContain(crate);
@@ -319,7 +319,7 @@ describe("Hollow's Boss Crate", () => {
     expect(s.crate).toBe("Hollow's Boss Crate");
     expect(priceLine(s)).toBe("3 Hollow tokens, or 1 Hollow token + 1 crate key");
     expect(holdLine(s, { tokens: 1, keys: 0 })).toBe("You have 1 Hollow token and 0 crate keys.");
-    expect(prizeRows(s)[0]).toMatchObject({ id: "hollow-bulb", name: "Hollow's Bulb", kind: "Mythic ride" });
+    expect(prizeRows(s)[0]).toMatchObject({ id: "hollow-bulb", name: "Hollow's Smog", kind: "Mythic ride" });
   });
 });
 

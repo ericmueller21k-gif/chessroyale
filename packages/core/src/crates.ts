@@ -187,7 +187,8 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   // test the feel"): every boss's ride, the same way (docs/decisions/2026-11-01-rides-v2.md); names and lines are the drawings'.
   { id: "riding-chirp", name: "Riding Chirp", tier: "mythic", slot: "ride", description: "Chirp, Chub's trusty grasshopper. Goes one square per hop, and chirps about it the whole way." },
   { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything." },
-  { id: "hollow-bulb", name: "Hollow's Bulb", tier: "mythic", slot: "ride", colors: 2, description: "One bulb from Hollow's strand, gone rogue. Runs on darkness; somehow still lights up." },
+  // (Nov 28, Eric: the bulb "looks really cheap"; now a small cloud of his dark smoke, its id kept: players own it.)
+  { id: "hollow-bulb", name: "Hollow's Smog", tier: "mythic", slot: "ride", colors: 2, description: "A scrap of Hollow's own dark, rolled up and tamed. It goes where you go and leaves a little gloom behind." },
   { id: "smudgy-brush", name: "Brush Ride", tier: "mythic", slot: "ride", description: "Smudgy's spare brush. It flies fine; it just won't stop signing its work in the air." },
   { id: "alfil-howdah", name: "Alfil's Howdah", tier: "mythic", slot: "ride", description: "A baby mammoth with a tiny throne on its back. It plods, you reign, nobody hurries." },
   { id: "balloon-pup", name: "Balloon Pup", tier: "mythic", slot: "ride", description: "A very good boy, twisted from one very long balloon. Do not bring a pin to the park." },
@@ -459,7 +460,7 @@ const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
 
 /**
  * Every boss's crate (only those whose home has a shop so far: Babur's, Puddles', Alfil's, Big Boy's, Timber's, Dash's, Hollow's (Nov 3,
- * with Hollow's Bulb), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
+ * with Hollow's Bulb, Hollow's Smog since Nov 28), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
  * his home's id) and Ginger's (Nov 5, with the Candy Cane Sled; `gingerbread`, his home's id and his boss id: its crate's id is
  * `boss-gingerbread`, never the Gingerbread Man skin's `gingerbread`) and Folio's (Nov 5, with the Paper Crane). Timber's
  * and Dash's (Nov 3), and Birdie's (Nov 23, with Birdie's Train), are shown and sold to admins only while they're in the game for admins

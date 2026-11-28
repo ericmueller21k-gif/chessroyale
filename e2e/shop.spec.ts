@@ -490,7 +490,7 @@ test("Dash's Kicks (Nov 3): in an admin's town only; its card is its name and Go
   expect(errors).toEqual([]);
 });
 
-test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Bulb", async ({ page }) => {
+test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Smog", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -562,7 +562,7 @@ test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mou
   const crate = page.getByRole("dialog", { name: "Hollow's Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("3 Hollow tokens, or 1 Hollow token + 1 crate key");
-  await expect(crate).toContainText("Hollow's Bulb");
+  await expect(crate).toContainText("Hollow's Smog");
   await expect(crate).toContainText("You have 0 Hollow tokens and 0 crate keys.");
   await expect(crate.getByRole("button", { name: "Buy with 3 Hollow tokens" })).toBeDisabled();
   await still("crate");
