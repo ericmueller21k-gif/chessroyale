@@ -234,3 +234,8 @@ waited out, or its result fetched later), and any red one is fixed forward befor
 battle, a boss's entrance) stays behind its loading screen until everything it draws at the start is loaded, uploaded and warmed, and a run
 of frames under the curtain is smooth. Never a time cap that lifts it while still loading; never "a little lag for a few seconds". A longer
 load is fine; lag after it shows is not. Every brief touching loading says this.
+
+- **Old phones aren't the target (Eric, Nov 28).** "It doesn't matter about testing on old phones... the town is separate from the core
+  game... we're not trying to fit everyone here... that represents such a tiny amount of people." Eric tests on an iPhone 15 and an
+  iPhone 13 mini: those are the floor. Don't spend work making the town (or other extras) run on older or weaker phones; the slowed
+  CPU-4x runs stay a measuring stick, not a target to chase. The core game (ranked, matches) still has to play fine everywhere.
