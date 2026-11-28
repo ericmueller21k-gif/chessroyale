@@ -69,7 +69,7 @@ const STEP_LIGHT = 2 << 3;
  * until then the build painted every wall a second time, a step darker, and every roof once a camera quarter). In levels (0 to 255),
  * premultiplied by `a` (0 to 1) as the textures are: the dark step DARK_MIX of the way to SHADE, the light step LIGHT_MUL times as
  * bright; rounded half up, as `rampOf` rounds, so an opaque texel drawn nearest comes out the very color the baked copy held
- * (test/town-paint-step.test.ts: every level). The shader's lines below are these, term for term.
+ * (test/town-kit.test.ts: every level). The shader's lines below are these, term for term.
  */
 const SHADE_MIX = rgba(SHADE).slice(0, 3).map((v) => v * DARK_MIX);
 /** Added before the floor: a half (to round), and a little over it so a tie (x.5, a float away either side) always goes up. */

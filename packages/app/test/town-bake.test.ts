@@ -48,7 +48,15 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       const { bakeList } = await import("../src/town/bake.ts");
       const { GLOW_GAP } = await import("../src/town/paint-jobs.ts");
       const want = bakeList();
-      expect(want.pictures.size, "pictures by name").toBeGreaterThan(2000);
+      // (Phase 3: 1,711 a player's, 1,874 an admin's. Until then, with every wall again a step darker and every roof once a camera
+      // quarter, over 2,400.)
+      expect(want.pictures.size, "pictures by name").toBeGreaterThan(1500);
+      // Phase 3: no picture comes a step darker (the shader takes the step), and a roof is one painting a building: a name a box's
+      // art, on one sheet (none of today's roofs needs a second).
+      expect([...want.pictures.keys()].filter((n) => /#\d+d$/.test(n)), "pictures a step darker").toEqual([]);
+      const roofSheets = [...want.pictures.keys()].filter((n) => n.startsWith("roof:"));
+      expect(roofSheets.filter((n) => !/^roof:[^:/]+\/0$/.test(n)), "a roof's sheets: one a box's art").toEqual([]);
+      expect(roofSheets.length).toBe(Object.values(want.roofs).filter((r) => r.length > 0).length);
       const names = Object.keys(manifest.pictures);
       let missing = 0;
       let differ = 0;
@@ -83,13 +91,12 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
         expect(Object.keys(want[k]).length, k).toBeGreaterThan(50);
         for (const [key, v] of Object.entries(want[k])) if (JSON.stringify(manifest[k][key]) !== JSON.stringify(v)) throw new Error(`${k} "${key}" differs`);
       }
-      // A roof's pieces lie on its sheets (its `/<n>` pictures), a glow's on its own picture.
-      for (const [roof, faces] of Object.entries(want.roofs))
-        for (const f of faces)
-          for (let j = 0; j < f.length; j += 7) {
-            const sheet = manifest.pictures[`${roof}/${f[j]}`]!;
-            expect(f[j + 1]! + f[j + 3]! <= sheet[3] && f[j + 2]! + f[j + 4]! <= sheet[4], `${roof}: a piece on its sheet`).toBe(true);
-          }
+      // A roof's pieces (one a face) lie on its sheet (its `/<n>` picture), a glow's on its own picture.
+      for (const [roof, f] of Object.entries(want.roofs))
+        for (let j = 0; j < f.length; j += 7) {
+          const sheet = manifest.pictures[`${roof}/${f[j]}`]!;
+          expect(f[j + 1]! + f[j + 3]! <= sheet[3] && f[j + 2]! + f[j + 4]! <= sheet[4], `${roof}: a piece on its sheet`).toBe(true);
+        }
       let pieces = 0;
       let glowsOff = 0;
       for (const [glow, g] of Object.entries(want.glows)) {

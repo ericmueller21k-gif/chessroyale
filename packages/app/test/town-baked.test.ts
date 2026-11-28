@@ -15,7 +15,7 @@ import { ATLAS, type AtlasPage } from "../src/town/paint.ts";
 const H = "0123456789ab";
 /** A small town: a home both towns draw, a row only a player's draws, an admin's home, and a sidekick's frames. */
 const manifest = (): TownManifest => ({
-  v: 2,
+  v: 3,
   files: [
     { name: `home-a.${H}.png`, group: "home:a", towns: ["player", "admin"], w: 200, h: 100, bytes: 3000 },
     { name: `row-x-n.player.${H}.png`, group: "row:x:N", towns: ["player"], w: 300, h: 50, bytes: 1000 },
@@ -26,14 +26,14 @@ const manifest = (): TownManifest => ({
     "a#0": [0, 2, 2, 40, 30],
     // (The same pixels as a#0: one place, two names.)
     "a#1": [0, 2, 2, 40, 30],
-    "roof:a:flat/0": [0, 50, 2, 60, 60],
+    "roof:a/0": [0, 50, 2, 60, 60],
     "glow:a": [0, 120, 2, 20, 20],
     "x#0": [1, 2, 2, 100, 40],
     "b#0": [2, 2, 2, 50, 50],
     "sidekick:moo:idle#0": [3, 2, 2, 64, 64],
     "sidekick:moo:idle#1": [3, 70, 2, 64, 64],
   },
-  roofs: { "roof:a:flat": [[0, 0, 0, 30, 30, 0.5, 1.5, 0, 30, 0, 10, 10, 0, 0], [0, 0, 30, 20, 20, -1, 2]] },
+  roofs: { "roof:a": [0, 0, 0, 30, 30, 0.5, 1.5, 0, 0, 30, 20, 20, -1, 2], "roof:none": [] },
   glows: { "glow:a": [0, 0, 5, 6, 21.5, 5, 0], "glow:none": [] },
   anims: { a: [100, 200], x: [1000], b: [1000] },
   tops: { "box-a": 41.5 },
@@ -97,15 +97,17 @@ describe("the baked town's manifest (town/manifest.ts)", () => {
     const broken: [string, (m: TownManifest) => unknown][] = [
       ["a page", () => "<!doctype html>"],
       ["nothing", () => null],
-      ["another version", (m) => ({ ...m, v: 3 })],
+      ["another version", (m) => ({ ...m, v: 4 })],
       ["phase 1b's version (the sidekicks' sheets listed apart)", (m) => ({ ...m, v: 1, sheets: {} })],
+      ["phase 2's version (a roof painted once a camera quarter, its faces whole and in triangles)", (m) => ({ ...m, v: 2, roofs: { "roof:a:flat": [[0, 0, 0, 30, 30, 0.5, 1.5]] } })],
+      ["a roof's faces each a list of their own (phase 2's)", (m) => ({ ...m, roofs: { r: [[0, 0, 0, 30, 30, 0.5, 1.5]] } })],
       ["a part missing", (m) => ({ ...m, tops: undefined })],
       ["a name out of the folder", (m) => ({ ...m, files: [{ ...m.files[0]!, name: `../../api/x.${H}.png` }, ...m.files.slice(1)] })],
       ["a file of no size", (m) => ({ ...m, files: [{ ...m.files[0]!, w: 0 }, ...m.files.slice(1)] })],
       ["a town it doesn't know", (m) => ({ ...m, files: [{ ...m.files[0]!, towns: ["guest"] }, ...m.files.slice(1)] })],
       ["a picture off its file", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [0, 180, 2, 40, 30] } })],
       ["a picture on no file", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [9, 2, 2, 40, 30] } })],
-      ["a roof's pieces not in sevens", (m) => ({ ...m, roofs: { r: [[0, 0, 0, 30, 30, 0.5]] } })],
+      ["a roof's pieces not in sevens", (m) => ({ ...m, roofs: { r: [0, 0, 0, 30, 30, 0.5] } })],
       ["a glow's pieces not in sevens", (m) => ({ ...m, glows: { g: [0, 0, 5] } })],
       ["an animation of no frames", (m) => ({ ...m, anims: { a: [] } })],
       ["a top that's no number", (m) => ({ ...m, tops: { b: "1" } })],
@@ -304,7 +306,7 @@ describe("loading the baked town (town/baked.ts)", () => {
     // (Fetched again: the same files, decoded again, the same pictures standing on them, the ones made since too.)
     n.asked.length = 0;
     const shares: number[] = [];
-    const late = b.pic("roof:a:flat/0");
+    const late = b.pic("roof:a/0");
     expect(await b.reopen(n, { onShare: (s) => shares.push(s) })).toBe("ok");
     expect([b.open, n.asked.sort(), shares.at(-1)]).toEqual([true, [m.files[0]!.name, m.files[1]!.name], 1]);
     const pages = b.pages();
@@ -389,7 +391,7 @@ describe("the loading screen's waits with no time cap (baked.ts settledOrStalled
 });
 
 describe("the baked pictures in the loading screen's list (keep-pictures.ts Pictures)", () => {
-  it("a baked picture is listed once (the list has no way to hand one to the painter: its file is adopted whole); a roof's pieces come from the manifest, each sheet one canvas a roof", async () => {
+  it("a baked picture is listed once (the list has no way to hand one to the painter: its file is adopted whole); a roof's pieces come from the manifest, a piece a face (phase 3), each sheet one canvas a roof", async () => {
     const m = manifest();
     const b = (await loadBaked("player", net(m), io(m))) as Baked;
     const P = new Pictures(b);
@@ -397,17 +399,18 @@ describe("the baked pictures in the loading screen's list (keep-pictures.ts Pict
     P.add(a0);
     P.add(a0);
     expect(P.list).toEqual([a0]);
-    const roof = P.bakedRoof("roof:a:flat");
-    expect(roof.faces.map((f) => [f.whole, ...f.tris].map((p) => [p.sx, p.sy, p.w, p.h, p.ox, p.oy]))).toEqual([[[0, 0, 30, 30, 0.5, 1.5], [30, 0, 10, 10, 0, 0]], [[0, 30, 20, 20, -1, 2]]]);
-    const sheets = new Set(roof.faces.flatMap((f) => [f.whole, ...f.tris].map((p) => p.cv)));
+    const roof = P.bakedRoof("roof:a");
+    expect(roof.faces.map((p) => [p.sx, p.sy, p.w, p.h, p.ox, p.oy])).toEqual([[0, 0, 30, 30, 0.5, 1.5], [0, 30, 20, 20, -1, 2]]);
+    expect(P.bakedRoof("roof:none").faces, "a building with no roof (the Battle Tower)").toEqual([]);
+    const sheets = new Set(roof.faces.map((p) => p.cv));
     expect(sheets.size, "one canvas for the roof's one sheet").toBe(1);
     const sheet = [...sheets][0] as HTMLCanvasElement;
     expect(sheet).toMatchObject({ width: 60, height: 60 });
     b.fill(sheet);
     expect(cutsOf(sheet)).toEqual([`${m.files[0]!.name}@50,2`]);
     // (Another roof of the same name, a second box of the same art: sheets of its own, as the device painted it twice.)
-    expect(P.bakedRoof("roof:a:flat").faces[0]!.whole.cv).not.toBe(roof.faces[0]!.whole.cv);
-    for (const f of roof.faces) for (const p of [f.whole, ...f.tris]) P.add(p.cv as HTMLCanvasElement);
+    expect(P.bakedRoof("roof:a").faces[0]!.cv).not.toBe(roof.faces[0]!.cv);
+    for (const p of roof.faces) P.add(p.cv as HTMLCanvasElement);
     expect(P.list.length).toBe(2);
   });
   it("pictures are packed as the WebGL atlas holds them (Nov 25; the bake packs each group's with it): pages no bigger than its, the padding clear round each, a big one alone", () => {

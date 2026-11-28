@@ -1,0 +1,31 @@
+Town phase 3: the first stills. Branch `stills/town-phase3` (18 PNGs). Helper: session_01JuCWRruL8DDNpKqAmDso8e.
+
+What's done the new way: every roof and every wall. The mechanism is one (a roof face painted once, its light's step and a
+wall's shade worked out in the shader), so Sawyer's Woodshed is "the one building" the stills frame and the rest of the town came
+with it. No switch: "before" is main (24f2080c), "after" is this branch.
+
+The views, each on a phone (iPhone 13) and a computer (1280 x 800 at 2x), taken at one fixed moment of the page's clock with the
+camera at the very same place on both builds:
+- sawyer-north: by day, facing north (a gable roof: one slope lit, one in shade; a metal chimney).
+- sawyer-turn: the darker step. The camera turned 45 degrees: the front a step darker, the roof's two quarters' light blended.
+- sawyer-night: the same view at night (roofs still cut the lights behind them).
+- ginger-north: Ginger Igloo's dome (50 faces).
+- start-wide: the start square, zoomed out.
+Files: `<view>-<phone|desktop>-sheet.png` is before | after | what differs (yellow: 1 to 8 levels of 255; red: more).
+sawyer-north and sawyer-turn also come plain, `-before.png` and `-after.png`.
+
+What differs, and why:
+- Roofs: every texel is the old painting's, except a slope's 1-texel ink edge, which now takes its face's step (9 of 255 at
+  most, on a nearly black line: the thin yellow outlines on the sheets). Flat roofs, their rims and the domes are identical.
+  Checked for every face of every building at every step (test/town-kit.test.ts: 2.53 M texel-steps, 65,988 ink texels move).
+- The darker step: of the old darker copies' 7.76 M texels the shader gives the same level for all but 45,662 (0.6%), each
+  1 level off (see-through texels' rounding); none by more. The yellow band at a slanted front's foot is that.
+- The red on the sheets moves by itself between two runs of one build: clouds, the fountain's water, a boss's or a bot's
+  pose. start-wide on the computer: 573 pixels differ, by 1 level.
+
+Numbers so far (a player's town, the bake's own report): baked pixels 29.93 M -> 14.26 M (roofs 10.59 -> 1.38, darker copies
+6.47 -> 0); the files 2.50 MB -> 1.22 MB; pictures 3,103 -> 2,397; every roof on one sheet. Pages, GPU memory, load and frame:
+being measured now.
+
+My read: the roofs match, so I'm going on (the rest of the tests, the measurements, the docs). Say if you'd rather have the ink
+edge exact too (possible: a marker in the texture and a little more shader), or the baked roofs kept and only the shader step.
