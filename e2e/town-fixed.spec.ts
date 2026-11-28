@@ -389,7 +389,15 @@ test("a front seen at a slant is drawn one ramp step darker, worked out in the s
   // (Until phase 3 the build painted every wall a second time with its palette a step darker; now the shader takes the step as the wall
   // is drawn, and must land on the same colors: packages/app/test/town-kit.test.ts checks the arithmetic, this the pixels the GPU makes.)
   test.setTimeout(120_000);
+  // (Nothing walks in front of the walls measured: the bots held from the town's first moment (LESSONS: hold the town's bots), and the
+  // slanted wall read again until no boss wandering by stands before it. A walker took up to 63% of its pixels: main run 46201284565.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __townStill?: () => void };
+    const t = setInterval(() => w.__townStill?.(), 20);
+    setTimeout(() => clearInterval(t), 60_000);
+  });
   await open(page);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __townBots: () => { moving: boolean }[] | null }).__townBots() ?? []).some((b) => b.moving)), { timeout: 20_000, message: "no bot walking" }).toBe(false);
   // Up close (a wall's texels drawn whole, nearest), looking north at Fountain Street's fronts by Sawyer's Woodshed.
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom in" }).click();
   await page.evaluate(() => (window as unknown as W).__townGlide("sawyer"));
@@ -449,12 +457,17 @@ test("a front seen at a slant is drawn one ramp step darker, worked out in the s
   await page.waitForTimeout(300);
   const box1 = (await cam(page)).boxes.find((b) => b.id === box0!.id && b.x === box0!.x && b.y === box0!.y);
   expect(box1 && { front: box1.front, facesYou: box1.facesYou }, `${box0!.id} at a slant`).toEqual({ front: true, facesYou: false });
-  const shaded = await colors(box1!.foot!, 0.55 * width, 1.1 * width);
+  let shaded = await colors(box1!.foot!, 0.55 * width, 1.1 * width);
   const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
   const darkOf = (c: number) => parseInt(rampOf(hex(c))[0].slice(1), 16);
   const total = (m: Record<number, number>) => Object.values(m).reduce((a, b) => a + b, 0);
   const dark = new Set(Object.keys(lit).map((c) => darkOf(Number(c))));
-  const onRamp = Object.entries(shaded).reduce((n, [c, k]) => n + (dark.has(Number(c)) ? k : 0), 0) / total(shaded);
+  const rampShare = (m: Record<number, number>) => Object.entries(m).reduce((n, [c, k]) => n + (dark.has(Number(c)) ? k : 0), 0) / total(m);
+  // (Read until clear of anyone walking by: the wall itself is still, so its share holds once nothing stands before it.)
+  await expect
+    .poll(async () => rampShare((shaded = await colors(box1!.foot!, 0.55 * width, 1.1 * width))), { timeout: 10_000, message: "the share of its slanted wall's pixels that are a dark step of a color it showed facing you" })
+    .toBeGreaterThan(0.5);
+  const onRamp = rampShare(shaded);
   const main = Number(Object.entries(lit).sort((a, b) => b[1] - a[1])[0]![0]);
   // Its commonest color facing you (the wall's own) is gone, and its dark step stands in its place, to the level: a shader a level
   // off would show none of it. (Something before the wall, drawn as it is, takes some of the rest: a lamp, a neighbor's eave.)
