@@ -439,10 +439,12 @@ const LOLLY: Record<Lolly, { elbow: Pt; fist: Pt; candy: Pt; behind?: boolean }>
 };
 
 /** His free arm (his left, on our right). */
-export type Free = "hang" | "out" | "fist" | "pump" | "up" | "reach" | "mouth" | "hold" | "back" | "throw";
+export type Free = "hang" | "out" | "totter" | "fist" | "pump" | "up" | "reach" | "mouth" | "hold" | "back" | "throw";
 const FREE: Record<Free, Pt[]> = {
   hang: [SHOULDER_R, [48.5, 37.5], [49.5, 45]],
   out: [SHOULDER_R, [50.5, 33], [55, 30.5]],
+  /** Out for balance as he totters (his defeat): `out` drawn 4 px in, so he reaches no further right than he does at rest (the results' row). */
+  totter: [SHOULDER_R, [49.5, 33], [51, 30.5]],
   fist: [SHOULDER_R, [50, 30], [51, 22.5]],
   pump: [SHOULDER_R, [49.5, 36.5], [52, 42]],
   /** Up high (in the air, both arms up). */
@@ -770,13 +772,13 @@ const stars = (t: number, bob: number): Speck[] =>
     return star(Math.round(OX + 34 + Math.cos(a) * 15), Math.round(OY + 1 + bob + Math.sin(a) * 4), "y");
   });
 /** The crash's dust round his feet, `t` frames on. */
-const crashDust = (t: number): Speck[] =>
+const crashDust = (t: number, right = OX + 60): Speck[] =>
   Array.from({ length: 12 }, (_, i): Speck[] => {
     const side = i % 2 ? 1 : -1;
     const d = (i % 6) * 2 + t * 3;
     const x = Math.round(OX + 34 + side * (12 + d));
-    // (Inside his frame: the board's own crash throws the dust further.)
-    return x < 1 || x > OX + 60 ? [] : [[x, Math.round(OY + GROUND - 1 - (i % 3) - t), i % 3 ? "s" : "S"]];
+    // (Inside his frame, or `right`: the board's own crash throws the dust further.)
+    return x < 1 || x > right ? [] : [[x, Math.round(OY + GROUND - 1 - (i % 3) - t), i % 3 ? "s" : "S"]];
   }).flat();
 
 /** The bounce's poses: a crouch, the stretch up (or down, falling), tucked in the air, the squash as he lands. */
@@ -851,6 +853,11 @@ const sitTears = (t: number, bob: number): Speck[] => tears(t, 0, bob).slice(0, 
  * `defeatLoop` keeps him sitting there, dazed, now and then a pout and a sob.
  */
 const SAT = 8;
+/**
+ * The furthest right his defeat draws (frame px): his idle's reach, 28 px right of his feet. The results' row keeps its gap to your pawn
+ * from his reach in it (ResultDuo's `--rd-reach`, 29 px), so his collapse (his arm out as he totters, the dust as he lands) stays inside.
+ */
+const DEFEAT_RIGHT = OX + 28 + 28;
 const SIT: BigBoyPose = { bob: SAT, feet: "wide", lolly: "shakeDown", free: "pump" };
 const defeat: Anim = lazyAnim(() => ({
   loop: false,
@@ -859,10 +866,10 @@ const defeat: Anim = lazyAnim(() => ({
     f(120, { mood: "tantrum", lolly: "shakeUp", free: "fist", headDy: -1 }, { pal: RED, cue: "wail", specks: tears(0) }),
     f(120, { mood: "tantrum", lolly: "shakeDown", free: "pump", bob: 1 }, { pal: RED, specks: tears(1) }),
     f(120, { mood: "tantrum", lolly: "shakeUp", free: "fist", headDy: -1, sway: -1 }, { pal: RED, specks: tears(2) }),
-    f(110, { mood: "ooh", lolly: "shakeDown", free: "out", sway: 1, headDx: 1, feet: "rockL" }),
-    f(90, { mood: "ooh", lolly: "splat", free: "out", bob: 4, feet: "wide" }),
-    f(110, { ...SIT, mood: "tantrum" }, { cue: "crash", specks: crashDust(0) }),
-    f(160, { ...SIT, mood: "dazed" }, { specks: crashDust(1) }),
+    f(110, { mood: "ooh", lolly: "shakeDown", free: "totter", sway: 1, headDx: 1, feet: "rockL" }),
+    f(90, { mood: "ooh", lolly: "splat", free: "totter", bob: 4, feet: "wide" }),
+    f(110, { ...SIT, mood: "tantrum" }, { cue: "crash", specks: crashDust(0, DEFEAT_RIGHT) }),
+    f(160, { ...SIT, mood: "dazed" }, { specks: crashDust(1, DEFEAT_RIGHT) }),
     f(200, { ...SIT, mood: "dazed", headDx: -1 }, { specks: stars(0, SAT) }),
   ],
 }));

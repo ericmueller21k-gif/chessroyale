@@ -922,7 +922,8 @@ below):
   figure's old rest bounds, so its bar and side numbers don't move. Checked in boss-character.test.ts ("his three moments").
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
   Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King; Chandy's, Birdie's and the
-  Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate):
+  Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn
+  as his figure is then, `liveKingAttack`: Chandy's with his rifle's stage, `stages`, and Armored Birdie's, `poweredAnim`):
   purely cosmetic, no rule changes. Its kit's `kingAttack` (`KingAttackKit` in `kits.ts`: the character it's drawn
   from, its animation, its size in frame pixels a square, where it stands, its hit on the king's square) plays on the
   board beside a king, on the beats every boss shares (`KING_ATTACK` in `boss-timing.ts`: it drops in, lashes or
