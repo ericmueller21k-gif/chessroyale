@@ -2986,6 +2986,8 @@ function startTown(
         pawn: isSprite(p.look) ? null : p.look.side === "dark" ? "black" : "white",
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
+        // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
+        pics: r.picsOf(p),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3078,7 +3080,7 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: r.svc.stats() };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3350,15 +3352,20 @@ function startTown(
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
-     * The server's list put in the town (here-net.ts): a card open on someone who left closes; someone in new clothes is dressed as
-     * the bots are (their pictures made once, off the frame loop).
+     * The server's list put in the town (here-net.ts): a card open on someone who left closes, and the pictures made for them are
+     * let go (their tags, their outfit and ride: render.ts `forgetTags`, `forgetLook`; Nov 28, until then never, and the text's pages
+     * filled with everyone seen on a visit); someone in new clothes is dressed as the bots are (their pictures made once, off the
+     * frame loop), their old ones let go.
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
+      for (const p of left) r.forgetLook(p);
+      r.forgetTags();
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
       r.askTags(came);
       pumpSoon();
       for (const p of dressed) {
+        r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
         r.ridersSoon.delete(p.id);

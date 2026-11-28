@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TOWN_TABLES } from "@chessroyale/core";
 import { N, wrapF, wrapI } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, hasTownBoss, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
+import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, hasLeft, hasTownBoss, lineBubble, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
 
 /** One pawn a square (src/town/world.ts): where a walk ends, and rings of people round someone. */
 
@@ -304,6 +304,37 @@ describe("town square: the park's tables", () => {
     for (const x of c.bosses) x.onScreen = true;
     for (let i = 0; i < 50; i++) tick(c, i * 50);
     expect(c.bosses.every((x) => x.nextLine === null)).toBe(true);
+  });
+
+  it("a boss whose next line's bubble failed gives that line up: the next tick picks it another, and it says that one once its bubble is made (the delta review of phase 2: it waited for the failed one for the rest of the visit)", () => {
+    const t = createTown(0);
+    const b = t.bosses.find((x) => hasTownBoss(x.home))!;
+    let now = 0;
+    b.onScreen = true;
+    tick(t, (now += 50));
+    const first = b.nextLine;
+    expect(typeof first).toBe("string");
+    // The draw, each frame the boss is on screen: its bubble isn't made yet (it waits), then its maker threw (given up).
+    lineBubble(b, false, false);
+    expect(b.nextLine, "still being made: the line waits").toBe(first);
+    lineBubble(b, false, true);
+    expect({ line: b.nextLine, ready: b.lineReady }).toEqual({ line: null, ready: false });
+    tick(t, (now += 50));
+    const second = b.nextLine;
+    expect(typeof second).toBe("string");
+    expect(second, "another line, never the one given up").not.toBe(first);
+    // Its bubble made: it says it. (One with a picture is never given up, whatever else is said of it.)
+    lineBubble(b, true, true);
+    expect({ line: b.nextLine, ready: b.lineReady }).toEqual({ line: second, ready: true });
+    for (let i = 0; i < 400 && !t.speech.boss; i++) tick(t, (now += 50));
+    expect({ talking: t.speech.boss, said: t.speech.line }).toEqual({ talking: b, said: second });
+  });
+
+  it("only the server's people who have gone home have left the town: a bot at home is taking its turn, and keeps its pictures", () => {
+    expect(hasLeft({ remote: true, home: true })).toBe(true);
+    expect(hasLeft({ remote: true, home: false })).toBe(false);
+    expect(hasLeft({ home: true })).toBe(false);
+    expect(hasLeft({ home: false })).toBe(false);
   });
 
   it("bots sit at the tables now and then, a stool each", () => {
