@@ -124,6 +124,16 @@ export function reportTownLate(what: TownLoadLate) {
   captureError(TOWN_LOAD_LATE.kind, what);
 }
 
+/**
+ * A picture the town's picture service couldn't make (town/picture-service.ts: its maker threw; Nov 28, the review of phase 2):
+ * reported as `town-picture:<what>` (a tag, a bubble, a look…: its key's first word, never a name or a line), each kind of error
+ * once a page as any other. Nothing shows: the picture is left out (on the loading screen, one the first frame needs fails the
+ * load: Town.tsx).
+ */
+export function reportTownPicture(key: string, error: unknown) {
+  captureError(`town-picture:${key.split("|", 1)[0]}`, error);
+}
+
 /** A worker's error event (Stockfish's, Maia's, the sound worker's): reported as `worker:<name>`. */
 export function captureWorkerError(name: string, e: ErrorEvent) {
   captureError(`worker:${name}`, e.error instanceof Error ? e.error : e.message || "Worker error", e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "");

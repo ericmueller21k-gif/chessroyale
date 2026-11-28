@@ -38,7 +38,7 @@ export function panelHtml(s: Summary, d: Device): string {
   const mostTurn = s.topTurn >= 0 ? `. Turning, to ${Math.round(s.maxTurn)}°/s: ${part(s.topTurn, turn!)} of ${ms(turn!.mean)} (ours: ${part(s.oursTurn, turn!)})` : ". No turning";
   // (Nov 28, phase 2) The picture service's work between frames, never a frame's time: said in a few words, on the same line (the
   // panel must fit a phone's box).
-  const off = s.between.made || s.between.ups ? ` Between frames: ${s.between.made} made, ${s.between.ups} uploaded (${Math.round(s.between.madeMs + s.between.upMs)} ms).` : "";
+  const off = s.between.made || s.between.ups || s.between.madeMs >= 0.5 ? ` Between frames: ${s.between.made} made, ${s.between.ups} uploaded (${Math.round(s.between.madeMs + s.between.upMs)} ms).` : "";
   lines.push(`<div class="tfr-most">${most}${mostTurn}. ${s.bakes} painted, ${s.uploads} uploads, ${s.resets} atlas resets.${off}</div>`);
   // (Nov 27) Outside our code, split: the wait for the screen's next refresh (idle) and the stalls past it; and what the browser saw.
   if (s.frames) {

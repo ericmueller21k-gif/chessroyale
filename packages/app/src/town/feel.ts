@@ -662,9 +662,6 @@ export const TOWN_FEEL = {
    * of the glide (1: all the way): they'd stand between the camera and the statue.
    */
   closeNearFade: 1,
-  /** The close-up drawings are made this long after the page opens, a slice a frame (at most this many ms of work a frame). */
-  closeBuildAfterMs: 1500,
-  closeBuildBudgetMs: 4,
   /**
    * The quote renders in line by line once the camera arrives (the panel's squiggles fading as the first line comes): each
    * line fades in over this many ms, this long after the one above...

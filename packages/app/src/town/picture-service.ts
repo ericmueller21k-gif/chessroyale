@@ -6,16 +6,20 @@
  *
  * - **Asked** by key (`ask`), from the frame or anywhere: nothing is made or uploaded there. The answer is the picture if it's ready,
  *   else null, and whoever draws leaves it out until it is.
- * - **Made and uploaded between frames** (`pump`, a slice of a few ms at a time: Town.tsx runs it when the browser is idle after a
- *   frame; the loading screen runs it under its card until nothing waits). A picture goes to the painter through `keep` and `kept`,
+ * - **Made and uploaded between frames** (`pump`, a slice of a few ms at a time: Town.tsx runs it after every frame that leaves it
+ *   work; the loading screen runs it under its card until nothing waits). A picture goes to the painter through `keep` and `kept`,
  *   the only way one reaches the GPU: the painter uploads nothing as it draws (paint-gl.ts), so a picture that never came through this
- *   door is simply not drawn, and a new feature can't bring an upload back into a frame by accident.
+ *   door is simply not drawn, and a new feature can't bring an upload back into a frame by accident. A job in steps (`make` returns
+ *   null until its last) goes to the back of the queue after each, so it never holds up the others. One whose `make` throws fails
+ *   alone: it's left out, said once (`onFail`), not made again until its stamp changes, and the rest are made as ever.
  * - **Ready** once the GPU holds it. A picture asked again with a new `stamp` (the device's pixel ratio changed, its font came) is made
  *   again while the old one goes on being drawn, and swapped when the new one is ready. Pictures made elsewhere, off the frame (a
  *   ride's frames, an outfit), are asked for the same way: their `make` only hands them over.
- * - **Let go** by whoever asked (`drop`), or, for all but those asked for with `hold`, when their group's pages are full: the one
- *   least lately asked for (never one asked for in this frame or the last) makes room, and is made again if it's asked for again. One with nothing to make
- *   room waits, and is tried again as room comes. No atlas page is ever started again.
+ * - **Let go** by whoever asked (`drop`), or, for all but those asked for with `hold`, when their group's pages are full: the ones
+ *   least lately asked for (never one asked for in this frame or the last) whose places would take the new picture (the painter's
+ *   `fits`: a place keeps its shelf's height) make room, a round of up to `EVICT_MAX` a try, and are made again if they're asked
+ *   for again. One that still has no room, or nothing to make it any, waits, and is tried again as room comes. No atlas page is
+ *   ever started again.
  *
  * Groups (`PIC_GROUP`) are the painter's: each has atlas pages of its own, so the text never competes with the outfits for room.
  * Pure but for the painter it's given and the clock: tested without a canvas (test/town-picture-service.test.ts).
@@ -33,10 +37,14 @@ const srcsOf = (a: Art): readonly CanvasImageSource[] => ("cvs" in a ? a.cvs : [
 
 interface Making {
   stamp: number;
-  /** Makes it: the picture, or null after one step of several (called again in the next slice). */
+  /** Makes it: the picture, or null after one step of several (called again, after whatever else waits). */
   make: () => Art | null;
-  /** Made, handed to the painter, waiting for the GPU. */
+  /** Made (null: not yet). */
   art: Art | null;
+  /** Handed to the painter (`send`), waiting for the GPU; false again once it found no room and was given back (`settle`). */
+  sent: boolean;
+  /** Others were let go to make it room, and it was handed over again: if it finds none this time either, it waits. */
+  tried: boolean;
 }
 
 interface Slot {
@@ -51,6 +59,8 @@ interface Slot {
   used: number;
   /** Never let go to make room (its owner drops it). */
   hold: boolean;
+  /** The stamp its `make` threw at (NaN: none): not made again until it's asked for with another. */
+  bad: number;
   /** Its pictures found no room and nothing could make any: tried again at `retryAt` (a tick), or sooner when one of its group goes. */
   retryAt: number;
 }
@@ -69,40 +79,48 @@ export class PictureService {
   /** How many pictures of the service's each source canvas is (two keys may share one): handed to the painter once, freed with the last. */
   private readonly refs = new Map<CanvasImageSource, number>();
   private tickNo = 0;
-  /** (Tests, `?report`) Pictures made and let go to make room, so far. */
+  /** (Tests, `?report`) Pictures made, let go to make room, and whose `make` threw, so far. */
   made = 0;
   evicted = 0;
+  failed = 0;
+  /**
+   * Told of each picture whose `make` threw: its key, what was thrown, and whether it's held. The town reports it (Town.tsx). It may
+   * throw in turn (the loading screen, for a picture its first frame needs): that goes on out of `pump`, the service's own books
+   * already straight.
+   */
+  onFail: ((key: string, error: unknown, hold: boolean) => void) | null = null;
 
   constructor(
-    private readonly painter: Pick<Painter, "keep" | "kept" | "holds" | "free"> & { readonly lost?: boolean },
+    private readonly painter: Pick<Painter, "keep" | "kept" | "holds" | "free" | "fits"> & { readonly lost?: boolean },
     private readonly now: () => number = () => performance.now(),
   ) {}
 
   /**
    * Picture `key` of `group`, asked for (ahead of need, and again every frame it's drawn): the picture if it's ready, else null (leave
    * it out). The first asking queues `make` to run between frames; a new `stamp` queues it again, the old picture drawn meanwhile.
-   * `hold`: never let go to make room. `make` may return null after one step of a long job: it's called again.
+   * `hold`: never let go to make room. `make` may return null after one step of a long job: it's called again. If it throws, the
+   * picture is left out (what's drawn now stays) until it's asked for with another stamp.
    */
   ask<T extends Art>(group: number, key: string, stamp: number, make: () => T | null, hold = false): T | null {
     let s = this.slots.get(key);
     if (!s) {
-      s = { key, group, art: null, stamp: NaN, next: null, used: this.tickNo, hold, retryAt: 0 };
+      s = { key, group, art: null, stamp: NaN, next: null, used: this.tickNo, hold, retryAt: 0, bad: NaN };
       this.slots.set(key, s);
     }
     s.used = this.tickNo;
     // (Nothing of this stamp here or on its way: made. One on its way is what counts: it takes the other's place.)
-    if ((s.next ? s.next.stamp : s.stamp) !== stamp) this.queue(s, stamp, make);
+    if ((s.next ? s.next.stamp : s.stamp) !== stamp && s.bad !== stamp) this.queue(s, stamp, make);
     return s.art as T | null;
   }
 
   private queue(s: Slot, stamp: number, make: () => Art | null): void {
     // (One on its way with another stamp: this one in its place. What it had handed over is let go.)
-    if (s.next?.art) this.letGo(s.next.art);
+    if (s.next?.sent) this.letGo(s.next.art!);
     for (const l of [this.sent, this.stuck]) {
       const i = l.indexOf(s);
       if (i >= 0) l.splice(i, 1);
     }
-    s.next = { stamp, make, art: null };
+    s.next = { stamp, make, art: null, sent: false, tried: false };
     if (!this.toMake.includes(s)) this.toMake.push(s);
   }
 
@@ -111,28 +129,26 @@ export class PictureService {
     return (this.slots.get(key)?.art as T | undefined) ?? null;
   }
 
-  /** `key` is wanted soon (the camera is coming in on it): made before whatever else waits. */
-  hurry(key: string): void {
-    const s = this.slots.get(key);
-    const i = s ? this.toMake.indexOf(s) : -1;
-    if (i > 0) this.toMake.unshift(...this.toMake.splice(i, 1));
-  }
-
   /** Lets `key` go: its pictures leave the GPU, their room free for others; one on its way is never made. */
   drop(key: string): void {
     const s = this.slots.get(key);
     if (!s) return;
-    this.slots.delete(key);
+    this.remove(s);
+    // (Room has come: whoever of its group waited for some is tried again.)
+    for (const o of this.stuck) if (o.group === s.group) o.retryAt = 0;
+  }
+
+  /** (`drop`, `evict`) Takes a slot out: its pictures leave the GPU (what it had handed over; not what was given back already). */
+  private remove(s: Slot): void {
+    this.slots.delete(s.key);
     for (const l of [this.toMake, this.sent, this.stuck]) {
       const i = l.indexOf(s);
       if (i >= 0) l.splice(i, 1);
     }
-    if (s.next?.art) this.letGo(s.next.art);
+    if (s.next?.sent) this.letGo(s.next.art!);
     if (s.art) this.letGo(s.art);
     s.next = null;
     s.art = null;
-    // (Room has come: whoever of its group waited for some is tried again.)
-    for (const o of this.stuck) if (o.group === s.group) o.retryAt = 0;
   }
 
   /** Lets go every key that starts with `prefix` (a pixel ratio's pictures, a person's). */
@@ -158,7 +174,7 @@ export class PictureService {
    * Between frames: makes what's waiting, in order, and hands it to the painter; then (`upload`) has the painter upload, all within
    * `budgetMs` (one step is always made, so a slow device still gets there); then what the GPU holds is ready. The loading screen
    * passes `upload` false (its own loop runs the painter's `kept`, with everything else it keeps) and calls `settle` after it.
-   * True: there's more to do.
+   * A job in steps takes one and goes to the back of the queue; one that throws fails alone (`fail`). True: there's more to do.
    */
   pump(budgetMs: number, upload = true): boolean {
     const t0 = this.now();
@@ -170,24 +186,32 @@ export class PictureService {
       this.send(s);
     }
     let n = 0;
+    let ran = false;
     while (this.toMake.length) {
-      const s = this.toMake[0]!;
+      const s = this.toMake.shift()!;
       const m = s.next;
-      if (!m) {
-        this.toMake.shift();
-        continue;
+      if (!m) continue;
+      ran = true;
+      let art: Art | null = null;
+      let threw = false;
+      try {
+        art = m.make();
+      } catch (e) {
+        threw = true;
+        this.fail(s, e);
       }
-      const art = m.make();
       if (art) {
-        this.toMake.shift();
         m.art = art;
         this.made++;
         n++;
         this.send(s);
       }
+      // (One step of several: its next after whatever else waits. A statue's close-up, 55 steps, held a newcomer's tag up for a second.)
+      else if (!threw) this.toMake.push(s);
       if (this.now() - t0 >= budgetMs) break;
     }
-    if (n && REC) REC.made(n, this.now() - t0);
+    // (`?report`: every slice that made anything, a step of a long job too, in "Between frames".)
+    if (ran && REC) REC.made(n, this.now() - t0);
     if (!upload) return this.toMake.length > 0;
     // (The context lost: nothing can go up, and nothing is held. Once it's back the town puts everything on the GPU again under its
     // loading card, and `settle` follows.)
@@ -199,6 +223,19 @@ export class PictureService {
     return this.busy;
   }
 
+  /**
+   * A picture whose `make` threw (a 2D context the browser wouldn't give, on a phone out of canvas memory): it's off the queue, what
+   * it draws now (nothing, or its last stamp's picture) stays, and it isn't made again until it's asked for with another stamp.
+   * Said once (`onFail`). Until the review of phase 2 the throw came out of `pump` with the slot still first in line: every later
+   * slice threw at it again, and nothing else was ever made.
+   */
+  private fail(s: Slot, error: unknown): void {
+    s.bad = s.next!.stamp;
+    s.next = null;
+    this.failed++;
+    this.onFail?.(s.key, error, s.hold);
+  }
+
   /** Hands a made picture's canvases to the painter (each once, however many keys share it). */
   private send(s: Slot): void {
     for (const cv of srcsOf(s.next!.art!)) {
@@ -206,6 +243,7 @@ export class PictureService {
       this.refs.set(cv, n + 1);
       if (n === 0) this.painter.keep?.(cv, s.group);
     }
+    s.next!.sent = true;
     this.sent.push(s);
   }
 
@@ -222,9 +260,11 @@ export class PictureService {
   }
 
   /**
-   * What the GPU holds of the pictures handed over is ready: it takes its key's place (the one it replaces let go). `all`: the painter has been through everything it was handed, so one not held found no room: the least lately asked for of
-   * its group that may go make room (not one asked for in this frame or the last) and it's handed over again; with none to go, it
-   * waits (`RETRY_TICKS`, or until one of its group is dropped).
+   * What the GPU holds of the pictures handed over is ready: it takes its key's place (the one it replaces let go). `all`: the
+   * painter has been through everything it was handed, so one not held found no room. Then, once a try: the least lately asked for
+   * of its group that may go (not one asked for in this frame or the last) and whose places would take it (`evict`) make room, up to
+   * `EVICT_MAX`, and it's handed over again. If that made no room either, or none may go, it waits (`RETRY_TICKS`, or until one of
+   * its group is dropped): never round after round until its whole group is gone (the review of phase 2).
    */
   settle(all: boolean): void {
     /** Those handed over again, room made: uploaded by the next slice, settled after it. */
@@ -245,10 +285,12 @@ export class PictureService {
         if (old) this.letGo(old);
         continue;
       }
-      // No room: what it did get is given back, room is made if any can be, and it's handed over again.
+      // No room: what it did get is given back; room is made if any can be (one round a try) and it's handed over again.
       this.letGo(m.art!);
+      m.sent = false;
       let room = 0;
-      while (room < EVICT_MAX && this.evict(s)) room++;
+      if (!m.tried) while (room < EVICT_MAX && this.evict(s)) room++;
+      m.tried = room > 0;
       if (room) again.push(s);
       else {
         s.retryAt = this.tickNo + RETRY_TICKS;
@@ -258,24 +300,33 @@ export class PictureService {
     for (const s of again) this.send(s);
   }
 
-  /** Lets go the least lately asked for picture of `for_`'s group that may go (not held, ready, not asked for in this frame or the last). */
+  /**
+   * Lets go the least lately asked for picture of `for_`'s group that may go (not held, ready, not asked for in this frame or the
+   * last) and whose going could make `for_` room: one of its places would take one of `for_`'s pictures (the painter's `fits`: a
+   * freed place keeps its shelf's height, so a picture on a shelf of another height makes none by going). Those waiting for room
+   * aren't woken (`drop` does that): each has its own try.
+   */
   private evict(for_: Slot): boolean {
+    const want = srcsOf(for_.next!.art!);
+    const fits = this.painter.fits;
     let old: Slot | null = null;
     for (const s of this.slots.values()) {
       if (s === for_ || s.group !== for_.group || s.hold || !s.art || s.next || s.used >= this.tickNo - 1) continue;
-      if (!old || s.used < old.used) old = s;
+      if (old && s.used >= old.used) continue;
+      if (fits && !srcsOf(s.art).some((cv) => want.some((w) => this.painter.fits!(w, cv)))) continue;
+      old = s;
     }
     if (!old) return false;
     this.evicted++;
-    this.drop(old.key);
+    this.remove(old);
     return true;
   }
 
-  /** (Tests, `__townPaint`) How many pictures are held, by group, how many wait, how many were made and let go to make room. */
-  stats(): { ready: number[]; waiting: number; stuck: number; made: number; evicted: number } {
+  /** (Tests, `__townPaint`) How many pictures are held, by group, how many wait, how many were made, let go to make room, and failed. */
+  stats(): { ready: number[]; waiting: number; stuck: number; made: number; evicted: number; failed: number } {
     const ready: number[] = [];
     for (const s of this.slots.values()) if (s.art) ready[s.group] = (ready[s.group] ?? 0) + 1;
     for (let g = 0; g < ready.length; g++) ready[g] ??= 0;
-    return { ready, waiting: this.waiting, stuck: this.stuck.length, made: this.made, evicted: this.evicted };
+    return { ready, waiting: this.waiting, stuck: this.stuck.length, made: this.made, evicted: this.evicted, failed: this.failed };
   }
 }

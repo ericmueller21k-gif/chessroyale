@@ -378,11 +378,16 @@ export function painterGL(cv: HTMLCanvasElement, onLost: (lost: boolean) => void
 const wOf = (e: Entry) => (e.src as HTMLCanvasElement).width;
 const hOf = (e: Entry) => (e.src as HTMLCanvasElement).height;
 /**
+ * (Pure: tests) Whether a shelf `sh` texels high takes a picture `H` high (padding included): as tall, or up to half as tall again.
+ * The one rule for a shelf (`fitShelf`), a freed place (`takeFree`) and what may be let go to make room (`GLPainter.fits`).
+ */
+export const shelfTakes = (sh: number, H: number): boolean => sh >= H && sh <= H * 1.5 + 8;
+/**
  * The shelf on `pg` a W x H picture (padding included) goes on: one as tall or up to half as tall again with room left, or a new one
  * under the others; null if the page is full. `dry`: only says whether it would fit (nothing taken).
  */
 function fitShelf(pg: { shelves: { y: number; h: number; x: number }[]; top: number }, W: number, H: number, dry = false): { y: number; h: number; x: number } | null {
-  const s = pg.shelves.find((sh) => sh.h >= H && sh.h <= H * 1.5 + 8 && PAGE - sh.x >= W);
+  const s = pg.shelves.find((sh) => shelfTakes(sh.h, H) && PAGE - sh.x >= W);
   if (s) return s;
   if (pg.top + H > PAGE) return null;
   if (dry) return { y: pg.top, h: H, x: 0 };
@@ -439,7 +444,7 @@ export function giveFree(free: FreePlace[], x: number, y: number, w: number, h: 
 export function takeFree(free: FreePlace[], W: number, H: number): { x: number; y: number; h: number } | null {
   for (let i = 0; i < free.length; i++) {
     const f = free[i]!;
-    if (f.h < H || f.h > H * 1.5 + 8 || f.w < W) continue;
+    if (!shelfTakes(f.h, H) || f.w < W) continue;
     const at = { x: f.x, y: f.y, h: f.h };
     f.x += W;
     f.w -= W;
@@ -447,6 +452,20 @@ export function takeFree(free: FreePlace[], W: number, H: number): { x: number; 
     return at;
   }
   return null;
+}
+
+/**
+ * (Pure: tests) A place on page `pg` for a W x H picture (padding included), taken: a place a picture let go left free first, then a
+ * shelf. Its top left, its shelf's height, and whether another picture was there before. Null: this page has no room for it.
+ */
+export function placeOn(pg: { shelves: { y: number; h: number; x: number }[]; top: number; free: FreePlace[] }, W: number, H: number): { x: number; y: number; h: number; reused: boolean } | null {
+  const f = takeFree(pg.free, W, H);
+  if (f) return { ...f, reused: true };
+  const s = fitShelf(pg, W, H);
+  if (!s) return null;
+  const at = { x: s.x, y: s.y, h: s.h, reused: false };
+  s.x += W;
+  return at;
 }
 
 /**
@@ -748,6 +767,16 @@ class GLPainter implements Painter {
   }
 
   /**
+   * Whether letting `held` go could make room for `src`: `held` is on a shelf that takes `src`'s height (`shelfTakes`). A freed place
+   * keeps its shelf's height and a shelf is never given back, so letting go a picture on any other shelf makes none (the review of
+   * phase 2: a statue's quote no shelf took had every tag let go for it, again every second).
+   */
+  fits(src: CanvasImageSource, held: CanvasImageSource): boolean {
+    const e = this.reg.get(held);
+    return !!e && !!e.page && e.gen === this.gen && shelfTakes(e.sh, (src as HTMLCanvasElement).height + 2 * PAD);
+  }
+
+  /**
    * Lets `src` go: its place on its page is free for the next picture that fits (its texels stay until then: nothing draws them), a
    * big one's own texture is deleted. One still waiting for `kept` isn't uploaded.
    */
@@ -948,12 +977,16 @@ class GLPainter implements Painter {
     const t = e.tex! as Tex;
     if (t.layer >= 0) {
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
-      // (A place another picture held: cleared first, its padding too, so smoothing at this one's edge reads nothing of the old one.)
+      // (A place another picture held: cleared first, its padding too, so smoothing at this one's edge reads nothing of the old one.
+      // Premultiplying is off round it: WebGL 2 refuses an array's upload to an array texture while it's on (INVALID_OPERATION, the
+      // old texels left as they were: the review of phase 2), and zeros are zeros either way.)
       if (e.reused) {
         const W = w + 2 * PAD;
         const H = h + 2 * PAD;
         if (this.zeros.length < W * H * 4) this.zeros = new Uint8Array(W * H * 4);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, e.x - PAD, e.y - PAD, t.layer, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.zeros);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       }
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, e.x, e.y, t.layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, s);
     } else {
@@ -1006,29 +1039,17 @@ class GLPainter implements Painter {
   }
 
   private shelf(pg: Page, e: Entry, W: number, H: number): boolean {
-    // (A place a picture let go left free, first.)
-    const f = takeFree(pg.free, W, H);
-    if (f) {
-      this.reuses++;
-      e.tex = pg.tex;
-      e.page = pg;
-      e.x = f.x + PAD;
-      e.y = f.y + PAD;
-      e.sy = f.y;
-      e.sh = f.h;
-      e.reused = true;
-      pg.entries.push(e);
-      return true;
-    }
-    const s = fitShelf(pg, W, H);
-    if (!s) return false;
+    // (A place a picture let go left free, first; then a shelf: `placeOn`.)
+    const at = placeOn(pg, W, H);
+    if (!at) return false;
+    if (at.reused) this.reuses++;
     e.tex = pg.tex;
     e.page = pg;
-    e.x = s.x + PAD;
-    e.y = s.y + PAD;
-    e.sy = s.y;
-    e.sh = s.h;
-    s.x += W;
+    e.x = at.x + PAD;
+    e.y = at.y + PAD;
+    e.sy = at.y;
+    e.sh = at.h;
+    e.reused = at.reused;
     pg.entries.push(e);
     return true;
   }
@@ -1310,6 +1331,36 @@ class GLPainter implements Painter {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return each;
+  }
+
+  /**
+   * (Tests, `__townPadding`) The pictures placed where another, let go, had been, and how many texels of the clear pixels round them
+   * (PAD on each side) aren't clear: none, ever (`upload` clears a freed place before its next picture). Each page is read once.
+   */
+  padding(): { reused: number; dirty: number } {
+    const { gl } = this;
+    const out = { reused: 0, dirty: 0 };
+    if (this.lost) return out;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, (this.readFb ??= gl.createFramebuffer()));
+    const d = new Uint8Array(PAGE * PAGE * 4);
+    for (const pg of this.pages) {
+      const es = pg.entries.filter((e) => e.reused && e.page === pg && e.gen === this.gen);
+      if (!es.length) continue;
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.atlas, 0, pg.tex.layer);
+      gl.readPixels(0, 0, PAGE, PAGE, gl.RGBA, gl.UNSIGNED_BYTE, d);
+      for (const e of es) {
+        out.reused++;
+        for (let y = e.y - PAD; y < e.y + e.h + PAD; y++)
+          for (let x = e.x - PAD; x < e.x + e.w + PAD; x++) {
+            // (Inside the picture: on to its right edge.)
+            if (y >= e.y && y < e.y + e.h && x === e.x) x += e.w;
+            const j = (y * PAGE + x) * 4;
+            if (d[j]! | d[j + 1]! | d[j + 2]! | d[j + 3]!) out.dirty++;
+          }
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
   }
 
   dispose(): void {

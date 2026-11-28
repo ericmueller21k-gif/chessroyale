@@ -130,6 +130,10 @@ export interface Painter {
   holds?(src: CanvasImageSource): boolean;
   /** (With `keep`) Lets `src` go: its place on its page is free for another picture (a big one's own texture is deleted). */
   free?(src: CanvasImageSource): void;
+  /** (With `keep`) Whether letting `held` go could make room for `src`: its place is on a shelf that takes `src`'s height. */
+  fits?(src: CanvasImageSource, held: CanvasImageSource): boolean;
+  /** (WebGL, tests) Pictures placed where another had been, and the texels of the clear pixels round them that aren't clear (none). */
+  padding?(): { reused: number; dirty: number };
   /**
    * (With `keep`, the loading screen, before `kept`; Nov 25) Whole pages (the build's baked files), uploaded whole by `kept`, each
    * placed on the atlas's layers: each picture on them kept as `keep` keeps one, where its page put it, never uploaded alone. `fill`

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, tagAlpha, type TagKind } from "../src/town/tags.ts";
+import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
 
 /**
  * The people's name tags (Eric, Oct 28, after trying 50 bots; docs/areas/town-square.md, "Name tags"): tags show only near you by default
@@ -205,5 +205,14 @@ describe("the kinds of tag: yours gold, a pawn's white, a boss's sidekick's blue
   it("tells the three kinds apart", () => {
     const kinds: TagKind[] = ["you", "bot", "sidekick"];
     expect(new Set(kinds.map((k) => TAG_STYLE[k].pill)).size).toBe(3);
+  });
+
+  it("a tag's picture's key (the picture service's, render.ts `tagPic`) has its kind in it: the same name is three pictures, a sidekick's never a pawn's white one (#399); another size or name is another too", () => {
+    const kinds: TagKind[] = ["you", "bot", "sidekick"];
+    expect(new Set(kinds.map((k) => tagKey(k, 12, "Squirt"))).size).toBe(3);
+    expect(tagKey("bot", 12, "Squirt")).toBe("tag|bot|12|Squirt");
+    expect(new Set([tagKey("bot", 12, "Squirt"), tagKey("bot", 9, "Squirt"), tagKey("bot", 12, "Tex")]).size).toBe(3);
+    // (A name with the key's own separator in it can't pass for another kind's or size's.)
+    expect(tagKey("bot", 12, "sidekick|12|Squirt")).not.toBe(tagKey("sidekick", 12, "Squirt"));
   });
 });

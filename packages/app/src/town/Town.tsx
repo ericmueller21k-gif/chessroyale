@@ -73,7 +73,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, ROOM_BOSS_MUSIC, TOWN_ITEM_FRAMES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { reportBakedFallback, reportTownFallback, reportTownLate } from "../problems.ts";
+import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { PIC_GROUP } from "./picture-service.ts";
 import { adoptOrKeep, loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
@@ -2296,6 +2296,16 @@ function startTown(
       if (r.svc.pump(f.picSliceMs) && !raf) setTimeout(pumpSoon, 50);
     }, 0);
   };
+  // A picture whose maker threw (picture-service.ts `fail`; a phone out of canvas memory gives no 2D context): said once
+  // (problems.ts), left out, and the rest are made as ever. Under the loading card (the first load's, a lost context's) one the
+  // first frame needs fails the load instead, the Retry card (thrown on, out of the pump, to `loadTown`'s catch): never a half
+  // town. Those are the town's own, which the service holds for good: a sign, a home's name, a pawn, the sky, a table's pieces.
+  // Not someone's tag, outfit, ride or line (who's here must never keep you out), nor a statue's close-up (held too, but nothing
+  // shows it until you walk up to one, and then the world's figure stands in).
+  r.svc.onFail = (key, error, hold) => {
+    reportTownPicture(key, error);
+    if (hold && (loading || refilling) && !key.startsWith("close|")) throw error;
+  };
   /** The frames start again. `gap`: after a pause (a hidden tab, a test's hold): the recorder and the pill start afresh. Back from a
    * room (`resume`) they don't: the room's frames led up to this one, and its time is seen. */
   const run = (gap = true) => {
@@ -3071,6 +3081,8 @@ function startTown(
     return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: r.svc.stats() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
+  /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
+  const hookPadding = () => (testSwitchesAllowed() ? (painter.padding?.() ?? null) : null);
   const hookPictureSum = (each = false) => {
     if (!testSwitchesAllowed() || !r.pics) return null;
     const gpu = painter.texels?.(r.pics.list) ?? null;
@@ -3096,7 +3108,7 @@ function startTown(
   };
   /** (Tests) The chips: how many faces have been drawn (one a place at most, `chipFaceFor`). */
   const hookChips = () => (testSwitchesAllowed() ? { faces: chipFaces } : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum });
+  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -3117,7 +3129,7 @@ function startTown(
     // (Tests: how many times this page has loaded the street town; back from a tower floor it never loads twice, Nov 27.)
     const w = window as unknown as { __townLoads?: number };
     w.__townLoads = (w.__townLoads ?? 0) + 1;
-    // (Your name now, as each frame sets it: the loading screen makes your tag's pictures, render.ts `makeLabels`.)
+    // (Your name now, as each frame sets it: the loading screen makes your tag's pictures, render.ts `askAhead`.)
     town.you.name = playerName();
     // (The room the picture service's groups have on the GPU beyond what this screen puts there: feel.ts `picRoom`, paint-gl.ts.)
     painter.reserve?.(PIC_GROUP.text, f.picRoom.text);

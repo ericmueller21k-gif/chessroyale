@@ -51,10 +51,10 @@ import { Pictures } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, figureArt, roofKey, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
 import { stepChar } from "./kit/bake.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, bossNextLine, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
-import { TAG_STYLE, easeTag, namesMode, tagAlpha, type NamesMode, type TagKind } from "./tags.ts";
+import { TAG_STYLE, easeTag, namesMode, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -762,13 +762,12 @@ export class Renderer {
     return c ?? BLANK();
   }
   /**
-   * The statues' close-up drawings: each asked of the picture service a little after the town shows (`closeBuildAfterMs`; at once, and
-   * first, for one the camera is coming in on) and made there between frames, a step a call (`closeStep`); when each was first drawn.
+   * The statues' close-up drawings: each asked of the picture service on the loading screen (`askAhead`) and made there under its
+   * card, a step a call (`closeStep`); when each was first drawn.
    */
   private readonly closeReady: number[] = STATUES.map(() => NaN);
   private readonly closeJobs: ({ steps: ReturnType<typeof statueSteps>; layers: { part: import("../characters/sprite.ts").Part; at: readonly [number, number] }[] | null; next: number; cv: HTMLCanvasElement | null } | null)[] = STATUES.map(() => null);
   private readonly closeKeys = STATUES.map((_, i) => `close|${i}`);
-  private buildFrom = NaN;
   /** The quotes' lettering laid out, by statue, size (device pixels a font pixel) and leading: its lines and its picture's size and key. */
   private readonly quoteLay = new Map<string, QuoteLay>();
   /** How deep (squares ahead of the camera) the statue in close-up stands: the people nearer than it fade. */
@@ -1126,7 +1125,6 @@ export class Renderer {
       this.sightN = seenWorked();
       REC!.sight(performance.now() - sightT);
     }
-    this.askCloseUps(now);
     REC?.mark(P.camera);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
@@ -1230,22 +1228,15 @@ export class Renderer {
   }
 
   /**
-   * Asks for the statues' close-up drawings ahead: a little after the page opens, or at once (and before whatever else waits) for one
-   * the camera is coming in on. Nothing is made here: the picture service makes each between frames (`closeStep`).
+   * Statue `i`'s close-up drawing, once the picture service has made it (null until then: the world's figure is drawn). Asked for on
+   * the loading screen (`askAhead`), so its steps (about 66 slices for the two, six of them 16 to 30 ms on a slowed phone) all run
+   * under the card: until the review of phase 2 they started 1.5 s after the first frame, in the first seconds of play.
    */
-  private askCloseUps(now: number): void {
-    if (Number.isNaN(this.buildFrom)) this.buildFrom = now + TOWN_FEEL.closeBuildAfterMs;
-    const want = this.close.i;
-    if (now < this.buildFrom && want < 0) return;
-    for (let i = 0; i < STATUES.length; i++) if (want === i || now >= this.buildFrom) this.closePic(i);
-    if (want >= 0) this.svc.hurry(this.closeKeys[want]!);
-  }
-  /** Statue `i`'s close-up drawing, once the picture service has made it (null until then: the world's figure is drawn). */
   private closePic(i: number): { cv: HTMLCanvasElement } | null {
     return this.svc.ask(PIC_GROUP.looks, this.closeKeys[i]!, 0, () => this.closeStep(i), true);
   }
   /**
-   * (The picture service's, between frames) One step of statue `i`'s close-up drawing: a step of its sculpting, or one layer drawn
+   * (The picture service's, on the loading screen) One step of statue `i`'s close-up drawing: a step of its sculpting, or one layer drawn
    * (outlined and colored) on its canvas. Its picture once the last layer is on; null until then (called again).
    */
   private closeStep(i: number): { cv: HTMLCanvasElement } | null {
@@ -1718,12 +1709,10 @@ export class Renderer {
         b.onScreen = !it.faded && it.fx > -40 && it.fx < this.W + 40 && it.fy > 0 && it.hy < this.H && bandOf(v, it.dx, it.dz) < 0.6; // (a boss deep in the haze doesn't talk)
         this.fade = 1;
         // (Its next line's bubble asked for now, ahead of the line (Nov 28, phase 2): a boss on screen talks only once it's made,
-        // world.ts `updateSpeech`. Until then a line's bubble was made and uploaded in the frame it first showed.)
+        // world.ts `updateSpeech`. Until then a line's bubble was made and uploaded in the frame it first showed. The line itself is
+        // picked in the world's tick, `pickLines`: nothing here takes the town's random numbers.)
         // (With the bosses hushed, a test's switch, no line is coming: none asked for.)
-        if (b.onScreen && town.speech.next < Infinity) {
-          const next = bossNextLine(town, b);
-          b.lineReady = !next || !!this.bubblePic(next);
-        }
+        if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) b.lineReady = !!this.bubblePic(b.nextLine);
         if (town.speech.boss === b) {
           this.bubble.on = true;
           this.bubble.text = town.speech.line;
@@ -3162,13 +3151,32 @@ export class Renderer {
     return this.DPR < TOWN_FEEL.picOneSizeFrom ? NAME_EVERY : TOWN_FEEL.namePicSizes;
   }
 
-  /** Home `i`'s name's picture for drawing at `size`: the picture service's, made at `picSize` (null: not made yet). Never let go. */
+  /**
+   * Home `i`'s name's picture for drawing at `size`: the picture service's, made at `picSize`. Never let go. Until it's made, the one
+   * of the nearest size that is (`nearPic`); null: none yet.
+   */
   private namePic(i: number, size: number): NameArt | null {
     const S = picSize(this.nameSizes(), size);
     const keys = (this.nameKeys[i] ??= []);
-    return this.svc.ask(PIC_GROUP.text, (keys[S] ??= `name|${i}|${S}`), this.labelStamp(NAME_FONT[S]!), () => this.paintName(i, S), true);
+    return this.svc.ask(PIC_GROUP.text, (keys[S] ??= `name|${i}|${S}`), this.labelStamp(NAME_FONT[S]!), () => this.paintName(i, S), true) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
   }
   private readonly nameKeys: string[][] = [];
+  /**
+   * A label's picture of the size nearest `S` that is ready, among its sizes' keys (`keys[from]` to `keys[from + n - 1]`, by size):
+   * drawn, scaled, for the few slices until the one asked for is made. A screen's pixel ratio crossing `picOneSizeFrom` (a window
+   * dragged from a laptop's screen to a monitor) makes every label's key a new one: until the review of phase 2 your own tag, the
+   * others' and the homes' names blinked out meanwhile.
+   */
+  private nearPic<T extends { cv: HTMLCanvasElement }>(keys: readonly (string | undefined)[], from: number, n: number, S: number): T | null {
+    let best: T | null = null;
+    let gap = Infinity;
+    for (let s = 0; s < n; s++) {
+      const key = keys[from + s];
+      const a = key && Math.abs(s - S) < gap ? this.svc.get<T>(key) : null;
+      if (a) ((best = a), (gap = Math.abs(s - S)));
+    }
+    return best;
+  }
 
   /** Home `i`'s name's picture at font size `S` (NAME_FONT): two rows, `rh` device pixels each, its outline and its white. */
   private paintName(i: number, S: number): NameArt {
@@ -3210,9 +3218,10 @@ export class Renderer {
    * (The loading screen; Nov 25: Eric's laptop, "1063 uploads" in 15 s of walking.) Everything the device makes that the town can
    * show from its first frame, asked of the picture service here, so the loading screen makes and uploads it under its card
    * (`warm`'s next job, then Town.tsx's): every home's sign and its name, the tags of everyone in the town now, each one's pawn,
-   * the sky's clouds and sun for every hour, the tables' pieces and clock digits, the "zzz", the bubble's tail, and the bubble of a
-   * line being said as the town opens (a boss's goodbye). Whoever comes later has theirs asked for as they come (`askTags`), and a
-   * line its bubble while its boss is on screen, before it's said.
+   * the sky's clouds and sun for every hour, the tables' pieces and clock digits, the "zzz", the bubble's tail, the bubble of a
+   * line being said as the town opens (a boss's goodbye), and the statues' close-ups (shown only once you walk up to one, but made
+   * in steps, some of them long: all of it under the card). Whoever comes later has theirs asked for as they come (`askTags`), and
+   * a line its bubble while its boss is on screen, before it's said.
    */
   private askAhead(): void {
     for (const sg of this.signs) this.signArt(sg);
@@ -3227,6 +3236,7 @@ export class Renderer {
     this.tailArt();
     this.svc.ask(PIC_GROUP.text, "zzz", 0, zzzPic, true);
     if (this.town.speech.boss) this.bubblePic(this.town.speech.line);
+    for (let i = 0; i < STATUES.length; i++) this.closePic(i);
     this.askLooks();
   }
 
@@ -3262,7 +3272,7 @@ export class Renderer {
 
   /**
    * (The loading screen) The labels' fonts, asked for now: a promise a font, settled once it's in or has failed (Town.tsx waits for
-   * them before the labels are made, `makeLabels`; a label drawn before its font came is drawn again when it does, as ever).
+   * them before the labels are made, `askAhead`; a label drawn before its font came is drawn again when it does, as ever).
    */
   labelFonts(): Promise<unknown>[] {
     const fonts = typeof document === "undefined" ? undefined : document.fonts;
@@ -3596,9 +3606,10 @@ export class Renderer {
   }
 
   /**
-   * A name tag's picture for drawing at size `s`: the picture service's, one a name and kind, made at `picSize` (the biggest a tag
-   * shows at) and scaled by the GPU; null until it's made. Asked for every frame it's drawn, so the tags in use stay and the one
-   * least lately drawn makes room when the text's pages fill. Made again when the device's pixel ratio changes or its font comes.
+   * A name tag's picture for drawing at size `s`: the picture service's, one a name and kind (`tagKey`), made at `picSize` (the
+   * biggest a tag shows at) and scaled by the GPU; until it's made, the one of the nearest size that is (`nearPic`), or null. Asked
+   * for every frame it's drawn, so the tags in use stay and the one least lately drawn makes room when the text's pages fill. Made
+   * again when the device's pixel ratio changes or its font comes.
    */
   private tagPic(text: string, kind: TagKind, s: number): TagArt | null {
     const S = picSize(this.tagSizes(), s);
@@ -3608,8 +3619,8 @@ export class Renderer {
       if (this.tagKeys.size > 4096) this.tagKeys.clear();
       this.tagKeys.set(text, (keys = []));
     }
-    const k = TAG_KINDS.indexOf(kind) * 16 + S;
-    return this.svc.ask(PIC_GROUP.text, (keys[k] ??= `tag|${kind}|${S}|${text}`), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind));
+    const k0 = TAG_KINDS.indexOf(kind) * 16;
+    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, 16, S);
   }
 
   /**

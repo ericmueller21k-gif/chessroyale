@@ -891,11 +891,11 @@ export interface Boss {
   held: boolean;
   lastLine: string | null;
   /**
-   * The line it says next, as the bubble shows it (`bossNextLine`: picked ahead, Nov 28, so its bubble's picture is made before the
+   * The line it says next, as the bubble shows it (`pickLines`: picked ahead, Nov 28, so its bubble's picture is made before the
    * line starts); null: not picked yet.
    */
   nextLine: string | null;
-  /** Whether that line's bubble is made (render.ts sets it as it draws the boss on screen; true where nothing draws): it talks only then. */
+  /** Whether that line's bubble is made (false as the line is picked; render.ts sets it as it draws the boss on screen): it talks only then. */
   lineReady: boolean;
 }
 
@@ -1266,6 +1266,7 @@ export function keepApart(t: Town): void {
 
 /** One tick of the town's life: everyone steps, the bosses roam, a bot may walk, a boss may talk. */
 export function tick(t: Town, now: number): void {
+  pickLines(t);
   for (const w of t.all) w.update(now);
   keepApart(t);
   bossesRoam(t, now);
@@ -1591,8 +1592,8 @@ function updateSpeech(t: Town, now: number): void {
   }
   if (s.boss || now < s.next) return;
   s.next = now + between(t, f.speechGapMs);
-  // (Its next line picked ahead and its bubble made, Nov 28: `bossNextLine`, `lineReady`.)
-  const cands = t.bosses.filter((b) => b.onScreen && b.lineReady && bossNextLine(t, b) !== null);
+  // (Its next line picked ahead and its bubble made, Nov 28: `pickLines`, `lineReady`.)
+  const cands = t.bosses.filter((b) => b.onScreen && b.lineReady && b.nextLine !== null);
   if (!cands.length) return;
   const b = pick(t, cands);
   s.boss = b;
@@ -1602,18 +1603,23 @@ function updateSpeech(t: Town, now: number): void {
 }
 
 /**
- * The line boss `b` says next, as its bubble shows it (null: it has none; a stand-in talks only when you Talk to him): picked the
- * first time it's asked for after its last line, never the one it said last. Known before it's said (Nov 28, the town's structure,
- * phase 2), so the town makes its bubble's picture ahead (render.ts) and the line starts with its bubble there.
+ * The line each boss on screen says next, as its bubble shows it, picked once its last is said (a stand-in has none: it talks only
+ * when you Talk to him), never the one it said last. Known before it's said (Nov 28, the town's structure, phase 2), so the town
+ * makes its bubble's picture ahead (render.ts, which says once it's made: `lineReady`) and the line starts with its bubble there.
+ * Picked here, first thing in the tick, never in the draw (the review of phase 2: the draw took the town's random numbers, so a
+ * warm-up frame more or less changed the bots' walks for a seed). With the bosses hushed (a test's switch) no line is coming: none.
  */
-export function bossNextLine(t: Town, b: Boss): string | null {
-  if (b.nextLine !== null) return b.nextLine;
-  if (!hasTownBoss(b.home)) return null;
-  const pool = SELECT_LINES[b.home.id] ?? [];
-  if (!pool.length) return null;
-  const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
-  b.lastLine = line;
-  return (b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?")); // (Moo's pixel icons, as plain characters here)
+function pickLines(t: Town): void {
+  if (t.speech.next === Infinity) return;
+  for (const b of t.bosses) {
+    if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
+    const pool = SELECT_LINES[b.home.id] ?? [];
+    if (!pool.length) continue;
+    const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
+    b.lastLine = line;
+    b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+    b.lineReady = false;
+  }
 }
 
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */

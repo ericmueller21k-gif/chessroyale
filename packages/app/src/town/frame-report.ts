@@ -20,7 +20,7 @@
 export const P = {
   /** Town.tsx's frame before the drawing: input, the walkers, bots and bosses (world.ts tick), the camera's spring and turn. */
   logic: 0,
-  /** render.ts draw's set-up: the camera's numbers, the lens, the statues' close-ups made ahead. */
+  /** render.ts draw's set-up: the camera's numbers, the lens. */
   camera: 1,
   /** The sky (sky-draw.ts). */
   sky: 2,
@@ -243,7 +243,7 @@ export class FrameRec {
     const by = this.run.upsBy;
     by.set(k, (by.get(k) ?? 0) + 1);
   }
-  /** (picture-service.ts `pump`) `n` pictures made between frames, in `ms`. */
+  /** (picture-service.ts `pump`) A slice between frames: `n` pictures finished in it, and its `ms` (a step of a long job's too). */
   made(n: number, ms: number): void {
     if (this.state !== "rec") return;
     this.run.between.made += n;

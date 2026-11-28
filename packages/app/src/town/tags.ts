@@ -17,6 +17,13 @@ export type TagKind = "you" | "bot" | "sidekick";
  * #399 check). The sidekicks' blue is `#1d4ed8` at the pill's usual alpha: white text on it reads at 6.7:1 (more than the 4.5:1 of
  * WCAG AA), and it stands out from the day sky, the sand, the grass and the night sky (docs/decisions/2026-10-28-name-tags-near-you.md).
  */
+/**
+ * The picture service's key for a tag's picture (render.ts `tagPic`): its kind, the font size it's made at and its name. The kind is
+ * part of it: a sidekick's blue tag, a pawn's white and yours gold are three pictures of the same name (Oct 28, #399: one cache
+ * entry a name drew a sidekick's tag white).
+ */
+export const tagKey = (kind: TagKind, size: number, text: string): string => `tag|${kind}|${size}|${text}`;
+
 export const TAG_STYLE: Readonly<Record<TagKind, { pill: string; ink: string }>> = {
   you: { pill: "rgba(255,215,106,.96)", ink: "#1f2530" },
   bot: { pill: "rgba(255,255,255,.92)", ink: "#1f2530" },

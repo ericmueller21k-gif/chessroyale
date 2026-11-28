@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { FrameRec, setRec } from "../src/town/frame-report.ts";
+import { giveFree, placeOn, shelfTakes, type FreePlace } from "../src/town/paint-gl.ts";
+import { ATLAS } from "../src/town/paint.ts";
 import { PIC_GROUP, PictureService } from "../src/town/picture-service.ts";
 
 /**
@@ -8,6 +11,8 @@ import { PIC_GROUP, PictureService } from "../src/town/picture-service.ts";
  * when a group's pages are full the picture least lately asked for makes room, never one in use or one held; no room: it waits.
  * (Until phase 2 the name tags had a cache of their own, tags.ts `TagCache`, with the same rules: its three checks are the first
  * three below, on the service.)
+ * The review of phase 2: a job in steps goes to the back of the queue after each; a `make` that throws fails alone; and only
+ * pictures whose places would take the new one are let go, a round a try (the last block, on the atlas's own packing).
  */
 type Cv = { id: string; width: number };
 const cv = (id: string): Cv => ({ id, width: 8 });
@@ -136,6 +141,73 @@ describe("the picture service: asked ahead, made and uploaded between frames, dr
     expect(s.waiting).toBe(0);
   });
 
+  it("a job in steps never holds up the queue: after each step it goes to the back, and every slice's time is in the report's 'Between frames'", () => {
+    const p = painter();
+    let now = 0;
+    const s = new PictureService(p, () => now);
+    const rec = new FrameRec(() => now);
+    rec.state = "rec";
+    setRec(rec);
+    // A statue's close-up, 55 steps of 4 ms, asked for first; then a newcomer's tag.
+    let steps = 0;
+    s.ask(L, "close", 0, () => ((now += 4), ++steps < 55 ? null : { cv: src(cv("close")) }), true);
+    s.ask(T, "tag", 0, () => ((now += 1), { cv: src(cv("tag")) }));
+    s.pump(3);
+    expect(steps, "one step of the long job").toBe(1);
+    s.pump(3);
+    expect(s.get("tag"), "the tag is ready after two slices (it waited behind all 55 steps until the review: 56 slices)").not.toBeNull();
+    expect(s.get("close")).toBeNull();
+    expect(rec.run.between, "both slices' time counted, though only the second finished a picture").toMatchObject({ made: 1, madeMs: 9 });
+    let slices = 2;
+    while (s.busy) (s.pump(3), slices++);
+    expect(steps).toBe(55);
+    expect(s.get("close")).not.toBeNull();
+    expect(rec.run.between, "every step's time is in the report, not only the last's").toMatchObject({ made: 2, madeMs: 55 * 4 + 1 });
+    expect(slices, "a step a slice (each is over the budget; the tag rode with the second)").toBe(55);
+  });
+
+  it("a `make` that throws fails alone: said once, left out, not made again until its stamp changes, and everything else is made as ever", () => {
+    const p = painter();
+    const s = new PictureService(p);
+    const said: [string, string, boolean][] = [];
+    s.onFail = (key, e, hold) => said.push([key, (e as Error).message, hold]);
+    let tries = 0;
+    const bad = (stamp: number) => s.ask(T, "tag|bot|12|Squirt", stamp, () => { tries++; throw new Error("no 2D context"); });
+    bad(1);
+    s.ask(T, "good", 0, () => ({ cv: src(cv("good")) }));
+    s.ask(L, "sky", 0, () => { throw new Error("no 2D context"); }, true);
+    s.ask(L, "pawn", 0, () => ({ cv: src(cv("pawn")) }), true);
+    for (let i = 0; i < 5; i++) s.pump(1e9);
+    expect(p.held(), "the others are made (until the review the first throw stopped the service for good)").toEqual(["good", "pawn"]);
+    expect(said).toEqual([["tag|bot|12|Squirt", "no 2D context", false], ["sky", "no 2D context", true]]);
+    expect({ busy: s.busy, waiting: s.waiting, failed: s.stats().failed }, "nothing left waiting: the loading screen goes on").toEqual({ busy: false, waiting: 0, failed: 2 });
+    // Asked again every frame it would be drawn: left out, never made again, never said again.
+    for (let i = 0; i < 5; i++) (s.tick(), expect(bad(1)).toBeNull(), s.pump(1e9));
+    expect(tries).toBe(1);
+    expect(said.length).toBe(2);
+    // A new stamp (its font came, another pixel ratio) is a new try.
+    bad(2);
+    s.pump(1e9);
+    expect(tries).toBe(2);
+    // One that had a picture keeps it drawn when its remake throws.
+    const old = s.ask(T, "good", 0, () => ({ cv: src(cv("never")) }));
+    expect(s.ask(T, "good", 1, () => { throw new Error("no"); })).toBe(old);
+    s.pump(1e9);
+    expect(s.ask(T, "good", 1, () => { throw new Error("no"); }), "its last picture goes on being drawn").toBe(old);
+    expect(p.held()).toEqual(["good", "pawn"]);
+  });
+
+  it("what `onFail` throws comes out of the slice (the loading screen fails its load on a picture the first frame needs), the service's books straight: the next slice makes the rest", () => {
+    const p = painter();
+    const s = new PictureService(p);
+    s.onFail = (_key, e, hold) => { if (hold) throw e; };
+    s.ask(T, "sign", 0, () => { throw new Error("no 2D context"); }, true);
+    s.ask(T, "tag", 0, () => ({ cv: src(cv("tag")) }));
+    expect(() => s.pump(1e9, false)).toThrow("no 2D context");
+    expect(s.pump(1e9), "nothing more to do after it").toBe(false);
+    expect(p.held()).toEqual(["tag"]);
+  });
+
   it("a new stamp (another pixel ratio, its font come) makes it again while the old picture is still drawn, then swaps and lets the old one go", () => {
     const p = painter();
     const s = new PictureService(p);
@@ -187,6 +259,28 @@ describe("the picture service: asked ahead, made and uploaded between frames, dr
     expect(p.held()).toEqual([]);
   });
 
+  it("a picture waiting for room has given back what it handed over: dropping it, or asking for it with a new stamp, doesn't free a canvas another key shares a second time", () => {
+    const p = painter([99, 99, 2]);
+    const s = new PictureService(p);
+    const pawn = src(cv("pawn"));
+    s.ask(L, "look 1", 0, () => ({ cvs: [pawn, src(cv("hat"))] }));
+    s.pump(1e9);
+    // Look 2 shares the pawn and brings two frames of its own: no room for both, and look 1 is in use, so it waits.
+    const ask2 = (stamp: number) => s.ask(L, "look 2", stamp, () => ({ cvs: [pawn, src(cv(`f1 v${stamp}`)), src(cv(`f2 v${stamp}`))] }));
+    ask2(0);
+    s.pump(1e9);
+    expect(s.stats().stuck).toBe(1);
+    expect(p.held(), "the pawn stays: look 1 draws it").toEqual(["hat", "pawn"]);
+    // (Until the review each of these let go what look 2 had already given back: the pawn left the GPU under look 1, which went on
+    // counting it ready.)
+    ask2(1);
+    expect(p.held()).toEqual(["hat", "pawn"]);
+    s.pump(1e9);
+    s.drop("look 2");
+    expect(p.held()).toEqual(["hat", "pawn"]);
+    expect(s.get("look 1")).not.toBeNull();
+  });
+
   it("with the context lost nothing is uploaded, counted ready or let go to make room: it all waits for the town to put it back", () => {
     const p = painter([99, 1, 99]);
     const s = new PictureService(p);
@@ -200,5 +294,130 @@ describe("the picture service: asked ahead, made and uploaded between frames, dr
     expect(s.get("A")).not.toBeNull();
     expect(s.get("B")).toBeNull();
     expect(s.busy).toBe(true);
+  });
+});
+
+/**
+ * The review of phase 2, on the atlas's own packing: a painter whose pages are filled by paint-gl.ts's `placeOn` (a freed place
+ * first, then a shelf), `giveFree` and `shelfTakes`, exactly as GLPainter's `place`, `free` and `fits` use them. Only the GL upload
+ * is left out. `pages` pages of 2048 px a group.
+ */
+type Pic = { id: string; width: number; height: number };
+const pic = (id: string, width: number, height: number) => ({ id, width, height }) as unknown as CanvasImageSource;
+function atlasPainter(pages: number) {
+  const PAD = ATLAS.pad;
+  type Pg = { shelves: { y: number; h: number; x: number }[]; top: number; free: FreePlace[] };
+  const groups = new Map<number, Pg[]>();
+  const queue: [Pic, number][] = [];
+  const at = new Map<Pic, { pg: Pg; x: number; y: number; W: number; sh: number }>();
+  const p = {
+    freed: [] as string[],
+    keep(c: CanvasImageSource, group = 0) {
+      queue.push([c as unknown as Pic, group]);
+    },
+    kept() {
+      for (const [c, g] of queue.splice(0)) {
+        if (!groups.has(g)) groups.set(g, Array.from({ length: pages }, () => ({ shelves: [], top: 0, free: [] })));
+        const W = c.width + 2 * PAD;
+        for (const pg of groups.get(g)!) {
+          const a = placeOn(pg, W, c.height + 2 * PAD);
+          if (!a) continue;
+          at.set(c, { pg, x: a.x, y: a.y, W, sh: a.h });
+          break;
+        }
+      }
+      return 1;
+    },
+    holds: (c: CanvasImageSource) => at.has(c as unknown as Pic),
+    free(c: CanvasImageSource) {
+      const x = c as unknown as Pic;
+      const e = at.get(x);
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i]![0] === x) queue.splice(i, 1);
+      if (!e) return;
+      p.freed.push(x.id);
+      at.delete(x);
+      giveFree(e.pg.free, e.x, e.y, e.W, e.sh);
+    },
+    fits: (c: CanvasImageSource, held: CanvasImageSource) => {
+      const e = at.get(held as unknown as Pic);
+      return !!e && shelfTakes(e.sh, (c as unknown as Pic).height + 2 * PAD);
+    },
+    held: () => [...at.keys()].map((c) => c.id),
+  };
+  return p;
+}
+
+describe("letting go to make room, on the atlas's own shelves (the review of phase 2)", () => {
+  afterEach(() => setRec(null));
+  // A phone's text page as a long, busy session leaves it: a shelf of 5 bubbles (400 x 100), then 8 shelves of 11 tags each
+  // (170 x 232: 236 texels a shelf with their padding), shelved to the bottom (56 texels left).
+  const full = () => {
+    const p = atlasPainter(1);
+    const s = new PictureService(p);
+    const bubbles = Array.from({ length: 5 }, (_, i) => `bubble ${i}`);
+    const tags = Array.from({ length: 88 }, (_, i) => `tag ${i}`);
+    const ask = (key: string, w = 170, h = 232) => s.ask(T, key, 0, () => ({ cv: pic(key, w, h) }));
+    for (const k of bubbles) ask(k, 400, 100);
+    for (const k of tags) ask(k);
+    s.pump(1e9);
+    expect(p.held().length, "the page holds them all").toBe(93);
+    // Full: one tag more finds no room, and nothing may go (all were asked for in this frame).
+    ask("one more");
+    s.pump(1e9);
+    s.pump(1e9);
+    expect({ held: p.holds(pic("", 0, 0)), stuck: s.stats().stuck, evicted: s.evicted }).toEqual({ held: false, stuck: 1, evicted: 0 });
+    s.drop("one more");
+    return { p, s, ask, bubbles, tags };
+  };
+
+  it("a picture no shelf takes (a statue's quote, taller than every shelf) lets nothing go, however long it waits: until the review all 93 others went for it, again every second", () => {
+    const { p, s, ask } = full();
+    for (let i = 0; i < 5; i++) s.tick();
+    // 400 x 300: the tags' shelves are 236 high, the bubbles' 104, and 56 texels are left under them.
+    ask("quote", 400, 300);
+    for (let i = 0; i < 200; i++) (s.pump(1e9), s.tick(), ask("quote", 400, 300));
+    expect(s.evicted, "none let go").toBe(0);
+    expect(p.freed.filter((id) => id !== "quote" && id !== "one more"), "none left the GPU").toEqual([]);
+    expect(p.held().length).toBe(93);
+    expect({ quote: s.get("quote"), stuck: s.stats().stuck }, "it waits").toEqual({ quote: null, stuck: 1 });
+  });
+
+  it("only pictures on a shelf that takes the new one are let go, the least lately asked for first; their places side by side join into its room", () => {
+    const { p, s, ask, bubbles, tags } = full();
+    // Frames go by: every tag but the first four (side by side on the first shelf) is drawn; the bubbles never are, so they're the
+    // least lately asked for of all.
+    for (let i = 0; i < 5; i++) (s.tick(), tags.slice(4).forEach((k) => ask(k)));
+    // A long name's tag, 300 wide: no place of one tag (174) takes it.
+    ask("long tag", 300, 232);
+    s.pump(1e9);
+    s.pump(1e9);
+    expect(s.get("long tag"), "it has its room").not.toBeNull();
+    expect(p.freed.filter((id) => id.startsWith("tag ")), "the four tags not drawn made it: a bubble's shelf (104 high) couldn't take it").toEqual(tags.slice(0, 4));
+    expect(bubbles.every((k) => s.get(k)), "every bubble is still there, though none was asked for since the start").toBe(true);
+    expect(s.evicted).toBe(4);
+  });
+
+  it("stops after a round that made no room: one round of four a try, not round after round until all that may go are gone", () => {
+    const { p, s, ask, tags } = full();
+    // Eight tags not drawn, each on a shelf of its own (no two side by side): tags 0, 12, 24, 36 the least lately, then 48, 60, 72, 84.
+    const first = [0, 12, 24, 36].map((i) => tags[i]!);
+    const next = [48, 60, 72, 84].map((i) => tags[i]!);
+    const drawn = tags.filter((k) => !first.includes(k) && !next.includes(k));
+    const frame = (also: string[] = []) => (s.tick(), [...drawn, ...also].forEach((k) => ask(k)));
+    frame(next);
+    for (let i = 0; i < 3; i++) frame();
+    ask("long tag", 300, 232);
+    for (let i = 0; i < 10; i++) (s.pump(1e9), frame(), ask("long tag", 300, 232));
+    expect(p.freed.filter((id) => id.startsWith("tag ")), "one round: the four least lately drawn. Their places, apart, don't take it").toEqual(first);
+    expect({ evicted: s.evicted, stuck: s.stats().stuck, tag: s.get("long tag") }, "and then it waits (until the review the next slice let four more go, and so on)").toEqual({ evicted: 4, stuck: 1, tag: null });
+    // Its next try, a second of frames later: one more round.
+    for (let i = 0; i < 60; i++) (s.pump(1e9), frame(), ask("long tag", 300, 232));
+    expect(s.evicted).toBe(8);
+    for (let i = 0; i < 200; i++) (s.pump(1e9), frame(), ask("long tag", 300, 232));
+    expect(s.evicted, "nothing more may go (the rest are drawn every frame): nothing more is let go").toBe(8);
+    // A place freed is the next picture's that fits it: a newcomer's tag takes one, nothing let go for it.
+    ask("newcomer", 150, 232);
+    s.pump(1e9);
+    expect({ newcomer: !!s.get("newcomer"), evicted: s.evicted }).toEqual({ newcomer: true, evicted: 8 });
   });
 });
