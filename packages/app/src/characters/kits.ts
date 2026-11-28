@@ -500,8 +500,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       hurt: "idle",
       check: "taunt",
       smug: "taunt",
-      rattled: "idle",
-      defeat: "idle",
+      rattled: "rattled",
+      defeat: "defeat",
       victory: "taunt",
       strike: "lasso",
       power: "lasso",
@@ -511,6 +511,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       tug: "lasso",
       ready: "ready",
     },
+    // (Beaten: sat down hard in the dirt, out cold, stars round his head.)
+    loops: { defeat: "defeatLoop" },
     sounds: {
       whirl: "pigWhirl",
       throw: "pigThrow",
