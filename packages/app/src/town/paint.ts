@@ -54,7 +54,20 @@ export type Ctx = Pick<
   | "drawImage"
   | "measureText"
   | "createLinearGradient"
->;
+> & {
+  /**
+   * (WebGL; Nov 28, the town's structure, phase 3) The ramp step pictures are drawn at from now until it's set back (kit/bake.ts
+   * `rampOf`: -1 a step darker, a wall turned from the light or a roof's slope in shade; 1 a step lighter; 0 as painted): worked out
+   * in the shader, to the same color the build used to paint into a second copy of the picture. Not part of `save` and `restore`.
+   */
+  step?: -1 | 0 | 1;
+  /**
+   * (WebGL; phase 3) `img`'s pixels inside a convex polygon: its `n` corners (`pts`: x, y each, in the current transform's space), the
+   * corner at (x, y) showing the picture's pixel (x + ox, y + oy). A roof's face cut along its diagonal, each half through its own
+   * transform, from the face's one picture.
+   */
+  drawPoly?(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void;
+};
 
 /** A light layer (render.ts's lights at dusk and night): drawn into with `g`, laid on the world with `ctx.drawImage(src, …)`. */
 export interface PaintLayer {

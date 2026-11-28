@@ -54,13 +54,15 @@ export class Pictures {
     this.at.add(c);
     this.list.push(c);
   }
-  /** The roof `name` as the build painted it: its pieces from the manifest, each sheet (`<name>/<n>`) a picture of its own here. */
+  /** The roof `name` as the build painted it: a piece a face from the manifest, each sheet (`<name>/<n>`) a picture of its own here. */
   bakedRoof(name: string): RoofArt {
     const b = this.baked;
     const sheets = new Map<number, HTMLCanvasElement>();
     const sheet = (n: number) => sheets.get(n) ?? sheets.set(n, b.pic(`${name}/${n}`)).get(n)!;
-    const piece = (f: readonly number[], k: number): Piece => ({ cv: sheet(f[k]!), sx: f[k + 1]!, sy: f[k + 2]!, w: f[k + 3]!, h: f[k + 4]!, ox: f[k + 5]!, oy: f[k + 6]! });
-    return { faces: b.manifest.roofs[name]!.map((f) => ({ whole: piece(f, 0), tris: Array.from({ length: f.length / 7 - 1 }, (_, j) => piece(f, 7 * (j + 1))) })) };
+    const f = b.manifest.roofs[name]!;
+    const faces: Piece[] = [];
+    for (let k = 0; k < f.length; k += 7) faces.push({ cv: sheet(f[k]!), sx: f[k + 1]!, sy: f[k + 2]!, w: f[k + 3]!, h: f[k + 4]!, ox: f[k + 5]!, oy: f[k + 6]! });
+    return { faces };
   }
 }
 

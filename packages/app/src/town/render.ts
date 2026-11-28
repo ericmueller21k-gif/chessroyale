@@ -42,15 +42,16 @@ import { HEDGE } from "./dressing.ts";
 import { ROW_GROUND, STREET_GROUND, STREET_GROUND_KEY } from "./street.ts";
 /** The lots' squares (a camera standing in one, backed up to a front, sees from your square only). */
 const ROW_LOT = STREET_GROUND.map((g) => +(g === STREET_GROUND_KEY.L));
-import { affine, boxPoint, geomOf, newPlan, planBox, setSolidTop, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
+import { affine, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
+import { flatFace } from "./box-geom.ts";
+import type { Step } from "./kit/prims.ts";
 import { seenEither, seenFrom, seenReady, seenWorked } from "./seen.ts";
 import { P, REC, upName, type PartId } from "./frame-report.ts";
-import type { Piece, RoofArt } from "./box-draw.ts";
+import { halves, type Piece, type RoofArt } from "./box-draw.ts";
 import type { Baked } from "./baked.ts";
 import { Pictures } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
-import { BOSS_ART, SHEET_ANIMS, figureArt, roofKey, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
-import { stepChar } from "./kit/bake.ts";
+import { BOSS_ART, SHEET_ANIMS, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
@@ -321,13 +322,9 @@ export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanv
   return c;
 }
 
-/** Each frame's canvas, by the cache and frame it came from: so a wall in shade finds its own frame one ramp step darker. */
-const frameOf = new WeakMap<HTMLCanvasElement, { fc: FrameCache; i: number }>();
-/** A frame's canvas one step darker along its palette's ramps (kit/bake.ts): a wall turned from the light, every pixel a palette color. */
-function darkFrame(img: HTMLCanvasElement): HTMLCanvasElement {
-  const f = frameOf.get(img);
-  return f ? f.fc.dark(f.i) : img;
-}
+/** The camera's heading's cosine and sine, facing each quarter (0 north, 1 east, 2 south, 3 west): a roof's light is the quarter's. */
+const QUARTER_C = [1, 0, -1, 0] as const;
+const QUARTER_S = [0, 1, 0, -1] as const;
 
 /** An empty picture: what stands in for one that isn't there (the painter draws nothing for it). */
 let blank: HTMLCanvasElement | null = null;
@@ -342,27 +339,13 @@ type FrameTimes = (id: string) => readonly number[] | undefined;
  * animation, as before.
  */
 class FrameCache {
-  private darker: FrameCache | null = null;
   private laid: { frames: (HTMLCanvasElement | null)[]; ends: number[]; loop: number } | null = null;
-  private own: Character | null;
-  /** `ch`: its character; null for `lighter`'s one step darker (made only if one of its frames is ever painted here). */
   constructor(
-    ch: Character | null,
+    readonly ch: Character,
     private readonly times: FrameTimes | null = null,
-    private readonly lighter: FrameCache | null = null,
-  ) {
-    this.own = ch;
-  }
-  get ch(): Character {
-    return (this.own ??= stepChar(this.lighter!.ch, -1));
-  }
+  ) {}
   private lay(): { frames: (HTMLCanvasElement | null)[]; ends: number[]; loop: number } {
     if (this.laid) return this.laid;
-    // (A step darker: its lighter one's times.)
-    if (this.lighter) {
-      const l = this.lighter.lay();
-      return (this.laid = { frames: l.frames.map(() => null), ends: l.ends, loop: l.loop });
-    }
     const ms = this.times?.(this.ch.id) ?? this.ch.anims.idle!.frames.map((f) => f.ms);
     let t = 0;
     const ends = ms.map((m) => (t += Math.max(16, m)));
@@ -405,29 +388,14 @@ class FrameCache {
     c.height = h;
     art2d(c).putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
     frames[i] = c;
-    frameOf.set(c, { fc: this, i });
     return c;
-  }
-  /** Frame `i` one ramp step darker. */
-  dark(i: number): HTMLCanvasElement {
-    return this.darkFc().get(i);
-  }
-  private darkFc(): FrameCache {
-    return (this.darker ??= new FrameCache(null, null, this));
   }
   /**
-   * (The loading screen, with the build's baked pictures: baked.ts) Frame `i` (or a step darker) as the build painted it: `made()` is
-   * that picture, asked for only if the frame isn't here already.
+   * (The loading screen, with the build's baked pictures: baked.ts) Frame `i` as the build painted it: `made()` is that picture, asked
+   * for only if the frame isn't here already.
    */
-  kept(i: number, dark: boolean, made: () => HTMLCanvasElement): HTMLCanvasElement {
-    const fc = dark ? this.darkFc() : this;
-    const frames = fc.frames;
-    let c = frames[i];
-    if (!c) {
-      c = frames[i] = made();
-      frameOf.set(c, { fc, i });
-    }
-    return c;
+  kept(i: number, made: () => HTMLCanvasElement): HTMLCanvasElement {
+    return (this.frames[i] ??= made());
   }
 }
 
@@ -940,7 +908,7 @@ export class Renderer {
     for (const w of wants) {
       if (w.kind === "roof") {
         const r = m.roofs[w.name];
-        if (!r || !r.every((f) => f.every((v, j) => j % 7 !== 0 || b.has(`${w.name}/${v}`)))) return false;
+        if (!r || r.length !== geomOf(w.b.box).faces.length * 7 || !r.every((v, j) => j % 7 !== 0 || b.has(`${w.name}/${v}`))) return false;
       } else if (w.kind === "glow") {
         const g = m.glows[w.name];
         if (!g || (g.length > 0 && !b.has(w.name))) return false;
@@ -956,7 +924,7 @@ export class Renderer {
     return true;
   }
   private readonly wallGlow = new Map<Character, Glow | null>();
-  private readonly roofs = new Map<TownBox, Map<string, RoofArt>>();
+  private readonly roofs = new Map<TownBox, RoofArt>();
   /** The camera's heading this frame (degrees from north: the street town's turn). */
   heading = 0;
 
@@ -1870,17 +1838,13 @@ export class Renderer {
       const { name } = w;
       if (w.kind === "frame") {
         const fc = this.fcOf(w.cache);
-        const { k, dark } = w;
-        jobs.push(() => P().add(fc.kept(k, dark, () => P().baked.pic(name))));
+        const { k } = w;
+        jobs.push(() => P().add(fc.kept(k, () => P().baked.pic(name))));
       } else if (w.kind === "roof") {
-        const { b, q } = w;
+        const { b } = w;
         jobs.push(() => {
           const p = P();
-          const a = this.roofArt(b, q, () => p.bakedRoof(name));
-          for (const f of a.faces) {
-            p.add(f.whole.cv);
-            for (const t of f.tris) p.add(t.cv);
-          }
+          for (const f of this.roofArt(b, () => p.bakedRoof(name)).faces) p.add(f.cv);
         });
       } else if (w.kind === "glow") {
         // The lights (Nov 26): every home's, front's, side's and lamp's glow, whatever the sky now (the clock brings dusk as you play).
@@ -1914,10 +1878,10 @@ export class Renderer {
     for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
     for (const fc of this.bossFrames) jobs.push(() => void art2d(fc.get(0)));
     for (const sp of this.spriteArt.values()) jobs.push(() => void (sp.frames.idle[0] && art2d(sp.frames.idle[0])));
-    // (Every box's roof for every quarter found now, by name: `roofArt` only looks one up from here on. One not baked stops the load:
-    // nothing is painted as it's first drawn.)
+    // (Every box's roof found now: `roofArt` only looks one up from here on. One not baked stops the load: nothing is painted as it's
+    // first drawn.)
     jobs.push(() => {
-      for (const b of this.boxes) for (let q = 0; q < 4; q++) this.roofArt(b, q);
+      for (const b of this.boxes) this.roofArt(b);
     });
     // (What the device makes itself, Nov 25; since Nov 28, phase 2, asked of the picture service and made there, a slice a call: the
     // labels, the pawns, the sky. Their fonts are in by now: Town.tsx waits for `labelFonts`.)
@@ -1932,27 +1896,24 @@ export class Renderer {
     return false;
   }
   /**
-   * A box's roof as the build painted it for the camera facing quarter `q` (box-draw.ts; shared by every box of that art facing that
-   * way): `make`, the loading screen's, puts the baked one in place. Without it the roof is only looked up (Nov 28, phase 2: until
-   * then one not there was painted, and uploaded, as it was first drawn): one that was never baked is an error, at the loading screen.
+   * A box's roof as the build painted it (box-draw.ts: a picture a face, shared by every box of that art, whichever way it stands and
+   * the camera faces, since phase 3): `make`, the loading screen's, puts the baked one in place. Without it the roof is only looked up
+   * (Nov 28, phase 2: until then one not there was painted, and uploaded, as it was first drawn): one that was never baked is an
+   * error, at the loading screen.
    */
-  private roofArt(b: BoxInst, q: number, make?: (flat: boolean, q: number) => RoofArt): RoofArt {
-    const box = b.box;
-    const had = this.instArt[q]![b.i];
+  private roofArt(b: BoxInst, make?: () => RoofArt): RoofArt {
+    const had = this.instArt[b.i];
     if (had) return had;
-    let m = this.roofs.get(box);
-    if (!m) this.roofs.set(box, (m = new Map()));
-    const key = roofKey(b, q);
-    let a = m.get(key);
+    let a = this.roofs.get(b.box);
     if (!a) {
-      if (!make) throw new Error(`town: the roof "${box.id}" (${key}) isn't baked`);
-      m.set(key, (a = make(key === "flat", q)));
+      if (!make) throw new Error(`town: the roof "${b.box.id}" isn't baked`);
+      this.roofs.set(b.box, (a = make()));
     }
-    this.instArt[q]![b.i] = a;
+    this.instArt[b.i] = a;
     return a;
   }
-  /** Each box's roof paintings as it last asked for them, by heading (no lookup a frame). */
-  private readonly instArt: (RoofArt | undefined)[][] = [[], [], [], []];
+  /** Each box's roof as it last asked for it (no lookup a frame). */
+  private readonly instArt: (RoofArt | undefined)[] = [];
 
   /** A box-backed item's place (its front's; a shed or hedge: the whole box's), from its plan. */
   private frontPos(it: Item, b: BoxInst): void {
@@ -2146,8 +2107,8 @@ export class Renderer {
   private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number): void {
     const n = w.strips;
     const pw = ch.w;
-    // (Its light: the picture as it is, or its frame one ramp step darker, a side turned from the light: kit/bake.ts.)
-    const pic = w.step < 0 ? darkFrame(img) : img;
+    // (Its light: the picture as it is, or one ramp step darker, a side turned from the light: kit/bake.ts `rampOf`, in the shader.)
+    this.ctx.step = w.step;
     const bb = this.bb;
     bb[0] = bb[1] = Infinity;
     bb[2] = bb[3] = -Infinity;
@@ -2159,7 +2120,7 @@ export class Renderer {
       const u1 = p0 + ((j + 1) * pr) / n;
       this.wallAffine(w, ch, u0, u1, tall);
       const m = this.M;
-      this.drawT(pic, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
+      this.drawT(img, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
       this.coverT(img, m, u0, 0, u1 - u0, ch.h, alpha);
       // (Its box: the strip's corners.)
       for (let c = 0; c < 4; c++) {
@@ -2173,6 +2134,7 @@ export class Renderer {
         if (y > bb[3]!) bb[3] = y;
       }
     }
+    this.ctx.step = 0;
     this.untransform();
     if (glow && this.lightK * alpha > 0.004) {
       const fl = this.flicker(now, phase);
@@ -2184,45 +2146,77 @@ export class Renderer {
     }
   }
 
-  /** A box's roof: its faces far to near, the north and east paintings blended as the camera turns. */
+  /**
+   * A box's roof: its faces far to near, each its one picture at its light's step (box-geom.ts `faceStep`: the light stays with the
+   * camera, so a slope's step is the camera's quarter's; in the shader, paint.ts `Ctx.step`). As the camera turns from one quarter to
+   * the next, a face whose step changes is drawn again at the next quarter's, the two blended.
+   */
   private drawRoof(b: BoxInst, B: TownBox, p: BoxPlan, alpha: number): void {
     if (p.nOrder === 0 || alpha <= 0.004) return;
     const g = geomOf(B);
-    // (Its painting for the quarter the camera faces to 38 degrees round, the next quarter's from 52, the two blended between: a blend
-    // draws twice, so it's kept short.)
+    const art = this.roofArt(b);
+    // (Its light for the quarter the camera faces to 38 degrees round, the next quarter's from 52, the two blended between.)
     const hq = ((this.heading % 360) + 360) % 360;
     const q0 = Math.floor(hq / 90) % 4;
     const east = clamp((hq - q0 * 90 - 38) / 14, 0, 1);
-    const artN = east < 0.996 ? this.roofArt(b, q0) : null;
-    const artE = east > 0.004 ? this.roofArt(b, (q0 + 1) % 4) : null;
+    const q1 = (q0 + 1) % 4;
+    const n = this.roofN;
     for (let o = 0; o < p.nOrder; o++) {
       const i = p.order[o]!;
       const fg = g.faces[i]!;
       const fp = p.faces[i]!;
-      for (let pass = 0; pass < 2; pass++) {
-        const art = pass ? artE : artN;
-        if (!art) continue;
-        const a = pass && artN ? alpha * east : alpha;
-        const fa = art.faces[i]!;
+      const pc = art.faces[i]!;
+      // (A flat face is painted lit: as it is.)
+      let s0: Step = 0;
+      let s1: Step = 0;
+      if (!flatFace(fg)) {
+        worldNormal(b, fg.nx, fg.ny, n);
+        s0 = faceStep(n.x, n.y, fg.nz, QUARTER_C[q0]!, QUARTER_S[q0]!);
+        s1 = faceStep(n.x, n.y, fg.nz, QUARTER_C[q1]!, QUARTER_S[q1]!);
+      }
+      // (One step all the way round, or the turn not begun: drawn once. Past its end: the next quarter's alone.)
+      const first = east >= 0.996 ? s1 : s0;
+      const again = s1 !== s0 && east > 0.004 && east < 0.996;
+      for (let pass = 0; pass < (again ? 2 : 1); pass++) {
+        const a = pass ? alpha * east : alpha;
+        this.ctx.step = pass ? s1 : first;
         if (fp.whole) {
           const l = fg.n - 1;
-          if (affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[1]!, fg.ty[1]!, fp.x[1]!, fp.y[1]!, fg.tx[l]!, fg.ty[l]!, fp.x[l]!, fp.y[l]!, this.M)) this.drawPiece(fa.whole, a);
-        } else
-          for (let t = 0; t < fg.n - 2; t++) {
+          if (!affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[1]!, fg.ty[1]!, fp.x[1]!, fp.y[1]!, fg.tx[l]!, fg.ty[l]!, fp.x[l]!, fp.y[l]!, this.M)) continue;
+          this.pieceSmoothing();
+          this.drawT(pc.cv, this.M, pc.sx, pc.sy, pc.w, pc.h, pc.sx - pc.ox, pc.sy - pc.oy, pc.w, pc.h, a, false);
+          this.coverT(pc.cv, this.M, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy);
+        } else {
+          // (Its perspective too strong for one affine: its two halves, each through its own, cut along the diagonal between them.)
+          const hv = halves(fg);
+          for (let t = 0; t < 2; t++) {
             const c1 = t + 1;
             const c2 = t + 2;
-            if (affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[c1]!, fg.ty[c1]!, fp.x[c1]!, fp.y[c1]!, fg.tx[c2]!, fg.ty[c2]!, fp.x[c2]!, fp.y[c2]!, this.M)) this.drawPiece(fa.tris[t]!, a);
+            if (!affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[c1]!, fg.ty[c1]!, fp.x[c1]!, fp.y[c1]!, fg.tx[c2]!, fg.ty[c2]!, fp.x[c2]!, fp.y[c2]!, this.M)) continue;
+            this.pieceSmoothing();
+            this.drawHalf(pc, hv[t]!, a);
           }
+        }
       }
     }
+    this.ctx.step = 0;
     this.untransform();
   }
-  /** A roof's painted piece through this.M (its texture's points to the screen). */
-  private drawPiece(pc: Piece, a: number): void {
+  private readonly roofN = { x: 0, y: 0 };
+  /** A roof's piece through this.M (its texture's points to the screen): nearest at 1.5 screen pixels a texel and above. */
+  private pieceSmoothing(): void {
     const m = this.M;
     this.ctx.imageSmoothingEnabled = Math.sqrt(Math.abs(m[0]! * m[3]! - m[1]! * m[2]!)) < 1.5;
-    this.drawT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, pc.sx - pc.ox, pc.sy - pc.oy, pc.w, pc.h, a, false);
-    this.coverT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy);
+  }
+  /** Half of a face's picture (box-draw.ts `halves`: a polygon in its texture's points) through this.M, cutting its shape out of the lights it covers. */
+  private drawHalf(pc: Piece, poly: Float64Array, a: number): void {
+    if (a <= 0.004) return;
+    const { ctx, DPR } = this;
+    const m = this.M;
+    ctx.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
+    ctx.globalAlpha = a;
+    ctx.drawPoly!(pc.cv, poly, poly.length >> 1, pc.ox, pc.oy);
+    this.coverT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy, poly, pc.ox, pc.oy);
   }
 
   /** `img`'s (sx, sy, sw, sh) drawn at (dx, dy, dw, dh) through the affine `m` (CSS px), `a` strong (`seam`: half a pixel wider, so strips meet). */
@@ -2240,8 +2234,8 @@ export class Renderer {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
   }
-  /** What was just drawn through `m` cuts its shape out of the lights it covers (as `cover`). */
-  private coverT(img: CanvasImageSource, m: Float64Array, sx: number, sy: number, sw: number, sh: number, a: number, dx = sx, dy = sy): void {
+  /** What was just drawn through `m` cuts its shape out of the lights it covers (as `cover`): the picture's rectangle, or only `poly` of it (`drawHalf`). */
+  private coverT(img: CanvasImageSource, m: Float64Array, sx: number, sy: number, sw: number, sh: number, a: number, dx = sx, dy = sy, poly?: Float64Array, ox = 0, oy = 0): void {
     if (this.nLit === 0 || a <= 0.02) return;
     let x0 = Infinity;
     let y0 = Infinity;
@@ -2279,7 +2273,8 @@ export class Renderer {
     g.rect(cx0, cy0, cx1 - cx0, cy1 - cy0);
     g.clip();
     g.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
-    g.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
+    if (poly) g.drawPoly!(img, poly, poly.length >> 1, ox, oy);
+    else g.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
     g.restore();
   }
   /** Adds a light through the affine `m` (as `light`): piece `pc` at its place in the picture's pixels. */
