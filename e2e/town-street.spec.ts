@@ -145,6 +145,53 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] };
+  type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
+  const grid = async () => (await page.evaluate(() => (window as unknown as W).__townGrid()))!;
+  // The start, facing north at the default step: well under the whole town (measured: 123 of 188 boxes, 679 of 1,020 things on a
+  // phone at a round reach; fewer since the reach took the rim's shape), and nothing missed.
+  const start = await grid();
+  expect(start.missed, "left out at the start").toEqual([]);
+  expect(start.allBoxes).toBeGreaterThan(150);
+  expect(start.allStill).toBeGreaterThan(900);
+  expect(start.boxes / start.allBoxes, "boxes planned at the start, of the town's").toBeLessThan(0.8);
+  expect(start.still / start.allStill, "things placed and sorted at the start, of the town's").toBeLessThan(0.8);
+  let least = 1;
+  const round = async (spots: readonly (readonly [number, number])[], headings: readonly number[]) => {
+    for (const to of spots) {
+      await page.evaluate((t) => (window as unknown as W).__townGlide(t), to);
+      // (The camera there: its focus within a tenth of a square, the shortest way round the wrap.)
+      await expect.poll(() => page.evaluate((t) => { const f = (window as unknown as W).__townCam().focus; return Math.hypot(((((f[0]! - t[0] + 27) % 54) + 54) % 54) - 27, f[1]! - t[1]); }, to), { timeout: 20_000, message: `the camera at (${to})` }).toBeLessThan(0.1);
+      for (const h of headings) {
+        await page.evaluate((d) => (window as unknown as W).__townHeading(d), h);
+        await page.waitForTimeout(250);
+        const g = await grid();
+        expect(g.missed, `left out at (${to}), facing ${h}`).toEqual([]);
+        least = Math.min(least, g.still / g.allStill);
+      }
+    }
+  };
+  // (The park, Fountain Street over the wrap, the south-east corner, the north-east, the Colosseum's plaza, the south-west.)
+  const spots = [[22, 25], [2, 28], [50, 10], [40, 40], [22, 44], [10, 5]] as const;
+  await round(spots, [0, 45, 90, 180, 270, 315]);
+  // Fully in (the rows' sight lines leave things out too), then fully out (the widest reach).
+  for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom).toBeLessThan(0.01);
+  await round(spots.slice(0, 4), [0, 90, 225]);
+  for (let k = 0; k < 4; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom, { timeout: 15_000 }).toBeGreaterThan(3.99);
+  await round(spots.slice(0, 4), [0, 90, 225]);
+  // (Somewhere on the way a frame placed under half of what stands in the town.)
+  expect(least, "the least of the town a frame placed").toBeLessThan(0.5);
+  await page.evaluate(() => (window as unknown as W).__townHeading(null));
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
 test("walking down Fountain Street to Ginger Igloo's door: a tap on it walks you there, along the street, to its door square (34, 31), and its card opens", async ({ page }) => {
   const errors = watchErrors(page);
   await openStreet(page);

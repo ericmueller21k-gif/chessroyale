@@ -17,7 +17,7 @@ import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { N, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { N, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -45,7 +45,7 @@ const ROW_LOT = STREET_GROUND.map((g) => +(g === STREET_GROUND_KEY.L));
 import { affine, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
 import { flatFace } from "./box-geom.ts";
 import type { Step } from "./kit/prims.ts";
-import { seenEither, seenFrom, seenReady, seenWorked } from "./seen.ts";
+import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.ts";
 import { P, REC, upName, type PartId } from "./frame-report.ts";
 import { halves, type Piece, type RoofArt } from "./box-draw.ts";
 import type { Baked } from "./baked.ts";
@@ -55,6 +55,7 @@ import { BOSS_ART, SHEET_ANIMS, figureArt, makeTownArt, sheetName, sidekickFrame
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
+import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
@@ -486,8 +487,17 @@ interface Item {
   hy: number;
   /** Faded out in front of a statue up close: taps go through it. */
   faded: boolean;
+  /** Its place in the order the items were made (the homes, the bosses, the props, the boxes' parts, the people): two at one depth are drawn in it. */
+  seq: number;
+  /**
+   * (Phase 4, the grid) It stands still (a home, a prop, a box's part): on the frame's list only while the grid has it within reach
+   * (`listed`; `at`: the frame it was last in reach). A boss and a person are always on it.
+   */
+  still: boolean;
+  listed: boolean;
+  at: number;
 }
-const newItem = (kind: Item["kind"], i: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false });
+const newItem = (kind: Item["kind"], i: number, seq: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false, seq, still: kind === "house" || kind === "prop" || kind === "part", listed: false, at: -1 });
 
 /** An edge chip this frame: which place (a home, or the Colosseum), where on the box's edge, which way its arrow points (degrees). */
 export interface Chip {
@@ -673,7 +683,25 @@ export class Renderer {
   /** This frame's name tags, homes' names and bubble, as boxes (x, y, w, h each) that no chip may cover. */
   private readonly clearBoxes = new Float32Array(4 * 96);
   private nClear = 0;
+  /**
+   * The things placed, sorted and drawn each frame, far to near as the last frame left them: the bosses and the people, and of what
+   * stands still (`statics`: the homes, the props, the boxes' parts) only what the grid has within reach of the camera (Nov 28, phase 4:
+   * until then every thing in the town, every frame).
+   */
   private items: Item[];
+  private readonly statics: Item[];
+  /**
+   * The grid (grid.ts): the boxes by their front line's middle, and what stands still by where it stands (a box's front and parts: where
+   * their box does, so they're visited exactly when it's planned). `nearIds`: a frame's answer; `boxNow`: the boxes planned this frame
+   * (`nBoxNow` of them), `boxWas` the last frame's, `boxAt` the frame each was last planned in.
+   */
+  private readonly boxGrid: Grid;
+  private readonly itemGrid: Grid;
+  private readonly nearIds: Int32Array;
+  private boxNow: Int32Array;
+  private boxWas: Int32Array;
+  private nBoxNow = 0;
+  private readonly boxAt: Int32Array;
   /** Every place the town names: the homes (in the bosses' order), then the Colosseum. */
   private readonly places: readonly Place[];
   /** The places' items, by place (the items themselves are sorted every frame). */
@@ -868,6 +896,8 @@ export class Renderer {
   private cull = false;
   private readonly seen = new Uint8Array(N * N);
   private seenKey = -1;
+  /** The two views `seen` holds now (seen.ts `seenEither`). */
+  private seenOf: [Seen, Seen] | null = null;
   /** Whether square (x, y) (world, rounded) is seen this frame (always, when nothing is left out). */
   private seenAt(x: number, y: number): boolean {
     if (!this.cull) return true;
@@ -941,14 +971,15 @@ export class Renderer {
     this.svc = new PictureService(paint);
     this.sky.ask = (key, stamp, make) => this.svc.ask(PIC_GROUP.looks, key, stamp, make, true);
     this.places = [...homes, COLISEUM_PLACE];
-    this.houseItems = this.places.map((_, i) => newItem("house", i));
+    let seq = 0;
+    this.houseItems = this.places.map((_, i) => newItem("house", i, seq++));
     this.names = this.places.map(() => ({ x: 0, y: 0, a: 0, k: 0, eave: NaN, dz: 0 }));
     this.signs = this.places.map((h, i) => {
       const face = artOf(h).sign;
       return { ...layout(h.name, face.w, face.h), key: `sign|${i}` };
     });
-    this.bossItems = town.bosses.map((_, i) => newItem("boss", i));
-    this.propItems = PROPS.map((_, i) => newItem("prop", i));
+    this.bossItems = town.bosses.map((_, i) => newItem("boss", i, seq++));
+    this.propItems = PROPS.map((_, i) => newItem("prop", i, seq++));
     // The street town's boxes (Nov 5, round 3): each lot's, shed's and hedge's; its front is its home's or prop's item, its sides, back
     // and roof items of their own (sorted with everything else); a shed's and a hedge's drawn with their front.
     // (The town's art, Nov 28: its boxes and the character behind every frame cache, from the picture list's module, pictures.ts, which
@@ -973,8 +1004,29 @@ export class Renderer {
     this.homeBox = art.homeBox;
     this.propBox = art.propBox;
     this.partItems = [];
-    for (const b of this.boxes) if (b.kind !== "shed" && b.kind !== "hedge") for (let k = 0; k < 4; k++) this.partItems.push(newItem("part", b.i * 4 + k));
-    this.items = [...this.houseItems, ...this.bossItems, ...this.propItems, ...this.partItems];
+    for (const b of this.boxes) if (b.kind !== "shed" && b.kind !== "hedge") for (let k = 0; k < 4; k++) this.partItems.push(newItem("part", b.i * 4 + k, seq++));
+    this.personSeq = seq;
+    // The grid (phase 4): each box where its front line's middle is (what `planBoxes` measures its distance from); each thing that
+    // stands still where it stands, a box's front and parts where their box is. The frame's list starts with the bosses; what's in
+    // reach joins it as it's drawn.
+    this.items = [...this.bossItems];
+    this.statics = [...this.houseItems, ...this.propItems, ...this.partItems];
+    const cell = TOWN_FEEL.gridCell;
+    this.boxGrid = makeGrid(N, N, cell, WRAP.ew, WRAP.ns);
+    this.itemGrid = makeGrid(N, N, cell, WRAP.ew, WRAP.ns);
+    for (const b of this.boxes) this.boxGrid.add(b.i, b.fx, b.fy);
+    this.statics.forEach((it, k) => {
+      const bx = it.kind === "part" ? this.boxes[it.i >> 2]! : it.kind === "house" ? this.homeBox[it.i] : this.propBox[it.i];
+      if (bx) this.itemGrid.add(k, bx.fx, bx.fy);
+      else {
+        this.standsAt(it, pt);
+        this.itemGrid.add(k, pt.x, pt.y);
+      }
+    });
+    this.nearIds = new Int32Array(Math.max(this.boxes.length, this.statics.length));
+    this.boxNow = new Int32Array(this.boxes.length);
+    this.boxWas = new Int32Array(this.boxes.length);
+    this.boxAt = new Int32Array(this.boxes.length).fill(-1);
     // (One cache a picture: the park's things, the gardens' hedges, bushes, beds and sheds, the everyday buildings' fronts; pictures.ts.)
     this.propFrames = art.props.map((c) => this.fcOf(c));
     this.hedgeTops = art.hedgeTops.map((c) => this.fcOf(c));
@@ -1081,7 +1133,11 @@ export class Renderer {
       const key = ((yr * N + yc) * N + cc) * N + cr;
       if (this.cull && key !== this.seenKey) {
         this.seenKey = key;
-        seenEither(seenFrom(yc, yr), cr >= 0 && cc >= 0 && !ROW_LOT[cr * N + cc] ? seenFrom(cc, cr) : seenFrom(yc, yr), this.seen);
+        const a = seenFrom(yc, yr);
+        const b = cr >= 0 && cc >= 0 && !ROW_LOT[cr * N + cc] ? seenFrom(cc, cr) : a;
+        // (Phase 4: only the squares the last two views saw and these two see are touched, not every square of the town.)
+        seenEither(a, b, this.seen, this.seenOf);
+        this.seenOf = [a, b];
       }
       // (Ahead of need: the square ahead of the focus, then the one ahead of the camera, worked out a frame early, so a step doesn't wait.)
       if (this.cull) {
@@ -1577,65 +1633,33 @@ export class Renderer {
     for (const it of this.items) if (it.kind === "person") np++;
     if (np !== people.length) {
       this.items = this.items.filter((it) => it.kind !== "person");
-      for (let i = 0; i < people.length; i++) this.items.push(newItem("person", i));
+      for (let i = 0; i < people.length; i++) this.items.push(newItem("person", i, this.personSeq + i));
     }
     const items = this.items;
     // The street town's boxes this frame (boxes.ts): what of each shows, and how.
     this.planBoxes();
+    // What stands still within reach (the grid): on the list from now on; whatever has left the reach comes off it below.
+    const near = this.itemGrid.near(this.camX, this.camY, this.reach(), this.nearIds, v.hs, v.hc, v.back + 4, v.rimX);
+    for (let k = 0; k < near; k++) {
+      const it = this.statics[this.nearIds[k]!]!;
+      it.at = this.frameNo;
+      if (!it.listed) {
+        it.listed = true;
+        items.push(it);
+      }
+    }
     // Where each one stands relative to the camera, and whether it's drawn at all.
-    for (const it of items) {
-      if (it.kind === "part") {
-        this.partPos(it);
+    let kept = 0;
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k]!;
+      if (it.still && it.at !== this.frameNo) {
+        it.listed = it.on = false;
         continue;
       }
-      let x: number;
-      let y: number;
-      let margin = 1;
-      let below = 3.2;
-      if (it.kind === "house") {
-        const h = places[it.i]!;
-        x = h.cx;
-        y = h.cy - h.foot; // where the picture's foot stands (a home's: half a square in front of the plot's middle)
-        // (The Colosseum is wide and tall: its sides and top show while its foot is off to the side or well under the box.)
-        margin = Math.max(h.half + 1, this.houseFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5);
-        below = h.half > 2 ? 10 : below;
-      } else if (it.kind === "prop") {
-        const pr = PROPS[it.i]!;
-        // (A hedge's foot is its face, 0.4 of a square before the back of its top, where the plan puts it; Seam Avenue's run north
-        // to south, the middle of their top.)
-        const side = pr.kind === "hedge" && pr.x !== Math.round(pr.x);
-        x = side ? pr.x - HEDGE.deep / 2 : pr.x;
-        y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
-        // (A front is up to 4 squares wide, and up to 4 tall: drawn from that far off the box's sides, its top showing from under it.)
-        margin = pr.kind === "front" ? this.propFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5 : 2;
-        if (pr.kind === "front") below = 4.2;
-      } else {
-        const w = it.kind === "boss" ? town.bosses[it.i]!.walker : people[it.i]!.walker;
-        w.pose(now, pose);
-        x = pose.x;
-        y = pose.y;
-        if (it.kind === "boss") margin = 2;
-        // (A ride reaches up to about 1.46 squares from its foot at its size as drawn: drawn from that far off the box's sides, more
-        // if it's drawn bigger, so it never pops in.)
-        else {
-          const rd = this.riderOf(people[it.i]!) ?? this.soonOf(people[it.i]!);
-          if (rd) margin = rd.margin;
-        }
-      }
-      rel(v, this.camX, this.camY, x, y, it);
-      if (it.kind === "person" && people[it.i]!.you) {
-        // (Where you stand, from the camera: the name tags near you show, the far ones don't.)
-        this.youDx = it.dx;
-        this.youDz = it.dz;
-      }
-      it.sz = it.kind === "prop" ? it.dz + 0.05 : it.dz;
-      it.on = drawable(v, it.dx, it.dz, margin, below) && !(it.kind === "person" && people[it.i]!.home);
-      // (A street-town box's front, or a shed or hedge whole: where its plan has it.)
-      const bx = it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : null;
-      if (bx) this.frontPos(it, bx);
-      // (A tree, lamp, bench, bush or bed the rows hide: left out, round 4.)
-      else if (this.cull && it.kind === "prop" && it.on && !this.seenAt(x, y)) it.on = false;
+      items[kept++] = it;
+      this.place(it, now);
     }
+    items.length = kept;
     // The street town's near side (Nov 5): no front (nor shed, nor home) between the camera and you; the trees there fade out.
     this.nearCut(items);
     sortFarFirst(items);
@@ -1773,6 +1797,109 @@ export class Renderer {
       this.partNow = P.plan;
     }
   }
+  /** The first person's `seq` (the people come after everything else). */
+  private readonly personSeq: number;
+  /**
+   * How far ahead of the camera's focus anything can show, in squares (the grid's reach): the rim and the 4 squares past it a box is
+   * planned to (`planBoxes`); across, the rim's sideways stretch times as far (`view.rimX`: camera.ts `radial`). Nothing past it is
+   * placed, sorted or planned.
+   */
+  private reach(): number {
+    return this.view.rim + 4;
+  }
+  /** Where a home's or a prop's item stands in the world (its picture's foot), into `out`. */
+  private standsAt(it: Item, out: { x: number; y: number }): void {
+    if (it.kind === "house") {
+      const h = this.places[it.i]!;
+      out.x = h.cx;
+      out.y = h.cy - h.foot; // where the picture's foot stands (a home's: half a square in front of the plot's middle)
+      return;
+    }
+    const pr = PROPS[it.i]!;
+    // (A hedge's foot is its face, 0.4 of a square before the back of its top, where the plan puts it; Seam Avenue's run north
+    // to south, the middle of their top.)
+    const side = pr.kind === "hedge" && pr.x !== Math.round(pr.x);
+    out.x = side ? pr.x - HEDGE.deep / 2 : pr.x;
+    out.y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
+  }
+  private readonly at = { x: 0, y: 0 };
+  /** Where item `it` stands relative to the camera this frame, and whether it's drawn at all. */
+  private place(it: Item, now: number): void {
+    const { town, view: v, places, pose } = this;
+    const f = TOWN_FEEL;
+    const people = town.people;
+    if (it.kind === "part") {
+      this.partPos(it);
+      return;
+    }
+    let x: number;
+    let y: number;
+    let margin = 1;
+    let below = 3.2;
+    if (it.kind === "house") {
+      const h = places[it.i]!;
+      this.standsAt(it, this.at);
+      x = this.at.x;
+      y = this.at.y;
+      // (The Colosseum is wide and tall: its sides and top show while its foot is off to the side or well under the box.)
+      margin = Math.max(h.half + 1, this.houseFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5);
+      below = h.half > 2 ? 10 : below;
+    } else if (it.kind === "prop") {
+      const pr = PROPS[it.i]!;
+      this.standsAt(it, this.at);
+      x = this.at.x;
+      y = this.at.y;
+      // (A front is up to 4 squares wide, and up to 4 tall: drawn from that far off the box's sides, its top showing from under it.)
+      margin = pr.kind === "front" ? this.propFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5 : 2;
+      if (pr.kind === "front") below = 4.2;
+    } else {
+      const w = it.kind === "boss" ? town.bosses[it.i]!.walker : people[it.i]!.walker;
+      w.pose(now, pose);
+      x = pose.x;
+      y = pose.y;
+      if (it.kind === "boss") margin = 2;
+      // (A ride reaches up to about 1.46 squares from its foot at its size as drawn: drawn from that far off the box's sides, more
+      // if it's drawn bigger, so it never pops in.)
+      else {
+        const rd = this.riderOf(people[it.i]!) ?? this.soonOf(people[it.i]!);
+        if (rd) margin = rd.margin;
+      }
+    }
+    rel(v, this.camX, this.camY, x, y, it);
+    if (it.kind === "person" && people[it.i]!.you) {
+      // (Where you stand, from the camera: the name tags near you show, the far ones don't.)
+      this.youDx = it.dx;
+      this.youDz = it.dz;
+    }
+    it.sz = it.kind === "prop" ? it.dz + 0.05 : it.dz;
+    it.on = drawable(v, it.dx, it.dz, margin, below) && !(it.kind === "person" && people[it.i]!.home);
+    // (A street-town box's front, or a shed or hedge whole: where its plan has it.)
+    const bx = it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : null;
+    if (bx) this.frontPos(it, bx);
+    // (A tree, lamp, bench, bush or bed the rows hide: left out, round 4.)
+    else if (this.cull && it.kind === "prop" && it.on && !this.seenAt(x, y)) it.on = false;
+  }
+  /**
+   * (Tests, `__townGrid`) The last frame's reach: how many boxes it planned and how many things it placed and sorted, of how many in
+   * the town; and `missed`: whatever a walk over the whole town, as every frame made until phase 4, would have planned or drawn that
+   * the grid left out. None, ever. Allocates and walks the town: a test asks, never the frame.
+   */
+  gridState(now: number): { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] } {
+    const v = this.view;
+    const missed: string[] = [];
+    for (const b of this.boxes) {
+      if (this.boxAt[b.i] === this.frameNo) continue;
+      rel(v, this.camX, this.camY, b.fx, b.fy, this.rq);
+      if (!(radial(v, this.rq.dx, this.rq.dz) > v.rim + 4 || this.rq.dz < -v.back - 4)) missed.push(`box ${b.box.id} #${b.i}`);
+    }
+    for (const it of this.statics) {
+      if (it.listed) continue;
+      this.place(it, now);
+      if (it.on) missed.push(`${it.kind} ${it.i}`);
+      it.on = false;
+    }
+    return { boxes: this.nBoxNow, allBoxes: this.boxes.length, items: this.items.length, still: this.items.filter((it) => it.still).length, allStill: this.statics.length, cells: this.itemGrid.visited, missed };
+  }
   /** (`?report`) The part the thing being drawn is (frame-report.ts). */
   private partNow: PartId = P.plan;
 
@@ -1786,7 +1913,15 @@ export class Renderer {
   private planBoxes(): void {
     const v = this.view;
     const cut = -TOWN_FEEL.streetNearCut;
-    for (const b of this.boxes) {
+    // (Phase 4: the boxes the grid has within reach, not every box in the town.)
+    const now = this.boxWas;
+    this.boxWas = this.boxNow;
+    this.boxNow = now;
+    const was = this.nBoxNow;
+    const n = (this.nBoxNow = this.boxGrid.near(this.camX, this.camY, this.reach(), now, v.hs, v.hc, v.back + 4, v.rimX));
+    for (let k = 0; k < n; k++) {
+      const b = this.boxes[now[k]!]!;
+      this.boxAt[b.i] = this.frameNo;
       const p = this.plans[b.i]!;
       rel(v, this.camX, this.camY, b.fx, b.fy, this.rq);
       const R = radial(v, this.rq.dx, this.rq.dz);
@@ -1802,6 +1937,14 @@ export class Renderer {
       // (The Colosseum's ring and portal too, the north edge round: you're always before it, on the plaza, so it never stands between the
       // camera and you; left out, a drag round beside it would look into its bowl.)
       planBox(p, b, b.box, v, this.camX, this.camY, b.kind === "hedge" || big ? -Infinity : cut);
+    }
+    // (A box planned last frame and out of reach now: off, as one past the rim is.)
+    for (let k = 0; k < was; k++) {
+      const i = this.boxWas[k]!;
+      if (this.boxAt[i] === this.frameNo) continue;
+      const p = this.plans[i]!;
+      p.on = p.front.on = p.left.on = p.right.on = p.back.on = false;
+      p.nOrder = 0;
     }
   }
   /**
@@ -3326,7 +3469,8 @@ export class Renderer {
 
   /** Whether the box (x, y, w, h) on screen lies under a street-town building standing nearer than `dz` (drawn this frame): it'd hide it. */
   private overNearer(x: number, y: number, w: number, h: number, dz: number): boolean {
-    for (const b of this.boxes) {
+    for (let k = 0; k < this.nBoxNow; k++) {
+      const b = this.boxes[this.boxNow[k]!]!;
       if (b.kind === "hedge" || b.kind === "shed") continue;
       const p = this.plans[b.i]!;
       if (!p.on || p.front.dz >= dz - 0.5 || p.maxX < x || p.minX > x + w || p.maxY < y || p.minY > y + h) continue;
@@ -3336,7 +3480,8 @@ export class Renderer {
   }
   /** Whether the box (x, y, w, h) on screen lies over a street-town building standing behind `dz` (drawn this frame). */
   private overBehind(x: number, y: number, w: number, h: number, dz: number): boolean {
-    for (const b of this.boxes) {
+    for (let k = 0; k < this.nBoxNow; k++) {
+      const b = this.boxes[this.boxNow[k]!]!;
       if (b.kind === "hedge") continue;
       const p = this.plans[b.i]!;
       if (!p.on || p.front.dz <= dz + 0.5 || p.maxX < x || p.minX > x + w || p.maxY < y || p.minY > y + h) continue;
@@ -4465,15 +4610,15 @@ const SHADOW = "rgb(60,35,10)";
 const CORNERS = [-1, 1, 1, 1, 1, -1, -1, -1] as const;
 const SCRATCH_ORDER: number[] = [];
 /**
- * The things far to near, in place (Oct 28): an insertion sort, stable like Array.prototype.sort (the same order), and
- * nothing allocated (the engine's sort copies the array each time); the list is nearly in order from the last frame, so
- * it's a pass or so.
+ * The things far to near, in place (Oct 28): an insertion sort, nothing allocated (the engine's sort copies the array each time);
+ * the list is nearly in order from the last frame, so it's a pass or so. Two at one depth: in the order they were made (`seq`;
+ * Nov 28, phase 4: the list holds only what's in reach, so their order can't be left to how each came onto it).
  */
 function sortFarFirst(a: Item[]): void {
   for (let i = 1; i < a.length; i++) {
     const it = a[i]!;
     let j = i - 1;
-    while (j >= 0 && a[j]!.sz < it.sz) {
+    while (j >= 0 && (a[j]!.sz < it.sz || (a[j]!.sz === it.sz && a[j]!.seq > it.seq))) {
       a[j + 1] = a[j]!;
       j--;
     }
