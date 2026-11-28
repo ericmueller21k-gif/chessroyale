@@ -1,6 +1,6 @@
-# Town structure, phase 4: only what's near. Fable, xhigh. Targeted lane (full-e2e: it changes what the town loads).
+# Town structure, phase 4: only what's near. Fable, high (Eric, Nov 28: Fable never above high). Targeted lane (full-e2e: it changes what the town loads).
 
-xhigh: the town's loading and drawing for every player; a bug is a broken or laggy town.
+high (Eric's cap for Fable): the town's loading and drawing for every player; a bug is a broken or laggy town.
 
 Read `notes/briefs/rules-common.md` (load first, then show; no time caps), `notes/RULES.md` ("Old phones aren't the target": the
 iPhone 13 mini / 15 are the floor), `DESIGN.md` on `origin/claude/town-architecture` (§2, phase 4), `notes/briefs/town-phases.md`, phase

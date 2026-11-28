@@ -239,3 +239,6 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   game... we're not trying to fit everyone here... that represents such a tiny amount of people." Eric tests on an iPhone 15 and an
   iPhone 13 mini: those are the floor. Don't spend work making the town (or other extras) run on older or weaker phones; the slowed
   CPU-4x runs stay a measuring stick, not a target to chase. The core game (ranked, matches) still has to play fine everywhere.
+
+- **Fable runs at high, never above (Eric, Nov 28).** "It's running Fable at high, which is what we want for all of it ... we don't want
+  to go more than high." Fable finishes the whole town rebuild (phase 4 included); Opus does the reviews (and review-fix rounds).
