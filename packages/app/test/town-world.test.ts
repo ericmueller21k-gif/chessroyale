@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TOWN_TABLES } from "@chessroyale/core";
 import { N, wrapF, wrapI } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
+import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, hasTownBoss, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
 
 /** One pawn a square (src/town/world.ts): where a walk ends, and rings of people round someone. */
 
@@ -273,6 +273,37 @@ describe("town square: the park's tables", () => {
     // You alone: still too (you aren't searching yet).
     t2.bots[0]!.sit = false;
     expect(tableStates(t2.people)[table.i]).toEqual({ kind: "still" });
+  });
+
+  it("a boss's next line is picked in the tick, never by a draw (the review of phase 2), and it talks only once its bubble is made", () => {
+    const t = createTown(0);
+    const b = t.bosses.find((x) => hasTownBoss(x.home))!;
+    // Not on screen: no line is picked for it, and it doesn't talk.
+    let now = 0;
+    for (let i = 0; i < 400; i++) tick(t, (now += 50));
+    expect({ line: b.nextLine, talking: t.speech.boss }).toEqual({ line: null, talking: null });
+    // On screen (the draw says so; it picks nothing itself): the next tick picks its line, and its bubble isn't made yet.
+    b.onScreen = true;
+    tick(t, (now += 50));
+    const line = b.nextLine;
+    expect(typeof line).toBe("string");
+    expect(b.lineReady, "its bubble is still to be made").toBe(false);
+    for (let i = 0; i < 400; i++) tick(t, (now += 50));
+    expect({ line: b.nextLine, talking: t.speech.boss }, "20 s on, bubble not made: the same line waits, unsaid").toEqual({ line, talking: null });
+    // The bubble made (the draw says so): it says that line, and the tick after picks its next, another.
+    b.lineReady = true;
+    for (let i = 0; i < 400 && !t.speech.boss; i++) tick(t, (now += 50));
+    expect({ talking: t.speech.boss, said: t.speech.line }).toEqual({ talking: b, said: line });
+    tick(t, (now += 50));
+    expect(b.nextLine, "its next line, picked ahead, never the one it's saying").not.toBe(line);
+    expect(typeof b.nextLine).toBe("string");
+    expect(b.lineReady).toBe(false);
+    // Hushed (a test's switch): no line is coming, none is picked.
+    const c = createTown(0);
+    c.speech.next = Infinity;
+    for (const x of c.bosses) x.onScreen = true;
+    for (let i = 0; i < 50; i++) tick(c, i * 50);
+    expect(c.bosses.every((x) => x.nextLine === null)).toBe(true);
   });
 
   it("bots sit at the tables now and then, a stool each", () => {
