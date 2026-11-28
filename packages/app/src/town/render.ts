@@ -54,7 +54,7 @@ import { stepChar } from "./kit/bake.ts";
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
-import { TAG_STYLE, easeTag, namesMode, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
+import { TAG_STYLE, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -3162,20 +3162,11 @@ export class Renderer {
   }
   private readonly nameKeys: string[][] = [];
   /**
-   * A label's picture of the size nearest `S` that is ready, among its sizes' keys (`keys[from]` to `keys[from + n - 1]`, by size):
-   * drawn, scaled, for the few slices until the one asked for is made. A screen's pixel ratio crossing `picOneSizeFrom` (a window
-   * dragged from a laptop's screen to a monitor) makes every label's key a new one: until the review of phase 2 your own tag, the
-   * others' and the homes' names blinked out meanwhile.
+   * A label's picture of the size nearest `S` that is ready, among its sizes' keys (tags.ts `nearestMade`): drawn, scaled, for the
+   * few slices until the one asked for is made (a window dragged from a laptop's 2x screen to a 1x monitor: every label's key is new).
    */
   private nearPic<T extends { cv: HTMLCanvasElement }>(keys: readonly (string | undefined)[], from: number, n: number, S: number): T | null {
-    let best: T | null = null;
-    let gap = Infinity;
-    for (let s = 0; s < n; s++) {
-      const key = keys[from + s];
-      const a = key && Math.abs(s - S) < gap ? this.svc.get<T>(key) : null;
-      if (a) ((best = a), (gap = Math.abs(s - S)));
-    }
-    return best;
+    return nearestMade(keys, from, n, S, (key) => this.svc.get<T>(key));
   }
 
   /** Home `i`'s name's picture at font size `S` (NAME_FONT): two rows, `rh` device pixels each, its outline and its white. */

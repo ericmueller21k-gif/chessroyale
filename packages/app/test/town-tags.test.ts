@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
+import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, nearestMade, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
 
 /**
  * The people's name tags (Eric, Oct 28, after trying 50 bots; docs/areas/town-square.md, "Name tags"): tags show only near you by default
@@ -214,5 +214,21 @@ describe("the kinds of tag: yours gold, a pawn's white, a boss's sidekick's blue
     expect(new Set([tagKey("bot", 12, "Squirt"), tagKey("bot", 9, "Squirt"), tagKey("bot", 12, "Tex")]).size).toBe(3);
     // (A name with the key's own separator in it can't pass for another kind's or size's.)
     expect(tagKey("bot", 12, "sidekick|12|Squirt")).not.toBe(tagKey("sidekick", 12, "Squirt"));
+  });
+
+  it("while the size asked for isn't made yet (the screen's pixel ratio just changed), the nearest size that is gets drawn: of this kind only, and none if none is made", () => {
+    // A name's keys as render.ts keeps them: 16 a kind, by size (you, then a pawn's, then a sidekick's).
+    const keys: string[] = [];
+    for (const [k, kind] of (["you", "bot", "sidekick"] as const).entries()) for (const S of [8, 9, 10, 11, 12]) keys[k * 16 + S] = tagKey(kind, S, "Squirt");
+    const made = new Set<string>();
+    const get = (key: string) => (made.has(key) ? key : null);
+    expect(nearestMade(keys, 16, 16, 9, get), "nothing made yet: nothing to draw").toBeNull();
+    // From a 2x screen (one picture, at 12 px) to a 1x one, which asks for the 9 px picture: the 12 px one stands in.
+    made.add(tagKey("bot", 12, "Squirt"));
+    expect(nearestMade(keys, 16, 16, 9, get)).toBe("tag|bot|12|Squirt");
+    made.add(tagKey("bot", 8, "Squirt"));
+    expect(nearestMade(keys, 16, 16, 9, get), "the nearest of those made").toBe("tag|bot|8|Squirt");
+    expect(nearestMade(keys, 16, 16, 11, get)).toBe("tag|bot|12|Squirt");
+    expect(nearestMade(keys, 0, 16, 9, get), "never another kind's (yours isn't made: a pawn's white tag doesn't stand in for your gold one)").toBeNull();
   });
 });

@@ -24,6 +24,23 @@ export type TagKind = "you" | "bot" | "sidekick";
  */
 export const tagKey = (kind: TagKind, size: number, text: string): string => `tag|${kind}|${size}|${text}`;
 
+/**
+ * Of a label's pictures by size (`keys[from]` to `keys[from + n - 1]`: its key at each size, where it has one), the one that is made
+ * (`get`: the picture service's, null until it is) and nearest size `S`; null: none is. What's drawn, scaled, for the few slices
+ * until the one asked for is made (render.ts `nearPic`): a screen's pixel ratio crossing `picOneSizeFrom` makes every label's key a
+ * new one, and until the review of phase 2 the tags and the homes' names blinked out meanwhile.
+ */
+export function nearestMade<T>(keys: readonly (string | undefined)[], from: number, n: number, S: number, get: (key: string) => T | null): T | null {
+  let best: T | null = null;
+  let gap = Infinity;
+  for (let s = 0; s < n; s++) {
+    const key = keys[from + s];
+    const a = key && Math.abs(s - S) < gap ? get(key) : null;
+    if (a) ((best = a), (gap = Math.abs(s - S)));
+  }
+  return best;
+}
+
 export const TAG_STYLE: Readonly<Record<TagKind, { pill: string; ink: string }>> = {
   you: { pill: "rgba(255,215,106,.96)", ink: "#1f2530" },
   bot: { pill: "rgba(255,255,255,.92)", ink: "#1f2530" },

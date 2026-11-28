@@ -472,6 +472,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     device since phase 1c) says why once (`reportBakedFallback`), as the kind `town-baked-fallback` with its reason as the message
     (`TOWN_BAKED_FALLBACK`: `manifest`, `file`, `decode`, `size`, each after two retries; `list`, `stall`, `gpu`). And a town shown before
     its fonts, crate items or rides were in (nothing of them for 15 s), as `town-load-late` (`TOWN_LOAD_LATE`: `fonts`, `items`, `rides`).
+    A picture the device couldn't make (its maker threw): `town-picture:<what>` (`tag`, `name`, `bubble`, `look`…; never a name or a line).
     No count of their own: they're among the errors, a row a reason in `/admin/ops`'s error list.
   - the Durable Objects' own errors (kinds named `Class.method`) by class and entry point;
   - players' reports in the last 24 hours by kind, and the latest 5;
