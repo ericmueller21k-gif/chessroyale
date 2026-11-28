@@ -114,8 +114,9 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
   await expect(dialog(page).getByRole("button")).toHaveText(["OK"]);
   // Bo's town: Ann has gone (the leave Ann's page sent, and the server's own drop).
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 12_000, message: "Ann leaves Bo's town" }).toBe(false);
-  // (Nov 28: until then nothing let a leaver's pictures go, and the text's atlas pages filled with everyone seen on a visit.)
-  expect((await them(bo, annId))?.pics, "the pictures made for her (her tag) are let go as she leaves").toBe(0);
+  // (Nov 28: until then nothing let a leaver's pictures go, and the text's atlas pages filled with everyone seen on a visit. They're let
+  // go between frames, a beat after she's marked gone, so this waits for it: main run 46190502120 read 1 the moment `here` flipped.)
+  await expect.poll(async () => (await them(bo, annId))?.pics, { timeout: 5_000, message: "the pictures made for her (her tag) are let go as she leaves" }).toBe(0);
   // It stays until OK; OK closes it; no reload or second redirect meanwhile.
   await page.waitForTimeout(2_000);
   await expect(dialog(page)).toBeVisible();
