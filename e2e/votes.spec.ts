@@ -158,7 +158,10 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
     return { moved: rec.moved as string[], frames: (rec.frames as { t: number; index: number; startsAt: number; n: number; hidden: number }[]).filter((f) => f.index === 1) };
   });
   expect(reset.moved.slice(0, 5), "pawns that moved without voting").toEqual([]);
-  const since = (f: { t: number; startsAt: number }) => f.t - f.startsAt;
+  // (Measured from the vote's first frame on screen, not the server's `startsAt`: a loaded machine draws that frame a few hundred ms
+  // late, and the pops run from it. Main run 46187685005: 1 to 5 pawns still fading at 1.6 s from `startsAt`.)
+  const t0 = reset.frames[0]?.t ?? 0;
+  const since = (f: { t: number }) => f.t - t0;
   // Staggered: halfway through, a good share are still to come…
   expect(Math.max(...reset.frames.filter((f) => since(f) > 500 && since(f) < VOTE_RESET.spreadMs - 500).map((f) => f.hidden)), "pawns still to pop up halfway").toBeGreaterThan(15);
   // …and all 100 in by about 1.5 s (a frame's slack).
