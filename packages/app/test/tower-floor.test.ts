@@ -289,8 +289,9 @@ describe("the tower's music", () => {
     const { musicPlan } = await import("../src/music.ts");
     const themes = JSON.parse(readFileSync(new URL("../public/music/themes.json", import.meta.url), "utf8"));
     expect([roomTheme(roomDef("tower")!), roomTheme(TOWER_FLOOR), homeTheme("tower")]).toEqual(["tower", "tower", "tower"]);
-    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off.)
-    expect([roomMusicFor(roomDef("tower")!), roomMusicFor(TOWER_FLOOR)]).toEqual([null, null]);
+    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off; Nov 28: but the Battle Tower
+    // "the moment you walk in, it should switch to its own soundtrack": ROOM_OWN_MUSIC.)
+    expect([roomMusicFor(roomDef("tower")!), roomMusicFor(TOWER_FLOOR)]).toEqual(["tower", "tower"]);
     expect(musicPlan(themes, "tower", 0)).toMatchObject({ intro: null, loop: { name: "tower-loop", offset: 0.5, loopStart: 0.5, loopEnd: 160.5 } });
   });
 

@@ -5937,6 +5937,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * the boss's theme. true brings back Nov 11's room music (the boss's theme as its room shows; app Town.tsx `roomMusicFor`).
  */
 export const ROOM_BOSS_MUSIC: boolean = false;
+/**
+ * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ */
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
