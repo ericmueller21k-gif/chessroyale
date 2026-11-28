@@ -10,7 +10,9 @@
  * - **solid** fills (premultiplied colors; paths fanned, each subpath convex as all the town's are; MSAA smooths edges);
  * - **textured** quads, any four corners, from the atlas (one array texture, a page a layer) and one texture of its own
  *   a draw (a light layer, a picture over 1024 px), each sampled nearest or smooth per quad as `imageSmoothingEnabled` said
- *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch);
+ *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch), and taken a ramp step
+ *   darker or lighter where the caller asks (`step`: a wall turned from the light, a roof's slope; Nov 28, phase 3), in any
+ *   convex shape of the picture (`drawPoly`: a roof's face cut along its diagonal);
  * - **soft lines**: a stroke's shadow (the table's ring, the pressed square's glow) as the stroke blurred, worked out per
  *   pixel (a Gaussian across a line has a closed form), not a blur pass;
  * - **soft pictures**: the far band's softening (render.ts's `blitSoft`: shrunk, hazed, stretched back), the two
@@ -35,6 +37,7 @@ import { REC } from "./frame-report.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
+import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
 const VF = 12;
@@ -52,7 +55,7 @@ const MAX_PAGES = 48;
 /** The shader's slot for "a texture of its own" (a light layer, a big picture); an atlas page's is its layer. */
 const OWN = 127;
 
-// Flags: mode (bits 0-2), smooth (6), composite (7-8), texture slot (9-15), haze (16-23).
+// Flags: mode (bits 0-2), ramp step (3-4: 1 a step darker, 2 a step lighter), smooth (6), composite (7-8), texture slot (9-15), haze (16-23).
 const M_SOLID = 0;
 const M_TEX = 1;
 const M_SOFTLINE = 2;
@@ -60,6 +63,27 @@ const M_SOFTIMG = 3;
 const C_OVER = 0;
 const C_ADD = 1;
 const C_CUT = 2;
+const STEP_DARK = 1 << 3;
+const STEP_LIGHT = 2 << 3;
+
+/**
+ * A picture's color one ramp step along (kit/bake.ts `rampOf`), as the shader works it out (Nov 28, the town's structure, phase 3:
+ * until then the build painted every wall a second time, a step darker, and every roof once a camera quarter). In levels (0 to 255),
+ * premultiplied by `a` (0 to 1) as the textures are: the dark step DARK_MIX of the way to SHADE, the light step LIGHT_MUL times as
+ * bright; rounded half up, as `rampOf` rounds, so an opaque texel drawn nearest comes out the very color the baked copy held
+ * (test/town-kit.test.ts: every level). The shader's lines below are these, term for term.
+ */
+const SHADE_MIX = rgba(SHADE).slice(0, 3).map((v) => v * DARK_MIX);
+/** Added before the floor: a half (to round), and a little over it so a tie (x.5, a float away either side) always goes up. */
+const HALF_UP = 0.502;
+export function stepLevel(v: number, a: number, step: -1 | 0 | 1, channel: 0 | 1 | 2): number {
+  const f = Math.fround;
+  const c = f(v / 255);
+  if (step < 0) return Math.floor(f(f(f(c * f((1 - DARK_MIX) * 255)) + f(SHADE_MIX[channel]! * a)) + HALF_UP));
+  if (step > 0) return Math.min(Math.floor(f(f(c * f(LIGHT_MUL * 255)) + HALF_UP)), f(a * 255));
+  return v;
+}
+const glsl = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
 const VS = `#version 300 es
 in vec2 a_pos;
@@ -136,7 +160,12 @@ void main() {
   vec4 c = v_col;
 #if TEX
   if (mode == 1u) {
-    c = smoothAt(slot, smoothed ? v_uv : nearUv(slot, v_uv)) * v_col;
+    c = smoothAt(slot, smoothed ? v_uv : nearUv(slot, v_uv));
+    // Its ramp step (stepLevel, above): a wall turned from the light, a roof's slope in shade or in the light.
+    uint st = (v_flags >> 3u) & 3u;
+    if (st == 1u) c.rgb = floor(c.rgb * ${glsl((1 - DARK_MIX) * 255)} + vec3(${SHADE_MIX.map(glsl).join(", ")}) * c.a + ${HALF_UP}) / 255.0;
+    else if (st == 2u) c.rgb = min(floor(c.rgb * ${glsl(LIGHT_MUL * 255)} + ${HALF_UP}), vec3(c.a * 255.0)) / 255.0;
+    c *= v_col;
   }
 #endif
 #if SOFT
@@ -1397,6 +1426,8 @@ class GLCtx {
   textAlign: CanvasTextAlign = "start";
   textBaseline: CanvasTextBaseline = "alphabetic";
   filter = "none";
+  /** (paint.ts `Ctx.step`) The ramp step pictures are drawn at: in the shader. */
+  step: -1 | 0 | 1 = 0;
   /** The transform (a, b, c, d, e, f), the clip's rectangle (device pixels) when there is one, the stencil's level (the canvas's). */
   private readonly m = new Float64Array([1, 0, 0, 1, 0, 0]);
   private readonly clipR = new Float64Array(4);
@@ -2330,7 +2361,7 @@ class GLCtx {
     if (a <= 0 || !dw || !dh) return;
     const { tex, u0, v0, u1, v1 } = this.uvOf(e, sx, sy, sw, sh);
     const slot = this.P.slot(this.st, tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
     const c = this.white(a);
     const m = this.m;
     this.polyRoom(4);
@@ -2340,6 +2371,27 @@ class GLCtx {
       this.v(i, m[0]! * X + m[2]! * Y + m[4]!, m[1]! * X + m[3]! * Y + m[5]!, i === 1 || i === 2 ? u1 : u0, i >= 2 ? v1 : v0, c, 1);
     }
     this.emitPoly(4, flags);
+  }
+  /** (paint.ts `Ctx.drawPoly`) A picture's pixels inside a convex polygon, each corner (x, y) showing the picture's (x + ox, y + oy). */
+  drawPoly(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void {
+    const e = this.P.entry(img);
+    const a = this.globalAlpha;
+    if (!e || a <= 0 || n < 3) return;
+    const r = this.uvOf(e, 0, 0, 0, 0);
+    const slot = this.P.slot(this.st, r.tex);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
+    const c = this.white(a);
+    const m = this.m;
+    const u0 = r.ox + ox;
+    const v0 = r.oy + oy;
+    const { tw, th } = r;
+    this.polyRoom(n);
+    for (let i = 0; i < n; i++) {
+      const X = pts[2 * i]!;
+      const Y = pts[2 * i + 1]!;
+      this.v(i, m[0]! * X + m[2]! * Y + m[4]!, m[1]! * X + m[3]! * Y + m[5]!, (u0 + X) / tw, (v0 + Y) / th, c, 1);
+    }
+    this.emitPoly(n, flags);
   }
 
   /**

@@ -30,7 +30,6 @@ import { BOSS_BLITZ } from "../characters/boss-blitz.ts";
 import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
-import { geomOf } from "./box-geom.ts";
 import { lotArt, streetBoxes, type BoxInst } from "./boxes.ts";
 import { bed, bush, hedgeFront, hedgeTop, shed } from "./dressing.ts";
 import { PIECE_ART } from "./houses/coliseum.ts";
@@ -77,7 +76,7 @@ export const figureArt = (id: HomeId): Character => (id === "zebra" ? STAND_IN_A
 
 // ---- The town's art, by where the renderer keeps it.
 
-/** One of the renderer's frame caches (render.ts FrameCache): a character whose idle frames are each painted once, and once a step darker. */
+/** One of the renderer's frame caches (render.ts FrameCache): a character whose idle frames are each painted once. */
 export interface ArtCache {
   readonly ch: Character;
 }
@@ -147,10 +146,6 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
   };
 }
 
-/** Which of its art's roof paintings box `b` shows facing quarter `q`. (A flat roof is lit the same whichever way the camera faces:
- * one painting serves all four. Round 4's flat fronts are most of them.) */
-export const roofKey = (b: BoxInst, q: number): string => (geomOf(b.box).faces.every((f) => f.nz > 0.999) ? "flat" : `${b.facing}${q}`);
-
 // ---- The list.
 
 /** Whose a glow is: a place's (its index), a front's (its prop's index), the park's lamps', or a side's (its character). */
@@ -158,7 +153,7 @@ export type GlowOf = { of: "place"; i: number } | { of: "front"; i: number } | {
 
 /**
  * One thing the loading screen makes ready, in its order: a picture (a frame, a statue), or a roof's or a glow's (its sheets). `name`:
- * the picture's own, the same in every town and build that draws it (a frame's `<art>#<frame>`, `d` a step darker; `roof:<box>:<painting>`;
+ * the picture's own, the same in every town and build that draws it (a frame's `<art>#<frame>`; `roof:<box>`, its faces' one painting;
  * `glow:<art>`; `statue:<id>`): two wants of one name are one picture's pixels. `group`: the piece of town it belongs to (`groupNames`).
  * `spec`: how it's painted (paint-jobs.ts `paintSpec`).
  */
@@ -167,15 +162,13 @@ export type Want = { name: string; group: string; spec: PaintSpec } & (
       kind: "frame";
       cache: ArtCache;
       k: number;
-      dark: boolean;
       /** The first want of this frame in this cache: the renderer paints it then; a later one finds it there. */
       fresh: boolean;
     }
   | {
       kind: "roof";
       b: BoxInst;
-      q: number;
-      /** The first want of this painting of this box's art (`roofKey`). */
+      /** The first want of this box's art's roof (every box of one art shares its painting). */
       fresh: boolean;
     }
   | { kind: "glow"; ch: Character; spots: readonly LightSpot[]; pools: readonly LightPool[]; to: GlowOf }
@@ -188,8 +181,9 @@ const PARK_KINDS: ReadonlySet<string> = new Set(["tree", "bench", "table", "lamp
 
 /**
  * Everything the loading screen makes ready for the town of `art`, in its order (render.ts `plan` runs one job a want): the lights'
- * glows first (every home's, front's, lamp's and side's), then each box's sides, back and front (each frame, and a step darker) and its
- * roof for the camera's four quarters, then every frame of the hedges' tops, the props, the places and the figures, then the statues.
+ * glows first (every home's, front's, lamp's and side's), then each box's sides, back and front (each frame) and its roof, then every
+ * frame of the hedges' tops, the props, the places and the figures, then the statues. (Until Nov 28, phase 3, each wall also came a
+ * step darker and each roof once a camera quarter: the shader takes that step now, paint.ts `Ctx.step`.)
  * `count`: how many frames a character's idle has (the device, with the build's manifest in hand, reads it there: a character's
  * animation is then never built just to count its frames; by default its animation's own).
  */
@@ -209,30 +203,24 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
     out.push({ kind: "glow", name: `glow:${ch.id}`, group, spec: { kind: "glow", ch, spots, pools }, ch, spots, pools, to });
   };
   const framesOf = new Map<ArtCache, Set<number>>();
-  const frame = (cache: ArtCache, k: number, dark: boolean, group: string) => {
+  const frame = (cache: ArtCache, k: number, group: string) => {
     let m = framesOf.get(cache);
     if (!m) framesOf.set(cache, (m = new Set()));
-    const key = dark ? -1 - k : k;
-    const fresh = !m.has(key);
-    m.add(key);
-    const name = `${cache.ch.id}#${k}${dark ? "d" : ""}`;
-    out.push({ kind: "frame", name, group, spec: { kind: "frame", ch: cache.ch, k, dark }, cache, k, dark, fresh });
+    const fresh = !m.has(k);
+    m.add(k);
+    out.push({ kind: "frame", name: `${cache.ch.id}#${k}`, group, spec: { kind: "frame", ch: cache.ch, k }, cache, k, fresh });
   };
   const whole = new Set<ArtCache>();
   const frames = (cache: ArtCache, group: string) => {
     if (whole.has(cache)) return;
     whole.add(cache);
-    for (let k = 0, n = count(cache.ch); k < n; k++) frame(cache, k, false, group);
+    for (let k = 0, n = count(cache.ch); k < n; k++) frame(cache, k, group);
   };
-  const roofsOf = new Map<object, Set<string>>();
-  const roof = (b: BoxInst, q: number) => {
-    let m = roofsOf.get(b.box);
-    if (!m) roofsOf.set(b.box, (m = new Set()));
-    const key = roofKey(b, q);
-    const fresh = !m.has(key);
-    m.add(key);
-    const name = `roof:${b.box.id}:${key}`;
-    out.push({ kind: "roof", name, group: boxGroup(b), spec: { kind: "roof", b, q: key === "flat" ? 0 : q }, b, q, fresh });
+  const roofed = new Set<object>();
+  const roof = (b: BoxInst) => {
+    const fresh = !roofed.has(b.box);
+    roofed.add(b.box);
+    out.push({ kind: "roof", name: `roof:${b.box.id}`, group: boxGroup(b), spec: { kind: "roof", b }, b, fresh });
   };
 
   // The lights (Nov 26): every home's, front's, side's and lamp's glow, whatever the sky now (the clock brings dusk as you play).
@@ -250,26 +238,19 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   for (const b of art.boxes)
     for (const side of [b.box.left, b.box.right, b.box.back ?? b.box.rear])
       if (side?.lights.length) glow(side.ch, boxGroup(b), side.ch, side.lights, [], { of: "side", ch: side.ch });
-  // Each box: its sides' and back's (as drawn, and a step darker, turned from the light), its front's frames (and each a step darker: a
-  // front at a slant), its roof for each quarter.
+  // Each box: its sides' and back's, its front's frames, its roof.
   for (const b of art.boxes) {
     const B = b.box;
     const g = boxGroup(b);
     for (const side of [b.hideL ? null : B.left, b.hideR ? null : B.right, B.back ?? B.rear]) {
       if (!side) continue;
-      const c = art.wall(side.ch);
-      frame(c, 0, false, g);
-      frame(c, 0, true, g);
+      frame(art.wall(side.ch), 0, g);
     }
     const hi = b.home ? art.places.findIndex((h) => h.id === b.home) : -1;
     const pi = hi < 0 ? art.propBox.indexOf(b) : -1;
     const front = hi >= 0 ? art.houses[hi] : pi >= 0 ? art.props[pi] : undefined;
-    if (front)
-      for (let k = 0, n = count(front.ch); k < n; k++) {
-        frame(front, k, false, g);
-        frame(front, k, true, g);
-      }
-    for (let q = 0; q < 4; q++) roof(b, q);
+    if (front) for (let k = 0, n = count(front.ch); k < n; k++) frame(front, k, g);
+    roof(b);
   }
   for (const c of art.hedgeTops) frames(c, "props");
   art.props.forEach((c, i) => frames(c, propGroup(i)));
@@ -277,7 +258,7 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   art.bosses.forEach((c, i) => frames(c, `home:${art.figures[i]!}`));
   STATUES.forEach((s, i) => {
     const name = `statue:${s.id}`;
-    out.push({ kind: "statue", name, group: "colosseum", spec: { kind: "frame", ch: statueArt(s.id, 1), k: 0, dark: false }, i });
+    out.push({ kind: "statue", name, group: "colosseum", spec: { kind: "frame", ch: statueArt(s.id, 1), k: 0 }, i });
   });
   return out;
 }

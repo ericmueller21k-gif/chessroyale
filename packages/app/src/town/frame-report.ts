@@ -48,8 +48,8 @@ export const P = {
   chips: 13,
   /** The minimap's dot. */
   minimap: 14,
-  /** Loading: pictures painted the first time they show (a roof for a heading: box-draw.ts bakeRoof; a wall's, a home's or a
-   * figure's frame: render.ts FrameCache), wherever in the frame it happens. */
+  /** Loading: pictures painted the first time they show (a wall's, a home's or a figure's frame: render.ts FrameCache), wherever in
+   * the frame it happens. (None since the build bakes them: phase 1.) */
   paint: 15,
   /** Loading: what the rows let you see from a new square (seen.ts), wherever it happens. */
   sight: 16,

@@ -22,14 +22,15 @@ export interface TownFile {
   bytes: number;
 }
 export interface TownManifest {
-  /** 2 since phase 1c (Nov 28): the sidekicks' frames are pictures (`sidekick:<sheet>:<animation>#<frame>`), not sheets listed apart. */
-  v: 2;
+  /** 3 since phase 3 (Nov 28): a roof is one painting a box's art, a piece a face; no picture comes a step darker. (2, phase 1c: the
+   * sidekicks' frames are pictures, `sidekick:<sheet>:<animation>#<frame>`, not sheets listed apart.) */
+  v: 3;
   files: TownFile[];
   /** Each picture by name: its file (an index in `files`), x, y, width and height there. Names with the same pixels share a place. */
   pictures: Record<string, [file: number, x: number, y: number, w: number, h: number]>;
-  /** Each roof painted (`roof:<box>:<painting>`): its faces, each its whole then its triangles, seven numbers a piece (its sheet, the
-   * roof's `/<n>` picture; sx, sy, w, h there; ox, oy: where its texture's (0, 0) lies on the sheet). */
-  roofs: Record<string, number[][]>;
+  /** Each roof (`roof:<box>`): seven numbers a face (its sheet, the roof's `/<n>` picture; sx, sy, w, h there; ox, oy: where its
+   * texture's (0, 0) lies on the sheet). */
+  roofs: Record<string, number[]>;
   /** Each glow (`glow:<art>`): seven numbers a piece (sx, sy, w, h on its sheet, the picture of its name; x, y in its art's pixels; 1 if
    * it flickers). None: no light, and no picture. */
   glows: Record<string, number[]>;
@@ -53,7 +54,7 @@ const nums = (x: unknown): x is number[] => Array.isArray(x) && x.every((v) => t
  * file the server no longer has, a cut-off answer).
  */
 export function manifestFrom(x: unknown): TownManifest | null {
-  if (!isRec(x) || x.v !== 2 || !Array.isArray(x.files) || !isRec(x.pictures) || !isRec(x.roofs) || !isRec(x.glows) || !isRec(x.anims) || !isRec(x.tops)) return null;
+  if (!isRec(x) || x.v !== 3 || !Array.isArray(x.files) || !isRec(x.pictures) || !isRec(x.roofs) || !isRec(x.glows) || !isRec(x.anims) || !isRec(x.tops)) return null;
   const files = x.files as Partial<TownFile>[];
   for (const f of files)
     if (!isRec(f) || typeof f.name !== "string" || !BAKED_NAME.test(f.name) || !isInt(f.w) || !isInt(f.h) || !f.w || !f.h || !isInt(f.bytes) || !Array.isArray(f.towns) || !f.towns.every((t) => (TOWNS as readonly string[]).includes(t))) return null;
@@ -63,7 +64,7 @@ export function manifestFrom(x: unknown): TownManifest | null {
     const on = files[f];
     if (!on || !w || !h || px + w > on.w! || py + h > on.h!) return null;
   }
-  for (const r of Object.values(x.roofs)) if (!Array.isArray(r) || !r.every((f) => nums(f) && f.length > 0 && f.length % 7 === 0)) return null;
+  for (const r of Object.values(x.roofs)) if (!nums(r) || r.length % 7) return null;
   for (const g of Object.values(x.glows)) if (!nums(g) || g.length % 7) return null;
   for (const a of Object.values(x.anims)) if (!nums(a) || !a.length) return null;
   for (const t of Object.values(x.tops)) if (typeof t !== "number" || !Number.isFinite(t)) return null;

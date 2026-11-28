@@ -22,9 +22,9 @@ export interface TownBake {
   /** The loading screen's pictures in its own order (render.ts `pics.list`, the device's canvases), by name. A name comes twice where
    * the device paints one picture twice (two boxes of one art, each with a roof of its own). */
   order: string[];
-  /** Each roof painted (`roof:<box>:<painting>`): its faces, each its whole then its triangles, seven numbers a piece (its sheet, the
-   * roof's `/<n>` picture; sx, sy, w, h there; ox, oy: where its texture's (0, 0) lies on the sheet). As keep-pictures.ts `Manifest.roofs`. */
-  roofs: Record<string, number[][]>;
+  /** Each roof (`roof:<box>`): seven numbers a face (its sheet, the roof's `/<n>` picture; sx, sy, w, h there; ox, oy: where its
+   * texture's (0, 0) lies on the sheet). As manifest.ts `TownManifest.roofs`. */
+  roofs: Record<string, number[]>;
   /** Each glow (`glow:<art>`): seven numbers a piece (sx, sy, w, h on its sheet, the picture of its name; x, y in its art's pixels; 1 if
    * it flickers). None: no light, and no picture. As `Manifest.glows`. */
   glows: Record<string, number[]>;
@@ -62,22 +62,15 @@ export function bakeList(): TownBake {
     if ((w.kind === "frame" || w.kind === "roof") && !w.fresh) continue;
     const out = paintSpec(w.spec);
     if (w.kind === "roof") {
-      const cuts = out as Cut[][];
-      const { sheets, at } = packCuts(cuts.flat());
-      let k = 0;
-      const faces = cuts.map((c) => c.flatMap(() => {
-        const p = at[k++]!;
-        return [p.sheet, p.sx, p.sy, p.w, p.h, p.ox, p.oy];
-      }));
-      note(roofs, "roofs", w.name, faces);
-      // (Its sheets in the order the device keeps them: as its faces' pieces come to them, a face's whole then its triangles.)
+      const { sheets, at } = packCuts(out as Cut[]);
+      note(roofs, "roofs", w.name, at.flatMap((p) => [p.sheet, p.sx, p.sy, p.w, p.h, p.ox, p.oy]));
+      // (Its sheets in the order the device keeps them: as its faces come to them.)
       const seen = new Set<number>();
-      for (const f of faces)
-        for (let j = 0; j < f.length; j += 7)
-          if (!seen.has(f[j]!)) {
-            seen.add(f[j]!);
-            put(`${w.name}/${f[j]!}`, w.group, sheets[f[j]!]!);
-          }
+      for (const p of at)
+        if (!seen.has(p.sheet)) {
+          seen.add(p.sheet);
+          put(`${w.name}/${p.sheet}`, w.group, sheets[p.sheet]!);
+        }
     } else if (w.kind === "glow") {
       const g = out as GlowPixels;
       note(glows, "glows", w.name, g.pieces);

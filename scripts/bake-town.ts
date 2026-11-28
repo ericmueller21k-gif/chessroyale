@@ -239,7 +239,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     const s = stored.get(p.hash)!;
     pictures[name] = [s.at[0], s.at[1], s.at[2], p.px.w, p.px.h];
   }
-  const manifest: TownManifest = { v: 2, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops") };
+  const manifest: TownManifest = { v: 3, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops") };
   const manifestText = JSON.stringify(manifest);
   const manifestName = `manifest.${hashOf(manifestText).slice(0, 12)}.json`;
   const index = new Map(Object.keys(pictures).map((n, i) => [n, i]));
