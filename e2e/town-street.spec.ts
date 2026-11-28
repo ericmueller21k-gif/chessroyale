@@ -540,7 +540,8 @@ test("the WebGL context lost while the town loads, at either step of its loading
   };
   const plain = await load(null);
   expect(plain).toMatchObject({ lostAt: null, lost: false, off: 0, pictures: { baked: true, open: false }, made: { labels: true, looks: true, stuck: 0 } });
-  expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2500);
+  // (Phase 3: 2,405, with one painting a roof and no wall again a step darker; 3,125 until then.)
+  expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2000);
   for (const step of ["Loading the town's pictures", "Building"]) {
     const got = await load(step);
     expect(got.lostAt, `the context was lost during "${step}…"`).toContain(step);
@@ -832,7 +833,7 @@ test.describe(() => {
    */
   for (const kind of ["player", "admin"] as const)
     test(`the town loads the build's baked pictures (Nov 28): ${kind === "admin" ? "an admin" : "a player"}'s town its own files alone, its sidekicks' frames among them, and what the GPU holds for each picture is its file's pixels; a file that fails once is asked for again; one that keeps failing: "The town didn't load. Please retry." with Retry, never a half town`, { tag: "@phone-only" }, async ({ page }) => {
-      type P = { __townPictureSum: (each?: boolean) => { n: number; each: number[] | null }; __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean }; atlas: { unkept: number } } };
+      type P = { __townPictureSum: (each?: boolean) => { n: number; each: number[] | null }; __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean }; atlas: { unkept: number; groups: { pages: number }[] } } };
       const errors = watchErrors(page);
       if (kind === "admin") await asAdmin(page);
       // (The town this device saved before the build baked its pictures, and its tops: let go once a baked load is in. S5.)
@@ -892,11 +893,15 @@ test.describe(() => {
       expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(kind === "admin" ? 16 : 14);
       expect(pngs.filter((n) => n.startsWith("sidekick-timber.")).length, "Rivet's, Timber's kid").toBe(kind === "admin" ? 1 : 0);
       expect(paint.atlas.unkept, "pictures the atlas couldn't keep").toBe(0);
+      // (Nov 28, phase 3: one painting a roof, and the darker step in the shader, not a second copy of every wall. A player's town's own
+      // pictures took 10 atlas pages until then, 16 MB each on the GPU.)
+      expect(paint.atlas.groups[0]!.pages, "atlas pages of the town's own pictures").toBeLessThanOrEqual(7);
       if (kind === "player") await expect.poll(saved, { message: "the town this device saved before, let go" }).toEqual({ pictures: false, tops: false });
       // What the GPU holds for every picture the loading screen put in place, in its order: the build's files' pixels.
       const want = bakedTexels(kind);
       const got = (await page.evaluate(() => (window as unknown as P).__townPictureSum(true))).each!;
-      expect(want.length, "pictures the loading screen put in place").toBeGreaterThan(2000);
+      // (Phase 3: 1,530 a player's; 2,250 until then.)
+      expect(want.length, "pictures the loading screen put in place").toBeGreaterThan(1400);
       expect(got.length, "as many as the build's list for this town").toBe(want.length);
       expect(got.flatMap((k, i) => (k === want[i] ? [] : [i])).slice(0, 5), "pictures the GPU holds otherwise than the build's files have them").toEqual([]);
       // One file failing once (a hiccup): asked for again, and the town loads all the same. Nothing to report.

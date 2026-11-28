@@ -2160,20 +2160,14 @@ export class Renderer {
     const q0 = Math.floor(hq / 90) % 4;
     const east = clamp((hq - q0 * 90 - 38) / 14, 0, 1);
     const q1 = (q0 + 1) % 4;
-    const n = this.roofN;
+    const steps = this.roofSteps[b.i] ?? this.stepsOf(b);
     for (let o = 0; o < p.nOrder; o++) {
       const i = p.order[o]!;
       const fg = g.faces[i]!;
       const fp = p.faces[i]!;
       const pc = art.faces[i]!;
-      // (A flat face is painted lit: as it is.)
-      let s0: Step = 0;
-      let s1: Step = 0;
-      if (!flatFace(fg)) {
-        worldNormal(b, fg.nx, fg.ny, n);
-        s0 = faceStep(n.x, n.y, fg.nz, QUARTER_C[q0]!, QUARTER_S[q0]!);
-        s1 = faceStep(n.x, n.y, fg.nz, QUARTER_C[q1]!, QUARTER_S[q1]!);
-      }
+      const s0 = steps[i * 4 + q0] as Step;
+      const s1 = steps[i * 4 + q1] as Step;
       // (One step all the way round, or the turn not begun: drawn once. Past its end: the next quarter's alone.)
       const first = east >= 0.996 ? s1 : s0;
       const again = s1 !== s0 && east > 0.004 && east < 0.996;
@@ -2202,7 +2196,22 @@ export class Renderer {
     this.ctx.step = 0;
     this.untransform();
   }
-  private readonly roofN = { x: 0, y: 0 };
+  /**
+   * Each box's roof faces' light steps, four a face (the camera facing north, east, south, west: box-geom.ts `faceStep`), worked out
+   * once a box: nothing of it in a frame. A flat face's are 0: it's painted lit (`flatFace`), and drawn as it is.
+   */
+  private readonly roofSteps: (Int8Array | undefined)[] = [];
+  private stepsOf(b: BoxInst): Int8Array {
+    const faces = geomOf(b.box).faces;
+    const s = (this.roofSteps[b.i] = new Int8Array(faces.length * 4));
+    const n = { x: 0, y: 0 };
+    faces.forEach((fg, i) => {
+      if (flatFace(fg)) return;
+      worldNormal(b, fg.nx, fg.ny, n);
+      for (let q = 0; q < 4; q++) s[i * 4 + q] = faceStep(n.x, n.y, fg.nz, QUARTER_C[q]!, QUARTER_S[q]!);
+    });
+    return s;
+  }
   /** A roof's piece through this.M (its texture's points to the screen): nearest at 1.5 screen pixels a texel and above. */
   private pieceSmoothing(): void {
     const m = this.M;

@@ -10,7 +10,9 @@
  * - **solid** fills (premultiplied colors; paths fanned, each subpath convex as all the town's are; MSAA smooths edges);
  * - **textured** quads, any four corners, from the atlas (one array texture, a page a layer) and one texture of its own
  *   a draw (a light layer, a picture over 1024 px), each sampled nearest or smooth per quad as `imageSmoothingEnabled` said
- *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch);
+ *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch), and taken a ramp step
+ *   darker or lighter where the caller asks (`step`: a wall turned from the light, a roof's slope; Nov 28, phase 3), in any
+ *   convex shape of the picture (`drawPoly`: a roof's face cut along its diagonal);
  * - **soft lines**: a stroke's shadow (the table's ring, the pressed square's glow) as the stroke blurred, worked out per
  *   pixel (a Gaussian across a line has a closed form), not a blur pass;
  * - **soft pictures**: the far band's softening (render.ts's `blitSoft`: shrunk, hazed, stretched back), the two
@@ -2359,7 +2361,7 @@ class GLCtx {
     if (a <= 0 || !dw || !dh) return;
     const { tex, u0, v0, u1, v1 } = this.uvOf(e, sx, sy, sw, sh);
     const slot = this.P.slot(this.st, tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | this.stepFlag();
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
     const c = this.white(a);
     const m = this.m;
     this.polyRoom(4);
@@ -2370,10 +2372,6 @@ class GLCtx {
     }
     this.emitPoly(4, flags);
   }
-  private stepFlag(): number {
-    return this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0;
-  }
-
   /** (paint.ts `Ctx.drawPoly`) A picture's pixels inside a convex polygon, each corner (x, y) showing the picture's (x + ox, y + oy). */
   drawPoly(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void {
     const e = this.P.entry(img);
@@ -2381,7 +2379,7 @@ class GLCtx {
     if (!e || a <= 0 || n < 3) return;
     const r = this.uvOf(e, 0, 0, 0, 0);
     const slot = this.P.slot(this.st, r.tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | this.stepFlag();
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
     const c = this.white(a);
     const m = this.m;
     const u0 = r.ox + ox;
