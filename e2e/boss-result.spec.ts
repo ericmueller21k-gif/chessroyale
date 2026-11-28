@@ -159,13 +159,14 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
  * to stretch; a stack shorter than the screen centered as one block (the room above and under it within 30 px). And a skip tap on its first
  * frame leaves the "No XP" line whole (it used to keep the "+0" the skip wrote).
  */
-test("a boss battle resigned: one gap between every container, nothing stretched, the short stack centered (phone 390×844, laptop 1536×730, desktop 1920×960)", async ({ browser }) => {
+test("a boss battle resigned: one gap between every container, nothing stretched, the short stack centered (phone 390×844, laptop 1536×730, desktop 1920×960, a big monitor 2560×1440)", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "opens its own phone and laptop windows");
   test.setTimeout(4 * 60_000);
   for (const s of [
     { at: "phone 390×844", width: 390, height: 844, scale: 3, phone: true, root: ".screen.es-screen" },
     { at: "laptop 1536×730", width: 1536, height: 730, scale: 1.25, phone: false, root: ".boss-results > .results-top" },
     { at: "desktop 1920×960", width: 1920, height: 960, scale: 1, phone: false, root: ".boss-results > .results-top" },
+    { at: "big monitor 2560×1440", width: 2560, height: 1440, scale: 1, phone: false, root: ".boss-results > .results-top" },
   ]) {
     const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: s.phone, hasTouch: s.phone });
     const page = await ctx.newPage();
@@ -202,6 +203,10 @@ test("a boss battle resigned: one gap between every container, nothing stretched
         return { review: !!document.querySelector(".results-review"), off: col.left + col.width / 2 - (page.left + page.width / 2) };
       });
       if (!c.review) expect(Math.abs(c.off), `${s.at}: nothing to review: the column centered in the page (${c.off.toFixed(0)} px off)`).toBeLessThanOrEqual(4);
+      // (Eric, Nov 28, on a big monitor: "it should just be the full height". The column scales with the window's height, up as well
+      // as down: the tallest boss's stack (870 with the padding) fills it, at most 2 times.)
+      const z = await page.evaluate(() => ({ z: parseFloat(getComputedStyle(document.querySelector(".boss-results > .results-top")!).zoom) || 1, h: innerHeight }));
+      expect(z.z, `${s.at}: the column scaled with the window (${z.z})`).toBeCloseTo(Math.min(2, Math.max(0.68, z.h / 870)), 1);
     }
     await ctx.close();
   }
