@@ -28,8 +28,12 @@ test("home: the live line comes from the server, the RANKED row changes the line
   await pickMode(other);
   await other.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(async () => (await live(page)).queue, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
-  await expect(line).toContainText(/[1-9]\d* in queue/, { timeout: 10_000 });
   await other.close();
+  // The line itself (Eric, Nov 28): online and the games played in the last 24 hours, the server's count ("matches running" and the
+  // queue left it), thousands with a comma; the same words read aloud.
+  expect(typeof (await live(page)).gamesToday).toBe("number");
+  await expect(line).toHaveText(/^[1-9]\d* online · \d{1,3}(,\d{3})* games? played today$/);
+  await expect(line).toHaveAttribute("aria-label", /^[1-9]\d* online, \d{1,3}(,\d{3})* games? played today$/);
   // The line above PLAY (it was under it until Oct 28) follows the RANKED row's pick (50 v 50 · 1 v 1 · Squads; Eric, Oct 16). Squads: PLAY is its
   // solo queue or a party, picked in the panel in the Matchmaking row's place.
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio")).toHaveText([/^50 v 50/, /^1 v 1/, /^Squads/]);
@@ -155,7 +159,7 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   expect(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test("computer: a side menu, the center and a live panel; the phone keeps one column", async ({ page, browser }) => {
+test("computer: a side menu, the center and a live panel; the phone keeps one column", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "Menu" });
@@ -187,12 +191,7 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
   const hero = (await page.locator(".fd-hero").boundingBox())!;
   const play = (await page.getByRole("button", { name: "PLAY", exact: true }).boundingBox())!;
   expect(play.x).toBeGreaterThan(hero.x + hero.width - 1);
-  // A match being played counts on the column's live line under FRIENDS (its "Playing now" list went, Nov 7: Eric's mockup).
-  const other = await (await browser.newContext()).newPage();
-  await other.goto("/?pool=panel");
-  await pickMode(other);
-  await other.getByRole("button", { name: "PLAY", exact: true }).click();
-  await expect(panel.locator(".rc-online")).toContainText(/ · [1-9]\d* match(es)? · /, { timeout: 40_000 });
-  await other.close();
+  // The column's live line under FRIENDS (its "Playing now" list went, Nov 7): online and the games played today (Eric, Nov 28).
+  await expect(panel.locator(".rc-online")).toHaveText(/^[1-9]\d* online · \d{1,3}(,\d{3})* games? played today$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

@@ -104,7 +104,9 @@ describe("the live hub's board", () => {
       board.markSeen([u.user.id], at);
     }
     const waits = { crowd: null, boss: null };
-    expect(board.counts(now, waits)).toEqual(await liveCounts(sql, now));
+    // (Games played today is the hub's own count from D1, added beside the board's: live.ts gamesToday, tested in live.test.ts.)
+    const { gamesToday: _games, ...fromD1 } = await liveCounts(sql, now);
+    expect(board.counts(now, waits)).toEqual(fromD1);
     expect(board.counts(now, waits)).toMatchObject({ online: 2, matches: 2, queue: 6 });
     // The overload limit counts people in lobbies: queues and running matches (not a private lobby still waiting).
     expect(board.players(now)).toBe(3 + 3 + 4 + 2);
