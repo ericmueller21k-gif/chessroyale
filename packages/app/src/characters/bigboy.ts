@@ -15,7 +15,7 @@
 import { canvas, ellipse, inEllipse, inPoly, roundLight, shade, toGrid, type Canvas } from "./paint.ts";
 import { BOUNCE, KING_ATTACK, SNACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
-import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import type { Sprite } from "./sprite-kit.ts";
 
 export const BIGBOY_PALETTE: Record<string, string> = {
@@ -830,6 +830,68 @@ function bounceFrames(): Frame[] {
 }
 const bigBounce: Anim = lazyAnim(() => ({ loop: false, frames: bounceFrames() }));
 
+/**
+ * Rattled (3+ pawns down; boss-beats.ts `mood`): his toddler's wobble gone nervous, lip wobbling, eyes wet, his lollipop clutched to him
+ * and his thumb at his mouth; a tear now and then, a blink. Silent (Eric, Nov 28: every boss nervous when you're about to beat him).
+ */
+const rattled: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: [
+    ...WOBBLE.map((p, i) => f(150, { ...p, mood: i === 3 ? "blink" : "pout", lolly: "toward", free: "mouth" })),
+    ...WOBBLE.map((p, i) => f(150, { ...p, mood: "pout", lolly: "toward", free: "mouth" }, i < 3 ? { specks: tears(i, p.sway ?? 0, p.bob ?? 0).slice(0, 2) } : {})),
+  ],
+}));
+
+/**
+ * Flat on his back (his defeat): his standing pose turned a quarter, head to our right, laid on the ground in the middle of his frame,
+ * the lollipop still clutched up in the air. `bob` lifts his head and chest a pixel (sobbing).
+ */
+function lying(p: BigBoyPose, extra: Partial<Frame> = {}): Frame {
+  const standing = bigBoyLayers({ ...p, noShadow: true });
+  const down = lieDown(PARTS, { layers: standing }, 0, 0, "right").layers;
+  const box = down.map((l) => {
+    const [w, h] = partSize(PARTS[l.part]!, l.rot ?? 0);
+    return [l.x, l.y, l.x + w, l.y + h] as const;
+  });
+  const x0 = Math.min(...box.map((q) => q[0]));
+  const x1 = Math.max(...box.map((q) => q[2]));
+  const y1 = Math.max(...box.map((q) => q[3]));
+  const sx = OX + 23 - Math.round((x0 + x1) / 2);
+  const sy = OY + GROUND - y1;
+  return { ms: 0, ...extra, layers: [{ part: "shadow", x: OX + 17, y: OY + GROUND - 2 }, ...down.map((l) => ({ ...l, x: l.x + sx, y: l.y + sy }))] };
+}
+const lie = (ms: number, p: BigBoyPose, extra: Partial<Frame> = {}): Frame => ({ ...lying(p, extra), ms });
+/** Tears springing up off his face as he lies wailing (frame px), `t` frames on. */
+const lyingTears = (t: number): Speck[] =>
+  [-1, 1].flatMap((side, i): Speck[] => {
+    const k = (t + i) % 3;
+    return [[OX + 50 + side * (2 + k), OY + GROUND - 26 - k * 2, i ? "j" : "F"]];
+  });
+
+/**
+ * Defeat (Eric, Nov 28: "a defeat animation where they kind of collapse"): one last wail, red-faced, he totters, his legs give and he
+ * topples over flat on his back, the lollipop still clutched up; `defeatLoop` holds him there, dazed, sobbing now and then.
+ */
+const DOWN: BigBoyPose = { lolly: "swing", free: "pump", feet: "tuck" };
+const defeat: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    f(110, { mood: "pout", lolly: "toward", bob: 1 }),
+    f(120, { mood: "tantrum", lolly: "shakeUp", free: "fist", headDy: -1 }, { pal: RED, cue: "wail", specks: tears(0) }),
+    f(120, { mood: "tantrum", lolly: "shakeDown", free: "pump", bob: 1 }, { pal: RED, specks: tears(1) }),
+    f(120, { mood: "tantrum", lolly: "shakeUp", free: "fist", headDy: -1, sway: -1 }, { pal: RED, specks: tears(2) }),
+    f(110, { mood: "ooh", lolly: "shakeDown", free: "out", sway: 1, headDx: 1, feet: "rockL" }),
+    f(90, { mood: "ooh", lolly: "swing", free: "out", sway: 1, headDx: 2, bob: 2, feet: "wide" }),
+    lie(110, { ...DOWN, mood: "tantrum" }, { cue: "crash", shake: [0, 2], specks: crashDust(0) }),
+    lie(160, { ...DOWN, mood: "dazed" }, { specks: crashDust(1) }),
+    lie(200, { ...DOWN, mood: "dazed" }, { specks: lyingTears(0) }),
+  ],
+}));
+const defeatLoop: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: Array.from({ length: 6 }, (_, k) => lie(220, { ...DOWN, mood: k % 3 === 2 ? "pout" : "dazed", headDx: k % 2 }, { specks: lyingTears(k) })),
+}));
+
 export const BIGBOY: Character = {
   id: "bigboy",
   name: "Big Boy",
@@ -840,7 +902,7 @@ export const BIGBOY: Character = {
   halo: "#2c2622",
   looks: LOOKS,
   parts: PARTS,
-  anims: { idle, swing, tantrum, snack, toss, bigBounce, lick, giggle, wail },
+  anims: { idle, swing, tantrum, snack, toss, bigBounce, lick, giggle, wail, rattled, defeat, defeatLoop },
   reads: ["shirtWord"],
 };
 
