@@ -4720,6 +4720,12 @@ button.history-label {
     opacity 300ms;
 }
 
+/* A vote after the first opens: each pawn is gone from its zone and fades in on its side, one after another (no walk back:
+   Eric, Nov 28; VOTE_RESET sets the delay and length). Opacity only, on the compositor: a hundred at once stay smooth. */
+.vote-layer.animate .vote-pawn.fresh {
+  animation: vote-fade-in 300ms ease-out backwards;
+}
+
 /* Yours: the same pawn, a little bigger and fully solid (no ring, tag or glow: Eric), on top of everyone else's,
    with a big invisible area to grab. */
 .vote-pawn.vote-me,
@@ -4920,6 +4926,9 @@ button.history-label {
   .vote-layer.animate .vote-pawn,
   .vote-layer.animate .vote-pawn.vote-me {
     transition: opacity 280ms ease-in;
+  }
+  .vote-layer.animate .vote-pawn.fresh {
+    animation: none;
   }
   .vote-board-row.dropping .hb-board piece {
     animation: vote-fade-in 300ms ease-out both;

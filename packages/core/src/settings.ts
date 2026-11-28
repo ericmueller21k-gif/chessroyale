@@ -6025,6 +6025,15 @@ export const AREA_BANNER = { inMs: 400, holdMs: 1800, outMs: 600 } as const;
  */
 export const VOTE_TAGS = { showMs: 3000, goneMs: 300 } as const;
 
+/**
+ * Between pawn votes (Eric, Nov 28: "when 100 move at once it gets a little glitchy… maybe it's just a reset"; 50 v 50, Squads): nobody
+ * walks back. The pawns stay in their zones through the result; as the next vote opens each one is gone from there and pops up on its
+ * side, one after another, the last one in by `spreadMs`. Yours comes first. Reduced motion: all there at once.
+ * - `spreadMs`: from the vote's start to the last pawn fully in (ms).
+ * - `popMs`: each pawn's fade in (ms).
+ */
+export const VOTE_RESET = { spreadMs: 1500, popMs: 300 } as const;
+
 /** A vibration: one pulse (ms), or on, off, on… (ms) as `navigator.vibrate` takes it. */
 export type HapticPattern = number | readonly number[];
 
