@@ -5,13 +5,24 @@ vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
 const { area, facesOf, lightStep } = await import("../src/town/kit/prims.ts");
 const { bakeFace, gridOf, gridTexel, rampColors, rampOf, rampsOf, toHex, rgba } = await import("../src/town/kit/bake.ts");
-const { stepLevel } = await import("../src/town/paint-gl.ts");
+const { stepLevel, stepGlsl } = await import("../src/town/paint-gl.ts");
 const { geomOf, streetBoxes, faceStep } = await import("../src/town/boxes.ts");
 const { tileOf, tileTexel, RIM_KEY, roofCuts, halves } = await import("../src/town/box-draw.ts");
 const { flatFace, FLAT_STEP } = await import("../src/town/box-geom.ts");
 const { PROPS } = await import("../src/town/world.ts");
 type Shape = import("../src/town/kit/prims.ts").Shape;
 type PFace = import("../src/town/kit/prims.ts").PFace;
+
+/** One town's boxes and what paints them, from fresh modules (the roof checks run over an admin's town and a player's). */
+async function townOf(admin: boolean) {
+  vi.resetModules();
+  vi.doMock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: admin }));
+  const { streetBoxes, geomOf } = await import("../src/town/boxes.ts");
+  const { roofCuts, tileOf, tileTexel, RIM_KEY, halves } = await import("../src/town/box-draw.ts");
+  const { bakeFace } = await import("../src/town/kit/bake.ts");
+  const { PROPS } = await import("../src/town/world.ts");
+  return { streetBoxes, geomOf, roofCuts, tileOf, tileTexel, RIM_KEY, halves, bakeFace, PROPS };
+}
 
 /**
  * The 3D art kit (Nov 6; brief-3d-kit, the audit's §3): its primitives' geometry, its faces baked as palette ramp steps with an ink
@@ -165,6 +176,11 @@ describe("the kit's light: palette ramp steps", () => {
     // A see-through texel (premultiplied, as the textures are): its color stepped, its alpha kept; never brighter than its alpha.
     expect(stepLevel(100, 0.5, -1, 0)).toBe(Math.floor(100 * 0.7 + 0x0b * 0.3 * 0.5 + 0.502));
     expect(stepLevel(127, 0.5, 1, 0)).toBeLessThanOrEqual(127.5);
+    // The shader's lines are built from the same table as `stepLevel` (paint-gl.ts STEP_TABLE): the same terms, in its order.
+    expect(stepGlsl().split("\n").map((l) => l.trim())).toEqual([
+      "if (st == 1u) c.rgb = floor(c.rgb * 178.5 + vec3(3.3, 3.0, 5.3999999999999995) * c.a + 0.502) / 255.0;",
+      "else if (st == 2u) c.rgb = min(floor(c.rgb * 270.3 + 0.502), vec3(c.a * 255.0)) / 255.0;",
+    ]);
   });
 });
 
@@ -259,7 +275,9 @@ describe("the street town's box path through the kit", () => {
     expect(faces).toBeGreaterThan(100);
   });
 
-  it("one roof painting a building (Nov 28, phase 3): each face's one picture, taken to its step as the shader takes it, is the painting the build used to make for that step, texel for texel; only a slope's ink edge moves, with its face", () => {
+  it("one roof painting a building (Nov 28, phase 3), in an admin's town and a player's: each face's one picture, taken to its step as the shader takes it, is the painting the build used to make for that step, texel for texel; only a slope's ink edge moves, with its face", { timeout: 120_000 }, async () => {
+   for (const admin of [true, false]) {
+    const { streetBoxes, geomOf, roofCuts, tileOf, tileTexel, bakeFace, RIM_KEY, PROPS } = await townOf(admin);
     const seen = new Set<unknown>();
     let texels = 0;
     let ink = 0;
@@ -300,11 +318,13 @@ describe("the street town's box path through the kit", () => {
     }
     expect(texels).toBeGreaterThan(1_000_000);
     expect(ink, "ink edge texels of slopes in shade or in the light").toBeGreaterThan(0);
-    // (Measured: 65,988 of 2.53 million texel-steps, 9 levels of 255 at most, on a line that's nearly black.)
+    // (Measured: an admin's town 65,988 of 2.53 million texel-steps, a player's 64,220 of 2.46 million; 9 levels of 255 at most, on a
+    // line that's nearly black.)
     expect(far, "how far an ink edge's color moves (levels of 255)").toBeLessThanOrEqual(12);
+   }
   });
 
-  it("a face too foreshortened for one affine is drawn in two halves of its one picture (phase 3): together they cover its rectangle, each reaching 1.2 texels past the diagonal under the other and no further", () => {
+  it("a face too foreshortened for one affine is drawn in two halves of its one picture (phase 3), in both towns: together they cover its rectangle, each reaching 1.2 texels past the diagonal under the other and no further", async () => {
     const within = (poly: Float64Array, x: number, y: number) => {
       // (Convex: the point on the same side of every edge.)
       let sign = 0;
@@ -317,12 +337,15 @@ describe("the street town's box path through the kit", () => {
       }
       return true;
     };
+   for (const admin of [true, false]) {
+    const { streetBoxes, geomOf, halves, PROPS } = await townOf(admin);
     let quads = 0;
     const seen = new Set<unknown>();
     for (const b of streetBoxes(PROPS)) {
       if (seen.has(b.box)) continue;
       seen.add(b.box);
       for (const fg of geomOf(b.box).faces) {
+        // (Only a four-cornered face is ever cut: boxes.ts makes any other whole.)
         if (fg.n !== 4) continue;
         quads++;
         const [h0, h1] = halves(fg);
@@ -345,5 +368,6 @@ describe("the street town's box path through the kit", () => {
       }
     }
     expect(quads).toBeGreaterThan(100);
+   }
   });
 });
