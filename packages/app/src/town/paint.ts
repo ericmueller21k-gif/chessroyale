@@ -52,8 +52,6 @@ export type Ctx = Pick<
   | "fillRect"
   | "clearRect"
   | "drawImage"
-  | "fillText"
-  | "strokeText"
   | "measureText"
   | "createLinearGradient"
 >;
@@ -72,14 +70,14 @@ export interface PaintLayer {
 export type Backend = "2d" | "webgl";
 
 /**
- * The WebGL atlas's layout (paint-gl.ts), which the kept pictures' pages are packed to (keep-pictures.ts, Nov 25): pages `page` px
- * square, each picture with `pad` clear pixels round it; one bigger than `big` either way has a texture (and a kept page) of its own.
+ * The WebGL atlas's layout (paint-gl.ts), which the baked town's files are packed to (keep-pictures.ts `packPictures`, Nov 25): pages
+ * `page` px square, each picture with `pad` clear pixels round it; one bigger than `big` either way has a texture (and a page) of its own.
  */
 export const ATLAS = { page: 2048, pad: 2, big: 1024 } as const;
 
 /**
  * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a group's page, as wide and
- * tall as its pictures reach) or a later visit's kept page (keep-pictures.ts). Its decoded pixels, its size, and each picture on it
+ * tall as its pictures reach). Its decoded pixels, its size, and each picture on it
  * (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a place).
  */
 export interface AtlasPage {
@@ -114,27 +112,47 @@ export interface Painter {
   /** A new light layer (one canvas's size, sized by the caller). */
   layer(): PaintLayer;
   /**
-   * (The street town's loading screen, Nov 11) `src` uploaded now and kept for good (WebGL: never let go, its atlas page never
-   * started again). Canvas 2D has nothing to upload: none.
+   * `src` handed over to be uploaded and kept (WebGL; the street town's loading screen since Nov 11, and since Nov 28, phase 2, the only
+   * way a picture reaches the GPU: the picture service's, picture-service.ts). It waits for `kept`, which uploads it onto the atlas
+   * pages of its `group` (`PIC_GROUP`: 0, the town's own; the others have pages of their own, their room set by `reserve`). Never
+   * uploaded as it's drawn: a picture not handed over is not drawn at all. Canvas 2D has nothing to upload: none.
    */
-  keep?(src: CanvasImageSource): void;
-  /** (With `keep`) Uploads what it was handed, a slice of up to `budgetMs` at a time; says how much is done (0 to 1). */
-  kept?(budgetMs: number): number;
+  keep?(src: CanvasImageSource, group?: number): void;
   /**
-   * (With `keep`, the loading screen, before `kept`; Nov 25) Whole pages (the build's baked files, or a later visit's kept pages),
-   * uploaded whole by `kept`, each placed on the atlas's layers: each picture on them kept as `keep` keeps one, where its page put it,
-   * never uploaded alone. `fill` puts a picture's pixels on its canvas (empty until then) should it need uploading again (a lost
-   * context, `changed`). Says whether it took them: false (too many for the atlas, or `kept` has started), and none is placed: hand each
-   * picture to `keep` then (baked.ts `adoptOrKeep`; a later visit's kept ones are, as each is put in place).
+   * (With `keep`) Uploads what it was handed, a slice of up to `budgetMs` at a time, between frames only (inside one it does nothing);
+   * says how much is done (0 to 1). Its first call (and the first after a lost context) makes the atlas, once, as deep as every
+   * group needs.
    */
-  adopt?(pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => void): boolean;
+  kept?(budgetMs: number): number;
+  /** (With `keep`, before the first `kept`) Group `group`'s pages: room for what it's handed on the loading screen and `px` texels more. */
+  reserve?(group: number, px: number): void;
+  /** (With `keep`) Whether `src` is on the GPU now: uploaded, and its place not lost with the context. */
+  holds?(src: CanvasImageSource): boolean;
+  /** (With `keep`) Lets `src` go: its place on its page is free for another picture (a big one's own texture is deleted). */
+  free?(src: CanvasImageSource): void;
+  /** (With `keep`) Whether letting `held` go could make room for `src`: its place is on a shelf that takes `src`'s height. */
+  fits?(src: CanvasImageSource, held: CanvasImageSource): boolean;
+  /** (WebGL, tests) Pictures placed where another had been, and the texels of the clear pixels round them that aren't clear (none). */
+  padding?(): { reused: number; dirty: number };
+  /**
+   * (With `keep`, the loading screen, before `kept`; Nov 25) Whole pages (the build's baked files), uploaded whole by `kept`, each
+   * placed on the atlas's layers: each picture on them kept as `keep` keeps one, where its page put it, never uploaded alone. `fill`
+   * puts a picture's pixels on its canvas (empty until then) should it be uploaded alone (false: they can't be read just now, and it
+   * isn't uploaded). Says whether it took them: false (too many for the atlas, or `kept` has started), and none is placed: hand each
+   * picture to `keep` then (baked.ts `adoptOrKeep`). After a lost context the pages are handed over again (their decoded copies are
+   * let go once uploaded: baked.ts `release`, `reopen`).
+   */
+  adopt?(pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => boolean): boolean;
+  /**
+   * (WebGL) What the GPU holds for `src` now, as a canvas would give its pixels: a baked picture's, its decoded page let go, for a 2D
+   * context that asks (a tap's hit test, a chip's face). Null: nothing of it is there just now (a lost context).
+   */
+  read?(src: object): ImageData | null;
   /**
    * (WebGL, the loading screen's warm-up, Nov 28) Waits until the GPU has done everything sent so far (one pixel read back): a frame drawn
    * under the loading card pays its textures' and shaders' first use there, not in the first frames you see.
    */
   settle?(): void;
-  /** `src`, drawn before, has been drawn on again: the next draw shows its new pixels (the WebGL backend uploads it again). */
-  changed(src: CanvasImageSource): void;
   /**
    * The far softening (render.ts's `blitSoft`) in one draw, or undefined where render.ts does it its own way (Canvas 2D:
    * a scratch canvas). `k`: the shrunk copy's pixels a CSS pixel; `haze`: how far toward `horizon` (a CSS color).
@@ -184,7 +202,6 @@ export function painter2d(cv: HTMLCanvasElement): Painter {
         },
       };
     },
-    changed() {},
     drawCalls: 0,
     lost: false,
     pixels: (x, y, w, h) => ctx.getImageData(x, y, w, h),

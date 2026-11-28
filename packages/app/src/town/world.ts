@@ -890,6 +890,13 @@ export interface Boss {
   /** Held where it is (its card is open): it doesn't roam off. */
   held: boolean;
   lastLine: string | null;
+  /**
+   * The line it says next, as the bubble shows it (`pickLines`: picked ahead, Nov 28, so its bubble's picture is made before the
+   * line starts); null: not picked yet.
+   */
+  nextLine: string | null;
+  /** Whether that line's bubble is made (false as the line is picked; render.ts sets it as it draws the boss on screen): it talks only then. */
+  lineReady: boolean;
 }
 
 export interface Town {
@@ -968,7 +975,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   }
   // Each boss starts on the square in front of its home's middle (toward the camera); in the street town, on its rest square. (A home
   // whose boss is inside: its stand-in, there for good; in today's town, beside its door rather than on it, the others' start.)
-  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null }));
+  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null, nextLine: null, lineReady: true }));
   // Who's out (`botsOut` of them, shuffled by the town's seed, so the town opens the same way every time, as the tests
   // need; back from a game, the bot you played among them); the others are at home, and the turns change who's out.
   const order = TOWN_BOTS.map((_, i) => i);
@@ -1259,6 +1266,7 @@ export function keepApart(t: Town): void {
 
 /** One tick of the town's life: everyone steps, the bosses roam, a bot may walk, a boss may talk. */
 export function tick(t: Town, now: number): void {
+  pickLines(t);
   for (const w of t.all) w.update(now);
   keepApart(t);
   bossesRoam(t, now);
@@ -1584,16 +1592,34 @@ function updateSpeech(t: Town, now: number): void {
   }
   if (s.boss || now < s.next) return;
   s.next = now + between(t, f.speechGapMs);
-  const cands = t.bosses.filter((b) => b.onScreen && hasTownBoss(b.home)); // (a stand-in talks only when you Talk to him)
+  // (Its next line picked ahead and its bubble made, Nov 28: `pickLines`, `lineReady`.)
+  const cands = t.bosses.filter((b) => b.onScreen && b.lineReady && b.nextLine !== null);
   if (!cands.length) return;
   const b = pick(t, cands);
-  const pool = SELECT_LINES[b.home.id] ?? [];
-  if (!pool.length) return;
-  const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
-  b.lastLine = line;
   s.boss = b;
-  s.line = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+  s.line = b.nextLine!;
+  b.nextLine = null;
   s.until = now + f.speechMs;
+}
+
+/**
+ * The line each boss on screen says next, as its bubble shows it, picked once its last is said (a stand-in has none: it talks only
+ * when you Talk to him), never the one it said last. Known before it's said (Nov 28, the town's structure, phase 2), so the town
+ * makes its bubble's picture ahead (render.ts, which says once it's made: `lineReady`) and the line starts with its bubble there.
+ * Picked here, first thing in the tick, never in the draw (the review of phase 2: the draw took the town's random numbers, so a
+ * warm-up frame more or less changed the bots' walks for a seed). With the bosses hushed (a test's switch) no line is coming: none.
+ */
+function pickLines(t: Town): void {
+  if (t.speech.next === Infinity) return;
+  for (const b of t.bosses) {
+    if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
+    const pool = SELECT_LINES[b.home.id] ?? [];
+    if (!pool.length) continue;
+    const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
+    b.lastLine = line;
+    b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+    b.lineReady = false;
+  }
 }
 
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */

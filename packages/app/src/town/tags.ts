@@ -9,7 +9,7 @@
  */
 import { TOWN_FEEL } from "./feel.ts";
 
-/** The kinds of tag: yours, a pawn's (a bot) and a boss's sidekick's. The tag drawings are cached by it (render.ts, `tagArtOf`). */
+/** The kinds of tag: yours, a pawn's (a bot) and a boss's sidekick's. A tag's picture is one a name and kind (render.ts, `tagPic`). */
 export type TagKind = "you" | "bot" | "sidekick";
 
 /**
@@ -17,62 +17,35 @@ export type TagKind = "you" | "bot" | "sidekick";
  * #399 check). The sidekicks' blue is `#1d4ed8` at the pill's usual alpha: white text on it reads at 6.7:1 (more than the 4.5:1 of
  * WCAG AA), and it stands out from the day sky, the sand, the grass and the night sky (docs/decisions/2026-10-28-name-tags-near-you.md).
  */
+/**
+ * The picture service's key for a tag's picture (render.ts `tagPic`): its kind, the font size it's made at and its name. The kind is
+ * part of it: a sidekick's blue tag, a pawn's white and yours gold are three pictures of the same name (Oct 28, #399: one cache
+ * entry a name drew a sidekick's tag white).
+ */
+export const tagKey = (kind: TagKind, size: number, text: string): string => `tag|${kind}|${size}|${text}`;
+
+/**
+ * Of a label's pictures by size (`keys[from]` to `keys[from + n - 1]`: its key at each size, where it has one), the one that is made
+ * (`get`: the picture service's, null until it is) and nearest size `S`; null: none is. What's drawn, scaled, for the few slices
+ * until the one asked for is made (render.ts `nearPic`): a screen's pixel ratio crossing `picOneSizeFrom` makes every label's key a
+ * new one, and until the review of phase 2 the tags and the homes' names blinked out meanwhile.
+ */
+export function nearestMade<T>(keys: readonly (string | undefined)[], from: number, n: number, S: number, get: (key: string) => T | null): T | null {
+  let best: T | null = null;
+  let gap = Infinity;
+  for (let s = 0; s < n; s++) {
+    const key = keys[from + s];
+    const a = key && Math.abs(s - S) < gap ? get(key) : null;
+    if (a) ((best = a), (gap = Math.abs(s - S)));
+  }
+  return best;
+}
+
 export const TAG_STYLE: Readonly<Record<TagKind, { pill: string; ink: string }>> = {
   you: { pill: "rgba(255,215,106,.96)", ink: "#1f2530" },
   bot: { pill: "rgba(255,255,255,.92)", ink: "#1f2530" },
   sidekick: { pill: "rgba(29,78,216,.96)", ink: "#ffffff" },
 };
-
-/**
- * The tag drawings' cache (render.ts, `tagArtOf`): each tag drawn once and stamped every frame, one per name, size and **kind** (yours,
- * a pawn's or a sidekick's: they differ in color, so the kind is part of the key, not a gold-or-not flag), at most `max` in all, the
- * least lately used making way. Generic over what it holds (the renderer keeps canvases; a test keeps plain records). Pure.
- */
-export class TagCache<A extends { s: number; kind: TagKind; used: number }> {
-  private readonly byName = new Map<string, A[]>();
-  /** How many drawings are held. */
-  n = 0;
-  constructor(public max: number) {}
-
-  /** The drawing of this name at this size and kind, or undefined. */
-  find(text: string, s: number, kind: TagKind): A | undefined {
-    const list = this.byName.get(text);
-    if (list) for (const a of list) if (a.s === s && a.kind === kind) return a;
-    return undefined;
-  }
-
-  /** Holds a new drawing (the caller has made room with `evict`). */
-  add(text: string, a: A): void {
-    let list = this.byName.get(text);
-    if (!list) this.byName.set(text, (list = []));
-    list.push(a);
-    this.n++;
-  }
-
-  /**
-   * When it's full, lets go of the least lately used drawing and hands it back (the renderer reuses its canvas), but never one drawn in
-   * this frame or the last (`frameNo`: this frame may still draw it): a crowd of more names than `max` on screen keeps them all and
-   * the cache grows past `max` until they thin. Null: nothing let go.
-   */
-  evict(frameNo: number): A | null {
-    if (this.n < this.max) return null;
-    let old: A | null = null;
-    let oldText = "";
-    for (const [k, l] of this.byName) for (const a of l) if (!old || a.used < old.used) ((old = a), (oldText = k));
-    if (!old || old.used >= frameNo - 1) return null;
-    const l = this.byName.get(oldText)!;
-    l.splice(l.indexOf(old), 1);
-    if (!l.length) this.byName.delete(oldText);
-    this.n--;
-    return old;
-  }
-
-  /** Forgets everything (the device's pixel ratio changed: every drawing is the wrong size). */
-  clear(): void {
-    this.byName.clear();
-    this.n = 0;
-  }
-}
 
 /**
  * How strongly a tag shows from how far its figure is from you: `dist` squares, the larger of the two directions (|dc| and |dr|, so
