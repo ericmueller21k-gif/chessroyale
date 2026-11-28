@@ -2986,6 +2986,8 @@ function startTown(
         pawn: isSprite(p.look) ? null : p.look.side === "dark" ? "black" : "white",
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
+        // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
+        pics: r.picsOf(p),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3078,7 +3080,7 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: r.svc.stats() };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */

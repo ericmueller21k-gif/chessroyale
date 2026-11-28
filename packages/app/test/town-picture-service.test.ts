@@ -3,7 +3,7 @@ import { FrameRec, setRec } from "../src/town/frame-report.ts";
 import { giveFree, placeOn, shelfTakes, type FreePlace } from "../src/town/paint-gl.ts";
 import { ATLAS } from "../src/town/paint.ts";
 import { PIC_GROUP, PictureService } from "../src/town/picture-service.ts";
-import { dropGoneTags, tagKey, type TagKind } from "../src/town/tags.ts";
+import { TAG_KEY_SPAN, TAG_KINDS, dropGoneTags, tagKey, type TagKind } from "../src/town/tags.ts";
 
 /**
  * The town's picture service (Nov 28, the town's structure, phase 2; docs/decisions/2026-11-28-town-picture-service.md): the one door
@@ -439,53 +439,56 @@ describe("letting go to make room, on the atlas's own shelves (the review of pha
     expect(s.evicted).toBe(4);
   });
 
-  it("a player leaves: their tags of every kind and size are gone, the name's keys with them, and their places are the next comer's; a name someone still here has keeps its tag (until Nov 28 nothing let a leaver's pictures go, and the pages filled with everyone seen on a visit)", () => {
+  it("a player leaves: every size of their tag is gone, its keys with it, and its places are the next comer's; a tag someone still here wears stays, yours too when you share the leaver's name (until Nov 28 nothing let a leaver's pictures go, and the pages filled with everyone seen on a visit)", () => {
     const p = atlasPainter(1);
     const s = new PictureService(p);
-    // The tags' keys by name, as render.ts keeps them (`tagPic`): a kind's sixteen sizes side by side, one key each that was asked for.
-    const KINDS: readonly TagKind[] = ["you", "bot", "sidekick"];
-    const keys = new Map<string, string[]>();
-    const tag = (name: string, kind: TagKind = "bot", S = 12) => {
+    // The tags' keys by name, as render.ts keeps them (`tagPic`): each kind's sizes side by side, one key each that was asked for.
+    const keys = new Map<string, (string | undefined)[]>();
+    const tag = (name: string, kind: TagKind, S = 12) => {
       const ks = keys.get(name) ?? keys.set(name, []).get(name)!;
-      const key = (ks[KINDS.indexOf(kind) * 16 + S] ??= tagKey(kind, S, name));
+      const key = (ks[TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN + S] ??= tagKey(kind, S, name));
       return s.ask(T, key, 0, () => ({ cv: pic(key, 170, 232) }));
     };
-    // A full text page: a shelf of 5 bubbles, then 88 tags on 8 shelves. You; Sam the bot and a player of the same name (one tag
-    // between them); Ann, on a 1x screen (two sizes of her tag) and at a table with her sidekick's blue tag; 83 more players.
-    type Who = { name: string; draw: () => unknown };
-    const one = (name: string, kind: TagKind = "bot"): Who => ({ name, draw: () => tag(name, kind) });
-    const ann: Who = { name: "Ann", draw: () => (tag("Ann"), tag("Ann", "bot", 9), tag("Ann", "sidekick")) };
-    const sam = one("Sam");
+    // A full text page: a shelf of 5 bubbles, then 88 tags on 8 shelves. You, called Ann (your gold tag); Ann, a player (her white
+    // tag, at two sizes: a 1x screen); Sam the bot and a player of the same name (one white tag between them); 84 more players.
+    type Who = { name: string; kind: TagKind; draw: () => unknown };
+    const one = (name: string, kind: TagKind = "bot"): Who => ({ name, kind, draw: () => tag(name, kind) });
+    const ann: Who = { name: "Ann", kind: "bot", draw: () => (tag("Ann", "bot"), tag("Ann", "bot", 9)) };
     const sam2 = one("Sam");
-    let here: Who[] = [one("You", "you"), sam, sam2, ann, ...Array.from({ length: 83 }, (_, i) => one(`Player ${i}`))];
+    let here: Who[] = [one("Ann", "you"), one("Sam"), sam2, ann, ...Array.from({ length: 84 }, (_, i) => one(`Player ${i}`))];
     const frame = () => (s.tick(), here.forEach((w) => w.draw()), s.pump(1e9));
     for (let i = 0; i < 5; i++) s.ask(T, `bubble|${i}`, 0, () => ({ cv: pic(`bubble|${i}`, 400, 100) }));
     frame();
     expect({ held: p.held().length, waiting: s.waiting }, "the page holds the 5 bubbles and all 88 tags").toEqual({ held: 93, waiting: 0 });
     // Bo comes: the page is full and everyone is drawn every frame, so nothing may make room. His tag waits.
-    const bo = one("Bo");
-    here.push(bo);
+    here.push(one("Bo"));
     for (let i = 0; i < 3; i++) frame();
     expect({ bo: s.get(tagKey("bot", 12, "Bo")), stuck: s.stats().stuck, evicted: s.evicted }).toEqual({ bo: null, stuck: 1, evicted: 0 });
     // Ann and the player called Sam leave (render.ts `forgetTags`, from the town's people).
-    const annKeys = [tagKey("bot", 12, "Ann"), tagKey("bot", 9, "Ann"), tagKey("sidekick", 12, "Ann")];
+    const hers = [tagKey("bot", 9, "Ann"), tagKey("bot", 12, "Ann")];
     here = here.filter((w) => w !== ann && w !== sam2);
     dropGoneTags(keys, here, (key) => s.drop(key));
-    expect(annKeys.map((k) => s.get(k)), "her three tags are gone").toEqual([null, null, null]);
-    expect([...p.freed].sort(), "and off the GPU: only hers").toEqual([...annKeys].sort());
-    expect({ ann: keys.has("Ann"), sam: keys.has("Sam"), names: keys.size }, "her name's keys forgotten; Sam's kept, a Sam is still here").toEqual({ ann: false, sam: true, names: 86 });
-    expect(s.get(tagKey("bot", 12, "Sam")), "Sam the bot's tag is still drawn").not.toBeNull();
-    expect(s.stats().ready[T]).toBe(90);
+    expect(hers.map((k) => s.get(k)), "both sizes of her tag are gone").toEqual([null, null]);
+    expect(p.freed, "and off the GPU: only hers").toEqual(hers);
+    expect(keys.get("Ann")!.filter(Boolean), "her keys forgotten; yours, of the same name, kept").toEqual([tagKey("you", 12, "Ann")]);
+    expect({ you: !!s.get(tagKey("you", 12, "Ann")), sam: !!s.get(tagKey("bot", 12, "Sam")), names: keys.size }, "your tag and Sam the bot's are still drawn").toEqual({ you: true, sam: true, names: 87 });
+    expect(s.stats().ready[T]).toBe(91);
     // Bo's tag takes one of her places in the next slice: nothing else let go for it, no new shelf.
     frame();
-    expect({ bo: !!s.get(tagKey("bot", 12, "Bo")), stuck: s.stats().stuck, evicted: s.evicted, held: p.held().length }).toEqual({ bo: true, stuck: 0, evicted: 0, held: 91 });
-    // She comes back: her tag is asked for again, made again, and takes another of the places she left.
+    expect({ bo: !!s.get(tagKey("bot", 12, "Bo")), stuck: s.stats().stuck, evicted: s.evicted, held: p.held().length }).toEqual({ bo: true, stuck: 0, evicted: 0, held: 92 });
+    // She comes back: her tag is asked for again, made again, and takes the other place she left.
     here.push(one("Ann"));
     frame();
-    expect({ ann: !!s.get(tagKey("bot", 12, "Ann")), evicted: s.evicted, stuck: s.stats().stuck, held: p.held().length }).toEqual({ ann: true, evicted: 0, stuck: 0, held: 92 });
-    // The same list again lets nothing more go.
+    expect({ ann: !!s.get(tagKey("bot", 12, "Ann")), evicted: s.evicted, stuck: s.stats().stuck, held: p.held().length }).toEqual({ ann: true, evicted: 0, stuck: 0, held: 93 });
+    // The same list again lets nothing more go. You change your name: the old one's tag goes, and its name with it.
     dropGoneTags(keys, here, (key) => s.drop(key));
-    expect(p.held().length).toBe(92);
+    expect(p.held().length).toBe(93);
+    here[0] = one("Zed", "you");
+    dropGoneTags(keys, here, (key) => s.drop(key));
+    expect({ old: s.get(tagKey("you", 12, "Ann")), ann: keys.get("Ann")!.filter(Boolean), held: p.held().length }).toEqual({ old: null, ann: [tagKey("bot", 12, "Ann")], held: 92 });
+    here = here.filter((w) => w.name !== "Ann");
+    dropGoneTags(keys, here, (key) => s.drop(key));
+    expect({ ann: keys.has("Ann"), held: p.held().length }).toEqual({ ann: false, held: 91 });
   });
 
   it("stops after a round that made no room: one round of four a try, not round after round until all that may go are gone", () => {

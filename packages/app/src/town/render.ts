@@ -54,7 +54,7 @@ import { stepChar } from "./kit/bake.ts";
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
-import { TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
+import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -211,7 +211,6 @@ interface BubbleArt {
   dpr: number;
 }
 /** The kinds of tag, in the order their pictures' keys are kept (`Renderer.tagPic`). */
-const TAG_KINDS: readonly TagKind[] = ["you", "bot", "sidekick"];
 /** The speech bubble's shadow (in the canvas's pixels, whatever the transform, as on the town's canvas). */
 function bubbleShadow(g: CanvasRenderingContext2D): void {
   g.shadowColor = "rgba(0,0,0,.25)";
@@ -690,6 +689,9 @@ const zzzPic = () => ({ cv: zzzGlyph() });
 /** The most "zzz"s drawn in a frame. */
 const ZZZ_MAX = 64;
 
+/** A person's name tag's kind: yours gold, a boss's sidekick's blue, a pawn's (a bot, another player) white. */
+const tagKindOf = (p: Person): TagKind => (p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot");
+
 export class Renderer {
   readonly view: View = newView();
   W = 1;
@@ -842,7 +844,7 @@ export class Renderer {
    */
   readonly svc: PictureService;
   /** The keys of the labels' pictures, built once each (a frame builds no string): a tag's by its name (forgotten with the name's tags, `forgetTags`), a bubble's by its line. */
-  private readonly tagKeys = new Map<string, string[]>();
+  private readonly tagKeys = new Map<string, (string | undefined)[]>();
   private readonly bubbleKeys = new Map<string, string>();
   private readonly lookKeys = new WeakMap<object, string>();
   private nLooks = 0;
@@ -3247,14 +3249,15 @@ export class Renderer {
   }
 
   /**
-   * (Town.tsx `others`, as the server's list is put in the town) The name tags of names nobody in the town has now are let go (the
-   * picture service's `drop`; tags.ts `dropGoneTags`): whoever left takes theirs with them, every kind and size, their places free
-   * for whoever comes next, so the text's pages hold only who's here. Until Nov 28 nothing let a leaver's pictures go: the pages
-   * held everyone seen on a visit and were full after about 120 names on a phone (the delta review of phase 2), when a statue's
-   * quote or a long name's tag could wait for good. If they come back, theirs are asked for again (`askTags`).
+   * (Town.tsx `others`, as the server's list is put in the town) The name tags nobody in the town wears now are let go (the picture
+   * service's `drop`; tags.ts `dropGoneTags`): whoever left takes theirs with them, every size, their places free for whoever comes
+   * next, so the text's pages hold only who's here. Until Nov 28 nothing let a leaver's pictures go: the pages held everyone seen
+   * on a visit and were full after about 120 names on a phone (the delta review of phase 2), when a statue's quote or a long name's
+   * tag could wait for good. If they come back, theirs are asked for again (`askTags`).
    */
   forgetTags(): void {
-    dropGoneTags(this.tagKeys, this.town.people.filter((p) => !hasLeft(p)), (key) => this.svc.drop(key));
+    const here = this.town.people.filter((p) => !hasLeft(p)).map((p) => ({ name: p.name, kind: tagKindOf(p) }));
+    dropGoneTags(this.tagKeys, here, (key) => this.svc.drop(key));
   }
 
   /**
@@ -3269,6 +3272,20 @@ export class Renderer {
       if (!key || look === this.youArt || look === this.youRider || here.some((o) => this.botArt.get(o.id) === look || this.riders.get(o.id) === look)) continue;
       this.svc.drop(key);
     }
+  }
+
+  /** (Tests, `__townHere`) How many pictures the picture service holds for `p` now: their name's tags, their outfit and their ride. */
+  picsOf(p: Person): number {
+    let n = 0;
+    const ks = this.tagKeys.get(p.name);
+    const k0 = TAG_KINDS.indexOf(tagKindOf(p)) * TAG_KEY_SPAN;
+    for (let i = k0; ks && i < k0 + TAG_KEY_SPAN; i++) if (ks[i] && this.svc.get(ks[i]!)) n++;
+    for (const look of [this.botArt.get(p.id), this.riders.get(p.id)]) if (look && this.svc.get(this.lookKeys.get(look) ?? "")) n++;
+    return n;
+  }
+  /** (Tests, `__townPaint`) How many of the statues' close-ups are made and on the GPU (all of them once the loading card lifts: `askAhead`). */
+  closeUpsMade(): number {
+    return this.closeKeys.filter((key) => this.svc.get(key)).length;
   }
 
   /**
@@ -3598,8 +3615,7 @@ export class Renderer {
   askTags(people: readonly Person[]): void {
     for (const p of people) {
       if (!p.name || p.home) continue;
-      const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
-      for (const S of this.tagSizes()) this.tagPic(p.name, kind, S);
+      for (const S of this.tagSizes()) this.tagPic(p.name, tagKindOf(p), S);
     }
   }
 
@@ -3639,8 +3655,8 @@ export class Renderer {
     if (!keys) {
       this.tagKeys.set(text, (keys = []));
     }
-    const k0 = TAG_KINDS.indexOf(kind) * 16;
-    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, 16, S);
+    const k0 = TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN;
+    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
   }
 
   /**
