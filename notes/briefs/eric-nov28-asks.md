@@ -20,3 +20,9 @@ Notes (not now): Star Rider + some weapons sink into the star instead of floatin
 the bosses' chat with each other in town was built.
 Stripe: test key saved Nov 25; payments PRs 1-6 merged; checkout (PR 8) not built yet. Eric's side: LLC paperwork, Access bypass for
 /api/stripe/webhook, the test webhook endpoint + whsec secret, Stripe Tax, support@ routing.
+
+Later idea (Eric, Nov 28, "way down the road, don't do it"): boss dungeons. A boss building gets a door that teleports you to the
+boss's own area, RPG style: win a few games against minions, then fight the boss. Answered: after the town phases it's a district
+loaded under a card (its own baked files, fetched on first entry, let go on leaving); the real costs are art, minion battles (boss
+engine, weaker), saved progress (D1, full lane), a run like the Battle Tower. Before it: move building interiors and the Colosseum
+onto the baked structure (they still paint some pictures on the device).
