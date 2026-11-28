@@ -1622,6 +1622,24 @@ function pickLines(t: Town): void {
   }
 }
 
+/**
+ * One of the server's (a real player, or a ranked game's player at a table: `remote`) who has left the town: `home` until the server
+ * lists them again. The pictures made for them go with them (render.ts `forgetTags`, `forgetLook`). A bot at home is only taking
+ * its turn: it comes back out, and keeps its own.
+ */
+export const hasLeft = (p: Pick<Person, "remote" | "home">): boolean => !!p.remote && p.home;
+
+/**
+ * (render.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
+ * now (`failed`: its picture's maker threw, picture-service.ts `failedNow`). A failed one's line is given up: the next tick picks
+ * the boss another, and it says that one once its bubble is made. Until Nov 28 a boss waited for a failed bubble for the rest of
+ * the visit, saying nothing (the delta review of phase 2: a phone out of canvas memory for a moment).
+ */
+export function lineBubble(b: Boss, ready: boolean, failed: boolean): void {
+  b.lineReady = ready;
+  if (!ready && failed) b.nextLine = null;
+}
+
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */
 export function walkYou(t: Town, target: Target): boolean {
   const to = destFor(t, t.you.walker, target);

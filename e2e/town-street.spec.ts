@@ -235,7 +235,7 @@ test("a boss's line starts with its bubble there (Nov 28, the town's structure, 
 
 test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
   type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
-  type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
+  type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -270,8 +270,24 @@ test("the screen's pixel ratio changes and comes back (a window dragged to anoth
   // drawn there (the ones in this frame: your tag, the tags and the sky in view), the one it had drawn meanwhile.
   const vp = page.viewportSize()!;
   const cdp = await page.context().newCDPSession(page);
+  // (The delta review of phase 2) The tags as the town's first frame at 1x drew them, read right after it, before any slice of the
+  // picture service has run: an observer of the town's box, made after the town's own, so it's told just after the town has sized
+  // its canvas and drawn (in the same step of the browser's frame; the slices are later tasks).
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+    new ResizeObserver(() => {
+      if (cv.width / cv.clientWidth < 1.5) w.__at1x ??= w.__townTags().map((t) => ({ size: t.size, made: t.made }));
+    }).observe(cv.closest(".town-box")!);
+  });
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
   await expect.poll(ratio, { message: "the canvas at 1x" }).toBe(1);
+  // No tag blinks out while its 1x picture is on its way: each is drawn from the 2x one (made at 12 px), scaled, until then. (A 1x
+  // screen has a picture for each size a tag shows at, so every tag's key is a new one there: `nearPic`.)
+  const at1x = (await page.evaluate(() => (window as unknown as W).__at1x)) ?? [];
+  expect(at1x.length, "the tags in the first frame at 1x").toBeGreaterThan(0);
+  expect(at1x.filter((t) => t.made !== 12), `each drawn from its 2x picture meanwhile (${JSON.stringify(at1x)})`).toEqual([]);
+  expect(at1x.some((t) => t.size !== 12), "one of them at another size than its picture's: a stand-in, not its own").toBe(true);
   await atRest("at 1x");
   const p1 = await paint();
   expect(p1.service.made - p0.service.made, "pictures made again at 1x, your tag's among them").toBeGreaterThan(2);
@@ -617,7 +633,7 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
 });
 
 test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (both load the build's baked pictures, Nov 28); a lost context brings the card back until every picture is on the GPU again", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number }; pictures: { baked: boolean; open: boolean; count: number } } };
+  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number; close: number }; pictures: { baked: boolean; open: boolean; count: number } } };
   const errors = watchErrors(page);
   const bar = page.locator(".town-loading").getByRole("progressbar", { name: "Loading Chess Town" });
   // The bar's share as it shows (sampled every frame until it goes): it only goes up. And the step named under it (Nov 14), each new one.
@@ -661,6 +677,9 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
   const oneSize = test.info().project.name === "phone";
   expect(paint.atlas.groups[1]!.px, "the text's pixels").toBeLessThan(oneSize ? 2_500_000 : 4_500_000);
   expect({ stuck: paint.service.stuck, evicted: paint.service.evicted }, "none waited for room, none was let go to make any").toEqual({ stuck: 0, evicted: 0 });
+  // (The delta review of phase 2) The statues' close-ups are made under the loading card too, both ready as it lifts: this roam never
+  // comes to a statue, and asked for only as you walk up to one their long steps would run between the glide's frames.
+  expect(paint.service.close, "the statues' close-ups ready as the card lifts").toBe(2);
   const tags = (await page.evaluate(() => (window as unknown as R).__townTags())).filter((t) => t.made);
   expect(tags.length, "tags drawn in the first frame").toBeGreaterThan(0);
   if (oneSize) expect([...new Set(tags.map((t) => t.made))], `every tag from its one picture, made at 12 px, drawn at ${[...new Set(tags.map((t) => t.size))].sort().join(", ")}`).toEqual([12]);

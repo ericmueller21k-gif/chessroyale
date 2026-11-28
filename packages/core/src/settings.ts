@@ -5937,6 +5937,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * the boss's theme. true brings back Nov 11's room music (the boss's theme as its room shows; app Town.tsx `roomMusicFor`).
  */
 export const ROOM_BOSS_MUSIC: boolean = false;
+/**
+ * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ */
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
@@ -6019,6 +6024,15 @@ export const AREA_BANNER = { inMs: 400, holdMs: 1800, outMs: 600 } as const;
  * - `goneMs`: your vote in: they fade this fast (ms).
  */
 export const VOTE_TAGS = { showMs: 3000, goneMs: 300 } as const;
+
+/**
+ * Between pawn votes (Eric, Nov 28: "when 100 move at once it gets a little glitchy… maybe it's just a reset"; 50 v 50, Squads): nobody
+ * walks back. The pawns stay in their zones through the result; as the next vote opens each one is gone from there and pops up on its
+ * side, one after another, the last one in by `spreadMs`. Yours comes first. Reduced motion: all there at once.
+ * - `spreadMs`: from the vote's start to the last pawn fully in (ms).
+ * - `popMs`: each pawn's fade in (ms).
+ */
+export const VOTE_RESET = { spreadMs: 1500, popMs: 300 } as const;
 
 /** A vibration: one pulse (ms), or on, off, on… (ms) as `navigator.vibrate` takes it. */
 export type HapticPattern = number | readonly number[];

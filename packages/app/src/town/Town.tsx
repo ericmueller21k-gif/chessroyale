@@ -51,7 +51,7 @@ import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.
 import { N, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
-import { canChallengeInside, homeTheme, roomMusicFor, shopOf } from "./shops/shops.ts";
+import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
 import type { RoomPart } from "./shops/room.ts";
 import type { LoadedRoom, RoomFx, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
 import { CHALLENGE_FEEL, introOf, nextFlow, type ChallengeEvent, type ChallengeFlow } from "./shops/challenge.ts";
@@ -70,7 +70,7 @@ import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "
 import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, ROOM_BOSS_MUSIC, TOWN_ITEM_FRAMES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
@@ -472,11 +472,11 @@ export function TownScreen({
     // (The room's pictures painted a slice a frame while the town zooms, the rest once it's black: shops/load-slice.ts.)
     roomLoadSlice(F.loadSliceMs);
     if (challenge) step("atDoor");
-    // (The boss's theme loads as the door zooms: walked in on your own, it plays as the room shows (only with ROOM_BOSS_MUSIC on, off
-    // since Eric, Nov 23); by a challenge, not until its splash. Eric, Nov 11.)
+    // (The boss's theme loads as the door zooms: walked in on your own, it plays as the room shows (only where roomMusicOn: the Battle
+    // Tower, Eric, Nov 28; every home with ROOM_BOSS_MUSIC, off since Nov 23); by a challenge, not until its splash. Eric, Nov 11.)
     byDoor.current = !challenge;
     // (A challenge's too: its splash starts the theme, Eric, Nov 11; loaded now it's ready by then.)
-    if (challenge || ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme(id));
+    if (challenge || roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     // (Its code and art load now, while the town zooms: nothing of a shop loads while you walk round the town.)
     const load = chunk(import("./shops/ShopRoom.tsx")).then((m) => m.loadRoom(id).then((room) => ({ room, View: m.ShopRoom })));
     const scene = roomFxOf(id, "front");
@@ -733,8 +733,8 @@ export function TownScreen({
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
-    // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; only with ROOM_BOSS_MUSIC on, Nov 23.)
-    if (ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme("tower"));
+    // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
+    if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
     floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}) };
@@ -755,7 +755,7 @@ export function TownScreen({
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
     opening.current = { home: id, challenge: false };
-    if (ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme(id));
+    if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     const got = await chunk(import("./shops/ShopRoom.tsx"))
       .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
       .catch(() => null);
@@ -2986,6 +2986,8 @@ function startTown(
         pawn: isSprite(p.look) ? null : p.look.side === "dark" ? "black" : "white",
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
+        // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
+        pics: r.picsOf(p),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3078,7 +3080,7 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: r.svc.stats() };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3350,15 +3352,20 @@ function startTown(
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
-     * The server's list put in the town (here-net.ts): a card open on someone who left closes; someone in new clothes is dressed as
-     * the bots are (their pictures made once, off the frame loop).
+     * The server's list put in the town (here-net.ts): a card open on someone who left closes, and the pictures made for them are
+     * let go (their tags, their outfit and ride: render.ts `forgetTags`, `forgetLook`; Nov 28, until then never, and the text's pages
+     * filled with everyone seen on a visit); someone in new clothes is dressed as the bots are (their pictures made once, off the
+     * frame loop), their old ones let go.
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
+      for (const p of left) r.forgetLook(p);
+      r.forgetTags();
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
       r.askTags(came);
       pumpSoon();
       for (const p of dressed) {
+        r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
         r.ridersSoon.delete(p.id);
