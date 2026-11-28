@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { FRONT_DOOR, type Activity } from "@chessroyale/core";
 
 /**
- * The live line ("214 online · 9 matches running · 31 in queue") and the playing-now list, from GET /api/live.
+ * The live line ("214 online · 1,234 games played today") and the playing-now list, from GET /api/live.
  * The same request tells the server you're here, so it runs on every screen: every few seconds while a front-door
  * screen shows the numbers (`useLive`), every 30 s otherwise (a match), and not while the tab is hidden.
  */
@@ -32,6 +32,8 @@ export interface LiveCounts {
   /** One running match for the home page's live window (with the most people in it), or null. */
   featured?: (PlayingNow & { board: LiveMatchBoard }) | null;
   waits: { crowd: number | null; boss: number | null };
+  /** Home's line: matches recorded in the last GAMES_TODAY.windowHours (24), every kind; null (or missing) until the server has counted. */
+  gamesToday?: number | null;
   /** Seconds a matchmade lobby waits before bots fill it. */
   fillSeconds?: number;
   /** Friends' news for you (when something last arrived): it grows, and friends.ts fetches the friends list. */
@@ -57,6 +59,15 @@ export interface LiveRider {
 const riders = new Set<LiveRider>();
 /** This app is in a match (App says): the request says so, and friends lists show "In a match". */
 let busy = false;
+/** Home's live line in words: "34 online · 1,234 games played today" ("1 game"; just the online count until the server has counted). */
+export function liveLineParts(live: LiveCounts): { online: string; games: string | null } {
+  const n = live.gamesToday;
+  return {
+    online: `${live.online.toLocaleString("en-US")} online`,
+    games: typeof n === "number" ? `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"} played today` : null,
+  };
+}
+
 export function setLiveBusy(on: boolean) {
   busy = on;
 }

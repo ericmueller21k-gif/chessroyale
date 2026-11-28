@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { account } from "../account.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { useLive } from "../live.ts";
+import { liveLineParts, useLive } from "../live.ts";
 import { DressedPawn, GearIcon, Logo } from "./FrontDoor.tsx";
 import { GlobalChat } from "./GlobalChat.tsx";
 import { FriendsBadge, InviteToast } from "./Friends.tsx";
@@ -164,7 +164,8 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
   const live = useLive();
   // (Your friends' news for the badge: requests and invites, refreshed while the column shows.)
   useFriends(true);
-  const label = live ? `${live.online} online, ${live.matches} matches running, ${live.queue} in queue` : undefined;
+  const words = live ? liveLineParts(live) : null;
+  const label = words ? (words.games ? `${words.online}, ${words.games}` : words.online) : undefined;
   return (
     <aside class="fd-right" aria-label="Live">
       <div class="rc-slot">
@@ -180,10 +181,11 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
         FRIENDS ›<FriendsBadge n={friendsBadge()} />
       </button>
       <p class="rc-online" role="status" aria-label={label}>
-        <span class={`fd-dot${live ? "" : " off"}`} />
-        {live ? (
+        <span class={`fd-dot${words ? "" : " off"}`} />
+        {words ? (
           <>
-            <b>{live.online.toLocaleString("en-US")} online</b> · {plural(live.matches, "match", "matches")} · {live.queue.toLocaleString("en-US")} in queue
+            <b>{words.online}</b>
+            {words.games && ` · ${words.games}`}
           </>
         ) : (
           " "
@@ -194,8 +196,6 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
     </aside>
   );
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /**
  * A match's screen on a computer with a mouse (Nov 1): the side menu beside it, the match in the rest (game-frame.css). A

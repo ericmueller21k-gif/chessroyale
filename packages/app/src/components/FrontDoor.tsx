@@ -4,7 +4,7 @@ import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type Ite
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
-import type { LiveCounts } from "../live.ts";
+import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -176,9 +176,7 @@ export function FdButton({
   );
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-
-/** "● 214 online · 9 matches running · 31 in queue", from the server (an empty line of the same height until then). */
+/** "● 214 online · 1,234 games played today", from the server (an empty line of the same height until then). */
 export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
   if (!live) {
     return (
@@ -188,16 +186,16 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       </div>
     );
   }
-  const label = `${live.online} online, ${live.matches} matches running, ${live.queue} in queue`;
+  const { online, games } = liveLineParts(live);
+  const label = games ? `${online}, ${games}` : online;
   // (The computer's side panel: one number to a line.)
   if (stacked) {
     return (
       <div class="fd-live stacked" role="status" aria-label={label}>
         <span class="fd-dot" />
         <span class="fd-live-lines">
-          <strong>{live.online.toLocaleString("en-US")} online</strong>
-          <span>{plural(live.matches, "match", "matches")} running</span>
-          <span>{live.queue.toLocaleString("en-US")} in queue</span>
+          <strong>{online}</strong>
+          {games && <span>{games}</span>}
         </span>
       </div>
     );
@@ -206,7 +204,8 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
       <span>
-        <strong>{live.online.toLocaleString("en-US")} online</strong> · {plural(live.matches, "match", "matches")} running · {live.queue.toLocaleString("en-US")} in queue
+        <strong>{online}</strong>
+        {games && ` · ${games}`}
       </span>
     </div>
   );
