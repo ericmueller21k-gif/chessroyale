@@ -56,7 +56,8 @@ import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
-import { ankusItem, balloonItem, bonkItem, chipItem, clawItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, type SquareItem } from "./power-art.ts";
+import { BIRDIE_ATTACK, CHANDY_ATTACK, CHANDY_MUZZLE, STRANGER_ATTACK } from "./king-strikes.ts";
+import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -421,7 +422,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimate: "bigBounce",
       snack: "snack",
     },
-    // (Beaten: flat on his back, dazed, sobbing now and then.)
+    // (Beaten: sat down hard on his bottom, dazed, sobbing now and then.)
     loops: { defeat: "defeatLoop" },
     sounds: {
       swing: "bigboySwish",
@@ -1213,12 +1214,18 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,
-    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "stow", victory: "fire", defeat: "stow" },
+    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "fire", defeat: "defeat" },
+    // (Beaten: slumped on his knees, his head hung, the lens dark.)
+    loops: { defeat: "defeatLoop" },
     sounds: CHANDY_SOUNDS,
     lines: CHANDY_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },
     portrait: { ...CHANDY_PORTRAIT, anim: "idle", frame: 0 },
     stageOf: (boss) => boss.powers?.chandy?.upgrades ?? 0,
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): he jumps in, unslings and fires ten rounds at it, then jumps off. Facing our
+    // right; he stands so his muzzle is over the king's square, a little past its middle, each round bursting on it (zapItem). The God
+    // King's save and the loss screen only: his mate is his Dodge (not on KING_ATTACKERS).
+    kingAttack: { ch: CHANDY_ATTACK, anim: "kingAttack", perSquare: 48, stand: CHANDY_MUZZLE / 48 - 0.05, hit: zapItem },
   },
   // Birdie (docs/decisions/2026-11-23-birdie-art.md, his rules 2026-11-23-birdie-rules.md): Eric's young mourning dove on his toy diesel;
   // from his fall on, Armored Birdie (`powered`: every animation its `p_` twin, his armored idle, from the cutscene's hit: birdie-state.ts).
@@ -1284,6 +1291,10 @@ export const BOSS_KITS: Record<string, BossKit> = {
     chance: { entrance: 1, capture: 0.3, hurt: 0.4, check: 0.5, rattled: 0.3, power: 0.6, powerHit: 0.5, ultimate: 1, victory: 1, defeat: 1 },
     portrait: { x: 10, y: 12, w: 36, h: 36, anim: "idle", frame: 0 },
     powered: { on: birdieArmoredNow, idle: "p_idle" },
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): his train rolls in, rams the king with its nose ten times, and pulls away.
+    // His train's nose is on our left (`facesLeft`), a square from his feet: he stands so it rams the king. The God King's save and the
+    // loss screen only.
+    kingAttack: { ch: BIRDIE_ATTACK, anim: "kingAttack", perSquare: 36, stand: 0.8, facesLeft: true, hit: bumpItem },
   },
   // The Stranger (docs/decisions/2026-11-27-stranger-art.md; his rules 2026-11-27-stranger-rules.md, admins first until his ult): the fire-and-ice swordsman, his swords on his back at rest, drawn for a
   // capture, a check or his strike (draw, the double slash, sheathe) and for his power (draw, the twin-tip cast, sheathe). His sounds are
@@ -1322,6 +1333,10 @@ export const BOSS_KITS: Record<string, BossKit> = {
     lines: STRANGER_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },
     portrait: { ...STRANGER_PORTRAIT, anim: "idle", frame: 0 },
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): he drops in, draws, and cuts it ten times, his cross-slash and his sweep by
+    // turns, sheathes and leaps off. Facing front; his swords reach about 0.77 squares to his side, past the king's middle. The God King's
+    // save and the loss screen.
+    kingAttack: { ch: STRANGER_ATTACK, anim: "kingAttack", perSquare: 56, stand: 0.6, hit: cutItem },
   },
 };
 

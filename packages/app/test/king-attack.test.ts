@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { KING_ATTACK, KING_ATTACKERS, LAST_STAND, kingAttackHits, lastStandAttackHits } from "@chessroyale/chess";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
+import { CHANDY_MUZZLE, chandyMuzzle } from "../src/characters/king-strikes.ts";
 import { HOLLOW, HOLLOW_ATTACK, HOLLOW_LINES } from "../src/characters/hollow.ts";
 import { ALFIL_LINES } from "../src/characters/alfil.ts";
 import { GOD_KING } from "../src/characters/god-king.ts";
@@ -48,12 +49,20 @@ const starts = (a: Anim) => {
 };
 
 describe("the kit's kingAttack", () => {
-  it("is every playable boss's but the Hidden Boss's, and the server's list (KING_ATTACKERS) says the same", () => {
+  it("is every playable boss's but the Hidden Boss's (Eric, Nov 28: no default slash in the God King's save); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie and the Stranger", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual([...KING_ATTACKERS]);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra"]);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "chandy", "birdie", "stranger"]);
+    // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once. Only the save and the loss screen.)
+    expect(withAttack.filter((id) => !["chandy", "birdie", "stranger"].includes(id))).toEqual([...KING_ATTACKERS]);
+    // (Every roster boss Eric meets but the Hidden Boss: the God King's save never falls back to the default slashes.)
+    const met = BOSS_ROSTER.filter((b) => b.kit && !b.adminOnly).map((b) => b.id);
+    expect(met.filter((id) => !withAttack.includes(id))).toEqual([]);
+  });
+
+  it("Chandy's muzzle reach, a number so the app's load paints nothing, is his firing pose's", () => {
+    expect(Math.round(chandyMuzzle())).toBe(CHANDY_MUZZLE);
   });
 
   it("each boss's mate on your king shows its own effects, never another boss's (Eric, Nov 11: Babur's mate showed Hollow's dark)", () => {
@@ -445,7 +454,8 @@ describe("Dash's attack on a king (Nov 6)", () => {
  * Hollow, Alfil, as all their art) must be front on, so it can't be turned away either. Then, on the board, for a king
  * on every file: his drawing is mirrored exactly when that keeps his face and his prop toward the king.
  */
-const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze?: true }> = {
+/** `face`: for a figure drawn in one part (the Stranger), the keys of his head (skin, hair) whose middle is his head's middle. */
+const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze?: true; face?: string }> = {
   "Boingo the Clown": { keys: "eE", front: true },
   Ginger: { keys: "e" },
   Jefferson: { keys: "u" },
@@ -473,6 +483,12 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   Dash: { keys: "n" },
   // (Don Dough's face is turned to our right, toward the board, as all his art is: his nose at his muzzle's end.)
   "Don Dough": { keys: "nN", head: "zk:head" },
+  // (Chandy in profile, facing our right as he fires: his teeth along his snout, toward the king.)
+  Chandy: { keys: "wW" },
+  // (Birdie in profile on his train, facing our left: his eye, toward the front of his head and body.)
+  Birdie: { keys: "x", head: "bird:" },
+  // (The Stranger faces front, as all his art does: his ember and ice eyes either side of his face.)
+  Stranger: { keys: "ri", front: true, head: "fig:", face: "abcd" },
 };
 /** Where his eyes look in a frame (the mean of his two pupils' x, in eye pixels; - toward our left), from the eye layers' own poses. */
 function gazeTurn(f: Anim["frames"][number]): number {
@@ -485,7 +501,7 @@ function gazeTurn(f: Anim["frames"][number]): number {
   return gaze.reduce((a, b) => a + b, 0) / gaze.length;
 }
 /** His face's features' middle less his head's middle (head pixels; + to our right) in a frame. */
-function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, head = "head"): number {
+function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, head = "head", face?: string): number {
   const layer = f.layers.find((l) => l.part.startsWith(head));
   expect(layer, "a head").toBeTruthy();
   let grid = ka.ch.parts[layer!.part]!.grid.map((r) => [...r]);
@@ -494,8 +510,10 @@ function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, he
   grid.forEach((row) =>
     row.forEach((k, x) => {
       if (k === "." || k === " ") return;
-      all += x;
-      n++;
+      if (!face || face.includes(k)) {
+        all += x;
+        n++;
+      }
       if (keys.includes(k)) {
         feat += x;
         m++;
@@ -518,7 +536,7 @@ describe("each attacker looks at the king he hits (Eric, Oct 18)", () => {
       expect(hits).toHaveLength(KING_ATTACK.lashes);
       const toward = ka.facesLeft ? -1 : 1;
       for (const f of hits) {
-        const d = face.gaze ? gazeTurn(f) : faceTurn(ka, f, face.keys, face.head);
+        const d = face.gaze ? gazeTurn(f) : faceTurn(ka, f, face.keys, face.head, face.face);
         if (face.front) expect(Math.abs(d), `${name} front on`).toBeLessThan(0.75);
         else expect(d * toward, `${name} turned toward the king`).toBeGreaterThanOrEqual(0.75);
       }

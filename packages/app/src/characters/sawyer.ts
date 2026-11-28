@@ -658,15 +658,15 @@ const smoke = ([x, y]: Pt, t: number): Speck[] =>
 
 /**
  * Rattled (3+ pawns down; boss-beats.ts `mood`; Eric, Nov 28: every boss nervous when you're about to beat him): the saw quiet, clutched
- * up to him, his eyes wide and teeth gritted, glancing side to side, his tail tucked in, trembling, a bead of sweat. Silent.
+ * up to him, his eyes wide and teeth gritted, glancing about, his tail tucked in, trembling, a bead of sweat. Silent.
  */
 const rattled: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 16 }, (_, i) => {
-    const look = Math.floor(i / 4) % 4;
-    const headDx = look === 1 ? -1 : look === 3 ? 1 : 0;
-    const p: SawyerPose = { mood: i === 10 ? "blink" : "nervous", bob: 1, headDx, swish: -2, saw: { at: [29, 35], tilt: 24, stroke: 0 } };
-    return f(110, p, { shake: [i % 2 ? 1 : 0, 0], specks: sweat(i, headDx, 1) });
+    const headDx = Math.floor(i / 4) % 2 ? -1 : 0;
+    const bob = 1 + (i % 2);
+    const p: SawyerPose = { mood: i === 10 ? "blink" : "nervous", bob, headDx, swish: -2, saw: { at: [29, 35], tilt: 24, stroke: 0 } };
+    return f(110, p, { specks: sweat(i, headDx, bob) });
   }),
 }));
 
@@ -674,11 +674,11 @@ const rattled: Anim = lazyAnim(() => ({
  * Slumped (his defeat): his knees gone, down on his bottom, his head hung, the saw dropped flat on the ground in front of him, his gloves
  * still on it. `bob` how far down; the saw stays on the ground (its place doesn't ride his bob).
  */
-const DROPPED: Pt = [24, 57];
+const DROPPED: Pt = [26, 52];
 const slump = (bob: number, p: SawyerPose = {}): SawyerPose => ({ mood: "out", lean: -1, headDy: 2, swish: -2, ...p, bob, saw: { at: [DROPPED[0] + 1, DROPPED[1] - bob], tilt: -4, stroke: 0 } });
 /** Where his saw's motor is in a pose (drawing space): the smoke comes off it. */
 const motorOf = (p: SawyerPose): Pt => sawPoint(sawOf(p), GRIP_REAR);
-const DOWN_AT = 7;
+const DOWN_AT = 5;
 
 /**
  * Defeat (Eric, Nov 28: "a defeat animation where they kind of collapse"): his saw sputters and dies in a puff of smoke, he stares at it,
@@ -694,14 +694,14 @@ const defeat: Anim = lazyAnim(() => ({
     f(120, { mood: "out", lean: 2, headDx: 1, saw: { tilt: 26 } }, { specks: smoke(motorOf({ lean: 2, saw: { tilt: 26 } }), 2) }),
     f(120, { mood: "out", lean: -2, bob: 2, saw: { at: [28, 42], tilt: -20 } }),
     f(110, { mood: "out", bob: 4, saw: { at: [29, 46], tilt: -34 } }),
-    f(120, slump(DOWN_AT, { headDy: 0 }), { cue: "hop", shake: [0, 1] }),
+    f(120, slump(DOWN_AT, { headDy: 0 }), { cue: "hop", shake: [1, 0] }),
     f(160, slump(DOWN_AT, { headDy: 1, swish: -1 }), { specks: smoke(motorOf(slump(DOWN_AT)), 0) }),
     f(200, slump(DOWN_AT), { specks: smoke(motorOf(slump(DOWN_AT)), 1) }),
   ],
 }));
 const defeatLoop: Anim = lazyAnim(() => ({
   loop: true,
-  frames: Array.from({ length: 8 }, (_, i) => f(200, slump(DOWN_AT, { swish: i === 5 ? -1 : -2, headDy: i === 4 || i === 5 ? 3 : 2 }), { specks: smoke(motorOf(slump(DOWN_AT)), i + 2) })),
+  frames: Array.from({ length: 8 }, (_, i) => f(200, slump(DOWN_AT, { headDy: i === 4 || i === 5 ? 3 : 2 }), { specks: smoke(motorOf(slump(DOWN_AT)), i + 2) })),
 }));
 
 /**

@@ -238,6 +238,7 @@
         "packages/app/src/characters/boss-beats.ts",
         "packages/app/src/characters/boss-sounds.ts",
         "packages/app/src/characters/attack-frame.ts",
+        "packages/app/src/characters/king-strikes.ts",
         "packages/app/src/characters/sprite.ts",
         "packages/app/src/characters/sprite-kit.ts",
         "packages/app/src/characters/sprites.ts",

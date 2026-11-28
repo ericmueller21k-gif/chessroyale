@@ -893,24 +893,24 @@ const sweat = (t: number, hx = 0, hy = 0): Speck[] => {
 const FIDGET = { fistL: [41, 49] as Pt, elbowL: [32, 51] as Pt, fistR: [57, 44] as Pt, elbowR: [58, 50] as Pt };
 /**
  * Rattled (3+ pawns down; boss-beats.ts `mood`; Eric, Nov 28: every boss nervous when you're about to beat him): the loop stopped, his
- * rope fiddled with at his belt, the coil hugged up; eyes wide, teeth gritted, glancing side to side, his hat pushed back, trembling,
+ * rope fiddled with at his belt, the coil hugged up; eyes wide, teeth gritted, glancing about, his hat pushed back, trembling,
  * a bead of sweat. Silent.
  */
 const rattled: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 16 }, (_, i) => {
-    const look = Math.floor(i / 4) % 4;
-    const headDx = look === 1 ? -1 : look === 3 ? 1 : 0;
-    const p: PigPose = { ...FIDGET, mood: i === 10 ? "blink" : "nervous", bob: 1, headDx, loop: null, coil: i % 4 < 2 ? 0 : 1, hat: { tilt: -6, dy: -2 }, ...(look === 3 ? { look: "right" as const } : {}) };
-    return f(110, p, { shake: [i % 2 ? 1 : 0, 0], specks: sweat(i, look === 3 ? 0 : headDx, 1) });
+    const headDx = Math.floor(i / 4) % 2 ? -1 : 0;
+    const bob = 1 + (i % 2);
+    const p: PigPose = { ...FIDGET, mood: i === 10 ? "blink" : "nervous", bob, headDx, loop: null, coil: i % 4 < 2 ? 0 : 1, hat: { tilt: -6, dy: -2 } };
+    return f(110, p, { specks: sweat(i, headDx, bob) });
   }),
 }));
 
 /** The lasso dropped on the ground in front of him (his defeat): a flat loop, its line to his fist. */
-const DROPPED_LOOP: Loop = { c: [12, 66], rx: 11, ry: 2.6, tilt: 0 };
+const DROPPED_LOOP: Loop = { c: [16, 66], rx: 11, ry: 2.6, tilt: 0 };
 /** Down on his seat (his defeat): his knees gone, his hat knocked askew, out cold, the lasso dropped in the dirt. */
 const SAT = 7;
-const sat = (p: PigPose = {}): PigPose => ({ mood: "out", bob: SAT, lean: 1, headDy: 1, loop: DROPPED_LOOP, front: true, bow: [22, 62], fistL: [30, 56 - SAT], elbowL: [27, 55 - SAT], hat: { tilt: 22, dx: 3, dy: 3 }, coil: 1, ...p });
+const sat = (p: PigPose = {}): PigPose => ({ mood: "out", bob: SAT, headDy: 1, loop: DROPPED_LOOP, front: true, bow: [22, 62], fistL: [30, 56 - SAT], elbowL: [27, 55 - SAT], hat: { tilt: 16, dx: 0, dy: 3 }, coil: 0, ...p });
 /** Little stars round his head, out cold, `t` steps round. */
 const dazed = (t: number, hy = SAT + 1): Speck[] =>
   [0, 1, 2].flatMap((k): Speck[] => {
@@ -932,8 +932,8 @@ const defeat: Anim = lazyAnim(() => ({
     f(90, { mood: "nervous", spin: 1, grow: -4 }),
     f(140, { mood: "wild", loop: DROPPED_LOOP, front: true, bow: [22, 60], fistL: [30, 52], elbowL: [27, 50], headDy: 1 }),
     f(120, { mood: "out", loop: DROPPED_LOOP, front: true, bow: [22, 60], fistL: [30, 53], elbowL: [27, 51], lean: 2, headDx: 1, hat: { tilt: 8, dy: 1 } }),
-    f(100, sat({ bob: 3, mood: "out", hat: { tilt: 14, dx: 1, dy: 2 } })),
-    f(120, sat(), { cue: "stomp", shake: [0, 2], specks: [...dust([16, 70], 0), ...dust([44, 70], 0)] }),
+    f(100, sat({ bob: 3, mood: "out", hat: { tilt: 14, dy: 2 } })),
+    f(120, sat(), { cue: "stomp", shake: [1, 0], specks: [...dust([16, 70], 0), ...dust([44, 70], 0)] }),
     f(160, sat(), { specks: [...dust([16, 70], 1), ...dust([44, 70], 1), ...dazed(0)] }),
     f(200, sat({ headDy: 2 }), { specks: dazed(1) }),
   ],
