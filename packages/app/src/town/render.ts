@@ -51,10 +51,10 @@ import { Pictures } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, figureArt, roofKey, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
 import { stepChar } from "./kit/bake.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
-import { TAG_STYLE, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
+import { TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -745,7 +745,7 @@ export class Renderer {
   quoteCap = 0;
   /** Where each statue was drawn this frame (screen pixels), for taps, chips and tests. */
   readonly statueBox = STATUES.map(() => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0 }));
-  /** The statues at the world's scale; their close-ups (null until made, a slice a frame) and when each was ready. */
+  /** The statues at the world's scale; their close-ups (null until made: under the loading card, `askAhead`) and when each was ready. */
   private readonly statueImg: (HTMLCanvasElement | null)[] = STATUES.map(() => null);
   /** Which of each world's-scale statue's pixels are drawn (taps read this, never the canvas: a read-back stalls). */
   private readonly statueMask: (Uint8Array | null)[] = STATUES.map(() => null);
@@ -841,7 +841,7 @@ export class Renderer {
    * tags, the homes' names, the bubble, the signs, the pawns and their outfits and rides, the sky, the statues' close-ups).
    */
   readonly svc: PictureService;
-  /** The keys of the labels' pictures, built once each (a frame builds no string): a tag's by its name, a bubble's by its line. */
+  /** The keys of the labels' pictures, built once each (a frame builds no string): a tag's by its name (forgotten with the name's tags, `forgetTags`), a bubble's by its line. */
   private readonly tagKeys = new Map<string, string[]>();
   private readonly bubbleKeys = new Map<string, string>();
   private readonly lookKeys = new WeakMap<object, string>();
@@ -1712,7 +1712,8 @@ export class Renderer {
         // world.ts `updateSpeech`. Until then a line's bubble was made and uploaded in the frame it first showed. The line itself is
         // picked in the world's tick, `pickLines`: nothing here takes the town's random numbers.)
         // (With the bosses hushed, a test's switch, no line is coming: none asked for.)
-        if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) b.lineReady = !!this.bubblePic(b.nextLine);
+        // (A bubble whose maker threw: the boss gives that line up and the next tick picks another, world.ts `lineBubble`.)
+        if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) lineBubble(b, !!this.bubblePic(b.nextLine), this.svc.failedNow(this.bubbleKeys.get(b.nextLine)!));
         if (town.speech.boss === b) {
           this.bubble.on = true;
           this.bubble.text = town.speech.line;
@@ -3237,7 +3238,37 @@ export class Renderer {
    * the GPU before its first frame.
    */
   askLooks(): void {
-    for (const a of [this.youArt, this.youRider, ...this.botArt.values(), ...this.riders.values()]) if (a) this.lookReady(a);
+    for (const a of [this.youArt, this.youRider]) if (a) this.lookReady(a);
+    for (const p of this.town.people) {
+      // (Whoever left took theirs with them, `forgetLook`: asked for again only if they come back and are drawn.)
+      if (hasLeft(p)) continue;
+      for (const a of [this.botArt.get(p.id), this.riders.get(p.id)]) if (a) this.lookReady(a);
+    }
+  }
+
+  /**
+   * (Town.tsx `others`, as the server's list is put in the town) The name tags of names nobody in the town has now are let go (the
+   * picture service's `drop`; tags.ts `dropGoneTags`): whoever left takes theirs with them, every kind and size, their places free
+   * for whoever comes next, so the text's pages hold only who's here. Until Nov 28 nothing let a leaver's pictures go: the pages
+   * held everyone seen on a visit and were full after about 120 names on a phone (the delta review of phase 2), when a statue's
+   * quote or a long name's tag could wait for good. If they come back, theirs are asked for again (`askTags`).
+   */
+  forgetTags(): void {
+    dropGoneTags(this.tagKeys, this.town.people.filter((p) => !hasLeft(p)), (key) => this.svc.drop(key));
+  }
+
+  /**
+   * `p` left the town, or changed clothes (Town.tsx `others`, before their new ones are put on): their outfit's and their ride's
+   * pictures are let go, unless you or someone still here wears the same (one set of pictures for all who look the same: Town.tsx
+   * `dressedShared`, rides.ts `shareRider`). Asked for again if they're drawn again (`lookReady`).
+   */
+  forgetLook(p: Person): void {
+    const here = this.town.people.filter((o) => o !== p && !hasLeft(o));
+    for (const look of [this.botArt.get(p.id), this.riders.get(p.id)]) {
+      const key = look && this.lookKeys.get(look);
+      if (!key || look === this.youArt || look === this.youRider || here.some((o) => this.botArt.get(o.id) === look || this.riders.get(o.id) === look)) continue;
+      this.svc.drop(key);
+    }
   }
 
   /**
@@ -3606,8 +3637,6 @@ export class Renderer {
     const S = picSize(this.tagSizes(), s);
     let keys = this.tagKeys.get(text);
     if (!keys) {
-      // (The keys of names long gone: let go together, rarely.)
-      if (this.tagKeys.size > 4096) this.tagKeys.clear();
       this.tagKeys.set(text, (keys = []));
     }
     const k0 = TAG_KINDS.indexOf(kind) * 16;

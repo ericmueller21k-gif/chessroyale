@@ -41,6 +41,22 @@ export function nearestMade<T>(keys: readonly (string | undefined)[], from: numb
   return best;
 }
 
+/**
+ * The tags of names nobody in the town has now, let go (render.ts `forgetTags`, as the server's list is put in the town): every
+ * kind and size made for each (`keys`: render.ts's, a name's keys; `drop`: the picture service's), and the name's keys forgotten.
+ * `here`: everyone in the town now, you and the bots among them. So someone who leaves takes their tags with them, unless another
+ * of their name is still here (one picture a name and kind), and a name someone changed goes too.
+ */
+export function dropGoneTags(keys: Map<string, readonly (string | undefined)[]>, here: readonly { readonly name: string }[], drop: (key: string) => void): void {
+  const names = new Set<string>();
+  for (const p of here) names.add(p.name);
+  for (const [name, ks] of keys) {
+    if (names.has(name)) continue;
+    for (const key of ks) if (key) drop(key);
+    keys.delete(name);
+  }
+}
+
 export const TAG_STYLE: Readonly<Record<TagKind, { pill: string; ink: string }>> = {
   you: { pill: "rgba(255,215,106,.96)", ink: "#1f2530" },
   bot: { pill: "rgba(255,255,255,.92)", ink: "#1f2530" },

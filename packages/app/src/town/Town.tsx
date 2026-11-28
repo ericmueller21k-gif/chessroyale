@@ -3350,15 +3350,20 @@ function startTown(
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
-     * The server's list put in the town (here-net.ts): a card open on someone who left closes; someone in new clothes is dressed as
-     * the bots are (their pictures made once, off the frame loop).
+     * The server's list put in the town (here-net.ts): a card open on someone who left closes, and the pictures made for them are
+     * let go (their tags, their outfit and ride: render.ts `forgetTags`, `forgetLook`; Nov 28, until then never, and the text's pages
+     * filled with everyone seen on a visit); someone in new clothes is dressed as the bots are (their pictures made once, off the
+     * frame loop), their old ones let go.
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
+      for (const p of left) r.forgetLook(p);
+      r.forgetTags();
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
       r.askTags(came);
       pumpSoon();
       for (const p of dressed) {
+        r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
         r.ridersSoon.delete(p.id);
