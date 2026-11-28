@@ -235,7 +235,7 @@ test("a boss's line starts with its bubble there (Nov 28, the town's structure, 
 
 test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
   type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
-  type W = { __townPaint: () => P; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
+  type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -285,6 +285,21 @@ test("the screen's pixel ratio changes and comes back (a window dragged to anoth
   expect(p2.atlas.reused - p0.atlas.reused, "pictures placed where one let go had been (the 2x labels, where the first 2x ones were)").toBeGreaterThan(0);
   expect({ pages: p2.atlas.pages, text: p2.atlas.groups[1]!.pages }, "the atlas as deep as it was, the text on its own pages, none more").toEqual({ pages: p0.atlas.pages, text: p0.atlas.groups[1]!.pages });
   expect({ stuck: p2.service.stuck, evicted: p2.service.evicted, unkept: p2.atlas.unkept, resets: p2.resets }, "none waited for room, none was let go for it, no page started again").toEqual({ stuck: 0, evicted: 0, unkept: 0, resets: 0 });
+  // (The review of phase 2) A place taken again is cleared first, the clear pixels round its new picture too. To 1x once more (the 2x
+  // tags drawn there at 12 px leave their places), then to a 1.5x screen: its tags, three quarters the size, go where 2x ones were. A
+  // smaller picture where a bigger one was kept the old one's texels at its right and bottom edges, a faint line once the GPU scales
+  // it: WebGL 2 refused the clearing upload while premultiplying was on. The atlas's texels are read back here.
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 1x again" }).toBe(1);
+  await atRest("at 1x again");
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 1.5, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 1.5x" }).toBeCloseTo(1.5, 1);
+  await atRest("at 1.5x");
+  const p3 = await paint();
+  const pad = await page.evaluate(() => (window as unknown as W).__townPadding());
+  expect(p3.atlas.reused - p2.atlas.reused, "1.5x pictures placed where a 2x one had been").toBeGreaterThan(0);
+  expect(pad.dirty, `texels that aren't clear round the ${pad.reused} pictures now where another had been`).toBe(0);
+  expect({ stuck: p3.service.stuck, evicted: p3.service.evicted, unkept: p3.atlas.unkept }, "and still none waited for room or was let go for it").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
   expect(errors).toEqual([]);
 });
 
@@ -601,7 +616,7 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
 });
 
 test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (both load the build's baked pictures, Nov 28); a lost context brings the card back until every picture is on the GPU again", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; ups: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number }; pictures: { baked: boolean; open: boolean; count: number } } };
+  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number }; pictures: { baked: boolean; open: boolean; count: number } } };
   const errors = watchErrors(page);
   const bar = page.locator(".town-loading").getByRole("progressbar", { name: "Loading Chess Town" });
   // The bar's share as it shows (sampled every frame until it goes): it only goes up. And the step named under it (Nov 14), each new one.
@@ -694,9 +709,12 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
     expect(s.resets, `${visit}: atlas pages started again`).toBe(0);
     const after = await page.evaluate(() => (window as unknown as R).__townPaint());
     expect(after.resets).toBe(0);
-    // (Nov 28, phase 2) What the roam did need made, a boss's next line's bubble as it came on screen, was made and uploaded between
-    // frames by the picture service (never in one: `uploads` above), with room for all of it.
-    expect({ stuck: after.service.stuck, evicted: after.service.evicted, unkept: after.atlas.unkept }, `${visit}: pictures that waited for room or were let go to make some (${s.between.made} made, ${s.between.ups} uploaded between frames)`).toEqual({ stuck: 0, evicted: 0, unkept: 0 });
+    // (Nov 28, phase 2; its review) And none between frames either. The painter can't upload inside a frame any more, so `uploads`
+    // above is always 0: this is the check behind "load first, then show". The roam needs nothing new (the bosses are hushed, so no
+    // line's bubble is asked for; the statues' close-ups are made under the loading card): a picture the load forgot (the night's
+    // clouds, a crowd's tags) would be made and uploaded a slice after it came into view, and counted here.
+    expect(s.between.ups, `${visit}: pictures uploaded between frames after the loading screen (${s.between.made} made in ${Math.round(s.between.madeMs)} ms, ${s.between.ups} uploaded in ${Math.round(s.between.upMs)} ms)`).toBe(0);
+    expect({ stuck: after.service.stuck, evicted: after.service.evicted, unkept: after.atlas.unkept, failed: after.service.failed }, `${visit}: pictures that waited for room, were let go to make some, or couldn't be made`).toEqual({ stuck: 0, evicted: 0, unkept: 0, failed: 0 });
     // (Nov 28) The chips' faces: each place's drawn once, on a canvas of its own, however often the chips changed places on the way
     // (until then a chip's one canvas was cleared and drawn again at every change: 151 times on a walk like this one, where 15 places
     // had a chip). Every home and the Colosseum, at most.
