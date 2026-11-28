@@ -1,0 +1,59 @@
+Town phase 2, the review's fixes: done (claude/town-phase2, PR #1051). The PR body is updated: .pr-body.md. No PR opened, no comments.
+
+Should-fix
+1. The zero upload refused (paint-gl.ts `upload`): premultiply off round it, back on. Test: e2e town-street, the pixel-ratio test
+   goes on to 1x and then 1.5x (a smaller tag where a 2x one was) and reads the atlas back (`__townPadding`): 0 texels not clear
+   round the reused places. Without the fix that check reads 1,007 (run here); the test's first legs alone never caught it.
+2. A `make` that throws (picture-service.ts `fail`): caught; that slot fails (off the queue, its last picture stays drawn, not made
+   again until its stamp changes), reported once as `town-picture:<what>` (problems.ts `reportTownPicture`: the key's first word,
+   never a name or a line), the rest go on. Under the card: `onFail` (Town.tsx) throws on, to the load's catch and the Retry card,
+   only for a picture the service holds for good (a sign, a home's name, a pawn, the sky, a table's pieces, the clock). Not for
+   someone's tag, outfit, ride or line (who's here must never keep you out), nor a statue's close-up (held, but nothing shows it
+   until you walk up; the world's figure stands in). In the decision note. 3 unit tests. Checked once in the real town with a
+   scratch spec (not committed): a home's name failing gives the Retry card and two reports (`town-picture:name`,
+   `town-baked-fallback: gpu`); every tag failing opens the town without tags, 11 failed, one report, no uncaught error.
+3. The close-ups are asked for in `askAhead` and made under the card; `askCloseUps`, its 1.5 s timer, `hurry` and both
+   `closeBuild…` settings are deleted. A job in steps goes to the back of the queue after each step. `REC.made` is called for every
+   slice that ran a `make` (the panel shows the line when there's time to show, too). Unit test: a tag behind a 55-step job is
+   ready after 2 slices, and all 55 steps' ms are in "Between frames".
+4. The roam asserts `between.ups` 0, the made and uploaded counts and their ms in its message, and `service.failed` 0; the comment
+   says what's true. `@perf` busy town: `between.ups <= 2` → 0, on the empty walk and the second.
+5. Letting go: only pictures on a shelf that takes the new one's height (the painter's new `fits`, `shelfTakes`: the one rule the
+   shelves, the freed places and this share), one round of up to 4 a try; if that made no room it waits (60 ticks), and a round
+   doesn't wake the others waiting. A shelf is not given back (the other option): more code, and it wouldn't stop the letting go
+   unless whole shelves were targeted. Tests on the atlas's own packing: `placeOn` (now what `GLPainter.shelf` calls), `giveFree`
+   and `shelfTakes` drive a page model in the test (the GL upload is all that's left out): a quote no shelf takes lets nothing go
+   in 200 frames (93 went before); a long tag gets the four least lately drawn tags' joined places while older bubbles on another
+   shelf stay; four apart make no room and it stops at one round a try.
+
+Nits: all done. A waiting picture isn't let go twice (`sent` flag; unit test with a shared canvas). A label draws its nearest made
+size while its new key's picture is made (tags.ts `nearestMade`; unit test). The boss's line is picked first thing in the tick
+(world.ts `pickLines`; the draw only asks for its bubble; unit test in town-world). `tagKey` (tags.ts) with a unit check that the
+kind is in it. Stale words fixed (picture-service.ts, the area page, Town.tsx, render.ts, feel.ts, frame-report.ts). The note:
+10 lines, about 120 words of prose.
+
+Measured (slowed phone 4x, this machine, b8c25689 → the head; only what fix 3 moves)
+- Between the empty walk's frames: 2 close-ups made (reported 32 to 38 ms, the undercount) → 0 made, 0 uploaded.
+- The load, straight to /town, median of 5 visits: 2.92 → 3.22 s; its "put in place and made" part 0.53 → 0.86 s (the close-ups).
+  From home (the @perf tests, one run each): tap to first frame 5.0 to 5.5 → 4.2 to 5.7 reference jobs (5.6 to 6.2 s → 5.3 to
+  6.8 s; the reference job itself read 1.0 to 1.6 s, so this pair is noise). Budget 8.
+- The empty town's frame, our parts: 13.6 → 13.1 ms (14.2 → 13.9 on the wearing run): unchanged; that work was never in a frame.
+
+Run here: typecheck (all packages, e2e); the app's town unit tests (34 files, 445 passed); e2e town-street and town-tags on both
+projects (32 passed); the 5 @perf town tests once (passed). All 7 new service tests fail on the service as it was.
+CI at 89c26710 (the code's head; the commit after it adds only .pr-body.md and .done2): `check` green, and the full e2e green
+(run 46172177588, 15 shards, no retries reported red). CI leaves `@perf` out: those ran here only.
+
+Not verified, for the director
+- Real GPUs and iOS Safari, still: fix 1 is proved on Chromium's software WebGL only.
+- The seed's random numbers: the lines are now picked at the start of the tick after the draw that used to pick them, so the
+  count taken is the same, but which boss gets which line for a seed can differ. No test here depended on it.
+
+Left, not done
+- A picture whose height no shelf of a full group takes still waits for good (a quote, or a bubble of a height first seen after
+  the text's pages are shelved to the bottom: that boss stays silent). Nothing is let go for it now, but nothing makes it room
+  either. Giving an emptied shelf back, with the letting go aimed at one shelf, would fix it: a follow-up if it's wanted.
+- 1c's nit "a lost context in a room can end the visit", the looks' cap, the rooms and the Colosseum: as in `.done`.
+
+Changed checks, old → new: in .pr-body.md. No check that guards a rule in docs/rules/eric.md changed. Local e2e used an untracked
+config (pw-local.config.ts: this container's browser by path), not committed.
