@@ -2,6 +2,7 @@ import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
 import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
+import { legacyStepAnswer } from "./host-steps.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, LEAVING, heldVotes, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
@@ -26,19 +27,7 @@ import {
   repliesFrom,
   bossMoveFrom,
   funhouseMoveFrom,
-  dashExtraMoveFrom,
-  extraMoveFrom,
-  doubleHopFrom,
-  bounceFrom,
-  fuseFrom,
-  landingAhead,
-  passAnswer,
-  castAnswer,
   slamAhead,
-  slamFrom,
-  hopFrom,
-  repaintFrom,
-  waterAnswer,
   hoopsAnswer,
   creaseAnswer,
   stormAnswer,
@@ -961,26 +950,12 @@ export class NetMatch implements GameView {
         if (!this.lights || this.lights.key !== m.key) return;
         this.lights = { ...this.lights, view: { ...this.lights.view, crowd: m.crowd } };
         return this.showLights();
-      case "bossRequest":
-        if (m.extra) return void this.hostExtra(m.key, m.fen);
-        if (m.bounce) return void this.hostBounce(m.key, m.fen, m.bounce);
-        // (Alfil's fusion with the Slam's pieces landing right after it: its squares weighed with them down, and the
-        // position before it too. The fusion spends his whole turn, `pass`: the pass guard may have it wait.)
-        if (m.fuse)
-          return void this.hostPick(m.key, async (engines) => {
-            const pick = await fuseFrom(engines, m.fen, m.fuse!, undefined, m.land?.length ? landingAhead(m.land, sideToMove(m.fen) === "w" ? "b" : "w") : null);
-            return m.pass ? passAnswer(pick) : (pick?.fen ?? null);
-          });
-        if (m.slam) return void this.hostPick(m.key, async (engines) => (await slamFrom(engines, m.fen, m.slam!))?.fen ?? null);
-        if (m.hop) return void this.hostPick(m.key, async (engines) => (await hopFrom(engines, m.fen, m.hop!))?.fen ?? null);
-        // (Smudgy's Repaint: the pair within the band, nearest its target; none: "", and he moves.)
-        if (m.repaint) return void this.hostPick(m.key, async (engines) => (await repaintFrom(engines, m.fen, m.repaint!, !!m.repaintAny))?.fen ?? null);
-        // (The hippo gardener's watering: what the seeds rolled, placed by this device's engines within the band; the pass
-        // guard's PASS_WAIT unless it's the test switch's or the trigger's; "" with no answer: it waits, and he moves.)
-        if (m.water) return void this.hostPick(m.key, async (engines) => (await waterAnswer(engines, m.fen, m.water!, !!m.waterAny)).answer);
-        // (Chub & Chirp's Carrot Patch cast spends his whole turn: only the pass guard to ask.)
-        if (m.pass) return void this.hostPick(m.key, (engines) => castAnswer(engines, m.fen));
+      case "bossRequest": {
+        // (A step of his battle that isn't his move: host-steps.ts.)
+        const step = legacyStepAnswer(m, this.boss?.id);
+        if (step) return void this.hostPick(m.key, step);
         return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, !!m.funhouse, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null);
+      }
       case "recluseCutscene":
         return this.phase2.onCutscene(m.at, m.until);
       case "phase2":
@@ -1236,39 +1211,8 @@ export class NetMatch implements GameView {
   }
 
   /**
-   * Hollow's extra move (a failed Lights out), host only: a quiet move within the cap, or "" (he skips it). Dash's (a failed
-   * Scramble Rush): dashExtraMoveFrom, the quiet move closest to the cap when none is within it (he never skips his; Nov 8).
-   */
-  private async hostExtra(key: string, fen: string) {
-    try {
-      const [engine] = await this.engines();
-      // (Chub & Chirp's Double hop, Turf's third hold: his best quiet move, doubleHopFrom.)
-      const pick = this.boss?.id === "dash" ? dashExtraMoveFrom : this.boss?.id === "hopper" ? doubleHopFrom : extraMoveFrom;
-      this.send({ t: "bossMove", key, move: (await pick(engine!, fen)) ?? "" });
-    } catch {
-      // No engine here: the server asks someone else, or he skips it.
-    }
-  }
-
-  /**
-   * Big Boy's Big Bounce, host only: the candidate positions scored on this device's engines (shared out, so it costs
-   * about one of his moves), the pick within the loss band, or "" (nothing moves).
-   */
-  private async hostBounce(key: string, fen: string, candidates: string[]) {
-    try {
-      const engines = await this.engines();
-      this.send({ t: "bossMove", key, move: (await bounceFrom(engines, fen, candidates))?.fen ?? "" });
-    } catch {
-      // No engine here: the server asks someone else, or nothing moves.
-    }
-  }
-
-  /**
-   * Alfil's cast, fusion and Mammoth Slam, and Chub & Chirp's hop, host only: the candidate positions weighed on this
-   * device's engines (fuseFrom and hopFrom: the one best for him; slamFrom: played out, within the cap), answered as the
-   * position picked, or "" (none: the cast's first pair, the fusion's first square, the first hop; nothing lifts). A
-   * step that spends his whole turn (the fusion; Chub & Chirp's Carrot Patch cast, which asks only this): PASS_WAIT when
-   * passing would lose real material (the pass guard: passAnswer, castAnswer).
+   * A step of the boss's battle that isn't his move (host-steps.ts), host only: its pick on this device's engines (a position, a move,
+   * PASS_WAIT), or "" (none: the step's fallback with no engine).
    */
   private async hostPick(key: string, pick: (engines: UciEngine[]) => Promise<string | null>) {
     try {

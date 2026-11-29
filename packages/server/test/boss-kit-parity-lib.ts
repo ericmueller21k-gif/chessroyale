@@ -139,8 +139,11 @@ export interface Trace {
 export const turnKey = (fen: string, allowed: readonly string[] | null | undefined) => `${fen} | ${allowed ? [...allowed].sort().join(",") : "any"}`;
 export const eventKey = (e: object) => JSON.stringify(e, Object.keys(e).sort());
 
-/** The battle online: two people (the host, p1, answers every request), each crowd turn the same pick from both. */
-export async function online(bossId: string, test: string, patch: Partial<Settings> = {}, pick = pickFor): Promise<{ trace: Trace; start: MatchRunner }> {
+/**
+ * The battle online: two people (the host, p1, answers every request), each crowd turn the same pick from both. `see`: shown each boss
+ * request before the host answers it, with the lobby's runner as it stands and the boss of the last view sent (net.ts's `this.boss`).
+ */
+export async function online(bossId: string, test: string, patch: Partial<Settings> = {}, pick = pickFor, see?: (m: Extract<Msg, { t: "bossRequest" }>, runner: MatchRunner, focus: string | undefined) => Promise<void>): Promise<{ trace: Trace; start: MatchRunner }> {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId, bossPowerTest: test, bossUnfinished: true, bossHidden: true, bossMaxMoves: MAX_MOVES, bossSeedTest: KIT_SEEDS_WAITING, bossStageTest: KIT_BALLOON_STAGE, ...patch } as Settings;
@@ -176,6 +179,7 @@ export async function online(bossId: string, test: string, patch: Partial<Settin
         acted = true;
       }
       if (m.t === "bossRequest") {
+        await see?.(m, runner, focus);
         core.message("p1", await hostBoss(engine, runner.settings, m, focus));
         acted = true;
       }
