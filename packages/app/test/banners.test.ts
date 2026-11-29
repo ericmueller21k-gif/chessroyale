@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
 import { CHANDY_FIRE_AT, ALFIL_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
 import { WARN, PowerBanner, PowerMoment, momentAt, momentsOf } from "../src/components/BossPowers.tsx";
-import { fitBanner } from "../src/components/PowerParts.tsx";
+import { BANNER_FONT, NAME_FONT, fitBanner } from "../src/components/PowerParts.tsx";
 import { HOPPER_UI } from "../src/components/Hopper.tsx";
 import { SMUDGY_UI } from "../src/components/Smudgy.tsx";
 import { MOO_UI } from "../src/components/Moo.tsx";
@@ -383,10 +383,10 @@ describe("Eric, Nov 5: a power's banner shows your pawn, never the God King", ()
     expect(boss).toMatch(/<BossTag boss=\{boss\} \/> plays/);
   });
   it("a boss's name stays on one line and fits the words' share of the strip (fitBanner), and the strip is taller for the stack", () => {
-    // (Every boss's name, as the banner shows it; its plate's padding is the 1.3 em.)
+    // (Every boss's name, as the banner shows it, in the pixel face; its shadow is the 0.3 em.)
     for (const b of BOSS_ROSTER) {
       const name = b.name.replace(/^The /, "");
-      expect(fitBanner("PIE!", name, roughEms).nameSize * (roughEms(name.toUpperCase(), "800", 0.08) + 1.3), name).toBeLessThanOrEqual(42.01);
+      expect(fitBanner("PIE!", name, roughEms).nameSize * (roughEms(name, "400", 0.06) + 0.3), name).toBeLessThanOrEqual(42.01);
     }
     expect(css).toMatch(/\.fight-banner\.power-cut \.fb-band \{\s*\/\*[^*]*\*\/\s*height: 44%;/);
     expect(css).toMatch(/\.fight-banner\.power-cut \.kc-label \{[^}]*white-space: nowrap;/);
@@ -395,7 +395,7 @@ describe("Eric, Nov 5: a power's banner shows your pawn, never the God King", ()
 
 /**
  * Eric, Nov 28 (the Stranger's STORM OF TWO WORLDS! on his phone): "All the words look different… his name looks weird… the worlds is,
- * like, bigger than the rest." One face for the name, the title and its line; the title on one or two lines of one size, each fitting.
+ * like, bigger than the rest." The title on one or two lines of one size, each fitting (Nov 29: in the old faces, Eric's pick).
  */
 describe("Eric, Nov 28: every power banner has one look", () => {
   it("the title: at most two lines, the whole title in order, one size for all of them, each line inside the words' share", () => {
@@ -412,11 +412,19 @@ describe("Eric, Nov 28: every power banner has one look", () => {
     expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-text|fb-text) \{[^}]*(font-size|letter-spacing)/);
     expect(css).not.toMatch(/power-cut\.long/);
   });
-  it("one face (the app's Archivo) for the name, the title and the line under it", () => {
-    expect(css).toMatch(/\.fight-banner\.power-cut \.kc-words \{[^}]*font-family: Archivo, system-ui, sans-serif;/);
-    for (const part of ["kc-label", "kc-text", "fb-sub"]) expect(css, part).toMatch(new RegExp(`\\.fight-banner\\.power-cut \\.${part} \\{[^}]*font-family: inherit;`));
-    // (No tone gives a part a face of its own.)
-    expect(css).not.toMatch(/\.fight-banner\.power-cut\.[^{]*\.(kc-label|kc-text|fb-text|fb-sub) \{[^}]*font-family/);
+  it("Eric, Nov 29: the old look (the pixel name, the heavy italic title, the line in capitals), centered", () => {
+    // (No power-cut rule gives a part another face: each keeps the cut-in's own, `.kc-label`'s and `.fb-text`'s.)
+    expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-words|kc-label|kc-text|fb-text|fb-sub) \{[^}]*font-family/);
+    expect(css).toMatch(/\n\.kc-label \{\s*font-family: "Press Start 2P"/);
+    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Arial Black", "Helvetica Neue", Impact/);
+    expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
+    expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
+    // (The fit measures in the faces the banner draws.)
+    expect(BANNER_FONT).toBe('"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
+    expect(NAME_FONT).toBe('"Press Start 2P", ui-monospace, monospace');
+    // (Centered: the title's lines and the line under it.)
+    expect(css).toMatch(/\.fight-banner\.power-cut \.kc-line \{[^}]*text-align: center;/);
+    expect(css).toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-align: center;/);
   });
 });
 
