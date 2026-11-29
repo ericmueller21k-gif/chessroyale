@@ -34,7 +34,7 @@
  *     stop that binds the whole side, `sideStops`, nor any of a boss with no `sideStops`).
  */
 import { vi } from "vitest";
-import { BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   SAW_SWAP_TEST_CHECK,
@@ -222,6 +222,51 @@ export const kitSettings = (b: Pick<KitBattle, "boss" | "test" | "maxMoves" | "b
 
 /** Every boss in the roster (hidden ones too), with powers. */
 export const kitBosses = (): BossDef[] => BOSS_ROSTER.filter((d) => d.powers);
+
+// ---------------- Several bosses on one side (boss-kit-side.test.ts) ----------------
+
+/** The tower's bosses: every one with powers but the Hidden Boss. */
+export const towerBosses = (): string[] => kitBosses().map((d) => d.id).filter((id) => id !== "recluse");
+const apart = (ids: readonly string[]) => BATTLE_TOWER.apart.some(([a, b]) => ids.includes(a) && ids.includes(b));
+
+/** Every pair once, the order dealt by the pair's own hash (so either boss may move first). */
+export function kitPairs(): string[][] {
+  const ids = towerBosses();
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) {
+      const pair = [ids[i]!, ids[j]!];
+      if (apart(pair)) continue;
+      out.push(hash(pair.join("+")) < 0.5 ? pair : [pair[1]!, pair[0]!]);
+    }
+  return out;
+}
+
+/** A seeded sample of threes (none BATTLE_TOWER.apart keeps apart), each boss in as many as the sample allows. */
+export function kitThrees(count: number): string[][] {
+  const ids = towerBosses();
+  const out: string[][] = [];
+  for (let k = 0; out.length < count && k < count * 20; k++) {
+    const pick = (n: number) => ids[Math.floor(hash(`three:${k}:${n}`) * ids.length)]!;
+    const three = [ids[(k * 7) % ids.length]!, pick(1), pick(2)];
+    if (new Set(three).size < 3 || apart(three) || out.some((t) => t.join() === three.join())) continue;
+    out.push(three);
+  }
+  return out;
+}
+
+/** One battle of several bosses (boss-kit-side.test.ts): the crowd White, the admins' trigger from the second turn, `k`: another seed. */
+export const sideBattle = (bosses: string[], k = 0, maxMoves = 16): KitBattle => ({
+  boss: bosses[0]!,
+  bosses,
+  seed: 1 + Math.floor(hash(bosses.join("+")) * 100000) + 7 * k,
+  side: "w",
+  test: "",
+  triggerFrom: 2,
+  strikes: [4, 11],
+  maxMoves,
+  opening: KIT_OPENING,
+});
 
 // ---------------- Stockfish's own move list ----------------
 
