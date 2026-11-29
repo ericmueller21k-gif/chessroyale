@@ -1,0 +1,11 @@
+Town phase 4, job C, the review's fixes (REVIEW.md on claude/town-phase4c-review), one round. PR body: .pr-body.md (40 lines).
+1. Lost context mid-fetch: the port says `lost()`; `bring` stops untouched while lost (no "no room" loop, no put); `tick`/`wants` do
+   nothing while lost; `lost()` clears `put`; restoreTown calls `first(camX, camY)` (now additive) so the card loads the reach in full
+   with `held()`. The review's scratch case is a unit test.
+2. One `kept` a slice: Town.tsx's second call is gone; `svc.pump(budget, true, files)` runs kept when a district's page is going up.
+   Measured (townreach=4 walk, phone slowed 4x, 2 runs each, before → after): strip slices 14.6-15.8 → 9.1-9.8 ms at most; frame plus
+   slice on strip frames 9.0-9.7 ms on average (p95 19-27 both, the same as frames without strips in headless software WebGL).
+3. The loader aims at `glide ?? cam`; only a district out of reach of both ends may go; a raised reach looks again at once.
+Nits 1-6 done (mask cut again from the full page via `PageIO.again`/`cutAfar`; `inFrames` running total; `TOWN_PICTURES.strip`;
+`state()` far = far copy only, `bare` = neither; room as measured on the area page). Review nit 7 (docs conflict) was already merged.
+Run: typecheck; town unit tests 473 passed; e2e town-street.spec.ts phone + computer 31 passed.
