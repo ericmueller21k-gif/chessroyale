@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Nov 29 20:45: MAIN GREEN at 7206c087 (#1084), live, /api/status clean. Job C running.
 - Nov 29 20:20: #1084 (the Stranger's burns spare his pieces) MERGED at 7206c087; watcher on main's run. Job C running.
 - Nov 29 20:15: #1084 review: no blockers, no should-fix; I folded in its copy nits (ec2ad26e; app tests green), PR body updated. Merge on green CI. Later polish (not now): dim the flee turn's countdown when his piece is on the tile (mockup first). Job C STARTED (Opus xhigh, alone) on `claude/boss-phase1c`; watcher on `.done`.
 - Nov 29 20:05: Stranger no-self-burn → #1084 (draft, boss lane, subscribed; hand-off dropped, main merged at 63fdf3ca). Quick review STARTED: session_01JuCWRuQ26Cg5ihuDqVY8GR (Opus high) → `claude/stranger-no-self-burn-review`. Job C brief written (`boss-phase1c.md`, carries N5, d1, d3); starts once the review is in (xhigh alone).
