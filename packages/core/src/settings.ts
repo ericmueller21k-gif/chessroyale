@@ -3504,11 +3504,20 @@ export const GAMES_TODAY = {
   refreshMinutes: 5,
 } as const;
 /**
+ * Every count of how many players there are, hidden while the player base grows (Eric, Nov 29: "scrub anywhere on the site right
+ * now that shows like number of players like that while we're building a player base"; docs/decisions/2026-11-29-hide-player-counts.md):
+ * the ladder's "N ranked players", home's "N online" (LIVE_LINE) and the Colosseum's viewers. `show: true` brings them all back. The
+ * server still sends the numbers. A match's own counts stay (a lobby's seats filling, "5th of 100", a match's teams).
+ */
+export const PLAYER_COUNTS: { readonly show: boolean } = {
+  show: false,
+};
+/**
  * Home's live line, what it shows (Eric, Nov 28: "delete the total online players, don't delete the code just hide it"): `showOnline`
- * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today".
+ * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today". Follows PLAYER_COUNTS.
  */
 export const LIVE_LINE = {
-  showOnline: false,
+  showOnline: PLAYER_COUNTS.show,
 } as const;
 
 /**
@@ -3869,7 +3878,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Few players online right now" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { PLAYER_COUNTS } from "@chessroyale/core";
 import { test, townReady, townTap } from "./helpers.ts";
 
 /**
@@ -98,7 +99,9 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
     await expect(c.locator(".col-clock")).toHaveText(/^\d:\d\d(\.\d)?$/);
   }
   await expect(page.locator(".col-turn")).toHaveText(/^Turn \d+$/);
-  await expect(page.locator(".col-viewers")).toHaveText(/^\d\.\dK$/);
+  // (The viewers' count: hidden while player counts are, Eric, Nov 29: PLAYER_COUNTS.)
+  if (PLAYER_COUNTS.show) await expect(page.locator(".col-viewers")).toHaveText(/^\d\.\dK$/);
+  else await expect(page.locator(".col-viewers")).toHaveCount(0);
   await expect(page.getByLabel("Last moves").locator("li")).toHaveCount(4);
   await expect(page.locator(".col-board")).toBeVisible();
   await expect(page.locator(".col-eval")).toBeVisible();
