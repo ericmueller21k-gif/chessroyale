@@ -987,10 +987,12 @@ class GLPainter implements Painter {
       if (!e.tex && wOf(e) > 0 && hOf(e) > 0) this.unkept++;
       if (performance.now() - t0 > budgetMs) break;
     }
-    // (The files: one handed over on the loading screen whole, in one upload; one that came later, its next strips.)
-    while (this.keepAt >= q.length && this.fileAt < this.fileQ.length && performance.now() - t0 <= budgetMs) {
-      if (this.fileUp(this.fileQ[this.fileAt]!, t0, budgetMs)) this.fileAt++;
-    }
+    // (The files: one handed over on the loading screen whole, in one upload; one that came later, its next strips. A strip at least
+    // a call once the pictures are up, whatever is left of the slice: a busy town's tags never keep a district's page waiting for good.)
+    if (this.keepAt >= q.length && this.fileAt < this.fileQ.length)
+      do {
+        if (this.fileUp(this.fileQ[this.fileAt]!, t0, budgetMs)) this.fileAt++;
+      } while (this.fileAt < this.fileQ.length && performance.now() - t0 <= budgetMs);
     if (this.keepAt >= q.length && this.fileAt >= this.fileQ.length) {
       this.keepQ = [];
       this.keepAt = 0;
