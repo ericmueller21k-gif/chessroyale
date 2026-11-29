@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Nov 29 21:00: ERIC: "Yes" to the never-run specs + Maia fix. #1085 `claude/run-once-specs` (mine; 9 tags dropped incl. the Hollow guard, desktop skips kept; 9/9 pass locally; light lane). Maia: brief `maia-online-checker.md`, QUEUED after job C (xhigh alone); its spec's tag goes with its fix.
 - Nov 29 20:45: MAIN GREEN at 7206c087 (#1084), live, /api/status clean. Job C running.
 - Nov 29 20:20: #1084 (the Stranger's burns spare his pieces) MERGED at 7206c087; watcher on main's run. Job C running.
 - Nov 29 20:15: #1084 review: no blockers, no should-fix; I folded in its copy nits (ec2ad26e; app tests green), PR body updated. Merge on green CI. Later polish (not now): dim the flee turn's countdown when his piece is on the tile (mockup first). Job C STARTED (Opus xhigh, alone) on `claude/boss-phase1c`; watcher on `.done`.
