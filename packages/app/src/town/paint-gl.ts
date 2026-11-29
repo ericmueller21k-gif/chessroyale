@@ -1022,9 +1022,9 @@ class GLPainter implements Painter {
    * cutting 1,912 pictures out of these pages and 0.55 s uploading each.
    * Before the first `kept` (the loading screen; again after a lost context) the town's layers are as many as the files need, and the
    * atlas is made that deep (or as deep as `reserve` says, if deeper). After it they're what the atlas has: false, and none placed, if
-   * these don't all fit.
+   * these don't all fit. `now`: see paint.ts.
    */
-  adopt(pages: readonly AtlasPage[]): boolean {
+  adopt(pages: readonly AtlasPage[], now = false): boolean {
     if (this.lost) return false;
     const limit = Math.min(MAX_PAGES, this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
     const max = this.sized ? (this.quota[0] ?? 0) : limit - (this.pages.length - this.town.length);
@@ -1050,7 +1050,13 @@ class GLPainter implements Painter {
       } else f.tex = { t: null, w: f.w, h: f.h, stream: null, layer: -1 };
       for (const p of f.pics) p.e.stand = true;
       this.files.set(f.id, f);
-      this.fileQ.push(f);
+      // (`now`: all of it up at once, between frames: a far copy in the place its district's full page just left.)
+      if (now && this.sized && !this.drawing) {
+        f.whole = true;
+        const t0 = REC ? performance.now() : 0;
+        this.fileUp(f, 0, Infinity);
+        if (REC) REC.upload(performance.now() - t0);
+      } else this.fileQ.push(f);
     }
     return true;
   }

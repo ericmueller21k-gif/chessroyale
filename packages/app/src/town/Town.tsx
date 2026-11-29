@@ -1813,6 +1813,12 @@ function startTown(
   let camX = town.you.walker.c;
   let camY = town.you.walker.r;
   /**
+   * The town by district (phase 4, job C; district-load.ts): which districts' full pages and far copies are on the GPU. Made as the
+   * manifest is read (`loadTown`), ticked between frames (`pumpSoon`): the nearest district not in full is fetched, decoded and
+   * uploaded a strip a slice. Its files and the painter, through `port`.
+   */
+  let districts: Districts | null = null;
+  /**
    * The street town's turning camera (Nov 5, round 3; turn.ts): north everywhere but Seam Avenue, east there, turning in its crossings
    * as you walk (the square you're on says which), eased; a chip's glide turns it to where it glides. Today's town: always north.
    */
@@ -2146,6 +2152,8 @@ function startTown(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
+    // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
+    if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
     const ctl = box.querySelector(".town-controls")?.getBoundingClientRect();
     if (ctl) Object.assign(r.keepClear, { x: ctl.left - rc.left, y: ctl.top - rc.top, w: ctl.width, h: ctl.height });
@@ -3335,15 +3343,10 @@ function startTown(
   };
   /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
   const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
-  /**
-   * The town by district (phase 4, job C; district-load.ts): which districts' full pages and far copies are on the GPU. Made as the
-   * manifest is read (`loadTown`), ticked between frames (`pumpSoon`): the nearest district not in full is fetched, decoded and
-   * uploaded a strip a slice. Its files and the painter, through `port`.
-   */
-  let districts: Districts | null = null;
+  /** (`districts`) The loader's files and painter: the baked town's files fetched and let go, the painter's atlas. */
   const port = {
     fetch: async (files: readonly number[]) => !!baked && alive && (await baked.load(files, NET, { closed: townClosed.signal })) === "ok",
-    adopt: (files: readonly number[]) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files)),
+    adopt: (files: readonly number[], now = false) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files), now),
     placed: (files: readonly number[]) => painter.placed?.(files) ?? true,
     drop: (files: readonly number[]) => painter.drop?.(files),
     close: (files: readonly number[]) => baked?.release(gpuRead, files),

@@ -1813,6 +1813,8 @@ export class Renderer {
    * job C: the districts within it are loaded in full before the loading card lifts, district-load.ts).
    */
   reachAll(): number {
+    // (No box yet: everything, so nothing is left to load from afar on a guess.)
+    if (!(this.W > 0 && this.H > 0)) return Infinity;
     const v = newView();
     const cams = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
     let most = 0;

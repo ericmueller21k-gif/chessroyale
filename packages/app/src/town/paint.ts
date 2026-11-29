@@ -160,8 +160,10 @@ export interface Painter {
    * uploads each whole; handed over later, a strip of rows a slice, between frames, and its pictures are drawn from it only once all of
    * it is up. A picture is drawn from its full page where that's on the GPU, else from its far copy, stretched (phase 4: a district in
    * from afar). False: no room for them all (`reserve` sets the town's room), and none is placed. A page handed over again: nothing.
+   * `now` (between frames, for a far copy taking the place its district's full page just left: a strip or two): uploaded at once,
+   * so its pictures are never without a copy for a frame.
    */
-  adopt?(pages: readonly AtlasPage[]): boolean;
+  adopt?(pages: readonly AtlasPage[], now?: boolean): boolean;
   /** (With `adopt`) Whether every one of these pages (their ids) is on the GPU now: placed, and all of it uploaded. */
   placed?(ids: readonly number[]): boolean;
   /** (With `adopt`) Lets these pages go: their room is the next page's, and their pictures are drawn from their other copy, if it's there. */

@@ -48,6 +48,8 @@ function fake(room: number) {
     open,
     now: 0,
     missing: new Set<number>(),
+    /** The painter refuses a far copy handed over to go up at once (it can't, in the room its own page left; if it did). */
+    refuseNow: false,
     /** Everything handed over is uploaded. */
     land: () => {
       for (const f of going) onGpu.add(f);
@@ -60,10 +62,10 @@ function fake(room: number) {
         for (const f of files) open.add(f);
         return true;
       },
-      adopt: (files) => {
-        if (size(onGpu) + size(going) + size(files) > room) return (log.push(`no room ${files}`), false);
-        for (const f of files) going.add(f);
-        log.push(`adopt ${files}`);
+      adopt: (files, now) => {
+        if (size(onGpu) + size(going) + size(files) > room || (now && o.refuseNow)) return (log.push(`no room ${files}`), false);
+        for (const f of files) (now ? onGpu : going).add(f);
+        log.push(`adopt ${files}${now ? " at once" : ""}`);
         return true;
       },
       placed: (files) => files.every((f) => onGpu.has(f)),
@@ -79,11 +81,15 @@ function fake(room: number) {
   };
   return o;
 }
-/** Lets the loader's steps run (its promises), then ticks at x. */
+/** Lets the loader's steps run (its promises). */
+const settle = async () => {
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+};
+/** Lets the loader's steps run, then ticks at x. */
 const step = async (d: Districts, x: number) => {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  await settle();
   d.tick(x, 0);
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  await settle();
 };
 
 describe("Chess Town by district (town/district-load.ts)", () => {
@@ -133,11 +139,41 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     await step(d, 12);
     await step(d, 13);
     expect([f.log, d.wants(13, 0)]).toEqual([[], false]);
-    // (Walked to 27, in c: d is 3 away; a is 17 away, out of reach and more than 4 farther. a's far copy isn't on the GPU: no room
-    // for it either, so nothing goes, and it waits.)
+    // (Walked to 27, in c: d is 3 away; a is 17 away, out of reach and well farther. a's far copy has no room beside its full page,
+    // the atlas full: it goes up at once in that page's place, so a is never without a copy. That leaves room for half of d's page:
+    // b, 7 away, may not go, so d waits, from afar still.)
     await step(d, 27);
-    expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`, `fetch ${FAR("a")}`, `no room ${FAR("a")}`]);
-    expect([d.state().full, [...f.open]]).toEqual([["a", "b", "c"], []]);
+    expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`, `fetch ${FAR("a")}`, `no room ${FAR("a")}`, `drop ${FULL("a")}`, `adopt ${FAR("a")} at once`, `no room ${FULL("d")}`]);
+    expect([d.state(), [...f.open]]).toEqual([{ full: ["b", "c"], far: ["a", "d", "e"], busy: null }, []]);
+    expect(d.held(), "every district has a copy on the GPU").toEqual([0, FAR("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
+    // (Walked on to 33, in d: b is 13 away now. There's room for its far copy beside its page this time: up first, a strip a slice,
+    // then its page goes and d's has room.)
+    f.log.length = 0;
+    await step(d, 33);
+    expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`, `fetch ${FAR("b")}`, `adopt ${FAR("b")}`]);
+    f.land();
+    await step(d, 33);
+    expect(f.log.slice(4)).toEqual([`drop ${FULL("b")}`, `adopt ${FULL("d")}`]);
+    f.land();
+    await step(d, 33);
+    expect(d.state().full).toEqual(["c", "d"]);
+  });
+
+  it("a far copy refused the room its own page left (it can't be): the district has neither copy, and its far copy is put up before anything else", async () => {
+    const f = fake(10);
+    const d = new Districts(manifest(), "player", 6, f.port, SET, dist);
+    for (const i of d.first(12, 0)) f.onGpu.add(i);
+    f.refuseNow = true;
+    await step(d, 27);
+    expect(d.state().full).toEqual(["b", "c"]);
+    expect(d.held(), "a has neither copy").toEqual([0, FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
+    f.refuseNow = false;
+    f.log.length = 0;
+    expect(d.wants(27, 0)).toBe(true);
+    await step(d, 27);
+    await step(d, 27);
+    expect(f.log.slice(0, 2)).toEqual([`fetch ${FAR("a")}`, `adopt ${FAR("a")} at once`]);
+    expect(d.held()).toEqual([0, FAR("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
   });
 
   it("with room for a far copy, the swap: the far district's far copy up, its full page dropped, the near one's in; a lost context drops what was on its way", async () => {
@@ -165,7 +201,8 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     // (The context lost with e's page on its way: dropped, its decoded copy let go. What was on the GPU is what's loaded again: a
     // from afar now, e from afar still.)
     d.lost();
-    await step(d, 38);
+    await settle();
+    expect([d.state().busy, [...f.open]]).toEqual([null, []]);
     expect(d.held()).toEqual([0, FAR("a"), FULL("b"), FULL("c"), FULL("d"), FAR("d"), FAR("e")]);
   });
 

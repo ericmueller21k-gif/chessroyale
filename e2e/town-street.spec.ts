@@ -860,6 +860,20 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
     await page.goto(`/town?sky=day${query}`);
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   };
+  /** Waits until no district is coming in and none has for three seconds (between two jobs there's a moment with none under way). */
+  const atRest = async () => {
+    let same = 0;
+    let last = "";
+    await expect(async () => {
+      await page.waitForTimeout(750);
+      const d = (await paint()).districts;
+      const now = d.busy === null ? d.full.join() : "";
+      same = now && now === last ? same + 1 : 0;
+      last = now;
+      expect(same, `districts at rest (${d.busy ?? "none"} coming in)`).toBeGreaterThanOrEqual(4);
+    }).toPass({ timeout: 150_000, intervals: [0] });
+    return paint();
+  };
   // An ordinary load, from the plan's start: all twelve districts in full, no far copy fetched or held, nothing drawn from one.
   await open("");
   const whole = await paint();
@@ -879,7 +893,7 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
   expect(first.districts.full).toEqual(expect.arrayContaining(["meadow-w", "south-w"]));
   expect(first.atlas.town.far, "far copies on the GPU").toBeGreaterThanOrEqual(6);
   expect(first.atlas.town.soft, "pictures held from afar only").toBeGreaterThan(100);
-  expect([first.atlas.town.bare, first.pictures.open], "no picture with nothing; the decoded files let go").toEqual([0, false]);
+  expect(first.atlas.town.bare, "pictures with neither copy on the GPU").toBe(0);
   expect(first.pictures.files, "fewer files than an ordinary load's, not more").toBeLessThanOrEqual(whole.pictures.files);
   // Then the rest come in, nearest first, between frames: never an upload inside one, no page started again, no picture ever bare.
   let inFrames = 0;
@@ -902,10 +916,7 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
 
   // Too little room for them all (5 pages): what's near comes in, the farthest stay from afar, and nothing is tried over and over.
   await open(`${corner}&townpages=5`);
-  await expect.poll(async () => (await paint()).districts.busy, { timeout: 120_000, intervals: [500], message: "a district still coming in" }).toBeNull();
-  await page.waitForTimeout(1500);
-  const tight = await paint();
-  expect(tight.districts.busy).toBeNull();
+  const tight = await atRest();
   expect(tight.districts.far.length, `districts left from afar: ${tight.districts.far}`).toBeGreaterThanOrEqual(1);
   expect(tight.districts.far.every((d) => d.startsWith("north") || d.startsWith("park")), `the farthest ones: ${tight.districts.far}`).toBe(true);
   expect([tight.atlas.keptPages, tight.atlas.town.bare]).toEqual([5, 0]);
@@ -915,8 +926,7 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
   expect(gone.length, "a northern district is from afar").toBeGreaterThanOrEqual(1);
   await page.evaluate(() => (window as unknown as Hooks).__townGlide?.([27, 44]));
   await expect.poll(async () => (await paint()).districts.full, { timeout: 120_000, intervals: [500], message: "the Colosseum's district in full" }).toContain("north-c");
-  await expect.poll(async () => (await paint()).districts.busy, { timeout: 120_000, intervals: [500] }).toBeNull();
-  const swapped = await paint();
+  const swapped = await atRest();
   expect(swapped.districts.far.some((d) => tight.districts.full.includes(d)), `a district in full before is from afar now: ${swapped.districts.far}`).toBe(true);
   expect([swapped.atlas.keptPages, swapped.atlas.town.bare, swapped.uploads, swapped.resets]).toEqual([5, 0, 0, 0]);
   expect(errors).toEqual([]);

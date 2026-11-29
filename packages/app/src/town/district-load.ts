@@ -4,8 +4,8 @@
  * half-size far copy each, and what several draw under `common` (job B: manifest.ts). Here is which of those files are on the GPU:
  *
  * - **Under the loading card** (`first`): `common`'s pages, the full page of every district within the camera's reach of where you
- *   stand (and `fullAhead` squares more: what a frame can draw, whichever way you turn and at any zoom), and the far copy of every
- *   other district. So no district is ever drawn with nothing: its far copy at least is there before the card lifts.
+ *   stand (and `fullAhead` squares more: what a frame can draw, whichever way you turn and at any zoom, and the few squares a
+ *   district's pictures stand past its own: a lot across its line, a boss on a walk), and the far copy of every other district. So no district is ever drawn with nothing: its far copy at least is there before the card lifts.
  * - **Between frames** (`tick`, one district at a time, nearest first): a district's full page is fetched, decoded off the main thread
  *   and uploaded a strip of rows a slice (the painter's `kept`, in the picture service's slice), and its pictures are drawn from it
  *   once all of it is up. With no room left for it on the atlas, the farthest district's full page goes (its far copy put there first
@@ -27,8 +27,11 @@ import { COMMON, districtFiles, districtsOf, type TownKind, type TownManifest } 
 export interface DistrictPort {
   /** Fetches and decodes these files: true once they're in memory, false if they didn't come. */
   fetch(files: readonly number[]): Promise<boolean>;
-  /** Hands them to the painter, to upload between frames: false if it has no room for them (none is placed). */
-  adopt(files: readonly number[]): boolean;
+  /**
+   * Hands them to the painter, to upload between frames, a strip a slice: false if it has no room for them (none is placed).
+   * `now`: uploaded at once (a far copy, into the place its district's full page has just left).
+   */
+  adopt(files: readonly number[], now?: boolean): boolean;
   /** Whether all of them are on the GPU. */
   placed(files: readonly number[]): boolean;
   /** Lets them go from the GPU. */
@@ -68,8 +71,8 @@ export class Districts {
   constructor(
     m: TownManifest,
     kind: TownKind,
-    /** How far the camera can show something from where you stand (squares), at any heading and zoom. */
-    private readonly reach: number,
+    /** How far the camera can show something from where you stand (squares), at any heading and zoom: set again as the box changes shape. */
+    public reach: number,
     private readonly port: DistrictPort,
     private readonly set: DistrictSet = TOWN_PICTURES,
     private readonly dist: (id: string, x: number, y: number) => number = districtDist,
@@ -125,6 +128,7 @@ export class Districts {
   wants(x: number, y: number): boolean {
     if (this.busy || this.waiting) return true;
     if (this.full.size === this.ids.length) return false;
+    if (this.ids.some((d) => !this.full.has(d) && !this.far.has(d))) return true;
     const l = this.looked;
     return !l || Math.abs(l.x - x) >= 1 || Math.abs(l.y - y) >= 1 || this.port.now() - l.at >= this.set.againMs;
   }
@@ -151,7 +155,16 @@ export class Districts {
       this.waiting = null;
       w.go();
     }
-    if (!this.wants(x, y) || this.busy) return;
+    if (this.busy) return;
+    // (A district with neither copy, which only a far copy refused its own page's room could leave: its far copy first.)
+    const bare = this.ids.find((d) => !this.full.has(d) && !this.far.has(d));
+    if (bare) {
+      this.busy = bare;
+      const gen = this.gen;
+      void this.afar(bare, gen).then(() => gen === this.gen && (this.busy = null));
+      return;
+    }
+    if (!this.wants(x, y)) return;
     const now = this.port.now();
     this.looked = { x, y, at: now };
     let next: string | null = null;
@@ -197,14 +210,23 @@ export class Districts {
         const far = this.farOf.get(out)!;
         if (!(await port.fetch(far))) return later(false, files);
         if (gen !== this.gen) return later(false, [...files, ...far]);
-        if (!port.adopt(far)) return later(true, [...files, ...far]);
-        await this.up(far);
-        port.close(far);
-        if (gen !== this.gen) return later(false, files);
+        if (port.adopt(far)) {
+          await this.up(far);
+          port.close(far);
+          if (gen !== this.gen) return later(false, files);
+        } else {
+          // (No room beside its full page, the atlas full: in that page's place, uploaded at once, so the district is never without
+          // a copy for a frame. A far copy is a strip or two, a quarter of the page that left.)
+          port.drop(this.fullOf.get(out)!);
+          this.full.delete(out);
+          const ok = port.adopt(far, true);
+          port.close(far);
+          // (It can't be refused the room its own page left; if it were, `tick` puts its far copy up before anything else.)
+          if (!ok) return later(true, files);
+        }
         this.far.add(out);
       }
-      port.drop(this.fullOf.get(out)!);
-      this.full.delete(out);
+      if (this.full.delete(out)) port.drop(this.fullOf.get(out)!);
     }
     await this.up(files);
     port.close(files);
@@ -213,19 +235,30 @@ export class Districts {
     return true;
   }
 
+  /** District `d`'s far copy onto the GPU (it has neither copy there): tried again at the next look if it doesn't come. */
+  private async afar(d: string, gen: number): Promise<void> {
+    const far = this.farOf.get(d)!;
+    if (!(await this.port.fetch(far).catch(() => false)) || gen !== this.gen) return this.port.close(far);
+    const ok = this.port.adopt(far, true);
+    this.port.close(far);
+    if (ok) this.far.add(d);
+  }
+
   /** Resolves once `files` are all on the GPU (`tick` looks), or the context is lost. */
   private up(files: readonly number[]): Promise<void> {
     return new Promise((go) => (this.waiting = { files, go }));
   }
 
   /**
-   * The district whose full page goes to make room for `d`'s: the farthest in full that is out of the camera's reach and `swapGap`
-   * squares farther than `d` (so two districts as far as each other never swap back and forth). Null: none may go.
+   * The district whose full page goes to make room for `d`'s: the farthest in full that is out of the camera's reach (and `fullAhead`)
+   * and `swapGap` squares farther than `d` (so two districts as far as each other never swap back and forth). Null: none may go.
    */
   private farthest(d: string): string | null {
     const need = this.dist(d, this.x, this.y) + this.set.swapGap;
     let out: string | null = null;
-    let most = Math.max(need, this.reach);
+    // (Out of reach as the loading card counts it, `fullAhead` more: a home's lot can cross its district's line by a few squares,
+    // and a boss walks across one, so a district's pictures stand a little past its squares.)
+    let most = Math.max(need, this.reach + this.set.fullAhead);
     for (const v of this.ids) {
       if (!this.full.has(v) || !this.farOf.get(v)!.length) continue;
       const far = this.dist(v, this.x, this.y);
