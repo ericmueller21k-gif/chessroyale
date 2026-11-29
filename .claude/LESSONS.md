@@ -60,6 +60,16 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     drawing coming late. Try a moment's path with the page's CPU slowed 4x (CDP `Emulation.setCPUThrottlingRate`), not only at full speed.
   - A test of a short-lived state (under about 300 ms) records it as the app sets it (a MutationObserver), never with a once-a-frame sampler.
 
+- **A storm that showed before its scene, and sheets let go every turn** (Nov 27, [story](../docs/history/lessons.md#a-storm-that-showed-before-its-scene-and-sheets-let-go-every-turn-nov-27-2026)):
+  - A layer drawn from the rules' state (a power's turn has begun) waits for its moment too: the state is set as the boss's move shows,
+    before its scene plays. A test records it from the battle's first frame: nothing before, every frame after.
+  - A banner covers what plays under it: a scene's beats begin as its banner leaves.
+  - A component's cleanup isn't "the battle is over": the match's screens are drawn again every phase. What must outlive a redraw (a
+    decoded sheet, a layer over the page) is let go a moment after, called off by the next drawing (`keepStranger`).
+  - A figure a moment takes over starts and ends in the box of the figure it replaces, measured, to a pixel.
+  - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
+    (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
+
 ## Measure what's on screen; don't trust a screenshot
 
 - **Lines on the star's seat** (Nov 17, [story](../docs/history/lessons.md#lines-on-the-stars-seat-nov-17-2026)): never draw a
@@ -459,6 +469,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A test never waits to catch a moment live** (Nov 22, main's run on d30c64b: a shared floor's test polled for Grex's turn and
   it passed between two polls): a phase that can last under a second (a boss's quick turn, a reveal, a banner) is recorded every frame
   by an init script and read afterward; poll only for states that hold until the player acts.
+- **A recording read whole on every poll** (Nov 27, `docs/decisions/2026-11-27-birdie-flakes.md`): a test that polls a per-frame
+  recording copies out only the frames since its last read (`recorded()` in `e2e/birdie.spec.ts`). Copying all of it each time stalls
+  the page longer as it grows, and the stall lands on the moment being timed.
+- **A per-frame recorder sees only the frames drawn** (Nov 27, `docs/decisions/2026-11-27-rides-test-pace.md`): CI's software WebGL can
+  draw a phone's town 3 or 4 frames a second, so a moment the test must see drawn lasts well over a second there. Slow it with a test
+  hook (`__townPace`), never a shorter check; prove it with the CPU slowed (CDP `Emulation.setCPUThrottlingRate`).
 
 - **A typed "hello" that never left** (Nov 25, [story](../docs/history/lessons.md#a-typed-hello-that-never-left-nov-25-2026)):
   - Code that passes a message between two protocols forwards it whole (spread it, leave off only what the other side can't take),
@@ -469,3 +485,18 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A passive's test switch (`?power=<passive>`) makes its condition certain from its start, whatever the engine plays: a fixed start
     position where needed (BALLOON_TEST_MOVES, REPAINT_TEST_MOVES), proved over every reply in a unit test. A crowd line in the smoke
     that bets on the engine's choice (SMOKE_FIRST) is a patch, not the fix.
+
+- **The town that never went away** (Nov 27, [story](../docs/history/lessons.md#the-town-that-never-went-away-nov-27-2026)):
+  - A screen's test hooks go on and off together (`setHooks`, window-hooks.ts); a hook taken off by hand is one forgotten.
+  - No JSX at module level: Preact writes each vnode's place into it, so a constant vnode keeps the last screen it showed in alive.
+  - A screen that holds big pictures lets go of its refs as it closes; a heavy flow (a battle and back) gets a memory number on a
+    slowed phone (`e2e/mem-probe.js`, the tower's @perf test), and a leak is found by its retaining path, not by guessing.
+
+- **Tests that assumed something of a random position** (Nov 28: Squads' Cheat lines "always 3", the Relay replay's "a quiet move"):
+  - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
+    test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
+    lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+
+- **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
+  test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test
+  about the bots themselves is the only one that leaves them free.

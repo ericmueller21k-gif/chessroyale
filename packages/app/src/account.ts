@@ -122,7 +122,14 @@ export type PendingSignIn = { kind: "email"; email: string; code: string } | { k
 
 let state: AccountState = { config: null, profile: null, age: null, ageNote: null, pending: null, signInNote: null, failed: null, soloKept: null };
 const listeners = new Set<() => void>();
+/**
+ * The chat switch's value while its save is on its way (updateChatOn), else null. Any profile answer meanwhile (an earlier tap's save,
+ * a profile read sent before the tap) keeps it: off then on 180 ms apart, the off's answer landed last on a slow CI runner and chat
+ * showed off for good (main ec5b415, global-chat.spec.ts, Nov 27).
+ */
+let chatWanted: { user: string; on: boolean } | null = null;
 const set = (patch: Partial<AccountState>) => {
+  if (patch.profile && chatWanted && patch.profile.user?.id === chatWanted.user) patch = { ...patch, profile: { ...patch.profile, chatOn: chatWanted.on } };
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
@@ -537,11 +544,27 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
 }
 
 /** The chat's opt-in, kept on a signed-in account (chat-on.ts): the profile as it is after it. */
+// (Its saves one at a time, in the order tapped: two at once could reach the server's database in either order.)
+let chatSaves: Promise<unknown> = Promise.resolve();
+let chatAsked = 0;
 export async function updateChatOn(on: boolean): Promise<void> {
   const p = state.profile;
-  // (Shown at once; the server's answer follows.)
-  if (p) set({ profile: { ...p, chatOn: on } });
-  set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }) });
+  const n = ++chatAsked;
+  // (Shown at once and kept until its save is answered: chatWanted; the server's answer to the last tap then stands.)
+  if (p) {
+    chatWanted = { user: p.user.id, on };
+    set({ profile: { ...p, chatOn: on } });
+  }
+  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }));
+  chatSaves = save.catch(() => undefined);
+  try {
+    const answer = await save;
+    if (n === chatAsked) chatWanted = null;
+    set({ profile: answer });
+  } catch (e) {
+    if (n === chatAsked) chatWanted = null;
+    throw e;
+  }
 }
 
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
@@ -597,22 +620,11 @@ export interface Locker {
    */
   bonusCrates?: Record<string, number>;
   /**
-   * The HunChess Welcome Crates (Nov 6, at 5 and 25 finished games; server/welcome.ts): the finished games so far, the next milestone
+   * The HunChess Welcome Crates (Nov 6; since Nov 27 the first on the first visit, the second at 25 finished games; server/welcome.ts): the finished games so far, the next milestone
    * not earned yet (null: both are), how many wait to be opened, "ready" (one waits), "opened" (all earned are) or "locked" (none
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string };
-}
-
-/**
- * Your Welcome Crate progress, as your account has it now (read only; e.g. a tutorial's hint): `next`, the next milestone you haven't
- * earned (5, then 25; null once you have both), and `done`, your finished games so far. Before your account has loaded: the first
- * milestone and 0.
- */
-export function welcomeProgress(): { next: 5 | 25 | null; done: number } {
-  const w = state.profile?.locker?.welcome;
-  const next = w ? (w.next === undefined ? (w.status === "locked" ? 5 : null) : w.next) : 5;
-  return { next: next === 5 || next === 25 ? next : null, done: w?.games ?? 0 };
 }
 
 /** Closes the "You earned a Welcome Crate!" notice for good (the server keeps that it was seen). */

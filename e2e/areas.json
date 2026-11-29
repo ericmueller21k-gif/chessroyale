@@ -161,6 +161,8 @@
     "e2e/ci-select.d.mts",
     "e2e/perf-probe.js",
     "e2e/perf-probe.d.ts",
+    "e2e/mem-probe.js",
+    "e2e/mem-probe.d.ts",
     "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
@@ -236,6 +238,7 @@
         "packages/app/src/characters/boss-beats.ts",
         "packages/app/src/characters/boss-sounds.ts",
         "packages/app/src/characters/attack-frame.ts",
+        "packages/app/src/characters/king-strikes.ts",
         "packages/app/src/characters/sprite.ts",
         "packages/app/src/characters/sprite-kit.ts",
         "packages/app/src/characters/sprites.ts",
@@ -397,6 +400,7 @@
     "Chub & Chirp (hopper)": {
       "paths": [
         "packages/chess/src/bosses/hopper.ts",
+        "packages/chess/src/bosses/turf.ts",
         "packages/chess/src/bosses/carrots.ts",
         "packages/app/src/characters/hopper*.ts",
         "packages/app/src/characters/effects/hopper.ts",
@@ -450,6 +454,13 @@
       ],
       "specs": ["e2e/chandy.spec.ts", "e2e/boss-smoke.spec.ts", "e2e/boss-side.spec.ts"]
     },
+    "The Stranger (stranger)": {
+      "paths": [
+        "packages/app/src/characters/stranger*.ts",
+        "packages/app/src/characters/effects/stranger.ts"
+      ],
+      "specs": ["e2e/boss-character.spec.ts", "e2e/boss-smoke.spec.ts"]
+    },
     "Birdie (birdie)": {
       "paths": [
         "packages/chess/src/bosses/birdie.ts",
@@ -460,6 +471,19 @@
         "scripts/bake-birdie-cutscene.ts", "packages/app/src/birdie-music.ts"
       ],
       "specs": ["e2e/birdie.spec.ts", "e2e/boss-smoke.spec.ts"]
+    },
+    "The Stranger (stranger)": {
+      "paths": [
+        "packages/chess/src/bosses/stranger.ts",
+        "packages/app/src/components/Stranger.tsx",
+        "packages/app/src/characters/stranger*.ts",
+        "packages/app/src/characters/stranger-*.webp",
+        "packages/app/src/characters/effects/stranger.ts",
+        "packages/app/src/unlocks.ts",
+        "packages/app/src/components/UnlockNotice.tsx",
+        "e2e/stranger.spec.ts"
+      ],
+      "specs": ["e2e/stranger.spec.ts", "e2e/boss-smoke.spec.ts"]
     },
     "Timber (timber)": {
       "paths": [
@@ -704,12 +728,16 @@
       "specs": ["e2e/friends.spec.ts", "e2e/global-chat.spec.ts", "e2e/home-layout.spec.ts", "e2e/live-window.spec.ts"]
     },
     "the town square (/town)": {
-      "paths": ["packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts"],
-      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts"]
+      "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
+      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "away in the town (the zzz, out to home after 10 minutes, the server's town presence)": {
       "paths": ["e2e/town-afk.spec.ts", "packages/server/src/town-here.ts", "packages/server/src/town-here-api.ts", "packages/app/src/components/AwayNote.tsx"],
-      "specs": ["e2e/town-afk.spec.ts"]
+      "specs": ["e2e/town-afk.spec.ts", "e2e/town-ranked.spec.ts"]
+    },
+    "ranked at the town's tables (Nov 27: a search from a table, the pair seated there, watching it from the town)": {
+      "paths": ["e2e/town-ranked.spec.ts", "packages/server/src/town-tables.ts"],
+      "specs": ["e2e/town-ranked.spec.ts", "e2e/town-afk.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "Rolling Dough, Don Dough's bakery (Nov 11: the front room, the back room and the door between them, the guards, the chatter, the talk beat)": {
       "paths": ["e2e/zebra-home.spec.ts", "packages/app/src/town/shops/zebra-*.ts", "packages/app/src/town/shops/bakery-kit.ts", "packages/app/src/town/shops/intros/zebra.ts", "packages/app/src/town/houses/zebra.ts", "packages/app/src/characters/zebra-sounds.ts", "packages/app/src/characters/sidekicks/zebrakeeper.ts"],
@@ -846,6 +874,7 @@
         "packages/app/src/components/Cosmetics.tsx",
         "packages/app/src/components/Items.tsx",
         "packages/app/src/components/item-paint.tsx",
+        "packages/app/src/components/item-art-cache.ts",
         "packages/app/src/components/rides/**",
         "packages/app/src/components/PixelIcon.tsx",
         "packages/app/src/icon-pixels.ts",
@@ -930,7 +959,7 @@
         "packages/server/src/duel-do.ts",
         "packages/server/src/duel-room.ts"
       ],
-      "specs": ["e2e/board-tools.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/board-tools.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

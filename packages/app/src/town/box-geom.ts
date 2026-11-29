@@ -1,6 +1,6 @@
 /**
- * The street town's boxes' roof faces' geometry and their light (moved from boxes.ts on Nov 23, unchanged, so a paint worker
- * (paint.worker.ts) can paint a roof without loading the town's art: boxes.ts re-exports all of it).
+ * The street town's boxes' roof faces' geometry and their light (moved from boxes.ts on Nov 23, unchanged, so a roof can be painted
+ * without loading the town's art: then by the device's paint workers, since Nov 28 by the build's bake; boxes.ts re-exports all of it).
  */
 import type { BoxInst } from "./boxes.ts";
 import type { Face, RoofTex, TownBox } from "./town-kit.ts";
@@ -11,12 +11,12 @@ export const SQ = 37;
 export const pxOf = (box: Pick<TownBox, "px">): number => box.px ?? SQ;
 
 /**
- * What a roof's geometry and painting read of a box's art and of the box (box-draw.ts `roofCuts`): a paint worker is sent just these
- * (paint-jobs.ts `roofCopy`). Typed by these lists, so code here reading anything else doesn't compile until it's added.
+ * What a roof's geometry and painting read of a box's art and of the box (box-draw.ts `roofCuts`). Typed by these lists, so code
+ * here reading anything else doesn't compile until it's added.
  */
 export const ROOF_BOX_KEYS = ["id", "roof", "roofPal", "body", "depth", "px", "taper"] as const;
 export type RoofBox = Pick<TownBox, (typeof ROOF_BOX_KEYS)[number]>;
-export const ROOF_INST_KEYS = ["ux", "uy", "bx", "by", "tile"] as const;
+export const ROOF_INST_KEYS = ["tile"] as const;
 export type RoofInst = Pick<BoxInst, (typeof ROOF_INST_KEYS)[number]>;
 
 // ---- The roof faces' geometry, worked out once a box (its art: shared by every box standing with it).
@@ -139,6 +139,13 @@ export function faceLight(nx: number, ny: number, nz: number, hc: number, hs: nu
 export function faceStep(nx: number, ny: number, nz: number, hc: number, hs: number): Step {
   return lightStep(nx * hc - ny * hs, nx * hs + ny * hc, nz);
 }
+/**
+ * A face lying flat (a flat roof, a chimney's top) is lit the same whichever way the camera faces: `faceStep` of straight up. Its
+ * picture is painted at that step, its ink edge and its parapet's rim as they are (box-draw.ts `roofCuts`); every other face is
+ * painted at the base and takes its step for the camera's heading as it's drawn (render.ts `drawRoof`, in the shader).
+ */
+export const flatFace = (fg: Pick<FaceGeom, "nz">): boolean => fg.nz > 0.999;
+export const FLAT_STEP: Step = lightStep(0, 0, 1);
 /** A wall shaded this much or more (`wallShade`, a back's extra included) is drawn one ramp step darker; less, the base. */
 export const DARK_SHADE = 0.3 * DARK_SIDE;
 /**
@@ -150,7 +157,7 @@ export function wallShade(nx: number, ny: number, hc: number, hs: number): numbe
   return cx > 0 ? 0.3 * cx : -0.06 * cx;
 }
 /** A box's normal (its own frame: along its front, back, up) in the world's (east, north). */
-export const worldNormal = (b: Omit<RoofInst, "tile">, nx: number, ny: number, out: { x: number; y: number }) => {
+export const worldNormal = (b: Pick<BoxInst, "ux" | "uy" | "bx" | "by">, nx: number, ny: number, out: { x: number; y: number }) => {
   out.x = b.ux * nx + b.bx * ny;
   out.y = b.uy * nx + b.by * ny;
 };

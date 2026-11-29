@@ -30,6 +30,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   clocks, no power-ups, no engine scoring. One tap queues (`/1v1`, or `startRanked1v1()` from any screen); no
   settings. Online needs an account wherever sign-in is set up (`mayPlay`, as every mode), so guests and under-13
   devices can't queue there; banned players can't either.
+- **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
+  paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start), the
+  game is made with `town` and tells the hub when it ends (its close's last try after the close, never awaited); only such a game takes
+  watchers, signed in (`/ws?watch=1`: the game's messages, never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`).
+  Cancel while the pair is being seated waits for it and answers the game, so the Worker calls it off (never a dodge).
 - **Its kill switch:** `PAUSE_RANKED1V1` ([ops.md](ops.md) "Kill switches"): the queue answers 503 with "1 v 1 is resting
   for a bit. Back soon."; games already running finish.
 - **The queue** (`matchmaker.ts`'s duel mode, `queue.ts` `PAIR_BY_RATING`, core's `pairUp`): the Matchmaker object for
@@ -47,7 +52,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
   comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
-  never connected to it (pressed the moment it was found), else their own Abort or Resign ("Leaving early", below). After `fewPlayersSeconds` (45) the app offers "Few players online right now" with Keep waiting and
+  never connected to it (pressed the moment it was found), else their own Abort or Resign ("Leaving early", below). After `fewPlayersSeconds` (45) the app offers "Expanding the search" with Keep waiting and
   Play a bot (unranked).
 - **Colors** (Eric, Nov 25; [2026-11-25-duel-color-balance.md](../decisions/2026-11-25-duel-color-balance.md)): as a pair is seated, core's
   `firstGetsWhite` from each player's colors in their last ranked games (`recentColors`, read with the ticket): never a third in a row on one
@@ -61,15 +66,15 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   pages browse with the search going, below; during the versus moment they leave the game):
   - **searching:** "‹ Home" at the top left (browse, still searching: below), "1 v 1 / Classic chess" at the top; your big dressed pawn drops onto a platform on the left (gold
     rim), your name and rank under it; on the right an empty platform, a faint pawn's outline breathing and rings
-    rising off it, "Finding opponent…" and the time waited under it; Cancel at the bottom, and "Few players online right
+    rising off it, "Finding opponent…" and the time waited under it; Cancel at the bottom, and "Expanding search right
     now" above it when it comes;
   - **found:** while the game object waits for both players the right platform stays empty ("Opponent found…"); as the
     versus moment starts the opponent's pawn drops onto it (0.42 s), their name and rank rise in under it, "VS" pops in
     between, and "You play White" (or Black) takes Cancel's place. It holds for the rest of `versusMs`, then the board
     (the bot game: the same, with the bot's pawn);
   - **sizes:** each side half the width (the pawn's box a little wider, into the gutter and the gap), never so tall
-    that the stage with "Few players online" and Cancel leaves the screen, at most 320 px (a computer). The space under
-    the stage is always as tall as "Few players online" and Cancel together, and the names' space as tall as the
+    that the stage with "Expanding search" and Cancel leaves the screen, at most 320 px (a computer). The space under
+    the stage is always as tall as "Expanding search" and Cancel together, and the names' space as tall as the
     longest name and rank on two lines each, so nothing on the stage moves when the opponent (or the bot) arrives;
   - **motion:** transforms and opacity only (the drops, the waiting rings and outline, a slight breathing of each pawn
     from its foot, "VS"); `prefers-reduced-motion` turns them all off.
@@ -84,7 +89,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (a bot, unranked), the two asking in place); **the bar,** on every other screen while you browse: a green dot, "Searching 1 v 1 · 0:42 ›" (back to the
     stage, the same search and wait) and Cancel (out of the queue, no confirm; the page stays). Under the maintenance
     banner; its height is `--qbar-h`, which `--banner-h` adds to the banner's `--maint-h`, so the page starts under it;
-  - **few players:** at `fewPlayersSeconds` the bar turns gold and says "Few players online · 0:45 ›"; its words take
+  - **few players:** at `fewPlayersSeconds` the bar turns gold and says "Expanding search · 0:45 ›"; its words take
     you to the stage, where Keep waiting and Play a bot (unranked) are. Keep waiting is the queue's (`keepWaiting`), so
     it holds as you come and go;
   - **found while browsing:** a sound (`bannerStart`) and a buzz (`navigator.vibrate`, 90-60-160 ms; none while sound is
@@ -110,6 +115,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     The control is halfway between the two picks (`votedControl`): the same pick, that control; neighbors, the one
     between (Bullet 2+1, Blitz 5+3); Bullet against Rapid, Blitz 3+2; one pick counts alone; none: Blitz 3+2;
   - **the overlay** (`overlayMs`, 1.5 s): "Timer: Blitz 3+2" over the board (a line, not a banner); the pawns are gone;
+    the app shows it by its own clock at the vote's close, from the picks, so a late server alarm can't skip it (Nov 28);
   - **play:** each first move within `firstMoveSeconds` (20; White's from the start, Black's from White's) or the game
     is aborted (no result; a dodge for the side that didn't move: "Leaving early", below). The clocks start after Black's first move; then Fischer: the mover's
     thinking off their clock, the increment on after the move. Ends: checkmate; resigning (before both first moves,
@@ -224,7 +230,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (+18)", "Placed: Gold IV – 25"). With 1 v 1 picked, the home screen's panel under its RANKED row reads
     `ranked1v1Rank()` (`packages/app/src/ranked.ts`): "Your rank: Gold II – 45". Each tier's pill color is its
     emblem's main color, 4.5:1 or better on both themes.
-- **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }`
+- **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }` (`total` not shown while `PLAYER_COUNTS.show` is off, Nov 29)
   (core's `LadderAnswer`, numbers in `LADDER`): the top 200 read in order from `ranked_1v1_board`, places shared by equal ladders, their looks in one read; `total` and your place from
   `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts; residents count) is left out of the list, the count and every place, the top tiers'
   too. The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
@@ -393,11 +399,11 @@ decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick
 - e2e: `e2e/ranked-1v1.spec.ts` (two players on phones and computers: the queue, the vote on the board by drag and by
   tap, the overlay, the board unmoved from the vote to the game, checkmate by taps, ranks moving; resigning, then a
   flag after Play again; every change drawn with the page's clock held still (the result, then the rank); an aborted game; a reload mid-game back into the same game with its clocks running, a
-  declined draw offer then a draw both agree to; Leave before the first moves; the search's Cancel, "Few players
-  online", Keep waiting, a bot game arriving on the same stage; the stage: your pawn on the left platform while
+  declined draw offer then a draw both agree to; Leave before the first moves; the search's Cancel, "Expanding
+  search", Keep waiting, a bot game arriving on the same stage; the stage: your pawn on the left platform while
   searching, the opponent's pawn, name and rank on the right when found, your pawn's element kept and nothing on the
   stage moved, held for `versusMs`, then the board; the stage whole at 320, 360 and 390 px (1280 on a computer) with
-  the longest names and ranks, searching with "Few players online" and in the versus moment (held there by the test's
+  the longest names and ranks, searching with "Expanding search" and in the versus moment (held there by the test's
   own copy of the game's messages), no scroll either way, nothing animating under reduced motion). Its `meet()` waits
   for each page's game to be on the board (the vote on, not over), never for the 2.5 s versus moment. A failure's report
   keeps each player's `window.duel.snapshot()` and the app's breadcrumbs (`window.__crumbs`, with `?debug`), so a lost
@@ -406,12 +412,12 @@ decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick
   in the shop over nothing, back to the stage with the same wait, Cancel from the bar; found in the shop: the sound and
   the buzz, straight to the stage, the versus moment whole, then the board; 1 v 1's PLAY back to the stage, another
   mode's confirm, Stay and Leave queue; a reload on the stage and from home carrying on, then found, no buzz with
-  sound off, no bar after; the bar whole at 320/360/390 (1280), gold at Few players online and to its choices).
+  sound off, no bar after; the bar whole at 320/360/390 (1280), gold at Expanding search and to its choices).
 - Frames: `node scripts/frames-queue-browse.mjs <dir>` records browsing while queued at 390 px, light and dark: the
-  stage, home and the shop with the bar, found in the shop, the board (GIFs), and the bar at Few players online, the
+  stage, home and the shop with the bar, found in the shop, the board (GIFs), and the bar at Expanding search, the
   confirm and home at 320 px.
 - Frames: `node scripts/frames-versus.mjs <dir>` (against a local Worker) records the search and an opponent arriving
-  at 390 px, light and dark (GIFs), stills at 320, 360, 390 and 1280 px, "Few players online" and the bot, and flags
+  at 390 px, light and dark (GIFs), stills at 320, 360, 390 and 1280 px, "Expanding search" and the bot, and flags
   the stage moving or the page scrolling sideways.
 
 ## Rules for this area

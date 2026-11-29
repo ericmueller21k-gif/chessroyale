@@ -1,11 +1,11 @@
-import type { BossBrain, BounceResult, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
 import type { CarrotRace } from "./bosses/carrots.ts";
-import type { CarrotView } from "./bosses/hopper.ts";
+import type { CarrotView, TurfView } from "./bosses/hopper.ts";
 import type { CamoView } from "./bosses/smudgy.ts";
 import type { GardenView, WaterAsk } from "./bosses/gardener.ts";
 import type { BalloonAsk, HoopsAsk, TigerView } from "./bosses/tiger.ts";
@@ -15,6 +15,7 @@ import type { DashView } from "./bosses/dash.ts";
 import type { ZebraView } from "./bosses/zebra.ts";
 import type { ChandyView } from "./bosses/chandy.ts";
 import type { BirdieView } from "./bosses/birdie.ts";
+import type { StormAsk, StrangerView } from "./bosses/stranger.ts";
 import type { Phase2Result } from "./bosses/recluse-phase2.ts";
 import type { MoveScore } from "./uci.ts";
 /**
@@ -499,6 +500,12 @@ export interface NetBossPowers {
    */
   carrots?: CarrotView | null;
   /**
+   * Their Turf (Nov 27; missing for other bosses, on a Battle Tower floor and from older servers; an older app ignores it): who holds
+   * each square (64 letters, a1 to h8: `b` his, `c` the crowd's, `.` open), his holds (0-3) and the crowd move they're for, his
+   * last hop-around, and Double hop's second move this turn.
+   */
+  turf?: TurfView | null;
+  /**
    * Smudgy (missing for other bosses and from older servers; an older app ignores them): his Camouflage (the side of his
    * forced moves and how many are played, whether it's off this battle, the hidden rook's square now: draw a pawn there,
    * maskedFen; the swap, the crowd's move count from which it may strike, its reveal), his last Repaint (his pawn now the
@@ -549,6 +556,11 @@ export interface NetBossPowers {
    * the crowd move after which he fell (Armored Birdie from then).
    */
   birdie?: BirdieView | null;
+  /**
+   * The Stranger (missing for other bosses and from older servers; an older app ignores it): his Frostfire strike under way (its
+   * tile, the piece it struck, its last frozen crowd turn, the crowd move it burns after) and the last burn.
+   */
+  stranger?: StrangerView | null;
   /**
    * The circus tiger (missing for other bosses and from older servers; an older app ignores them): the balloon on his
    * nozzle (`balloon`: its shape as everyone sees it, a fake queen's "q"; its color; when it went on and when it's fully
@@ -705,13 +717,15 @@ export type ClientMessage =
    * tiger's, asked with `balloon`): the square his balloon lands on after his move (landFrom); the server checks it. `hoops`
    * (the circus tiger's, asked with `hoops`): the cast after his move, its blocks by their corners in throw order
    * (hoopsAnswer's, "c3 f5 b6"; "" none); the server checks it (hoopsCheck). `crease` (Folio's, asked with `crease`): the
-   * Crease's line after his move (creaseAnswer's, "d|e" or "4|5"; "" none); the server checks it (creaseCheck).
+   * Crease's line after his move (creaseAnswer's, "d|e" or "4|5"; "" none); the server checks it (creaseCheck). `storm` (the
+   * Stranger's, asked with `storm`): his storm's next turn after his move (stormAnswer's: the free pieces or the marked squares,
+   * "e2 g1"; "" none); the server checks it (stormCheck).
    */
   /**
    * `by` (a request with a `brain`): which brain played it, "maia", or "stockfish" (a fallback: Maia not ready, late or failed, a
    * guard's swap). Two devices' different Maia moves are settled by it (BOSS_CHECK). Missing: "stockfish".
    */
-  | { t: "bossMove"; key: string; move: string; drag?: string; showdown?: string; outside?: boolean; beam?: string[]; balloon?: string; hoops?: string; crease?: string; by?: "maia" | "stockfish" }
+  | { t: "bossMove"; key: string; move: string; drag?: string; showdown?: string; outside?: boolean; beam?: string[]; balloon?: string; hoops?: string; crease?: string; storm?: string; by?: "maia" | "stockfish" }
   /**
    * This device's Maia is loaded (its `init` succeeded): it may check the boss's Maia moves, and as the host play them (BOSS_CHECK).
    * `off`: it failed after all (its worker broke): no longer loaded.
@@ -799,6 +813,8 @@ export interface NetBossBrain {
   rating: number;
   /** The bridge band's share of moves that are today's Stockfish move. */
   stockfishShare?: number;
+  /** Maia's draw when not BOSS_BRAIN's (a Battle Tower floor's: floorDraw); an older app draws as BOSS_BRAIN does. */
+  draw?: MaiaDraw;
 }
 
 /**
@@ -1066,6 +1082,11 @@ export type ServerMessage = { now: number } & (
        * drag after it when no showdown comes (`drag`); `seed` orders the engine's candidates (never the battle's own seed).
        */
       pull?: string[];
+      /**
+       * Chub & Chirp's Long legs (Turf's first hold): his pawns' long steps, written from to ("c3c5"): answer one as `move` when it's
+       * sound (legsFrom), else his ordinary move. An older app ignores it and plays an ordinary move, as ever.
+       */
+      legs?: string[];
       drag?: true;
       showdown?: "try" | "test";
       seed?: number;
@@ -1143,6 +1164,13 @@ export type ServerMessage = { now: number } & (
        * next move.
        */
       crease?: CreaseAsk;
+      /**
+       * A turn of the Stranger's storm comes after this move (its first, or its next): its kind and the order ties are broken in. Play
+       * his move as ever, then answer the turn's pick as the move's `storm` (stormAnswer, on the position after the move: an ice turn's
+       * free pieces, a fire turn's marked squares; "" with no engine). The server checks it (stormCheck). An older app ignores it and
+       * sends the move alone: that turn is calm.
+       */
+      storm?: StormAsk;
       /**
        * The circus tiger's balloon is due at the end of this turn: where it lands (landFrom, on the position after his move,
        * with the cast's hoops when `hoops` is asked too: hoopsAnswer), answered as the move's `balloon`. Asked the same for a

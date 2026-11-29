@@ -7,7 +7,8 @@
  */
 import { BIRDIE_SOUND_EVERY, BOSS_ROSTER, type BossDef } from "@chessroyale/core";
 import type { SoundName } from "../sound.ts";
-import type { Beat, BeatLines, Loop, Stage } from "./boss-beats.ts";
+import { hash, type Beat, type BeatLines, type BeatResult, type BeatState, type Loop, type Stage } from "./boss-beats.ts";
+import { hisLoss } from "@chessroyale/chess";
 import { BIGBOY_ATTACK, BIGBOY_CHANCE, BIGBOY_LINES, BIGBOY_PORTRAIT, BIGBOY_SPRITE } from "./bigboy.ts";
 import { CLOWN, CLOWN_ATTACK, CLOWN_CHANCE, CLOWN_LINES, CLOWN_PORTRAIT } from "./clown.ts";
 import { GINGER_ATTACK, GINGER_CHANCE, GINGER_LINES, GINGER_PORTRAIT } from "./gingerbread.ts";
@@ -39,6 +40,8 @@ import { BOSS_ZEBRA as ZEBRA, BOSS_ZEBRA_PORTRAIT } from "./zebra.ts";
 import { ZEBRA_ATTACK } from "./zebra-figure.ts";
 import { CHANDY, CHANDY_BAR, CHANDY_PORTRAIT, CHANDY_SOUNDS, CHANDY_SPRITE } from "./chandy.ts";
 import { CHANDY_LINES } from "./chandy-lines.ts";
+import { STRANGER, STRANGER_PORTRAIT, STRANGER_SOUNDS } from "./stranger.ts";
+import { STRANGER_LINES } from "./stranger-lines.ts";
 import { BIRDIE_FIGURE } from "./birdie-figure.ts";
 import { BIRDIE_LINES } from "./birdie-lines.ts";
 import { birdieArmoredNow } from "./birdie-state.ts";
@@ -53,7 +56,8 @@ import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
 import { mapFrames, type Character } from "./sprite.ts";
-import { ankusItem, balloonItem, bonkItem, chipItem, clawItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, type SquareItem } from "./power-art.ts";
+import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
+import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -67,16 +71,25 @@ export const BAR_TOP_GAP = 3;
  * A boss's attack on a king (Eric, Oct 10: Hollow first): played on the board beside the God King in his Last Stand
  * (the blow meant for the piece) and beside the crowd's king when the boss mates it, before the result. Its beats are
  * shared (KING_ATTACK in boss-timing.ts: the drop, the hits, the leap off), so its animation lands each hit on them;
- * the screen adds a "−N" off the king for each hit and plays `hit` on the king's square. A boss with one is listed in
- * KING_ATTACKERS (boss-timing.ts) too, so the server waits for it at a mate.
+ * the screen adds a "−N" off the king for each hit and plays `hit` on the king's square. A boss whose attack also plays at its
+ * mate is listed in KING_ATTACKERS (boss-timing.ts) too, so the server waits for it there; Chandy, Birdie and the Stranger aren't
+ * (their mate is as it was: the God King's save and the loss screen only).
  */
 export interface KingAttackKit {
   /** The character it's drawn from (the boss's own parts; its frame may be wider than its usual one). */
   ch: Character;
   /** Its animation, the king to our right (or to our left, `facesLeft`); mirrored when the king is on its other side. */
   anim: string;
-  /** The same powered up, while the figure is (Moo's Full Moon, `BossKit.powered`): the animation shown then. */
+  /**
+   * The same powered up, while the figure is (Moo's Full Moon, Armored Birdie: `BossKit.powered`): the animation shown then, in the
+   * same frame. See `liveKingAttack`.
+   */
   poweredAnim?: string;
+  /**
+   * At each stage of its figure (`BossKit.stageOf`, 1 on): that stage's attack, its own frame and stand (Chandy's rifle grows, so his
+   * muzzle reaches further). Stage 0 draws this one, a stage past the last the last. See `liveKingAttack`.
+   */
+  stages?: readonly KingAttackKit[];
   /** Drawn facing our left, the king on that side (Sawyer, as he always is); else facing our right. */
   facesLeft?: boolean;
   /** Its size on the board: frame pixels to a square. */
@@ -126,6 +139,12 @@ export interface BossKit extends BeatLines {
    * he's White and the game opened 1.e4: his real quote that reads right only then). Undefined: the kit's lines.
    */
   lineOf?: (beat: Beat, boss: BossView) => string | undefined;
+  /**
+   * The animation for a beat from the moment itself, when one beat plays different animations (the Stranger: a capture of a pawn one of
+   * three slashes by the move; a piece of his taken, not a pawn, his block; every third move of his, his swords drawn and twirled). From
+   * the shared match state alone (the beat's key and state), so every device plays the same. Undefined (or it returns undefined): `anims`.
+   */
+  animOf?: (beat: BeatResult, s: BeatState) => string | undefined;
   /** Frame cues to sounds. */
   sounds: Record<string, SoundName>;
   /**
@@ -212,6 +231,26 @@ export interface BossKit extends BeatLines {
 }
 
 
+/** The Stranger's slashes for a capture of your pawn, one by the move (Eric, Nov 27: "one of several different slashing animations"). */
+export const STRANGER_SLASHES = ["strike", "sweep", "rise"] as const;
+/** Every this many of his moves (a quiet one), his swords drawn and twirled (Eric, Nov 27: "every few moves he draws his swords"). */
+export const STRANGER_FLOURISH_EVERY = 3;
+/**
+ * The Stranger's animation for a beat (BossKit.animOf; Eric, Nov 27), from the shared state alone (the same on every device):
+ * - his capture of your pawn: one of his three slashes where he stands (by the moment's key); of any other piece: his finisher played it on
+ *   the board before the move showed (components/Stranger.tsx), so he rests (his mood's loop);
+ * - a piece of his taken that isn't a pawn (he lost 3 or more): his block ("he takes them out and blocks ... took a blow"); a pawn: his flinch;
+ * - every third of his quiet moves: his swords drawn, twirled and sheathed.
+ */
+export function strangerAnim(beat: Pick<BeatResult, "anim" | "key">, s: Pick<BeatState, "fen" | "history" | "bases" | "crowdSide" | "lastMove">): string | undefined {
+  const took = s.lastMove?.captured;
+  if (beat.anim === "capture" || beat.anim === "check") return took === "p" ? STRANGER_SLASHES[hash(beat.key) % STRANGER_SLASHES.length] : took ? "idle" : undefined;
+  // (The same rule as his thinking's minimum for it: hisLoss, strangerTurnMs.)
+  if (beat.anim === "hurt") return hisLoss(s, s.crowdSide) >= 3 ? "block" : undefined;
+  if (beat.anim === "move") return Math.ceil(s.history.length / 2) % STRANGER_FLOURISH_EVERY === 0 ? "flourishAll" : undefined;
+  return undefined;
+}
+
 /** His chirp on a heard move of his (the nod), taken in turn by his move's number (the same on every device). */
 const BIRDIE_NOD: readonly SoundName[] = ["birdieCheer", "birdieTsip"];
 /**
@@ -261,6 +300,9 @@ export function birdieCue(cue: string, boss: Pick<BossView, "board" | "powers">,
   if (cue === "gone" || cue === "away") return null;
   return undefined;
 }
+/** Chandy's attack on a king with his rifle at a stage (0-5): its frame, and where he stands so his muzzle is a little past the king's middle. */
+const chandyStrike = (stage: 0 | 1 | 2 | 3 | 4 | 5): KingAttackKit => ({ ch: CHANDY_ATTACKS[stage]!, anim: "kingAttack", perSquare: 48, stand: CHANDY_MUZZLES[stage] / 48 - 0.05, hit: zapItem });
+
 /**
  * Folio in a phone's boss bar (its kit's `bar`): its drawing without the halo, its frame 5 px narrower on the left, so it stops at a 320 px
  * screen's edge (the only pixels it loses are its victory's tiny crane's as it flies off past that edge).
@@ -383,8 +425,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       hurt: "wail",
       check: "giggle",
       smug: "idle",
-      rattled: "idle",
-      defeat: "wail",
+      rattled: "rattled",
+      defeat: "defeat",
       victory: "giggle",
       strike: "swing",
       power: "toss",
@@ -392,6 +434,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimate: "bigBounce",
       snack: "snack",
     },
+    // (Beaten: sat down hard on his bottom, dazed, sobbing now and then.)
+    loops: { defeat: "defeatLoop" },
     sounds: {
       swing: "bigboySwish",
       bonk: "bigboyBonk",
@@ -429,8 +473,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       hurt: "idle",
       check: "rev",
       smug: "idle",
-      rattled: "idle",
-      defeat: "idle",
+      rattled: "rattled",
+      defeat: "defeat",
       victory: "rev",
       strike: "sawDown",
       power: "sawDown",
@@ -438,6 +482,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       ultimate: "boardSaw",
       split: "sawDown",
     },
+    // (Beaten: slumped on his bottom, out cold, the saw smoking.)
+    loops: { defeat: "defeatLoop" },
     sounds: {
       rev: "sawyerRev",
       swing: "sawyerSwing",
@@ -467,8 +513,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       hurt: "idle",
       check: "taunt",
       smug: "taunt",
-      rattled: "idle",
-      defeat: "idle",
+      rattled: "rattled",
+      defeat: "defeat",
       victory: "taunt",
       strike: "lasso",
       power: "lasso",
@@ -478,6 +524,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
       tug: "lasso",
       ready: "ready",
     },
+    // (Beaten: sat down hard in the dirt, out cold, stars round his head.)
+    loops: { defeat: "defeatLoop" },
     sounds: {
       whirl: "pigWhirl",
       throw: "pigThrow",
@@ -1178,12 +1226,19 @@ export const BOSS_KITS: Record<string, BossKit> = {
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,
-    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "stow", victory: "fire", defeat: "stow" },
+    anims: { entrance: "point", thinking: "idle", move: "point", capture: "fire", strike: "fire", power: "fire", powerHit: "point", ultimateWarn: "aim", ultimate: "fire", ultimateHit: "fire", hurt: "stow", check: "fire", smug: "aim", rattled: "rattled", victory: "fire", defeat: "defeat" },
+    // (Beaten: slumped on his knees, his head hung, the lens dark.)
+    loops: { defeat: "defeatLoop" },
     sounds: CHANDY_SOUNDS,
     lines: CHANDY_LINES,
     chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },
     portrait: { ...CHANDY_PORTRAIT, anim: "idle", frame: 0 },
     stageOf: (boss) => boss.powers?.chandy?.upgrades ?? 0,
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): he jumps in, unslings and fires ten rounds at it, then jumps off. Facing our
+    // right; he stands so his muzzle is over the king's square, a little past its middle, each round bursting on it (zapItem). With the
+    // rifle he has then (`stages`: his figure's stage, its own frame and stand). The God King's save and the loss screen only: his mate
+    // is his Dodge (not on KING_ATTACKERS).
+    kingAttack: { ...chandyStrike(0), stages: ([1, 2, 3, 4, 5] as const).map(chandyStrike) },
   },
   // Birdie (docs/decisions/2026-11-23-birdie-art.md, his rules 2026-11-23-birdie-rules.md): Eric's young mourning dove on his toy diesel;
   // from his fall on, Armored Birdie (`powered`: every animation its `p_` twin, his armored idle, from the cutscene's hit: birdie-state.ts).
@@ -1249,13 +1304,60 @@ export const BOSS_KITS: Record<string, BossKit> = {
     chance: { entrance: 1, capture: 0.3, hurt: 0.4, check: 0.5, rattled: 0.3, power: 0.6, powerHit: 0.5, ultimate: 1, victory: 1, defeat: 1 },
     portrait: { x: 10, y: 12, w: 36, h: 36, anim: "idle", frame: 0 },
     powered: { on: birdieArmoredNow, idle: "p_idle" },
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): his train rolls in, rams the king with its nose ten times, and pulls away;
+    // Armored Birdie (`poweredAnim`, from his fall on) drops in and blazes his headlight at it ten times, and leaps off. His train's nose
+    // is on our left (`facesLeft`), a square from his feet: he stands a square off, so it rams the king while he sits back, clear of it.
+    // The God King's save and the loss screen only.
+    kingAttack: { ch: BIRDIE_ATTACK, anim: "kingAttack", poweredAnim: "p_kingAttack", perSquare: 36, stand: 1, facesLeft: true, hit: bumpItem },
+  },
+  // The Stranger (docs/decisions/2026-11-27-stranger-art.md; his rules 2026-11-27-stranger-rules.md, admins first until his ult): the fire-and-ice swordsman, his swords on his back at rest, drawn for a
+  // capture, a check or his strike (draw, the double slash, sheathe) and for his power (draw, the twin-tip cast, sheathe). His sounds are
+  // his own (stranger-sounds.ts), but his shout, the God King's recorded four (Eric, Nov 27); his lines are placeholders for Eric. His
+  // swords (2026-11-27-stranger-swords.md): a slash of three for your pawn, his finisher on the board for any other piece, his block,
+  // his flourish every third move (strangerAnim).
+  Stranger: {
+    // (His phone bar's fit, measured with packages/app/test/bar-fit.ts's barFit over his rest frames.)
+    barScale: 0.79,
+    // (2, was 1: his swords twirled and swept reach a pixel further left, Nov 27.)
+    barShift: 2,
+    ch: STRANGER,
+    anims: {
+      entrance: "nod",
+      thinking: "think",
+      // (A move, a square struck: he stays at rest, no hum; his entrance alone nods with it.)
+      move: "idle",
+      capture: "strike",
+      hurt: "hit",
+      check: "strike",
+      smug: "smug",
+      rattled: "rattled",
+      defeat: "defeat",
+      victory: "victory",
+      strike: "strike",
+      power: "castFull",
+      powerHit: "idle",
+      ultimateWarn: "draw",
+      ultimate: "strike",
+      ultimateHit: "idle",
+    },
+    loops: { thinking: "think", defeat: "defeatLoop" },
+    // (His slash by the move, his block, his flourish every few moves: strangerAnim.)
+    animOf: strangerAnim,
+    sounds: STRANGER_SOUNDS,
+    lines: STRANGER_LINES,
+    chance: { entrance: 1, capture: 0.3, rattled: 0.3, victory: 1, defeat: 1, ultimateWarn: 1 },
+    portrait: { ...STRANGER_PORTRAIT, anim: "idle", frame: 0 },
+    // His attack on a king (Eric, Nov 28; king-strikes.ts): he drops in, draws, and cuts it ten times, his cross-slash and his sweep by
+    // turns, sheathes and leaps off. Facing front, 0.8 squares off: his blades reach past the king's middle, his coat and hands clear of
+    // it. The God King's save and the loss screen.
+    kingAttack: { ch: STRANGER_ATTACK, anim: "kingAttack", perSquare: 56, stand: 0.8, hit: cutItem },
   },
 };
 
 /**
  * Kits drawn ahead of their boss (Nov 16): a boss's art, complete as a kit, before his rules put him in the roster. Not in BOSS_KITS
  * (that's the roster's: its tests walk every playable boss), so nothing in the game plays one; the art's previews do. The rules job
- * moves a kit into BOSS_KITS (Chandy's moved there with his rules, Nov 16). None now.
+ * moves a kit into BOSS_KITS (Chandy's moved there with his rules, Nov 16; the Stranger's, Nov 27). None waiting now.
  */
 export const ART_KITS: Readonly<Record<string, BossKit>> = {};
 
@@ -1302,6 +1404,8 @@ export const bossKitOf = (boss: { name: string; form?: string } | null | undefin
 
 // Folio's voice (Eric, Oct 27): each of its lines heard as it starts, its chirp (speech.tsx, `lineSounds`).
 for (const lines of Object.values(FOLIO_LINES)) for (const line of lines ?? []) lineSounds.set(line, "folioVoice");
+// The Stranger's voice (Nov 27): a low, calm "hm" as each of his lines starts.
+for (const lines of Object.values(STRANGER_LINES)) for (const line of lines ?? []) lineSounds.set(line, "strangerVoice");
 
 /** Every moment a kit may name an animation for (and so every `anims` key a powered twin may replace). */
 const BEAT_NAMES = ["entrance", "idle", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "strike", "power", "powerHit", "ultimateWarn", "ultimate", "ultimateHit", "wax", "flurry", "dazed", "plantMany", "plant", "cheer", "bigCheer", "shrug", "place", "wince", "fold", "revision", "gnawNone", "kingAttack"] as const satisfies readonly Beat[];
@@ -1345,6 +1449,31 @@ export function stagedKit(kit: BossKit, stage: number): BossKit {
     byStage.set(stage, (k = { ...kit, anims, loops }));
   }
   return k;
+}
+
+const poweredAttacks = new WeakMap<KingAttackKit, KingAttackKit>();
+/** An attack drawn powered up: its `poweredAnim`, in its frame and place. Made once an attack. */
+function poweredAttack(at: KingAttackKit): KingAttackKit {
+  let p = poweredAttacks.get(at);
+  if (!p) poweredAttacks.set(at, (p = { ...at, anim: at.poweredAnim!, poweredAnim: undefined }));
+  return p;
+}
+/**
+ * A kit's attack on a king as it draws now (KingAttack, the loss screen): at its figure's stage (`stages`), and powered up while the
+ * figure is (`poweredAnim`, Moo's Full Moon, Armored Birdie): the same object each time for the same one (its place is worked out once).
+ */
+export function liveKingAttack(kit: BossKit, boss: Pick<BossView, "id" | "startMove" | "powers">, now: number, stage?: Stage): KingAttackKit | undefined {
+  const ka = kit.kingAttack;
+  if (!ka) return undefined;
+  const n = kit.stageOf && ka.stages?.length ? Math.min(kit.stageOf(boss), ka.stages.length) : 0;
+  const at = n > 0 ? ka.stages![n - 1]! : ka;
+  return at.poweredAnim && kit.powered?.on(boss, now, stage) ? poweredAttack(at) : at;
+}
+/** Every attack on a king a kit can draw (its own, each stage's, each powered up): what's drawn ahead, and what the tests walk. */
+export function kingAttacks(kit: BossKit): KingAttackKit[] {
+  const ka = kit.kingAttack;
+  if (!ka) return [];
+  return [ka, ...(ka.stages ?? [])].flatMap((at) => (at.poweredAnim ? [at, poweredAttack(at)] : [at]));
 }
 
 /** The kit as it draws now: powered up while it is (poweredKit), at its figure's stage (stagedKit). */

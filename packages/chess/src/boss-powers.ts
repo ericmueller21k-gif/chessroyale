@@ -69,6 +69,7 @@ export * from "./bosses/recluse.ts";
 export * from "./bosses/recluse-phase2.ts";
 export * from "./bosses/alfil.ts";
 export * from "./bosses/hopper.ts";
+export * from "./bosses/turf.ts";
 export * from "./bosses/carrots.ts";
 export * from "./bosses/smudgy.ts";
 export * from "./bosses/gardener.ts";
@@ -80,6 +81,7 @@ export * from "./bosses/dash.ts";
 export * from "./bosses/zebra.ts";
 export * from "./bosses/chandy.ts";
 export * from "./bosses/birdie.ts";
+export * from "./bosses/stranger.ts";
 export * from "./bosses/index.ts";
 
 /** A battle's powers as it starts (nothing has happened yet; the first turn is set up by prepareTurn). */

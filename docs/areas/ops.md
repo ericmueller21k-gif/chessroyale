@@ -13,7 +13,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   The "Workers Builds: chessroyale" check fails instantly on PR branches (Cloudflare's preview build for non-production
   branches): only `check` (typecheck and unit tests, `.github/workflows/check.yml`: since Nov 6 `unit` and `chess`, packages/chess's tests,
   run side by side and `check` is green when both are) and the e2e run decide whether a PR
-  is green. The typecheck covers the e2e specs too (`e2e/tsconfig.json`, Nov 15): a spec's missing name or wrong field fails `check`
+  is green. On a PR `chess` plays 1 in 4 of `boss-kit-side.test.ts`'s pairs (rotated by the PR number; main plays every
+  pair: [decision](../decisions/2026-11-27-kit-side-sample.md)). The typecheck covers the e2e specs too (`e2e/tsconfig.json`, Nov 15): a spec's missing name or wrong field fails `check`
   in minutes, not the e2e run half an hour later. Merge with a merge commit, then confirm the deploy live.
 - **The installed app's first window** (Nov 20, [decision](../decisions/2026-11-20-app-window-size.md)): on a computer, the installed
   app opens itself once at `APP_WINDOW` (1600 x 900, smaller on a smaller screen, centered; settings.ts), not the narrow window
@@ -442,7 +443,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), once a day at `OPS.ledgerCheck.hourUtc` the item ledger's check (`ledgerCheck`: each account whose
   balances and ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. The ledger's one-off backfill:
-  an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time).
+  an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time; not run yet, shelved Nov 7).
 - The privacy policy (`/privacy`, `screens/Legal.tsx`) says the same in plain words.
 
 ## Health
@@ -467,6 +468,12 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     each reason's row, with its latest device, is in `/admin/ops`'s error list. `/admin/ops` shows a line, and
     `npm run ops:report` prints one ("Town WebGL fallbacks (reloaded once, "retry", or "no-webgl2": can't run): 3 in 24 hours, 10 in 7 days (…)");
     never "Needs attention".
+  - **the town's pictures not loaded** (Nov 28): a page whose town said "The town didn't load. Please retry." (nothing is painted on the
+    device since phase 1c) says why once (`reportBakedFallback`), as the kind `town-baked-fallback` with its reason as the message
+    (`TOWN_BAKED_FALLBACK`: `manifest`, `file`, `decode`, `size`, each after two retries; `list`, `stall`, `gpu`). And a town shown before
+    its fonts, crate items or rides were in (nothing of them for 15 s), as `town-load-late` (`TOWN_LOAD_LATE`: `fonts`, `items`, `rides`).
+    A picture the device couldn't make (its maker threw): `town-picture:<what>` (`tag`, `name`, `bubble`, `look`…; never a name or a line).
+    No count of their own: they're among the errors, a row a reason in `/admin/ops`'s error list.
   - the Durable Objects' own errors (kinds named `Class.method`) by class and entry point;
   - players' reports in the last 24 hours by kind, and the latest 5;
   - the engine server: on or off, searches used of today's budget (`engine_usage`, UTC day), its last answer and last
@@ -478,6 +485,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     8 am Central, 14:00 UTC, so today's row alone missed most of the US day), and `npm run ops:report` lists today's under "Needs
     attention";
   - fair play's deep re-checks used of today's budget (`fairplay_budget`);
+  - **the schedule's failed jobs** (Nov 28, `cron`; [2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)): each job
+    that failed in the last 24 hours (kind `cron`, the job its route), how often, on how many of the last 7 UTC days and the earliest, apart from the top 10;
   - a timed D1 read (a database that doesn't answer leaves zeros and its error; the rest still shows).
 - **Who may read it:** an admin (`isAdmin`, the session), or a script whose request came through Cloudflare Access for
   its application with a service token: Access's own token (`Cf-Access-Jwt-Assertion`, exactly three parts) is checked
@@ -491,7 +500,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 - **`npm run ops:report`** (`scripts/ops-report.mjs`): reads the view from hunchess.com with the Access service token
   in `CF_ACCESS_CLIENT_ID2` / `CF_ACCESS_CLIENT_SECRET2` (sent as headers, never printed) and prints a short summary,
   "Needs attention" first: D1 failing, no live hub, errors up (20 or more this hour, or 3 times the hour before),
-  Durable Object errors this hour, the engine server's last search failed, a budget 80% used, bug reports to read. The
+  Durable Object errors this hour, the engine server's last search failed, a budget 80% used, bug reports to read, a
+  scheduled job that failed in the last 24 hours (once is enough: nothing runs it again before its next turn). The
   token goes only to `https://hunchess.com`: any other URL is refused, whoever suggests it (a local Worker has no
   Access in front of it, so its view isn't readable this way anyway). Text players wrote (error messages, a device's
   name for its error, report notes: anyone can send them through `POST /api/problems`) is printed apart, numbered, one

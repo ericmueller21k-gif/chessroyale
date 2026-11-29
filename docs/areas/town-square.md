@@ -112,8 +112,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **WebGL (Oct 30; docs/decisions/2026-10-30-town-webgl.md; the street town's only drawing since Nov 6,
   docs/decisions/2026-11-06-street-webgl-only.md).** It draws the same picture with WebGL 2 in a few draw calls a frame instead of hundreds of canvas calls. `paint-gl.ts` stands in for the part of the 2D
   context render.ts uses (state, transforms, save and restore, paths, clips, strokes, shadows, text, images) and batches the
-  frame into textured and solid triangles: textures from the canvases render.ts already makes, packed into 2048 px atlas
-  pages (layers of one array texture) and uploaded again only when render.ts calls `changed` (a tag or a table's board drawn again); clips that are upright
+  frame into textured and solid triangles: textures from the pictures it's handed (`keep`), packed into 2048 px atlas
+  pages (layers of one array texture) and uploaded between frames only (`kept`): nothing is uploaded as it's drawn, and a picture not on the GPU is left out (Nov 28, phase 2: "The picture service", below); clips that are upright
   rectangles cut on the CPU, other shapes a stencil bit each; a stroke's shadow (the table's ring, the pressed square's glow)
   worked out per pixel; the far band's softening in one shader pass (no scratch canvases); lights and their cuts in one
   blend; text and the bubble drawn once into canvases. One shader in three builds (solid; with textures; with the soft
@@ -127,6 +127,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   street town reloads once (`/town`, the same query); failing again within 2 minutes of that (`RETRY_WINDOW_MS`, the time kept in
   the tab's session storage), the town's box shows the loading card's look with "The town didn't load. Please retry." and a
   **Retry** button, nothing else (`.town-broken`). No WebGL 2 at all: "Chess Town can't run on this device.", no button, no reload.
+- **Straight into a building, and the last town spot** (Nov 27, [decision](../decisions/2026-11-27-town-return.md)): back from a tower
+  floor, or with a building kept as your last spot (`town/spot.ts`: set as a room shows, let go on the street; this device's, by account),
+  the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
+  loading card up). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
+  (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`).
 - **A deploy while the town is open** (Nov 15, [decision](../decisions/2026-11-15-stale-tab.md)): its rooms' and intros' code comes
   from the tab's own version's files, which the service worker keeps while the tab is open ([ops.md](ops.md), "A deploy and the tabs
   already open"). Where it can't (no worker yet), `stale.ts` loads the page again and the town comes back where you were: your square
@@ -142,7 +147,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   button: its face dims a little and one bold gold border lies on its edge, glowing outside only, while the finger is
   down; up on the same thing releases it with one short pulse of that border (brighter, a little wider, fading) and you
   set off; moving past `dragPx` first lets it go (no pulse, no walk) and becomes a
-  look-around drag. No sound and no vibration (Eric). A small gold ring marks your destination until you arrive. As you
+  look-around drag. No sound and no vibration (Eric). A small gold ring marks your destination until you arrive, on foot only: never on a ride (Eric, Nov 27; `ring` in `__townRide`). As you
   run you leave about three soft white droplets on the squares you leave, fading out in about half a second (yours only); on a
   ride with a trail, its own mark instead (Nov 1: "Rides", below).
   All their numbers are in `feel.ts`. Every gesture is judged on the touch's own times (Nov 14): a frame that runs while a quick tap's
@@ -223,7 +228,9 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   drawn once per look into a small canvas; a frame only places them (a slow drift and a little parallax).
 - **`rimLine`** (`feel.ts`, off): a dark line along the world's rim instead of the haze alone (Eric was curious), with its
   color and width.
-- **The chips** show each boss's head (`BOSS_FACE` in `render.ts`: a box in its first idle frame), and the Colosseum's
+- **The chips** (each place's face drawn once, on a canvas of its own, and a place keeps the chip it had: Nov 28, `placeChips`;
+  and the large map's portraits) show each boss's head (`BOSS_FACE` in `render.ts`: a square round its portrait
+  window in portraits.gen.ts, so it follows a redraw; a home with nobody out front: `HOUSE_*_CHIP` in its house module), and the Colosseum's
   a gold crown over the board's squares (`COLISEUM_CHIP`, `houses/coliseum.ts`).
 - **The Colosseum** (`town/houses/coliseum.ts`, slice 5; redrawn about twice the size in slice 6): a Roman amphitheater of
   warm stone, chess-themed (checkered bands, a chessboard arena, marble pawns in the middle tier's arches, pieces carved over
@@ -243,11 +250,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   more kinds of square (`groundAt`: paving and grass), drawn with the board's in the same color-sorted fills. Tables, trees,
   benches and the fountain are solid (`walkable`); stools, paths and grass are walked on. Each picture is made once (a
   `FrameCache` per kind) and drawn as one item sorted with the people, a little behind whoever stands on its row.
-- **Name tags** (Oct 28): each drawn once per name, size and **kind** (`TagKind`: you, a pawn's "bot", a boss's "sidekick"; its pill, its soft
-  shadow and its name, at the device's pixels; `TagCache` in `tags.ts` is the cache's keyed lookup and its least-lately-used eviction, tested
-  without a canvas) and stamped each frame (`drawTag`, `tagArtOf` in `render.ts`; about 64 kept, the least lately used
-  making way; drawn again when a web font loads); a fading tag stamps its shadow, pill and name one over the other, as
-  they were drawn before. The things are sorted far to near in place (`sortFarFirst`, nothing allocated).
+- **Name tags** (Oct 28): one picture a name and **kind** (`TagKind`: you, a pawn's "bot", a boss's "sidekick"; its pill, its soft
+  shadow and its name, at the device's pixels), made at 12 px by the picture service (Nov 28, phase 2: `tagPic`, `paintTag` in `render.ts`;
+  until then one for each of its five sizes, as a 1x screen still has: `feel.ts` `picOneSizeFrom`, 1.5) and stamped each frame, scaled by the GPU to its size, 8 to 12 (`drawTag`; made again when
+  its font loads or the pixel ratio changes); a fading tag stamps its shadow, pill and name one over the other, as
+  they were drawn before. The things are sorted far to near in place (`sortFarFirst`, nothing allocated; two at one depth in the order they were made, `seq`).
   - **Colors** (`TAG_STYLE`): a pawn's pill white (`rgba(255,255,255,.92)`) with dark ink, yours gold (`rgba(255,215,106,.96)`), **the 14 boss
     sidekicks' blue** (`rgba(29,78,216,.96)`, `#1d4ed8`) **with white text**: 6.7:1 with white, still over 6 over the lightest backdrop (WCAG AA is
     4.5:1), and clear of the day sky, the sand, the grass and the night sky (the measurements: docs/decisions/2026-10-28-name-tags-near-you.md). A sidekick is a bot whose look is a sprite (`isSprite`). White and gold are drawn pixel for pixel as before (#399's check: at most
@@ -268,8 +275,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   tiny pieces standing on it (the back ranks' shapes, the pawns in front). Who sits decides what it shows (`tableStates` in
   `world.ts`): **two people, not you, play** (white and black in turn, a step or three forward each, captures fading out,
   back to the start after `tableMoves` moves; a black clock floating over the board counts the game's time); **one, not
-  you, waits** (a soft green ring pulses on the ground under the free stool); otherwise the pieces stand set up. You at a
-  table aren't playing or searching yet (Casual and Ranked come with the tables' matchmaking). While nothing on a board
+  you, waits** (a soft green ring pulses on the ground under the free stool); otherwise the pieces stand set up (a ranked game there:
+  its two players seated, so it plays). While nothing on a board
   moves and the camera holds still, its slab, board and pieces are one cached picture (`boardCache`): frame rates as main.
   (Canvas 2D only since Nov 25: WebGL draws the board as it is, as it does while you walk, as the cached picture was an upload each
   time the camera came to rest. The clock's digits are one picture made on the loading screen, each second drawn from it.)
@@ -278,13 +285,16 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   boards: twice the table and more, skewed), it's worked out a little farther off and drawn at the picture's place and
   scale.
 - **Sitting at a table** (slice 6): a tap on a table or a stool walks you to its free stool nearer you (`destFor`'s
-  `table`; both taken: beside it) and opens its card (no title, Eric, Oct 27): **"Casual"** and **"Ranked"** greyed,
-  "Coming soon" (matchmaking for the park is the next job); at a table where two others play, **"Spectate"** greyed,
-  "Coming soon" (Eric, Oct 27: watching their game, once real games are played there). A person sits (`seated`) when stopped on a stool meaning to (`Person.sit`:
+  `table`; both taken: beside it) and opens its card (no title, Eric, Oct 27): **"Ranked"** (below) and **"Casual"** greyed,
+  "Coming soon"; at a table where two bots play, **"Spectate"** greyed, "Coming soon"; where a ranked game is played, "Ann vs Bo" and
+  **"Spectate"** (below). A person sits (`seated`) when stopped on a stool meaning to (`Person.sit`:
   always for bots, for you while the table's card is open after a tap on it): drawn from `sitCut` of its height up, resting
   on the stool's seat (`sitSeat`), facing the board, with no shadow of its own. Closing the card (a tap elsewhere) or walking
   on stands you up. Bots head for a free stool now and then (`botSitChance`, `botSitReach`) and may stay a while
   (`botStaySeated`).
+- **Ranked at the tables** (Nov 27, [decision](../decisions/2026-11-27-town-ranked-tables.md)): Ranked sits you there and opens the 1 v 1 search over the town (App's `townSearch`, `.dv-town-search`; it holds the away clock and the keys); Cancel: still seated. A beat says your seat (`seat`: [table, stool]); others see you seated. Paired, the server seats the game at the table of the one who searched from the town (then the longer search; `server/src/town-tables.ts`, the hub's `townMatch`, before the pair hears the code, one deadline a batch: `seatWaitMs`), both players there for everyone (`applyTables`: `match:CODE:k`, named, their look) and walking nowhere else, until the game ends (`tellTown`; a late `townMatch` after that seats nothing) or `TOWN_TABLES.matchMaxMinutes` (90). Only the park's `TOWN_TABLES.parkTables` (12) are seats.
+- **Watching one** (Nov 27): a tap on the table or a player at it: "Ann vs Bo", **Spectate**: the game's spectator view (`DuelWatch`, `NetDuel(code, true)`, `/ws?watch=1`: a town table's game only, `watchersMax`), Back to town where you stood (the same visit: no second "entered" line, beats' `floor`).
+  Watching needs an account ([decision](../decisions/2026-11-28-town-watch-account.md)): a guest's Spectate is greyed, "Make a free account to watch.". A refused watch (a guest 4003, a full game 4029: `WATCH_REFUSED`) is a socket closed at once with why; the watch screen shows it and stops. A watcher's one short hello is answered; anything else closes its socket unread (`watchMessageMax`). The game's own end page reads **"Back to town"** (Play again: the search again from the stool): you sit on your stool (seat "6.0", nobody across). Tests: e2e `town-ranked.spec.ts`; unit `server/test/town-tables.test.ts`, `town-afk.test.ts`.
 
 - **The statues** (`town/houses/statues.ts`; Oct 26, `docs/decisions/2026-10-26-town-square-statues.md` and
   `-statues-2.md`): the marble statue (the Hidden Boss in stone: his own picture, `RECLUSE`'s idle without the book,
@@ -297,7 +307,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   close (`closeGlideMs`) through a longer lens (`mag`, `ox` and `oy` in `camera.ts`; the − / + zoom is untouched), the
   statue whole and as big as fits (where it would reach the − / + and "Back to me" buttons, above them or moved beside
   them, whichever is bigger), the close-up
-  drawing (4 times finer, `CLOSE`, made ahead a slice a frame) crossfading in; the people in front of it fade. Once the
+  drawing (4 times finer, `CLOSE`, made under the loading card) crossfading in; the people in front of it fade. Once the
   camera arrives the squiggles fade and the quote renders in, line by line, on the pedestal's panel, written at the
   screen's own resolution in the signs' pixel capitals as big as fit (engraved in the marble, cast in the bronze
   plaque; 12.5 px or more on a 360 × 640 phone), and in an off-screen live region (`.town-sr`) for screen readers. A tap
@@ -444,6 +454,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   on its square's middle, with a contact shadow under it that shrinks and fades as the hop lifts it. You have no ring
   under you (Oct 26, Eric: the ring and the shadow together "looks sloppy"); your gold name tag marks you, and your
   shadows are a bot's, sized from the pawn rather than the margin your items are drawn in.
+  **Items that play (Nov 27; [decision](../decisions/2026-11-27-town-item-frames.md)):** a worn item in `TOWN_ITEM_FRAMES` (the tube's twist,
+  the cane's strand) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
+  moment), each kept as a patch over the still (`patches`); render.ts `loopAt` picks one by the shared clock, drawn after the still in
+  `drawSprite`. Identical looks share them (`looks` in Town.tsx); others' looks play `othersLooks` at most; riders, the far band and reduced
+  motion show the still. Kept on the loading screen. Tests: `e2e/town.spec.ts` "an item that plays", `@perf` "Chess Town busy … wearing".
 
 - **Rides** (Oct 31, Eric: "a GIF of it running around town with a piece mounted to it… and then… an idle animation, the usual";
   docs/decisions/2026-10-31-rides.md; Nov 1, every boss's, with views and trails: docs/decisions/2026-11-01-rides-v2.md). A pawn
@@ -489,6 +504,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   is drawn: the town (Canvas 2D and WebGL), the locker, the profiles, home's pawn and ring (`RideLayers`'s `k`; the boxes keep their
   size; the item's own tile keeps 1). **`?rideScale=K`** (0.5 to 1.25), a test switch (admins on the live site): every ride on that
   page at K, to try sizes; read once as the page opens (`test-switches.ts`).
+  **`__townPace(ms | null)`** (Nov 27, a test hook): your steps take `ms` (null: your look's pace again). The rides test walks its views
+  at 450 ms a step, so even CI's slowest frames (300 ms apart) draw each walk ([2026-11-27-rides-test-pace.md](../decisions/2026-11-27-rides-test-pace.md)).
   **Its moving sound** (Nov 14, Eric: "one continuous sound"; [2026-11-14-ride-sounds.md](../decisions/2026-11-14-ride-sounds.md)): a
   ride listed in `RIDE_SOUND.rides` (its file `/sounds/rides/<id>.wav`) sounds as your own pawn moves on it, in the town and a shop's
   room; standing, nothing; any other ride silent; on the game's sounds (the Sound switch, a hidden page). Sawyer's Dozer, Puddles's Mower, the Candy Cane Sled's bells (Nov 15; `bright`: round the 6 kHz softening, `gameBus(true)`) and Birdie's Train (Nov 23; `synth`: no file, his own medium train run made in code, looped over its last four puffs, `BIRDIE_RIDE_LOOP`; made as the town shows, before the audio too, never on a moving frame) (`kind: "loop"`)
@@ -740,6 +757,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   aim at you, each turned to your side, his roll at your angle, `aimAt`, following you as you move), then the walk-out (`WalkOut`: four
   goons pick up the set kept before his table, `ZEBRA_BACK_SET`, and carry it out, Don and you following; no taps), then
   fades to the front room's pad (`SHOP_ZEBRA_PAD`), the goons carry the set-up in from behind the door (`SetupScene`), five watch, `intros/zebra.ts` plays: his line, his `breadPop`, Beanie's line over him (`crewLine`), his bread splash as the wipe (`zebra-intro-art.ts`, sounds `zebraWhoosh`, `zebraTumble`). Hook `__shopZebra()`; tests `shop-zebra.test.ts`, `e2e/zebra-home.spec.ts`; docs/decisions/2026-11-11-zebra-home.md.
+  Don sits behind his table: his part over its top is drawn again just after it (RoomArt `overTable`, Nov 27), so it hides only his lap.
   Its floor tiles' names start `floor-` (`floor-back-*`, `floor-rug-*`, `floor-mat-*`: room.ts `isFloor`), so they're baked into the
   floor; a tile named otherwise stands up as a piece every frame (Nov 11: the back room's 196, ghosted as you walked behind them).
 - **Which homes.** Babur's Circus (`tiger`), Puddles' Botanical Garden (`gardener`) and Alfil's Pyramid (`alfil`, Nov 2: Woolly the Shopkeeper, "Alfil's Boss Crate" with Alfil's Howdah, a sandstone ceiling, the chat's day tone) and Big Boy's Crib (`bigboy`, Nov 2: Blocky the Shopkeeper, "Big Boy's Boss Crate" with Big Boy's Buggy, a nursery ceiling of sky, clouds and stars, the chat's day tone; a ball pit, solid, under a walkway, the shop's platform and the battle circle you walk on, the circle in the walkway's foam squares with a zoo-animal rug in its middle; his toy airplane, three squares deep, stands up whole at its foot, `RoomArt.upright`, rather than lying flat as a plan) and Timber's Lumber Lodge (`timber`, Nov 3, an admin's town only: Rivet the Shopkeeper behind the middle of the workbench, "Timber's Boss Crate" with The Log Roller, a lodge's ceiling of dark planks between heavy beams, the chat's day tone; the giant king being carved on its dais, 4 × 2 squares, stands up whole, `RoomArt.upright`; the circle's branded start marks, `SHOP_TIMBER_MARKS`, passed as Big Boy's are; his challenge his own intro since Nov 3, the log he gnaws into the table, his line "Hard hats on. We're building today.")) and Dash's Kicks (`dash`, Nov 3, an admin's town only: Tick the Shopkeeper on the counter's middle squares, drawn half a square back and west (`at` [9, 1.5]) so the low tortoise's head shows over the 30 px counter, clear of its shoe boxes; "Dash's Boss Crate" with Cheetah Shoes; a store's ceiling of white tiles and light panels; the chat's day tone; the halfpipe, 4 × 2 squares, stands up whole, `RoomArt.upright`; his try-on mats, `SHOP_BLITZ_MARKS`, passed as Timber's are) and Hollow Peak (`hollow`, Nov 3, everyone's town: below, "Hollow's cave") and Wrangler's Stall (`pig`, Nov 4, everyone's town: above, "Wrangler's barn") and Grex's Fireworks (`grex`, Nov 4, everyone's town: above, "Grex's warehouse") and Ginger Igloo (`gingerbread`, Nov 5, everyone's town: above, "Ginger's igloo") and Folio's Folded House (`folio`, Nov 5, everyone's town: above, "Folio's sanctuary") and Boingo's Funhouse (`clown`, Nov 6, everyone's town: above): `SHOPS` in `town/shops/shops.ts`. Their home's card
@@ -759,7 +777,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   the boss's name and 's in gold in the pixel font ("DON DOUGH'S"; Rolling Dough's back room "BACK ROOM"; a room with no boss nothing; never over a name that already starts with the boss's name, "GINGER IGLOO", "HOLLOW PEAK", "CHANDY'S SWAMP": Eric, Nov 16),
   gold rules above and below, the home's name in Archivo Black (`town/AreaBanner.tsx`, `areaBannerOf`, from the homes' and rooms'
   data). Fades in 0.4 s, holds 1.8 s, fades out 0.6 s (`AREA_BANNER`; reduced motion: no fades); taps pass through it; sized from
-  the room's view (container units). **Room music:** off since Nov 23 (Eric: "walking into a building no longer triggers the boss's music. I want that to stop."; `ROOM_BOSS_MUSIC: false`, `shops.ts` `roomMusicFor`; docs/decisions/2026-11-23-room-music-off.md): the town's music carries on inside every building. With it back on, the boss's theme loads as the door zooms and plays as the room shows; a
+  the room's view (container units). **Room music:** off since Nov 23 (Eric: "walking into a building no longer triggers the boss's music. I want that to stop."; `ROOM_BOSS_MUSIC: false`, `shops.ts` `roomMusicFor`; docs/decisions/2026-11-23-room-music-off.md): the town's music carries on inside every building but the Battle Tower, which plays its own (Nov 28, `ROOM_OWN_MUSIC`, `roomMusicOn`). With it back on, the boss's theme loads as the door zooms and plays as the room shows; a
   challenge's starts as its splash starts, the splash held up to 2 s for it (`stormIn`; docs/areas/bosses.md "Music"). Tests: `e2e/zebra-home.spec.ts` (the banner's words, place, taps through it, gone by 4 s; none
   arriving by the challenge), `packages/app/test/music.test.ts` ("a boss's room").
   docs/decisions/2026-11-11-area-banner-room-music.md.
@@ -1203,7 +1221,7 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   [2026-11-05-street-town-layout.md](../decisions/2026-11-05-street-town-layout.md). Stills: `docs/street-town/`.
 - **Round 3 (Nov 5): boxes and the turning camera.** Every building is a box as the art drew it (`town/boxes.ts`: where each stands,
   the sides a neighbour at least as tall covers (skipped), the roof faces' geometry and light, each frame's plan; `town/box-draw.ts`:
-  each roof painted once a heading; `render.ts`: a front, each side, the back and the roof sorted by their own depths among everything
+  each roof face painted once (once a camera quarter until Nov 28, phase 3: below, "One roof painting a building"); `render.ts`: a front, each side, the back and the roof sorted by their own depths among everything
   else, the roof's faces far to near). The camera faces north everywhere and east on Seam Avenue outside its four crossings
   (`town/turn.ts` `camAt`, the square you're on), easing over `streetTurnMs`; `camera.ts` turns every world point through the view's
   heading (`setHeading`, `toCam`, `rel`; `forEachSquare` lays the ground from a turned grid). Taps, the arrow keys (`screenStep`: up is
@@ -1229,7 +1247,7 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     - the chase camera (`turn.ts chaseTarget`; down steps back without turning, left and right turn you);
     - five zoom steps (`feel.ts streetZoomSteps`; `zoom-steps.ts StreetZoom`): in, the mockup's, out, the overview and, since Nov 13, the old town's zoomed-out camera, the farthest ([decision](../decisions/2026-11-13-town-farthest-zoom.md));
     - the park's step out (`parkZoomOut`).
-  - **Drawing only what the rows let you see:** `seen.ts`, at the in and default steps (`streetCull`).
+  - **Drawing only what the rows let you see:** `seen.ts`, at the in and default steps (`streetCull`); each square's view a window of the reach round it (`Seen`, `seenSquare`).
   - **Smaller fixes:** a home's name only with its home; slanted sign lettering snapped.
   - **Test hooks:** `__townCam()`'s `zoom` (the step), `parkBefore`, `horizon`.
   - **Tests:** `packages/app/test/town-rows.test.ts`, `e2e/town-rows.spec.ts`, and round 3's moved to the plan
@@ -1287,7 +1305,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     `mapMaxPx`), `mapOpacity` 0.7, rounded; under the chat where the chat takes the whole top (a narrow frame). Drawn once a size to its
     canvas; each frame only your dot's transform moves (`MapDot`, `mapFrame`). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
-    chip portrait, the park and Colosseum icons, your dot; no names); a tap anywhere closes it. A tap on a boss's portrait or its home's
+    chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
+    icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)). A tap on a boss's portrait or its home's
     block (within 2 squares of its middle, the nearest) also walks you to that home as a tap on it in the town would, by its door, with
     no card (Nov 11, `walkHome`; [2026-11-11-map-walk.md](../decisions/2026-11-11-map-walk.md)). The chips and `pick` keep off its box
     (`MAP_BOX`).
@@ -1306,22 +1325,23 @@ named where it's made, `upName`, only with `?report`; a reason after it: "redraw
 "other W×H" for one not named). The chat does no per-frame work. `?report=S` (Nov 26; 5 to 300 seconds, else 30: `reportMs`) records S s
 instead: the night guard asks for 120, as its roam outlasts 30 s at a CI runner's 4 fps (the town's steps are capped at 0.1 s, so a slow
 frame rate stretches every walk), and checks the run still records as it presses Done. Hook `__townReport()`; tests `packages/app/test/town-frame-report.test.ts`, `e2e/town-street.spec.ts`.
+**Waiting vs stalls (Nov 27; [decision](../decisions/2026-11-27-town-hitches-2.md)):** the panel splits "outside our code" into **waiting for the screen** (idle until the next refresh) and **stalls** (past it), worked out at the summary (`splitParts`), and adds the browser's long animation frames (`watchLongFrames`: other scripts by what ran them, style and layout; Chrome and Edge). **A busy town:** newcomers' tags are painted between frames (`queueTags`, an idle callback; one new tag a frame at most), chat lines render once (TownChat's `lineEls`). `@perf` "Chess Town busy": 55 others and a line every 250 ms against an empty town. **Squeezed:** a mouse device's box under `narrowAspect` (0.45) pauses under "Make the window wider to keep playing" (e2e `town-desktop.spec.ts`, "squeezed too narrow").
 **Rooms (Nov 11):** a room's own loop (`shops/ShopRoom.tsx`) records into the same run, its parts under the town's names (ceiling and what's past the walls: sky; floor: ground; sorting: placing; pieces and the fight's set: props; you, the boss, everyone else; glows and darks: lights; tags and bubbles: labels; the card: chips), each frame marked "in a room"; from a home's Go in until the room's black lifts the frames are "going in", from Go out until the town's zoom ends "going out" (`REC.door`, set by `TownScreen`). Two columns more: **Room** and **In/out** (Walk, Turn and Load are the town's own frames); a room's first frame is recorded with the wait before it (the room's art painting behind the black on a first visit), not dropped as a pause. The pill's seconds come from the recorder (`FrameRec.onSec`), so they count on inside a room too (Nov 11: they were set by the town's loop alone, and Eric saw the report "pausing" as he went in). Tests: the same unit file, "rooms, and going in and out"; `e2e/shop.spec.ts`, "?fps in a room" and "a room's report records while walking".
 **The loading screen (Nov 11; [decision](../decisions/2026-11-11-town-loading.md)):** the street town opens on "Loading Chess Town…"
-(`.town-loading`, the boss loading card's look, its bar real progress: half painting, half uploading; under the bar, the step it's on (Nov 14,
+(`.town-loading`, the boss loading card's look, its bar real progress: half loading, half uploading; under the bar, the step it's on (Nov 14,
 Eric: "what happened to it showing what it's downloading?"; `LOAD_STEPS` in `Town.tsx`, the boss card's `.boss-loading-note`): "Loading the
-town's pictures…" while it paints (and waits for the sidekicks' sheets), "Building the town…" while it uploads; `Town.tsx` `loadTown`,
-`f.loadSliceMs`, `f.loadPaintShare`, `f.loadSheetWaitMs`). It paints every picture (`render.ts` `warm`) and uploads them for good
-(`paint-gl.ts` `keep`, `kept`: tallest first, the atlas made once as deep as they need, plus 2 spare pages for tags, boards, the
-bubble, signs and text, the only ones that start again). Then the frames start. Measured headless at 1x: 4.5 s (painting 4.3,
-uploading 0.2); slowed 4x: about 21 s. 10 kept pages, 12 in all (192 MB). After it, 30 s of walking and turning: 0 painted,
+town's pictures…" while the build's baked files come in and each picture is put in its place, "Building the town…" while it uploads;
+`Town.tsx` `loadTown`, `f.loadSliceMs`, `f.loadPaintShare`). It loads every picture (`render.ts` `warm`; baked, below) and uploads them for good
+(`paint-gl.ts` `keep`, `kept`: tallest first, the atlas made once as deep as they need; since Nov 28, phase 2, what the device makes itself
+is on pages of its own with room to spare, and no page ever starts again). Then the frames start. Measured then, painted on the device, headless at 1x:
+4.5 s (painting 4.3, uploading 0.2); slowed 4x: about 21 s. 10 kept pages, 12 in all (192 MB). After it, 30 s of walking and turning: 0 painted,
 0 uploads, 0 resets. A building in and out uploads nothing of the town. **The labels too (Nov 25; [decision](../decisions/2026-11-25-town-hitches.md)):**
 Eric's laptop's report showed 1,063 uploads in 15 s of walking, every worst frame one with uploads. The labels were made as they first
 showed at each size: a home's name at each size it came to, a sign at each scale, a tag at each size, a cloud, a table clock's every second,
-and the speech bubble every frame its speaker glided a fraction of a pixel. Now `makeLabels` (render.ts, after the fonts are in,
-`fontsIn`) makes and keeps every home's name at sizes 12 to 20 (`NAME_SIZES`; two rows, outline and white), every sign once at its font's
-own pixels (drawn `s` times over, nearest), everyone's tag at sizes 8 to 12 (`TAG_SIZES`), the clouds and sun of the sky now, the clock's
-digits and the bubble's tail. The bubble is one picture a line (body, shadow and words; the last 8 kept), laid on whole device pixels.
+and the speech bubble every frame its speaker glided a fraction of a pixel. Now `askAhead` (render.ts, once its fonts are in or
+have failed: `labelFonts`) asks the picture service for every home's name (one picture, made at 20 px and scaled to 12 to 20; two rows, outline and white), every sign once at its font's
+own pixels (drawn `s` times over, nearest), everyone's tag (one, made at 12 px), the clouds and sun of every hour, the tables' pieces, the clock's
+digits and the bubble's tail. The bubble is one picture a line (body, shadow and words), made ahead of its line, laid on whole device pixels.
 A picture drawn in its own font is never drawn again when another font loads (tags, names, the WebGL text). What's left to make while
 walking: someone arriving later (their tag's sizes, once) and a boss's new line (one picture). About 55 ms more on the loading screen;
 one more atlas page at 1.25x, two at 3x (16 MB each). The town's 2D pictures are made in memory (`paint.ts`
@@ -1331,31 +1351,38 @@ in and out after it upload nothing, on a first visit and a second, Nov 25). **Th
 Eric's laptop at night: 1,211 uploads in 16.7 s of walking; every lit window's, front's, side's and lamp's glow was baked and uploaded as it
 first shone (the guard walked by day, when none shine). Now the loading screen bakes every glow, whatever the sky (`plan`'s "glow:" jobs),
 each glow's pieces on one sheet 2 px apart (`paint-jobs.ts` `glowPixels`, `GLOW_GAP`; drawn with a source rectangle: `light`, `lightT`),
-in the paint workers on a first visit and from the kept pages on a later one (`Manifest.glows`); the pawns' crate items are waited for
-(up to `loadSheetWaitMs`) and kept; the sky's sun and clouds are kept for every look. Headless at night, 30 s of walking: 1,145 uploads → 3
+as the build baked them (the manifest's `glows`, since Nov 28); the pawns' crate items are waited for
+(no time cap, Nov 28) and kept; the sky's sun and clouds are kept for every look. Headless at night, 30 s of walking: 1,145 uploads → 3
 (the bosses' bubbles). Load: about +0.4 s on a first visit at 1x, +0.75 s at 4x; +0.07 / +0.2 s on a later one; 14 atlas pages. A glow's lit
 pixels (`litOf`, the tests' `lightAt`) are worked out when first asked for. The guard spec walks across the town at `?sky=night&crowd=12`.
-**Kept between visits (Nov 23; [decision](../decisions/2026-11-23-town-keep-pictures.md)):** after a first visit's first frame its pictures are
-packed into PNG pages (a worker encodes them; 5.8 MB) and kept in IndexedDB (`town/keep-pictures.ts`, `TOWN_PICTURES`). A later visit on the
-same build and layout (`pictureKey`: version, the town chunk's hashed name, `render.ts` `pictureSig`) loads them instead of painting:
-4x slowed, 18.5 s → 5.9 s. **Uploaded whole (Nov 25; [decision](../decisions/2026-11-25-town-atlas-pages.md)):** the pages are packed as the
-atlas packs (`paint.ts` `ATLAS`: 2048 px, 2 px padding, a picture over 1024 px alone), so a later visit uploads each page as one atlas layer
-(`paint-gl.ts` `adopt`) instead of cutting 1,912 pictures out and uploading each. Each picture is a stand-in canvas, cut from its page only
-when something reads it (its 2D context: hit tests, statue masks; a 2D context drawing from it: the chips' and the large map's faces,
-`cutBeforeDraw`, Nov 25 round 2) or it must be uploaded alone (a lost context). The pages stay decoded
-until the town closes. Headless, repeat visit at 4x: 5.47 → 4.52 s to the first frame (a page upload is about 50 to 65 ms at 4x here).
-Anything odd paints as before and clears the entry. `?paintall` skips it. Hooks: `__townPaint().pictures`, `__townPictureSum()` (its `gpu`:
-what the atlas holds for each picture; `(true)`: each one's hash). Tests: `town-keep-pictures.test.ts`, `e2e/perf.spec.ts` ("a second
-visit…": canvas and GPU hashes the same on all three visits), `e2e/town-street.spec.ts` ("the town's loading screen…": a lost context on
-either visit gives back the same texels), `e2e/town-controls.spec.ts` ("the minimap…": its reload is a repeat visit; every chip's face and
-the map's portraits drawn).
-**Painted on more cores (Nov 23; [decision](../decisions/2026-11-23-town-paint-workers.md)):** a first visit's pictures are painted ahead by a
-pool of workers (`town/paint-pool.ts`, `paint.worker.ts`; the cores less one, at most 3, `TOWN_PAINT_WORKERS`) with the main thread's own
-code (`town/paint-jobs.ts`), their art sent once as JSON (a character's idle frames and parts, a roof's geometry: `box-geom.ts`); the main
-thread puts each worker's pixels on its canvas as before and paints what no worker has. Every picture is the same (`test/town-paint-workers.test.ts`;
-the perf spec's third visit, painted without workers, hashes the same). The parts' lazy grids stay on the main thread. 4x slowed: about
-1.8x faster to the first frame. No workers, or any failure: the main thread paints, as before. `?paintworkers=N` (0: none) compares;
-`?paintslow=K` (tests) slows the workers as CDP slows the page. Hook: `__townPaint().pictures` (`workers`, `byWorkers`, `whileWaiting`).
+**Baked by the build, loaded as files (Nov 28, phase 1; decisions: [the bake](../decisions/2026-11-28-town-bake.md), [the load](../decisions/2026-11-28-town-load-baked.md), [no painting on the device](../decisions/2026-11-28-town-no-device-painting.md)):**
+the pictures' list is its own module, `town/pictures.ts` (`townWants`), and `npm run build` paints it in Node (`scripts/bake-town.ts`, `town/bake.ts`, `town/paint-jobs.ts`; by
+hand `npx tsx scripts/bake-town.ts`, which prints each file's cost) into `/town-pictures/`: a PNG a district's page (phase 4, below; until Nov 29 a page a home, a street's row, the park…) and a
+sidekick's frames (`.player` / `.admin` what one town alone draws), `manifest.<hash>.json` (`town/manifest.ts`), `order.json`. The
+pages are packed as the atlas packs (`paint.ts` `ATLAS`: 2048 px, 2 px padding, a picture over 1024 px alone; `keep-pictures.ts` `packPictures`). The
+sidekicks' frames (phase 1c) are cut from their sheets (`town/sidekicks/<name>.png`, `scripts/bake-sidekicks.ts`), each a padded picture of its own,
+`sidekick:<sheet>:<animation>#<frame>`, by the sheet's name in `SIDEKICK_SHEETS` (so Rivet, whose art's id is another, shows in an admin's town).
+**Every visit loads them, and nothing else can make them** (`town/baked.ts`, `loadTown`): the manifest by the name the build hands the app
+(`__TOWN_PICTURES__`), its town's pages fetched (`town/baked-files.ts`), decoded off the main thread, each picture a stand-in canvas by name (`takeBaked`,
+`plan`), each page uploaded whole onto the atlas's layers (`adopt`, `FileRoom`); frame counts and tops from the manifest. A stand-in is empty until
+something reads it (its 2D context: hit tests, statue masks; a 2D context drawing from it: the chips' and the large map's faces, `cutBeforeDraw`); what
+the town reads later (each home's and park thing's first frame, each boss's and sidekick's) is cut under the card. **Memory:** once uploaded the decoded
+pages are let go (`Baked.release`), and a stand-in read after that gets its pixels back from the GPU (`Painter.read`). **A lost context:** the loading
+card comes back up (nothing is brought in while it's lost), the files that were on the GPU and the reach's full pages are fetched again (`Baked.load`, `Districts.first`) and everything is uploaded as on the loading screen (`restoreTown`, `onGpu`), then it draws.
+**No time caps:** the labels' fonts, the pawns' crate items and the rides are each waited for until in or failed; only nothing arriving for `stallMs`
+(15 s, the page showing) ends a wait (`settledOrStalled`; said once, `reportTownLate`, `TOWN_LOAD_LATE`). **A file that fails** is asked for again twice
+(`TOWN_PICTURES.retryMs`); then, or with no byte for `stallMs`, the box says "The town didn't load. Please retry." with Retry, said once
+(`reportBakedFallback`, `TOWN_BAKED_FALLBACK`): never a half town. The service worker keeps the files across versions (`sw-template.js` `TOWN_FILE`). Home
+fetches them when idle (`fetchTownAhead`: by the names the build hands it, `__TOWN_PAGES__`; only while home shows no queue; once its worker answers the
+page; each file once a page; not on `saveData` or `homeFetchNotOn`'s slow connections). The dev server bakes when the town first asks. Measured (phase
+1c, a player's town on the slowed phone, before → after): the tap to the first frame 4.9 to 5.2 s → 4.0 to 5.2 s, a first visit as a later one; our frame 15.0 → 15.0 ms; decoded pages 144.5 MB → 0, canvases 57.6 → 54.2 MB, textures 251.7 MB as before (454 → 306 MB in all). Hooks: `__townPaint().pictures` (`baked`, `files`, `bytes`, `open`), `__townPictureSum()` (`gpu`:
+what the atlas holds; `(true)`: each picture's hash). Tests: `town-bake.test.ts`, `town-baked.test.ts`, `sw-versions.test.ts`, `e2e/town-street.spec.ts`
+("the town loads the build's baked pictures…", "home fetches…", "the town's loading screen…": a lost context), `e2e/perf.spec.ts` ("a first visit and a second…").
+**Warm before it shows (Nov 28; [decision](../decisions/2026-11-28-town-load-smooth.md)):** the loading screen keeps every rider's frames and trail
+marks (`Rider.pictures`; "ride frame", "ride trail" in the report), then draws `loadWarmFrames` (3) frames under the card, each waited for on the GPU
+(`settle`), until 3 in a row take under `loadWarmSmoothMs`; no time cap (Eric, Nov 28: "load the town first so it doesn't lag"; only a device slow with
+everything loaded lifts after `loadWarmMaxFrames`). Hook: `__townPaint()`'s `warmMs`. Test: `@perf` "Chess Town busy" (you ride the Chirp: its first
+walk uploads nothing).
 **The music is no step (Nov 14; [decision](../decisions/2026-11-14-town-load-fast.md)):** until Nov 14 every boss theme was fetched from the
 bar's start beside the painting, and "Loading music…" waited up to 3 s more once the town was built (Nov 12, [decision](../decisions/2026-11-12-music-mono-preload.md));
 at 44 MB (stereo 192 kbps) Eric found the town "taking forever". Now `preloadMusic` starts `MUSIC.townPreloadAfterMs` (2 s) after the first
@@ -1375,7 +1402,15 @@ The `?townsolo` test switch makes every start the early one at bar 77 (log `musi
 closing (Town.tsx's cleanup, the Hidden Boss's summoning) ends it and lets its pieces go. Tests: `packages/app/test/music.test.ts`
 ("the town's own theme", its "in memory" block), the e2e above (the theme first, its source started in the street).
 
-**Painting ahead (Nov 11):** each frame `planBoxes` paints, nearest first, the pictures of the boxes in reach: always the faced quarter's roofs and the sides' and backs' pictures (and shaded steps), mid-turn the next quarter's roofs (`boxBakeMs`, 1.5 ms); standing still, also the fronts' shaded frames and the other quarters' roofs (`boxBakeStillMs`, 4 ms, while the view is at rest). Before, a first look round painted hundreds of them as they showed. [Decision](../decisions/2026-11-11-town-frame-report.md). (Since the loading screen, it finds nothing left to paint.)
+**One roof painting a building, the darker step in the shader (Nov 28, phase 3; [decision](../decisions/2026-11-28-town-roofs-one-texture.md)):** each roof face is painted once (`box-draw.ts` `roofCuts`: a flat face at its one step, the others at the base; a building's faces on one sheet, `roof:<box>/0`), and no wall comes a second time a step darker. The light's step is taken as a picture is drawn: `ctx.step` (`paint.ts`; -1 a wall turned from the light or a slope in shade, 1 a lit slope), worked out in the shader to the ramp's own color (`paint-gl.ts` `stepLevel`, `kit/bake.ts` `rampOf`). A slope's step is the camera's quarter's (`render.ts` `drawRoof`), the two blended through a turn; a face too foreshortened for one affine is drawn as two halves of its one picture, cut along its diagonal (`halves`, `ctx.drawPoly`).
+Against the paintings it replaces: every roof texel the same but a slope's ink edge, which takes its face's step (9 of 255 at most); the darker walls the same but 0.6% of their texels, 1 level off. Measured (a player's town, before → after; headless, the phone slowed 4x, runs taken in turn): baked pixels 29.9 M → 14.3 M (roofs 10.6 → 1.4, darker copies 6.5 → 0); the files 2.50 → 1.22 MB; pictures 3,125 → 2,405 on 10 → 6 atlas pages (14 → 10 with the text's, the looks' and the spare: 224 → 160 MB of textures); tap to the first frame 5.3 → about 4.1 s on the slowed phone (a first visit 4.2 to 5.2, a later one 3.8 to 4.1), 2.1 s on a computer as before; our frame walking 10.8 → 10.5 ms (a computer 3.2 → 3.1); the bake 15.7 → 10.0 s. In software WebGL (the tests' renderer) the shader's step costs every textured pixel a little: the whole frame 59 → 62 ms on the computer's size; a GPU's cost isn't measured here (`/town?report`). Tests: `town-kit.test.ts` ("one roof painting a building…", "…worked out in the shader…", "…two halves…"), `town-bake.test.ts`, `e2e/town-fixed.spec.ts` ("a front seen at a slant…": the GPU's own pixels), `e2e/town-street.spec.ts` (the town's pictures on 7 atlas pages at most).
+**Only what's near: the grid (Nov 28, phase 4's first job; [decision](../decisions/2026-11-28-town-only-whats-near.md); `town/grid.ts`):** what stands still (each box, each home's and prop's item, each box's sides, back and roof) is listed once in a grid of `gridCell` (6) squares, a box's items where their box is. A frame asks for the cells within the camera's reach (the rim and 4 squares past it ahead, `rimX` times that across, nothing wholly behind) and plans, places and sorts only those (`render.ts` `planBoxes`, `drawThings`, `place`; the bosses and the people are always on the list); what leaves the reach comes off it, its plan switched off. The sight lines join two windows and clear the last two (`seenEither`), never every square. Still walking the places each frame: the edge chips and the homes' names (16).
+Measured (a player's town, runs taken in turn, before → after; `?report` on one walk): our frame 11.5 → 11.1 ms on the slowed phone (placing and sorting 2.96 → 2.85) and 2.8 → 3.0 on a computer (0.65 → 0.77; the ground, untouched, read 0.82 → 0.88 in the same runs); the tap to the first frame 4.3 → 4.0 s and 2.3 → 2.3 s. At the start a phone plans 123 of 188 boxes and places 679 of 1,020 things (before: all). The ground isn't on the GPU: 2.9 ms of the slowed phone's frame (0.8 on a computer), bounded by the rim. Districts, far copies and the doubled test plan are jobs to come: [town-districts.md](../ideas/town-districts.md). Hook: `__townGrid()` (`missed`: what a walk over the whole town would draw that the grid left out; none, ever). Tests: `town-grid.test.ts`, `town-rows.test.ts` ("the sight lines touch only what's in reach"), `e2e/town-street.spec.ts` ("only what's near").
+**By district, with far copies: the bake (Nov 29, phase 4, job B; [decision](../decisions/2026-11-29-town-districts-bake.md); `town/districts.ts`):** `street-plan.json` `districts` names 12 pieces of the plan (west, middle and east of Meadow Street, South Street, the park and the Colosseum; every square in exactly one). The bake files a picture under the one district that draws it (`pictures.ts` `Want.at`: a home's lot, a prop's square, so a street's row is cut at the district lines), or under `common` when several do (one page there, `shared`), as for the sidekicks (a page each); so a district's files and `common`'s are all it draws. A district's pictures are one full page (`full.<district>`; what only a player's or an admin's town draws there, a page of its own), so adding a building usually changes its district's file and no other (one whose wall has another district's wall's pixels moves that wall to `common`). Each district's pictures come again at half size on its far copies (`far.<district>`, one file a district and its towns: a pixel the mean of the 2 x 2 of the picture's premultiplied pixels; none for `common`).
+Manifest v4 (`manifest.ts`): each file's `district` and `far`, each picture's far copy and place there, the `start` district. Measured (a player's town, main → now; the slowed phone, eight loads each, taken in turn): 48 → 36 files, 1.22 → 1.26 MB, 6 atlas pages as before; fetching and decoding 0.65 → 0.58 s (0.49 to 0.91 → 0.50 to 0.73), the tap to the first frame 3.7 → 3.6 s (3.4 to 4.0 both); its 20 far copies, 0.79 MB, on the server (27 and 1.05 MB for both towns); its start, `common` and the rest from afar 36 files, 6.2 of 14.3 M pixels, 1.03 MB. The bake prints a line a district. Tests: `town-bake.test.ts` ("the districts", "the far copies").
+**By district: the load (Nov 29, phase 4, job C; [decision](../decisions/2026-11-29-town-loads-by-district.md); `town/district-load.ts`):** the loading card waits for `common`'s pages, the full page of every district within the camera's reach of where you stand (`render.ts` `reachAll`: any heading, any zoom step; `TOWN_PICTURES.fullAhead` 6 squares more, which also covers a lot across its district's line) and the far copy of every other (`Districts.first`): never a district with nothing. After it, between frames (`tick`, in the picture service's slice): the nearest district not in full is fetched, decoded off the main thread and uploaded a strip of `TOWN_PICTURES.strip` (64) rows at a time, one strip at least a slice in the service's one `kept` (`paint-gl.ts` `adopt`, `fileUp`), drawn from once all of it is up; with no room on the town's atlas pages (`atlasPages` 6, as before; `FileRoom`: shelves that split and rejoin) the farthest district's page goes, its far copy up first (in that page's place, at once, where there's no room beside it), only one out of reach and `swapGap` 4 squares farther. It aims at where the camera is going (a chip's or the map's glide: nearest there first; what goes is out of reach of both), and a box grown looks again at once. The painter draws a picture's full page where it's on the GPU, else its far copy stretched (`uvOf`: its texels as w/2); nothing in reach is drawn at half size or less on a phone or a computer (2x to 8x at your feet), so the far copy is never picked for size. What a 2D context reads wherever you stand: each place's face is `common`'s (`pictures.ts` `faceArt`), each place's top row the manifest's (`rows`, v5), a park thing's tap mask from whichever copy is in, cut again from its full page as that comes (`cutAfar`).
+**Today nothing changes for a visit:** the town is 54 squares and the reach 24 to 29 on a phone, 32 to 46 on a computer, so every district is in reach from the start and almost anywhere, and the card loads the same 36 files; home still fetches the full pages only. It takes hold when the town outgrows the reach (job D's doubled plan; `atlasPages` must hold a reach's districts). Room (`FileRoom`, tallest first, rows to the last shelf): a player's 36 files 10,859 of 6 layers' 12,288 rows, an admin's 37 files 11,788 (96%: its next building may take a 7th layer, 16 MB, still under the card); with every far copy too, 7 and 8 layers. Test switches: `?townat=c,r`, `?townreach=N`, `?townpages=N`. Measured (a player's town, main → now, runs in turn): tap to first frame 4.1 → 4.1 s slowed phone (3.7 to 4.7 both), 2.2 → 2.2 s computer; our frame on three laps of the town 10.2 → 10.1 ms and 2.6 → 2.7; 10 atlas pages (160 MB), 6 the town's, as before. With the reach taken as 4 squares from the south-west corner: 6 districts in full and 6 from afar under the card (1.15 MB against 1.24, 5 pages), 5 more in over the next seconds, about 220 strips in 0.5 s between frames, our frame 10.2 to 10.8 ms, no upload inside one; a slice with a strip 4.7 to 5.1 ms on average and 9.8 at most (15.8 when a slice could take two, before Nov 29's review). Hook: `__townPaint().districts`, `.atlas.town`. Tests: `town-districts.test.ts`, `town-baked.test.ts` ("by district", `FileRoom`), `town-bake.test.ts` (faces, rows), `e2e/town-street.spec.ts` ("by district").
+**The picture service (Nov 28, phase 2; [decision](../decisions/2026-11-28-town-picture-service.md); `town/picture-service.ts`):** the one door for what the device still makes (tags, names, bubbles, signs, pawns, outfits, rides, the sky, the statues' close-ups and quotes). The frame only asks (`svc.ask(group, key, stamp, make)`: the picture if it's ready, else null, and it's left out); a slice between frames makes and uploads (`pump`, `feel.ts` `picSliceMs` 3 ms, after every frame that leaves it work; under the loading card until nothing waits). A job in steps (the statues' close-ups, asked for on the loading screen so all of it runs under the card) takes a step and goes to the back of the queue. A `make` that throws fails alone: left out, reported once (`town-picture:<what>`, problems.ts), made again when its stamp changes or, if it isn't held, about a second later while it's still asked for (`RETRY_TICKS`); a boss whose next line's bubble failed gives that line up and says another (`world.ts` `lineBubble`). Whoever leaves the town takes their pictures with them (`Town.tsx` `others`: `render.ts` `forgetTags`, a tag by name and kind, and `forgetLook`, unless someone here shares it), so the text's pages hold only who's here: room for about 127 names at once on a phone and 105 on a 1x screen (counted Nov 28; the server shows 100 others at most), and no emptied shelf is given back. Under the loading card the load fails (Retry) only for a picture the service holds for good (a sign, a home's name, a pawn, the sky), never for someone's tag, look or line, or a close-up. The painter uploads nothing as it draws and makes no picture of its own (its text and shadowed-fill canvases are gone), so a picture that didn't come through the door isn't drawn. The text and the looks have atlas pages of their own (`PIC_GROUP`, `picRoom`): a full group lets go the pictures least lately asked for (never one held, or asked for in this frame or the last) whose shelf would take the new one (`fits`: a freed place keeps its shelf's height), one round of up to 4 a try; a place freed is the next picture's, cleared first, its padding too. One no shelf takes waits, and nothing is let go for it (a shelf is never given back). A boss's next line is picked ahead, in the tick (`world.ts` `pickLines`: the draw takes none of the town's random numbers), and it talks once its bubble is made (`lineReady`). `planBoxes` paints nothing ahead any more (every roof and wall is the build's), and a roof or glow that isn't baked is an error on the loading screen, not a picture made in a frame. Text is one picture a name from a pixel ratio of 1.5 (`picOneSizeFrom`); a 1x screen keeps a picture a size (scaled down there, small text goes dim); while a label's picture isn't made yet (the pixel ratio just changed), the nearest size that is gets drawn. Measured (slowed phone): text 8.67 M pixels → 1.29 M, the atlas 15 pages → 14. Hooks read what's made and ask for nothing (`tags.ts` `tagMade`; Nov 29: `__townHere` asking for the last frame's tags made a leaver's again after `forgetTags`, for good): `__townPaint()`'s `service` and `atlas.groups`, `__townTags()`'s `size` and `made`, `__townNames()`, `__townCam()`'s `speechWanted` and `speechBubble`, `__townPadding()` (the texels round reused places that aren't clear: none); the report's "Between frames" count. Tests: `test/town-picture-service.test.ts`; e2e town-street ("a boss's line starts with its bubble there", the loading screen's roam), `@perf` "Chess Town busy".
 
 ## The feel: `town/feel.ts`
 
@@ -1424,7 +1459,7 @@ noted wherever a slice changed one.
 
 - `packages/app/src/town/`: `TownPage.tsx` (the lazy load, and on a computer the frame round it), `Town.tsx` (the screen, the loop, input, chips, cards, the sky's
   clock, the statues' close-up, the backend and its fallbacks), `press.ts` (a finger as a button), `camera.ts`, `world.ts`, `render.ts`, the street town's `street.ts`, `turn.ts`, `boxes.ts`, `box-draw.ts` (and the art's `town-kit.ts`, `buildings.ts`, `home-boxes.ts`, `dressing.ts`), `paint.ts` (the drawing layer; Canvas 2D),
-  `paint-gl.ts` (its WebGL 2 backend), `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
+  `paint-gl.ts` (its WebGL 2 backend), `picture-service.ts` (the one door for the pictures the device makes), `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
   (one file per home, fourteen in all, the Colosseum's `coliseum.ts`, the park's `park.ts`, the kit of shared pieces and the index),
   `sidekick-sheets.ts` and `sidekicks/*.png` (the sidekicks' baked frames, generated), `CardIcons.tsx` (the card's crossed swords and
   rating bars, inline SVG), `shops/` (inside a shop: `shops.ts` which homes and the crate's words and the buy stub, `room.ts` the room's

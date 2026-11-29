@@ -210,7 +210,9 @@ const chips = (p: Page) =>
 async function carry(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.waitForTimeout(CHAT.holdMs + 200);
+  // (Picked up once the page's own hold is up (`.grab`), not after a fixed wait from the test's side: a busy machine handles the press
+  // late, and a move before the page's hold ends is a scroll of the stream. Main run 46193055074: the box didn't move, 0 of 60 px.)
+  await expect(page.locator(".town-chat")).toHaveClass(/\bgrab\b/, { timeout: CHAT.holdMs + 5_000 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
 }

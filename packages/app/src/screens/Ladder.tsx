@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { LADDER, type LadderAnswer, type LadderRow, type RankView } from "@chessroyale/core";
+import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderRow, type RankView } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -73,7 +73,8 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
       </header>
       <div class="ld-season">
         <strong>Season {answer?.season ?? LADDER.season}</strong>
-        <span class="ld-total">{answer ? totalLine(answer.total) : "Loading…"}</span>
+        {/* (How many are ranked: hidden while PLAYER_COUNTS.show is off, Eric, Nov 29; the line is just "SEASON 1".) */}
+        {PLAYER_COUNTS.show && <span class="ld-total">{answer ? totalLine(answer.total) : "Loading…"}</span>}
       </div>
       <div class="ld-tabs" role="tablist" aria-label="Ranked mode">
         {MODES.map((m) => {

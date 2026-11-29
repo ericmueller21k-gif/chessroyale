@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { BOTS, STATUES, TABLES, TOWN_LINES, sidekickText } from "../packages/app/src/town/world.ts";
 import { BOARD_SEL, aDeployLanded, giveItems, tapInTown, test, townTap, townTapPoint, wearItem } from "./helpers.ts";
+import { TOWN_ITEM_FRAMES } from "@chessroyale/core";
 
 /**
  * The town square (/town; hidden: docs/areas/town-square.md), on a phone and a computer: the page loads, its world is
@@ -570,7 +571,7 @@ for (const st of [
   });
 }
 
-test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Casual' and 'Ranked' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
+test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Ranked' (Nov 27: live) and 'Casual' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/town");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -581,11 +582,10 @@ test("a chess table in the park: a tap on one walks you to a free stool and you 
   const card = page.getByRole("dialog", { name: "Chess table", exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading")).toHaveCount(0);
-  for (const name of ["Casual", "Ranked"]) {
-    const b = card.getByRole("button", { name, exact: true });
-    await expect(b).toBeVisible();
-    await expect(b).toBeDisabled();
-  }
+  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
+  // (Ranked live since Nov 27, Eric: the 1 v 1 search from the table, town-ranked.spec.ts; Casual still to come.)
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
   // You walk to its nearer stool (nobody on it at the start) and sit.
   await expect.poll(async () => (await you(page)).join(","), { message: "you walk to a stool", timeout: 5000 }).toMatch(/^(18|20),26$/);
@@ -783,7 +783,7 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   expect(errors).toEqual([]);
 });
 
-test("a bot sitting at a table: a tap on the table walks you to the free stool; its card's first button plays it ('Play <name> (bot) · <rating>', Casual and Ranked greyed under it); a reload or the back button from the game lands you back at the table", { tag: "@phone-only" }, async ({ page }) => {
+test("a bot sitting at a table: a tap on the table walks you to the free stool; its card's first button plays it ('Play <name> (bot) · <rating>', Ranked and Casual greyed under it); a reload or the back button from the game lands you back at the table", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
   await page.goto("/town?debug");
@@ -797,7 +797,8 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
   const play = card.getByRole("button").first();
   await expect(play).toHaveText(`Play ${bot.name} (bot) · ${bot.rating}`);
   await expect(play).toBeEnabled();
-  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   // You walk to the free (east) stool and sit, across from it; it stays while the card is open.
   await expect.poll(async () => (await you(page)).join(","), { timeout: 5000 }).toBe("20,26");
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
@@ -1290,7 +1291,8 @@ test("the other cards on the same dark look: the boss's, the home's, the Colosse
   await page.waitForTimeout(600);
   await tapAt(page, "table", 7);
   card = page.getByRole("dialog", { name: "Chess table", exact: true });
-  for (const b of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name: b, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
   await onDark("a table's card", []);
   await page.keyboard.press("Escape");
@@ -1393,6 +1395,8 @@ interface RideSeen {
     at: [number, number];
     stepMs: number;
     marks: { side: number; back: number; front: number; drops: number };
+    /** Your destination's gold ring drawn in the last frame (on foot only: Eric, Nov 27). */
+    ring: boolean;
     /** ride-sound.ts `rideSoundState`. */
     sound: { ride: string | null; live: number; loop: unknown[] | null; level: number; rate: number; boings: number; boingsLive: number; decoded: string[] };
   };
@@ -1482,7 +1486,10 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
     await page.waitForTimeout(100);
   }
   expect(seen.size).toBeGreaterThanOrEqual(4);
-  // Walking: its move, its view and its facing the way it goes, and its trail (watched every frame from before the tap: a step is 90 ms).
+  // Walking: its move, its view and its facing the way it goes, and its trail (watched every frame from before the tap). Its steps slowed to
+  // 450 ms for these walks (`__townPace`): at its 90 ms a step, CI's slowest runs drew frames 300 ms apart, none of them in the 3-step walk
+  // down ("move:2:1" never seen, Nov 27, main 3d8b5ae; slowed CPU made it every time). Its pace is checked above, standing.
+  await page.evaluate(() => (window as unknown as { __townPace: (ms: number | null) => void }).__townPace(450));
   await page.evaluate(() => {
     const w = window as unknown as { __townRide: () => RideSeen; __rideSeen: Set<string>; __marksSeen: Set<string> };
     w.__rideSeen = new Set();
@@ -1494,6 +1501,7 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
         const m = r.you.marks;
         for (const k of ["side", "back", "front"] as const) if (m[k]) w.__marksSeen.add(k);
         if (m.drops) w.__marksSeen.add("drops");
+        if (r.you.ring) w.__marksSeen.add("ring");
       }
       requestAnimationFrame(look);
     };
@@ -1552,11 +1560,14 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await expect.poll(async () => (await rideNow(page)).you.anim).toBe("idle");
   // Standing after walking down: its front view's idle.
   expect([(await rideNow(page)).you.anim, (await rideNow(page)).you.view]).toEqual(["idle", 2]);
+  await page.evaluate(() => (window as unknown as { __townPace: (ms: number | null) => void }).__townPace(null));
+  expect((await rideNow(page)).you.stepMs, "its own pace again").toBe(90);
   const steps = await page.evaluate(() => [...(window as unknown as { __rideSeen: Set<string> }).__rideSeen]);
   // Side (0) walking left and right, mirrored to face its walk; back (1) up and front (2) down, as drawn (never mirrored).
   expect(steps).toEqual(expect.arrayContaining(["move:0:1", "move:0:-1", "move:1:1", "move:2:1", "idle:0:-1", "idle:1:1", "idle:2:1"]));
   expect(steps.filter((s) => /^\w+:[12]:-1$/.test(s))).toEqual([]);
-  // Its trail: Chirp's prints on the squares you left, pointing each way you went; never the droplets while it rides.
+  // Its trail: Chirp's prints on the squares you left, pointing each way you went; never the droplets while it rides, and never the
+  // destination's gold ring (Eric, Nov 27: "only when we're not on anything"): taps and the walk hook alike.
   const marks = await page.evaluate(() => [...(window as unknown as { __marksSeen: Set<string> }).__marksSeen]);
   expect(marks.sort()).toEqual(["back", "front", "side"]);
   // Nothing while you stand: the last prints fade (in 600 ms) and none come.
@@ -1834,5 +1845,46 @@ test("the arrow keys: holding ArrowUp walks you up and the up key lights while i
   await expect.poll(async () => (await you(page))[1], { message: "the on-screen down arrow walks you down", timeout: 8000 }).toBeLessThanOrEqual(r1 - 2);
   await page.mouse.up();
   await expect(down).not.toHaveClass(/\bon\b/);
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
+test("an item that plays in the town (Eric, Nov 27: \"it needs to be playing in the town\"): your pawn wearing the Gift-Wrap Tube twists, its loop's frames painted once as you're dressed, the picture drawn changing as time passes, and walking uploads none of them", { tag: "@phone-only" }, async ({ page }) => {
+  type W = { __townYou: () => { moving: boolean; item: { frames: number; drawn: number } | null } | null; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townPaint: () => { uploads: number; resets: number } };
+  const errors = watchErrors(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first()).toBeVisible();
+  const [tube] = await giveItems(page, [{ def: "gift-tube", color: "cobalt", blemish: 30 }]);
+  await wearItem(page, "weapon", tube!);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await page.evaluate(() => (window as unknown as W).__townHush(true));
+  // The frames drawn over 2 s (its loop is 1.5 s): several of them, each picked by the clock, none made in the frame.
+  const look = () =>
+    page.evaluate(async () => {
+      const w = window as unknown as W;
+      const seen = new Set<number>();
+      const t0 = performance.now();
+      while (performance.now() - t0 < 2000) {
+        await new Promise((go) => requestAnimationFrame(go));
+        const it = w.__townYou()?.item;
+        if (it) seen.add(it.drawn);
+      }
+      return { frames: w.__townYou()?.item?.frames ?? 0, seen: [...seen] };
+    });
+  const still = await look();
+  expect(still.frames, "the tube's loop: its frames").toBe(TOWN_ITEM_FRAMES.items["gift-tube"]!.n);
+  expect(still.seen.filter((i) => i >= 0).length, `frames drawn standing (${still.seen.join(", ")})`).toBeGreaterThanOrEqual(3);
+  // Walking a few squares, the loop still playing: nothing uploaded, no atlas page started again (its frames were kept on the loading screen).
+  const before = await page.evaluate(() => (window as unknown as W).__townPaint());
+  for (const sq of [[25, 20], [20, 20], [22, 17]] as const) {
+    await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq);
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 8000 }).catch(() => undefined);
+  }
+  const walked = await look();
+  expect(walked.seen.filter((i) => i >= 0).length, `frames drawn after the walk (${walked.seen.join(", ")})`).toBeGreaterThanOrEqual(3);
+  const after = await page.evaluate(() => (window as unknown as W).__townPaint());
+  expect(after.uploads - before.uploads, "pictures uploaded while it played and you walked").toBe(0);
+  expect(after.resets - before.resets, "atlas pages started again").toBe(0);
   expect(errors, "no page or console errors").toEqual([]);
 });

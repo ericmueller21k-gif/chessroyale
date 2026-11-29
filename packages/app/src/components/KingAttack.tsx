@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo } from "preact/hooks";
 import { BoardTurn, viewSquare } from "../board-view.ts";
 import { KING_ATTACK, kingAttackHits, lastStandHits, mateAttackDue } from "@chessroyale/chess";
-import { bossKit, type KingAttackKit } from "../characters/kits.ts";
+import { bossKit, kingAttacks, liveKingAttack, type KingAttackKit } from "../characters/kits.ts";
 import { partSize } from "../characters/sprite.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { EFFECTS, type SquareItem } from "../characters/power-art.ts";
@@ -44,14 +44,20 @@ export function kingAttackBeat(t: number): { hit: number; lit: boolean; dim: num
  */
 const warmed = new Set<string>();
 export function prewarmKingAttack(name: string): void {
-  const ka = bossKit(name)?.kingAttack;
+  const kit = bossKit(name);
+  const ka = kit?.kingAttack;
   const key = `${name}:${lightsId()}`;
   if (!ka || warmed.has(key)) return;
   warmed.add(key);
-  prewarmSprite(ka.ch, ka.ch.anims[ka.anim]?.frames ?? []);
-  // (Big Boy's turned one too, for a king to his right: his writing still reads.)
-  if (ka.ch.reads?.length) prewarmSprite(turned(ka.ch), ka.ch.anims[ka.anim]?.frames ?? []);
-  attackTop(ka);
+  // (Each one he can draw: Chandy's at each rifle stage, Armored Birdie's. Moo's in his Full Moon is drawn ahead by Moo.tsx, its glow
+  // a frame at a time.)
+  for (const at of kingAttacks(kit!)) {
+    if (name === "Moo" && at.anim === ka.poweredAnim) continue;
+    prewarmSprite(at.ch, at.ch.anims[at.anim]?.frames ?? []);
+    // (Big Boy's turned one too, for a king to his right: his writing still reads.)
+    if (at.ch.reads?.length) prewarmSprite(turned(at.ch), at.ch.anims[at.anim]?.frames ?? []);
+    attackTop(at);
+  }
   // (Its hits' effect: Hollow's lash, Alfil's jab.)
   const fx = ka.hit("a1", 0, "L", 0).name;
   prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
@@ -182,7 +188,8 @@ export function KingAttack({
   king?: "w" | "b";
 }) {
   const kit = bossKit(boss.name);
-  const ka = kit?.kingAttack;
+  // (As his figure is drawn now: Moo's Full Moon and Armored Birdie powered up, Chandy's rifle at its stage.)
+  const ka = kit && liveKingAttack(kit, boss, now, "bossMove");
   const t = now - startAt;
   // (The battle's lights: his bulbs and his lashes in its colors.)
   syncLights(boss);
@@ -241,8 +248,7 @@ export function KingAttack({
       )}
       {him && (
         <span class={`ka-boss${mirrored && !reads ? " flip" : ""}`} data-mirrored={mirrored ? "1" : "0"} style={{ left: sq(box.x), top: sq(box.y), width: sq(box.w), aspectRatio: `${ch.w} / ${ch.h}`, ...(clipTop > 0 ? { clipPath: `inset(${(clipTop * 100).toFixed(2)}% 0 0 0)` } : {}) }}>
-          {/* (Moo's attack during his Full Moon is drawn powered up: the kit's `poweredAnim`.) */}
-          <SpriteAnim ch={ch} anim={ka.poweredAnim && kit.powered?.on(boss, now, "bossMove") ? ka.poweredAnim : ka.anim} since={startAt} sounds={ka.sounds ?? kit.sounds} id={`attack-${seed}`} />
+          <SpriteAnim ch={ch} anim={ka.anim} since={startAt} sounds={ka.sounds ?? kit.sounds} id={`attack-${seed}`} />
         </span>
       )}
       {/* (Each lash's "−N" says which lash it is, for e2e/king-attack.spec.ts: every one shows.) */}

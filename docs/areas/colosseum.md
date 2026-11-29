@@ -84,7 +84,7 @@ links Eric's notes); this page is what's built.
   the first time it's switched on. Off, the flat pieces exactly as before. Decision: `docs/decisions/2026-10-30-colosseum-3d-pieces.md`.
 - **The overlay** (HTML over the arena, as Eric's mockup; on a phone the bar has no title: Exit, Change seat and the gear): each player's card (portrait, name with "(bot)", ELO, the pieces
   taken, the clock: lit gold for the side to move, tenths under 20 s), the middle (Turn N, the viewers: the crowd's size,
-  "2.1K"), the last four moves (the one just played in gold), the flat board (the game's `Board`, small, silent; Black's
+  "2.1K", hidden while `PLAYER_COUNTS.show` is off, Nov 29), the last four moves (the one just played in gold), the flat board (the game's `Board`, small, silent; Black's
   player view turns it round) with its eval bar ("+0.3", "M3"), a status line ("Game 2 · 3+2", then "White wins on time.
   Next game soon."), the chat's box (empty for now: "Coming soon"), and in the top bar Exit, Change seat and the gear
   (`MatchMenu` with `extra` and `animations`: Sound, **Animations** (the Colosseum's own since Nov 2, Eric: "the default animation

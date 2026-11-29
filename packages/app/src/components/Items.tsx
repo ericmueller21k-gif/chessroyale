@@ -1,13 +1,14 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { render, type ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import { LINE, Region, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
 
 import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
-import { rideCells, useRide } from "./rides/load.ts";
+import { loadRide, rideCells, rideDrawing, useRide } from "./rides/load.ts";
 import type { RideCells } from "../town/ride-cells.ts";
 import { rideScale, scaledAt, scaledSeat, seatAnchor } from "./rides/scale.ts";
 import { TokenArt } from "./TokenArt.tsx";
+import { artKept, artKey, drawLater, inIdle, keepArt, keptArt } from "./item-art-cache.ts";
 
 export { type Finish } from "./item-paint.tsx";
 export { blotchPath } from "./blotches.ts";
@@ -78,12 +79,21 @@ function Snowman({ p, side }: { p: Paint; side: "w" | "b" }) {
  * and its second color, which the item's seed gives (`secondColor`). Drawn upright here, tilted in its group.
  */
 export const TUBE = { x0: 78, x1: 86, top: 16, bottom: 100 };
-/** The tube's stripes, [white, first color, second color]: bands `BAND` tall that climb `RISE` across the tube. */
-export const TUBE_STRIPES = (() => {
-  const BAND = 4.6;
-  const RISE = 6;
+/**
+ * The stripes' heights: each band `BAND` tall climbs `RISE` across the tube; the three (white, first, second) repeat every 3 bands. The
+ * tube is drawn as a cell of two of those turns, `TUBE_TWIST` tall (two, not one: its blemish is measured on the cell, one sample a unit,
+ * and one turn was too few to match its purity within 4%: gift-tube.test.ts).
+ */
+const BAND = 4.6;
+const RISE = 6;
+export const TUBE_TWIST = +(2 * 3 * BAND).toFixed(2);
+/**
+ * Two turns of the tube's stripes, [white, first color, second color], from 0 to `TUBE_TWIST` down (the bands cut at its top and
+ * bottom, Sutherland-Hodgman): the tube is this cell drawn again every `TUBE_TWIST` from just above its top (`TUBE_TILES`), so its
+ * stripes can scroll up it like a barber's pole (Eric, Nov 27) and loop without a seam.
+ */
+export const TUBE_CELL = (() => {
   const out: string[][] = [[], [], []];
-  /** One edge of a band, cut where it leaves the tube's top or bottom (Sutherland-Hodgman, two horizontal lines). */
   const cut = (poly: number[][], y: number, keepBelow: boolean) => {
     const inside = (q: number[]) => (keepBelow ? q[1]! >= y : q[1]! <= y);
     const res: number[][] = [];
@@ -94,19 +104,22 @@ export const TUBE_STRIPES = (() => {
     });
     return res;
   };
-  let k = 0;
-  for (let y = TUBE.top - BAND; y < TUBE.bottom + RISE; y += BAND, k++) {
+  // (Bands from two above the cell, whose low corners reach into it, to the last that starts in it; band j takes color j mod 3.)
+  for (let j = -2; j * BAND < TUBE_TWIST + RISE; j++) {
+    const y = j * BAND;
     const band = [
       [TUBE.x0, y],
       [TUBE.x1, y - RISE],
       [TUBE.x1, y - RISE + BAND],
       [TUBE.x0, y + BAND],
     ];
-    const poly = cut(cut(band, TUBE.top, true), TUBE.bottom, false);
-    if (poly.length >= 3) out[k % 3]!.push(`M${poly.map((q) => q.map((n) => +n.toFixed(2)).join(" ")).join(" L")} Z`);
+    const poly = cut(cut(band, 0, true), TUBE_TWIST, false);
+    if (poly.length >= 3) out[((j % 3) + 3) % 3]!.push(`M${poly.map((q) => q.map((n) => +n.toFixed(2)).join(" ")).join(" L")} Z`);
   }
   return out;
 })();
+/** Where each cell starts: from one band above the tube's top (white first, as it always was) to one turn past its bottom. */
+export const TUBE_TILES = Array.from({ length: Math.ceil((TUBE.bottom - TUBE.top + BAND + TUBE_TWIST) / TUBE_TWIST) }, (_, k) => +(TUBE.top - BAND + k * TUBE_TWIST).toFixed(2));
 /**
  * Item animations (Nov 25, built from the approved Nov 24 mockup; Eric: "anything that's a mythic needs to have some slight
  * animation to it ... not obnoxiously"). CSS only, on transforms and opacity (styles.css, the `ia-` classes): no frame loop,
@@ -131,9 +144,13 @@ const sparkle = (x: number, y: number, r: number) =>
 /**
  * The Gift-Wrap Tube (Nov 25, the mockup's v2; Eric: "I see the confetti coming out. Yeah, I like that more"): every 5.5 s a small
  * puff of confetti bursts from its tip, five bits in its two colors, white and gold, which tumble up and left and fade.
+ * The twist (Eric, Nov 27: "This item is supposed to twist animation like a barber shop pole"): its stripes scroll up it on a loop,
+ * one cell (`TUBE_TWIST`, two turns) every 3 s, wherever it's drawn (not only where it's the focus, like a shiny item's shine; never with
+ * reduced motion): one group of the stripes moves (`ia-twist`, a CSS transform), clipped to the tube; the outline and the confetti
+ * stay. Each cell is drawn with its own blemish and shine (the same in every cell, so the loop has no seam).
  */
 function GiftTube({ p, p2 }: { p: Paint; p2: Paint }) {
-  const [white, first, second] = TUBE_STRIPES;
+  const [white, first, second] = TUBE_CELL;
   // [how far it flies (x, y), how far it turns, its color]: up and to the left, so it stays on the pawn's square.
   const bits: [number, number, number, string][] = [
     [-13, -5, -160, p.hex],
@@ -142,14 +159,30 @@ function GiftTube({ p, p2 }: { p: Paint; p2: Paint }) {
     [-5, -14, 200, "#fbfbf8"],
     [-15, 3, -140, p2.hex],
   ];
+  // (A cell's own box, so its shine rolls across it as it did across the whole tube.)
+  const cell: [number, number, number, number] = [TUBE.x0, 0, TUBE.x1 - TUBE.x0, TUBE_TWIST];
+  const c1 = { ...p, box: cell };
+  const c2 = { ...p2, box: cell };
+  const tube = { x: TUBE.x0, y: TUBE.top, width: TUBE.x1 - TUBE.x0, height: TUBE.bottom - TUBE.top, rx: "1.2" };
   return (
     <g transform="rotate(16 82 58)">
-      {white!.map((d) => (
-        <path key={d} d={d} fill="#fbfbf8" />
-      ))}
-      <Region p={p} name="stripes" d={first!} outline={false} />
-      <Region p={p2} name="stripes2" d={second!} outline={false} />
-      <rect x={TUBE.x0} y={TUBE.top} width={TUBE.x1 - TUBE.x0} height={TUBE.bottom - TUBE.top} rx="1.2" fill="none" {...LINE} {...lw(2.4)} />
+      <clipPath id={`${p.id}-tube`}>
+        <rect {...tube} />
+      </clipPath>
+      <g clip-path={`url(#${p.id}-tube)`}>
+        <g class="ia-twist">
+          {TUBE_TILES.map((y, k) => (
+            <g key={y} transform={`translate(0 ${y})`}>
+              {white!.map((d) => (
+                <path key={d} d={d} fill="#fbfbf8" />
+              ))}
+              <Region p={c1} name={`stripes-${k}`} d={first!} outline={false} />
+              <Region p={c2} name={`stripes2-${k}`} d={second!} outline={false} />
+            </g>
+          ))}
+        </g>
+      </g>
+      <rect {...tube} fill="none" {...LINE} {...lw(2.4)} />
       {bits.map(([dx, dy, r, c], i) => (
         <Pivot key={i} x={82 + (i - 2) * 1.2} y={16.6} cls="ia-confetti" style={`--dx:${dx}px;--dy:${dy}px;--r:${r}deg`}>
           <rect x={80.4 + (i - 2) * 1.2} y={14.8} width="3.2" height="3.6" rx="0.5" fill={c} stroke="#1d1d1f" {...lw(0.7)} />
@@ -1373,25 +1406,104 @@ export function ItemLayer({ def, finish, side = "w" }: { def: string; finish: Fi
  * box measured ahead, so the pawn sits in place while the ride's drawing loads, and the ride appears under it: `data-drawn` once it has).
  * `live` (Nov 25): its animation plays (the crate's reveal, a profile's cosmetics); in the grids and lists it rests still.
  */
-export function ItemArt({ def, finish, side = "w", class: cls, live = false }: { def: string; finish: Finish; side?: "w" | "b"; class?: string; live?: boolean }) {
+export function ItemArt({
+  def,
+  finish,
+  side = "w",
+  class: cls,
+  live = false,
+  kept = false,
+  later = false,
+}: {
+  def: string;
+  finish: Finish;
+  side?: "w" | "b";
+  class?: string;
+  live?: boolean;
+  /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
+  kept?: boolean;
+  /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
+  later?: boolean;
+}) {
   const ride = rideCells(def);
   const d = useRide(ride && def);
+  const [ready, setReady] = useState(!later);
+  const box = useRef<HTMLSpanElement>(null);
+  // (In view as it shows: drawn before the first paint. Otherwise a slice a frame after it, in order. Where its frame is, not where it is:
+  // inside a frame with content-visibility, as the locker's, asking where it is lays the frame out to answer, 79 times a slowed phone's
+  // 3 ms on opening an admin's locker.)
+  useLayoutEffect(() => {
+    if (ready) return;
+    const r = (box.current!.parentElement ?? box.current!).getBoundingClientRect();
+    if (r.top < innerHeight && r.bottom > 0) setReady(true);
+    else return drawLater(() => setReady(true));
+  }, []);
+  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, side) : "";
+  const markup = useMemo(() => (key && ready ? keptArt(key) : undefined), [key, ready]);
+  const svg = useRef<SVGSVGElement>(null);
+  // (Kept once drawn: a ride once its drawing has loaded, not while it's the pawn alone.)
+  useLayoutEffect(() => {
+    if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
+  });
   const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
   const s = Math.max(w, h) * 1.12;
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
-    <span class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`} style={{ "--sw": String(Math.max(0.4, s / 100)) }} data-drawn={ride ? String(+!!d) : undefined}>
-      <svg viewBox={vb} aria-hidden="true">
-        {ride ? (
-          <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
-            <PawnShape side={side} />
-          </RideLayers>
-        ) : (
-          <ItemLayer def={def} finish={finish} side={side} />
-        )}
-      </svg>
+    <span
+      ref={box}
+      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`}
+      style={{ "--sw": String(Math.max(0.4, s / 100)) }}
+      data-drawn={ride ? String(+(!!markup || (!!d && ready))) : undefined}
+    >
+      {markup ? (
+        <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
+      ) : (
+        <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
+          {ready && <ArtInside def={def} finish={finish} side={side} d={d} />}
+        </svg>
+      )}
     </span>
   );
+}
+
+/** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
+function ArtInside({ def, finish, side, d }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined }) {
+  const ride = rideCells(def);
+  return ride ? (
+    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
+      <PawnShape side={side} />
+    </RideLayers>
+  ) : (
+    <ItemLayer def={def} finish={finish} side={side} />
+  );
+}
+
+/**
+ * Draws these items' drawings ahead into the session's keep (item-art-cache.ts), as the locker's cells draw them (white's side), in the
+ * page's idle time a few at a time while `go()` answers true (home's warm-up: Crates.tsx, warmLocker). A ride whose drawing hasn't
+ * loaded is asked for and tried again at the end (once). Answers a stop.
+ */
+export function warmItemArt(items: readonly (Finish & { def: string })[], go: () => boolean): () => void {
+  const todo = items.filter((it) => rideCells(it.def) || ITEM_ART[it.def]).map((it) => ({ it, tries: 0 }));
+  return inIdle(() => {
+    const next = todo.shift();
+    if (!next) return false;
+    const { it } = next;
+    const key = artKey(it.def, it, "w");
+    const d = rideDrawing(it.def);
+    if (artKept(key)) return todo.length > 0;
+    if (rideCells(it.def) && !d) {
+      if (next.tries++ < 1) {
+        void loadRide(it.def);
+        todo.push(next);
+      }
+      return todo.length > 0;
+    }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    render(<ArtInside def={it.def} finish={it} side="w" d={d} />, svg);
+    keepArt(key, svg.innerHTML);
+    return todo.length > 0;
+  }, go);
 }
 
 // ---------------- Rides (Oct 31) ----------------

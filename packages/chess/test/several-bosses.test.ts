@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, type KitBattle } from "./boss-kit-lib.ts";
@@ -26,6 +26,26 @@ const diffKeys = (a: unknown, b: unknown, at = ""): string[] => {
 const sideBoss = (r: MatchRunner, id: string): BossState => r.sideBosses().find((b) => b.id === id)!;
 
 const battle = (bosses: string[], test = "", triggerFrom = 99, maxMoves = 24): KitBattle => ({ boss: bosses[0]!, bosses, seed: 11, side: "w", test, triggerFrom, strikes: [], maxMoves, opening: KIT_OPENING });
+
+describe("several bosses: Chub & Chirp's Pawn Bounce (review of #883)", () => {
+  it("your double push knocked back on his turn reaches the other bosses as a move (Chandy's lock follows the pawn); the Turf is off", async () => {
+    const r = runner(["hopper", "chandy"]);
+    r.deal();
+    await r.score(new Map([["h0", { move: "e2e4", thinkMs: 1000 }]]));
+    expect(r.boss!.id).toBe("hopper");
+    // (A lock of Chandy's on your pushed pawn, as his capture would teach it.)
+    r.state = { ...r.state, bosses: r.state.bosses!.map((o) => (o.id === "chandy" ? { ...o, powers: { ...o.powers!, chandy: { ...o.powers!.chandy!, locks: [{ square: "e4", piece: "p", at: 0 }] } } } : o)) };
+    expect(r.hopDue()).toBe(true);
+    expect(r.applyHop(null)).toEqual({ at: 1, from: "e4", to: "e3" });
+    const board = r.boards.get(0)!;
+    expect(pieceAt(board.fen, "e3")).toEqual({ color: "w", type: "p" });
+    expect(sideBoss(r, "chandy").powers!.chandy!.locks.map((l) => l.square)).toEqual(["e3"]);
+    expect(sideBoss(r, "hopper").powers!.turf ?? null).toBeNull();
+    // (His move from the bounced position, then the next boss's.)
+    await r.playBoss();
+    expect(legalMoves(r.boards.get(0)!.fen).length).toBeGreaterThan(0);
+  });
+});
 
 describe("several bosses: the deal", () => {
   it("deals every boss in the order given, from the starting position, the first to reply; their own seeds, strengths and powers", () => {
@@ -58,14 +78,15 @@ describe("several bosses: the deal", () => {
     const lone = runner(first.settings.bossIds!, "", 5, first.settings);
     expect(lone.sideBosses().map((b) => b.id)).toEqual(first.run.floors[0]);
     expect(lone.boss!.elo).toBe(700);
-    expect(lone.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 700, stockfishShare: 0 });
+    // (Floor 1's draw looser than BOSS_BRAIN's, floor 10's its own, never a gift on either: core floorDraw, carried with the plan.)
+    expect(lone.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 700, stockfishShare: 0, draw: floorDraw(1) });
     // (Folio +150 and Ginger -100 on the roster: off the tower, two strengths; on floor 10, both the floor's 830, alone or a party.)
     expect(runner(["folio", "gingerbread"]).state.bosses!.map((o) => o.elo)).toEqual([2150, 1900]);
     for (const people of [1, 2]) {
       const entrants = Array.from({ length: people }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false }));
       const r = new MatchRunner({ settings: kitSettings({ boss: "folio", bosses: ["folio", "gingerbread"], test: "", maxMoves: 30 }, { towerFloor: 10 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants, raidSide: "w" });
       expect(r.state.bosses!.map((o) => o.elo)).toEqual([830, 830]);
-      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 830, stockfishShare: 0 });
+      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 830, stockfishShare: 0, draw: { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true } });
     }
     // (Floor 60: Stockfish at 2029, each; floor 99: its best every move.)
     const sf = runner(["gingerbread", "clown", "moo"], "", 5, { towerFloor: 60 });
@@ -312,6 +333,33 @@ describe("several bosses: each boss's own turn, and every move reaching every bo
     // (The crowd's board masks the rook where it stands now, and the move's name gives it away no more than Smudgy's own would.)
     expect(r.bossView()?.powers?.camo?.square).toBe("d6");
     expect(r.bossView()?.lastMove?.san).toBe("d6");
+  });
+
+  it("another boss's rook move of Smudgy's hidden rook ends the disguise, as his own would: the rook shows, with his unmasking (Nov 27)", async () => {
+    // (?paint=1: the swap long past, so the rook may strike; Grex slides it d7-e7, as his engine did on main's run of #1006.)
+    const r = runner(["grex", "smudgy"], "", 5, { bossPaintTest: 1 });
+    r.deal();
+    await r.score(new Map([["h0", { move: "c2c3", thinkMs: 1000 }]]));
+    expect(r.boss!.id).toBe("grex");
+    r.applyBossMove("d7e7");
+    expect(sideBoss(r, "smudgy").powers!.camo).toMatchObject({ square: null, reveal: { square: "e7", how: "move", from: "d7" } });
+    expect(sideTracked(sideBoss(r, "smudgy"))).toEqual([]);
+    expect(r.bossView()?.powers?.events).toContainEqual(expect.objectContaining({ kind: "unmask", square: "e7", squares: ["d7", "e7"], reveal: "move", boss: "smudgy" }));
+  });
+
+  it("the test switch ?paint on a shared floor: the other boss never moves the hidden rook (the e2e's square stays Smudgy's); off it, he may", async () => {
+    const r = runner(["grex", "smudgy"], "", 5, { bossPaintTest: 1 });
+    r.deal();
+    await r.score(new Map([["h0", { move: "c2c3", thinkMs: 1000 }]]));
+    const fen = r.boards.get(0)!.fen;
+    const allowed = (r as unknown as { paintHeld(fen: string): string[] | null }).paintHeld(fen)!;
+    expect(legalMoves(fen)).toContain("d7e7");
+    expect(allowed.length).toBeGreaterThan(0);
+    expect(allowed.filter((m) => m.startsWith("d7"))).toEqual([]);
+    expect(allowed).toEqual(legalMoves(fen).filter((m) => !m.startsWith("d7")));
+    // (A battle without the switch: as bossAllowed says.)
+    const plain = runner(["grex", "smudgy"]);
+    expect((plain as unknown as { paintHeld(fen: string): string[] | null }).paintHeld(plain.boards.get(0)!.fen)).toEqual(plain.bossAllowed());
   });
 
 
@@ -575,7 +623,9 @@ describe("several bosses: a tower floor of three, one ultimate each (BATTLE_TOWE
    */
   const trios = (): string[][] => {
     const hidden = new Set(hiddenBosses().map((b) => b.id));
-    const ids = [...new Set([...towerPool(), ...kitBosses().map((d) => d.id).filter((id) => !hidden.has(id))])];
+    // (Never a boss of his own floors, the Stranger: he fights alone there, BATTLE_TOWER.bossFloors, and never shares a floor.)
+    const own = new Set(Object.values(BATTLE_TOWER.bossFloors));
+    const ids = [...new Set([...towerPool(), ...kitBosses().map((d) => d.id).filter((id) => !hidden.has(id) && !own.has(id))])];
     const left = [...ids];
     const out: string[][] = [];
     while (left.length) {

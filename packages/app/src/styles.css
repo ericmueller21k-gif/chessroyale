@@ -4712,12 +4712,19 @@ button.history-label {
 .vote-pawn.in {
   opacity: 0.55;
 }
-/* Gliding into a zone (or back home): across with a soft landing, up a little faster, so it curves. */
+/* Gliding into a zone: a straight line to its spot, a soft landing (Eric, Nov 28: "a straight line to some spot in the square that
+   they vote in ... better than these random curves"). Across and up on the same easing, so the path never bends. */
 .vote-layer.animate .vote-pawn {
   transition:
     left 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 700ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 300ms;
+}
+
+/* A vote after the first opens: each pawn is gone from its zone and fades in on its side, one after another (no walk back:
+   Eric, Nov 28; VOTE_RESET sets the delay and length). Opacity only, on the compositor: a hundred at once stay smooth. */
+.vote-layer.animate .vote-pawn.fresh {
+  animation: vote-fade-in 300ms ease-out backwards;
 }
 
 /* Yours: the same pawn, a little bigger and fully solid (no ring, tag or glow: Eric), on top of everyone else's,
@@ -4737,7 +4744,7 @@ button.history-label {
 .vote-layer.animate .vote-pawn.vote-me {
   transition:
     left 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 450ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 280ms ease-in;
 }
 .vote-pawn.vote-me.can {
@@ -4920,6 +4927,9 @@ button.history-label {
   .vote-layer.animate .vote-pawn,
   .vote-layer.animate .vote-pawn.vote-me {
     transition: opacity 280ms ease-in;
+  }
+  .vote-layer.animate .vote-pawn.fresh {
+    animation: none;
   }
   .vote-board-row.dropping .hb-board piece {
     animation: vote-fade-in 300ms ease-out both;
@@ -6709,6 +6719,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 20px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -8416,6 +8427,32 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-weight: 700;
   opacity: 1;
 }
+/* The crate's Open button under its hero (Eric, Nov 27): the width of the hero and the rows, its height and text as before. */
+.crate-open-btn {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+}
+/* A crate you can open: its art is a button (a tap asks first, see the pop-up below). Looks the same, but for the pointer. */
+.crate-art-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* "Open this crate?": the game's confirm card (MatchMenu's Confirm) centered over the dimmed page. A tap outside closes it. */
+.crate-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
 .odds-list {
   display: grid;
   gap: 6px;
@@ -8785,6 +8822,17 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   width: 64px;
   height: 64px;
 }
+/* Off screen, a cell's drawing isn't styled, laid out or painted, and a shiny one's shine doesn't roll there (Nov 27: an admin's
+   locker of 80 shiny items cost a slowed phone 50 ms a frame). On a frame of its own with 16 px of room round the 64 px drawing (what
+   content-visibility paints is cut at its box, and a hat's pom-pom reaches past the drawing's), its padding taken back by its margin:
+   the same 64 px in the cell, in view or not, so nothing shifts. */
+.locker-art {
+  display: block;
+  padding: 16px;
+  margin: -16px;
+  content-visibility: auto;
+  contain-intrinsic-size: 96px 96px;
+}
 .locker-item strong {
   font-size: 12px;
   line-height: 1.15;
@@ -8928,6 +8976,126 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .ff-button.danger {
   background: linear-gradient(180deg, #d63939 0%, #9b1c1c 60%, #5f0f0f 100%);
 }
+
+/* Rare item frames (Eric, Nov 12; ITEM_FRAMES in settings.ts, docs/decisions/2026-11-27-rare-frames-preview.md): a gold border
+   for Legendary, a diamond one for Mythic, painted on the tile's own border (same widths as an unframed tile: nothing moves). Each
+   gradient has light and dark stops, so it reads on a light and a dark surface alike. Still: no animation. */
+.frame-gold {
+  --frame: linear-gradient(135deg, #fff3b0 0%, #f2b91e 22%, #8a5a00 45%, #ffe27a 62%, #c98c06 80%, #fff3b0 100%);
+}
+.frame-diamond {
+  --frame: linear-gradient(135deg, #ffffff 0%, #8fe3ff 18%, #2f6fdc 38%, #e8fbff 52%, #a78bfa 70%, #38bdf8 86%, #ffffff 100%);
+}
+.locker-item.frame-gold,
+.locker-item.frame-diamond,
+.odds-art.frame-gold,
+.odds-art.frame-diamond {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--frame-fill, var(--surface)), var(--frame-fill, var(--surface))) padding-box,
+    var(--frame) border-box;
+}
+.locker-item.worn {
+  --frame-fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+/* A framed tile keeps its "Worn" ring as a glow, its border being the frame. */
+.locker-item.worn.frame-gold,
+.locker-item.worn.frame-diamond {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* The locker's grid cell: the tile, and its preview control over the tile's right edge, under the count. */
+.locker-cell {
+  position: relative;
+  display: grid;
+}
+.locker-peek {
+  position: absolute;
+  top: 44px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Its tap area: 36 px. */
+.locker-peek::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.locker-cell .locker-covered {
+  right: 32px;
+}
+.peek-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+/* A crate's "Possible items" rows (and the Welcome Crate's rides): each a button that opens the preview. */
+.odds-row.odds-item {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.odds-item .odds-art {
+  position: relative;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+.odds-item .peek-icon {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  stroke-width: 2.8;
+}
+/* The preview: the pawn wearing or riding the item in its own box (the locker preview's blue), framed by its tier. */
+.item-preview-stage {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 200px;
+  height: 200px;
+  padding: 14px;
+  border: 4px solid var(--line);
+  border-radius: 14px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tier) 30%, #13207a) 0%, #0a1150 75%);
+}
+.item-preview-stage.frame-gold,
+.item-preview-stage.frame-diamond {
+  border-color: transparent;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--tier) 30%, #13207a) 0%, #0a1150 75%) padding-box,
+    var(--frame) border-box;
+}
+.item-preview-stage .avatar {
+  width: 100%;
+  height: 100%;
+}
+.item-preview-tier {
+  font-weight: 800;
+  color: color-mix(in srgb, var(--tier) 70%, #fff);
+}
 /* A shiny item's shine rolls across it: slowly over, then a pause. */
 .item-shine {
   mix-blend-mode: screen;
@@ -9024,6 +9192,24 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   }
   .ia-live .ia-puff {
     animation: ia-puff 7s ease-out infinite;
+  }
+}
+/* The Gift-Wrap Tube's twist (Eric, Nov 27: "like a barber shop pole"): its stripes scroll up it, one cell (TUBE_TWIST: two turns, 27.6
+   units) every 3 s, on a loop with no seam. Wherever it's drawn, not only under `.ia-live` (like the shine); one transform, never with
+   reduced motion. Not in the crate strip (review of #1012, S1): at strip speed it can't be seen, and a Fischer spin can draw a
+   dozen tubes in each track (the blurred one under a filter); the reveal card still twists. gift-tube.test.ts checks the distance
+   against TUBE_TWIST. */
+@media (prefers-reduced-motion: no-preference) {
+  .ia-twist {
+    animation: ia-twist 3s linear infinite;
+  }
+  .cox-track .ia-twist {
+    animation: none;
+  }
+}
+@keyframes ia-twist {
+  to {
+    transform: translateY(-27.6px);
   }
 }
 @keyframes ia-flicker {
@@ -9995,6 +10181,19 @@ button.fd-logo {
 }
 .fd-live strong {
   color: var(--fd-text);
+}
+/* The live line's numbers in HunChess gold and bold, the logo's "Chess" (Eric, Nov 28). */
+.fd-live .live-num,
+.rc-online .live-num {
+  color: var(--fd-gold-text);
+  font-weight: 700;
+}
+/* One line whatever the numbers (Nov 28: "1,234 online · 123,456 games played today" wrapped at 320 px and pushed home down). */
+.fd-live-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .fd-dot {
   width: 10px;
@@ -13813,6 +14012,9 @@ button.fd-seat {
   }
   .fd-root.framed .fd-home:not(.queueing) {
     max-width: none;
+    /* Centered down the window as one block, not left at the top with the window's empty space under it (Eric, Nov 29: "center the
+       whole center stuff on desktop"); set by the window, never by what's in it, so nothing moves as it fills. */
+    justify-content: safe center;
   }
   /* Your pawn's card fills its column from the top (Eric: it sat low, with a big empty space above it). */
   .fd-root.framed .fd-hero {
@@ -16239,12 +16441,6 @@ img.qicon {
   width: 100%;
   height: 100%;
 }
-/* A long line under the word wraps to two (Eric, Oct 28: Folio's "Your pieces can't cross it for 4 turns" on one line pushed
-   its portrait off the board's left and the God King's off its right; docs/decisions/2026-10-28-folio-desktop-fixes.md). */
-.fight-banner.power-cut .fb-sub {
-  max-width: 46cqw;
-  text-wrap: balance;
-}
 .fight-banner.power-cut .fb-band {
   /* (Taller than the king-cut's 36%: the name, the power's word and its line stack with room, so the name is whole, Eric, Nov 5.) */
   height: 44%;
@@ -16261,7 +16457,24 @@ img.qicon {
   background: repeating-linear-gradient(115deg, #7e1d5c 0 6cqw, #5b21b6 6cqw 12cqw);
   border-color: #fde68a;
 }
+/* One face for the name, the title and the line under it (Eric, Nov 28: "All the words look different"): the app's own Archivo,
+   the same on a phone and a computer. Sizes: PowerBanner's fitBanner (the title's lines one size, at most two). The name on a
+   dark plate above the title, so the stripes never eat it. docs/decisions/2026-11-28-banner-consistent.md. */
+.fight-banner.power-cut .kc-words {
+  max-width: 42cqw;
+  font-family: Archivo, system-ui, sans-serif;
+}
 .fight-banner.power-cut .kc-label {
+  font-family: inherit;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  padding: 0.18em 0.65em;
+  border-radius: 999px;
+  background: rgba(8, 6, 16, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  text-shadow: none;
   color: #fecaca;
   white-space: nowrap;
 }
@@ -16269,7 +16482,7 @@ img.qicon {
   color: #bae6fd;
 }
 .fight-banner.power-cut .kc-text {
-  font-size: 10cqw;
+  font-family: inherit;
   text-shadow:
     5px 5px 0 #0b0b1a,
     0 0 var(--fb-glow, 24px) rgba(252, 165, 165, 0.9);
@@ -16279,24 +16492,27 @@ img.qicon {
     5px 5px 0 #0b0b1a,
     0 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.95);
 }
-.fight-banner.power-cut .fb-sub {
-  font-size: 3.4cqw;
-}
-/* The big word wraps at its spaces within the words' share of the banner (the portraits stay in view); PowerBanner's
-   fitBigWord makes a word that's still too wide smaller (Eric, Nov 1: "MAMMOTH SLAM!" ran off a computer's board). */
-.fight-banner.power-cut .kc-words {
-  max-width: 42cqw;
-}
-.fight-banner.power-cut .kc-text {
-  white-space: normal;
-  text-wrap: balance;
-  line-height: 0.95;
-}
-/* Ginger's thaw names the pieces it frees: a line that can run longer than its title, so it wraps under it rather than
-   widening the words and pushing the faces off the board. */
-.fight-banner.power-cut.thaw .fb-sub {
-  max-width: 50cqw;
+/* The title's lines (one or two, PowerBanner's fit) and the line under it, which wraps inside the words' share. */
+.fight-banner.power-cut .kc-line {
+  display: block;
   text-align: center;
+  line-height: 1;
+}
+.fight-banner.power-cut .fb-sub {
+  max-width: 100%;
+  margin-top: 0.8cqw;
+  font-family: inherit;
+  font-size: 3.6cqw;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-transform: none;
+  text-align: center;
+  text-wrap: balance;
+  /* (The title's dark outline, so it reads on any tone's stripes.) */
+  -webkit-text-stroke: 3px #0b0b1a;
+  paint-order: stroke fill;
+  text-shadow: 2px 2px 0 #0b0b1a;
 }
 /* The rage meter in the boss bar: fills as the boss loses material; flashes for the warning. */
 .rage-meter {
@@ -16538,9 +16754,6 @@ img.qicon {
   border-color: #fdba74;
   box-shadow: 0 0 0 3px #0b0b1a, 0 0 26px rgba(251, 146, 60, 0.6), 0 10px 30px rgba(0, 0, 0, 0.55);
 }
-.fight-banner.power-cut.long .kc-text {
-  font-size: 7.4cqw;
-}
 .fight-banner.power-cut.fire .kc-label {
   color: #fed7aa;
 }
@@ -16722,6 +16935,8 @@ img.qicon {
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rc-online b {
   color: var(--fd-text);
@@ -17787,9 +18002,6 @@ img.qicon {
   background: repeating-linear-gradient(115deg, #6c3d1c 0 7cqw, #b5733a 7cqw 8.5cqw, #6c3d1c 8.5cqw 15cqw);
   border-color: #ffd451;
 }
-.fight-banner.power-cut.western.draw .fb-text {
-  letter-spacing: 0.12em;
-}
 /* His moments on the board: on the board's own squares (eighths of --board-size), over the pieces, never taking a tap. */
 .pg-layer {
   position: absolute !important;
@@ -18208,6 +18420,148 @@ img.qicon {
 .hp-reel-line::after {
   bottom: 0;
   border-bottom-color: #f2c14e;
+}
+/* Turf (Nov 27; Hopper.tsx TurfLayer): his prints and your crowned pawns, one SVG under everything on the board (z-index 1, before the
+   carrots, which draw over it; the last move, check, the move dots and the pieces, z-index 2, over both). The board's colors as they are. */
+.board-wrap > .hp-turf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 1;
+  pointer-events: none;
+}
+/* The hop-around: Chirp on the board (his 84 x 84 frame, TURF_FIGURE), over the pieces, facing the way he hops (drawn facing left). */
+.hp-turf-chirp {
+  position: absolute;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 0.6cqw 0 rgba(0, 0, 0, 0.28));
+}
+.hp-turf-chirp.right {
+  transform: scaleX(-1);
+}
+/* The bar's Turf (TurfBar), in its free room: his holds as pills at the top right, the count under them; one row on a computer. */
+.hp-turfbar {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.hp-holds {
+  display: flex;
+  gap: 4px;
+}
+.hp-hold {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  font: 800 10px/1 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: rgba(243, 236, 224, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* (A bigger tap area than the pill drawn: a finger finds it.) */
+.hp-hold::after {
+  content: "";
+  position: absolute;
+  inset: -7px -2px;
+}
+.hp-hold svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+.hp-hold-at {
+  font-weight: 700;
+  opacity: 0.85;
+}
+.hp-hold.on {
+  color: #1b150e;
+  background: #f79a3d;
+  box-shadow: 0 0 0 1px #ffc97e, 0 0 8px rgba(247, 154, 61, 0.7);
+}
+.hp-hold.open {
+  box-shadow: inset 0 0 0 1px #f79a3d;
+}
+.hp-hold.on.open {
+  box-shadow: 0 0 0 2px #ffe2b8, 0 0 8px rgba(247, 154, 61, 0.7);
+}
+.hp-count {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 11.5px/1 system-ui, -apple-system, sans-serif;
+  color: #f3ece0;
+  white-space: nowrap;
+}
+.hp-count-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hp-count b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.hp-count-mark {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  overflow: visible;
+}
+/* A hold's tap text: under the bar, over the board, pushing nothing. */
+.hp-hold-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 236px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #1f1a14;
+  color: #f3ece0;
+  font: 500 12.5px/1.35 system-ui, -apple-system, sans-serif;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
+}
+/* (Under 360 px a pill keeps its icon and number.) */
+@media (max-width: 359px) {
+  .hp-hold-name {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .hp-turfbar {
+    top: auto;
+    bottom: 2px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .hp-count {
+    order: -1;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .hp-hold-tip {
+    width: 260px;
+  }
 }
 .hp-reel-note {
   position: absolute;
@@ -20958,7 +21312,7 @@ button.sq-tiny {
 /*
  * The 1 v 1 search's bar while you browse (DuelQueueBar.tsx): under the maintenance banner, over every screen; the
  * page starts under it (--qbar-h, part of --banner-h). "Searching 1 v 1 · 0:42 ›" goes back to the search; Cancel
- * leaves the queue. Gold at "Few players online" (its choices are on the stage). A sheet or menu (z-index 50 and up)
+ * leaves the queue. Gold at "Expanding search" (its choices are on the stage). A sheet or menu (z-index 50 and up)
  * covers it.
  */
 .dq-bar {
@@ -21047,7 +21401,7 @@ button.sq-tiny {
 .dq-bar.few :is(.dq-time, .dq-chev) {
   color: inherit;
 }
-/* (Gold says it: no dot, so "Few players online" fits a 320 px phone whole.) */
+/* (Gold says it: no dot, so "Expanding search" fits a 320 px phone whole.) */
 .dq-bar.few .dq-dot {
   display: none;
 }
@@ -21468,7 +21822,7 @@ button.sq-tiny {
   }
 }
 /*
- * Under the stage: Cancel (or which side you play) at the bottom, "Few players online" above it when it comes. Always
+ * Under the stage: Cancel (or which side you play) at the bottom, "Expanding search" above it when it comes. Always
  * as tall as both together, in the search and the versus moment, so the pawns never move when it comes or goes (a
  * bot arriving from it).
  */
@@ -21526,7 +21880,7 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-/* "Few players online right now": one line and two buttons side by side, as tall at 320 px as on a computer. */
+/* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
   flex-direction: column;
@@ -22004,11 +22358,12 @@ button.sq-tiny {
     min-height: 0;
     contain: size;
   }
-  /* (The end page's sizes from its column's height, the board's: 1 from an 810 px window; at 1280 × 600 0.65 (its gap kept at 8 px), so
+  /* (The end page's sizes from its column's height, the board's: 1 from an 810 px window; at 1280 × 600 0.6 (its gap kept at 8 px), so
      the chat keeps 40 px of messages in a column no taller than the board. Were 1 from 800 and 0.69 at 600: the coin strip, Nov 25,
-     took more room than the coins line it replaced.) */
+     took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
+     earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.64px, calc((var(--app-h) - 210px) / 600), 1px);
+    --es-u: clamp(0.6px, calc((var(--app-h) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;
@@ -26215,6 +26570,28 @@ body.mo-on .mm-scrim {
 }
 
 /* The sound report (Settings → Testing, admins). */
+/* An admin's Battle Tower floor (Settings, testing): the number and Set side by side; the line below keeps its height. */
+.tower-jump {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--fd-panel);
+  border-radius: 14px;
+  padding: 12px;
+}
+.tower-jump-row {
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+.tower-jump-row input {
+  flex: 1;
+  min-width: 0;
+}
+.tower-jump-line {
+  min-height: 1.4em;
+  margin: 0;
+}
 .sound-report-text {
   width: 100%;
   box-sizing: border-box;
@@ -26649,7 +27026,8 @@ body.mo-on .mm-scrim {
   box-shadow: inset 0 0 0 1px #f2c14e;
 }
 /* A locked Welcome Crate: greyed a little, with its padlock over the crate (shown, not hidden: its page still opens). */
-.welcome-crate-row.locked {
+.welcome-crate-row.locked,
+.welcome-crate-hero.locked {
   opacity: 0.7;
 }
 .welcome-crate-hero .crate-hero-art {
@@ -26732,6 +27110,19 @@ body.mo-on .mm-scrim {
   width: 96px;
   height: 96px;
   margin: 0 auto;
+}
+/* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
+.unlock-notice .unlock-notice-art {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+}
+.unlock-notice .unlock-notice-art .boss-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 /* A HunChess ride shows no purity (Eric, Nov 6), so no shiny glint over it either. */
 .hunchess .item-shine {
@@ -28065,8 +28456,9 @@ body.mo-on .mm-scrim {
   pointer-events: none;
 }
 /* His oven timers, in the boss bar's prop slot (right of his bars, under the status): a slot for each lump the rules allow at once,
-   side by side, each a kitchen timer at 2x (76 x 44: a computer's bar is one short row, so not the art's 3x there); an empty slot a
-   faint outline of the same size. Absolute, never taking a tap: nothing in the bar moves for them. */
+   side by side, each a kitchen timer at 2x (76 x 44: a computer's bar is one short row, so not the art's 3x there); an empty slot keeps
+   its room but draws nothing (Eric, Nov 28: its outline read as a leftover placeholder). Absolute, never taking a tap: nothing in the
+   bar moves for them. */
 .dd-timers {
   /* (Two timers in the boss's room, a 4 px gap: no wider than the room, Nov 12: his name column moved right as his figure grew.) */
   --dd-w: min(76px, (100cqw - 4px) / 2);
@@ -28083,11 +28475,6 @@ body.mo-on .mm-scrim {
   display: block;
   width: var(--dd-w);
   height: var(--dd-h);
-}
-.dd-slot.empty {
-  box-sizing: border-box;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
 }
 .dd-timer {
   display: block;
@@ -28114,6 +28501,21 @@ body.mo-on .mm-scrim {
     right: auto;
     left: 4px;
     transform: translateY(-50%);
+  }
+}
+
+/* A computer from 1100 px (Eric, Nov 27: "the bottom left of the board, sitting right in front of him", "a bit bigger"): the timers at his
+   feet (Zebra.tsx ZEBRA_UI.sideProp, drawn in .boss-side, which sits on the board's bottom-left corner), in front of him, at 2.5x
+   (95 x 55): the row's right edge 6 px short of the board, its bottom on his feet's line. The bar's room is left empty. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .boss-side > .dd-timers {
+    --dd-w: 95px;
+    z-index: 1;
+    top: auto;
+    right: 6px;
+    bottom: var(--side-lift, 0px);
+    /* (Stacked, one over the other, in the room between him and the board: a row of two reached back over his figure. Eric, Nov 27.) */
+    flex-direction: column-reverse;
   }
 }
 
@@ -29485,4 +29887,159 @@ piece.bd-smashed {
   50% {
     opacity: 0;
   }
+}
+
+/* ---------------- The Stranger's Storm of Two Worlds (components/Stranger.tsx) ---------------- */
+
+/* The storm's ring: one small canvas, scaled up as pixels, the board and STORM_ART.margin (12%) past it each side, over the pieces (its
+   band reaches onto the edge squares a little), never taking a tap. See-through (STORM_ART.see: what it overlaps still shows, Eric,
+   Nov 27). Cut only by the screen's own edges. */
+/* (Past the screen's edge it's cut, never scrolled to, on a phone too: the review of #1009, S1. A computer's game page already clips:
+   `.gm-main:has(.screen.game > .boss-dock)`.) */
+.gm-main:has(.sg-storm) {
+  overflow-x: clip;
+}
+.power-board .sg-storm {
+  position: absolute;
+  left: calc(var(--board-size, 100%) * -0.12);
+  top: calc(var(--board-size, 100%) * -0.12);
+  width: calc(var(--board-size, 100%) * 1.24);
+  height: calc(var(--board-size, 100%) * 1.24);
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.88;
+}
+/* The storm's shade (STORM_ART.dim, dimIn, dimOut; Eric, Nov 27: "everything should get a little dulled, so it's more of a focus on the
+   board during those 3 turns"): one see-through layer over the whole page, added to the page itself by Stranger.tsx (keepShade), so
+   it neither blinks nor fades in again as the match's screens are drawn again. Everything on the page is under it (the boss strip, the
+   line and the moves under the board, the side panels) but the board's row, raised above it while it's up: the board, its pieces and
+   everything drawn on it (the ring, his figure, a banner) stay whole. Never takes a tap. Sheets and pop-ups (10 and up) open over both. */
+.sg-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: rgb(10 8 22 / 0.5);
+  opacity: 0;
+  transition: opacity 0.8s ease-in-out;
+  /* (A layer of its own for as long as it's on the page, so the page isn't laid out in layers again as its fade ends.) */
+  will-change: opacity;
+}
+.sg-shade.on {
+  opacity: 1;
+  transition-duration: 1.2s;
+}
+.sg-shading .board-row {
+  position: relative;
+  z-index: 9;
+}
+/* The storm's rift: one small canvas on the board, scaled up as pixels, under the pieces (a boss's under-layer: over the squares,
+   under the square marks and the pieces), never taking a tap. */
+.board-wrap > .sg-rift {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+  /* (RIFT_ART.see; Eric, Nov 27: "the crack is too distracting, so make it 50% opacity".) */
+  opacity: 0.5;
+}
+/* The swords' ripples, in % of the board (the SVG's units), under his figure and the nudged pieces. */
+.sg-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 2;
+}
+.sg-ripple {
+  fill: none;
+  stroke-width: 0.9;
+}
+.sg-ripple.sg-fire {
+  stroke: #ff7a2a;
+}
+.sg-ripple.sg-ice {
+  stroke: #7fdcff;
+}
+/* His figure on the board: a layer of its own, so his hop (moved and scaled about his feet every frame) repaints nothing under him. */
+.sg-fig {
+  will-change: transform;
+}
+/* His red and blue aura as he charges, his grip on both hilts (a glow by turns, on his own small box). */
+.sg-fig.sg-charge {
+  animation: sg-charge 0.36s steps(2, jump-none) infinite;
+}
+@keyframes sg-charge {
+  from {
+    filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3)) drop-shadow(-1.2cqw 0 1.6cqw rgba(255, 90, 30, 0.85));
+  }
+  to {
+    filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3)) drop-shadow(1.2cqw 0 1.6cqw rgba(95, 211, 255, 0.85));
+  }
+}
+/* His banner, fire into ice. */
+.fight-banner.power-cut.storm .fb-band {
+  background: linear-gradient(90deg, #1a0700, #9a3412 24%, #3b1d4f 50%, #0c4a6e 76%, #04121c);
+  border-color: #e9d5ff;
+  box-shadow: 0 0 0 3px #0b0b1a, -14px 0 26px rgba(251, 146, 60, 0.55), 14px 0 26px rgba(125, 211, 252, 0.55), 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.fight-banner.power-cut.storm .kc-label {
+  color: #f3e8ff;
+}
+.fight-banner.power-cut.storm .kc-text {
+  text-shadow:
+    5px 5px 0 #0b0b1a,
+    -6px 0 var(--fb-glow, 24px) rgba(253, 186, 116, 0.9),
+    6px 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.9);
+}
+
+/*
+ * Ranked at the town's tables (Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a table's Ranked opens the 1 v 1 search over
+ * the town, you seated under it (Eric: "it just does an overlay"). The same stage as PLAY's, in a box of its own over a dimmed town: no
+ * Home on it (Cancel is the way back, still seated); the box is sized to fit any phone with "Expanding search" and Cancel in it.
+ */
+.dv-town-search {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--fd-scrim);
+  touch-action: none;
+}
+.dv-town-box {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--fd-line);
+  border-radius: 16px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.dv-town-box .dv-stage {
+  min-height: 0;
+  padding: 16px 12px 18px;
+}
+.dv-town-box .dv-st-pair {
+  --dv-pw: min(50cqi - 6px, (var(--app-h) - 470px) * 1.08, 160px);
+}
+/* Watching a game from the town: Back to town under the board, the width of the result card. */
+.dv-watch .dv-watch-back {
+  align-self: center;
+  min-width: 180px;
+}
+.town-card .town-vs {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

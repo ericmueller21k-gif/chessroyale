@@ -53,6 +53,7 @@ export const SAWYER_PALETTE: Record<string, string> = {
   U: "#e2c085", // sawdust
   V: "#a97b43",
   z: "#0d0e12", // ground shadow
+  h: "#9fd8ff", // a bead of sweat (rattled)
 };
 
 type Pt = readonly [number, number];
@@ -79,7 +80,7 @@ function stamp(cv: Canvas, cx0: number, cy0: number, rows: readonly string[], x0
 
 // ---- The head: one face per mood. Everything in drawing space (the ground at y 64).
 
-export type Mood = "grin" | "blink" | "smirk" | "glee" | "fierce" | "squint";
+export type Mood = "grin" | "blink" | "smirk" | "glee" | "fierce" | "squint" | "nervous" | "out";
 
 const HX = 12;
 const HY = 4;
@@ -100,6 +101,8 @@ const EYES: Record<string, { l: readonly string[]; r: readonly string[] }> = {
   wild: { l: [".www.", "wwvxw", "wwxxw", ".www."], r: [".wwww.", "wwvxww", "wwxxww", ".wwww."] },
   /** Narrowed (the cut). */
   narrow: { l: [".....", "wwvxw", ".wxx.", "....."], r: ["......", "wvxwww", ".xxww.", "......"] },
+  /** Knocked out (beaten): little white crosses. */
+  out: { l: ["w...w", ".w.w.", "..w..", ".w.w."], r: [".w...w", "..w.w.", "...w..", "..w.w."] },
 };
 const EYE_L: Pt = [23, 19];
 const EYE_R: Pt = [35, 19];
@@ -120,6 +123,10 @@ const FACES: Record<Mood, { eyes: string; mouth: string }> = {
   glee: { eyes: "wild", mouth: "glee" },
   fierce: { eyes: "narrow", mouth: "grit" },
   squint: { eyes: "narrow", mouth: "glee" },
+  /** Rattled: wide eyes, teeth gritted. */
+  nervous: { eyes: "wild", mouth: "grit" },
+  /** Beaten, out cold. */
+  out: { eyes: "out", mouth: "grit" },
 };
 
 function head(mood: Mood): Part {
@@ -401,7 +408,7 @@ const GLOVE_REAR: Part = {
 // ---- Parts and poses.
 
 const { parts: PARTS, add } = lazyParts();
-const MOODS: readonly Mood[] = ["grin", "blink", "smirk", "glee", "fierce", "squint"];
+const MOODS: readonly Mood[] = ["grin", "blink", "smirk", "glee", "fierce", "squint", "nervous", "out"];
 for (const m of MOODS) add(`head:${m}`, () => head(m));
 add("hat", hat);
 add("body", body);
@@ -634,6 +641,69 @@ const boardSaw: Anim = lazyAnim(() => ({
   }),
 }));
 
+/** A bead of sweat sliding off his brow (rattled), `t` frames on, his head moved by (hx, hy). */
+const sweat = (t: number, hx = 0, hy = 0): Speck[] => {
+  const y = OY + 15 + hy + (t % 4) * 2;
+  const x = OX + 50 + hx;
+  return t % 4 === 3 ? [] : [[x, y, "h"], [x, y + 1, "h"]];
+};
+/** Smoke puffing off his saw's motor (gray), `t` frames on. */
+const smoke = ([x, y]: Pt, t: number): Speck[] =>
+  [0, 1, 2].flatMap((i): Speck[] => {
+    const age = (t + i * 2) % 6;
+    const px = Math.round(OX + x + 2 + i - age * 0.5);
+    const py = Math.round(OY + y - 2 - age * 2);
+    return [[px, py, age > 3 ? "C" : "D"], ...(age < 3 ? ([[px + 1, py, "D"]] as Speck[]) : [])];
+  });
+
+/**
+ * Rattled (3+ pawns down; boss-beats.ts `mood`; Eric, Nov 28: every boss nervous when you're about to beat him): the saw quiet, clutched
+ * up to him, his eyes wide and teeth gritted, glancing about, his tail tucked in, trembling, a bead of sweat. Silent.
+ */
+const rattled: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: Array.from({ length: 16 }, (_, i) => {
+    const headDx = Math.floor(i / 4) % 2 ? -1 : 0;
+    const bob = 1 + (i % 2);
+    const p: SawyerPose = { mood: i === 10 ? "blink" : "nervous", bob, headDx, swish: -2, saw: { at: [29, 35], tilt: 24, stroke: 0 } };
+    return f(110, p, { specks: sweat(i, headDx, bob) });
+  }),
+}));
+
+/**
+ * Slumped (his defeat): his knees gone, down on his bottom, his head hung, the saw dropped flat on the ground in front of him, his gloves
+ * still on it. `bob` how far down; the saw stays on the ground (its place doesn't ride his bob).
+ */
+const DROPPED: Pt = [26, 52];
+const slump = (bob: number, p: SawyerPose = {}): SawyerPose => ({ mood: "out", lean: -1, headDy: 2, swish: -2, ...p, bob, saw: { at: [DROPPED[0] + 1, DROPPED[1] - bob], tilt: -4, stroke: 0 } });
+/** Where his saw's motor is in a pose (drawing space): the smoke comes off it. */
+const motorOf = (p: SawyerPose): Pt => sawPoint(sawOf(p), GRIP_REAR);
+const DOWN_AT = 5;
+
+/**
+ * Defeat (Eric, Nov 28: "a defeat animation where they kind of collapse"): his saw sputters and dies in a puff of smoke, he stares at it,
+ * staggers, his knees buckle and he slumps down on his bottom, the saw dropped smoking in front of him (`hop`: the thump); `defeatLoop`
+ * keeps him there, out cold, his head nodding, the saw still smoking.
+ */
+const defeat: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    f(90, { mood: "glee", saw: { tilt: 17, stroke: 2 } }, { cue: "rev", shake: [1, 0] }),
+    f(90, { mood: "nervous", saw: { tilt: 16, stroke: 1 } }, { shake: [-1, 0], specks: smoke(motorOf({ saw: { tilt: 16 } }), 0) }),
+    f(160, { mood: "nervous", bob: 1, headDx: -1, saw: { tilt: 12 } }, { specks: smoke(motorOf({ bob: 1, saw: { tilt: 12 } }), 1) }),
+    f(120, { mood: "out", lean: 2, headDx: 1, saw: { tilt: 26 } }, { specks: smoke(motorOf({ lean: 2, saw: { tilt: 26 } }), 2) }),
+    f(120, { mood: "out", lean: -2, bob: 2, saw: { at: [28, 42], tilt: -20 } }),
+    f(110, { mood: "out", bob: 4, saw: { at: [29, 46], tilt: -34 } }),
+    f(120, slump(DOWN_AT, { headDy: 0 }), { cue: "hop", shake: [1, 0] }),
+    f(160, slump(DOWN_AT, { headDy: 1, swish: -1 }), { specks: smoke(motorOf(slump(DOWN_AT)), 0) }),
+    f(200, slump(DOWN_AT), { specks: smoke(motorOf(slump(DOWN_AT)), 1) }),
+  ],
+}));
+const defeatLoop: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: Array.from({ length: 8 }, (_, i) => f(200, slump(DOWN_AT, { headDy: i === 4 || i === 5 ? 3 : 2 }), { specks: smoke(motorOf(slump(DOWN_AT)), i + 2) })),
+}));
+
 /**
  * What he says (his text box: speech.tsx): short, a builder's patter. Reactions are rare (each moment's chance in
  * SAWYER_CHANCE); a power's moment always has its line. The same line for everyone (picked by the moment).
@@ -685,7 +755,7 @@ export const SAWYER: Character = {
   palette: SAWYER_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, rev, sawDown, leap, boardSaw },
+  anims: { idle, rev, sawDown, leap, boardSaw, rattled, defeat, defeatLoop },
 };
 
 /** The part of him a portrait shows (his head and hat), in frame pixels. */

@@ -56,6 +56,13 @@ export const TOWN_FEEL = {
    * for a few seconds"; Town.tsx readyYou): past it the town shows with you on foot and the ride appears the moment it's ready.
    */
   youWaitMs: 1000,
+  /**
+   * (Eric, Nov 27: "shut the town off in browser if u squeeze it too much and it just says a popup like please expand the game to
+   * continue") On a computer (a mouse: hover and a fine pointer), a town box narrower than this (its width over its height) pauses
+   * the town under "Make the window wider to keep playing", back the moment it's wider. Under the narrowest phone's box (a 390 x 844
+   * phone's is 0.49; touch screens never pause); a 1024 px window on a tall screen gives 0.39 to 0.445.
+   */
+  narrowAspect: 0.45,
   // ---- The walk (Eric: "perfect"; square to square "makes it feel like chess").
   /** Your step: one square in this many ms. (Prototype: 90.) */
   youStepMs: 90,
@@ -151,6 +158,11 @@ export const TOWN_FEEL = {
    * buildings no straight line from your square (or the camera's) reaches past the lots are left out; the skyline's towers always show.
    */
   streetCull: true,
+  /**
+   * The grid's cell (squares a side; grid.ts, Nov 28, phase 4): what stands still is listed by the cell it's in, and a frame places,
+   * sorts and plans only the cells within reach of the camera.
+   */
+  gridCell: 6,
   /** A skyline tower no ray from you reaches still shows over the rows out to this far (squares); past it, it's in the haze. */
   streetTowerReach: 8,
   streetTreeFade: 1.5,
@@ -225,18 +237,44 @@ export const TOWN_FEEL = {
    */
   boxStripFine: 1.5,
   boxStripsFine: 24,
-  /** How long a frame may spend getting buildings' roofs ready before they're seen (ms; the nearest first). (Round 4: 2.5 before.) */
-  boxBakeMs: 1.5,
-  /** The same while you stand still and the view isn't turning (Nov 11: a still frame has room, and what a look round shows gets ready sooner). */
-  boxBakeStillMs: 4,
+  /**
+   * The picture service (Nov 28, the town's structure, phase 2; picture-service.ts): what the device makes itself (a name tag, a
+   * bubble, an outfit, a ride's frames) is made and uploaded between frames, never in one.
+   * `picSliceMs`: the most one slice between two frames spends (ms). (Until then a frame spent up to `boxBakeMs`, 1.5, or 4 standing
+   * still, painting roofs ahead: every roof is the build's baked picture now.)
+   * `picRoom`: the room each group of pictures has on the GPU beyond what the loading screen puts there, in texels (a 2048 px atlas
+   * page is 4.2 million, 16 MB): the text's (55 players' tags and a few bubbles, with room to spare); the looks' (outfits, rides).
+   * When a group is full the picture least lately drawn makes room; no page is ever started again.
+   * `tagPicSizes`, `namePicSizes`: the font sizes a name tag's and a home's name's picture is made at, rising (a tag shows at 8 to 12
+   * px, a name at 12 to 20): one each, the biggest, scaled down by the GPU.
+   * `picOneSizeFrom`: the device pixel ratio from which that is so (a phone, a 2x laptop: it can't be told from a picture a size, for
+   * a seventh of the pixels). Under it (a 1x screen) a label keeps a picture for every size it shows at, as before: there small text
+   * scaled down goes dim (a tag's white on blue, 8 px: 3% of its pill's pixels fully white, 0.6% scaled), and its text is a quarter
+   * of a 2x screen's pixels anyway. docs/decisions/2026-11-28-town-picture-service.md.
+   */
+  picSliceMs: 3,
+  picRoom: { text: 3_000_000, looks: 6_000_000 },
+  tagPicSizes: [12] as readonly number[],
+  namePicSizes: [20] as readonly number[],
+  picOneSizeFrom: 1.5,
   /**
    * The street town's loading screen (Nov 11, Eric: "loads it all in at once and then it stays there"; Town.tsx `loadTown`): the work done
    * between two of its frames (ms; the bar moves between them), and the bar's share for painting every picture (the rest: uploading them).
    */
   loadSliceMs: 40,
   loadPaintShare: 0.5,
-  /** How long it waits for the sidekicks' sheets (ms; they load as the town opens): past it, one not in yet is drawn when it's in, as before. */
-  loadSheetWaitMs: 3000,
+  /** (Nov 28, the build's baked pictures: baked.ts) The share of the pictures' part of the bar that is their files coming in; the rest, each put in its place. */
+  loadFetchShare: 0.8,
+  /**
+   * (Nov 28, Eric: "I don't want it to lag at all when the town loads"; "Load the town first so it doesn't lag") The warm-up: frames drawn
+   * under the loading card, each waited for on the GPU (`settle`), so the first use of the textures and shaders is paid there, until this
+   * many in a row are settled: under loadWarmSmoothMs, or at most loadWarmSettled times the quickest so far (a device slow at its steady
+   * speed). No time cap; loadWarmMaxFrames only stops a device whose frames never settle.
+   */
+  loadWarmFrames: 3,
+  loadWarmSmoothMs: 20,
+  loadWarmSettled: 1.3,
+  loadWarmMaxFrames: 30,
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,
@@ -629,9 +667,6 @@ export const TOWN_FEEL = {
    * of the glide (1: all the way): they'd stand between the camera and the statue.
    */
   closeNearFade: 1,
-  /** The close-up drawings are made this long after the page opens, a slice a frame (at most this many ms of work a frame). */
-  closeBuildAfterMs: 1500,
-  closeBuildBudgetMs: 4,
   /**
    * The quote renders in line by line once the camera arrives (the panel's squiggles fading as the first line comes): each
    * line fades in over this many ms, this long after the one above...

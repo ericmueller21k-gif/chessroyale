@@ -1,7 +1,10 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { expect, type Page, type Route } from "@playwright/test";
-import { RECLUSE_MUSIC } from "@chessroyale/core";
-import { asAdmin, tapInTown, test, townHeld, townTap } from "./helpers.ts";
+import { RECLUSE_MUSIC, TOWN_BAKED_FALLBACK, TOWN_PICTURES } from "@chessroyale/core";
+import { asAdmin, leaveQueue, pickMode, tapInTown, test, townHeld, townTap } from "./helpers.ts";
+import type { TownManifest } from "../packages/app/src/town/manifest.ts";
+import { ALL_HOMES } from "../packages/app/src/town/world.ts";
+import { unpng } from "../scripts/png.ts";
 
 /**
  * The street town, round 2: the layout (Nov 5; docs/decisions/2026-11-05-street-town-layout.md), in an admin's town only
@@ -46,6 +49,34 @@ type Hooks = {
   __townCam?: () => { zoom: number; zoomTarget: number; focus: number[] };
   __townBossBack?: (id: string) => boolean;
 };
+
+/**
+ * What the GPU should hold for each picture a town's loading screen puts in place, in its order, worked out from the build's own
+ * files (dist/town-pictures: order.json's list for this town, the manifest's places, the pages' pixels): each picture's size and
+ * texels (its colors multiplied into its alpha, as the browser uploads them), hashed as the painter hashes what it holds
+ * (paint-gl.ts `texels`, behind `__townPictureSum(true)`).
+ */
+function bakedTexels(kind: "player" | "admin"): number[] {
+  const dir = "packages/app/dist/town-pictures";
+  const order = JSON.parse(readFileSync(`${dir}/order.json`, "utf8")) as Record<"player" | "admin", number[]> & { manifest: string };
+  const m = JSON.parse(readFileSync(`${dir}/${order.manifest}`, "utf8")) as TownManifest;
+  const names = Object.keys(m.pictures);
+  const pages = new Map<number, ReturnType<typeof unpng>>();
+  return order[kind].map((i) => {
+    const [f, x, y, w, h] = m.pictures[names[i]!]!;
+    let pg = pages.get(f);
+    if (!pg) pages.set(f, (pg = unpng(readFileSync(`${dir}/${m.files[f]!.name}`))));
+    const d = pg.data;
+    let k = Math.imul(Math.imul(0x811c9dc5 ^ w, 16777619) ^ h, 16777619);
+    for (let yy = 0; yy < h; yy++)
+      for (let xx = 0, o = ((y + yy) * pg.w + x) * 4; xx < w; xx++, o += 4) {
+        const a = d[o + 3]!;
+        const pre = (c: number) => Math.round((c * a) / 255);
+        k = Math.imul(k ^ (pre(d[o]!) | (pre(d[o + 1]!) << 8) | (pre(d[o + 2]!) << 16) | (a << 24)), 16777619);
+      }
+    return k >>> 0;
+  });
+}
 
 /** The street town, an admin's, open by day (drawn with WebGL: its only drawing, Nov 6). */
 async function openStreet(page: Page, query = "") {
@@ -114,6 +145,53 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] };
+  type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
+  const grid = async () => (await page.evaluate(() => (window as unknown as W).__townGrid()))!;
+  // The start, facing north at the default step: well under the whole town (measured: 123 of 188 boxes, 679 of 1,020 things on a
+  // phone at a round reach; fewer since the reach took the rim's shape), and nothing missed.
+  const start = await grid();
+  expect(start.missed, "left out at the start").toEqual([]);
+  expect(start.allBoxes).toBeGreaterThan(150);
+  expect(start.allStill).toBeGreaterThan(900);
+  expect(start.boxes / start.allBoxes, "boxes planned at the start, of the town's").toBeLessThan(0.8);
+  expect(start.still / start.allStill, "things placed and sorted at the start, of the town's").toBeLessThan(0.8);
+  let least = 1;
+  const round = async (spots: readonly (readonly [number, number])[], headings: readonly number[]) => {
+    for (const to of spots) {
+      await page.evaluate((t) => (window as unknown as W).__townGlide(t), to);
+      // (The camera there: its focus within a tenth of a square, the shortest way round the wrap.)
+      await expect.poll(() => page.evaluate((t) => { const f = (window as unknown as W).__townCam().focus; return Math.hypot(((((f[0]! - t[0] + 27) % 54) + 54) % 54) - 27, f[1]! - t[1]); }, to), { timeout: 20_000, message: `the camera at (${to})` }).toBeLessThan(0.1);
+      for (const h of headings) {
+        await page.evaluate((d) => (window as unknown as W).__townHeading(d), h);
+        await page.waitForTimeout(250);
+        const g = await grid();
+        expect(g.missed, `left out at (${to}), facing ${h}`).toEqual([]);
+        least = Math.min(least, g.still / g.allStill);
+      }
+    }
+  };
+  // (The park, Fountain Street over the wrap, the south-east corner, the north-east, the Colosseum's plaza, the south-west.)
+  const spots = [[22, 25], [2, 28], [50, 10], [40, 40], [22, 44], [10, 5]] as const;
+  await round(spots, [0, 45, 90, 180, 270, 315]);
+  // Fully in (the rows' sight lines leave things out too), then fully out (the widest reach).
+  for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom).toBeLessThan(0.01);
+  await round(spots.slice(0, 4), [0, 90, 225]);
+  for (let k = 0; k < 4; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as W).__townCam())).zoom, { timeout: 15_000 }).toBeGreaterThan(3.99);
+  await round(spots.slice(0, 4), [0, 90, 225]);
+  // (Somewhere on the way a frame placed under half of what stands in the town.)
+  expect(least, "the least of the town a frame placed").toBeLessThan(0.5);
+  await page.evaluate(() => (window as unknown as W).__townHeading(null));
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
 test("walking down Fountain Street to Ginger Igloo's door: a tap on it walks you there, along the street, to its door square (34, 31), and its card opens", async ({ page }) => {
   const errors = watchErrors(page);
   await openStreet(page);
@@ -171,7 +249,124 @@ test("Smudgy's Art Gallery: a tap walks you to its door square (19, 16); from th
   expect(errors, "no page or console errors").toEqual([]);
 });
 
-test("a park table: a tap on the one ahead on your left walks you to a free stool and you sit; its card shows 'Casual' and 'Ranked' greyed; a tap elsewhere closes it and you stand", async ({ page }) => {
+test("a boss's line starts with its bubble there (Nov 28, the town's structure, phase 2): the bubble's picture is made ahead of the line, between frames, so every frame that draws a speaking boss draws its bubble, from the line's first, and no frame uploads anything", async ({ page }) => {
+  type W = { __townCam: () => { speechLine: string; speechWanted: boolean; speechBubble: boolean }; __townPaint: () => { uploads: number }; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __said?: [string, boolean, boolean, number][] };
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  // To Smudgy's front: he stands there, on screen, near enough to talk.
+  await page.evaluate(() => (window as unknown as W).__townWalk([19, 15]));
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 30_000 });
+  // Every frame from here, after the town's own draw: the line being said, whether the frame drew its speaker (so had a bubble to
+  // draw), whether it drew the bubble, and the frame's uploads. (The bosses' turn to talk is brought forward until one does: a boss
+  // talks only once its line's bubble is made.)
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    const said: [string, boolean, boolean, number][] = (w.__said = []);
+    const f = () => {
+      const c = w.__townCam();
+      said.push([c.speechLine, c.speechWanted, c.speechBubble, w.__townPaint().uploads]);
+      if (!said.some((l) => l[0])) w.__townHush(false);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__said!.filter((l) => l[0] && l[1]).length), { message: "frames drawing a boss as it speaks", timeout: 45_000 }).toBeGreaterThan(5);
+  const said = await page.evaluate(() => (window as unknown as W).__said!);
+  const lines = said.filter((l) => l[0] && l[1]);
+  expect(lines.filter((l) => !l[2]).length, `frames that drew the speaker of "${lines[0]![0]}" and not its bubble (of ${lines.length})`).toBe(0);
+  expect(said.reduce((n, l) => n + l[3], 0), "pictures uploaded inside a frame, the line's first frame among them").toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
+  type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
+  type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  // Nothing moving, nobody talking, the picture service at rest; then the frames held, so the same frame is read before and after.
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    w.__townHush(true);
+    w.__townStill();
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBots().some((b) => b.moving)), { message: "the bots at rest", timeout: 30_000 }).toBe(false);
+  const paint = () => page.evaluate(() => (window as unknown as W).__townPaint());
+  const atRest = (what: string) => expect.poll(async () => (await paint()).service.waiting, { message: `${what}: the picture service at rest`, timeout: 30_000 }).toBe(0);
+  const ratio = () => page.evaluate(() => { const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!; return Math.round((cv.width / cv.clientWidth) * 100) / 100; });
+  await atRest("as the town opens");
+  await page.evaluate(() => (window as unknown as W).__townHold(true));
+  /** Your tag as the canvas has it: its pixels (two device pixels round it too), hashed, and the size its picture was made at. */
+  const yourTag = () =>
+    page.evaluate(() => {
+      const t = (window as unknown as W).__townTags().find((x) => x.kind === "you")!;
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+      const k = cv.width / cv.clientWidth;
+      const d = cv.getContext("2d")!.getImageData(Math.round(t.x * k) - 2, Math.round(t.y * k) - 2, Math.round(t.w * k) + 4, Math.round(t.h * k) + 4).data;
+      let h = 0x811c9dc5;
+      for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i]!, 16777619);
+      return { hash: h >>> 0, bytes: d.length, made: t.made };
+    });
+  const before = await yourTag();
+  const p0 = await paint();
+  expect(before.made, "your tag's picture: one, made at 12 px").toBe(12);
+  expect(await ratio(), "a phone's canvas, two device pixels a CSS pixel").toBe(2);
+  // To a 1x screen (a little narrower: the town reads the ratio as its box changes): each label is made again at the new ratio as it's
+  // drawn there (the ones in this frame: your tag, the tags and the sky in view), the one it had drawn meanwhile.
+  const vp = page.viewportSize()!;
+  const cdp = await page.context().newCDPSession(page);
+  // (The delta review of phase 2) The tags as the town's first frame at 1x drew them, read right after it, before any slice of the
+  // picture service has run: an observer of the town's box, made after the town's own, so it's told just after the town has sized
+  // its canvas and drawn (in the same step of the browser's frame; the slices are later tasks).
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+    new ResizeObserver(() => {
+      if (cv.width / cv.clientWidth < 1.5) w.__at1x ??= w.__townTags().map((t) => ({ size: t.size, made: t.made }));
+    }).observe(cv.closest(".town-box")!);
+  });
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 1x" }).toBe(1);
+  // No tag blinks out while its 1x picture is on its way: each is drawn from the 2x one (made at 12 px), scaled, until then. (A 1x
+  // screen has a picture for each size a tag shows at, so every tag's key is a new one there: `nearPic`.)
+  const at1x = (await page.evaluate(() => (window as unknown as W).__at1x)) ?? [];
+  expect(at1x.length, "the tags in the first frame at 1x").toBeGreaterThan(0);
+  expect(at1x.filter((t) => t.made !== 12), `each drawn from its 2x picture meanwhile (${JSON.stringify(at1x)})`).toEqual([]);
+  expect(at1x.some((t) => t.size !== 12), "one of them at another size than its picture's: a stand-in, not its own").toBe(true);
+  await atRest("at 1x");
+  const p1 = await paint();
+  expect(p1.service.made - p0.service.made, "pictures made again at 1x, your tag's among them").toBeGreaterThan(2);
+  // And back: made again at 2x, into the places the first ones left.
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 3, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 2x again" }).toBe(2);
+  await atRest("back at 2x");
+  const p2 = await paint();
+  expect(await yourTag(), "your tag, pixel for pixel as before").toEqual(before);
+  expect(p2.service.made - p1.service.made, "pictures made again at 2x").toBeGreaterThan(2);
+  expect(p2.atlas.reused - p0.atlas.reused, "pictures placed where one let go had been (the 2x labels, where the first 2x ones were)").toBeGreaterThan(0);
+  expect({ pages: p2.atlas.pages, text: p2.atlas.groups[1]!.pages }, "the atlas as deep as it was, the text on its own pages, none more").toEqual({ pages: p0.atlas.pages, text: p0.atlas.groups[1]!.pages });
+  expect({ stuck: p2.service.stuck, evicted: p2.service.evicted, unkept: p2.atlas.unkept, resets: p2.resets }, "none waited for room, none was let go for it, no page started again").toEqual({ stuck: 0, evicted: 0, unkept: 0, resets: 0 });
+  // (The review of phase 2) A place taken again is cleared first, the clear pixels round its new picture too. To 1x once more (the 2x
+  // tags drawn there at 12 px leave their places), then to a 1.5x screen: its tags, three quarters the size, go where 2x ones were. A
+  // smaller picture where a bigger one was kept the old one's texels at its right and bottom edges, a faint line once the GPU scales
+  // it: WebGL 2 refused the clearing upload while premultiplying was on. The atlas's texels are read back here.
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width - 24, height: vp.height, deviceScaleFactor: 1, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 1x again" }).toBe(1);
+  await atRest("at 1x again");
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 1.5, mobile: true });
+  await expect.poll(ratio, { message: "the canvas at 1.5x" }).toBeCloseTo(1.5, 1);
+  await atRest("at 1.5x");
+  const p3 = await paint();
+  const pad = await page.evaluate(() => (window as unknown as W).__townPadding());
+  expect(p3.atlas.reused - p2.atlas.reused, "1.5x pictures placed where a 2x one had been").toBeGreaterThan(0);
+  expect(pad.dirty, `texels that aren't clear round the ${pad.reused} pictures now where another had been`).toBe(0);
+  expect({ stuck: p3.service.stuck, evicted: p3.service.evicted, unkept: p3.atlas.unkept }, "and still none waited for room or was let go for it").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("a park table: a tap on the one ahead on your left walks you to a free stool and you sit; its card shows 'Ranked' (Nov 27: live) and 'Casual' greyed; a tap elsewhere closes it and you stand", async ({ page }) => {
   const errors = watchErrors(page);
   await openStreet(page);
   await expect(canvas(page)).toHaveAttribute("data-sit", "0");
@@ -182,7 +377,8 @@ test("a park table: a tap on the one ahead on your left walks you to a free stoo
   const cv = (await canvas(page).boundingBox())!;
   const card = page.getByRole("dialog", { name: "Chess table", exact: true });
   await expect(card).toBeVisible();
-  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect.poll(async () => (await you(page)).join(","), { message: "you walk to a stool", timeout: 5000 }).toMatch(/^(18|20),31$/);
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
   const stool = (await you(page)).join(",");
@@ -360,6 +556,63 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   await expect(box).toHaveCount(0);
 });
 
+/**
+ * The context lost while the town is still loading (Nov 28, phase 1c): the load waits for it and goes on, and the town shows with
+ * everything the loading screen keeps on the GPU, as an undisturbed load has it: nothing left to upload in a frame as it first shows.
+ * (The files' decoded copies are let go once uploaded, so nothing could be uploaded later from them; and until phase 1c a picture
+ * handed to the painter during the loss, the labels', was dropped and uploaded as it first showed.)
+ */
+test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
+  type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
+  const errors = watchErrors(page);
+  // (Loses the context the first frame the loading card names step `__loseAt`, its bar past 15% for the first; back 400 ms later.)
+  await page.addInitScript(() => {
+    const w = window as unknown as W;
+    const f = () => {
+      const note = document.querySelector(".town-loading .boss-loading-note")?.textContent ?? "";
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas");
+      const share = Number(document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow") ?? 0);
+      const want = sessionStorage.getItem("loseAt");
+      if (want && cv && note.startsWith(want) && (want === "Building" || share > 15)) {
+        const ext = (cv.getContext("webgl2") as WebGL2RenderingContext | null)?.getExtension("WEBGL_lose_context");
+        w.__lostAt = note;
+        ext?.loseContext();
+        setTimeout(() => ext?.restoreContext(), 400);
+        return;
+      }
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  const load = async (loseAt: string | null) => {
+    await page.goto("/version.json");
+    await page.evaluate((at) => (at ? sessionStorage.setItem("loseAt", at) : sessionStorage.removeItem("loseAt")), loseAt);
+    await page.goto("/town?sky=day");
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await expect(page.locator(".town-loading")).toHaveCount(0);
+    const got = await page.evaluate(() => {
+      const w = window as unknown as W;
+      const p = w.__townPaint();
+      // (`off`: pictures of the loading screen's list not on the GPU. `atlas`: its pages, and the pictures kept on them for good.)
+      // (Nov 28, phase 2: `kept` counts the town's own, the build's baked pictures. What the device makes itself is on pages of its own,
+      // and how many are there by now varies a little: a boss on screen as the town opens has its next line's bubble made. Its labels
+      // and its pawns and sky are all there: `made`.)
+      return { lostAt: w.__lostAt ?? null, lost: p.lost, pictures: { baked: p.pictures.baked, open: p.pictures.open }, atlas: { pages: p.atlas.pages, kept: p.atlas.groups[0]!.pictures, unkept: p.atlas.unkept }, made: { labels: p.atlas.groups[1]!.pictures >= 55, looks: p.atlas.groups[2]!.pictures >= 30, stuck: p.service.stuck }, off: w.__townPictureSum(true).each.filter((k) => !k).length };
+    });
+    return got;
+  };
+  const plain = await load(null);
+  expect(plain).toMatchObject({ lostAt: null, lost: false, off: 0, pictures: { baked: true, open: false }, made: { labels: true, looks: true, stuck: 0 } });
+  // (Phase 3: 2,405, with one painting a roof and no wall again a step darker; 3,125 until then.)
+  expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2000);
+  for (const step of ["Loading the town's pictures", "Building"]) {
+    const got = await load(step);
+    expect(got.lostAt, `the context was lost during "${step}…"`).toContain(step);
+    expect({ ...got, lostAt: null }, `lost during "${step}…": the town as an undisturbed load has it`).toEqual(plain);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of walking and turning, and Done shows one panel with the numbers, inside the box; without ?report there's no pill and no panel", { tag: "@phone-only" }, async ({ page }) => {
   type R = { __townReport: () => { state: string; frames: number; summary: { frames: number; p50: number; segs: { name: string; frames: number }[]; worst: unknown[] } | null } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean };
   const errors = watchErrors(page);
@@ -408,7 +661,8 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   // The panel: the device line, the frame rates, a row a part with numbers, the worst frames; all inside the world's box, nothing cut.
   await expect(panel.locator(".tfr-dev")).toContainText(/ratio \d(\.\d+)? \(drawn \d(\.\d+)?\) · \d+×\d+ px · WebGL · /);
   await expect(panel.locator(".tfr-fps b").first()).toHaveText(/^\d+$/);
-  await expect(panel.locator(".tfr-parts tbody tr")).toHaveCount(20);
+  // (21 since Nov 27: "Outside our code" split into "Waiting for the screen" and "Stalls outside our code", town-hitches-2.)
+  await expect(panel.locator(".tfr-parts tbody tr")).toHaveCount(21);
   await expect(panel.locator(".tfr-parts tbody tr").filter({ hasText: "New pictures" }).locator("td").nth(1)).toHaveText(/^\d+(\.\d)?$/);
   await expect(panel.locator(".tfr-worst li")).toHaveCount(s.worst.length);
   if (STILLS) {
@@ -425,8 +679,8 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   expect(errors).toEqual([]);
 });
 
-test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (its pictures kept)", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][] } | null } | null; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townPaint: () => { loading: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number }; pictures: { kept: boolean; saved: number | null | undefined } } };
+test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (both load the build's baked pictures, Nov 28); a lost context brings the card back until every picture is on the GPU again", { tag: "@phone-only" }, async ({ page }) => {
+  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number; close: number }; pictures: { baked: boolean; open: boolean; count: number } } };
   const errors = watchErrors(page);
   const bar = page.locator(".town-loading").getByRole("progressbar", { name: "Loading Chess Town" });
   // The bar's share as it shows (sampled every frame until it goes): it only goes up. And the step named under it (Nov 14), each new one.
@@ -460,6 +714,28 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
   expect(paint.loading).toBe(false);
   expect(paint.atlas.kept, "the town's pictures kept").toBeGreaterThan(1000);
   expect(paint.atlas.unkept, "all of them").toBe(0);
+  // (Nov 28, phase 2) What the device makes itself comes through the picture service, onto atlas pages of its own: the labels (group
+  // 1) and the pawns, outfits and sky (group 2), all there before the first frame. The text is one picture a name, scaled by the GPU:
+  // on a phone 8.7 million pixels until then (a picture for each of a tag's five sizes and a name's nine), about 1.5 million now with
+  // this crowd's tags.
+  expect(paint.atlas.groups[1]!.pictures, "the labels' pictures, on their own pages").toBeGreaterThan(40);
+  expect(paint.atlas.groups[2]!.pictures, "the pawns', outfits' and sky's pictures, on theirs").toBeGreaterThan(10);
+  // (A 1x screen keeps a picture for every size a label shows at, `picOneSizeFrom`: scaled down there, small text goes dim.)
+  const oneSize = test.info().project.name === "phone";
+  expect(paint.atlas.groups[1]!.px, "the text's pixels").toBeLessThan(oneSize ? 2_500_000 : 4_500_000);
+  expect({ stuck: paint.service.stuck, evicted: paint.service.evicted }, "none waited for room, none was let go to make any").toEqual({ stuck: 0, evicted: 0 });
+  // (The delta review of phase 2) The statues' close-ups are made under the loading card too, both ready as it lifts: this roam never
+  // comes to a statue, and asked for only as you walk up to one their long steps would run between the glide's frames.
+  expect(paint.service.close, "the statues' close-ups ready as the card lifts").toBe(2);
+  const tags = (await page.evaluate(() => (window as unknown as R).__townTags())).filter((t) => t.made);
+  expect(tags.length, "tags drawn in the first frame").toBeGreaterThan(0);
+  if (oneSize) expect([...new Set(tags.map((t) => t.made))], `every tag from its one picture, made at 12 px, drawn at ${[...new Set(tags.map((t) => t.size))].sort().join(", ")}`).toEqual([12]);
+  else expect(tags.filter((t) => t.made !== t.size), "on a 1x screen every tag from a picture made at the size it's drawn at").toEqual([]);
+  // (Nov 28, phase 1) None of them painted here: the build's baked files, fetched and uploaded whole (town/baked.ts), then their decoded
+  // copies let go: the GPU holds them (phase 1c).
+  expect({ baked: paint.pictures.baked, open: paint.pictures.open }, "the first visit loads the build's baked pictures, and lets their decoded files go once uploaded").toEqual({ baked: true, open: false });
+  // (Phase 3: 1,645, with one painting a roof and no wall again a step darker; over 2,300 until then.)
+  expect(paint.pictures.count, "pictures the loading screen put in place").toBeGreaterThan(1400);
   // Walking, then a full turn on the spot (360° in about 2 s), then zooming in and out: nothing painted, nothing uploaded (Eric's laptop,
   // Nov 25: "1063 uploads" in 15 s of walking, every worst frame one with uploads), no page started again. (The bosses hushed: a line
   // said is a new picture, its bubble, the one thing made as it comes.)
@@ -499,17 +775,35 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
     expect(s.bakes, `${visit}: pictures painted after the loading screen`).toBe(0);
     expect(s.uploads, `${visit}: pictures uploaded after the loading screen (${(s.uploadsBy ?? []).map(([k, n]) => `${k} ${n}`).join(", ")})`).toBe(0);
     expect(s.resets, `${visit}: atlas pages started again`).toBe(0);
-    expect((await page.evaluate(() => (window as unknown as R).__townPaint())).resets).toBe(0);
+    const after = await page.evaluate(() => (window as unknown as R).__townPaint());
+    expect(after.resets).toBe(0);
+    // (Nov 28, phase 2; its review) And none between frames either. The painter can't upload inside a frame any more, so `uploads`
+    // above is always 0: this is the check behind "load first, then show". The roam needs nothing new (the bosses are hushed, so no
+    // line's bubble is asked for; the statues' close-ups are made under the loading card): a picture the load forgot (the night's
+    // clouds, a crowd's tags) would be made and uploaded a slice after it came into view, and counted here.
+    expect(s.between.ups, `${visit}: pictures uploaded between frames after the loading screen (${s.between.made} made in ${Math.round(s.between.madeMs)} ms, ${s.between.ups} uploaded in ${Math.round(s.between.upMs)} ms)`).toBe(0);
+    expect({ stuck: after.service.stuck, evicted: after.service.evicted, unkept: after.atlas.unkept, failed: after.service.failed }, `${visit}: pictures that waited for room, were let go to make some, or couldn't be made`).toEqual({ stuck: 0, evicted: 0, unkept: 0, failed: 0 });
+    // (Nov 28) The chips' faces: each place's drawn once, on a canvas of its own, however often the chips changed places on the way
+    // (until then a chip's one canvas was cleared and drawn again at every change: 151 times on a walk like this one, where 15 places
+    // had a chip). Every home and the Colosseum, at most.
+    const faces = (await page.evaluate(() => (window as unknown as R).__townChips())).faces;
+    expect(faces, `${visit}: chips' faces drawn`).toBeGreaterThan(4);
+    expect(faces, `${visit}: chips' faces drawn, one a place at most`).toBeLessThanOrEqual(ALL_HOMES.length + 1);
   };
-  // (Nov 25) The context lost and back: every picture on screen uploaded again (on the second visit, each cut from its kept page as it
-  // is): what the GPU holds for each the same as before.
+  // (Nov 25; Nov 28, phase 1c) The context lost and back: nothing is drawn until the town's pictures are on the GPU again. Its loading
+  // card comes back up while its files are fetched again (their decoded copies were let go once uploaded: the service worker has them)
+  // and everything is uploaded as on the loading screen. Then what the GPU holds for every picture is what it held before.
   const lossCheck = async (visit: string) => {
     type S = { __townPictureSum: (each: boolean) => { each: number[] | null } };
     const sums = () => page.evaluate(() => (window as unknown as S).__townPictureSum(true).each!);
     await page.evaluate(() => (window as unknown as { __townHold: (on: boolean) => void }).__townHold(true));
+    // (Nov 28, phase 2) And what the device made itself (the labels, the pawns, the sky): the picture service's, on its own pages.
+    const made = () => page.evaluate(() => (window as unknown as R).__townPaint().atlas.groups.slice(1).map((g) => g.pictures));
+    await expect.poll(() => page.evaluate(() => (window as unknown as R).__townPaint().service.waiting), { message: `${visit}: the picture service at rest`, timeout: 15_000 }).toBe(0);
+    const madeBefore = await made();
     const before = await sums();
     expect(before.every((k) => k !== 0), `${visit}: every kept picture on the GPU`).toBe(true);
-    await page.evaluate(async () => {
+    const card = await page.evaluate(async () => {
       const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
       const ext = (cv.getContext("webgl2") as WebGL2RenderingContext).getExtension("WEBGL_lose_context")!;
       const lost = new Promise((ok) => cv.addEventListener("webglcontextlost", ok, { once: true }));
@@ -519,30 +813,289 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
       const back = new Promise((ok) => cv.addEventListener("webglcontextrestored", ok, { once: true }));
       ext.restoreContext();
       await back;
-      // (A frame drawn: what's on screen uploaded again.)
-      cv.getContext("2d")!.getImageData(0, 0, 1, 1);
+      // (The card is up from the moment the context is back, and until then every picture is off the GPU.)
+      await new Promise((ok) => requestAnimationFrame(ok));
+      return { card: !!document.querySelector(".town-loading [role=progressbar]"), lost: (window as unknown as R).__townPaint().lost };
     });
-    const after = await sums();
+    expect(card, `${visit}: the context back, the loading card up again and nothing drawn yet`).toEqual({ card: true, lost: true });
+    await expect.poll(() => page.evaluate(() => (window as unknown as R).__townPaint().lost), { message: `${visit}: the pictures on the GPU again`, timeout: 30_000 }).toBe(false);
+    await expect(page.locator(".town-loading")).toHaveCount(0);
+    expect(await sums(), `${visit}: every picture on the GPU again, as before the context was lost`).toEqual(before);
+    expect(await made(), `${visit}: and every picture the device made, uploaded again under the card`).toEqual(madeBefore);
+    expect((await page.evaluate(() => (window as unknown as R).__townPaint())).pictures.open, `${visit}: the files' decoded copies let go again`).toBe(false);
     await page.evaluate(() => (window as unknown as { __townHold: (on: boolean) => void }).__townHold(false));
-    const again = after.flatMap((k, i) => (k ? [[k, before[i]]] : []));
-    expect(again.length, `${visit}: pictures uploaded again after the context came back`).toBeGreaterThan(10);
-    expect(again.filter(([a, b]) => a !== b).length, `${visit}: pictures not as they were before the context was lost`).toBe(0);
   };
   await roam("the first visit");
   await lossCheck("the first visit");
-  // The second visit: its pictures' pages uploaded whole (keep-pictures.ts, paint-gl.ts `adopt`, Nov 25), and the labels made again; the same.
-  await expect.poll(() => page.evaluate(() => (window as unknown as R).__townPaint().pictures.saved), { timeout: 60_000 }).not.toBeUndefined();
+  // The second visit: the same files (the service worker's kept copies now), uploaded whole again (paint-gl.ts `adopt`), and the labels
+  // made again; the same.
   await page.goto(at);
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  expect((await page.evaluate(() => (window as unknown as R).__townPaint())).pictures.kept, "the second visit's pictures were kept").toBe(true);
+  expect((await page.evaluate(() => (window as unknown as R).__townPaint())).pictures.baked, "the second visit loads the baked pictures too").toBe(true);
   await roam("the second visit");
   await lossCheck("the second visit");
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The build's baked town, kept by the service worker (Nov 28, phase 1b: sw-template.js TOWN_FILE, town/baked-files.ts). Home fetches
+ * this town's files when idle, before any visit to the town; they're in the worker's cache then, each under its contents' name, and the
+ * town loads them.
+ */
+/**
+ * The town loads by district (Nov 29, the town's structure, phase 4, job C: town/district-load.ts,
+ * docs/decisions/2026-11-29-town-loads-by-district.md). Today every district is within the camera's reach of the plan's start (24 to 46
+ * squares of a town 54 across), so an ordinary load is every full page and no far copy. `?townreach=N` (a test switch) takes the reach
+ * as N squares, `?townat=c,r` starts you on a square and `?townpages=N` sets the atlas pages the town's own pictures may fill: the town
+ * as it will load once it's bigger than the camera's reach.
+ */
+test("by district (Nov 29, phase 4, job C): an ordinary load holds every district in full and no far copy; with a short reach the districts out of it are in from afar before the loading card lifts, none with nothing, and their full pages go up between frames until every picture is on the GPU as an ordinary load has it; with too little room the farthest stay from afar, and one's page goes for a nearer one's", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  type Town = { room: number; files: number; far: number; soft: number; bare: number; farDraws: number };
+  type W = { __townPaint: () => { uploads: number; inFrames: number; resets: number; pictures: { open: boolean; files: number }; districts: { full: string[]; far: string[]; bare: string[]; busy: string | null }; atlas: { keptPages: number; town: Town } }; __townPictureSum: (each: boolean) => { n: number; each: number[] } };
+  const errors = watchErrors(page);
+  const paint = () => page.evaluate(() => (window as unknown as W).__townPaint());
+  const each = () => page.evaluate(() => (window as unknown as W).__townPictureSum(true).each);
+  const open = async (query: string) => {
+    await page.goto(`/town?sky=day${query}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  };
+  /** Waits until no district is coming in and none has for three seconds (between two jobs there's a moment with none under way). */
+  const atRest = async () => {
+    let same = 0;
+    let last = "";
+    await expect(async () => {
+      await page.waitForTimeout(750);
+      const d = (await paint()).districts;
+      const now = d.busy === null ? d.full.join() : "";
+      same = now && now === last ? same + 1 : 0;
+      last = now;
+      expect(same, `districts at rest (${d.busy ?? "none"} coming in)`).toBeGreaterThanOrEqual(4);
+    }).toPass({ timeout: 150_000, intervals: [0] });
+    return paint();
+  };
+  // An ordinary load, from the plan's start: all twelve districts in full, no far copy fetched or held, nothing drawn from one.
+  await open("");
+  const whole = await paint();
+  expect([whole.districts.full.length, whole.districts.far, whole.districts.bare, whole.districts.busy]).toEqual([12, [], [], null]);
+  expect(whole.atlas.town, "every file a full page, every picture in full").toMatchObject({ far: 0, soft: 0, bare: 0, farDraws: 0 });
+  expect(whole.atlas.keptPages, "the town's own atlas pages, as before it loaded by district").toBeLessThanOrEqual(TOWN_PICTURES.atlasPages);
+  const texels = await each();
+  expect(texels.filter((t) => !t).length, "pictures the GPU doesn't hold in full").toBe(0);
+
+  // A short reach, from the south-west corner, with room for everything: the north and the park are out of it. Before the card lifts
+  // each is there from afar (its far copy; none of its pictures with nothing), and what's near is in full.
+  const corner = "&townat=6,6&townreach=4";
+  await open(`${corner}&townpages=8`);
+  const first = await paint();
+  // (Six of them as the card lifts: the nearest may have come in full by the time this reads it.)
+  expect(first.districts.far.length, `districts from afar: ${first.districts.far}`).toBeGreaterThanOrEqual(4);
+  expect(first.districts.bare, "districts with neither copy").toEqual([]);
+  expect(first.districts.full).toEqual(expect.arrayContaining(["meadow-w", "south-w"]));
+  expect(first.atlas.town.far, "far copies on the GPU").toBeGreaterThanOrEqual(6);
+  expect(first.atlas.town.soft, "pictures held from afar only").toBeGreaterThan(100);
+  expect(first.atlas.town.bare, "pictures with neither copy on the GPU").toBe(0);
+  expect(first.pictures.files, "fewer files than an ordinary load's, not more").toBeLessThanOrEqual(whole.pictures.files);
+  // Then the rest come in, nearest first, between frames: never an upload inside one (the painter's running total over every frame
+  // since the load), no page started again, no picture ever bare.
+  let bare = 0;
+  await expect
+    .poll(
+      async () => {
+        const p = await paint();
+        bare += p.atlas.town.bare + p.districts.bare.length;
+        return [...p.districts.far, ...p.districts.bare];
+      },
+      { timeout: 120_000, intervals: [250], message: "districts still from afar" },
+    )
+    .toEqual([]);
+  const all = await paint();
+  expect([all.inFrames + all.resets, bare, all.atlas.town.soft, all.atlas.town.farDraws, all.pictures.open], "uploads inside frames, bare pictures, pictures from afar, decoded files open").toEqual([0, 0, 0, 0, false]);
+  // (A page that went up a strip a slice holds the very texels one uploaded whole does.)
+  expect(await each(), "what the GPU holds for each picture, as an ordinary load has it").toEqual(texels);
+
+  // Too little room for them all (5 pages): what's near comes in, the farthest stay from afar, and nothing is tried over and over.
+  await open(`${corner}&townpages=5`);
+  const tight = await atRest();
+  expect(tight.districts.far.length, `districts left from afar: ${tight.districts.far}`).toBeGreaterThanOrEqual(1);
+  expect(tight.districts.far.every((d) => d.startsWith("north") || d.startsWith("park")), `the farthest ones: ${tight.districts.far}`).toBe(true);
+  expect([tight.atlas.keptPages, tight.atlas.town.bare, tight.districts.bare]).toEqual([5, 0, []]);
+  // The camera taken to the Colosseum's plaza, at the far end: its district's page comes in, and one behind you goes for it (its far
+  // copy stays: still none bare).
+  const gone = tight.districts.far.filter((d) => d.startsWith("north"));
+  expect(gone.length, "a northern district is from afar").toBeGreaterThanOrEqual(1);
+  await page.evaluate(() => (window as unknown as Hooks).__townGlide?.([27, 44]));
+  await expect.poll(async () => (await paint()).districts.full, { timeout: 120_000, intervals: [500], message: "the Colosseum's district in full" }).toContain("north-c");
+  const swapped = await atRest();
+  expect(swapped.districts.far.some((d) => tight.districts.full.includes(d)), `a district in full before is from afar now: ${swapped.districts.far}`).toBe(true);
+  expect([swapped.atlas.keptPages, swapped.atlas.town.bare, swapped.districts.bare, swapped.inFrames, swapped.resets]).toEqual([5, 0, [], 0, 0]);
+  expect(errors).toEqual([]);
+});
+
+test("home fetches Chess Town's baked pictures when idle and the service worker keeps them (Nov 28): none while its queue shows; then every file of a player's town in the worker's cache before the town opens; then the town loads them", { tag: "@phone-only" }, async ({ page }) => {
+  const errors = watchErrors(page);
+  const pngs: string[] = [];
+  page.on("request", (r) => void (/\/town-pictures\/[^/]+\.png$/.test(r.url()) && pngs.push(r.url())));
+  // Home with its queue showing (50 v 50's lobby, people only so it waits; a boss battle's lobby, a match loading and a 1 v 1's search
+  // are the same: home's frame with the queue in it): the network is the match's, and none is fetched ahead however long it shows (the
+  // review of phase 1b, S1). The worker is answering the page by then (a first visit: after its own files are in), which is what the
+  // fetch waits for, never a time (S4).
+  await page.addInitScript(() => localStorage.setItem("brc.matchmaking", "botsoff"));
+  await page.goto(`/?nolanding&pool=bk${Math.random().toString(36).slice(2, 9)}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Keep me in the queue" }).waitFor();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
+  // (The moment home's own effects take to stop, then everything from here on.)
+  await page.waitForTimeout(500);
+  pngs.length = 0;
+  await page.waitForTimeout(TOWN_PICTURES.homeFetchAfterMs + 3000);
+  expect(pngs, "fetched ahead while the queue showed").toEqual([]);
+  await leaveQueue(page);
+  await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first().waitFor({ timeout: 60_000 });
+  // The files this town draws from (the manifest, by the name order.json gives; its sidekicks' frames among them since phase 1c).
+  // Its pages, not their half-size far copies (phase 4, job B: baked, and fetched by nothing until the app loads by district).
+  const kept = () =>
+    page.evaluate(async () => {
+      const order = (await (await fetch("/town-pictures/order.json")).json()) as { manifest: string };
+      const m = (await (await fetch(`/town-pictures/${order.manifest}`)).json()) as { files: { name: string; towns: string[]; far?: true }[] };
+      const want = [order.manifest, ...m.files.filter((f) => f.towns.includes("player") && !f.far).map((f) => f.name)];
+      let n = 0;
+      for (const name of want) if (await caches.match(`/town-pictures/${name}`)) n++;
+      const inCache = async (files: typeof m.files) => (await Promise.all(files.map((f) => caches.match(`/town-pictures/${f.name}`)))).filter(Boolean).length;
+      return { want: want.length, kept: n, admins: await inCache(m.files.filter((f) => !f.towns.includes("player"))), far: await inCache(m.files.filter((f) => f.far)), fars: m.files.filter((f) => f.far).length };
+    });
+  // (Home's fetch starts TOWN_PICTURES.homeFetchAfterMs after it shows, a file at a time, each through the worker: all of them kept.)
+  await expect.poll(async () => ((k) => k.want - k.kept)(await kept()), { message: "files of a player's town, and the manifest, not in the worker's cache yet", timeout: 60_000, intervals: [1000] }).toBe(0);
+  const all = await kept();
+  // (The manifest and 36 files since Nov 29, a full page a district; 48 files until then, a page a group.)
+  expect(all.want).toBeGreaterThan(30);
+  expect(all.admins, "none of an admin's town's own files").toBe(0);
+  expect([all.fars >= 12, all.far], "far copies baked (one a district at least), none fetched").toEqual([true, 0]);
+  // (Each once at most: home never asks again for a file this page has read.)
+  expect(new Set(pngs).size, "each page fetched ahead once").toBe(pngs.length);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  const pictures = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number } } }).__townPaint().pictures);
+  expect(pictures, "the town loaded them").toMatchObject({ baked: true, files: all.want - 1 });
+  expect((await kept()).far, "far copies the town fetched").toBe(0);
   expect(errors).toEqual([]);
 });
 
 // (Its own service worker blocked: page.route sees only what the page fetches itself, never what a worker answers.)
 test.describe(() => {
   test.use({ serviceWorkers: "block" });
+
+  /**
+   * The town loads the build's baked pictures, and only those (Nov 28, the town's structure, phase 1: scripts/bake-town.ts, town/baked.ts;
+   * docs/decisions/2026-11-28-town-load-baked.md, 2026-11-28-town-no-device-painting.md). What the GPU holds for every picture the
+   * loading screen put in place is the build's own file's pixels (`bakedTexels`: worked out here from dist/town-pictures; that those
+   * are the painting code's, packages/app/test/town-bake.test.ts). Nothing is painted on the device since phase 1c: a file that fails
+   * once is asked for again and the town loads; one that keeps failing, and the card says the town didn't load, with Retry.
+   */
+  for (const kind of ["player", "admin"] as const)
+    test(`the town loads the build's baked pictures (Nov 28): ${kind === "admin" ? "an admin" : "a player"}'s town its own files alone, its sidekicks' frames among them, and what the GPU holds for each picture is its file's pixels; a file that fails once is asked for again; one that keeps failing: "The town didn't load. Please retry." with Retry, never a half town`, { tag: "@phone-only" }, async ({ page }) => {
+      type P = { __townPictureSum: (each?: boolean) => { n: number; each: number[] | null }; __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean }; atlas: { unkept: number; groups: { pages: number }[] } } };
+      const errors = watchErrors(page);
+      if (kind === "admin") await asAdmin(page);
+      // (The town this device saved before the build baked its pictures, and its tops: let go once a baked load is in. S5.)
+      const saved = () =>
+        page.evaluate(
+          () =>
+            new Promise<{ pictures: boolean; tops: boolean }>((ok) => {
+              const q = indexedDB.open("hunchess-town", 1);
+              q.onupgradeneeded = () => q.result.createObjectStore("pictures");
+              q.onsuccess = () => {
+                const g = q.result.transaction("pictures").objectStore("pictures").get("town");
+                g.onsuccess = () => (q.result.close(), ok({ pictures: g.result !== undefined, tops: localStorage.getItem("brc.townTops") !== null }));
+              };
+            }),
+        );
+      if (kind === "player") {
+        await page.goto("/version.json");
+        await page.evaluate(
+          () =>
+            new Promise<void>((ok) => {
+              localStorage.setItem("brc.townTops", JSON.stringify({ key: "old", tops: [1] }));
+              const q = indexedDB.open("hunchess-town", 1);
+              q.onupgradeneeded = () => q.result.createObjectStore("pictures");
+              q.onsuccess = () => {
+                const tx = q.result.transaction("pictures", "readwrite");
+                tx.objectStore("pictures").put({ manifest: { key: "old" }, blobs: [] }, "town");
+                tx.oncomplete = () => (q.result.close(), ok());
+              };
+            }),
+        );
+        expect(await saved()).toEqual({ pictures: true, tops: true });
+      }
+      // (Why the town didn't load: said once a page, in the request an error goes in. S3.)
+      const reported: string[] = [];
+      page.on("request", (r) => {
+        if (!r.url().endsWith("/api/problems")) return;
+        for (const e of (JSON.parse(r.postData() ?? "{}") as { errors?: { kind: string; message: string }[] }).errors ?? []) if (e.kind === TOWN_BAKED_FALLBACK.kind) reported.push(e.message);
+      });
+      const pngs: string[] = [];
+      /** A file that fails: `times` requests of it (Infinity: every one). */
+      const fail = { name: "", times: 0 };
+      await page.route("**/town-pictures/*.png", (route) => {
+        const name = route.request().url().split("/").pop()!;
+        pngs.push(name);
+        return name === fail.name && fail.times-- > 0 ? route.abort() : route.continue();
+      });
+      const ready = () => expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+      // The baked files, loaded: this town's alone, its sidekicks' frames among them (a file a sidekick), none painted on the device.
+      await page.goto("/town?sky=day");
+      await ready();
+      const paint = await page.evaluate(() => (window as unknown as P).__townPaint());
+      expect(paint.pictures, "the town loaded the build's baked pictures, and let their decoded files go once uploaded").toMatchObject({ baked: true, open: false });
+      expect(paint.pictures.files, "files fetched").toBe(pngs.length);
+      expect(paint.pictures.files, "files fetched").toBeGreaterThan(20);
+      expect(pngs.filter((n) => n.includes(kind === "admin" ? ".player." : ".admin.")), "files only the other town draws").toEqual([]);
+      // (The ladder's fourteen; an admin's town has Rivet's and Tick's too, the admins-first bosses' kids.)
+      expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(kind === "admin" ? 16 : 14);
+      expect(pngs.filter((n) => n.startsWith("sidekick-timber.")).length, "Rivet's, Timber's kid").toBe(kind === "admin" ? 1 : 0);
+      expect(paint.atlas.unkept, "pictures the atlas couldn't keep").toBe(0);
+      // (Nov 28, phase 3: one painting a roof, and the darker step in the shader, not a second copy of every wall. A player's town's own
+      // pictures took 10 atlas pages until then, 16 MB each on the GPU.)
+      expect(paint.atlas.groups[0]!.pages, "atlas pages of the town's own pictures").toBeLessThanOrEqual(7);
+      if (kind === "player") await expect.poll(saved, { message: "the town this device saved before, let go" }).toEqual({ pictures: false, tops: false });
+      // What the GPU holds for every picture the loading screen put in place, in its order: the build's files' pixels.
+      const want = bakedTexels(kind);
+      const got = (await page.evaluate(() => (window as unknown as P).__townPictureSum(true))).each!;
+      // (Phase 3: 1,530 a player's; 2,250 until then.)
+      expect(want.length, "pictures the loading screen put in place").toBeGreaterThan(1400);
+      expect(got.length, "as many as the build's list for this town").toBe(want.length);
+      expect(got.flatMap((k, i) => (k === want[i] ? [] : [i])).slice(0, 5), "pictures the GPU holds otherwise than the build's files have them").toEqual([]);
+      // One file failing once (a hiccup): asked for again, and the town loads all the same. Nothing to report.
+      const files = [...new Set(pngs)];
+      Object.assign(fail, { name: files[3]!, times: 1 });
+      pngs.length = 0;
+      await page.goto("/town?sky=day");
+      await ready();
+      expect(pngs.filter((n) => n === fail.name).length, "the file that failed once: asked for twice").toBe(2);
+      expect((await page.evaluate(() => (window as unknown as P).__townPaint())).pictures.baked).toBe(true);
+      expect(reported).toEqual([]);
+      // One file failing every time: asked for three times, then the town's box says it didn't load, with Retry, and nothing else:
+      // never a half town (and nothing is painted here instead, as until phase 1c).
+      Object.assign(fail, { name: files[5]!, times: Infinity });
+      pngs.length = 0;
+      await page.goto("/town?sky=day");
+      const box = page.locator(".town-broken");
+      await expect(box).toBeVisible({ timeout: 30_000 });
+      await expect(box).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);
+      expect(pngs.filter((n) => n === fail.name).length, "the file that keeps failing: three tries").toBe(3);
+      await expect(canvas(page)).not.toHaveAttribute("data-ready", "1");
+      await expect(page.locator(".town-loading:not(.town-broken)")).toHaveCount(0);
+      await expect.poll(() => reported, { message: "why, reported once", timeout: 15_000 }).toEqual(["file"]);
+      if (STILLS) await page.screenshot({ path: `${STILLS}/town-pictures-didnt-load-${kind}-${test.info().project.name}.png` });
+      // Retry, the file coming again: the town.
+      fail.times = 0;
+      await box.getByRole("button", { name: "Retry" }).click();
+      await ready();
+      await expect(box).toHaveCount(0);
+      // (The requests that failed, by design.)
+      expect(errors.filter((e) => !files.slice(3, 6).some((f) => e.includes(f)))).toEqual([]);
+    });
   test("the town's first frame doesn't wait for the music (Eric, Nov 14: \"christ it's taking forever\"); then the town's own theme, played in the street (Nov 15), its solos, then every boss theme fetched once, one piece at a time, none decoded, but the Hidden Boss's (fetched as his fight starts); Music off fetches none", { tag: "@phone-only" }, async ({ page }) => {
     const dir = "packages/app/public/music";
     const themes = JSON.parse(readFileSync(`${dir}/themes.json`, "utf8")) as { themes: Record<string, { intro: string | null; loop: string }>; town: { loop: string; solos: { file: string }[] } };

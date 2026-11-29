@@ -83,7 +83,7 @@ import { freestyleStart } from "./chess960.ts";
 import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
@@ -139,6 +139,9 @@ import {
   blackedOut,
   chandyBattle,
   CHANDY_FX,
+  strangerBattle,
+  stormAnswer,
+  type StormAsk,
   dodgeWon,
   mateHeld,
   trainSquare,
@@ -157,6 +160,8 @@ import {
   alfilBattle,
   hopperBattle,
   type HopperStep,
+  fuseClock,
+  fuseIncrement,
   carrotBattle,
   smudgyBattle,
   mooBattle,
@@ -456,7 +461,7 @@ export class MatchRunner {
       boss: {
         id: def.id,
         ...this.firstForm(def.id),
-        powers: { ...initPowers(seed, fen, crowdSide), ...(claimed ? { claimed: true } : {}), ...(setUp ?? {}) },
+        powers: { ...initPowers(seed, fen, crowdSide), ...(claimed ? { claimed: true } : {}), ...(setUp ?? {}), ...(this.settings.bossNoUltTest ? { noUlt: true as const } : {}) },
         tier: this.settings.bossFixedElo || raidBossElo([]),
         // (A tower floor: the floor's strength, no offset or difficulty.)
         elo: this.towerStrength()?.rating ?? bossStrength(this.settings.bossFixedElo || raidBossElo([]), def, this.settings.bossDifficulty),
@@ -618,7 +623,13 @@ export class MatchRunner {
   /** This round's move clock in seconds (see moveClockAt): the same everywhere a clock is set. */
   moveClock(boardId?: number): number {
     // (Dash's clock: a scrambled move's seconds, a slapped move's shorter clock on a raid's timer: dashMoveClock.)
-    return dashMoveClock(this.several() ? this.sideBosses().find((b) => b.id === "dash") : this.state.boss, moveClockAt(this.settings, this.clockMove(boardId)));
+    // (Chub & Chirp's Short fuse, Turf's second hold: a third off. Never on a tower floor: no Turf there.)
+    return fuseClock(this.state.boss, dashMoveClock(this.several() ? this.sideBosses().find((b) => b.id === "dash") : this.state.boss, moveClockAt(this.settings, this.clockMove(boardId))));
+  }
+
+  /** The time control's increment for this round's clock on screen (seconds), less Chub & Chirp's Short fuse cut (Turf). */
+  incrementNow(): number {
+    return fuseIncrement(this.state.boss, this.settings.timeIncrementSeconds);
   }
 
   /**
@@ -636,7 +647,7 @@ export class MatchRunner {
    * and a cap no bank can reach (the bullet bank plus the increment on every move a battle can have), so the bank decides.
    */
   private roundSettings(boardId?: number): Settings {
-    if (!bulletClock(this.state.boss)) return { ...this.settings, moveClockSeconds: this.moveClock(boardId), moveClockSteps: [] };
+    if (!bulletClock(this.state.boss)) return { ...this.settings, moveClockSeconds: this.moveClock(boardId), moveClockSteps: [], timeIncrementSeconds: fuseIncrement(this.state.boss, this.settings.timeIncrementSeconds) };
     return {
       ...this.settings,
       moveClockSeconds: BOSS_POWERS.bulletBankSeconds + BOSS_POWERS.bulletIncrementSeconds * this.settings.bossMaxMoves,
@@ -1484,7 +1495,8 @@ export class MatchRunner {
     // (Test switch ?paint=1: Smudgy's hidden rook steps like a pawn, whose name the e2e reads.)
     const paint = this.settings.bossPaintTest ? smudgyBattle.paintStep(this.battle, this.bossAllowed() ?? legalMoves(fen)) : undefined;
     // (Test switch ?power=lockon: Chandy takes a piece as soon as he can, so his first lock comes early.)
-    const grab = chandyBattle.testMove(this.battle, this.bossAllowed()) ?? undefined;
+    // (Test switch ?power=finisher: the Stranger takes a piece of yours that isn't a pawn whenever he can.)
+    const grab = chandyBattle.testMove(this.battle, this.bossAllowed()) ?? strangerBattle.testMove(this.battle, this.bossAllowed()) ?? undefined;
     // (His brain for this move (brainNow): the Hidden Boss's child's rating now, Armored Birdie's stronger one, or Stockfish.)
     const now = this.brainNow(this.humanBrain?.rating ?? null);
     const brain = this.humanBrain && now.rating !== null ? { ...this.humanBrain, rating: now.rating } : null;
@@ -1497,11 +1509,13 @@ export class MatchRunner {
     const raceLook = this.bossRace(kind);
     this.raceCheck = null;
     const race = raceLook && { ...raceLook, onCheck: (c: RaceCheck) => (this.raceCheck = c) };
+    // (Test switch ?paint=1 or 2 on a shared floor: the other bosses leave Smudgy's hidden rook where it is, so it stays his to move.)
+    const allowed = this.paintHeld(fen);
     const ordinary = async () =>
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), this.bossAllowed(), brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -1517,13 +1531,16 @@ export class MatchRunner {
     const hoops = this.hoopsAsk();
     // (Folio's Crease, wanted with this move: its line on the position after it, on this device's engines, as the host's.)
     const crease = this.creaseAsk();
+    // (The Stranger's storm: its next turn's pick on the position after this move, on this device's engines, as the host's.)
+    const storm = this.stormAsk();
     const move = await ordinary();
     const end = balloon || hoops ? await this.tigerTurnEnd(fen, move, hoops, balloon, engine) : {};
     const line = crease ? await creasePick(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), crease).catch(() => null) : null;
+    const gust = storm ? await stormAnswer(this.opts.engines.length ? this.opts.engines : [engine], applyMove(fen, move), storm).catch(() => "") : null;
     // (A moment that plays with his move known, before it shows: a taught capture's lock, Chandy's. Solo shows it and waits; the sims don't.)
     const holdMs = this.bossMoveMoment(move);
     if (holdMs && beforeShow) await beforeShow(holdMs);
-    this.applyBossMove(move, kind === "stagger", { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}) });
+    this.applyBossMove(move, kind === "stagger", { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}), ...(storm ? { storm: gust } : {}) });
     return move;
   }
 
@@ -1540,7 +1557,7 @@ export class MatchRunner {
    * null: the server sends it to the host with the request for the move; solo works it out in playBoss.
    */
   bossAsks(): BossAsks | null {
-    return pigBattle.asks(this.battle);
+    return pigBattle.asks(this.battle) ?? hopperBattle.asks(this.battle);
   }
 
   /** Wrangler's showdown scout on this device (solo's), searching line-ups while the crowd thinks; null: none. */
@@ -1550,7 +1567,7 @@ export class MatchRunner {
    * The boss's brain when it isn't plain Stockfish (solo's Boss alone sets it as the battle begins: Maia-3 at a
    * rating, with its engine; see BOSS_BRAIN). Null: Stockfish, as everywhere else.
    */
-  humanBrain: { brain: BossBrain; rating: number; stockfishShare?: number; engine: HumanEngineLike } | null = null;
+  humanBrain: { brain: BossBrain; rating: number; stockfishShare?: number; draw?: MaiaDraw; engine: HumanEngineLike } | null = null;
   /** What the brain did with the boss's last move (the admins' debug line). */
   brainNote: BrainNote | null = null;
   /** What the landing guard did with the boss's last move (null: it didn't look); the sims count it. */
@@ -1572,13 +1589,18 @@ export class MatchRunner {
    * How the boss plays this battle (bossBrainFor): an admin's pick (`picked`, "" for the boss's own), and whether Maia
    * may play here at all; a crowd's margin when more than one picks the crowd's moves (not Boss alone). A tower floor: the
    * floor's (floorStrength), alone or a party alike: Maia at its rating, as Boss alone's; Stockfish (at the floor's UCI_Elo, the
-   * boss's elo) from BATTLE_TOWER.stockfishFrom.
+   * boss's elo) from BATTLE_TOWER.stockfishFrom. On Maia the floor's own draw (floorDraw: looser on the first floors, never a gift),
+   * carried with the plan to the device that plays it, solo or online.
    */
   bossBrainPlan(picked: BossBrain | "", maia: boolean): BossBrainPlan | null {
     const b = this.state.boss;
     if (!b) return null;
     const floor = this.towerStrength();
-    if (floor) return floor.brain === "maia" ? bossBrainFor(b.id ?? "", b.elo, picked, maia, { alone: floor.rating }) : { brain: "stockfish", rating: null, stockfishShare: 0 };
+    if (floor) {
+      if (floor.brain !== "maia") return { brain: "stockfish", rating: null, stockfishShare: 0 };
+      const plan = bossBrainFor(b.id ?? "", b.elo, picked, maia, { alone: floor.rating });
+      return plan.brain === "stockfish" ? plan : { ...plan, draw: floorDraw(this.settings.towerFloor!) };
+    }
     return bossBrainFor(b.id ?? "", b.elo, picked, maia, { crowd: this.alive().length > 1, alone: this.settings.bossAloneMaia || undefined });
   }
 
@@ -1669,6 +1691,11 @@ export class MatchRunner {
     return folioBattle.creaseAsk(this.battle);
   }
 
+  /** The Stranger's storm turn comes next: what the host's engines need to pick it after his move now (stormPick), or null. */
+  stormAsk(): StormAsk | null {
+    return strangerBattle.stormAsk(this.battle);
+  }
+
   /**
    * The test trigger (an admin's): the boss's ultimate comes as the next crowd turn begins, without the warning. Does
    * nothing (false) when it can't: no ultimate, spent, the battle over. Never touches a turn in progress.
@@ -1708,19 +1735,25 @@ export class MatchRunner {
 
   /** Hollow's extra move is due (the crowd failed Lights out, and he has played his own move), or Dash's (a failed Scramble Rush). */
   extraMoveDue(): boolean {
-    return hollowBattle.extraMoveDue(this.battle) || dashBattle.extraMoveDue(this.battle);
+    return hollowBattle.extraMoveDue(this.battle) || dashBattle.extraMoveDue(this.battle) || hopperBattle.doubleDue(this.battle);
   }
 
-  /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine. */
+  /** The moment his extra move plays as: Dash's "rushExtra", Chub & Chirp's Double hop "doubleHop", Hollow's "extra". */
+  extraMoveKind(): "extra" | "rushExtra" | "doubleHop" {
+    const id = this.state.boss?.id;
+    return id === "dash" ? "rushExtra" : id === "hopper" ? "doubleHop" : "extra";
+  }
+
+  /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine; Double hop's, his best quiet one. */
   async playExtraMove(engine: EngineLike = this.opts.engines[0]!): Promise<string | null> {
-    const played = await (dashBattle.extraMoveDue(this.battle) ? dashBattle.playExtraMove(this.battle, engine) : hollowBattle.playExtraMove(this.battle, engine));
+    const played = await (hopperBattle.doubleDue(this.battle) ? hopperBattle.playDouble(this.battle, engine) : dashBattle.extraMoveDue(this.battle) ? dashBattle.playExtraMove(this.battle, engine) : hollowBattle.playExtraMove(this.battle, engine));
     this.extraMoveOver(played);
     return played;
   }
 
-  /** Plays his extra move (from the host's engine online; see hollowBattle.applyExtraMove, dashBattle's). Returns it, or null. */
+  /** Plays his extra move (from the host's engine online; see hollowBattle.applyExtraMove, dashBattle's, hopperBattle.applyDouble). Returns it, or null. */
   applyExtraMove(move: string | null): string | null {
-    const played = dashBattle.extraMoveDue(this.battle) ? dashBattle.applyExtraMove(this.battle, move) : hollowBattle.applyExtraMove(this.battle, move);
+    const played = hopperBattle.doubleDue(this.battle) ? hopperBattle.applyDouble(this.battle, move) : dashBattle.extraMoveDue(this.battle) ? dashBattle.applyExtraMove(this.battle, move) : hollowBattle.applyExtraMove(this.battle, move);
     this.extraMoveOver(played);
     return played;
   }
@@ -1812,6 +1845,19 @@ export class MatchRunner {
     return chandyBattle.applyQueenLock(this.battle, answer);
   }
 
+  /**
+   * The moves the boss to move may make (bossAllowed), but with the test switch ?paint=1 or 2 on a shared floor, for every boss
+   * but Smudgy, none of his hidden rook's: the e2e's hidden square then stays his to the end (Nov 27: Grex's engine slid it on
+   * main's run of #1006, revealing it, as any boss's rook move does). Off the switch: bossAllowed, as ever.
+   */
+  private paintHeld(fen: string): string[] | null {
+    const allowed = this.bossAllowed();
+    if (!this.settings.bossPaintTest || !this.several() || this.state.boss?.id === "smudgy") return allowed;
+    const sq = this.sideBosses().find((b) => b.id === "smudgy")?.powers?.camo?.square;
+    const held = sq ? (allowed ?? legalMoves(fen)).filter((m) => !m.startsWith(sq)) : [];
+    return held.length ? held : allowed;
+  }
+
   /** Chandy's locked squares for his move now (the boss request's `lock`: his engine steered toward them), or null. */
   bossLocks(): string[] | null {
     return chandyBattle.steer(this.battle);
@@ -1819,13 +1865,16 @@ export class MatchRunner {
 
   /**
    * A moment of the boss's that plays with his move known, before it shows (Chandy's first captures, chandy.teachCaptures: the
-   * crosshair locks onto the piece he's about to take, chandyBattle.firstLock): marks it and returns how long it holds the screen (ms) before the move may show; 0:
+   * crosshair locks onto the piece he's about to take, chandyBattle.firstLock; the Stranger's capture of a piece of yours that isn't a pawn: his
+   * finisher, strangerBattle.finisher): marks it and returns how long it holds the screen (ms) before the move may show; 0:
    * none. The server holds the host's move that long; solo's playBoss waits (its `beforeShow`).
    */
   bossMoveMoment(move: string): number {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
     if (!(this.bossAllowed() ?? legalMoves(fen)).includes(move)) return 0;
-    return chandyBattle.firstLock(this.battle, move) ? CHANDY_FX.lockOn : 0;
+    if (chandyBattle.firstLock(this.battle, move)) return CHANDY_FX.lockOn;
+    // (The Stranger's finisher on a piece of yours that isn't a pawn: his leap, the strike, then the move.)
+    return strangerBattle.finisher(this.battle, move);
   }
 
   /** Boingo's funhouse: he plays the crowd's move this turn (the funhouse's first, once), before the crowd picks. */
@@ -1937,7 +1986,8 @@ export class MatchRunner {
    * reaches every other boss's trackers as a move (Chandy's lock on the bounced pawn follows it).
    */
   private hopped(hop: HopperStep | null, fenBefore: string): HopperStep | null {
-    if (hop) this.followOthers(`${hop.from}${hop.to}`, fenBefore);
+    // (The hop-around moves nothing on the board.)
+    if (hop && "from" in hop) this.followOthers(`${hop.from}${hop.to}`, fenBefore);
     return hop;
   }
 

@@ -14,7 +14,7 @@ import { asSignedIn, giveItems, test, wearItem, townReady } from "./helpers.ts";
 test.use({ actionTimeout: 15_000 });
 
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
-type Here = { uid: string | null; you: boolean; name: string; at: [number, number]; here: boolean; zzz: boolean; drawn: boolean; look: Record<string, string> | null; pawn: "white" | "black" | null; dressed: boolean; tag: boolean };
+type Here = { uid: string | null; you: boolean; name: string; at: [number, number]; here: boolean; zzz: boolean; drawn: boolean; look: Record<string, string> | null; pawn: "white" | "black" | null; dressed: boolean; tag: boolean; pics: number };
 const hereOf = (p: Page) => p.evaluate(() => (window as any).__townHere() as Here[]);
 const them = async (p: Page, uid: string) => (await hereOf(p)).find((h) => h.uid === uid) ?? null;
 const me = async (p: Page) => (await hereOf(p)).find((h) => h.you)!;
@@ -101,6 +101,8 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
   await openIn(bo, r, "600,900,900");
   const annId = await openIn(page, r, "2,6,600");
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000 }).toBe(true);
+  // (Nov 28) Her name tag's picture is made for Bo's town; it goes with her when she leaves (below).
+  await expect.poll(async () => (await them(bo, annId))?.pics, { timeout: 10_000, message: "Ann's tag made in Bo's town" }).toBeGreaterThan(0);
   let loads = 0;
   page.on("load", () => loads++);
   // Ann idles past 6 s: home, the pop-up over it.
@@ -112,6 +114,9 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
   await expect(dialog(page).getByRole("button")).toHaveText(["OK"]);
   // Bo's town: Ann has gone (the leave Ann's page sent, and the server's own drop).
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 12_000, message: "Ann leaves Bo's town" }).toBe(false);
+  // (Nov 28: until then nothing let a leaver's pictures go, and the text's atlas pages filled with everyone seen on a visit. They're let
+  // go between frames, a beat after she's marked gone, so this waits for it: main run 46190502120 read 1 the moment `here` flipped.)
+  await expect.poll(async () => (await them(bo, annId))?.pics, { timeout: 5_000, message: "the pictures made for her (her tag) are let go as she leaves" }).toBe(0);
   // It stays until OK; OK closes it; no reload or second redirect meanwhile.
   await page.waitForTimeout(2_000);
   await expect(dialog(page)).toBeVisible();

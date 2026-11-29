@@ -1,6 +1,6 @@
-import { BOSS_ROSTER, ENGINE_MAX_ELO, maiaTopRating, playableBosses, rosterWithout, type BossDef } from "./boss.ts";
+import { BOSS_ROSTER, ENGINE_MAX_ELO, maiaTopRating, playableBosses, rosterWithout, unlockReady, type BossDef, type MaiaDraw } from "./boss.ts";
 import { mulberry32, shuffle } from "./rng.ts";
-import { BATTLE_TOWER, type Settings } from "./settings.ts";
+import { BATTLE_TOWER, BOSS_BRAIN, type BossBrainSettings, type Settings } from "./settings.ts";
 
 /**
  * The Battle Tower's climb (docs/decisions/2026-11-18-battle-tower-design.md, section 3; docs/areas/battle-tower.md): how many
@@ -24,6 +24,8 @@ export interface TowerRules {
   lives: number;
   apart: readonly (readonly [string, string])[];
   maxBosses: number;
+  /** Floors that are one boss's alone (BATTLE_TOWER.bossFloors: the Stranger's), by floor. Left out: none. */
+  bossFloors?: Readonly<Record<number, string>>;
 }
 
 /** How many bosses floor `floor` has: the pattern looping (1, 2, 2, 3: floors 1, 5, 9 … one; 4, 8 … three). */
@@ -62,10 +64,75 @@ export function floorStrength(floor: number, bosses: number, s: TowerRules = BAT
 }
 
 /**
+ * How Maia's move is drawn on floor `floor` (a Maia floor): BATTLE_TOWER.carelessDraw's temperature and topP (straight between its rows,
+ * held at the first row before it), from its last row's floor on BOSS_BRAIN's own; never a gift (noGift) on every floor.
+ */
+export function floorDraw(floor: number, rows: TowerDrawRows = BATTLE_TOWER.carelessDraw, own: Pick<BossBrainSettings, "temperature" | "topP"> = BOSS_BRAIN): MaiaDraw {
+  const last = rows[rows.length - 1];
+  if (!last || floor >= last[0]) return { temperature: own.temperature, topP: own.topP, noGift: true };
+  let [f0, t0, p0] = rows[0]!;
+  if (floor <= f0) return { temperature: t0, topP: p0, noGift: true };
+  for (const [f1, t1, p1] of rows.slice(1)) {
+    if (floor <= f1) {
+      const k = (floor - f0) / (f1 - f0);
+      const round = (x: number) => Math.round(x * 1000) / 1000;
+      return { temperature: round(t0 + k * (t1 - t0)), topP: round(p0 + k * (p1 - p0)), noGift: true };
+    }
+    [f0, t0, p0] = [f1, t1, p1];
+  }
+  return { temperature: own.temperature, topP: own.topP, noGift: true };
+}
+
+/**
+ * A draw looser than BOSS_BRAIN's own (a tower floor's first floors: floorDraw), a hotter temperature or a wider topP: the lobby gives no
+ * throw strike on such a battle (BOSS_CHECK.throwLoss was set at BOSS_BRAIN's draw, and an older app draws that way). Never a gift alone
+ * isn't looser: it only takes gifts away.
+ */
+export const drawLooser = (draw: MaiaDraw | undefined, own: Pick<BossBrainSettings, "temperature" | "topP"> = BOSS_BRAIN): boolean =>
+  !!draw && (draw.temperature > own.temperature || draw.topP > own.topP);
+
+/** BATTLE_TOWER.carelessDraw's shape: [floor, temperature, topP] rows in floor order. */
+export type TowerDrawRows = readonly (readonly [number, number, number])[];
+
+/**
  * The bosses the tower deals from, in roster order: every playable boss (a complete character with powers, live for everyone:
  * never the hidden one, never one in the game for admins first) but those resting (`off`: the kill switches, rosterWithout).
  */
-export const towerPool = (off?: readonly string[], roster: readonly BossDef[] = BOSS_ROSTER): string[] => playableBosses(rosterWithout(off, roster)).map((b) => b.id);
+export const towerPool = (off?: readonly string[], roster: readonly BossDef[] = BOSS_ROSTER, opts: { unfinished?: boolean; admin?: boolean } = {}, s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string[] => {
+  const left = rosterWithout(off, roster);
+  // (And the bosses whose own floors these are, once ready to meet and not resting (unlockReady): never in a deck (deal), only on their
+  // floors. While one is in the game for admins first, only an admin's climb (`admin`, the server's read of the session) meets him; a
+  // test switch's server passes `unfinished`, so a test meets him as an admin does (and before his art).)
+  const own = new Set(Object.values(s.bossFloors ?? {}));
+  const floors = left.filter((b) => own.has(b.id) && !off?.includes(b.id) && unlockReady(b, !!opts.unfinished, !!opts.admin));
+  return [...playableBosses(left).map((b) => b.id), ...floors.map((b) => b.id)];
+};
+
+/** The boss floor `floor` is the one boss of (BATTLE_TOWER.bossFloors), when he's in `pool` (ready and not resting); else null. */
+export const floorBoss = (floor: number, pool: readonly string[], s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string | null => {
+  const id = s.bossFloors?.[floor];
+  return id && pool.includes(id) ? id : null;
+};
+
+/** Whether `id` is a boss of his own floors (BATTLE_TOWER.bossFloors): never dealt from a deck. */
+const ownFloors = (id: string, s: Pick<TowerRules, "bossFloors">) => Object.values(s.bossFloors ?? {}).includes(id);
+
+/** The first floor that can unlock `id` (his first own floor, BATTLE_TOWER.bossFloors: the Stranger's 10), or null: not a boss of his own floors. */
+export function unlockFloor(id: string, s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): number | null {
+  const floors = Object.entries(s.bossFloors ?? {}).filter(([, b]) => b === id).map(([f]) => Number(f));
+  return floors.length ? Math.min(...floors) : null;
+}
+
+/**
+ * The bosses a floor WON unlocks (Eric, Nov 27: "you have to beat him to unlock him"): on a floor of a boss's own (BATTLE_TOWER.bossFloors:
+ * the Stranger's 10, 30, 50), him, only when he was on it (`bosses`, the floor as dealt: while he isn't ready or rests, his floor deals
+ * others, and beating them is not beating him). Never a floor lost with a life spent, nor one climbed past: the server writes what this
+ * names as a won floor's result is taken (server tower.ts, `boss_unlocks`; docs/decisions/2026-11-27-stranger-unlock-win.md).
+ */
+export function floorUnlocks(floor: number, bosses: readonly string[], s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string[] {
+  const id = s.bossFloors?.[floor];
+  return id && bosses.includes(id) ? [id] : [];
+}
 
 const apart = (a: string, b: string, s: TowerRules) => s.apart.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 
@@ -168,7 +235,12 @@ function freshDeck(seed: number, n: number, pool: readonly string[], floor: numb
  * before any comes twice. A pool the kill
  * switches left too small for that: the floor before's bosses may come again, never an apart pair; still too small, fewer bosses.
  */
-function deal(run: Pick<TowerRun, "seed" | "deck" | "decks">, floor: number, before: readonly string[], pool: readonly string[], s: TowerRules): Pick<TowerRun, "deck" | "decks"> & { bosses: string[] } {
+function deal(run: Pick<TowerRun, "seed" | "deck" | "decks">, floor: number, before: readonly string[], all: readonly string[], s: TowerRules): Pick<TowerRun, "deck" | "decks"> & { bosses: string[] } {
+  // (A boss's own floor (BATTLE_TOWER.bossFloors, him ready and not resting): his alone, the deck kept for the next floor. He's never in a
+  // deck: the pool the decks deal from leaves him out.)
+  const own = floorBoss(floor, all, s);
+  if (own) return { bosses: [own], deck: run.deck.filter((b) => b !== own), decks: run.decks };
+  const pool = all.filter((b) => !ownFloors(b, s));
   const k = floorBossCount(floor, s);
   const bosses: string[] = [];
   let deck = take(run.deck.filter((b) => pool.includes(b)), k, bosses, before, s);

@@ -837,6 +837,11 @@ export interface Person {
   remote?: boolean;
   /** Away (no input for TOWN_AFK.zzzAfterSec): a "zzz" floats over the pawn (render.ts). Yours too. */
   zzz?: boolean;
+  /**
+   * Playing a ranked 1 v 1 at a park table (the server's: here-net.ts `applyTables`, Nov 27): its game's code. Seated on its stool for as
+   * long as the game lasts, whether or not they're in the town; a tap on them is a tap on their table (its card offers to watch).
+   */
+  match?: string;
 }
 
 /** Whether a person sits at a chess table now: stopped on one of its stools, meaning to sit. Its table, or null. */
@@ -885,6 +890,13 @@ export interface Boss {
   /** Held where it is (its card is open): it doesn't roam off. */
   held: boolean;
   lastLine: string | null;
+  /**
+   * The line it says next, as the bubble shows it (`pickLines`: picked ahead, Nov 28, so its bubble's picture is made before the
+   * line starts); null: not picked yet.
+   */
+  nextLine: string | null;
+  /** Whether that line's bubble is made (false as the line is picked; render.ts sets it as it draws the boss on screen): it talks only then. */
+  lineReady: boolean;
 }
 
 export interface Town {
@@ -926,22 +938,22 @@ function lcg(seed: number): () => number {
 }
 
 /**
- * Where you land back in the town after a game with a bot: the table (its index in TABLES), your stool (0 west, 1
- * east) and the bot (its index in BOTS), who sits on the other.
+ * Where you land back in the town after a game at a table: the table (its index in TABLES), your stool (0 west, 1 east) and the bot
+ * (its index in BOTS), who sits on the other; null after a ranked game found from the table (Nov 27): nobody across.
  */
 export interface Seat {
   table: number;
   stool: 0 | 1;
-  bot: number;
+  bot: number | null;
 }
-/** A seat as the address carries it ("6.0.3"), and back (null: not one). */
-export const seatText = (s: Seat): string => `${s.table}.${s.stool}.${s.bot}`;
+/** A seat as the address carries it ("6.0.3"; a ranked game's "6.0"), and back (null: not one). */
+export const seatText = (s: Seat): string => `${s.table}.${s.stool}${s.bot === null ? "" : `.${s.bot}`}`;
 export function seatOf(text: string | null | undefined): Seat | null {
-  const m = /^(\d+)\.([01])\.(\d+)$/.exec(text ?? "");
+  const m = /^(\d+)\.([01])(?:\.(\d+))?$/.exec(text ?? "");
   if (!m) return null;
   const table = Number(m[1]);
-  const bot = Number(m[3]);
-  return table < TABLES.length && bot < TOWN_BOTS.length ? { table, stool: Number(m[2]) as 0 | 1, bot } : null;
+  const bot = m[3] === undefined ? null : Number(m[3]);
+  return table < TABLES.length && (bot === null || bot < TOWN_BOTS.length) ? { table, stool: Number(m[2]) as 0 | 1, bot } : null;
 }
 
 /**
@@ -955,7 +967,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   const table = seat ? TABLES[seat.table]! : null;
   // (Back from a boss's challenge: where you stood as you challenged it, facing the way you faced: Pokémon-gym style.)
   const yours = table ? table.stools[seat!.stool]! : stand ? { c: wrapI(stand.c), r: wrapI(stand.r) } : START;
-  const theirs = table ? table.stools[1 - seat!.stool]! : null;
+  const theirs = table && seat!.bot !== null ? table.stools[1 - seat!.stool]! : null;
   const you: Person = { id: "you", name: "", look: { side: "light", tint: null, wear: null }, you: true, walker: new Walker(yours, f.youStepMs, true, f.walkEase), sit: !!seat, bot: null, waved: -Infinity, home: false, came: -Infinity, leaves: Infinity, going: false, trip: null, due: false };
   if (stand && !table) {
     you.walker.facing = stand.facing;
@@ -963,7 +975,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   }
   // Each boss starts on the square in front of its home's middle (toward the camera); in the street town, on its rest square. (A home
   // whose boss is inside: its stand-in, there for good; in today's town, beside its door rather than on it, the others' start.)
-  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null }));
+  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null, nextLine: null, lineReady: true }));
   // Who's out (`botsOut` of them, shuffled by the town's seed, so the town opens the same way every time, as the tests
   // need; back from a game, the bot you played among them); the others are at home, and the turns change who's out.
   const order = TOWN_BOTS.map((_, i) => i);
@@ -971,16 +983,16 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
     const j = Math.floor(rnd() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];
   }
-  if (seat) order.unshift(...order.splice(order.indexOf(seat.bot), 1));
+  if (seat && seat.bot !== null) order.unshift(...order.splice(order.indexOf(seat.bot), 1));
   const out = new Set(order.slice(0, outN));
   // The bots out stand around you in the park, apart (`freeSpot`).
   const bots: Person[] = [];
   for (const [i, b] of TOWN_BOTS.entries()) {
     // (Back from a game: the bot you played sits across from you.)
-    const sq = seat && i === seat.bot ? theirs! : out.has(i) ? freeSpot(rnd, yours, 3, [...(theirs ? [theirs] : []), ...bots.filter((o) => !o.home).map((o) => o.walker.here())]) : START;
+    const sq = seat && theirs && i === seat.bot ? theirs : out.has(i) ? freeSpot(rnd, yours, 3, [...(theirs ? [theirs] : []), ...bots.filter((o) => !o.home).map((o) => o.walker.here())]) : START;
     bots.push({ id: `bot:${bots.length}`, name: botLabel(b), look: b.look, you: false, walker: new Walker(sq, f.botStepMs, true), sit: true, bot: b, waved: -Infinity, home: !out.has(i), came: -Infinity, leaves: Infinity, going: false, trip: null, due: false });
   }
-  const met = seat ? bots[seat.bot]! : null;
+  const met = seat && seat.bot !== null ? bots[seat.bot]! : null;
   const t: Town = {
     people: [you, ...bots],
     you,
@@ -1254,6 +1266,7 @@ export function keepApart(t: Town): void {
 
 /** One tick of the town's life: everyone steps, the bosses roam, a bot may walk, a boss may talk. */
 export function tick(t: Town, now: number): void {
+  pickLines(t);
   for (const w of t.all) w.update(now);
   keepApart(t);
   bossesRoam(t, now);
@@ -1579,16 +1592,52 @@ function updateSpeech(t: Town, now: number): void {
   }
   if (s.boss || now < s.next) return;
   s.next = now + between(t, f.speechGapMs);
-  const cands = t.bosses.filter((b) => b.onScreen && hasTownBoss(b.home)); // (a stand-in talks only when you Talk to him)
+  // (Its next line picked ahead and its bubble made, Nov 28: `pickLines`, `lineReady`.)
+  const cands = t.bosses.filter((b) => b.onScreen && b.lineReady && b.nextLine !== null);
   if (!cands.length) return;
   const b = pick(t, cands);
-  const pool = SELECT_LINES[b.home.id] ?? [];
-  if (!pool.length) return;
-  const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
-  b.lastLine = line;
   s.boss = b;
-  s.line = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+  s.line = b.nextLine!;
+  b.nextLine = null;
   s.until = now + f.speechMs;
+}
+
+/**
+ * The line each boss on screen says next, as its bubble shows it, picked once its last is said (a stand-in has none: it talks only
+ * when you Talk to him), never the one it said last. Known before it's said (Nov 28, the town's structure, phase 2), so the town
+ * makes its bubble's picture ahead (render.ts, which says once it's made: `lineReady`) and the line starts with its bubble there.
+ * Picked here, first thing in the tick, never in the draw (the review of phase 2: the draw took the town's random numbers, so a
+ * warm-up frame more or less changed the bots' walks for a seed). With the bosses hushed (a test's switch) no line is coming: none.
+ */
+function pickLines(t: Town): void {
+  if (t.speech.next === Infinity) return;
+  for (const b of t.bosses) {
+    if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
+    const pool = SELECT_LINES[b.home.id] ?? [];
+    if (!pool.length) continue;
+    const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
+    b.lastLine = line;
+    b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+    b.lineReady = false;
+  }
+}
+
+/**
+ * One of the server's (a real player, or a ranked game's player at a table: `remote`) who has left the town: `home` until the server
+ * lists them again. The pictures made for them go with them (render.ts `forgetTags`, `forgetLook`). A bot at home is only taking
+ * its turn: it comes back out, and keeps its own.
+ */
+export const hasLeft = (p: Pick<Person, "remote" | "home">): boolean => !!p.remote && p.home;
+
+/**
+ * (render.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
+ * now (`failed`: its picture's maker threw, picture-service.ts `failedNow`). A failed one's line is given up: the next tick picks
+ * the boss another, and it says that one once its bubble is made. Until Nov 28 a boss waited for a failed bubble for the rest of
+ * the visit, saying nothing (the delta review of phase 2: a phone out of canvas memory for a moment).
+ */
+export function lineBubble(b: Boss, ready: boolean, failed: boolean): void {
+  b.lineReady = ready;
+  if (!ready && failed) b.nextLine = null;
 }
 
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */
@@ -1684,6 +1733,22 @@ export function meetSeat(t: Town): Seat | null {
   const h = t.you.walker.here();
   const stool = m.table.stools.findIndex((s) => s.c === h.c && s.r === h.r);
   return stool < 0 ? null : { table: m.table.i, stool: stool as 0 | 1, bot: TOWN_BOTS.indexOf(m.bot.bot) };
+}
+
+/**
+ * The ranked game at a table now (Nov 27: its two players seated there, here-net.ts `applyTables`): its code and who's playing ("Ann vs
+ * Bo", west stool first; a guest, told no names: "A ranked game"). Null: none.
+ */
+export function matchAt(t: Town, table: Table): { code: string; vs: string } | null {
+  let code: string | null = null;
+  const names = ["", ""];
+  for (const p of t.people) {
+    if (!p.match || p.home || stoolAt(p.walker.c, p.walker.r) !== table) continue;
+    code = p.match;
+    const k = table.stools.findIndex((s) => s.c === wrapI(p.walker.c) && s.r === wrapI(p.walker.r));
+    if (k >= 0) names[k] = p.name;
+  }
+  return code ? { code, vs: names[0] && names[1] ? `${names[0]} vs ${names[1]}` : "A ranked game" } : null;
 }
 
 /** The bot sitting at a table with nobody else there (but you, across from it), or null. */

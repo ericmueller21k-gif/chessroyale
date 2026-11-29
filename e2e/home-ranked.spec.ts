@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { LADDER, RANKED_1V1, rankView } from "@chessroyale/core";
+import { LADDER, PLAYER_COUNTS, RANKED_1V1, rankView } from "@chessroyale/core";
 import { localSql, named, openBossRaid, switchesOff, test, watchFor, pickMode } from "./helpers.ts";
 
 /**
@@ -749,6 +749,11 @@ test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side m
   else await ladderIn.click();
   await expect(page).toHaveURL(/\/ladder$/);
   await expect(page.getByRole("heading", { name: "Ladder" })).toBeVisible();
+  // The season's line: just "SEASON 1" while player counts are hidden (Eric, Nov 29: PLAYER_COUNTS), no "N ranked players".
+  if (!PLAYER_COUNTS.show) {
+    await expect(page.locator(".ld-season")).toHaveText(`Season ${LADDER.season}`);
+    await expect(page.locator(".ld-season")).not.toContainText(/ranked player|Loading/);
+  }
   // 50 v 50 · 1 v 1 · Squads, as home's row; 1 v 1 in the middle, picked; the others greyed, not hidden, and a tap says why.
   const tabs = page.getByRole("tablist", { name: "Ranked mode" }).getByRole("tab");
   await expect(tabs).toHaveText(["50 v 50No ranks yet", "1 v 1Ranked", "SquadsNo ranks yet"]);
@@ -796,8 +801,9 @@ test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side m
   // Over a minute on the profile (review m5): Back asks again, and the list still comes back where it was.
   await rows.last().click();
   await expect(page.getByText("Ladder 199", { exact: true }).first()).toBeVisible();
-  await page.clock.install();
-  await page.clock.fastForward("01:05");
+  // (The page's time a minute on, its timers still running: `install` + `fastForward` faked the timers too, and Back's own timers
+  // then waited on the fake clock, so the ladder sometimes never asked: main run 46206610628.)
+  await page.clock.setFixedTime(Date.now() + 65_000);
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect.poll(() => asked).toBe(1);
   await expect(rows).toHaveCount(LADDER.size);

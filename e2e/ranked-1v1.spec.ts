@@ -10,7 +10,7 @@ import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayo
  * rules, L1: the one who didn't move pays, the other nothing), leaving during the vote (the confirm's words, home's note), and
  * the no-opponent fallback (Keep waiting; Play a bot, unranked). Each test queues in a pool of its own (`?pool=`, a
  * test switch), so tests never meet; `clock=` (each side's seconds, a test switch) makes a flag quick, and `fewAfter=`
- * brings the "Few players online" choice forward.
+ * brings the "Expanding search" choice forward.
  */
 
 const isComputer = () => test.info().project.name === "desktop";
@@ -428,7 +428,7 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
-test("nobody to play: the search's Cancel, then Few players online: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
+test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
   const pool = poolName();
@@ -436,7 +436,7 @@ test("nobody to play: the search's Cancel, then Few players online: Keep waiting
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
   const few = a.locator(".dv-few");
-  await expect(few).toContainText("Few players online right now", { timeout: 10_000 });
+  await expect(few).toContainText("Expanding the search", { timeout: 10_000 });
   await few.getByRole("button", { name: "Keep waiting" }).click();
   await expect(few).toHaveCount(0);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
@@ -515,8 +515,14 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const spans = await watchSpans(a, { versus: { selector: ".dv-st-them .dv-st-name", text: /^Bo Stage$/ }, board: { selector: ".dv-vote" } });
 
   await b.goto(`/1v1?nolanding&pool=${pool}`);
-  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved.
-  await expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 });
+  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved. And Bo sees the
+  // same from his side, himself on the left and Ann on the right, read at once: the stage holds only the versus moment (2.5 s), and
+  // read after Ann's checks below it was once gone on a slow runner (main 3fba12e3, desktop).
+  await Promise.all([
+    expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
+    expect(b.locator(".dv-st-you .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
+    expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Stage", { timeout: 20_000 }),
+  ]);
   await expect(stage.locator(".dv-st-them .dv-st-pawn .avatar")).toBeVisible();
   await expect(stage.locator(".dv-st-them .dv-st-rank")).toHaveText("Placement 0/5");
   await expect(stage.locator(".dv-st-vs")).toHaveText("VS");
@@ -525,9 +531,6 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const found = await stageBoxes(a);
   expect(found).toEqual(before);
   await expect(a.locator('.dv-st-you .dv-st-pawn[data-kept="1"]')).toHaveCount(1);
-  // Bo sees the same from his side: himself on the left, Ann on the right.
-  await expect(b.locator(".dv-st-you .dv-st-name")).toHaveText("Bo Stage", { timeout: 10_000 });
-  await expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Stage");
 
   // It holds for the game's versus moment, then the board loads with the vote on it, and the stage is gone.
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
@@ -653,7 +656,7 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
         .toEqual([]);
     }
   };
-  // Searching, with "Few players online right now" (after 1 s here) above Cancel: the tallest the search gets.
+  // Searching, with "Expanding the search" (after 1 s here) above Cancel: the tallest the search gets.
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=1`);
   await expect(a.locator(".dv-st-you .dv-st-name")).toHaveText(WIDE);
   await expect(a.locator(".dv-st-you .dv-st-rank")).toHaveText("Transcendent – 1199");

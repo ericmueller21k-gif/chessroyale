@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   BATTLE_TOWER,
+  BOSS_BRAIN,
   BOSS_ROSTER,
   ENGINE_MAX_ELO,
   adminFirstBosses,
   finishFloor,
   floorBossCount,
+  drawLooser,
+  floorDraw,
   floorsWonBest,
   floorStrength,
   hiddenBosses,
@@ -33,7 +36,10 @@ const climb = (seed: number, pool: readonly string[], to?: number): TowerRun => 
   return run;
 };
 /** The pool once the bosses in the game for admins first are live (18: Dash, and his `apart` pair with Smudgy, in it). */
-const fullPool = [...towerPool(), ...adminFirstBosses().map((b) => b.id)];
+/** The deck's bosses: the pool but the bosses of their own floors (the Stranger's 10, 30 and 50: his floors are chess stranger.test.ts's). */
+const OWN = Object.values(BATTLE_TOWER.bossFloors);
+const deckPool = towerPool().filter((id) => !OWN.includes(id));
+const fullPool = [...deckPool, ...adminFirstBosses().map((b) => b.id)];
 
 describe("the tower: floors and strength", () => {
   it("the boss count loops 1, 2, 2, 3 over the 99 floors", () => {
@@ -95,20 +101,62 @@ describe("the tower: floors and strength", () => {
   });
 });
 
+describe("the tower: how Maia's move is drawn by floor (floorDraw; Eric, Nov 26: \"play like bad players for the first 8 to 10 levels\")", () => {
+  it("the first floors draw looser than BOSS_BRAIN (a temperature above 1, every move in reach), easing back to BOSS_BRAIN's own by the last row, held there to floor 50; never a gift on any floor", () => {
+    const rows = BATTLE_TOWER.carelessDraw;
+    const [, t1, p1] = rows[0]!;
+    const last = rows[rows.length - 1]!;
+    expect(floorDraw(1)).toEqual({ temperature: t1, topP: p1, noGift: true });
+    expect(t1).toBeGreaterThan(1);
+    expect(p1).toBe(1);
+    // (The last row is BOSS_BRAIN's own draw, so the ease ends where every other boss draws: no step at its floor.)
+    expect([last[1], last[2]]).toEqual([BOSS_BRAIN.temperature, BOSS_BRAIN.topP]);
+    expect(last[0]).toBeLessThanOrEqual(10);
+    let prev = floorDraw(1);
+    for (let f = 1; f <= 50; f++) {
+      const d = floorDraw(f);
+      expect(d.noGift).toBe(true);
+      expect(d.temperature).toBeLessThanOrEqual(prev.temperature);
+      expect(d.topP).toBeLessThanOrEqual(prev.topP);
+      if (f >= last[0]) expect(d).toEqual({ temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true });
+      prev = d;
+    }
+  });
+
+  it("straight between the rows, held at the first before it, the brain's own from the last row's floor on", () => {
+    const rows = [[2, 2, 1], [6, 1.2, 1], [10, 1, 0.5]] as const;
+    const own = { temperature: 0.7, topP: 0.8 };
+    expect(floorDraw(1, rows, own)).toEqual({ temperature: 2, topP: 1, noGift: true });
+    expect(floorDraw(4, rows, own)).toEqual({ temperature: 1.6, topP: 1, noGift: true });
+    expect(floorDraw(8, rows, own)).toEqual({ temperature: 1.1, topP: 0.75, noGift: true });
+    expect(floorDraw(10, rows, own)).toEqual({ temperature: 0.7, topP: 0.8, noGift: true });
+    expect(floorDraw(40, [], own)).toEqual({ temperature: 0.7, topP: 0.8, noGift: true });
+  });
+
+  it("looser than BOSS_BRAIN (drawLooser: no throw strike online) only before the last row's floor; never a gift alone, or no draw, isn't", () => {
+    const last = BATTLE_TOWER.carelessDraw[BATTLE_TOWER.carelessDraw.length - 1]![0];
+    for (let f = 1; f <= 50; f++) expect([f, drawLooser(floorDraw(f))]).toEqual([f, f < last]);
+    expect(drawLooser(undefined)).toBe(false);
+    expect(drawLooser({ temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true })).toBe(false);
+    expect(drawLooser({ temperature: BOSS_BRAIN.temperature, topP: 1 })).toBe(true);
+  });
+});
+
 describe("the tower: the pool and the deal", () => {
-  it("the pool: every playable boss, never the hidden one nor one in the game for admins first, never one resting", () => {
+  it("the pool: every playable boss, then the bosses of their own floors (the Stranger, live since Nov 27), never the hidden one nor one in the game for admins first, never one resting", () => {
     const pool = towerPool();
-    expect(pool).toEqual(playableBosses().map((b) => b.id));
-    expect(pool.length).toBe(14);
+    expect(pool).toEqual([...playableBosses().map((b) => b.id), ...OWN.filter((id, i) => OWN.indexOf(id) === i)]);
+    expect(pool.length).toBe(15);
     for (const id of [...hiddenBosses(), ...adminFirstBosses()].map((b) => b.id)) expect(pool).not.toContain(id);
     for (const id of pool) expect(BOSS_ROSTER.find((b) => b.id === id)!.powers).not.toBeNull();
     expect(towerPool(["moo", "clown"])).toEqual(pool.filter((id) => id !== "moo" && id !== "clown"));
-    // (Every one resting: the whole pool, as every mode (rosterWithout): the ways in close first.)
-    expect(towerPool(pool)).toEqual(pool);
+    // (Every one resting: the whole deck, as every mode (rosterWithout): the ways in close first. A boss of his own floors resting is left
+    // out all the same: his floors deal from the deck.)
+    expect(towerPool(pool)).toEqual(deckPool);
   });
 
   it("over many seeds: every boss once before any twice, never one on two floors in a row, never an apart pair, each floor's count; the same seed, the same run", () => {
-    for (const pool of [towerPool(), fullPool]) {
+    for (const pool of [deckPool, fullPool]) {
       const problems: string[] = [];
       const runs = new Set<string>();
       for (let seed = 1; seed <= 300; seed++) {

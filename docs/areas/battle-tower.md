@@ -14,6 +14,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   to move, each with its own powers and meter, stronger every floor: Maia from 600, +20 a floor to floor 5, +30 to 10, +40 to 30,
   then +4 a floor (held about 1630 to 1710 to floor 50; a lone boss +100); from floor 51 Stockfish from 1750, +31 a floor, its best
   on floor 99 (Eric, Nov 20).
+- **A boss's own floors** (`BATTLE_TOWER.bossFloors`, Nov 27): floors 10, 30 and 50 are the Stranger's alone (a lone boss's strength), never dealt from a deck; his floors deal as any other while he isn't ready (admins first: any climb but an admin's solo one; a test server's deals him to all) or rests. Beating him on one of them unlocks him in the Boss Battle picker: the win writes `boss_unlocks` (core `floorUnlocks`; a life spent on his floor never does), which `GET /api/tower` (`unlocked`) and the raid's and party's pick checks (`towerUnlocks`) read.
 - Every boss's moves are in, a few with a one-line rule; Hollow and Smudgy never share a floor, and for now neither do Smudgy + Alfil, Alfil + Grex and Dash + Smudgy (Nov 19); the Hidden Boss isn't in the tower.
 - You play White (random sides later). Two lives (Nov 20, below): a floor lost, drawn or left counts and costs one, the climb going on; the
   third loss ends the run. Every floor is one snug room in HunChess's colors (the town's
@@ -80,7 +81,11 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **The deal:** a seeded deck of the pool, in order, a new deck when it runs out: every boss once before any twice, never the same boss
   on two floors in a row, never an `apart` pair (a deck that would leave a pair waiting at its end is shuffled again).
 - **In the runner** (`settings.towerFloor`, set by `startFloor`): every boss at the floor's strength (`elo` the floor's rating, no
-  offset or difficulty; the brain Maia at that rating for one player or a party alike, Stockfish from floor 51; "best" from 80). A side
+  offset or difficulty; the brain Maia at that rating for one player or a party alike, Stockfish from floor 51; "best" from 80).
+  **Bad players first** (Eric, Nov 26; docs/decisions/2026-11-26-tower-easy-floors.md): Maia's draw is the floor's (`floorDraw`,
+  `carelessDraw`: temperature 1.6 and top-p 1 on floor 1, BOSS_BRAIN's 0.8 and 0.9 from floor 10), and on every Maia floor a drawn
+  queen or rook move that's simply lost (`giftPieces`, `giftLoss`: boss-brain.ts `isGift`, a chess.js static exchange) is drawn again
+  from Maia's other listed moves; a piece already hanging may stay so. The plan carries it (`BossBrainPlan.draw`, `NetBossBrain.draw`). A side
   core's `sideRefusal` refuses still throws in `startSide` (test switch, tests); a room never gets there (finding 7).
 - Calls made: [2026-11-19-tower-climb-rules.md](../decisions/2026-11-19-tower-climb-rules.md).
 
@@ -156,12 +161,13 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 - **No tower screen** (PR 10's `/tower` page out of the flow, its code kept unused at Eric's word): the clerk's card (`town/TowerDesk.tsx`: Start, or Continue: floor N with a small
   Start over that asks) → you walk into the elevator → the floor room (`shops/tower-floor*.ts`: N on its walls, you to your mark, its bosses out
-  of the elevator one by one, the pieces up, the zoom) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
-  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark: won (or a life spent), the elevator open
+  of the elevator one by one, the pieces up, the zoom; a floor that is the Stranger's alone plays his own entrance, about 10 s: out of the
+  elevator slower, his two lines in the town's bubble, his blades drawn as the pieces come up: `tower-floor.ts` `STRANGER_ENTRANCE`, `ownEntrance`, the scene's `entrance`, `bubble.ts`; Nov 27) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
+  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark, straight in (Nov 27: the street not loaded again; town-square.md, "Straight into a building"): won (or a life spent), the elevator open
   (Up to floor N+1), a blinking arrow on the floor before it; out, shut, the arrow before the way down. The room's table is solid: held keys
   walk you round it (Nov 21: [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md); town-square.md, "Floor room"). Bests on the lobby's board. Between floors leave by the way down or Back. A match's address is `/tower`: a reload rejoins it
   (`brc.tower.solo`, the restore). A start carries this device's id (`brc.tower.device`, kept in `fight`): a lost start answer is still its own. Calls: [2026-11-19-tower-solo-screens.md](../decisions/2026-11-19-tower-solo-screens.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md).
-- **Its music (Nov 19):** the tower's own theme (`tower-loop`, themes.json's `tower`) plays in the lobby and the floor room (`shops.ts`: its home's theme; Town.tsx `towerBack` starts it back in the room). A floor's battle plays one of its bosses' themes, picked at random as it starts and kept for the whole match and a reload (tower.ts `FloorPlay.music` → `KeptFloor.music`), avoiding the themes of the last `MUSIC.towerRecent` (5) floors on the device (`brc.tower.music`), else the least recent (`pickFloorTheme`). [2026-11-19-tower-music.md](../decisions/2026-11-19-tower-music.md).
+- **Its music (Nov 19):** the tower's own theme (`tower-loop`, themes.json's `tower`) plays in the lobby and the floor room (`shops.ts`: its home's theme; Town.tsx `towerBack` starts it back in the room). A floor's battle plays one of its bosses' themes, picked at random as it starts and kept for the whole match and a reload (tower.ts `FloorPlay.music` → `KeptFloor.music`), avoiding the themes of the last `MUSIC.towerRecent` (5) floors on the device (`brc.tower.music`), else the least recent (`pickFloorTheme`). [2026-11-19-tower-music.md](../decisions/2026-11-19-tower-music.md). Off with every room's music on Nov 23, back for the tower alone on Nov 28 (`ROOM_OWN_MUSIC`, `shops.ts` `roomMusicOn`; [2026-11-28-tower-room-music.md](../decisions/2026-11-28-tower-room-music.md)).
 - **The restore (audit 2):** kept as each round begins, with your move in (Nov 22: a reload on its reveal can't take it back; and as it's accepted, before it's scored: `KeptGame.pending`, played as that turn's move on the rejoin, the review of #885, I2; with the God King's call in it, D5) **and** as a power-up is used (`KeptGame.powerUp`: a rejoin's turn starts with it spent, its hints fetched again; D4) **and** through Chandy's Dodge with the time into it and your vote (`KeptGame.dodgeMs`, `dodgeVote`: as each round closes and as the page goes; a rejoin carries the round on from there, never reopening it; D2) **and** as each step of the bosses' turn has played (solo.ts `nextRoundIn`), so a reload
   rejoins after his reply; **the clock** (the director's call): the time used on your turn is kept with the game as the page is hidden
   or closed (`KeptGame.turnMs`) and given back as used on a rejoin, and while the page is hidden your turn's clock stands still (no time
@@ -179,6 +185,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   (`lobby.ts` `hiddenRook`, the side's bosses); the reveal after your move draws every part's board layer (`Crowd.tsx`), so Hollow's dark
   stays on its squares while another boss is next. Checks: app `camo.test.ts`, `tower-side.test.ts`, server `smudgy-lobby.test.ts`,
   e2e `battle-tower.spec.ts` ("a shared floor with Smudgy"). [2026-11-21-smudgy-shared-mask.md](../decisions/2026-11-21-smudgy-shared-mask.md).
+  Another boss's rook move of the hidden rook reveals it (`followRook`); under `?paint` the others never move it (`paintHeld`, so the
+  e2e stays deterministic: [2026-11-27-flakes-shared-rook-dough.md](../decisions/2026-11-27-flakes-shared-rook-dough.md)).
 
 - **Eric's playtest fixes (Nov 20):** Wrangler has no ultimate on a floor of several (`BATTLE_TOWER.noUltimate: ["pig"]`: the runner marks
   his powers `noUlt` as a shared floor starts; his meter stays on the bar empty and dimmed, aria "Rage: no ultimate in the Battle Tower");
@@ -321,6 +329,14 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   floor: the room's `winFormTrigger`, an admin's seat only; the floor is then a test game (no XP), its ends written as for real.
   [2026-11-20-admin-win-match.md](../decisions/2026-11-20-admin-win-match.md).
 
+## Admins: jump to a floor (Nov 28)
+
+- Settings, Testing (admins only): "Battle Tower floor", a number (1 to 99) and **Set** → `POST /api/tower/admin/floor {floor}` (server
+  `setTowerFloor`; 404 unless the server's ADMIN_EMAILS). The admin's open solo run (made if none) fights that floor next: its own seed's deal
+  won up to there (`runToFloor`), lives full; a floor under way: 409, nothing set. No best, unlock, crate, XP or party copy written.
+  Checks: server `tower.test.ts` ("an admin's jump"), `e2e/battle-tower.spec.ts` ("an admin's Battle Tower floor in Settings").
+  [2026-11-28-tower-admin-floor.md](../decisions/2026-11-28-tower-admin-floor.md).
+
 ## The audit
 
 An independent auditor (Fable, high) checks the build three times (after PRs 6, 10 and 12): its brief is
@@ -343,7 +359,7 @@ take from `startSide`) fixed in PR 8 (above).
 
 `packages/chess/test/board-layer.test.ts` (every mark, overlaps, the lift, castling, promotion, en passant); each family's twin
 (today's rule, frozen, against the layer over seeded battles: `held-layer-twin.test.ts` for the held pieces, `square-layer-twin.test.ts` for the square marks, `shield-layer-twin.test.ts` for the shields); the boss kit (`packages/chess/test/boss-kit.test.ts`) and `e2e/boss-smoke.spec.ts` guard every boss
-moved onto the layer; `boss-kit-side.test.ts` runs the kit over every pair and a sample of threes (and audit 1's seeds), `several-bosses.test.ts` the side's
+moved onto the layer; `boss-kit-side.test.ts` runs the kit over every pair (on main; a PR plays 1 in 4, rotated by its number: `KIT_PAIR_SHARE`) and a sample of threes (and audit 1's seeds), `several-bosses.test.ts` the side's
 rules (Chandy in every order: a mate in one brings no Dodge, your mate is a mate on a floor of several; Folio's crease line at the floor's rates), and `boss-kit-parity.test.ts` solo against online
 for every boss in a pair and two threes (more by hand: `KIT_PARITY_SIDES`); core `tower.test.ts` (the design's table, the deal over 300 seeds and two pools, the run's steps and lives, finding 7's start) and the runner's
 side of finding 7 in `several-bosses.test.ts`; server `tower.test.ts` (the index, every route's happy path and refusals, a result once and

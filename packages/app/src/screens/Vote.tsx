@@ -12,6 +12,7 @@ import {
   voteZoneCentre,
   voteZoneFor,
   voteZoneSpot,
+  VOTE_RESET,
   type BoardSpot,
   type ItemLook,
   type PregameVote,
@@ -39,7 +40,7 @@ import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 const EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1";
 /** How long a pawn takes to glide into its zone (the CSS transition on .vote-pawn). */
 const GLIDE_MS = 700;
-/** Between the votes: everyone's pawn walks back to its starting spot over the result's last this-many ms. */
+/** Between the votes: the banner fades over the result's last this-many ms (the pawns stay put: VOTE_RESET). */
 const RESET_MS = 650;
 /** After the last vote: the pawns and zones fade over the result's last this-many ms… */
 const LEAVE_MS = 950;
@@ -64,16 +65,35 @@ function zoneOnScreen(zone: number, orientation: Orientation) {
 }
 
 /**
- * Someone else's pawn: faint (a "ghost"), dressed as they are. It glides when its spot changes (CSS), and pawns
- * lower on the screen stand in front.
+ * A pawn's pop as a vote after the first opens (VOTE_RESET), as its CSS animation delay, taken once from when it's drawn: a pawn
+ * drawn again later picks up where its pop is (a negative delay; LESSONS, Nov 12), and one drawn after its pop is simply there.
+ * `popAt` null: no pop.
  */
-const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean }) {
+function usePopDelay(popAt: number | null) {
+  const [delay] = useState(() => (popAt === null ? null : popAt - Date.now()));
+  return delay === null || delay <= -VOTE_RESET.popMs ? null : delay;
+}
+/** The class and style a popping pawn adds. */
+const popClass = (delay: number | null) => (delay === null ? "" : " fresh");
+const popStyle = (delay: number | null) => (delay === null ? {} : { animationDelay: `${delay}ms`, animationDuration: `${VOTE_RESET.popMs}ms` });
+
+/**
+ * Someone else's pawn: faint (a "ghost"), dressed as they are. It glides into a zone when it votes (CSS), and pawns
+ * lower on the screen stand in front. Each vote draws it anew on its side (keyed by the vote): nobody walks back.
+ */
+const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted, popAt }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean; popAt: number | null }) {
+  const delay = usePopDelay(popAt);
   return (
-    <span class={`vote-pawn${voted ? " in" : ""}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)) }}>
+    <span class={`vote-pawn${voted ? " in" : ""}${popClass(delay)}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)), ...popStyle(delay) }}>
       <Avatar look={look} side={side} />
     </span>
   );
 });
+
+/** Your pawn's pop (first, as the vote opens): its delay taken once, as it's drawn (keyed by the vote). */
+function MyPop({ popAt, children }: { popAt: number | null; children: (delay: number | null) => ComponentChildren }) {
+  return <>{children(usePopDelay(popAt))}</>;
+}
 
 /** A count that pops (a quick scale bump) each time it goes up: the tally bubbling up as votes land. */
 function PopCount({ n, class: cls }: { n: number; class: string }) {
@@ -110,8 +130,9 @@ export interface VoteHost {
  * everyone else's is a faint ghost. Drag your pawn into one of the three zones (or tap a zone, or tap a card) to vote
  * (a tap on a zone takes your pawn there: Eric, Nov 2). Everyone's pawn glides into the zone they vote for as the votes come in, and each zone's count pops
  * as it goes up. When time's up the winning zone lights up and everyone who didn't vote walks into it ("No vote?
- * You're with the crowd"), then the banner names the winner; between the votes everyone walks back to their spot,
- * and after the last one the pawns fade and the real pieces drop into place for the game.
+ * You're with the crowd"), then the banner names the winner. Between the votes nobody walks back (Eric, Nov 28): the pawns
+ * stay in their zones, and as the next vote opens each is gone from there and pops up on its side (VOTE_RESET). After
+ * the last one the pawns fade and the real pieces drop into place for the game.
  */
 /**
  * The first-time hint for a pawn vote (the 1 v 1 core's, shared: once per device, whichever mode's vote comes first),
@@ -182,14 +203,15 @@ export function VoteScreen({
   const open = counting && now < vote.until;
   const last = vote.index + 1 >= vote.count;
   const nextAt = vote.nextAt ?? Infinity;
-  // After the result: everyone goes back to their spot for the next vote, or (after the last) the game takes over.
+  // After the result: the banner goes before the next vote, or (after the last) the game takes over.
   const resetting = !counting && !last && now >= nextAt - RESET_MS;
   const leaving = !counting && last && now >= nextAt - LEAVE_MS;
   const dropping = !counting && last && now >= nextAt - DROP_MS;
   // (The pieces that drop in: the game's own start, Freestyle's shuffled back rows when the start vote chose it.)
   const start = vote.start ?? START_FEN;
-  // (After the last vote they fade where they stand.)
-  const home = resetting;
+  // A vote after the first: each pawn pops up on its side as it opens, one after another (VOTE_RESET; yours first). None without
+  // animations. (The pawns stay in their zones until then; after the last vote they fade where they stand.)
+  const popFrom = animate && vote.index > 0 ? vote.startsAt : null;
   // The game's screen makes its board bigger when the space under it is folded (that space's own setting): so does this.
   const [towerClosed] = useState(() => !underBoardView().open);
 
@@ -304,7 +326,7 @@ export function VoteScreen({
   // (Yours is a little bigger than the others: its spot keeps it inside the board's edge.)
   const seeded = me ? spots.get(me.id) : undefined;
   const myHome = seeded && { x: Math.min(7.64, Math.max(0.36, seeded.x)), y: seeded.y };
-  const myVoted = mine && !home ? (myDrop?.key === vote.key && myDrop.option === mine.option ? myDrop.spot : voteZoneCentre(zoneOf(mine.option), side)) : null;
+  const myVoted = mine ? (myDrop?.key === vote.key && myDrop.option === mine.option ? myDrop.spot : voteZoneCentre(zoneOf(mine.option), side)) : null;
   const myAt = dragAt ? { x: dragAt.x, y: dragAt.y + (orientation === "white" ? 0.3 : -0.3) } : (myVoted ?? myHome);
   const myLook = me ? looks.get(me.id)! : pawnLook({ id: "", isYou: true, isBot: false });
   const overZone = dragAt ? voteZoneAt(dragAt) : null;
@@ -370,15 +392,16 @@ export function VoteScreen({
                 })}
               </div>
               <div class="vote-pawns" aria-hidden="true">
-                {players.map((p) => {
+                {players.map((p, i) => {
                   if (p.isYou) return null;
                   const at = landing.current.spot.get(p.id);
-                  const voted = !home && !!at && votedIds.has(p.id);
+                  const voted = !!at && votedIds.has(p.id);
                   const pawnSide = p.team === "b" ? "b" : "w";
                   const spot = voted ? voteZoneSpot(zoneOf(at!.option), pawnSide, at!.k) : spots.get(p.id)!;
                   const { left, top } = onScreen(spot, orientation);
                   const look = looks.get(p.id)!;
-                  return <VotePawn key={p.id} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} />;
+                  const popAt = popFrom === null ? null : popFrom + ((VOTE_RESET.spreadMs - VOTE_RESET.popMs) * (i + 1)) / players.length;
+                  return <VotePawn key={`${vote.key}:${p.id}`} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} popAt={popAt} />;
                 })}
               </div>
               {/* Each zone's count, on its far half (the other team's): your team's votes and your pawn land on the near
@@ -411,19 +434,23 @@ export function VoteScreen({
                 />
               )}
               {myAt && (
-                <span
-                  class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine && !home ? " in" : ""}`}
-                  style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%` }}
-                  role="button"
-                  aria-label={canAct ? "Your pawn: drag it into a zone to vote" : "Your pawn"}
-                  onPointerDown={onDown}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                  onPointerCancel={onCancel}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Avatar look={myLook.look} side={side} live />
-                </span>
+                <MyPop key={vote.key} popAt={popFrom}>
+                  {(delay) => (
+                    <span
+                      class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine ? " in" : ""}${popClass(delay)}`}
+                      style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%`, ...popStyle(delay) }}
+                      role="button"
+                      aria-label={canAct ? "Your pawn: drag it into a zone to vote" : "Your pawn"}
+                      onPointerDown={onDown}
+                      onPointerMove={onMove}
+                      onPointerUp={onUp}
+                      onPointerCancel={onCancel}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Avatar look={myLook.look} side={side} live />
+                    </span>
+                  )}
+                </MyPop>
               )}
             </div>
             {counting && <FirstVoteHint key={vote.key} open={open} done={!!mine} />}

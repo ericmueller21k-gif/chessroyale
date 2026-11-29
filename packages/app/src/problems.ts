@@ -1,4 +1,4 @@
-import { OPS, TOWN_GL_FALLBACK, type TownGlFallback } from "@chessroyale/core";
+import { OPS, TOWN_BAKED_FALLBACK, TOWN_GL_FALLBACK, TOWN_LOAD_LATE, type TownBakedFallback, type TownGlFallback, type TownLoadLate } from "@chessroyale/core";
 import { account } from "./account.ts";
 
 /**
@@ -100,6 +100,38 @@ export function reportTownFallback(why: TownGlFallback) {
   if (fellBack) return;
   fellBack = true;
   captureError(TOWN_GL_FALLBACK.kind, why);
+}
+
+let unloaded = false;
+/**
+ * The town's pictures didn't load (Town.tsx `loadTown`, town/baked.ts; Nov 28): reported once a page with the first reason
+ * (TOWN_BAKED_FALLBACK), as the WebGL fallback is. The loading card says so, with Retry.
+ */
+export function reportBakedFallback(why: TownBakedFallback) {
+  if (unloaded) return;
+  unloaded = true;
+  captureError(TOWN_BAKED_FALLBACK.kind, why);
+}
+
+const late = new Set<TownLoadLate>();
+/**
+ * The town showed before the labels' fonts, the pawns' crate items or the rides were in: nothing of them had arrived for the stall
+ * limit (Town.tsx `loadTown`; Nov 28). Reported once a page for each (TOWN_LOAD_LATE). Nothing shows: they appear when they land.
+ */
+export function reportTownLate(what: TownLoadLate) {
+  if (late.has(what)) return;
+  late.add(what);
+  captureError(TOWN_LOAD_LATE.kind, what);
+}
+
+/**
+ * A picture the town's picture service couldn't make (town/picture-service.ts: its maker threw; Nov 28, the review of phase 2):
+ * reported as `town-picture:<what>` (a tag, a bubble, a look…: its key's first word, never a name or a line), each kind of error
+ * once a page as any other. Nothing shows: the picture is left out (on the loading screen, one the first frame needs fails the
+ * load: Town.tsx).
+ */
+export function reportTownPicture(key: string, error: unknown) {
+  captureError(`town-picture:${key.split("|", 1)[0]}`, error);
 }
 
 /** A worker's error event (Stockfish's, Maia's, the sound worker's): reported as `worker:<name>`. */

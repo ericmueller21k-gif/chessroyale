@@ -142,6 +142,11 @@ export interface Settings {
    */
   bossMateTest?: boolean;
   /**
+   * Test switch, solo (?ult=0): the boss has no ultimate this battle (his powers' noUlt, as a Battle Tower floor's Wrangler: the meter
+   * empty and dimmed), for a test of his passive alone that the danger line (dangerBosses) would otherwise cut into.
+   */
+  bossNoUltTest?: boolean;
+  /**
    * Test switch, solo (?paint=1 or 2, with ?boss=smudgy): the battle starts with Smudgy's rook already hidden on d7 and the
    * crowd's king able to step into its line (bosses/smudgy.ts, PAINT_TEST): the e2e's way to a move refused for the painted
    * piece. His moves are scripted: 1, the rook steps like a pawn, then strikes; 2, it steps twice like a pawn (to be taken).
@@ -1336,6 +1341,29 @@ export const BATTLE_TOWER = {
    */
   soloBonus: 100,
   /**
+   * The first floors play like bad players (Eric, Nov 26: "everybody should be getting through the first like 6, 7, 8 without like any
+   * issue, unless you're like a terrible, terrible chess player ... I want these guys to play like bad players for the first 8 to 10
+   * levels"). Maia is at its lowest rating there already (BOSS_BRAIN.maiaRatingMin; reports/maia-calibration.md: 600 "can't be made
+   * easier"), so these floors draw Maia's move looser instead (core floorDraw): rows of [floor, temperature, topP], on straight lines
+   * between them, held at the first row before it; from the last row's floor on, BOSS_BRAIN's own draw (the last row is it: 0.8, 0.9).
+   * A temperature above 1 and topP 1 make a low player's real slips likelier (the box draws from every legal move). Solo and online
+   * alike: the battle's brain plan carries it (BossBrainPlan.draw, NetBossBrain.draw). The sims' tries: reports/tower-sim.md.
+   */
+  carelessDraw: [
+    [1, 1.6, 1],
+    [10, 0.8, 0.9],
+  ] as readonly (readonly [number, number, number])[],
+  /**
+   * Never a gift (Eric, Nov 26: "I don't want these bosses to [be] giving up your queen for nothing, but ... sometimes if they leave their
+   * queen hanging because they just like miss a move ... that's normal for a bad player"): on every Maia floor, a drawn move that puts the
+   * moved queen or rook (giftPieces) where it's simply lost is drawn again from Maia's other listed moves (boss-brain.ts giftedMaterial: a
+   * static exchange on its square with chess.js, no engine; lost: the crowd comes out at least giftLoss pawns up, net of what the move
+   * took). A piece already hanging may stay hanging: a missed threat is allowed. The director's call: rooks too (a rook for nothing
+   * reads as a gift as much as a queen); a rook for a minor piece (2) is a bad trade, not a gift.
+   */
+  giftPieces: ["q", "r"] as readonly string[],
+  giftLoss: 3,
+  /**
    * From this floor Stockfish (Eric: "at 50 wins ... we swap to stock fish and continue up"): its UCI_Elo stockfishStart, +stockfishStep a
    * floor, held at its ceiling (ENGINE_MAX_ELO, 3190); from the floor after that, its best every move. Nov 20 (the director's call, with
    * the gentler Maia climb): from about where Maia's floors end (1750, not a jump to 2500), +31 a floor: its ceiling on floor 98, and the top floor (99) its best.
@@ -1352,6 +1380,14 @@ export const BATTLE_TOWER = {
    */
   soloWinMinSeconds: 10,
   rageScale: [1, 0.75, 0.6] as readonly number[],
+  /**
+   * Floors that are one boss's alone (Eric, Nov 27, the Stranger: "he shows up after 10 rounds of the battle tower ... He'll show up a
+   * few times in the battle tower at different strengths"): on each, that boss alone, at a lone boss's strength for the floor
+   * (floorStrength with one boss), whatever the pattern says; the deal skips the floor (the decks go on to the next). He's never in a
+   * deck. Beating him on one of them unlocks him in the Boss Battle picker (core tower.ts, floorUnlocks). His floors deal as any
+   * other while he isn't ready to meet (unlockReady: no art yet, or in the game for admins first and the climb not an admin's) or rests.
+   */
+  bossFloors: { 10: "stranger", 30: "stranger", 50: "stranger" } as Readonly<Record<number, string>>,
   /**
    * Bosses whose ultimate never comes on a tower floor of several (2 or 3 bosses; solo and party alike; the runner sets it up as the
    * floor starts, so solo and online agree). Eric, Nov 20: "Disable wrangler ult plz in battle tower", then "if wrangler is solo in battle
@@ -1485,9 +1521,11 @@ export const BOSS_POWERS = {
    * 1.80 a battle, under 2: his battles are shorter now he keeps his turn; reports/tiger-sim.md). Folio 1.3 (the director's call,
    * Oct 27, after the first sim put it among the easiest; was the brief's start, 1): 2.8 Creases a battle of 50 moves in
    * the raid sim (reports/folio-sim.md). Dash 1 (Nov 3): about 1.9 Time Scrambles a battle of 46 moves in the
-   * raid sim with the player's clock, the crowd 0.15 (reports/dash-sim.md).
+   * raid sim with the player's clock, the crowd 0.15 (reports/dash-sim.md). The Stranger 2.5 (Nov 27, Eric: two storms "about 70% of
+   * the time"): the raid sim at 2.3 saw both in 25 of 40 battles (reports/boss-sim/raid-stranger-storm.jsonl; his Frostfire's strike holds
+   * the warning, first storm at turn 12, the second at 23, battles of 29 moves), so 2.5 by estimate for about 70%.
    */
-  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1 } as Readonly<Record<string, number>>,
+  rageSpeed: { gingerbread: 1.2, clown: 1.8, grex: 1.2, hollow: 1, bigboy: 1, sawyer: 1.3, alfil: 1.2, smudgy: 1, moo: 1, gardener: 1.2, tiger: 1.3, folio: 1.3, timber: 0.7, dash: 1, zebra: 1, chandy: 1, stranger: 2.5 } as Readonly<Record<string, number>>,
   /**
    * The Hidden Boss's ultimate, the bullet clock (Eric, Oct 14: "Meter builds starting turn 1, about 7 turns in he says
    * something about how you're thinking too much and to just play pure chess etc, true to him, then for the rest of phase 1
@@ -1880,6 +1918,27 @@ export const BOSS_POWERS = {
    */
   pawnBounceMax: 1,
   /**
+   * Chub & Chirp's Turf (Eric, Nov 22 and 27; docs/decisions/2026-11-27-hopper-turf.md), everywhere but the Battle Tower. Each side
+   * starts with its own 16 squares (its first two ranks), 32 open; a square becomes a side's when one of its pieces ends a move there.
+   * Every turfHopEvery of his turns, at the start of his turn (free, as Leapfrog; one step a turn: the bounce, then the hop, then
+   * this), Chirp hops on turfHops of his empty squares and lands on an open one (else one of yours), claiming it.
+   * His holds, each while he held at least that many squares as his turn began (`turfHolds`, in order): Long legs (his pawns step 2
+   * from any square, 3 from their start: every square passed empty, no capture, no promotion, never check; played when it costs at
+   * most turfLegsMaxLoss pawns against his best ordinary move, each searched at turfLegsNodes), Short fuse (your next move's clock,
+   * and on Boss Battle's bank its increment, cut by turfFuseCut, never under turfFuseMin seconds), Double hop (after his move, the
+   * turn passes back and he plays a quiet second move: no capture, check or promotion; his best within turfDoubleGain points).
+   */
+  turfHopEvery: 4,
+  turfHops: 3,
+  // (Eric, Nov 27: 48 was never reached in the sim (his best 42), "lower it to 40": Double hop at 40, Short fuse at 36 so the three
+  // stay stepped. Was 32 / 40 / 48.)
+  turfHolds: [32, 36, 40] as readonly number[],
+  turfLegsMaxLoss: 0.25,
+  turfLegsNodes: 30_000,
+  turfFuseCut: 1 / 3,
+  turfFuseMin: 5,
+  turfDoubleGain: 100,
+  /**
    * Chub & Chirp's Carrot Patch (their ultimate, once a battle; Eric, Oct 18; docs/decisions/2026-10-18-carrot-patch.md).
    * The cast is his whole turn: carrotCount carrots on empty squares, at least one on each half, no two touching. Where
    * they go (the math): each side's fewest moves to end a move on each square, from the position as it stands, give each
@@ -2009,10 +2068,16 @@ export const BOSS_POWERS = {
    * was small (only plants), and nothing placed would only be less. Each outcome
    * weighs at most waterLooks squares (seeded among those its guards allow; a killer plant the crowd's pieces first, his
    * own only when none keeps the band), each searched at waterNodes; a watering searches at most waterBudget positions in
-   * all, besides the one before it, so ten seeds never stall a phone.
+   * all, besides the one before it and the pass alone, so ten seeds never stall a phone.
    */
   waterBand: [0.5, 2.5] as readonly [number, number],
   waterTarget: 1.5,
+  /**
+   * The placement's floor (Nov 27): no outcome goes where it leaves him more than this under the band's bottom, or under
+   * where he stands before the seeds (the pass alone, or with the regrowth) if that's lower; with no square above it, the
+   * outcome comes up as nothing. Without it a seed step could pull him far under (−6.99 in one probe: every option bad).
+   */
+  waterFloorMargin: 0.5,
   jackpotMax: 6,
   waterLooks: 4,
   waterNodes: 20_000,
@@ -2389,6 +2454,49 @@ export const BOSS_POWERS = {
     armoredMaiaBoost: 400,
     armoredStockfishAbove: 100,
   },
+  /**
+   * The Stranger (Eric, Nov 27; packages/chess/src/bosses/stranger.ts; docs/decisions/2026-11-27-stranger-rules.md): his Frostfire
+   * strike, "a dual fire and ice move, like where it hits a square, freezes your piece, and then that ... tile also becomes like in 2
+   * turns, it burns whatever's on it" (timing: "Freeze 1 turn, then flee").
+   * - As crowd turn `strikeFrom` begins (after his reply to your 2nd move), then `strikeEvery` crowd turns from one strike to the
+   *   next (the director's call: near Birdie's 5 and Ginger's freeze), it comes with his move: your most valuable piece but the king
+   *   (ties: the most central, then the seed's pick), only one whose freeze leaves you a move and whose burning would be legal now.
+   * - Frozen `freezeTurns` crowd turns (that turn: it can't move); then `fleeTurns` turns thawed, your chance to move it off; then, as
+   *   the last of those moves lands (the start of his turn), the tile burns whatever is on it, his own pieces too, never a king (and
+   *   never a loss no game can have: spared). No piece fits: it waits a turn.
+   * - The judge counts a piece left on the tile on the flee turn as gone (its value at `burnPawnLogit` log-odds a pawn, the fire's
+   *   way), and always scores the moves that save it.
+   * His ultimate, the Storm of Two Worlds (Eric, Nov 27: "every turn it toggles between scattering spots on the board where anything
+   * that's left there will freeze or burn ... it kind of forces you to find a good move that does exist"; "He can use it up to 2 times a
+   * game ... you lose like a pawn at most of value each time"; docs/decisions/2026-11-27-stranger-storm.md): the rage meter's, at most
+   * `stormMax` a battle; `stormTurns` of your turns, Fire and Ice by turns, the first of them from the seed.
+   * - Ice: all your pieces but the king and `iceFree` are frozen that turn; one of the free ones holds the engine's best move.
+   * - Fire: `fireMarks` squares marked (3 or 4, from the seed), burning whatever stands on them after your move (the Frostfire's burn and
+   *   its guards): never his pieces, at most one of yours, the piece of the engine's best move (which moves it off), the rest empty.
+   * - The fairness check (the engine's `stormLines` top moves at `stormNodes`, with his move: the host's engines online, this device's
+   *   solo): your best move under the storm within `fairPawns` of your best without it, and your next best within `decentPawns` (or no
+   *   worse than the position's own second best by more than `fairPawns`). Up to `stormTries` picks; none passes: a milder one (Ice: the
+   *   pieces of your top three moves free; Fire: one mark fewer, none where your top three moves land). No answer: that turn is calm.
+   * - The host gets `stormTimeMs` more for the request that asks for it. His Frostfire waits from the warning to `stormRest` turns after.
+   */
+  stranger: {
+    strikeFrom: 3,
+    strikeEvery: 4,
+    freezeTurns: 1,
+    fleeTurns: 1,
+    burnPawnLogit: 1,
+    stormMax: 2,
+    stormTurns: 3,
+    iceFree: 2,
+    fireMarks: [3, 4] as readonly number[],
+    stormLines: 10,
+    stormNodes: 60_000,
+    fairPawns: 0.35,
+    decentPawns: 1.25,
+    stormTries: 8,
+    stormTimeMs: 4_000,
+    stormRest: 2,
+  },
 } as const;
 
 /**
@@ -2403,6 +2511,7 @@ export const BOSS_POWERS = {
 // (docs/decisions/2026-11-16-chandy-rules.md): in the roster now, an admin's in every mode until Eric says go.)
 // (Nov 23: "birdie": his rules, art and the fall's cutscene wiring, his armored power and the cutscene's art still to come: an admin's
 // in every mode until Eric says go, as Chandy.)
+// (Nov 27: "stranger" was here until his ultimate, the Storm of Two Worlds, landed the same day: live for everyone since.)
 export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie"];
 
 /**
@@ -3386,6 +3495,32 @@ export const FRONT_DOOR = {
 } as const;
 
 /**
+ * Home's "N games played today" (Eric, Nov 28: "fudge it a bit to be the last 24 hours so it's a bit bigger and include all recorded
+ * matches … we can dial this down later"): every match the server recorded in the last `windowHours` (a rolling window, not since
+ * midnight), worked out from D1 at most every `refreshMinutes` by the live hub and served from its memory (server live.ts gamesPlayed).
+ */
+export const GAMES_TODAY = {
+  windowHours: 24,
+  refreshMinutes: 5,
+} as const;
+/**
+ * Every count of how many players there are, hidden while the player base grows (Eric, Nov 29: "scrub anywhere on the site right
+ * now that shows like number of players like that while we're building a player base"; docs/decisions/2026-11-29-hide-player-counts.md):
+ * the ladder's "N ranked players", home's "N online" (LIVE_LINE) and the Colosseum's viewers. `show: true` brings them all back. The
+ * server still sends the numbers. A match's own counts stay (a lobby's seats filling, "5th of 100", a match's teams).
+ */
+export const PLAYER_COUNTS: { readonly show: boolean } = {
+  show: false,
+};
+/**
+ * Home's live line, what it shows (Eric, Nov 28: "delete the total online players, don't delete the code just hide it"): `showOnline`
+ * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today". Follows PLAYER_COUNTS.
+ */
+export const LIVE_LINE = {
+  showOnline: PLAYER_COUNTS.show,
+} as const;
+
+/**
  * The home page's live window (a computer's; DECISIONS.md, "The live window"): a real match when one is running, else
  * bot-match replays (packages/app/public/replays/crowd-bots.json, made by packages/sim/scripts/bot-replays.ts) played
  * one after another on a cycle set by the clock, so everyone watching sees the same moment. More replays make the
@@ -3743,7 +3878,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Few players online right now" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
@@ -4037,6 +4172,14 @@ export const CRATE_OPEN = {
    * 3 s makes the whole thing long." One number, so Eric can change it.
    */
   spinMs: 4000,
+  /**
+   * The pull-back before a crate's strip spins (Eric, Nov 27: "like a rubber band style where the slot of items looks like it's pulled
+   * back slightly before going full speed into the normal shuffle spin"): the strip, drawn and still, eases `pullPx` against the
+   * spin's direction over `pullMs`, then lets go at full speed. Before the first strip only (the one an Open tap starts); every beat
+   * after it keeps its timing from the spin's first frame.
+   */
+  pullMs: 280,
+  pullPx: 16,
 } as const;
 
 /**
@@ -4049,6 +4192,17 @@ export const CRATE_OPEN = {
 export const CRATE_BONUS = {
   /** The chance an opening also gives a bonus crate (and its key, if it opens with one). */
   chance: 0.25,
+} as const;
+
+/**
+ * The Mythic Crate (Eric, Nov 9: "the exceedingly rare crate"; Nov 10: "that one secret crate... the super secret item is the banana
+ * suit"; docs/decisions/2026-11-27-banana-suit-prize.md; core's `MYTHIC_CRATE`). Every opening is a Transcendent spin over the series
+ * crates' Legendary (80) and Mythic (20) items, plus its secret prize. Rolled only on the server, held and opened with a key as a
+ * series crate.
+ */
+export const MYTHIC_CRATE_ODDS = {
+  /** The Banana Suit's chance per opening, out of 100, taken from the Mythic share (20): the other Mythic items share the rest. */
+  bananaSuit: 2,
 } as const;
 
 /**
@@ -4360,6 +4514,40 @@ export const TOWN_AFK = {
 } as const;
 
 /**
+ * Ranked at the park's tables (Eric, Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a 1 v 1 found from a table is shown
+ * at that table while it lasts, its two players seated there, and anyone in the town can watch it (server town-tables.ts).
+ */
+export const TOWN_TABLES = {
+  /**
+   * A table's match is let go after this long whatever its game says (a lost "it's over"): past the longest real game (rapid 10+5, its
+   * vote and overlay), so a lost word holds a table and hides its two from the town's walkers for at most this long (#1027's review, N3).
+   */
+  matchMaxMinutes: 90,
+  /** The most watchers one 1 v 1 takes at once (its spectator view). */
+  watchersMax: 50,
+  /**
+   * The longest message a watcher may send (characters): its hello is about 30. Anything longer, a second hello or anything but a hello
+   * closes its socket unread (#1027's review, S1: anyone can watch, so nothing a watcher sends may cost the players' clocks).
+   */
+  watchMessageMax: 100,
+  /** The park's chess tables (the app's TABLES, town/world.ts; a test there checks they agree): a beat may name only these (N4). */
+  parkTables: 12,
+  /** The longest a pair found from a table waits for the town to seat them before they hear their game's code (ms; matchmaker.ts). */
+  seatWaitMs: 1500,
+  /** How often a Cancel pressed while its pair is being seated looks again whether the seating is done (ms; matchmaker.ts, R1). */
+  cancelPollMs: 25,
+} as const;
+
+/**
+ * A refused watch (the town's spectator view, `?watch=1`): its socket opens and closes at once with one of these codes and its reason
+ * (#1027's review, S5: a refused upgrade carries no reason); the app shows the reason and stops trying. `notAllowed`: a guest (S6), or a
+ * game not found from the town; `full`: TOWN_TABLES.watchersMax watching already.
+ */
+export const WATCH_REFUSED = { notAllowed: 4003, full: 4029 } as const;
+/** Watching needs an account (the director's call on #1027's review, S6): a guest's refused watch, and the table card's greyed Spectate. */
+export const WATCH_GUEST = "Make a free account to watch.";
+
+/**
  * Chat moderation (docs/decisions/2026-10-16-chat-moderation.md; docs/areas/chat.md): a moderator's chat bans and how
  * long their decisions are kept. Chat is preset lines only; the free text players see is display names, which the
  * server's filter checks (server/src/text-filter.ts).
@@ -4613,35 +4801,65 @@ export const ALERTS = {
 } as const;
 
 /**
- * Chess Town's pictures kept between visits (Nov 23, Eric: "the drawn pictures between visits ... it seems like just smart"; the app's
- * town/keep-pictures.ts): the first visit on a build paints every picture on the loading screen, as before, then keeps them on the device
- * (IndexedDB, as PNG pages); a later visit on the same build and layout loads them instead of painting. Anything odd paints as before.
- * `on`: the switch. `maxMB`: the most it keeps (more, and nothing is kept). (Its pages' size is the WebGL atlas's, Nov 25: the app's town/paint.ts `ATLAS`.) `waitMs`: how long the loading
- * screen waits for the kept pictures to be read and decoded before it paints instead. `afterMs`: how long after the first visit's first
- * frame they're kept (composed a page at a time, up to `sliceMs` a frame, encoded in a worker).
- * docs/decisions/2026-11-23-town-keep-pictures.md.
+ * Chess Town's pictures (the app's town/baked.ts). The build paints every picture the town draws that is the same for every player and
+ * the town loads them as files (Nov 28, the town's structure, phase 1: docs/decisions/2026-11-28-town-load-baked.md). Since phase 1c
+ * nothing is painted or kept on the device (until then a first visit painted them, on the phone's other cores too, and kept them in
+ * IndexedDB: Nov 23): docs/decisions/2026-11-28-town-no-device-painting.md.
+ * `homeFetchAfterMs`: home fetches the town's files, one at a time at low priority, once it has shown this long (so the service worker
+ * has them before the first visit to the town). `homeFetchNotOn`: the connections home doesn't fetch ahead on (the browser's
+ * `effectiveType`; nor on one that asks to save data).
+ * `stallMs`: the loading screen's limit with nothing arriving (no byte of the manifest or of any file; no font, crate item or ride come
+ * in; the page showing). Never a cap on a load that's still moving (Eric, Nov 27-28: load first, then show).
+ * `retryMs`: a file that didn't come, didn't decode or isn't its size is asked for again after each of these waits (twice); still
+ * failing, the loading card says "The town didn't load. Please retry." with Retry (never a half town).
+ * By district (Nov 29, phase 4, job C: the app's town/district-load.ts; docs/decisions/2026-11-29-town-loads-by-district.md):
+ * `fullAhead`: a district's full page is on the GPU before the loading card lifts if it's within the camera's reach of you and this
+ * many squares more (the rest come in between frames, nearest first; their far copies are there meanwhile).
+ * `atlasPages`: the atlas pages the town's own pictures may fill (16 MB each; more only if what the loading card needs takes more).
+ * With no room left for a nearer district's page, the farthest one's goes (its far copy stays).
+ * `swapGap`: only one this many squares farther than the one coming in, and out of the camera's reach.
+ * `againMs`: a district's page that didn't come (after `retryMs`), or found no room, is tried again after this long.
+ * `strip`: the rows of a district's page one upload between frames takes (about half a megabyte across a full page); a slice between
+ * frames takes one at least, past its budget if it must.
  */
 export const TOWN_PICTURES = {
-  on: true,
-  maxMB: 24,
-  waitMs: 4000,
-  afterMs: 1500,
-  sliceMs: 3,
+  homeFetchAfterMs: 4000,
+  homeFetchNotOn: ["slow-2g", "2g", "3g"],
+  stallMs: 15000,
+  retryMs: [500, 1500],
+  fullAhead: 6,
+  atlasPages: 6,
+  swapGap: 4,
+  againMs: 10000,
+  strip: 64,
 } as const;
 
 /**
- * Chess Town's first visit paints on more cores (Nov 23, Eric: "It sounds like we can use more cores"; the app's town/paint-pool.ts).
- * The loading screen's pictures are pure pixel math (each frame's palette keys read into RGBA, each roof face baked), so it runs in a
- * few workers while the main thread puts the pixels on canvases and paints what's left itself. `max` workers at most (the device's cores
- * less one, and at least one); each is handed `batch` pictures at a time, `ahead` batches queued so it never waits. `on: false` paints
- * on the main thread only, as before. docs/decisions/2026-11-23-town-paint-workers.md.
+ * The town's pictures not loaded (Nov 28; the app's town/baked.ts): the loading card says "The town didn't load. Please retry." with
+ * Retry, and the page says why once, through the error reporting (the app's problems.ts, `reportBakedFallback`), as this kind with its
+ * reason as the message. (Until phase 1c the device painted its own pictures then; the kind's name is from that.) `manifest`: the
+ * manifest wasn't read (no answer, or not a manifest). `file`: a file didn't come. `decode`: one didn't decode (or the browser can't).
+ * `size`: one isn't the size the manifest gives. Each after its retries (`TOWN_PICTURES.retryMs`). `list`: a picture this town draws
+ * isn't in the manifest. `stall`: nothing arrived for `TOWN_PICTURES.stallMs`. `gpu`: the painter couldn't take them (a job failed, or
+ * the files didn't fit its atlas again after a lost context). (The town closing mid-load isn't one: nothing reported.)
  */
-export const TOWN_PAINT_WORKERS = {
-  on: true,
-  max: 3,
-  batch: 4,
-  ahead: 6,
+export const TOWN_BAKED_FALLBACK = {
+  kind: "town-baked-fallback",
+  reasons: ["manifest", "file", "decode", "size", "list", "stall", "gpu"],
 } as const;
+export type TownBakedFallback = (typeof TOWN_BAKED_FALLBACK.reasons)[number];
+
+/**
+ * The town shown before something of its loading screen was in (Nov 28, phase 1c): the labels' fonts, the pawns' crate items or the
+ * rides didn't come, and nothing of them arrived for `TOWN_PICTURES.stallMs` (the only way out since the 3 s cap went: Eric's "load
+ * first, then show"). The town shows without, they show when they land, and the page says so once (`reportTownLate`), as this kind with
+ * what was late as the message.
+ */
+export const TOWN_LOAD_LATE = {
+  kind: "town-load-late",
+  reasons: ["fonts", "items", "rides"],
+} as const;
+export type TownLoadLate = (typeof TOWN_LOAD_LATE.reasons)[number];
 
 /**
  * The street town's WebGL failures (Oct 30; Nov 13: never today's town; the app's town/gl-fail.ts; docs/areas/ops.md, "Health"):
@@ -4677,6 +4895,30 @@ export const RIDES = {
   scale: { "banana-suit": 1 } as Readonly<Record<string, number>>,
   speed: { "cheetah-shoes": 2 } as Readonly<Record<string, number>>,
   tryScale: [0.5, 1.25] as const,
+};
+
+/**
+ * Animated items playing in Chess Town (Eric, Nov 27: "it needs to be playing in the town. That's how people like to show off ... just
+ * drawn at the start as a few frames ... that loop"; docs/decisions/2026-11-27-town-item-frames.md). A figure wearing an item listed here
+ * has its picture painted `n` times once, as it's dressed (town/you-look.ts), the item's own CSS animations (styles.css, the `ia-` classes
+ * in `play`) stopped at `n` evenly spaced moments of the stretch `fromMs` to `toMs` of its `loopMs` loop, each kept as a patch (only the
+ * pixels the loop changes) drawn over the still; the town picks the frame by one shared clock each draw (nothing painted or uploaded per
+ * frame). Outside the stretch, the still alone (the item at rest). The rest of its animations rest. One item a figure plays: the first
+ * worn in this table's order. Not with reduced motion, on a ride, or in the far band.
+ * - Gift-Wrap Tube: the twist (one turn, 13.8 units of its stripes, every 1.5 s; its confetti rests).
+ * - Candy Cane: the strand's climb, its motes and the sparkle at the tip (all over by 2.6 s of its 6.5 s; then it rests).
+ * Next, a line each: the crown's flames, the parrot's flap, the tommy gun's notch and puff, the tube's confetti.
+ *
+ * `othersLooks`: how many different looks (the same pawn, items and colors share one set of frames) of the players and bots in the town
+ * play; one more stands still, so the atlas's spare pages (2, 16 MB each) hold them with the tags. A look's patches: the tube's 8 of 45 x
+ * 129 px, the cane's 12 of 52 x 130 (about 0.05 and 0.09 megapixels, padding in), so 6 looks take about a tenth of a page. Yours always plays.
+ */
+export const TOWN_ITEM_FRAMES = {
+  items: {
+    "gift-tube": { play: ["ia-twist"], loopMs: 1500, fromMs: 0, toMs: 1500, n: 8 },
+    "candy-cane": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
+  } as Readonly<Record<string, { readonly play: readonly string[]; readonly loopMs: number; readonly fromMs: number; readonly toMs: number; readonly n: number }>>,
+  othersLooks: 6,
 };
 
 /**
@@ -4734,11 +4976,19 @@ export const OUTFIT = {
 /**
  * The Welcome Crates (Eric, Nov 6: "you get it for completing 5 games in any mode or any boss … Limit one per account"; then "the
  * first one you get after 5 games, the next one you get after 25"; docs/decisions/2026-11-06-welcome-crate.md): a signed-in account
- * earns one at each of `milestones` finished games, each once ever (a result reached: win, loss or draw; never one abandoned, aborted
- * or never started). The server counts and grants them (server/welcome.ts); the prize is welcome.ts in core.
+ * gets the first on its first visit and the second at 25 finished games (Nov 27), each once ever (a game finished: a result reached,
+ * win, loss or draw; never one abandoned, aborted or never started). The server counts and grants them (server/welcome.ts); the prize is welcome.ts in core.
  */
 export const WELCOME_GIFT = {
+  /**
+   * Each Welcome Crate's stored key (`welcome_crates.milestone`) and the finished games it needs: the second at 25. The first (5)
+   * is given on the account's first visit since Nov 27 (`firstOnVisit`; Eric: "a golden ride beta crate is given when you open the
+   * game for the first time"): 5 stays its key, so crates earned before are unchanged.
+   */
   milestones: [5, 25],
+  firstOnVisit: true,
+  /** The level from which a Welcome Crate opens (Eric, Nov 27: "it's only openable after level 5 is reached"); the server refuses below. */
+  openLevel: 5,
   /**
    * A solo game counts toward them only with XP.minMoves of your own moves (as its XP) and at least this many seconds of the server's
    * time (POST /api/xp/solo/start, then its result): its result is the device's word, and empty posts earned crates (the outside
@@ -5745,6 +5995,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * the boss's theme. true brings back Nov 11's room music (the boss's theme as its room shows; app Town.tsx `roomMusicFor`).
  */
 export const ROOM_BOSS_MUSIC: boolean = false;
+/**
+ * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ */
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
@@ -5827,6 +6082,15 @@ export const AREA_BANNER = { inMs: 400, holdMs: 1800, outMs: 600 } as const;
  * - `goneMs`: your vote in: they fade this fast (ms).
  */
 export const VOTE_TAGS = { showMs: 3000, goneMs: 300 } as const;
+
+/**
+ * Between pawn votes (Eric, Nov 28: "when 100 move at once it gets a little glitchy… maybe it's just a reset"; 50 v 50, Squads): nobody
+ * walks back. The pawns stay in their zones through the result; as the next vote opens each one is gone from there and pops up on its
+ * side, one after another, the last one in by `spreadMs`. Yours comes first. Reduced motion: all there at once.
+ * - `spreadMs`: from the vote's start to the last pawn fully in (ms).
+ * - `popMs`: each pawn's fade in (ms).
+ */
+export const VOTE_RESET = { spreadMs: 1500, popMs: 300 } as const;
 
 /** A vibration: one pulse (ms), or on, off, on… (ms) as `navigator.vibrate` takes it. */
 export type HapticPattern = number | readonly number[];
@@ -6344,4 +6608,33 @@ export const RESIDENTS = {
   homePollMs: 5000,
   gamePollMs: 30_000,
   host: { sleepAfter: "30m", args: ["--follow-deploys"], versionCheckMinutes: 2, drainMinutes: 20 },
+} as const;
+
+/**
+ * Rare item frames (Eric, Nov 12: "a nice clean like gold border or like diamond border";
+ * docs/decisions/2026-11-27-rare-frames-preview.md): the frame an item's tile wears by its tier, in the locker, a crate's
+ * "Possible items" and the item's preview. A tier not listed has no frame (its colored edge, as before).
+ */
+export const ITEM_FRAMES: Readonly<Record<string, "gold" | "diamond">> = { legendary: "gold", mythic: "diamond" };
+/** The tile class for an item tier's frame (" frame-gold", " frame-diamond", or "" for none). */
+export const frameClass = (tier: string) => (ITEM_FRAMES[tier] ? ` frame-${ITEM_FRAMES[tier]}` : "");
+
+/**
+ * The locker's item drawings (Eric, Nov 27: "clicking locker … lags for a sec"; docs/decisions/2026-11-27-locker-speed.md). Each item's
+ * drawing is made once a session and kept (memory only); the locker draws the cells in view before its first paint and fills the rest in
+ * a slice a frame after it; home warms the drawings of what you own in its idle time, so the locker opens with them ready.
+ */
+export const LOCKER_ART = {
+  /** Drawings kept at most (an admin owns about 80 items; each one is about 10 kB of text). */
+  keep: 400,
+  /** Drawings made in one slice at most (the locker's: one a frame; home's warm-up: one an idle moment): a phone, a computer. A warm-up
+   *  slice stops early with under `sliceLeftMs` of idle time left. */
+  slicePhone: 2,
+  sliceComputer: 6,
+  sliceLeftMs: 4,
+  /** Home's warm-up starts this long after home first shows (ms), and waits at most this long for an idle moment each slice (ms). */
+  warmAfterMs: 1500,
+  idleWaitMs: 1000,
+  /** No warm-up on a device that says it has this little memory (GB, `navigator.deviceMemory`) or less, or asks to save data. */
+  warmMinMemoryGb: 2,
 } as const;
