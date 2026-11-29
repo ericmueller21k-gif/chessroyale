@@ -1,0 +1,5 @@
+stranger-no-self-burn: done.
+- Rule: frostfireOutcome spares his piece (as a king), so the Frostfire's tile and the storm's fire marks never burn his pieces; burnLoss counts only yours (0 for his piece left there, never a gain); hisLoss/block can't come from a burn.
+- Words: FAQ (Frostfire, the storm's Fire), boss menu card "freezes your piece; its square burns yours, never his"; notes in stranger.ts, settings.ts, boss.ts; decision note 2026-11-29-stranger-no-self-burn.md; docs/areas/bosses.md edited in place.
+- Tests: typecheck; chess stranger.test (34, 3 new), boss-kit (56); app stranger (1 new), power-words, faq. Local e2e: stranger.spec 5/5 (phone + desktop), faq + boss-select 37/37, boss-smoke Stranger 1/1.
+- No CI yet (it runs on the PR). PR body: .pr-body.md. No guard of docs/rules/eric.md changed. No stills (no art changed; the spared burn reuses Grex's fizzle).
