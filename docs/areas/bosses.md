@@ -1257,7 +1257,9 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
 - a step of his battle that isn't his move goes on his sheet (`BossRules.steps`: when, due, ask, answer, apply, whole turn, pass
   guard, moment, timed), never in the runner (`RUNNER_STEPS`: the kit fails on a runner method `…Due` or `…Step` of its own). The
   runner's `nextStep`, `playStep` and `applyStep` play it; the kit, the parity test's solo and the sims need no edit (Nov 29,
-  [2026-11-29-boss-steps-as-data.md](../decisions/2026-11-29-boss-steps-as-data.md)); the lobby, the host and solo still name each step;
+  [2026-11-29-boss-steps-as-data.md](../decisions/2026-11-29-boss-steps-as-data.md)); the lobby, the host and solo still name each step.
+  Its `due` turns false once it has played, `apply(null)` too (the kit fails one that never clears); `wholeTurn` and `passGuard` go by
+  the kind due, `passGuard` being the request's `pass` (`PASS_KINDS` in `lobby.ts`: the parity kit ties the two);
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in

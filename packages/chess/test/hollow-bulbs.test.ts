@@ -120,6 +120,47 @@ describe("Hollow's bulbs in Boss alone (Eric, Nov 5)", () => {
     expect(r.crowdAllowed()).toBeNull();
   });
 
+  // (The tower is Boss alone with the bulbs on (solo.ts): the dark's move on a floor of two, Hollow dealt first and second, so the dark
+  // comes with him in focus and not (the 3rd bulb as the floor's first crowd turn begins, the 7th at the next). Its pick is the side's:
+  // every boss's filter on the crowd, as with the floor's own focus; a failing engine gives the first allowed move, as solo's .catch
+  // does. The review of #1081, should-fix 3: the dark's steps on a floor of several take the step API's ask, answer and apply.)
+  for (const ids of [["hollow", "bigboy"], ["bigboy", "hollow"]])
+    for (const fails of [false, true])
+      it(`a floor of two (${ids.join(" + ")}, ${fails ? "a failing engine" : "the engine"}): the dark's move is the side's, with Hollow in focus and not`, async () => {
+        const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, ...BOSS_ALONE_SCORING, bossNoStrikes: true, bossFixedElo: 2000, bossId: ids[0], bossIds: ids, lastStandFrom: 999, hollowBulbs: true } as Settings;
+        const r = new MatchRunner({ settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening], entrants: [{ id: "h0", name: "H", isBot: false }] });
+        const failing: EngineLike = { topMoves: () => Promise.reject(new Error("no engine")), scoreMoves: () => Promise.reject(new Error("no engine")), playAtElo: () => Promise.reject(new Error("no engine")) };
+        const focused: boolean[] = [];
+        await turn(r, "e2e4");
+        for (const tries of [3, 4]) {
+          r.deal();
+          for (let i = 0; i < tries; i++) r.darkTry("h0", wrongTry(r));
+          expect(r.darkForcedDue()).toBe(true);
+          const fen = fenOf(r);
+          const focus = r.state.focus;
+          focused.push(r.state.bosses![focus ?? 0]!.id === "hollow");
+          const allowed = r.crowdAllowed() ?? legalMoves(fen);
+          const want = fails ? allowed[0]! : await darkForcedMoveFrom(fakeEngine(), fen, r.crowdAllowed());
+          expect(allowed).toContain(want);
+          const forced = await r.playDarkForced(fails ? failing : fakeEngine()).catch(() => r.applyDarkForced(""));
+          expect(forced).toBe(want);
+          expect(r.darkForcedDue()).toBe(false);
+          expect(r.state.focus).toBe(focus);
+          // (Once picked it is the turn's only move, and asking again keeps it.)
+          expect(r.crowdAllowed()).toEqual([forced]);
+          expect(r.applyDarkForced(allowed.find((m) => m !== forced) ?? "")).toBe(forced);
+          const report = await r.score(new Map([["h0", { move: forced, thinkMs: 1000 }]]));
+          expect(report.boards[0]!.result.playedMove).toBe(forced);
+          while (r.bossToMove()) {
+            while (r.nextStep("hisTurn")) await r.playStep(undefined, "hisTurn");
+            if (r.bossToMove()) await r.playBoss();
+          }
+          while (r.nextStep()) await r.playStep();
+        }
+        expect(r.sideBosses().find((b) => b.id === "hollow")!.powers!.strand).toEqual({ out: 7 });
+        expect(focused).toEqual(ids[0] === "hollow" ? [false, true] : [true, false]);
+      });
+
   it("five wrong tries in a turn don't end it (the 5-a-turn rule is the crowd's), and the 7th brings the dark's move again", async () => {
     const r = battle({ patch: { hollowBulbsOut: 3 } });
     await turn(r, "e2e4");
