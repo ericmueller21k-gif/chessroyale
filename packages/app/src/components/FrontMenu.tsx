@@ -164,8 +164,8 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
   const live = useLive();
   // (Your friends' news for the badge: requests and invites, refreshed while the column shows.)
   useFriends(true);
-  const words = live ? liveLineParts(live) : null;
-  const label = words ? (words.games ? `${words.online}, ${words.games}` : words.online) : undefined;
+  const words = live ? liveLineParts(live) : [];
+  const label = words.length ? words.join(", ") : undefined;
   return (
     <aside class="fd-right" aria-label="Live">
       <div class="rc-slot">
@@ -181,11 +181,11 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
         FRIENDS ›<FriendsBadge n={friendsBadge()} />
       </button>
       <p class="rc-online" role="status" aria-label={label}>
-        <span class={`fd-dot${words ? "" : " off"}`} />
-        {words ? (
+        <span class={`fd-dot${words.length ? "" : " off"}`} />
+        {words.length ? (
           <>
-            <b>{words.online}</b>
-            {words.games && ` · ${words.games}`}
+            <b>{words[0]}</b>
+            {words.slice(1).map((p) => ` · ${p}`).join("")}
           </>
         ) : (
           " "

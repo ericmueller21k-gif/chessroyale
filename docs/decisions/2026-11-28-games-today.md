@@ -8,3 +8,6 @@ Battle Tower floors and solo games left included; an online match once per lobby
 games played only by bots, Auto chess, an online match with no account in it, a 1 v 1 aborted with no dodge. Matches, not players' rows
 (the call). The hub counts at most every 5 minutes (`GAMES_TODAY`); `results` has no `played_at` index, so that count scans the table:
 add one (a schema change) if it grows large.
+
+**Later the same night (Eric):** "delete the total online players, don't delete the code just hide it." `LIVE_LINE.showOnline: false`
+(settings.ts): the line is just "● 1,234 games played today"; `true` brings "34 online ·" back. `/api/live` still sends the count.

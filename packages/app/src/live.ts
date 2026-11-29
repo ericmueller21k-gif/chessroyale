@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { FRONT_DOOR, type Activity } from "@chessroyale/core";
+import { FRONT_DOOR, LIVE_LINE, type Activity } from "@chessroyale/core";
 
 /**
  * The live line ("214 online · 1,234 games played today") and the playing-now list, from GET /api/live.
@@ -60,12 +60,13 @@ const riders = new Set<LiveRider>();
 /** This app is in a match (App says): the request says so, and friends lists show "In a match". */
 let busy = false;
 /** Home's live line in words: "34 online · 1,234 games played today" ("1 game"; just the online count until the server has counted). */
-export function liveLineParts(live: LiveCounts): { online: string; games: string | null } {
+export function liveLineParts(live: LiveCounts): string[] {
   const n = live.gamesToday;
-  return {
-    online: `${live.online.toLocaleString("en-US")} online`,
-    games: typeof n === "number" ? `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"} played today` : null,
-  };
+  // (The online count hidden while LIVE_LINE.showOnline is off: Eric, Nov 28. The server still sends it.)
+  return [
+    LIVE_LINE.showOnline ? `${live.online.toLocaleString("en-US")} online` : null,
+    typeof n === "number" ? `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"} played today` : null,
+  ].filter((x): x is string => x !== null);
 }
 
 export function setLiveBusy(on: boolean) {

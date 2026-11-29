@@ -176,9 +176,13 @@ export function FdButton({
   );
 }
 
-/** "● 214 online · 1,234 games played today", from the server (an empty line of the same height until then). */
+/**
+ * "● 1,234 games played today" (with LIVE_LINE.showOnline, "● 214 online · 1,234 games played today"), from the server (an empty line
+ * of the same height until then).
+ */
 export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
-  if (!live) {
+  const parts = live ? liveLineParts(live) : [];
+  if (!parts.length) {
     return (
       <div class="fd-live" aria-hidden="true">
         <span class="fd-dot off" />
@@ -186,16 +190,18 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       </div>
     );
   }
-  const { online, games } = liveLineParts(live);
-  const label = games ? `${online}, ${games}` : online;
+  const [first, ...rest] = parts;
+  const label = parts.join(", ");
   // (The computer's side panel: one number to a line.)
   if (stacked) {
     return (
       <div class="fd-live stacked" role="status" aria-label={label}>
         <span class="fd-dot" />
         <span class="fd-live-lines">
-          <strong>{online}</strong>
-          {games && <span>{games}</span>}
+          <strong>{first}</strong>
+          {rest.map((p) => (
+            <span key={p}>{p}</span>
+          ))}
         </span>
       </div>
     );
@@ -204,8 +210,8 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
       <span class="fd-live-text">
-        <strong>{online}</strong>
-        {games && ` · ${games}`}
+        <strong>{first}</strong>
+        {rest.map((p) => ` · ${p}`).join("")}
       </span>
     </div>
   );

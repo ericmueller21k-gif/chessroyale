@@ -3503,6 +3503,13 @@ export const GAMES_TODAY = {
   windowHours: 24,
   refreshMinutes: 5,
 } as const;
+/**
+ * Home's live line, what it shows (Eric, Nov 28: "delete the total online players, don't delete the code just hide it"): `showOnline`
+ * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today".
+ */
+export const LIVE_LINE = {
+  showOnline: false,
+} as const;
 
 /**
  * The home page's live window (a computer's; DECISIONS.md, "The live window"): a real match when one is running, else
