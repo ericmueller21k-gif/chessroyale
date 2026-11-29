@@ -7,7 +7,7 @@
  * Pure (no canvas): render.ts asks for the squares seen from where you stand and from where the camera stands, at the close zoom steps,
  * and leaves out the ground, the props and the boxes nobody could see. Worked out once a square (a few thousand short lines), cached.
  */
-import { N, colI, rowI, wrapFX, wrapFY } from "./camera.ts";
+import { TOWN_W, colI, rowI, wrapFX, wrapFY } from "./camera.ts";
 import { STREET_GROUND, STREET_GROUND_KEY } from "./street.ts";
 
 /** How far a line is followed (squares): past the camera's rim (16) with room for the camera standing behind you. */
@@ -46,7 +46,7 @@ export function seenFrom(c0: number, r0: number): Seen {
   const cc = colI(Math.round(c0));
   const rr = rowI(Math.round(r0));
   if (cc < 0 || rr < 0) return EMPTY;
-  const key = rr * N + cc;
+  const key = rr * TOWN_W + cc;
   const hit = cache.get(key);
   if (hit) return hit;
   work++;
@@ -75,7 +75,7 @@ export function seenFrom(c0: number, r0: number): Seen {
       // (Off the world's north or south edge: nothing more that way.)
       if (wc < 0 || wr < 0) break;
       at[(r + SEEN_REACH) * SIDE + c + SEEN_REACH] = 1;
-      if (STREET_GROUND[wr * N + wc] === L) break;
+      if (STREET_GROUND[wr * TOWN_W + wc] === L) break;
     }
   }
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -87,7 +87,7 @@ export function seenFrom(c0: number, r0: number): Seen {
 export const seenReady = (c: number, r: number): boolean => {
   const cc = colI(Math.round(c));
   const rr = rowI(Math.round(r));
-  return cc < 0 || rr < 0 || cache.has(rr * N + cc);
+  return cc < 0 || rr < 0 || cache.has(rr * TOWN_W + cc);
 };
 const EMPTY: Seen = { c: 0, r: 0, at: new Uint8Array(SIDE * SIDE) };
 
@@ -107,7 +107,7 @@ function mark(s: Seen, out: Uint8Array, v: number): void {
     for (let i = 0; i < SIDE; i++) {
       if (!s.at[o + i]) continue;
       const wc = colI(s.c + i - SEEN_REACH);
-      if (wc >= 0) out[wr * N + wc] = v;
+      if (wc >= 0) out[wr * TOWN_W + wc] = v;
     }
   }
 }

@@ -30,7 +30,7 @@ import { BOSS_BLITZ } from "../characters/boss-blitz.ts";
 import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
-import { lotArt, streetBoxes, type BoxInst } from "./boxes.ts";
+import { lotArt, streetBoxes, twinCh, type BoxInst } from "./boxes.ts";
 import { districtAt } from "./districts.ts";
 import { COMMON } from "./manifest.ts";
 import { bed, bush, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -118,7 +118,16 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
   // (The street town's, Nov 5: the gardens' hedges, bushes, beds and sheds, and the everyday buildings' fronts, one cache a picture.)
   const street = new Map<string, ArtCache>();
   const art = (key: string, ch: () => Character) => street.get(key) ?? street.set(key, cache(ch())).get(key)!;
-  const props = PROPS.map((p) => {
+  // (The test plan: a later copy's prop's picture is that copy's own, boxes.ts `twinCh`. A front's box is its lot's, a copy's already.)
+  const copies = new Map<ArtCache, ArtCache[]>();
+  const copyOf = (c: ArtCache, copy = 0): ArtCache => {
+    if (!copy) return c;
+    let all = copies.get(c);
+    if (!all) copies.set(c, (all = []));
+    return (all[copy] ??= cache(twinCh(c.ch, copy)));
+  };
+  const props = PROPS.map((p) => copyOf(propArt(p), p.copy));
+  function propArt(p: (typeof PROPS)[number]): ArtCache {
     // (The street town's plaza, the north edge round: the chess pieces on their plinths and the statues stand on it as figures.)
     if (p.kind === "piece") return art(`piece${p.v}`, () => PIECE_ART[p.v]!);
     if (p.kind === "statue") return art(`statue${p.v}`, () => statueArt(STATUES[p.v]!.id, 1));
@@ -132,7 +141,7 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
       return art(box.front.id, () => box.front);
     }
     return p.kind === "tree" ? trees[p.v]! : p.kind === "bench" ? bench : p.kind === "table" ? table : p.kind === "lamp" ? lamp : fountain;
-  });
+  }
   const walls = new Map<Character, ArtCache>();
   return {
     places,

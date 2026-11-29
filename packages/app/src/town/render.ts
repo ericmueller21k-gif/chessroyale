@@ -17,7 +17,7 @@ import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { N, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -895,7 +895,7 @@ export class Renderer {
    * see over the roofs), and the squares seen from where you and the camera stand (seen.ts), and which squares they were worked out for.
    */
   private cull = false;
-  private readonly seen = new Uint8Array(N * N);
+  private readonly seen = new Uint8Array(TOWN_W * TOWN_D);
   private seenKey = -1;
   /** The two views `seen` holds now (seen.ts `seenEither`). */
   private seenOf: [Seen, Seen] | null = null;
@@ -904,7 +904,7 @@ export class Renderer {
     if (!this.cull) return true;
     const c = colI(Math.round(x));
     const r = rowI(Math.round(y));
-    return c >= 0 && r >= 0 && this.seen[r * N + c] === 1;
+    return c >= 0 && r >= 0 && this.seen[r * TOWN_W + c] === 1;
   }
   private readonly homeBox: readonly (BoxInst | null)[];
   private readonly propBox: readonly (BoxInst | null)[];
@@ -998,7 +998,7 @@ export class Renderer {
           boxPoint(b, B, Math.min(u, B.front.w - 0.5), t, pt);
           const c = colI(Math.round(pt.x));
           const r = rowI(Math.round(pt.y));
-          if (c >= 0 && r >= 0) ks.add(r * N + c);
+          if (c >= 0 && r >= 0) ks.add(r * TOWN_W + c);
         }
       return Int32Array.from(ks);
     });
@@ -1013,8 +1013,8 @@ export class Renderer {
     this.items = [...this.bossItems];
     this.statics = [...this.houseItems, ...this.propItems, ...this.partItems];
     const cell = TOWN_FEEL.gridCell;
-    this.boxGrid = makeGrid(N, N, cell, WRAP.ew, WRAP.ns);
-    this.itemGrid = makeGrid(N, N, cell, WRAP.ew, WRAP.ns);
+    this.boxGrid = makeGrid(TOWN_W, TOWN_D, cell, WRAP.ew, WRAP.ns);
+    this.itemGrid = makeGrid(TOWN_W, TOWN_D, cell, WRAP.ew, WRAP.ns);
     for (const b of this.boxes) this.boxGrid.add(b.i, b.fx, b.fy);
     this.statics.forEach((it, k) => {
       const bx = it.kind === "part" ? this.boxes[it.i >> 2]! : it.kind === "house" ? this.homeBox[it.i] : this.propBox[it.i];
@@ -1044,15 +1044,15 @@ export class Renderer {
       if (n >= SQ_MAX) return;
       const m = Math.round(clamp(hazeMix(this.view, cu - this.camX, ru - this.camY, this.mist), 0, 1) * MIX_STEPS);
       // (Ground the rows hide, round 4: left out.)
-      if (this.cull && r >= 0 && c >= 0 && !this.seen[r * N + c]) return;
+      if (this.cull && r >= 0 && c >= 0 && !this.seen[r * TOWN_W + c]) return;
       // (Off the world, past the street town's north or south edge: a meadow, nothing on it.)
       if (r < 0 || c < 0) {
         this.sqKey[n] = sqKeyOf(m, 4, (cu + ru) & 1);
       } else {
-      const gk = groundAt[r * N + c]!;
+      const gk = groundAt[r * TOWN_W + c]!;
       // (The street town's Colosseum, the north edge round: the board's squares under its oval only; round it, behind the back wall, the
       // meadow, as past the edge.)
-      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * N + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * N + c] ? 1 : 0, (c + r) & 1);
+      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * TOWN_W + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * TOWN_W + c] ? 1 : 0, (c + r) & 1);
       }
       const o = n * 8;
       const cx = (q[0]! + q[2]! + q[4]! + q[6]!) / 4;
@@ -1127,15 +1127,15 @@ export class Renderer {
       // glide to a home's middle), nothing is left out.)
       const yc = colI(Math.round(camX));
       const yr = rowI(Math.round(camY));
-      if (yc < 0 || yr < 0 || ROW_LOT[yr * N + yc]) this.cull = false;
+      if (yc < 0 || yr < 0 || ROW_LOT[yr * TOWN_W + yc]) this.cull = false;
       const v = this.view;
       const cc = colI(Math.round(camX - v.back * v.hs));
       const cr = rowI(Math.round(camY - v.back * v.hc));
-      const key = ((yr * N + yc) * N + cc) * N + cr;
+      const key = ((yr * TOWN_W + yc) * TOWN_W + cc) * TOWN_D + cr;
       if (this.cull && key !== this.seenKey) {
         this.seenKey = key;
         const a = seenFrom(yc, yr);
-        const b = cr >= 0 && cc >= 0 && !ROW_LOT[cr * N + cc] ? seenFrom(cc, cr) : a;
+        const b = cr >= 0 && cc >= 0 && !ROW_LOT[cr * TOWN_W + cc] ? seenFrom(cc, cr) : a;
         // (Phase 4: only the squares the last two views saw and these two see are touched, not every square of the town.)
         seenEither(a, b, this.seen, this.seenOf);
         this.seenOf = [a, b];
@@ -4377,7 +4377,7 @@ export class Renderer {
         // (Its front faces you: turned neither way from the camera, so unshaded.)
         // (Its front line's middle in the world, round 5: what stands where.)
         // (The north edge round: its front's foot on screen as drawn, its ends' x and y (s0..s1 of it if cut): where it stands as you turn.)
-        return { id: b.box.id, kind: b.kind, facing: b.facing, front: f.on, facesYou: f.on && f.shade < 0.004, sides: +p.left.on + +p.right.on, x: ((b.fx % N) + N) % N, y: b.fy, foot: f.on ? this.footOf(b, f) : null };
+        return { id: b.box.id, kind: b.kind, facing: b.facing, front: f.on, facesYou: f.on && f.shade < 0.004, sides: +p.left.on + +p.right.on, x: ((b.fx % TOWN_W) + TOWN_W) % TOWN_W, y: b.fy, foot: f.on ? this.footOf(b, f) : null };
       });
   }
   /** (Tests) A box's front's drawn ends on screen and the world points they stand for: [x0, y0, x1, y1, s0, s1, wx0, wy0, wx1, wy1]. */
@@ -4386,7 +4386,7 @@ export class Renderer {
     const out = [f.x0, f.y0, f.x1, f.y1, f.s0, f.s1];
     for (const s of [f.s0, f.s1]) {
       boxPoint(b, b.box, s * b.box.front.w, 0, pt);
-      out.push(((pt.x % N) + N) % N, pt.y);
+      out.push(((pt.x % TOWN_W) + TOWN_W) % TOWN_W, pt.y);
     }
     return out;
   }
@@ -4469,7 +4469,7 @@ export class Renderer {
     const sq = pickSquare(this.view, this.camX, this.camY, x, y);
     // (Nov 12, Eric: "more grace where you can click anywhere near or on the building".) A see-through pixel of a home's picture (between
     // its pyramid and its flagpole, round its door) over ground within a square of its plot, and no other home's: that home.
-    if (sq && boxOf && plotDist(boxOf, sq.c, sq.r) <= 1 && !plotAt[sq.r * N + sq.c]) return { kind: "house", home: boxOf };
+    if (sq && boxOf && plotDist(boxOf, sq.c, sq.r) <= 1 && !plotAt[sq.r * TOWN_W + sq.c]) return { kind: "house", home: boxOf };
     return sq ? { kind: "square", c: sq.c, r: sq.r } : null;
   }
 
