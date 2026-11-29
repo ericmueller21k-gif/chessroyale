@@ -136,7 +136,7 @@ export function lotArt(l: StreetLot): TownBox {
 }
 function lotBox(l: StreetLot): TownBox {
   // (A home: drawn bigger again where the street town asks, round 6: rows.ts homePx.)
-  if (l.kind === "home") return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
+  if (l.kind === "home" || l.twin) return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
   if (l.look) return big(lookalike(l.look));
   if (l.wall) return wallArt(l.wall);
   if (l.ring !== undefined) return ringBox(l.ring);

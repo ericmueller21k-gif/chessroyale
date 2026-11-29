@@ -77,7 +77,11 @@ export interface StreetLot {
   dir?: { ux: number; uy: number };
   /** (The test plan: plan.ts `doublePlan`) Which copy of the plan it stands in (none: the plan's own): its art goes under that copy's names (boxes.ts `twinBox`). */
   copy?: number;
+  /** (The test plan) A home's building in a later copy: an everyday building (`house`) with that home's art, no place and no boss. */
+  twin?: true;
 }
+/** A home's building: a home's lot, or its copy's (the test plan). */
+const homeBuilt = (l: StreetLot): boolean => l.kind === "home" || !!l.twin;
 
 /** Where along a row side square coordinate `a` is: itself, or once round (a row running over the east-west wrap: a1 past TOWN_W), or null. */
 const alongIn = (s: RowSide, a: number): number | null => (a > s.a0 && a < s.a1 ? a : a + TOWN_W > s.a0 && a + TOWN_W < s.a1 ? a + TOWN_W : null);
@@ -91,7 +95,7 @@ const inRow = (c: number, r: number) =>
 export function homesOn(side: RowSide, lots: readonly StreetLot[] = PLAN.lots as StreetLot[]): RowHome[] {
   const across = side.facing === "S" || side.facing === "N";
   return lots
-    .filter((l) => l.kind === "home" && l.facing === side.facing && inRow(l.c0, l.r0) === side)
+    .filter((l) => homeBuilt(l) && l.facing === side.facing && inRow(l.c0, l.r0) === side)
     .map((l) => ({ id: l.id as HomeId, a: alongIn(side, across ? l.c0 : l.r0)!, w: l.w }));
 }
 /**
@@ -105,7 +109,7 @@ function openBehind(side: RowSide, lots: readonly StreetLot[]): RowHome[] {
   const across = side.facing === "S" || side.facing === "N";
   const [lo, hi] = [Math.min(side.d0, side.d1), Math.max(side.d0, side.d1)];
   return lots
-    .filter((l) => l.kind === "home" && OPEN_HOMES.has(l.id) && l.facing !== side.facing && (across ? l.facing === "S" || l.facing === "N" : l.facing === "E" || l.facing === "W"))
+    .filter((l) => homeBuilt(l) && OPEN_HOMES.has(l.id) && l.facing !== side.facing && (across ? l.facing === "S" || l.facing === "N" : l.facing === "E" || l.facing === "W"))
     .filter((l) => {
       const [d0, d1] = across ? [l.r0, l.r0 + l.d - 1] : [l.c0, l.c0 + l.d - 1];
       return d0 <= hi && d1 >= lo && alongIn(side, across ? l.c0 : l.r0) !== null;
@@ -123,7 +127,7 @@ function withRows(lots: StreetLot[]): StreetLot[] {
     return false;
   };
   // (A row replaces the everyday buildings it covers; a bigger one behind the rows that a row now covers goes too: Seam Avenue's.)
-  const out = lots.filter((l) => l.kind === "home" || !covered(l)).map((l) => ({ ...l }));
+  const out = lots.filter((l) => homeBuilt(l) || !covered(l)).map((l) => ({ ...l }));
   for (const side of ROW_SIDES) {
     const across = side.facing === "S" || side.facing === "N";
     const own = homesOn(side, out);
@@ -131,7 +135,7 @@ function withRows(lots: StreetLot[]): StreetLot[] {
       if (p.kind === "home") {
         // (An open home's gap in the row behind it: nothing laid, and its own lot keeps its own row's slide.)
         if (!own.some((h) => h.id === p.home)) continue;
-        const lot = out.find((l) => l.kind === "home" && l.id === p.home)!;
+        const lot = out.find((l) => homeBuilt(l) && l.id === p.home && (l.copy ?? 0) === (side.copy ?? 0))!;
         if (p.shift) lot.shift = p.shift;
         continue;
       }
@@ -153,6 +157,8 @@ function withRows(lots: StreetLot[]): StreetLot[] {
   out.forEach((l, i) => {
     // (Round 5: a wall's front line: its lot's front edge plus its inset, centred along its lot.)
     if (l.kind === "wall") l.at = { x: l.c0 + l.w / 2 - 0.5, y: l.r0 - 0.5 + l.inset };
+    // (The test plan: a copy's home's building stands where the home's would, slid along its row as it is.)
+    if (l.twin && l.facing === "S") l.at = { x: l.c0 + l.w / 2 - 0.5 + (l.shift ?? 0), y: l.r0 - 0.5 + l.inset };
     if (l.kind !== "tall") return;
     const tower = l.id === "tower";
     const seed = 7001 + i * 97;
@@ -189,7 +195,7 @@ function colosseumLots(): StreetLot[] {
  * Timber's, Dash's, Rolling Dough) in an admin's only (world.ts HOMES). Anyone else's town leaves its lot out before the rows are laid,
  * so its row fills the place with look-alike fronts, as anywhere else along it (Nov 13: no half-built home for a player).
  */
-const lotHere = (l: StreetLot): boolean => l.kind !== "home" || ADMIN_TOWN || !adminFirst({ id: l.id === "blitz" ? "dash" : l.id });
+const lotHere = (l: StreetLot): boolean => !homeBuilt(l) || ADMIN_TOWN || !adminFirst({ id: l.id === "blitz" ? "dash" : l.id });
 export const STREET_LOTS: readonly StreetLot[] = [...withRows((PLAN.lots as StreetLot[]).filter(lotHere)), ...colosseumLots()];
 /** The squares under a row (1): a lot's (not walked on), drawn paved, the sidewalk running up to the fronts (no lawn before a row). */
 export const ROW_GROUND = new Uint8Array(TOWN_W * TOWN_D);
