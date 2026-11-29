@@ -1326,10 +1326,10 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `boss-kit-lib.ts`; `KIT_SEEDS=<n>` for more seeds by hand), `packages/server/test/boss-kit-parity.test.ts` (solo and
   online agree), `e2e/boss-smoke.spec.ts` (every playable boss on a phone, the first on a computer). What each checks:
   "Adding a boss" above.
-- The boss specs' harness (`e2e/boss-battle.ts`, Nov 29, beside helpers.ts's `pickMove`): `phase`, `yourMove` (its timeouts as options;
-  `ended` fails at once on a battle's end), `powers`, `squareAt`, `tap`, `play`, `submit`, the pickers (`quietMove`/`playQuiet`: no engine;
-  `engineMove`/`playBest`: the judge's ranking; both read the game's allowed moves, never let a mate in) and `recordFrames`/`recorded`.
-  A boss spec declares none of these itself: it passes its timeouts and the moves it wants. A new spec that imports it joins its entry in `e2e/areas.json`
+- The boss specs' harness (`e2e/boss-battle.ts`, Nov 29, beside helpers.ts's `pickMove`): `phase`, `yourMove` (timeouts as options;
+  `ended` fails at once on a battle's end), `powers`, `squareAt`, `tap`, `play`, `submit`, the pickers (`quietMove`/`playQuiet`, `engineMove`/
+  `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.
+  A boss spec declares none of these: it passes its timeouts and the moves it wants, and joins the harness's entry in `e2e/areas.json`
   ([decision](../decisions/2026-11-29-boss-spec-harness.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
