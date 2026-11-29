@@ -878,7 +878,8 @@ test("home fetches Chess Town's baked pictures when idle and the service worker 
   // (Home's fetch starts TOWN_PICTURES.homeFetchAfterMs after it shows, a file at a time, each through the worker: all of them kept.)
   await expect.poll(async () => ((k) => k.want - k.kept)(await kept()), { message: "files of a player's town, and the manifest, not in the worker's cache yet", timeout: 60_000, intervals: [1000] }).toBe(0);
   const all = await kept();
-  expect(all.want).toBeGreaterThan(44);
+  // (The manifest and 36 files since Nov 29, a full page a district; 48 files until then, a page a group.)
+  expect(all.want).toBeGreaterThan(30);
   expect(all.admins, "none of an admin's town's own files").toBe(0);
   expect([all.fars >= 12, all.far], "far copies baked (one a district at least), none fetched").toEqual([true, 0]);
   // (Each once at most: home never asks again for a file this page has read.)
