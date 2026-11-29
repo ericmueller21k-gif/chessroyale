@@ -1,4 +1,4 @@
-# Chess Town by district (the rest of phase 4: job D not built yet)
+# Chess Town by district (phase 4: built; what's left is at the end)
 
 Phase 4 of the town's structure (`DESIGN.md` on `claude/town-architecture`, "Only what's near") is split into jobs. The grid is in
 ([decision](../decisions/2026-11-28-town-only-whats-near.md)); these are its other jobs, each its own branch and PR, in this order.
@@ -37,7 +37,7 @@ Built as planned (`town/district-load.ts`; the area page, "By district: the load
   `first` for it (its full page) under the same loading card, then the camera moves; coming out, the town's districts are still
   held. No loading code of its own: a place is a list of districts, and the town is one such list.
 
-## For job D, from job C
+## For job D, from job C (answered in "Phase 4: done, and left")
 
 - `TOWN_PICTURES.atlasPages` (6) must hold `common`, every far copy and the full pages of a reach's districts, or a district in
   reach stays from afar (soft) until one out of reach goes: the doubled plan should check `__townPaint().atlas.town.farDraws` stays 0
@@ -46,15 +46,40 @@ Built as planned (`town/district-load.ts`; the area page, "By district: the load
   every district.
 - The switches `?townat=c,r`, `?townreach=N` and `?townpages=N` stand in for a bigger town until then (e2e "by district").
 
-## Job D: the test plan with the town doubled (about 3 hours)
+## Job D: the test plan with the town doubled (built Nov 29: [decision](../decisions/2026-11-29-town-doubled.md))
 
-- The plan and the picture list become things a test can hand in (today `street-plan.json` is imported by `camera.ts`, `street.ts`,
-  `rows.ts`, `minimap.ts` and `coliseum-shape.ts`, and one `N` is the world's width and its depth). A test plan: the town twice, side by
-  side, the second half's art under its own names, so its files, decoding and uploads are really twice the town's.
-- `@perf`, the slowed phone and a computer, runs taken in turn: our frame's parts on the same walk, and the tap to the first frame,
-  within 10% of today's town's.
-- Until then the grid's own proof is `test/town-grid.test.ts` (a town two and four times as wide: the same cells read, the same
-  things listed) and `e2e/town-street.spec.ts`, "only what's near".
+Built (the area page, "The town doubled"): the plan through `town/plan.ts`, the world's width and depth apart, `?towndouble` (the town
+twice, side by side; the second half's art under its own names, its own files), baked only by builds that ask (`TOWN_DOUBLED=1`).
+Differences from the plan above, and why:
+
+- **A switch in the build, not a plan a test hands in:** the town's modules read the plan as they load (as `admin-town.ts` is read),
+  so the test plan is chosen then, by a test switch. One build serves both towns, so runs are taken in turn.
+- **No second set of homes:** a home is its boss's (ids, rooms, challenges), so the second half has their buildings only. Its
+  district pages are 0.8 of the first's pixels, not 1.0; the bosses' figures, the homes' names and chips aren't doubled.
+
+## Phase 4: done, and left
+
+**Done:** the grid (a frame plans, places and sorts what's in reach); districts and far copies in the bake; the load by district;
+the doubled test plan with its checks (`town-doubled.test.ts`, e2e "the town doubled", `@perf` "Chess Town doubled"). Against
+DESIGN.md's bar (within 10% of today's), two passes: our frame +2% and +7% on the slowed phone, +10% and +5% on a computer (at
+the bar: its wider reach holds a sixth more than today's town has once round); the load holds on a computer.
+
+**Left** (none built; the first two need Eric's call when the town is about to grow):
+
+- **The load on a slowed phone: +17% and +26% at twice the size** (4.41 → 5.18 s; 4.15 → 5.22). The card waits for every district within the camera's
+  reach, any heading and zoom, and that is 20 of 24. To hold 10%: the card waits in full only for what the view you arrive with
+  shows, and the rest of the reach comes in between frames (about half a second, job C's numbers). A turn or a zoom in that half
+  second could show a far copy, softer: against "load first, then show", so not done. Or leave it: the slowed phone is a measuring
+  stick, not a target (Eric, Nov 28), and a computer is inside the bar.
+- **The atlas: 9 pages for a player's town twice the size, 10 for an admin's** (`atlasPages` is 6; 16 MB of GPU memory a page).
+  It grows by itself when the card needs it, so nothing breaks or goes soft; memory grows with it. Fewer districts in full (the
+  point above) is what would hold it at 6.
+- **Home's fetch ahead** (`__TOWN_PAGES__`) is still every full page: the start's reach and the far copies once the town outgrows
+  the reach.
+- **Per home, every frame:** the edge chips and the homes' names (16) walk every place; the bosses and people are always on the
+  list. Twice the homes would pay for these per home (not measured: the test plan has one set of homes).
+- **On Eric's phone:** the test plan isn't in a deploy's build. To read it with `/town?report&towndouble` there, one deploy would
+  have to bake it (`TOWN_DOUBLED=1`): about 1.7 MB of files more on the server, reached only with the test switches on.
 
 ## Not planned: the ground on the GPU
 
