@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, test, bossAloneFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
+import { phase, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { MOO_LINES } from "../packages/app/src/characters/moo.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
@@ -24,7 +25,6 @@ import { plainLine } from "../packages/app/src/speech-icons.ts";
  * boss-smoke.spec.ts.
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -32,22 +32,7 @@ const state = (p: Page) =>
   });
 const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 
 /** A quiet move of yours, allowed now (a knight's first; never one that lets him mate at once: pickMove): the fallback if the engine names none. */
 const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });

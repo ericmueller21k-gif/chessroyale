@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpers.ts";
+import { phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Chub & Chirp (id hopper; live since Oct 18, their art wired in), played alone with real taps on a phone and a
@@ -19,34 +20,9 @@ import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpe
  * - His fifth carrot (?carrots=5: each carrot a step from one of his pieces, out of your reach, and he takes one whenever
  *   he can): you leave them, he pulls them, counted in the dock; the fifth wins the battle, no spin.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 /** The legal moves now (no promotions) that keep the battle going and that `ok` says yes to. */
 function moves(fen: string, ok: (m: { from: string; to: string; captured?: string }, after: Chess) => boolean = () => true): string[] {
   return new Chess(fen)

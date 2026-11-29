@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { phase, play, squareAt, tap } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 
 /**
@@ -21,7 +22,6 @@ import { REFUSED } from "../packages/app/src/refused.ts";
  * his Camouflage in boss-speech.spec.ts, the rest of his kit in boss-smoke.spec.ts.
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -63,27 +63,7 @@ const quiet = (fen: string, allowed: string[] | null): string =>
 // ---------------- Reading the page ----------------
 
 /** The center of a square on the big board (you White, as a battle alone starts). */
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 /** Taps a move until the turn is played (a first tap on a selected piece only puts it down). */
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** The board as the page draws it, from its elements: square to color and piece ("bp", "wk"). */
 const drawn = (page: Page) =>

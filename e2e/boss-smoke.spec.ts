@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_ROSTER, adminFirst, isPlayable, unlockReady, type PowerEventKind, type PowerId } from "@chessroyale/core";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The shared boss test kit's smoke test (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md): every playable boss in
@@ -54,7 +55,6 @@ const SMOKE_POWER: Partial<Record<string, PowerId>> = { smudgy: "repaint" };
  */
 const SMOKE_FIRST: Partial<Record<string, string[]>> = { clown: ["e2e4"], chandy: ["e2e4", "f1a6"] };
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
 /** What the page's boss view has shown, watched every frame from the battle's start: event kinds, ultimates, phases. */
 async function watchPowers(page: Page) {

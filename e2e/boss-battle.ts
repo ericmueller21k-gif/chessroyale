@@ -1,0 +1,189 @@
+// The boss specs' shared harness (the boss architecture's phase 4, Nov 29; docs/areas/bosses.md, "Tests"). Every boss spec once
+// carried its own copies of these (`phase` in 19 of them, `yourMove` in 16, `tap` and `play` in 9) and its own move picker, and the
+// copies drifted: a private picker missed a frozen piece, a position with no quiet move, a mate let in (helpers.ts, pickMove). One
+// copy here, beside pickMove: a spec states what it wants (the timeouts, the moves it would rather play) and this does the rest.
+import { expect, type Page } from "@playwright/test";
+import { Chess, type Move } from "chess.js";
+import { BOARD_SEL, engineTop, pickMove, submitMove } from "./helpers.ts";
+
+export { pickMove, submitMove };
+
+/** The match's phase ("play", "boss", "results", …), "none" before a match or while the page can't answer (a reload). */
+export const phase = (p: Page): Promise<string> => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
+
+/** The boss's powers now (`match.boss.powers`: the moves they allow, his marks, his moments), null when there are none. */
+export const powers = (p: Page): Promise<any> => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
+
+export type YourMoveOptions = {
+  /** How long to wait for your move (ms). */
+  timeout?: number;
+  /** How far into your move to wait (ms after it starts): its board is drawn and taps land. */
+  settle?: number;
+  /** How long to wait for that (ms). */
+  settleTimeout?: number;
+  /** Then a pause (ms), for a spec that taps at once. */
+  pause?: number;
+  /** How the battle ended, once it has (null: it hasn't): given, a battle that ends instead fails at once, saying how. */
+  ended?: (page: Page) => Promise<string | null>;
+};
+
+/**
+ * Waits for your move, `settle` ms into it (defaults: 90 s, then 300 ms in within 10 s). With `ended`, the results fail it at once,
+ * saying how the battle ended (smudgy.spec, CI main Nov 22: Qxf2# after 5 moves). Not the default: a spec that plays again waits from
+ * the last battle's results.
+ */
+export async function yourMove(page: Page, { timeout = 90_000, settle = 300, settleTimeout = 10_000, pause = 0, ended }: YourMoveOptions = {}) {
+  if (ended) {
+    await expect.poll(() => phase(page), { timeout }).toMatch(/^(play|results)$/);
+    expect(await ended(page), "the battle ended mid-test").toBeNull();
+  } else await expect.poll(() => phase(page), { timeout }).toBe("play");
+  await expect.poll(() => page.evaluate((ms) => Date.now() >= (window as any).match.phase.startsAt + ms, settle), { timeout: settleTimeout }).toBe(true);
+  if (pause) await page.waitForTimeout(pause);
+}
+
+/** A square's middle on screen (the board turned for the side the crowd plays: `match.boss.crowdSide`). */
+export async function squareAt(page: Page, square: string) {
+  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
+  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
+  const f = square.charCodeAt(0) - 97;
+  const r = Number(square[1]) - 1;
+  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
+}
+
+/** A real tap (a mouse click) on a square's middle. */
+export async function tap(page: Page, square: string) {
+  const q = await squareAt(page, square);
+  await page.mouse.click(q.x, q.y);
+}
+
+/**
+ * Plays `move` ("e2e4") by real taps once it's your move (`wait`: yourMove's options): from, then to, again (up to 5 times) while the
+ * move hasn't gone in, then waits for the phase to move on.
+ */
+export async function play(page: Page, move: string, wait: YourMoveOptions = {}) {
+  await yourMove(page, wait);
+  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
+    await tap(page, move.slice(0, 2));
+    await tap(page, move.slice(2, 4));
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
+}
+
+/** Plays `move` through the match's hook (submitMove: on `fen`, if given), then waits for the phase to move on (`timeout`: 10 s). */
+export async function submit(page: Page, move: string | null | undefined, fen?: string, timeout = 10_000) {
+  await submitMove(page, move, fen);
+  await expect.poll(() => phase(page), { timeout }).not.toBe("play");
+}
+
+/** Your move's position and the moves the game takes now (null: every legal one). */
+export type Turn = { fen: string; allowed: string[] | null };
+
+/**
+ * Your move's position and the moves the game takes: from the boss's powers (`powers`: `match.boss.powers.allowed`) or from the
+ * runner (`runner`: `crowdAllowed()`, every boss's limits at once, a tower floor's several bosses too).
+ */
+export const yourTurn = (page: Page, from: "powers" | "runner" = "powers"): Promise<Turn> =>
+  page.evaluate((from) => {
+    const m = (window as any).match;
+    const allowed = from === "runner" ? m.runner.crowdAllowed() : m.boss?.powers?.allowed;
+    return { fen: m.phase.board.fen as string, allowed: (allowed ?? null) as string[] | null };
+  }, from);
+
+/** Whether `move` (lan) leaves the game going: no mate, stalemate or draw after it. */
+export function goesOn(fen: string, move: string): boolean {
+  const after = new Chess(fen);
+  after.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] ?? "q" });
+  return !after.isGameOver();
+}
+
+export type Choice = {
+  /** The moves the game takes (lan; null: every legal one). */
+  allowed?: readonly string[] | null;
+  /** The moves this test can play at all (lan, and chess.js's move). */
+  keep?: (move: string, m: Move) => boolean;
+  /** These first, in order, when the game takes them and `keep` does (captures too). */
+  want?: readonly string[];
+  /** Then pickMove's order: a quiet move, `prefer`'s first, never one that lets the other side mate at once. */
+  prefer?: (m: Move) => boolean;
+};
+
+/** Your move, picked without the engine (`want`'s first, else pickMove over the moves kept); null when no move is kept. */
+export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer }: Choice = {}): string | null {
+  const ok = new Chess(fen)
+    .moves({ verbose: true })
+    .filter((m) => (!allowed || allowed.includes(m.lan)) && keep(m.lan, m))
+    .map((m) => m.lan);
+  const wanted = want.find((m) => ok.includes(m));
+  if (wanted) return wanted;
+  return ok.length ? pickMove(fen, { allowed: ok, prefer }) : null;
+}
+
+/**
+ * Your move as the engine ranks them (engineTop, the judge's ranking), for a test that needs the battle to go on: the engine's moves that
+ * the game takes and `keep` keeps; `within`: only those within that much expected score of the best of them; `only`: then only these.
+ * `want`'s first of those, else `prefer`'s first, else the best; with `only` and none of those close enough, the best of `only`'s. When
+ * the engine names none: chooseMove over the same moves. (`engine`: a ranking already asked for this position.)
+ */
+export async function engineMove(
+  page: Page,
+  {
+    allowed = null,
+    keep = () => true,
+    within,
+    only,
+    want = [],
+    prefer = () => false,
+    engine,
+  }: {
+    allowed?: readonly string[] | null;
+    keep?: (move: string) => boolean;
+    within?: number;
+    only?: (move: string) => boolean;
+    want?: readonly string[];
+    prefer?: (move: string) => boolean;
+    engine?: { fen: string; top: { move: string; expected?: number }[] };
+  } = {},
+): Promise<string> {
+  const { fen, top } = (engine ?? (await engineTop(page))) as { fen: string; top: { move: string; expected?: number }[] };
+  const ranked = top.filter((t) => (!allowed || allowed.includes(t.move)) && keep(t.move));
+  const best = ranked[0]?.expected;
+  const fine = ranked.filter((t) => within === undefined || best === undefined || (t.expected ?? -Infinity) >= best - within).map((t) => t.move);
+  const close = only ? fine.filter(only) : fine;
+  const pick = want.find((m) => close.includes(m)) ?? close.find(prefer) ?? close[0] ?? (only ? ranked.map((t) => t.move).find(only) : undefined);
+  if (pick) return pick;
+  const fallback = chooseMove(fen, { allowed, keep: (mv) => keep(mv) && (!only || only(mv)), prefer: (m) => prefer(m.lan) });
+  if (!fallback) throw new Error(`engineMove: no move kept in ${fen}`);
+  return fallback;
+}
+
+/**
+ * A frame recorder: runs `sample` in the page every animation frame from now and keeps what it returns (nothing for `undefined`) on
+ * `window[key]`, up to `max` frames; `stopWhen` (in the page, given the frames so far) ends it. Read with `recorded`. `sample` and
+ * `stopWhen` run in the page: they can use only their argument (`arg`) and the page's globals, as with page.evaluate.
+ */
+export async function recordFrames<T, A = undefined>(
+  page: Page,
+  key: string,
+  sample: (arg: A) => T | undefined,
+  { arg, max = 20_000, stopWhen }: { arg?: A; max?: number; stopWhen?: (frames: T[]) => boolean } = {},
+) {
+  // (One expression from the functions' source, as page.evaluate sends a function: nothing is evaluated by the page's own code.)
+  await page.evaluate(
+    `(() => {
+      const sample = (${sample.toString()});
+      const stop = ${stopWhen ? `(${stopWhen.toString()})` : "null"};
+      const arg = ${JSON.stringify(arg ?? null)};
+      const out = (window[${JSON.stringify(key)}] = []);
+      const look = () => {
+        const s = sample(arg);
+        if (s !== undefined) out.push(s);
+        if (out.length < ${max} && !(stop && stop(out))) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    })()`,
+  );
+}
+
+/** What recordFrames has kept on `window[key]` so far. */
+export const recorded = <T>(page: Page, key: string): Promise<T[]> => page.evaluate((k) => ((window as any)[k] ?? []) as T[], key);

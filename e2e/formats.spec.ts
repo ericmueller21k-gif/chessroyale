@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOARD_SEL, engineTop, named, soloFromHome, submitMove, test, bossAloneFromHome, pickMode } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /** page.evaluate that shrugs off a dropped execution context (seen under heavy load while the page carries on). */
 async function safely<T>(f: () => Promise<T>, fallback: T): Promise<T> {
@@ -10,7 +11,6 @@ async function safely<T>(f: () => Promise<T>, fallback: T): Promise<T> {
     throw e;
   }
 }
-const phase = (p: Page) => safely(() => p.evaluate(() => (window as any).match?.phase.kind ?? "none"), "none");
 
 /** Plays as a strong human (the engine's move, or a planned bot pick if the engine is slow) until the results. */
 async function playToResults(page: Page, seen: Set<string>, minutes: number) {

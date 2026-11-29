@@ -3,6 +3,7 @@ import { Chess, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
 import { BOARD_SEL, test, bossAloneFromHome, createLobbyFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
+import { phase, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
 
@@ -22,17 +23,12 @@ const creaseStops = (move: string, line: string, fen: string): boolean => !!mark
  *   the pieces go back, its new move plays; the move list strikes both moves through.
  * - Online: a reload mid-crease draws the crease as it stands, without its moment again.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
     return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
   });
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /**
  * Your quiet move allowed now (no capture, no promotion, no check; `keep`'s first), a knight's first, never one that lets him mate at
@@ -97,13 +93,6 @@ function piecesOf(fen: string): string {
   return out.sort().join(" ");
 }
 
-async function tap(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  await page.mouse.click(board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8));
-}
 
 /** A legal move tapped that the turn doesn't allow: it stays put, and the dock says `why`. */
 async function refused(page: Page, fen: string, move: string, why: string) {

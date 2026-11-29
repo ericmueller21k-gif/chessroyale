@@ -5,6 +5,7 @@ import { hangOnTimeline, stallTimeline } from "@chessroyale/chess";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../packages/app/src/characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../packages/app/src/characters/dash-lie.ts";
 import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile only on an
@@ -13,7 +14,6 @@ import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts
  * tally; Time Scramble (the admins' trigger): its banner, then 5 seconds a move (its first use's) with the big count over the board; a scrambled move
  * left to run out: a move played for you (never a loss), his jab; nothing on screen moving all along.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
 async function yourMove(page: Page) {
   await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");

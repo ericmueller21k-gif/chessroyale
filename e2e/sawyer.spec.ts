@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS, SAWYER_LOOKS } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK, SAW_SWAP_TEST_MOVES, applyMove, chooseCut, fenAfter, fenAtPly, sawSwapFen } from "@chessroyale/chess";
 import { BOARD_SEL, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../packages/app/src/refused.ts";
 
 /**
@@ -14,34 +15,8 @@ import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../p
  * cut taped over and healing away and the halves rejoining (the admins' trigger), his sounds through the mute switch; and his Saw Swap
  * (?power=sawswap: your check on his king on his half, SAW SWAP!, the grooves, the blocks sliding past each other, then his move).
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 /**
  * The crowd's moves now, ranked as the judge ranks them (his cuts' limits kept), best first, never one that ends the
  * battle (mate or stalemate: these tests need it to go on, and the engine's best moves mated him before his split now
@@ -49,7 +24,7 @@ async function play(page: Page, move: string) {
  * pawn takes.
  */
 async function ranked(page: Page) {
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   const goesOn = (mv: string) => {
     const after = new Chess(fen);
@@ -114,7 +89,7 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Sawyer");
 
   // Move 1, after a real think: your move's knock is the first sound heard. His reply is a pawn move, and the split.
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await page.waitForTimeout(2500);
   await page.evaluate(() => ((window as any).__soundLog = []));
   const before = await page.evaluate(() => (window as any).match.phase.board.fen as string);
@@ -128,10 +103,10 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
     line: { selector: ".bc-bubble", text: /Two for one!|Half off!|Double trouble!|Measure once, cut twice!/ },
   });
   // (A quiet move: its knock is the plain move's.)
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6", "h2h3", "h7h6"], { quiet: true }));
+  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6", "h2h3", "h7h6"], { quiet: true }), { timeout: 60_000 });
   await expect.poll(async () => (await soundsHeard(page)).map((s) => s.split(":")[0]), { timeout: 10_000 }).toContain("move");
   expect((await soundsHeard(page))[0]!.split(":")[0]).toBe("move");
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const boss = await page.evaluate(() => (window as any).match.boss);
   const mine = boss.crowdSide === "w" ? "b" : "w";
   const mid = new Chess(before);
@@ -171,8 +146,8 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
       expect(await coveredBetween(page, p.cut.a, p.cut.b, ".sw-cut-board", 0)).toBe(0);
       for (const m of p.allowed ?? []) expect([`${p.cut.a}${p.cut.b}`, `${p.cut.b}${p.cut.a}`]).not.toContain(m);
     } else {
-      await play(page, await allowedMove(page));
-      await yourMove(page);
+      await play(page, await allowedMove(page), { timeout: 60_000 });
+      await yourMove(page, { timeout: 60_000 });
     }
   }
   expect(cut, "his first saw cut came").not.toBeNull();
@@ -186,10 +161,10 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
   await page.addInitScript(() => localStorage.setItem("brc.muted", "1"));
   await page.goto("/?debug&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await page.evaluate(() => ((window as any).__soundLog = []));
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   // The test switch warned of it as the 2nd turn began; it comes as the 3rd begins.
   expect((await powers(page)).warned).toBe(true);
   const saw = await watchFor(page, {
@@ -200,8 +175,8 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     jolt: { selector: ".board-area.pw-crash" },
     line: { selector: ".bc-bubble", text: /Timber!|Renovation time!|Down the middle!/ },
   });
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect(await saw.seen()).toEqual({ banner: true, run: true, groove: true, part: true, jolt: true, line: true });
   const p3 = await powers(page);
   expect(p3.boardSaw).toEqual({ at: 3, until: 7 });
@@ -250,8 +225,8 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
   const cutSeen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SAW CUT!/ }, caster: { selector: '.pm-cut .pm-caster, .screen:has(.pm-cut) .boss-char.place-side[data-anim="sawDown"]' } });
   const crowd = await page.evaluate(() => (window as any).match.boss.crowdSide as "w" | "b");
   for (;;) {
-    await play(page, await allowedMove(page, ["h2h3", "a2a3", "h7h6", "a7a6"]));
-    await yourMove(page);
+    await play(page, await allowedMove(page, ["h2h3", "a2a3", "h7h6", "a7a6"]), { timeout: 60_000 });
+    await yourMove(page, { timeout: 60_000 });
     const now = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, p: (window as any).match.boss.powers }));
     // (Whether there's an edge for it, not which: the seed only picks among them.)
     if (chooseCut(now.fen, crowd, 0, now.p.turn)) {
@@ -289,13 +264,13 @@ test("Sawyer's board saw on Maia (Eric, Oct 17): his moves never cross it while 
   await page.goto("/?debug&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   await bossAloneFromHome(page);
   // The test switch: warned as the 2nd turn begins, the saw as the 3rd, up to the 7th; it's gone as the 8th begins.
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]));
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]));
+  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
+  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
   let before: string | null = null;
   let tried = false;
   const brains: string[] = [];
   for (let turn = 3; turn <= 8; turn++) {
-    await yourMove(page);
+    await yourMove(page, { timeout: 60_000 });
     const now = await page.evaluate(() => {
       const m = (window as any).match;
       return { fen: m.phase.board.fen as string, lastMove: m.boss.lastMove as { move: string; through?: string } | null, powers: m.boss.powers, brain: (m.brainLine as string | null) ?? "" };
@@ -363,7 +338,7 @@ test("Sawyer's board saw on Maia (Eric, Oct 17): his moves never cross it while 
     const after = new Chess(now.fen);
     after.move({ from: mine.slice(0, 2), to: mine.slice(2, 4), promotion: mine[4] ?? "q" });
     before = after.fen();
-    await play(page, mine);
+    await play(page, mine, { timeout: 60_000 });
   }
   // Five replies of his under the saw, at least one of them Maia's own (the path Eric met: Maia, no guard).
   expect(brains.length).toBe(5);
@@ -391,9 +366,9 @@ test("Sawyer's board saw lifted for his only move (Eric's position, Oct 17): Qxf
   await page.goto("/?debug&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   await bossAloneFromHome(page);
   // The test switch: the saw from the 3rd turn to the 7th.
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]));
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
+  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).boardSaw).toEqual({ at: 3, until: 7 });
   // On the phone, a narrow one from here on (the dock's text has 112 px at 320).
   if (test.info().project.name === "phone") {
@@ -443,8 +418,8 @@ test("Sawyer's board saw lifted for his only move (Eric's position, Oct 17): Qxf
     requestAnimationFrame(step);
   });
   // Nf6+: his only move is Qxf6, across the saw (the limit lifts for it).
-  await play(page, mv("h5f6"));
-  await yourMove(page);
+  await play(page, mv("h5f6"), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   const his = await page.evaluate(() => (window as any).match.boss.lastMove as { move: string; through?: string });
   expect(his).toMatchObject({ move: mv("d8f6"), through: "boardsaw" });
   const after = new Chess(before);
@@ -454,7 +429,7 @@ test("Sawyer's board saw lifted for his only move (Eric's position, Oct 17): Qxf
   // Your turn: the line stays (past a refusal's few seconds too), then your move, picked and tapped.
   await page.waitForTimeout(REFUSED_MS + 1000);
   const mine = await allowedMove(page);
-  await play(page, mine);
+  await play(page, mine, { timeout: 60_000 });
   const frames = (await page.evaluate(() => {
     const w = window as any;
     w.__dockDone = true;
@@ -481,13 +456,13 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   await asAdmin(page);
   await page.goto("/?debug&clock=60&boss=sawyer&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const btn = page.locator(".ult-test");
   await btn.click();
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   const both = await watchFor(page, { split: { selector: ".fight-banner.power-cut", text: /SPLIT PAWN!/ }, saw: { selector: ".fight-banner.power-cut", text: /BOARD SAW!/ } });
-  await play(page, await allowedMove(page, ["g1f3", "b1c3"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   // (The split too, on the same turn, when there was room for it.)
   expect(await both.seen()).toEqual({ split: !!(await powers(page)).split?.square, saw: true });
   expect((await powers(page)).boardSaw).toEqual({ at: 2, until: 6 });
@@ -497,15 +472,15 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   expect((await powers(page)).rage).toBe(1);
 
   // The cut on the 3rd turn: raw, then taped (stage 1), more tape (stage 2), then healing away.
-  await play(page, await allowedMove(page, ["h2h3", "a2a3"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["h2h3", "a2a3"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   const cut = (await powers(page)).cut;
   expect(cut).toMatchObject({ at: 3, until: 5 });
   for (const stage of [0, 1, 2]) {
     await expect(page.locator(`.sw-cut[data-cut="${cut.a}-${cut.b}"][data-stage="${stage}"]`)).toHaveCount(1);
     await expect.poll(() => coveredBetween(page, cut.a, cut.b, ".sw-cut-board", 0.47), { timeout: 5000 }).toBeGreaterThan(0);
-    await play(page, await allowedMove(page, ["a2a3", "h2h3", "a3a4", "h3h4"]));
-    await yourMove(page);
+    await play(page, await allowedMove(page, ["a2a3", "h2h3", "a3a4", "h3h4"]), { timeout: 60_000 });
+    await yourMove(page, { timeout: 60_000 });
   }
   // Turn 6: the cut is gone; its tape has faded away.
   expect((await powers(page)).cut ?? null).toBeNull();
@@ -514,8 +489,8 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   // Turn 7: the board saw is over: the halves close up and rejoin.
   expect((await powers(page)).boardSaw).toEqual({ at: 2, until: 6 });
   const close = await watchFor(page, { close: { selector: '.sw-gap[data-state="close"]' } });
-  await play(page, await allowedMove(page, ["a3a4", "h3h4", "a4a5", "h4h5"]));
-  await yourMove(page);
+  await play(page, await allowedMove(page, ["a3a4", "h3h4", "a4a5", "h4h5"]), { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).boardSaw ?? null).toBeNull();
   expect((await close.seen()).close).toBe(true);
   await expect.poll(() => page.locator(".sw-gap").count(), { timeout: 5000 }).toBe(0);
@@ -533,7 +508,7 @@ test("Sawyer's Saw Swap (?power=sawswap, Eric, Nov 20): your check on his king o
   await page.addInitScript(() => localStorage.setItem("brc.muted", "1"));
   await page.goto("/?debug&clock=60&boss=sawyer&power=sawswap&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   // (The switch's position, the crowd to move: Bb5+ checks his king on e8, and the swap takes it to a8.)
   const start = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   expect(start.split(" ")[0]).toBe(fenAfter([...SAW_SWAP_TEST_MOVES.w]).split(" ")[0]);
@@ -545,8 +520,8 @@ test("Sawyer's Saw Swap (?power=sawswap, Eric, Nov 20): your check on his king o
     slide: { selector: '.pm-sawswap[data-swap="slide"] .sw-slab.sw-lifted' },
     line: { selector: ".bc-bubble", text: /Let me saw my way out of this\.|Pardon the renovation!|Measure twice, swap once\.|Swap shop's open!/ },
   });
-  await play(page, SAW_SWAP_TEST_CHECK.w);
-  await yourMove(page);
+  await play(page, SAW_SWAP_TEST_CHECK.w, { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect(await swap.seen()).toEqual({ banner: true, cross: true, down: true, slide: true, line: true });
   expect((await powers(page)).sawSwap).toEqual({ at: 1, king: ["e8", "a8"] });
   // He moved after it, from the swapped position (a base at the check's ply: the history keeps every move).
@@ -589,7 +564,7 @@ test("Stockfish: a position it refuses is never sent, and a worker's exit never 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?debug&clock=60&boss=sawyer&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const NINE_PAWNS = "4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1";
   const ask = (fen: string | null) =>
     page.evaluate((fen) => {

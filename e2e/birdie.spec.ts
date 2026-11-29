@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
 import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /**
  * Birdie (id birdie), played alone as an admin (he's in the game for admins first), the state read from the game and what's on screen
@@ -17,13 +18,8 @@ import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts"
  *   train warns again.
  * His tile and the rest of his kit: boss-smoke.spec.ts.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /** Every frame from now on: his state, the crossing, the train, the dock's words, the cutscene's picture and his bar's animation. */
 async function record(page: Page) {

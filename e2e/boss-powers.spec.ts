@@ -3,14 +3,13 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS, type SplatMark } from "@chessroyale/core";
 import { applyMove, behindSquares, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
 import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, powers } from "./boss-battle.ts";
 
 /**
  * Boss powers, played through: the gingerbread man's freeze and blizzard, Boingo's pie and funhouse, alone (solo) on a
  * phone and a computer, and the funhouse online. ?power= brings the ultimate early: warned as the second turn begins
  * (with the passive), unleashed on the third.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 
 /**
  * The board as it stands (solo: from the runner, its moves since the start; else from the position alone), to ask of a

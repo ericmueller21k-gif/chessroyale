@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
 import { BOARD_SEL, pickMove, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { phase, play, squareAt, tap } from "./boss-battle.ts";
 import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
 import { pacedLine } from "../packages/app/src/paced-line.ts";
@@ -27,7 +28,6 @@ const T = P.transform;
 const LINE2 = pacedLine(RECLUSE_LINES.chantSay[1]!, P.chantLines);
 /** What his phase change and the countdown add over the phase change's 15 s before Oct 17 (the server's length is the screens'). */
 const ADDED_MS = RECLUSE_ONLINE.changeMs - 15_000 + P.countdownSeconds * 1000;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null);
 /** His figure on this screen: the bust in a phone's boss bar, the whole figure by the board on a computer. */
 const figure = () => (test.info().project.name === "phone" ? ".boss-char.place-bar" : ".boss-char.place-side");
@@ -47,29 +47,9 @@ async function asAdmin(page: Page) {
   });
 }
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 async function yourMove(page: Page, timeout = 120_000) {
   await expect.poll(() => phase(page), { timeout }).toBe("play");
   await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 15_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
 }
 /** A quiet legal move once it's your move (the battle goes on: never one that lets him mate at once, pickMove). */
 async function quietMove(page: Page): Promise<string> {

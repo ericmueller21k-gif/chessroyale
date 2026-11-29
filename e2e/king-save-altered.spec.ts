@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { boardAltered } from "@chessroyale/chess";
 import { test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /**
  * The God King's Last Stand sits out while a boss's power has changed the board (Eric, Oct 24: inside Babur's burning
@@ -12,7 +13,6 @@ import { test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
  * the walls stand.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -24,10 +24,6 @@ const state = (p: Page) =>
     };
   });
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 const allowedOf = (fen: string, allowed: string[] | null) =>
   new Chess(fen)

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { engineTop, test, watchFor, bossAloneFromHome, openBossRaid, submitMove } from "./helpers.ts";
+import { phase, powers } from "./boss-battle.ts";
 import { MUSIC } from "@chessroyale/core";
 
 /**
@@ -10,8 +11,6 @@ import { MUSIC } from "@chessroyale/core";
  * on, each wave's squares shadowed 3 turns ahead, a pawn its fire reaches the first time charred (Eric, Nov 20; the test
  * switch aims the crowd's share at its pieces). And the admins' test trigger.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const banner = (p: Page, text: string) => p.locator(".fight-banner.power-cut", { hasText: text });
 
 /**

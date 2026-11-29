@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 
 /** A box on screen: left, top, right, bottom. */
@@ -14,12 +15,7 @@ type Box = [number, number, number, number];
  * (`&power=scraps`: his pawn finished, dropped at the end of his first turn onto his half); and the Gnaw (the admins' trigger):
  * its banner, his teeth on the board, one of your pawns gone.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /** Your move: a knight to an empty square when it may, else the first allowed. */
 async function playOne(page: Page) {

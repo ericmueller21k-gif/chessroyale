@@ -2,6 +2,7 @@ import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { Chess } from "chess.js";
 import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The boss battle's board screen (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):
@@ -70,7 +71,6 @@ const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1
 const mainSideH = (board: number) => Math.max(240, board - 146);
 
 const SHOTS = process.env.LAYOUT_SHOTS;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 async function open(browser: Browser, w: number, h: number) {
   const ctx = await browser.newContext(w < 900 ? { ...devices["iPhone 13"], viewport: { width: w, height: h } } : { viewport: { width: w, height: h } });

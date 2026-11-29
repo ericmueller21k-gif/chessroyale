@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, floorBossCount } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
 
@@ -18,7 +19,6 @@ import { memProbe } from "./mem-probe.js";
  */
 
 const STILLS = process.env.STILLS;
-const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
 const fen = (page: Page) => page.evaluate(() => (window as any).match?.phase?.board?.fen ?? null);
 const moves = (page: Page) => page.evaluate(() => (window as any).match?.boss?.crowdMoves ?? null);
 type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; arrow: { to: string; x: number; y: number; a: number } | null } | null;

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { SUPER_FREEZE_BEATS as SF } from "@chessroyale/chess";
 import { engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, powers } from "./boss-battle.ts";
 
 /**
  * Ginger's Super Freeze (Eric, Nov 18; docs/decisions/2026-11-18-ginger-super-freeze.md), played through alone with its test switch
@@ -10,8 +11,6 @@ import { engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
  * refused; their ice melting as his turn starts, and free again.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
 /** Waits for your move, then plays the engine's best allowed move (solo: the runner's are the allowed ones). */

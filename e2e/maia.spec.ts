@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { Chess } from "chess.js";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The Maia boss (DECISIONS.md, "A human-like boss: Maia-3 for Ginger", Oct 11; "Every boss on Maia", Oct 12): for an
@@ -12,7 +13,6 @@ import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFr
  * Maia's moves come through the Maia box's worker, spoken to in text. Online, a second device plays each boss move too, with the
  * same seed (BOSS_CHECK), so it loads Maia as the host does.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {

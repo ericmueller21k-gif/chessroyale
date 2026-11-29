@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /**
  * Don Dough, the zebra kingpin (docs/decisions/2026-11-11-don-dough.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile
@@ -10,12 +11,7 @@ import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
  * and Gold Plate (the admins' trigger: at the start of his turn after your move, his queen drawn gold on the board from then on).
  * Nothing in the bar or the board moves for any of it.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /**
  * Your move: never onto his dough (a quiet one, so it rises), a knight to an empty square when it may, else the first allowed; and

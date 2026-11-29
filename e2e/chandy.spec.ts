@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /**
  * Chandy (his rules, Nov 16; docs/decisions/2026-11-16-chandy-rules.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile only
@@ -16,12 +17,7 @@ import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
 const S = BOSS_POWERS.chandy;
 /** His line at his opening's `line` step (characters/chandy-lines.ts' CHANDY_MATE_LINES, the first): a phone's bar shows a sentence at a time. */
 const CHANDY_MATE_LINE = ["Mate? Negative.", "One shot left in the chamber."];
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /** Your move: `pick` from the allowed moves (default: a quiet knight move, else the first quiet one, else the first). */
 async function playOne(page: Page, pick?: (legal: { uci: string; piece: string; to: string; captured?: string }[], fen: string) => string | undefined) {

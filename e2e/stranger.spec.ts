@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
 import { localSql, openBossRaid, submitMove, tapInTown, test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The Stranger (Eric, Nov 27; docs/decisions/2026-11-27-stranger-rules.md), on a phone: his Frostfire strike (your piece frozen for your
@@ -11,7 +12,6 @@ import { localSql, openBossRaid, submitMove, tapInTown, test } from "./helpers.t
  * `?wip=1` stays on the links (a test switch, harmless now).
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 type Turn = { fen: string; allowed: string[] | null; strike: { turn: number; square: string; frozenUntil: number; burnAt: number } | null; burn: { at: number; square: string; piece?: string } | null; turn: number; kinds: string[] };
 const turnNow = (page: Page) =>
   page.evaluate(() => {

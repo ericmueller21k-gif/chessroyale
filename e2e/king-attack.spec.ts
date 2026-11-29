@@ -5,6 +5,7 @@ import { KING_ATTACK, LAST_STAND } from "@chessroyale/chess";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * A boss's attack on a king (Hollow's; Eric, Oct 10), played alone on a phone and a computer with real taps, watched
@@ -22,7 +23,6 @@ const ATTACK_MS = KING_ATTACK.ms;
 const LASHES = KING_ATTACK.lashes;
 // (6.55 s into the Last Stand: 5.55 s before its cut-in got a second longer, Oct 15.)
 const ATTACK_AT = LAST_STAND.attackAt;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Samples the page every animation frame from now on: what the attack shows, against its own start. */
 async function sample(page: Page) {

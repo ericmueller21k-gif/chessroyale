@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, asAdmin, engineTop, pickMove, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -10,7 +11,6 @@ import { BOARD_SEL, asAdmin, engineTop, pickMove, submitMove, test, bossAloneFro
  * - your clock bold at the status box's right, on every boss's screens: counting down on your move, holding what was
  *   left once it's in, never gone and never moving between moves; the words, centered, without the time.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Boss alone against Ginger (any boss's dock is the same component), a minute a move so nothing runs out. */
 async function intoBattle(page: Page) {

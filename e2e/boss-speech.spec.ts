@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { SPEECH } from "@chessroyale/core";
 import { engineTop, test, bossAloneFromHome } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * Speech stays up long enough to read (Eric, Oct 10: Ginger froze his queen, and Ginger's text box came and went at once).
@@ -86,7 +87,6 @@ async function watchSpeech(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __speech: Speech }).__speech);
 }
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /**
  * Waits for your move, then plays the engine's best allowed move: never a blunder, so the God King's Last Stand (his leap

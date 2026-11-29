@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { bossAloneFromHome, pickMove, submitMove, test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * The boss bar above the board, for every playable boss (docs/decisions/2026-10-23-boss-bar.md; Eric, Oct 23):
@@ -19,7 +20,6 @@ const desktop = () => test.info().project.name === "desktop";
 const PLAYABLE = BOSS_ROSTER.filter(isPlayable);
 const SIZES = (): [number, number][] => (desktop() ? [[1280, 800]] : [[320, 568], [390, 844], [428, 777]]);
 const BASE = "/?debug&pace=quick&clock=60&laststand=0&brain=stockfish";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 type R = { x: number; y: number; w: number; h: number; r: number; b: number };
 /** Every box the bar is made of, as the page draws it (null: not drawn). */
