@@ -83,7 +83,8 @@ function setup(settings: Partial<Settings> = {}, icons: Record<string, string> =
 /** A raid of two people against a boss, with a power brought at once (the test switch), the Last Stand off. */
 function raid(patch: Partial<Settings>, lastBoss: (string | null)[] = [null, null], io: Partial<LobbyIO> = {}) {
   const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, ...patch }, {}, 7, io);
-  lastBoss.forEach((b, i) => L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500, undefined, undefined, b));
+  // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+  lastBoss.forEach((b, i) => L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500, undefined, undefined, b, null, false, {}, false, false, true));
   L.core.message("p1", { t: "start" });
   L.advance(1000);
   L.advance(60_000); // past the intro
@@ -1551,7 +1552,8 @@ describe("Chub & Chirp online (Leapfrog)", () => {
   /** Chub & Chirp, picked by the lobby; `fen`: the battle from a position of our own, the crowd to move. */
   function hopper(patch: Partial<Settings> = {}, fen?: string) {
     const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "hopper", ...patch });
-    for (const i of [0, 1]) L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500);
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    for (const i of [0, 1]) L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
     L.core.message("p1", { t: "start" });
     L.advance(1000);
     if (fen) {
@@ -1665,7 +1667,8 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
   /** Chub & Chirp, picked by the lobby, no slips (his race brain on every ordinary move); `fen`: the battle from a position of our own. */
   function hopper(patch: Partial<Settings> = {}, fen?: string) {
     const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "hopper", bossStumbleBelow: 0, ...patch });
-    for (const i of [0, 1]) L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500);
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    for (const i of [0, 1]) L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
     L.core.message("p1", { t: "start" });
     L.advance(1000);
     if (fen) {
@@ -1910,7 +1913,8 @@ describe("the boss's brain online (BOSS_BRAIN: Maia while it's off for players o
   /** A raid of people, each an admin or not (as the Durable Object found them), the Last Stand off. */
   function raidOf(patch: Partial<Settings>, admins: boolean[], rating = 1500) {
     const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, ...patch });
-    admins.forEach((a, i) => L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, rating, undefined, undefined, null, null, a));
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    admins.forEach((a, i) => L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, rating, undefined, undefined, null, null, a, {}, false, false, true));
     // (The host's Maia loaded: his moves ask for it, BOSS_CHECK's N1.)
     L.core.message("p1", { t: "maiaReady" });
     L.core.message("p1", { t: "start" });
@@ -2169,7 +2173,8 @@ describe("Wrangler online", () => {
   it("his reply to the duel (Eric, Oct 13), and his moves while its tactics are live: the host is asked for the engine's best, without his brain or a slip; everyone gets it; then his brain again", async () => {
     // A lobby of admins (his brain: Maia), slips on (every move of his a stumble).
     const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "pig", bossPowerTest: "showdown", bossKillEvery: 99, bossStumbleBelow: 9999, bossStumbleMax: 1 });
-    for (const [i, name] of ["P1", "P2"].entries()) L.core.connect(undefined, name, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, true);
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    for (const [i, name] of ["P1", "P2"].entries()) L.core.connect(undefined, name, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, true, {}, false, false, true);
     // (The host's Maia loaded: his moves ask for it, BOSS_CHECK's N1.)
     L.core.message("p1", { t: "maiaReady" });
     L.core.message("p1", { t: "start" });

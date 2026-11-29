@@ -125,8 +125,9 @@ export async function online(bossId: string, test: string, patch: Partial<Settin
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId, bossPowerTest: test, bossUnfinished: true, bossHidden: true, bossMaxMoves: MAX_MOVES, bossSeedTest: KIT_SEEDS_WAITING, bossStageTest: KIT_BALLOON_STAGE, ...patch } as Settings;
   const core = new LobbyCore(newLobbyRecord("KITPA", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  // (Rated 3000: the boss a step above, past the strength where he slips, so his move is the same on both paths.)
-  for (const [i, id] of ["P1", "P2"].entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 3000);
+  // (Rated 3000: the boss a step above, past the strength where he slips, so his move is the same on both paths. The last `true`: its
+  // app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of ["P1", "P2"].entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 3000, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const runner = (core as unknown as { runner: MatchRunner }).runner;
   const start = MatchRunner.restore(structuredClone(runner.snapshot()), { settings: runner.settings, rng: mulberry32(99), engines: [fakeEngine()], library });

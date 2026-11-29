@@ -31,7 +31,8 @@ function gardener(patch: Partial<Settings> = {}, players = ["P1", "P2"]) {
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId: "gardener", bossUnfinished: true, bossStumbleBelow: 0, bossPowerTest: "water", ...patch } as Settings;
   const core = new LobbyCore(newLobbyRecord("GARDN", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500);
+  // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
   const advance = (ms: number) => {

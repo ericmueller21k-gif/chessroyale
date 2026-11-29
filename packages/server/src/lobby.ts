@@ -808,14 +808,15 @@ export class LobbyCore {
   /**
    * A record stored by an older server (a deploy mid-battle) asked a step with its kind in `bossKind` (none of his own move's) and its
    * candidates in `bounceCandidates`: it becomes the step the runner has due (`step`), its answer landing and its requests going out as
-   * a step's. Nothing else of the turn changes.
+   * a step's. Asked still (`bossKey`), or its answer held for the thinking minimum (`bossPending`: your queen banner, a burn): the step is
+   * still due, so the held answer lands as the step's, never as his move (the review's S1). Nothing else of the turn changes.
    */
   private upgradeStep() {
     const old = this.record as LobbyRecord & { bossKind?: string; bounceCandidates?: unknown };
     delete old.bounceCandidates;
     if (!old.bossKind || OWN_MOVE_KINDS.has(old.bossKind)) return;
     old.bossKind = undefined;
-    const due = this.record.phase === "boss" && this.record.bossKey ? this.runner?.nextStep() : null;
+    const due = this.record.phase === "boss" && (this.record.bossKey || this.record.bossPending !== undefined) ? this.runner?.nextStep() : null;
     if (due) this.record.step = this.stepRequest(due);
   }
 
@@ -1143,8 +1144,8 @@ export class LobbyCore {
    * resident (residents.ts) only while no real person's trusted device is connected: a real person's device hosts whenever one is here
    * (residents still judge).
    */
-  private pickHost(exclude?: string, can: (h: Human) => boolean = () => true): string | null {
-    const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && can(h));
+  private pickHost(exclude?: string): string | null {
+    const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && this.canAnswer(h.id));
     const trusted = (h: Human) => !this.benched(h.id);
     // (Trusted people first, then trusted residents, then anyone: with no resident here, as ever, the trusted, else anyone.)
     const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident), here];
@@ -1154,14 +1155,23 @@ export class LobbyCore {
   }
 
   /**
-   * The host for the engine work now: the current one, unless it's gone, was benched for wrong scores, or is a resident while a real
-   * person's trusted device is connected (pickHost).
+   * The host for the engine work now: the current one, unless it's gone, was benched for wrong scores, is a resident while a real
+   * person's trusted device is connected, or can't answer what's asked now (canAnswer); else pickHost's (none: null).
    */
   private hostNow(): string | null {
     const h = this.r.hostId;
     const passedOver = !!this.human(h ?? "")?.resident && this.r.humans.some((p) => p.connected && !p.resident && !this.benched(p.id));
-    if (h && this.human(h)?.connected && !this.benched(h) && !passedOver) return h;
-    return this.pickHost() ?? (h && this.human(h)?.connected ? h : null);
+    if (h && this.human(h)?.connected && !this.benched(h) && !passedOver && this.canAnswer(h)) return h;
+    return this.pickHost();
+  }
+
+  /**
+   * Whether a device can answer what's asked of the host now: while a step of his battle is asked (requestStep), only an app that answers
+   * steps (hello's `steps`; never a tab left open across a deploy, whose answer would be a move of his); anything else, any device. The
+   * one rule for every choice of host or checker (pickHost, hostNow, bossCheckers) and every request sent (sendBossRequest).
+   */
+  private canAnswer(id: string): boolean {
+    return !(this.r.phase === "boss" && this.r.bossKey && this.r.step) || !!this.human(id)?.steps;
   }
 
   // ---------------- Connections ----------------
@@ -1180,8 +1190,9 @@ export class LobbyCore {
     party: { pass?: unknown; seat?: unknown } = {},
     seeded = false,
     resident = false,
-    // (Its app answers steps, hello's `steps`: the Durable Object passes what the app said; a direct caller, a test, has it.)
-    steps = true,
+    // (Its app answers steps, hello's `steps`: the Durable Object passes what the app said. Unsaid, it doesn't: a step is never sent to a
+    // device that might answer it with a move of his; a test of steps says it. The review's N4.)
+    steps = false,
   ) {
     this.r.activeAt = this.io.now();
     const byToken = token ? this.r.humans.find((h) => h.token === token) : undefined;
@@ -1209,7 +1220,9 @@ export class LobbyCore {
       if (resident) existing.resident = true;
       else delete existing.resident;
       delete existing.maiaReady;
-      if (!this.r.hostId || !this.human(this.r.hostId)?.connected) this.r.hostId = existing.id;
+      // (No host here: chosen now, as hostNow chooses: this device, unless it can't answer what's asked now (an old tab while a step is
+      // asked: the review's S2); nobody can, as it was.)
+      if (!this.r.hostId || !this.human(this.r.hostId)?.connected) this.r.hostId = this.hostNow() ?? this.r.hostId;
       // (A real person back while a resident hosts: the host is chosen again now, so the work in flight goes to the person's device
       // below, and the resident's late answer isn't heard: scores and bossMove come from the host alone. The review's m1.)
       else if (!existing.resident && this.human(this.r.hostId)?.resident) {
@@ -2241,7 +2254,7 @@ export class LobbyCore {
   private bossCheckers(host: string, asked: readonly string[], maia: boolean): JudgeCandidate[] {
     if (this.r.party) return [];
     const owner = this.r.accounts?.[host] ?? host;
-    return this.judgeDevices().filter((d) => !asked.includes(d.id) && d.owner !== owner && !!this.human(d.id)?.seeded && (!maia || !!this.human(d.id)?.maiaReady) && (!this.r.step || !!this.human(d.id)?.steps));
+    return this.judgeDevices().filter((d) => !asked.includes(d.id) && d.owner !== owner && !!this.human(d.id)?.seeded && (!maia || !!this.human(d.id)?.maiaReady) && this.canAnswer(d.id));
   }
 
   /**
@@ -2283,11 +2296,11 @@ export class LobbyCore {
   private reaskBoss(host: string) {
     const c = this.r.bossCheck!;
     // (The move settled, its extras asked of the host (playChecked): asked of the host as it is now, in the time left.)
-    if (c.reask) return this.sendBossRequest(host, false, c.reask.move);
+    if (c.reask) return void this.sendBossRequest(host, false, c.reask.move);
     if (c.server) return;
-    if (!c.answers[host]) {
+    // (Asked only once it was sent the request: a device it can't go to (an old tab, a step) never counts as missing it. The review's S2.)
+    if (!c.answers[host] && this.sendBossRequest(host)) {
       if (!c.asked.includes(host)) c.asked.push(host);
-      this.sendBossRequest(host);
       // (A new host and no answer in yet: the host's whole window from now (D3), once a move for each device.)
       if (!(c.hosts ??= []).includes(host) && !Object.keys(c.answers).length) {
         c.hosts.push(host);
@@ -2520,15 +2533,15 @@ export class LobbyCore {
   /**
    * `checker` (BOSS_CHECK; the review's M2 and D2): a checker's request has only what the move needs (the long pull, the landing guard,
    * the race brain), unless the turn has his powers' extras (the drag, the showdown, Moo's lines, the balloon, the hoops, the Crease):
-   * then the whole request, so whichever device's move plays brings its own. Its brain only for a Maia move (D6).
+   * then the whole request, so whichever device's move plays brings its own. Its brain only for a Maia move (D6). False: not sent.
    */
-  private sendBossRequest(host: string, checker = false, only?: string) {
+  private sendBossRequest(host: string, checker = false, only?: string): boolean {
     const runner = this.runner!;
     const c = this.r.bossCheck;
     const step = this.r.step;
-    // (A step only to an app that answers one, hello's `steps`: never a tab left open across a deploy, whose answer would be a move of
-    // his. It's asked of another (stepHost, bossTimeout), or lands with its fallback with no engine.)
-    if (step && !this.human(host)?.steps) return;
+    // (A step only to an app that answers one (canAnswer): never a tab left open across a deploy, whose answer would be a move of his.
+    // Hosting picks such an app (pickHost, hostNow), else the step lands with its fallback with no engine.)
+    if (!this.canAnswer(host)) return false;
     // (When each device was first asked: one asked late isn't counted as missing it, D3.)
     if (c) (c.at ??= {})[host] ??= this.io.now();
     const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
@@ -2590,6 +2603,7 @@ export class LobbyCore {
       ...(beam ? { beam } : {}),
       ...(balloon ? { balloon } : {}),
     });
+    return true;
   }
 
   /**
@@ -2622,7 +2636,8 @@ export class LobbyCore {
     this.r.step = this.stepRequest(due);
     if (!due.step.crowdMove) this.broadcast(this.bossMessage(0, { thinking: true }));
     if (this.r.step.ask === null) return this.playBoss("");
-    const host = this.stepHost();
+    // (The host, or, when it's a tab left open across a deploy, another that answers steps: hostNow's canAnswer.)
+    const host = this.hostNow();
     // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
     if (!host && this.r.humans.some((h) => h.connected)) return this.noEngine();
     this.r.hostId = host;
@@ -2633,15 +2648,6 @@ export class LobbyCore {
   /** The request's step for the step due: whose, its kind, his sheet's ask (worked out now, the same in every request of it), the pass guard. */
   private stepRequest(due: DueStep): NonNullable<LobbyRecord["step"]> {
     return { boss: due.boss, kind: due.kind, ask: this.runner!.stepAsk() ?? null, ...(stepIs(due.step.passGuard, due.kind) ? { pass: true as const } : {}), ...(due.step.crowdMove ? { crowdMove: true as const } : {}) };
-  }
-
-  /**
-   * The device a step is asked of: the host, or (its app from before steps came as data, no hello `steps`: a tab left open across a
-   * deploy) another that answers steps, as pickHost picks; none: null.
-   */
-  private stepHost(): string | null {
-    const host = this.hostNow();
-    return !host || this.human(host)?.steps ? host : this.pickHost(undefined, (h) => !!h.steps);
   }
 
   private playBoss(move: string, extras: BossExtras = {}) {
@@ -2705,8 +2711,8 @@ export class LobbyCore {
     if (c && Object.keys(c.answers).length) return this.settleBoss(true);
     // (Nobody answered a checked move: each device asked missed it.)
     if (c) this.bossMissedAll(c);
-    // (A step: only a device that answers steps, hello's `steps`.)
-    const next = this.pickHost(this.r.hostId ?? undefined, this.r.step ? (h) => !!h.steps : undefined);
+    // (A step: only a device that answers steps, as every host is chosen: canAnswer.)
+    const next = this.pickHost(this.r.hostId ?? undefined);
     // The Hidden Boss's own move (his room's fight, the Crowd's final), no device having answered it: never a random move, nor
     // another device's window on top (another 15 s for everyone, and two silent devices took turns forever): the engine server's, at
     // his strength, while his turn waits for it (Eric, Nov 13, option 1). Another device hosts his moves to come, as below.
