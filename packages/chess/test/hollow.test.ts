@@ -377,6 +377,28 @@ describe("Hollow's Lights out", () => {
     expect(tl.total).toBe(tl.backAt + LIGHTS_OUT.backMs);
   });
 
+  it("begun at a screen (startStep): nextStep and playStep pass it by, begunStep finds it again, and its verdict lands with applyStep (the one way for every driver that starts one: the review of #1083, N5)", async () => {
+    const r = raid({ patch: { bossPowerTest: "lightsout" } });
+    await turn(r, "e2e4");
+    r.deal();
+    await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
+    expect(r.nextStep()?.kind).toBe("lightsout");
+    expect(r.begunStep()).toBeNull();
+    const test = r.startStep() as { at: number; rounds: unknown[] };
+    expect(test.rounds.length).toBeGreaterThan(0);
+    // (Begun: no step is due, nothing plays, his move is next; a driver back mid-test finds it, never starting it again.)
+    expect(r.nextStep()).toBeNull();
+    expect(await r.playStep()).toBeNull();
+    expect(r.boss!.powers!.lightsOut!.missed).toBeUndefined();
+    expect(r.begunStep()).toMatchObject({ kind: "lightsout", when: "hisTurn", boss: "hollow" });
+    // (Its verdict, the kind it was begun as: landed, and it's over.)
+    const done = r.applyStep({ h0: 1 }, "lightsout");
+    expect(done?.result).toEqual({ h0: 1 });
+    expect(r.boss!.powers!.lightsOut!.missed).toEqual({ h0: 1 });
+    expect(r.begunStep()).toBeNull();
+    expect(r.applyStep({ h0: 0 }, "lightsout")).toBeNull();
+  });
+
   it("comes at the start of his turn once the meter is full (its only warning: no RAGE!), with the test switch, or the test trigger", async () => {
     // The test switch: full as the 2nd turn begins; Lights out after the crowd's 2nd move.
     const r = raid({ patch: { bossPowerTest: "lightsout" } });
