@@ -613,6 +613,13 @@ export interface BossStep {
   extraMove?: boolean;
   /** It comes after his own move, before the next boss's turn: several bosses, the focus stays on him for it (Hollow's extra move). */
   holdsFocus?: boolean;
+  /**
+   * What his thinking over it waits for in solo, besides his usual (bossThinkMs: your queen banner first): "holds", everything that
+   * plays at his turn's start (every boss's hold, bossTurnHoldMs; not Grex's burn: the bounce, so your topple of his tower shows
+   * first); "own", its own boss's hold (his BossRules.turnHoldMs: Alfil's early landing); left out, nothing more (stepHoldMs). Online,
+   * a step's thinking is the turn's (thinkMinAt: every hold and the burn).
+   */
+  thinkHold?: "holds" | "own";
   /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
   /**
