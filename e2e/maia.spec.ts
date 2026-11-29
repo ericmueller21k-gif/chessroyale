@@ -94,17 +94,38 @@ test("every boss is on Maia, no guard, by default for an admin (Boss alone, a ph
   }
 });
 
-test("an online raid on the Maia brain: the host's device plays Maia's move, the second device checks it (it loads Maia too), everyone gets the same one", { tag: "@phone-only" }, async ({ browser }) => {
+/** Every lobby message this page sends and receives (parsed). */
+function wiretap(p: Page) {
+  const sent: any[] = [];
+  const got: any[] = [];
+  p.on("websocket", (ws) => {
+    if (!ws.url().includes("/api/lobby/")) return;
+    const add = (to: any[]) => (f: { payload: string | Buffer }) => {
+      try {
+        to.push(JSON.parse(String(f.payload)));
+      } catch {}
+    };
+    ws.on("framesent", add(sent));
+    ws.on("framereceived", add(got));
+  });
+  return { sent, got };
+}
+
+test("an online raid on the Maia brain: the host's device plays Maia's move, the second device checks it (it loads Maia too), everyone gets the same one", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers both devices");
   test.setTimeout(5 * 60_000);
-  // (wrangler dev's MAIA_TEST counts everyone as an admin for the lobby's choice; only the admin's app may run Maia.)
+  // (wrangler dev's MAIA_TEST counts everyone as an admin for the lobby's choice; the host is an admin here for its debug line.)
+  // The checker is a computer: a phone loads Maia to check only if its files are saved already (no phone downloads it for this;
+  // E1, review-fable-b3.test.ts), so a fresh phone never checks his Maia moves.
   const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const guestCtx = await browser.newContext({ ...devices["iPhone 13"], browserName: undefined } as any);
+  const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const host = await hostCtx.newPage();
   const guest = await guestCtx.newPage();
   await asAdmin(host);
   const guestMaia: string[] = [];
   guest.on("request", (r) => r.url().includes("/engine/maia/") && guestMaia.push(r.url()));
+  const hostTap = wiretap(host);
+  const guestTap = wiretap(guest);
   await named(host, "Hosty");
   await named(guest, "Guesty");
   await host.goto("/?debug&pace=quick&mode=raid&boss=gingerbread&bossMoves=4&clock=40&laststand=0");
@@ -117,6 +138,11 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
   await host.getByRole("button", { name: /^Start with 2 players/ }).click();
   const debug = host.locator(".brain-debug");
   await expect(debug).toContainText(/Maia \d+ · no guard/, { timeout: 60_000 });
+  // The other device is told to load Maia to check his moves (BOSS_CHECK.loaders), as the battle begins; both are loaded before
+  // the crowd's first move, so each of his moves is Maia's on both (the host's alone while the checker's still loads).
+  await expect.poll(() => guestTap.got.some((m) => m.t === "bossBrain" && m.check === true), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => host.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""), { timeout: 60_000 }).toMatch(/· ready$/);
+  await expect.poll(() => guestTap.sent.some((m) => m.t === "maiaReady" && !m.off), { timeout: 60_000 }).toBe(true);
   const lines: string[] = [];
   for (let i = 0; i < 4; i++) {
     if ((await phase(host)) === "results") break;
@@ -129,9 +155,15 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
     await expect.poll(() => guest.evaluate(() => (window as any).match.boss?.lastMove?.move ?? null), { timeout: 10_000 }).toBe(played);
   }
   expect(lines.filter((l) => /Maia \d+ · no guard · Maia's #\d+ · \d+ ms/.test(l)).length, lines.join(" | ")).toBeGreaterThanOrEqual(1);
-  // The other device checks the boss's moves (BOSS_CHECK: the same request, the same seed): it loads Maia too, as the battle
-  // begins (it was told the battle's brain), and shows no debug line (not an admin).
+  // The other device checks the boss's moves (BOSS_CHECK: the same request, the same seed): it loaded Maia (its files fetched),
+  // played his move on it with the host's seed, and came to the host's move; it shows no debug line (not an admin).
   expect(guestMaia.length).toBeGreaterThan(0);
+  const answer = (sent: any[], key: string) => sent.find((m) => m.t === "bossMove" && m.key === key);
+  const checks = guestTap.got
+    .filter((m) => m.t === "bossRequest" && m.check === true && typeof m.draw === "number" && m.brain)
+    .map((m) => ({ key: m.key as string, guest: answer(guestTap.sent, m.key), host: answer(hostTap.sent, m.key) }));
+  const agreed = checks.filter((c) => c.guest?.by === "maia" && c.host?.by === "maia" && c.guest.move === c.host.move);
+  expect(agreed.length, JSON.stringify(checks)).toBeGreaterThanOrEqual(1);
   await expect(guest.locator(".brain-debug")).toHaveCount(0);
 });
 
