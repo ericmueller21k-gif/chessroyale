@@ -24,7 +24,7 @@ import { clockShown } from "../clock-text.ts";
 
 /**
  * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, with Cancel and after
- * RANKED_1V1.fewPlayersSeconds the "Few players online right now" choice, then the versus moment on the same stage),
+ * RANKED_1V1.fewPlayersSeconds the "Expanding the search" choice, then the versus moment on the same stage),
  * and the game, whose board loads once and stays put from the vote to the result. Classes are `dv-`.
  */
 
@@ -65,7 +65,7 @@ function youOnStage(): StageSide {
 
 /**
  * The search: your pawn on its platform, the other platform empty and waiting ("Finding opponent…" and the time),
- * Cancel; after RANKED_1V1.fewPlayersSeconds, "Few players online right now" (Keep waiting, or a bot). (A function
+ * Cancel; after RANKED_1V1.fewPlayersSeconds, "Expanding the search" (Keep waiting, or a bot). (A function
  * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so
  * Preact keeps it, and your pawn on it, from one to the other.)
  */
@@ -100,7 +100,7 @@ function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => 
     >
       {few && (
         <div class="dv-few" role="status">
-          <strong>Few players online right now</strong>
+          <strong>Expanding the search</strong>
           <div class="dv-few-actions">
             <button type="button" class="btn btn-secondary" onClick={onKeep}>
               Keep waiting

@@ -14012,6 +14012,9 @@ button.fd-seat {
   }
   .fd-root.framed .fd-home:not(.queueing) {
     max-width: none;
+    /* Centered down the window as one block, not left at the top with the window's empty space under it (Eric, Nov 29: "center the
+       whole center stuff on desktop"); set by the window, never by what's in it, so nothing moves as it fills. */
+    justify-content: safe center;
   }
   /* Your pawn's card fills its column from the top (Eric: it sat low, with a big empty space above it). */
   .fd-root.framed .fd-hero {
@@ -21309,7 +21312,7 @@ button.sq-tiny {
 /*
  * The 1 v 1 search's bar while you browse (DuelQueueBar.tsx): under the maintenance banner, over every screen; the
  * page starts under it (--qbar-h, part of --banner-h). "Searching 1 v 1 · 0:42 ›" goes back to the search; Cancel
- * leaves the queue. Gold at "Few players online" (its choices are on the stage). A sheet or menu (z-index 50 and up)
+ * leaves the queue. Gold at "Expanding search" (its choices are on the stage). A sheet or menu (z-index 50 and up)
  * covers it.
  */
 .dq-bar {
@@ -21398,7 +21401,7 @@ button.sq-tiny {
 .dq-bar.few :is(.dq-time, .dq-chev) {
   color: inherit;
 }
-/* (Gold says it: no dot, so "Few players online" fits a 320 px phone whole.) */
+/* (Gold says it: no dot, so "Expanding search" fits a 320 px phone whole.) */
 .dq-bar.few .dq-dot {
   display: none;
 }
@@ -21819,7 +21822,7 @@ button.sq-tiny {
   }
 }
 /*
- * Under the stage: Cancel (or which side you play) at the bottom, "Few players online" above it when it comes. Always
+ * Under the stage: Cancel (or which side you play) at the bottom, "Expanding search" above it when it comes. Always
  * as tall as both together, in the search and the versus moment, so the pawns never move when it comes or goes (a
  * bot arriving from it).
  */
@@ -21877,7 +21880,7 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-/* "Few players online right now": one line and two buttons side by side, as tall at 320 px as on a computer. */
+/* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
   flex-direction: column;
@@ -29999,7 +30002,7 @@ piece.bd-smashed {
 /*
  * Ranked at the town's tables (Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a table's Ranked opens the 1 v 1 search over
  * the town, you seated under it (Eric: "it just does an overlay"). The same stage as PLAY's, in a box of its own over a dimmed town: no
- * Home on it (Cancel is the way back, still seated); the box is sized to fit any phone with "Few players online" and Cancel in it.
+ * Home on it (Cancel is the way back, still seated); the box is sized to fit any phone with "Expanding search" and Cancel in it.
  */
 .dv-town-search {
   position: fixed;
