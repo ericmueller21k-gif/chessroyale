@@ -644,12 +644,15 @@ describe("download my data and deleting the account", () => {
     await startTowerFloor(sql, ann.id, t + 1, { pool: POOL });
     await climb(sql, bo.id, 1);
     await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", ann.id, t);
+    // (His farewell seen: its marker row, listed apart from the bosses unlocked, Nov 29.)
+    await seenFarewell(sql, ann.id, "stranger", t + 1);
     const d = (await accountDownload(sql, ann, t + 2)) as { tower: { runs: Record<string, unknown>[]; best: unknown[] } };
     const floors = runOf({ ...(await sql.first<{ met: string }>("SELECT met FROM tower_runs WHERE user_id = ?", ann.id))!, seed: SEED, status: "open" }).floors;
     expect(d.tower).toEqual({
       runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
       best: [{ kind: "solo", floor: 2, at: expect.any(String) }],
       unlocked: [{ boss: "stranger", at: expect.any(String) }],
+      farewellSeen: [{ boss: "stranger", at: new Date(t + 1).toISOString() }],
     });
     expect(JSON.stringify(d.tower)).not.toMatch(/seed|deck/);
     await deleteAccount(sql, ann, t + 3);
