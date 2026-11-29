@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { phase, play, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 
 /**
@@ -21,7 +22,6 @@ import { REFUSED } from "../packages/app/src/refused.ts";
  * his Camouflage in boss-speech.spec.ts, the rest of his kit in boss-smoke.spec.ts.
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -44,12 +44,8 @@ async function ended(page: Page): Promise<string | null> {
   return `${r.bossResult} (${end}${r.timeout ? ", on time" : ""}${r.carrots ? ", carrots" : ""}${r.blackout ? ", blackout" : ""}) at ${r.fen}, rook hidden on ${r.hidden}, after ${r.history.join(" ")}`;
 }
 
-/** Waits for your turn; a battle that ended instead fails at once, saying how (CI main, Nov 22: Qxf2# after 5 moves). */
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toMatch(/^(play|results)$/);
-  expect(await ended(page), "the battle ended mid-test").toBeNull();
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
+/** Your turn's wait: a battle that ended instead fails at once, saying how (CI main, Nov 22: Qxf2# after 5 moves). */
+const WAIT: YourMoveOptions = { ended };
 
 /**
  * A quiet move of yours, allowed now: a knight's first (so no d- or e-pawn opens a bishop onto his rook's sixth-rank square
@@ -63,27 +59,7 @@ const quiet = (fen: string, allowed: string[] | null): string =>
 // ---------------- Reading the page ----------------
 
 /** The center of a square on the big board (you White, as a battle alone starts). */
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 /** Taps a move until the turn is played (a first tap on a selected piece only puts it down). */
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** The board as the page draws it, from its elements: square to color and piece ("bp", "wk"). */
 const drawn = (page: Page) =>
@@ -213,7 +189,7 @@ test("Smudgy: his tile picks him, his two forced moves, then the splash covers h
   await page.addInitScript(() => ((window as any).__soundLog = []));
   await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish");
   await bossAloneFromHome(page, "Smudgy");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await record(page);
   await page.evaluate(() => {
     const w = window as any;
@@ -232,13 +208,13 @@ test("Smudgy: his tile picks him, his two forced moves, then the splash covers h
 
   // Your moves, until his two forced moves are played and the swap has come.
   for (let i = 0; i < 4; i++) {
-    await yourMove(page);
+    await yourMove(page, WAIT);
     const s = await state(page);
     if (s.boss.powers?.camo?.swap) break;
     await submitMove(page, quiet(s.fen, s.allowed), s.fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   }
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const s = await state(page);
   const camo = s.boss.powers.camo;
   expect(camo).toMatchObject({ step: 2, off: false });
@@ -284,14 +260,14 @@ test("Smudgy: his tile picks him, his two forced moves, then the splash covers h
   let prev = camo.square as string | null;
   const named: string[] = [];
   for (let turn = 0; turn < 3 && prev; turn++) {
-    await yourMove(page);
+    await yourMove(page, WAIT);
     const t = await state(page);
     const mine = quiet(t.fen, t.allowed);
     const after = new Chess(t.fen);
     after.move({ from: mine.slice(0, 2), to: mine.slice(2, 4), promotion: "q" });
     await submitMove(page, mine, t.fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-    await yourMove(page);
+    await yourMove(page, WAIT);
     const n = await state(page);
     await expectMasked(page, `turn ${turn}`);
     const reply = n.boss.lastMove?.move as string | undefined;
@@ -311,7 +287,7 @@ test("Smudgy's hidden rook is drawn as a pawn in every position; a move the boar
   await page.addInitScript(() => ((window as any).__soundLog = []));
   await page.goto("/?debug&clock=60&laststand=0&boss=smudgy&paint=1");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await record(page);
 
   // The position: his rook hidden on d7, the d-file open, your king on e1. The board shows a pawn on d7 and one rook (f8).
@@ -338,11 +314,11 @@ test("Smudgy's hidden rook is drawn as a pawn in every position; a move the boar
   expect(stayed["e1"]).toBe("wk");
   expect(stayed["d1"]).toBeUndefined();
   // …and you pick again: Ke2 is played.
-  await play(page, "e1e2");
+  await play(page, "e1e2", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).match.boss?.lastMove?.move ?? null), { timeout: 30_000 }).toBe("d7d6");
 
   // His rook stepped to d6 like a pawn: named "d6", still hidden, drawn a pawn.
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const s1 = await state(page);
   expect(s1.boss.powers.camo.square).toBe("d6");
   expect(s1.boss.lastMove.san).toBe("d6");
@@ -374,9 +350,9 @@ test("Smudgy's hidden rook is drawn as a pawn in every position; a move the boar
   await expectMasked(page, "back to the live position");
 
   // Your second move; his rook strikes down the file (a move no pawn makes): shown as a pawn until his paint drips, then as the rook.
-  await play(page, "a2a3");
+  await play(page, "a2a3", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).match.boss?.powers?.camo?.reveal?.how ?? null), { timeout: 30_000 }).toBe("move");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const s2 = await state(page);
   expect(s2.boss.lastMove.move).toBe("d6d2");
   expect(s2.boss.powers.camo.square).toBeNull();
@@ -405,14 +381,14 @@ test("Smudgy's hidden rook taken: stepped like a pawn, named as one, then your r
   await page.addInitScript(() => ((window as any).__soundLog = []));
   await page.goto("/?debug&clock=60&laststand=0&boss=smudgy&paint=2");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await record(page);
   // Ke2 (his rook steps to d6), Rd1 (it steps to d5, in your rook's file): named as pawns' steps, the rook a pawn throughout.
-  await play(page, "e1e2");
+  await play(page, "e1e2", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).match.boss?.lastMove?.move ?? null), { timeout: 30_000 }).toBe("d7d6");
-  await play(page, "h1d1");
+  await play(page, "h1d1", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).match.boss?.lastMove?.move ?? null), { timeout: 30_000 }).toBe("d6d5");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const s = await state(page);
   expect(s.boss.powers.camo.square).toBe("d5");
   await expectMasked(page, "before the capture");
@@ -423,14 +399,14 @@ test("Smudgy's hidden rook taken: stepped like a pawn, named as one, then your r
   await tap(page, "d1");
   expect(await dots(page)).toContain("d5");
   await tap(page, "d1");
-  await play(page, "d1d5");
+  await play(page, "d1d5", WAIT);
   await expect.poll(async () => (await frames(page)).some((r) => r.taken === "d5"), { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => (await frames(page)).some((r) => /That was his rook!/.test(r.dock)), { timeout: 20_000 }).toBe(true);
   // The drip comes 150 ms into the moment (SMUDGY_BEATS.rookTaken.dripAt), the dock's words from its start: watched for
   // until the moment is over (POWER_FX.rookTaken, 1200 ms), not read the instant the words show (PR #300's CI read it
   // in the moment's first frame: the frames recorded stop there).
   await expect.poll(() => heard(page), { timeout: 2_000 }).toContain("smudgyDrip");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const t = await state(page);
   expect(t.boss.powers.camo.square).toBeNull();
   expect(t.boss.powers.camo.reveal).toMatchObject({ how: "taken", square: "d5" });
@@ -449,7 +425,7 @@ test("Smudgy's Repaint: REPAINT!, a cream stroke on his pawn's square then a cha
   await page.addInitScript(() => ((window as any).__soundLog = []));
   await page.goto("/?debug&clock=60&laststand=0&brain=stockfish&boss=smudgy&power=repaint");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await record(page);
   // The warning's turn (its "warn" event, watched every frame) is the turn the Repaint comes (Eric, Nov 7: warned, then never).
   await page.evaluate(() => {
@@ -463,7 +439,7 @@ test("Smudgy's Repaint: REPAINT!, a cream stroke on his pawn's square then a cha
   });
   // Quiet moves (never onto his pawns' files' first squares) until the Repaint has been played.
   for (let turn = 0; turn < 14; turn++) {
-    await yourMove(page);
+    await yourMove(page, WAIT);
     const s = await state(page);
     if (s.boss.powers.repaints > 0) break;
     // (Never a check: in check his move answers it and the Repaint waits a turn, by design.)
@@ -472,7 +448,7 @@ test("Smudgy's Repaint: REPAINT!, a cream stroke on his pawn's square then a cha
     await submitMove(page, quiet(s.fen, allowed.length ? allowed : s.allowed), s.fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   }
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const s = await state(page);
   expect(s.boss.powers.repaints).toBeGreaterThan(0);
   const rp = s.boss.powers.repaint as { pawn: string; piece: string; type: string; at: number };
@@ -534,7 +510,7 @@ test("Smudgy at 320, 360, 390 and 1280 px: his figure whole in the bar, his long
       expect(f.bottom, `${w}: "${f.line}"`).toBeLessThanOrEqual(h!);
       expect(f.over, `${w}: "${f.line}" over ${f.over}`).toEqual([]);
     }
-    await yourMove(page);
+    await yourMove(page, WAIT);
     // His figure, whole inside the screen (the bar's on a phone, beside the board on a computer): the drawn pixels of his
     // canvas, not its transparent frame (which every boss's hangs a few pixels out past the edge).
     const fig = await page.locator(".boss-char canvas:visible").first().evaluate((c: HTMLCanvasElement) => {
@@ -578,7 +554,7 @@ test("Smudgy faces the board as his battle begins (Eric, Nov 6: \"facing the wro
   for (const side of ["w", "b"] as const) {
     await page.goto(`/?debug&clock=60&laststand=0&boss=smudgy${side === "b" ? "&side=b" : ""}`);
     await bossAloneFromHome(page);
-    await yourMove(page);
+    await yourMove(page, WAIT);
     expect((await state(page)).boss.crowdSide, "the side you play").toBe(side);
     const log = (await page.evaluate(() => (window as any).__faces)) as { intro: boolean; play: boolean; faces: string | null; feet: number; board: number }[];
     const end = log.findLastIndex((r) => r.intro);

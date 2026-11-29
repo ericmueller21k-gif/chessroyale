@@ -1,8 +1,9 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { gunzipSync } from "node:zlib";
-import { Chess } from "chess.js";
+import { type Move } from "chess.js";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, playQuiet } from "./boss-battle.ts";
 
 /**
  * The Maia boss (DECISIONS.md, "A human-like boss: Maia-3 for Ginger", Oct 11; "Every boss on Maia", Oct 12): for an
@@ -12,7 +13,6 @@ import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFr
  * Maia's moves come through the Maia box's worker, spoken to in text. Online, a second device plays each boss move too, with the
  * same seed (BOSS_CHECK), so it loads Maia as the host does.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
@@ -29,22 +29,8 @@ async function asAdmin(page: Page) {
   });
 }
 
-/** Waits for your move and plays a legal one (one a power allows). */
-async function play(page: Page, timeout = 60_000) {
-  await expect.poll(() => phase(page), { timeout }).toBe("play");
-  const { fen, allowed } = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
-  const legal = new Chess(fen)
-    .moves({ verbose: true })
-    .map((mv) => mv.from + mv.to + (mv.promotion ?? ""))
-    .filter((mv) => !allowed || allowed.includes(mv));
-  // (A quiet, safe-ish move: the God King's Last Stand isn't what's tested here.)
-  const move = legal.find((m) => /^[a-h]2[a-h][34]$/.test(m)) ?? legal[0]!;
-  await page.evaluate((mv) => (window as any).match.submit(mv), move);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
-}
+/** playQuiet's options here: a quiet, safe-ish move, a pawn's step off its second rank first (the God King's Last Stand isn't what's tested). */
+const SAFE = (timeout = 60_000) => ({ wait: { timeout, settle: false as const }, prefer: (m: Move) => /^[a-h]2[a-h][34]$/.test(m.lan), timeout: 20_000 });
 
 test("an admin's ?brain= link: Ginger on Maia with the full guard, on a phone; Maia's moves come through", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
@@ -67,7 +53,7 @@ test("an admin's ?brain= link: Ginger on Maia with the full guard, on a phone; M
   await expect.poll(() => page.evaluate(() => (window as any).match.brainLine as string), { timeout: 60_000 }).toMatch(/· ready$|Maia's/);
   const lines: string[] = [];
   for (let i = 0; i < 4 && (await phase(page)) !== "results"; i++) {
-    await play(page);
+    await playQuiet(page, SAFE());
     await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     // (The match's own line, which the debug line shows: read from the match, since a battle the boss has just won is
     // on its results, with no debug line to read. On CI, Oct 16, Ginger mated on the test's third move and the test
@@ -98,7 +84,7 @@ test("every boss is on Maia, no guard, by default for an admin (Boss alone, a ph
     await expect(debug, id).toContainText(/Maia \d+ · no guard/, { timeout: 30_000 });
     const lines: string[] = [];
     for (let i = 0; i < 3 && (await phase(page)) !== "results"; i++) {
-      await play(page);
+      await playQuiet(page, SAFE());
       await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
       // (What the brain did with the boss's move just played; the line itself goes with the battle's screen.)
       lines.push(await page.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
@@ -134,8 +120,8 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
   const lines: string[] = [];
   for (let i = 0; i < 4; i++) {
     if ((await phase(host)) === "results") break;
-    await play(host, 90_000);
-    if ((await phase(guest)) === "play") await play(guest);
+    await playQuiet(host, SAFE(90_000));
+    if ((await phase(guest)) === "play") await playQuiet(guest, SAFE());
     await expect.poll(() => phase(host), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     lines.push(await host.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
     // Everyone gets the one move the host's Maia played.
@@ -238,7 +224,7 @@ test("the loading step: Stockfish's workers end, Maia loads alone behind \"Loadi
   console.log(`loading step: ${Math.round(to - from)} ms (files fetched first by the boss menu's prefetch, or by the step)`);
   const lines: string[] = [];
   for (let i = 0; i < 2 && (await phase(page)) !== "results"; i++) {
-    await play(page);
+    await playQuiet(page, SAFE());
     await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     lines.push(await page.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
   }
@@ -274,7 +260,7 @@ test("the loading step gives up when Maia can't load (its model missing): the ba
   // A phone hides the line (Eric, Oct 24): the whole reason is the 🐟 icon's title, nothing cut.
   await expect(debug).toBeHidden();
   await expect(page.locator(".engine-move")).toHaveAttribute("title", /failed: Stockfish \(load failed: model: HTTP 404\)/);
-  await play(page);
+  await playQuiet(page, SAFE());
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
   // The boss played Stockfish's move: the battle went on.
   expect(await page.evaluate(() => (window as any).match.boss.lastMove?.move ?? null)).toBeTruthy();
@@ -288,7 +274,7 @@ test("players meet Maia too (forPlayers on): no Brain picker and no debug line; 
   page.on("request", (r) => r.url().includes("/engine/maia/") && maiaFiles.push(r.url()));
   await page.goto("/?debug&clock=40&bossMoves=6&laststand=0");
   await bossAloneFromHome(page, "Ginger");
-  await play(page);
+  await playQuiet(page, SAFE());
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
   await expect(page.locator(".brain-debug")).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).match.brainLine)).toBeNull();

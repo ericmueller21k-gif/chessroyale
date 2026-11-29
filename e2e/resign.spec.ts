@@ -1,5 +1,6 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { named, test, bossAloneFromHome, endGaps, openBossRaid, pickMode, startBotLevel } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /**
  * Resign in every mode (Eric, Oct 13; DECISIONS.md, "Resign: leaving a match in every mode"): the gear in the top line
@@ -9,7 +10,6 @@ import { named, test, bossAloneFromHome, endGaps, openBossRaid, pickMode, startB
  * squad plays on with a bot in your seat.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const path = (p: Page) => new URL(p.url()).pathname;
 const run = Date.now().toString(36).slice(-5);
 const pool = (name: string) => `${name}-${test.info().project.name[0]}${run}`;

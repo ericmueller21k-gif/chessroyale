@@ -1156,7 +1156,7 @@ test.describe(() => {
       // (The requests that failed, by design.)
       expect(errors.filter((e) => !files.slice(3, 6).some((f) => e.includes(f)))).toEqual([]);
     });
-  test("the town's first frame doesn't wait for the music (Eric, Nov 14: \"christ it's taking forever\"); then the town's own theme, played in the street (Nov 15), its solos, then every boss theme fetched once, one piece at a time, none decoded, but the Hidden Boss's (fetched as his fight starts); Music off fetches none", { tag: "@phone-only" }, async ({ page }) => {
+  test("the town's first frame doesn't wait for the music (Eric, Nov 14: \"christ it's taking forever\"); then the town's own theme, played in the street (Nov 15), and its solos, one piece at a time; no boss theme fetched (Eric, Nov 29: his as you challenge him) and none decoded; Music off fetches none", { tag: "@phone-only" }, async ({ page }) => {
     const dir = "packages/app/public/music";
     const themes = JSON.parse(readFileSync(`${dir}/themes.json`, "utf8")) as { themes: Record<string, { intro: string | null; loop: string }>; town: { loop: string; solos: { file: string }[] } };
     const town = [themes.town.loop, ...themes.town.solos.map((s) => s.file)].map((n) => `/music/${n}.mp3`);
@@ -1200,10 +1200,9 @@ test.describe(() => {
     // The town's theme plays in the street once decoded (Nov 15).
     const townLog = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => l.startsWith("music:town:")));
     await expect.poll(townLog, { timeout: 30_000 }).toContain("music:town:start");
-    await expect.poll(() => gets.length, { timeout: 30_000 }).toBe(town.length + names.length);
-    await page.waitForTimeout(1000);
-    expect(gets.slice(0, town.length), "the town's theme, then its solos, before any boss's").toEqual(town);
-    expect(gets.sort(), "each piece, once").toEqual([...town, ...names.map((n) => `/music/${n}.mp3`)].sort());
+    await expect.poll(() => gets.length, { timeout: 30_000 }).toBe(town.length);
+    await page.waitForTimeout(3000);
+    expect(gets, "the town's theme, then its solos, each once, and no boss's (fetched as you challenge him)").toEqual(town);
     const decoded = await page.evaluate(() => (window as unknown as { __decoded: number[] }).__decoded);
     expect(decoded.filter((b) => sizes.includes(b)), "no theme decoded").toEqual([]);
     // (The town's solos: fetched, not decoded till a solo's turn nears; Nov 15, memory on phones. Since Nov 16 a third of the starts are

@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
-import { BOARD_SEL, asAdmin, engineTop, pickMove, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { Chess, type Move } from "chess.js";
+import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -10,31 +11,21 @@ import { BOARD_SEL, asAdmin, engineTop, pickMove, submitMove, test, bossAloneFro
  * - your clock bold at the status box's right, on every boss's screens: counting down on your move, holding what was
  *   left once it's in, never gone and never moving between moves; the words, centered, without the time.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Boss alone against Ginger (any boss's dock is the same component), a minute a move so nothing runs out. */
+/**
+ * playQuiet's options here: a minute for your move; the moves the runner allows (a quiet one when there is one, a pawn's first; in
+ * check, every answer can be a capture (PR #300's CI: Ginger had taken the queen with check), and then any allowed move; never one
+ * that lets the boss mate at once).
+ */
+const QUIET = { wait: { timeout: 60_000, settle: false }, from: "runner", prefer: (m: Move) => m.piece === "p" } as const;
+
 async function intoBattle(page: Page) {
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
   await bossAloneFromHome(page);
-  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 15_000 }).toBe(true);
+  await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-/**
- * A quiet move once it's your move, one the game takes: Ginger's freeze takes a piece's moves away for a turn
- * (`crowdAllowed`), and a frozen pawn's move would be ignored (docs/decisions/2026-10-15-flaky-e2e-batch.md).
- */
-async function quietMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  const { fen, allowed } = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() ?? null) as string[] | null };
-  });
-  // (pickMove: a quiet one when there is one, a pawn's first; in check, every answer can be a capture (PR #300's CI: Ginger had taken
-  // the queen with check), and then any allowed move; never one that lets the boss mate at once.)
-  await submitMove(page, pickMove(fen, { allowed, prefer: (m) => m.piece === "p" }), fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 type Box = { x: number; r: number; y: number; b: number };
 const boxes = (page: Page) =>
@@ -179,7 +170,7 @@ test("your clock: bold at the box's right on every boss's screens, counting down
   });
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(1200 + 400 * i);
-    await quietMove(page);
+    await playQuiet(page, QUIET);
   }
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await page.waitForTimeout(500);
@@ -462,7 +453,7 @@ test("Boss alone on Boss Battle's 10 + 10 (Eric, Oct 30): the clock from the fir
     });
     obs.observe(document.body, { childList: true });
   });
-  await quietMove(page);
+  await playQuiet(page, QUIET);
   // His reply, then your next move: the bank less what you used, plus 10 s, and the "+10" rising over it.
   const plus = page.locator("body > .dk-plus");
   await expect(plus).toHaveText("+10", { timeout: 60_000 });

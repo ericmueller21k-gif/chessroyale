@@ -3195,10 +3195,10 @@ function startTown(
    * the bar moves: loading its first share (`f.loadPaintShare`), uploading the rest. The frames, and so the town's clock, start once
    * it's done.
    * The bosses' music never holds it up (Eric, Nov 14: "christ it's taking forever"; 44 MB since that day's stereo 192 kbps, fetched
-   * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): every theme is
+   * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): the town's own music is
    * fetched (not decoded: music.ts `preloadMusic`) in the background once the town has drawn its first frame, MUSIC.townPreloadAfterMs
-   * after it, one piece at a time. A theme not in yet is fetched as its battle or room needs it, as before. The town's own theme comes
-   * first (Nov 15, music.ts `townMusic`): decoded and played as soon as it's in, then its two solos, then the bosses'.
+   * after it, one piece at a time: its theme (Nov 15, music.ts `townMusic`), decoded and played as soon as it's in, then its two solos.
+   * A boss's theme is fetched as you challenge him (Eric, Nov 29; every boss's was fetched here, about 44 MB, Nov 12-29).
    */
   const loadTown = async () => {
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
@@ -3307,7 +3307,7 @@ function startTown(
     run();
     draw(performance.now());
     // (The music after the first frame, in the background: see above. The town's own theme first, Nov 15: it starts once it's decoded,
-    // its solos and the bosses' themes fetched after it.)
+    // its solos fetched after it.)
     setTimeout(() => {
       if (!alive) return;
       // (`?townsolo`, a test switch: its first solo 37 s in, every time it starts; Nov 16.)
