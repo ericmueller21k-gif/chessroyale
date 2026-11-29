@@ -388,9 +388,9 @@ export function icePick(fen: string, top: readonly MoveScore[], order: number, s
 }
 
 /**
- * The fire turn's pick: `fireMarks` squares (3 or 4, from the seed) marked to burn whatever stands on them after the crowd's move. Never
- * on his pieces or the crowd's king; at most one of the crowd's pieces, the one the engine's best move moves (it has to find that move,
- * or a decent one, to save it), the rest on empty squares the crowd's moves could land on (never where its best move lands). Kept when
+ * The fire turn's pick: `fireMarks` squares (3 or 4, from the seed) marked to burn the crowd's pieces on them after its move (his never
+ * burn). Never on his pieces or the crowd's king; at most one of the crowd's pieces, the one the engine's best move moves (it has to find
+ * that move, or a decent one, to save it), the rest on empty squares the crowd's moves could land on (never where its best move lands). Kept when
  * the fairness check passes (each move's score less what the burn takes, the judge's way: burnExpected); up to `stormTries` picks, with
  * and without that piece by turns; then the milder one: one mark fewer, all on empty squares where none of its top three moves land.
  */
