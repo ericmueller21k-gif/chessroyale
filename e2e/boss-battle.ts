@@ -1,12 +1,10 @@
 // The boss specs' shared harness (the boss architecture's phase 4, Nov 29; docs/areas/bosses.md, "Tests"). Every boss spec once
-// carried its own copies of these (`phase` in 19 of them, `yourMove` in 16, `tap` and `play` in 9) and its own move picker, and the
+// carried its own copies of these (`phase` in 35 of them, `yourMove` in 20, `tap` in 11, `play` in 9) and its own move picker, and the
 // copies drifted: a private picker missed a frozen piece, a position with no quiet move, a mate let in (helpers.ts, pickMove). One
 // copy here, beside pickMove: a spec states what it wants (the timeouts, the moves it would rather play) and this does the rest.
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOARD_SEL, engineTop, pickMove, submitMove } from "./helpers.ts";
-
-export { pickMove, submitMove };
 
 /** The match's phase ("play", "boss", "results", …), "none" before a match or while the page can't answer (a reload). */
 export const phase = (p: Page): Promise<string> => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
