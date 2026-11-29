@@ -1,9 +1,9 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { account } from "../account.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { liveLineParts, useLive } from "../live.ts";
-import { DressedPawn, GearIcon, Logo } from "./FrontDoor.tsx";
+import { DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
 import { GlobalChat } from "./GlobalChat.tsx";
 import { FriendsBadge, InviteToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
@@ -184,8 +184,12 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
         <span class={`fd-dot${words.length ? "" : " off"}`} />
         {words.length ? (
           <>
-            <b>{words[0]}</b>
-            {words.slice(1).map((p) => ` · ${p}`).join("")}
+            {words.map((p, i) => (
+              <Fragment key={p}>
+                {i > 0 && " · "}
+                <LivePart text={p} />
+              </Fragment>
+            ))}
           </>
         ) : (
           " "

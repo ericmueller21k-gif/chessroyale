@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
@@ -180,6 +180,19 @@ export function FdButton({
  * "● 1,234 games played today" (with LIVE_LINE.showOnline, "● 214 online · 1,234 games played today"), from the server (an empty line
  * of the same height until then).
  */
+/** One part of the live line, its number in HunChess gold and bold ("1,234" of "1,234 games played today": Eric, Nov 28). */
+export function LivePart({ text }: { text: string }) {
+  const m = /^([\d,]+)(.*)$/.exec(text);
+  return m ? (
+    <>
+      <strong class="live-num">{m[1]}</strong>
+      {m[2]}
+    </>
+  ) : (
+    <>{text}</>
+  );
+}
+
 export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
   const parts = live ? liveLineParts(live) : [];
   if (!parts.length) {
@@ -190,7 +203,6 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       </div>
     );
   }
-  const [first, ...rest] = parts;
   const label = parts.join(", ");
   // (The computer's side panel: one number to a line.)
   if (stacked) {
@@ -198,9 +210,10 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       <div class="fd-live stacked" role="status" aria-label={label}>
         <span class="fd-dot" />
         <span class="fd-live-lines">
-          <strong>{first}</strong>
-          {rest.map((p) => (
-            <span key={p}>{p}</span>
+          {parts.map((p) => (
+            <span key={p}>
+              <LivePart text={p} />
+            </span>
           ))}
         </span>
       </div>
@@ -210,8 +223,12 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
       <span class="fd-live-text">
-        <strong>{first}</strong>
-        {rest.map((p) => ` · ${p}`).join("")}
+        {parts.map((p, i) => (
+          <Fragment key={p}>
+            {i > 0 && " · "}
+            <LivePart text={p} />
+          </Fragment>
+        ))}
       </span>
     </div>
   );
