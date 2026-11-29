@@ -16,7 +16,7 @@ import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { applyMove, legalMoves, pieceAt, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { bossPowers, crowdHalf, logit, meterFull, other, powerRoll, testSwitch, to, topEach, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { bossPowers, crowdHalf, logit, meterFull, other, pickOf, powerRoll, testSwitch, to, topEach, unleashed, type Battle, type BossRules, type Side, type StepPick } from "./base.ts";
 import { marksStop, type Binds, type SquareMark } from "../board-layer.ts";
 import { gridHanging, gridKingAttacked, gridOf, isLight, placementOf, type Grid } from "./grid.ts";
 
@@ -474,6 +474,19 @@ export function bounceResult(before: string, crowd: Side, seed: number, at: numb
 /** Big Boy: his tower of toy blocks (and its scattered blocks), and the Big Bounce at the start of his turn. */
 export const BIGBOY: BossRules = {
   id: "bigboy",
+  // (The Big Bounce, at the start of his turn: the host's engines pick among the candidates; no answer, nothing moves.)
+  steps: [
+    {
+      kind: "bounce",
+      when: "hisTurn",
+      due: (b) => bigboyBattle.bounceDue(b),
+      ask: (b): StepPick => ({ candidates: bigboyBattle.bounceCandidates(b) }),
+      answer: async (engines, fen, ask: StepPick) => (await bounceFrom(engines, fen, ask.candidates))?.fen ?? "",
+      play: (b, engines) => bigboyBattle.playBounce(b, engines),
+      apply: (b, answer) => bigboyBattle.applyBounce(b, pickOf(answer)),
+      moment: () => "bounce",
+    },
+  ],
   // (What plays while he thinks, his thinking waiting for it: his tower your move knocked over. BossRules.turnHoldMs.)
   turnHoldMs: (_view, state, t) => t.bigboyTurnMs(state),
   ultimateOnHisTurn: true,
