@@ -407,6 +407,25 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   }).toPass({ timeout: 40_000 });
   await watchFarewell();
   await clerk.getByRole("button", { name: "Continue: floor 11" }).click();
+  // The page hidden as he talks (another app), past his scene's end: it stops, the server still has it pending, no notice; shown again,
+  // from its start (the review of #1079, 1: a hidden tab's timer ended it unseen).
+  const pageHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      if (h) Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      else delete (document as any).hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.farewell?.t ?? 0), { timeout: 40_000 }).toBeGreaterThan(2000);
+  await pageHidden(true);
+  await page.waitForTimeout(9000);
+  await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell)).toEqual(["stranger"]);
+  expect(await page.evaluate(() => {
+    const b = (window as any).__towerFloor?.()?.farewell;
+    return b ? b.t : "none";
+  }), "stopped while hidden").toBeNull();
+  await watchFarewell();
+  await pageHidden(false);
   // (STILLS=<dir>: his farewell's frames, for its GIF.)
   if (process.env.STILLS) {
     const { mkdirSync, writeFileSync } = await import("node:fs");
