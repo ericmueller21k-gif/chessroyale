@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Nov 29 21:30: MAIN GREEN at 6241779a (#1085: the 9 once-hidden specs pass on main's full run too), live, /api/status clean. Job C running.
 - Nov 29 21:05: #1085 MERGED at 6241779a (the 9 ran on CI, desktop, all green); watcher on main. Job C running; Maia fix next after it.
 - Nov 29 21:00: ERIC: "Yes" to the never-run specs + Maia fix. #1085 `claude/run-once-specs` (mine; 9 tags dropped incl. the Hollow guard, desktop skips kept; 9/9 pass locally; light lane). Maia: brief `maia-online-checker.md`, QUEUED after job C (xhigh alone); its spec's tag goes with its fix.
 - Nov 29 20:45: MAIN GREEN at 7206c087 (#1084), live, /api/status clean. Job C running.
