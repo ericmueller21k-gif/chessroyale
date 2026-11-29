@@ -14,7 +14,11 @@
  * Not part of `npm test` (its own config): a check by hand, for a change meant to move nothing. Each battle plays on a fresh module
  * graph (the app's, the rules' and the kit's state new: vi.resetModules) and its own kit clock (quickSearches), so it plays the same
  * alone (SOLO_STEPS_ONLY) as in the list, and a change in one battle never shows in the ones after it (the review of #1086, N1).
- * SOLO_STEPS_WIDE=1: the tower floors widened as the review of #1086 did (every pair with a step boss and five threes, two seeds).
+ * - SOLO_STEPS_WIDE=1: the tower floors widened as that review did (every pair with a step boss and five threes, two seeds).
+ * - SOLO_STEPS_SHARED=1: every battle on one module graph and one kit clock, as before that review: module state of the app or the
+ *   rules carries from one battle to the next (not the kit's clock, not the bosses' memos; not found), so most battles play other
+ *   games. Its games are the ones that reached a step due while another boss's hold plays (that review's floors; none in the
+ *   fresh games on these seeds).
  */
 import { afterAll, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
@@ -36,9 +40,19 @@ afterAll(() => {
   writeFileSync(OUT, lines.join("\n") + "\n");
 });
 
-/** A battle's own modules, loaded fresh (nothing kept from the battles before it), the opening library in them loaded. */
+const SHARED = !!process.env.SOLO_STEPS_SHARED;
+let shared: ReturnType<typeof load> | null = null;
+let sharedClock = false;
+
+/** A battle's own modules, loaded fresh (nothing kept from the battles before it; shared: the first battle's). */
 async function fresh() {
+  if (SHARED) return (shared ??= load());
   vi.resetModules();
+  return load();
+}
+
+/** The modules a battle plays on, the opening library in them loaded. */
+async function load() {
   const [solo, kept, kit] = await Promise.all([import("../src/solo.ts"), import("../src/solo-kept.ts"), import("../../chess/test/boss-kit-lib.ts")]);
   await solo.loadOpenings();
   return { SoloMatch: solo.SoloMatch, SoloKeep: kept.SoloKeep, loadKeptSolo: kept.loadKeptSolo, kit };
@@ -110,7 +124,13 @@ const ONLY = process.env.SOLO_STEPS_ONLY ? new RegExp(process.env.SOLO_STEPS_ONL
 async function play(plan: Plan) {
   if (ONLY && !ONLY.test(plan.name)) return;
   const { SoloMatch, SoloKeep, loadKeptSolo, kit } = await fresh();
-  const undoSearches = kit.quickSearches();
+  // (Shared: the kit's clock and cuts once, for the whole run.)
+  let undoSearches = () => {};
+  if (!SHARED) undoSearches = kit.quickSearches();
+  else if (!sharedClock) {
+    sharedClock = true;
+    kit.quickSearches();
+  }
   globals();
   const t0 = Date.now();
   const rng = mulberry32(plan.seed);
