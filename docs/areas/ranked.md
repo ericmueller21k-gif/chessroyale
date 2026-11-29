@@ -230,7 +230,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (+18)", "Placed: Gold IV – 25"). With 1 v 1 picked, the home screen's panel under its RANKED row reads
     `ranked1v1Rank()` (`packages/app/src/ranked.ts`): "Your rank: Gold II – 45". Each tier's pill color is its
     emblem's main color, 4.5:1 or better on both themes.
-- **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }`
+- **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }` (`total` not shown while `PLAYER_COUNTS.show` is off, Nov 29)
   (core's `LadderAnswer`, numbers in `LADDER`): the top 200 read in order from `ranked_1v1_board`, places shared by equal ladders, their looks in one read; `total` and your place from
   `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts; residents count) is left out of the list, the count and every place, the top tiers'
   too. The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
