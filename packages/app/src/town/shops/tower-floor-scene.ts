@@ -303,7 +303,7 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       g.imageSmoothingEnabled = false;
       // (His turn: his figure narrowed through his middle and flipped, held flipped as he walks.)
       g.translate(pt.x, 0);
-      g.scale(Math.abs(b.face) < 0.08 ? Math.sign(b.face || 1) * 0.08 : b.face, 1);
+      g.scale(Math.abs(b.face) < 0.3 ? Math.sign(b.face || 1) * 0.3 : b.face, 1);
       g.drawImage(f.frames[j]!, -(f.ch.foot[0] / f.ch.w) * w, pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h);
       g.restore();
       Object.assign(drawn, { line: b.line === null ? null : STRANGER_FAREWELL_LINES[b.line]!, c: b.c, r: b.r, face: b.face, walking: b.walking, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h });
@@ -396,6 +396,10 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       if (s.farewell && byeAt(now).a > 0) {
         farewellFig.z = bye.r;
         list.push(farewellFig);
+      } else if (s.farewell?.drawn) {
+        // (Gone: as drawn last, nothing.)
+        s.farewell.drawn.a = 0;
+        s.farewell.drawn.line = null;
       }
       for (let i = 0; i < (s.mates?.length ?? 0) && i < 3; i++) {
         mates[i]!.z = mateAt(i, s.mode === "fight" ? (s.times ?? null) : null, t(now), now1).r;

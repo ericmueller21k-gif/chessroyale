@@ -151,9 +151,10 @@ describe("the tower's floor room", () => {
     expect(T.say[1]![0]).toBeLessThan(T.door);
     expect(farewellAt(T.end - 1, T, b).a).toBeLessThan(0.05);
     expect(farewellAt(T.end, T, b)).toMatchObject({ a: 0, line: null, ...FAREWELL_OUT });
-    // (The way down: the room's front door, columns 4-5 of its last row.)
-    expect(FAREWELL_OUT.r).toBeGreaterThan(SHOP_TOWER_FLOOR_N - 1.5);
-    expect(passArrive(room, "front")!.c).toBeGreaterThanOrEqual(4);
+    // (Toward the way down, the room's front door (columns 4-5 of its last row), as far as a phone's view shows him whole: row 8.1.)
+    const way = { c: 4.5, r: SHOP_TOWER_FLOOR_N - 1 };
+    expect(Math.hypot(FAREWELL_OUT.c - way.c, FAREWELL_OUT.r - way.r)).toBeLessThan(Math.hypot(door.c - way.c, door.r - way.r));
+    expect(Math.max(...FAREWELL_PATH.map((p) => p.r), FAREWELL_OUT.r)).toBeLessThanOrEqual(8.1);
     // Reduced motion: on his mark throughout, both lines, then he fades.
     const S = farewellTimes(true);
     for (let t = 0; t < S.end; t += 100) expect(farewellAt(t, S, b)).toMatchObject({ ...bossMarks(1)[0], walking: false });

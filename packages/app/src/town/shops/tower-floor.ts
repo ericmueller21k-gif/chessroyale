@@ -72,15 +72,18 @@ export const ownEntrance = (bosses: readonly string[]): "stranger" | null => (bo
  * lines (`stillGapMs` between) and fades. Its lines: characters/stranger-lines.ts STRANGER_FAREWELL_LINES.
  */
 export const STRANGER_FAREWELL = { leadMs: 500, sayMs: 2500, beatMs: 1000, turnMs: 250, stepMs: 380, ahead: 400, outMs: 700, stillGapMs: 600 } as const;
-/** His way out (squares): from the boss's mark round the table's east side, past your mark, to just inside the way down; then out. */
+/**
+ * His way out (squares): from the boss's mark round the table's east side (column 6.3: his figure whole in a phone's view), past your mark,
+ * to where he says his last line, as near the way down as a phone shows him whole (its view ends about row 8.1); then a step on toward it
+ * (`FAREWELL_OUT`), fading out as he takes it, gone before the view's edge.
+ */
 export const FAREWELL_PATH: readonly At[] = [
   { c: 4.5, r: 2.0 },
-  { c: 6.6, r: 2.7 },
-  { c: 6.6, r: 6.9 },
-  { c: 4.6, r: 8.6 },
+  { c: 6.3, r: 2.6 },
+  { c: 6.3, r: 6.6 },
+  { c: 5.3, r: 7.9 },
 ];
-/** Through the way down: where he's gone (faded) at the end. */
-export const FAREWELL_OUT: At = { c: 4.5, r: 9.5 };
+export const FAREWELL_OUT: At = { c: 5.05, r: 8.1 };
 const PATH_LEN = FAREWELL_PATH.slice(1).reduce((n, p, i) => n + Math.hypot(p.c - FAREWELL_PATH[i]!.c, p.r - FAREWELL_PATH[i]!.r), 0);
 
 /** His farewell's beats (ms from its start): each line from, to; the turn; the walk; the end (gone). */

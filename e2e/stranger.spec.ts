@@ -436,13 +436,13 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(out.filter((f) => f.t < walkFrom.t).every((f) => f.c === 4.5 && f.r === 2)).toBe(true);
   expect(out.filter((f) => f.walking).every((f) => f.face === -1)).toBe(true);
   const lastSeen = out.at(-1)!;
-  expect(lastSeen.r, "out by the way down").toBeGreaterThan(8.6);
+  expect([lastSeen.r > 7.9, lastSeen.c < 5.3], "out toward the way down").toEqual([true, true]);
   expect(lastSeen.a).toBeLessThan(0.2);
   expect(out.filter((f) => f.line === said[1]).every((f) => f.r > 6.5), "his second line by the door").toBe(true);
   expect(seenBye.at(-1)!.t - out[0]!.t, "about 10 s").toBeLessThan(10_500);
-  // (His figure whole in the room's view whenever he's mostly there; nothing of the floor's walk-in and no notice under him.)
-  expect(out.filter((f) => f.a > 0.5 && f.box && (f.box[0]! + (f.box[2]! - f.box[0]!) * 0.25 < 0 || f.box[2]! - (f.box[2]! - f.box[0]!) * 0.25 > f.box[4]! || f.box[1]! + (f.box[3]! - f.box[1]!) * 0.1 < 0 || f.box[3]! > f.box[5]!)).length, "his figure in the room's view").toBe(0);
-  expect(out.every((f) => f.walkIn === null && !f.notice)).toBe(true);
+  // (His figure whole in the room's view whenever he's drawn (Eric, Nov 4: sprites always on screen); nothing of the floor's walk-in and no notice under him.)
+  expect(out.filter((f) => f.box && (f.box[0]! + (f.box[2]! - f.box[0]!) * 0.25 < 0 || f.box[2]! - (f.box[2]! - f.box[0]!) * 0.25 > f.box[4]! || f.box[1]! + (f.box[3]! - f.box[1]!) * 0.1 < 0 || f.box[3]! > f.box[5]!)).length, "his figure in the room's view").toBe(0);
+  expect(out.filter((f) => f.a > 0.05).every((f) => f.walkIn === null && !f.notice), "no walk-in or notice while he shows").toBe(true);
   // Then his notice in the game's blue window; the server's farewell cleared, once.
   await expect(notice).toHaveClass(/ff-window/);
   await expect(notice.getByRole("button")).toHaveText(["▶ OK"]);
