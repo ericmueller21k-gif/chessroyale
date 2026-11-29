@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**

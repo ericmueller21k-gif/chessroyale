@@ -877,7 +877,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     await yourMove(page, { settle: 100 });
     // (Your move the moment he starts, sent from the page as it first sees the tap beat: his lie-down lasts tapLengths().down, about
-    // half a second, and a poll then playOne's round trips missed it on a loaded runner (main, Nov 26), so no joke was due.)
+    // half a second, and a poll then playQuiet's round trips missed it on a loaded runner (main, Nov 26), so no joke was due.)
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? "")).sort();
     await page.evaluate(

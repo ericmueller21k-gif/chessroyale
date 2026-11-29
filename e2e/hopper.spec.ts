@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpers.ts";
-import { chooseMove, engineMove, goesOn, phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { chooseMove, engineMove, goesOn, phase, play, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Chub & Chirp (id hopper; live since Oct 18, their art wired in), played alone with real taps on a phone and a

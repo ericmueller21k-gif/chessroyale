@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
-import { BOARD_SEL, pickMove, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, quietMove, squareAt, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
+import { test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
 import { pacedLine } from "../packages/app/src/paced-line.ts";

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, SAWYER_LOOKS } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK, SAW_SWAP_TEST_MOVES, applyMove, chooseCut, fenAfter, fenAtPly, sawSwapFen } from "@chessroyale/chess";
-import { BOARD_SEL, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, test, watchFor, bossAloneFromHome } from "./helpers.ts";
 import { engineMove, goesOn, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../packages/app/src/refused.ts";
 

@@ -227,6 +227,46 @@
         "e2e/sawyer.spec.ts"
       ]
     },
+    "the boss specs' shared harness (e2e/boss-battle.ts: phase, yourMove, the move pickers, the frame recorder; every spec that imports it)": {
+      "paths": ["e2e/boss-battle.ts"],
+      "specs": [
+        "e2e/alfil.spec.ts",
+        "e2e/banner-time.spec.ts",
+        "e2e/battle-tower.spec.ts",
+        "e2e/bigboy.spec.ts",
+        "e2e/birdie.spec.ts",
+        "e2e/board-layout.spec.ts",
+        "e2e/boss-bar.spec.ts",
+        "e2e/boss-character.spec.ts",
+        "e2e/boss-dock.spec.ts",
+        "e2e/boss-powers.spec.ts",
+        "e2e/boss-review.spec.ts",
+        "e2e/boss-smoke.spec.ts",
+        "e2e/boss-speech.spec.ts",
+        "e2e/chandy.spec.ts",
+        "e2e/dash.spec.ts",
+        "e2e/folio.spec.ts",
+        "e2e/formats.spec.ts",
+        "e2e/gardener.spec.ts",
+        "e2e/ginger.spec.ts",
+        "e2e/grex.spec.ts",
+        "e2e/hollow.spec.ts",
+        "e2e/hopper.spec.ts",
+        "e2e/king-attack.spec.ts",
+        "e2e/king-save-altered.spec.ts",
+        "e2e/maia.spec.ts",
+        "e2e/moo.spec.ts",
+        "e2e/pig.spec.ts",
+        "e2e/recluse.spec.ts",
+        "e2e/resign.spec.ts",
+        "e2e/sawyer.spec.ts",
+        "e2e/smudgy.spec.ts",
+        "e2e/stranger.spec.ts",
+        "e2e/tiger.spec.ts",
+        "e2e/timber.spec.ts",
+        "e2e/zebra.spec.ts"
+      ]
+    },
     "bosses: the art, sounds and moments they all share": {
       "paths": [
         "packages/app/src/characters/index.ts",

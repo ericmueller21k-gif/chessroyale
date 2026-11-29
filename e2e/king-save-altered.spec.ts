@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { boardAltered } from "@chessroyale/chess";
-import { test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, submitMove } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**

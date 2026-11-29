@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { asAdmin, openBossRaid, test } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**

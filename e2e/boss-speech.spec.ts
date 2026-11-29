@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { SPEECH } from "@chessroyale/core";
-import { engineTop, test, bossAloneFromHome } from "./helpers.ts";
+import { test, bossAloneFromHome } from "./helpers.ts";
 import { phase, playBest } from "./boss-battle.ts";
 
 /**

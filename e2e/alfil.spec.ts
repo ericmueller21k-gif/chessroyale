@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { fusionOptions } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, engineTop, test, bossAloneFromHome, watchFor } from "./helpers.ts";
-import { engineMove, goesOn, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { BOARD_SEL, asAdmin, test, bossAloneFromHome, watchFor } from "./helpers.ts";
+import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./boss-battle.ts";
 
 /**
  * Alfil, the woolly mammoth (live since Oct 17), played alone with real taps on a phone and a computer: his tile and

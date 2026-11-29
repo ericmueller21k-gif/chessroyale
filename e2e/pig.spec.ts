@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
-import { engineMove, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { engineMove, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Wrangler, the cowboy pig, played alone on a phone and a computer with real taps: his long pull as his first move

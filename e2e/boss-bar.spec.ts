@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
-import { bossAloneFromHome, pickMove, submitMove, test } from "./helpers.ts";
+import { bossAloneFromHome, test } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 
 /**

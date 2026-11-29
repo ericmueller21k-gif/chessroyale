@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
 import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
-import { chooseMove, phase, quiet, yourMove } from "./boss-battle.ts";
+import { chooseMove, phase, quiet, recordFrames, recorded, yourMove } from "./boss-battle.ts";
 
 /**
  * Birdie (id birdie), played alone as an admin (he's in the game for admins first), the state read from the game and what's on screen
@@ -22,84 +22,77 @@ const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: 
 
 
 /** Every frame from now on: his state, the crossing, the train, the dock's words, the cutscene's picture and his bar's animation. */
-async function record(page: Page) {
-  fetched.delete(page);
-  await page.evaluate(() => {
+const record = (page: Page) =>
+  recordFrames(page, "__bd", () => {
     const w = window as any;
-    w.__bd = [] as any[];
-    const look = () => {
-      const m = w.match;
-      const p = m?.boss?.powers;
-      const bd = p?.birdie ?? null;
-      const train = document.querySelector<HTMLElement>(".bd-train");
-      const sign = document.querySelector<HTMLElement>(".bd-sign");
-      w.__bd.push({
-        t: Date.now(),
-        phase: m?.phase?.kind ?? null,
-        turn: p?.turn ?? null,
-        crowdMoves: m?.boss?.crowdMoves ?? null,
-        fen: m?.boss?.board?.fen ?? null,
-        // (The position the screen shows: the phase's, the runner's live one already has his reply while his thinking still plays.)
-        shown: (m?.phase?.boss ?? m?.boss)?.board?.fen ?? null,
-        warn: bd?.warn ?? null,
-        ride: bd?.ride ?? null,
-        fell: bd?.fell ?? null,
-        // (His fall's impact, his music's drop, on this device's clock (BirdieView.turnAt), and the moves played so far.)
-        drop: (m?.phase?.boss ?? m?.boss)?.powers?.birdie?.turnAt?.dropAt ?? null,
-        plies: (m?.phase?.boss ?? m?.boss)?.board?.history?.length ?? null,
-        events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
-        crossing: !!document.querySelector(".fx-board.bd-crossing"),
-        // (The warning sign: its square, its opacity, the piece drawn on its square in this same frame (the board's, or his layer's during
-        // the ride) and its middle against that piece's, px.)
-        sign: sign ? (() => {
-          const sq = sign.dataset.square!;
-          const r = sign.getBoundingClientRect();
-          const el = document.querySelector(`.hb-board piece[data-square="${sq}"]`) ?? document.querySelector(`.bd-pieces piece[data-square="${sq}"]`);
-          const pc = el?.getBoundingClientRect();
-          // (Its drawing in its square, Nov 24: its width, and its gaps to the square's right and top, in squares.)
-          const g = sign.querySelector("svg")!.getBoundingClientRect();
-          const mark = { w: g.width / r.width, right: (r.right - g.right) / r.width, top: (g.top - r.top) / r.height };
-          const cs = getComputedStyle(sign);
-          return { sq, opacity: Number(cs.opacity), vis: cs.visibility, held: sign.hasAttribute("data-held"), mark, on: el?.className ?? null, off: pc ? Math.max(Math.abs(r.x + r.width / 2 - pc.x - pc.width / 2), Math.abs(r.y + r.height / 2 - pc.y - pc.height / 2), Math.abs(r.width - pc.width)) : null };
-        })() : null,
-        train: train ? (() => {
-          const r = train.getBoundingClientRect();
-          return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
-        })() : null,
-        // (The line's pieces his layer draws while the train rides, and how many it should: every piece on the line in the rules'
-        // position but a king, and the smashed one.)
-        aside: document.querySelectorAll(".bd-pieces piece").length,
-        lineCount: (() => {
-          const r = bd?.ride;
-          const fen = m?.boss?.board?.fen as string | undefined;
-          if (!r || !fen) return null;
-          const rows = fen.split(" ")[0]!.split("/").map((row) => row.replace(/\d/g, (d) => ".".repeat(Number(d))));
-          const at = (sq: string) => rows[8 - Number(sq[1])]![sq.charCodeAt(0) - 97]!;
-          return (r.squares as string[]).filter((sq) => at(sq) !== "." && at(sq).toLowerCase() !== "k").length + (r.spared || r.king || r.missed ? 0 : 1);
-        })(),
-        through: document.querySelector(".boss-dock .through-note")?.textContent?.trim() ?? null,
-        // (The dock's first line, and whether it's cut short; the smash's effect on the board; the drawn board's pieces, square:color kind.)
-        dock: (() => {
-          const el = document.querySelector<HTMLElement>(".boss-dock .dock-line");
-          return el ? { text: el.textContent?.trim() ?? "", cut: el.scrollWidth > el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth } : null;
-        })(),
-        smash: !!document.querySelector(".fx-board.bd-fx"),
-        drawn: [...document.querySelectorAll<HTMLElement>(".hb-board piece[data-square]")]
-          .map((e) => {
-            const c = e.className.split(/\s+/);
-            return `${e.dataset.square}:${c.find((x) => x === "white" || x === "black")} ${c.find((x) => /^(pawn|knight|bishop|rook|queen|king)$/.test(x))}`;
-          })
-          .sort()
-          .join(","),
-        cine: document.querySelector<HTMLElement>(".bd-cine")?.dataset.pic ?? null,
-        bar: document.querySelector(".boss-char.place-bar")?.getAttribute("data-anim") ?? null,
-        moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
-      });
-      requestAnimationFrame(look);
+    const m = w.match;
+    const p = m?.boss?.powers;
+    const bd = p?.birdie ?? null;
+    const train = document.querySelector<HTMLElement>(".bd-train");
+    const sign = document.querySelector<HTMLElement>(".bd-sign");
+    return {
+      t: Date.now(),
+      phase: m?.phase?.kind ?? null,
+      turn: p?.turn ?? null,
+      crowdMoves: m?.boss?.crowdMoves ?? null,
+      fen: m?.boss?.board?.fen ?? null,
+      // (The position the screen shows: the phase's, the runner's live one already has his reply while his thinking still plays.)
+      shown: (m?.phase?.boss ?? m?.boss)?.board?.fen ?? null,
+      warn: bd?.warn ?? null,
+      ride: bd?.ride ?? null,
+      fell: bd?.fell ?? null,
+      // (His fall's impact, his music's drop, on this device's clock (BirdieView.turnAt), and the moves played so far.)
+      drop: (m?.phase?.boss ?? m?.boss)?.powers?.birdie?.turnAt?.dropAt ?? null,
+      plies: (m?.phase?.boss ?? m?.boss)?.board?.history?.length ?? null,
+      events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
+      crossing: !!document.querySelector(".fx-board.bd-crossing"),
+      // (The warning sign: its square, its opacity, the piece drawn on its square in this same frame (the board's, or his layer's during
+      // the ride) and its middle against that piece's, px.)
+      sign: sign ? (() => {
+        const sq = sign.dataset.square!;
+        const r = sign.getBoundingClientRect();
+        const el = document.querySelector(`.hb-board piece[data-square="${sq}"]`) ?? document.querySelector(`.bd-pieces piece[data-square="${sq}"]`);
+        const pc = el?.getBoundingClientRect();
+        // (Its drawing in its square, Nov 24: its width, and its gaps to the square's right and top, in squares.)
+        const g = sign.querySelector("svg")!.getBoundingClientRect();
+        const mark = { w: g.width / r.width, right: (r.right - g.right) / r.width, top: (g.top - r.top) / r.height };
+        const cs = getComputedStyle(sign);
+        return { sq, opacity: Number(cs.opacity), vis: cs.visibility, held: sign.hasAttribute("data-held"), mark, on: el?.className ?? null, off: pc ? Math.max(Math.abs(r.x + r.width / 2 - pc.x - pc.width / 2), Math.abs(r.y + r.height / 2 - pc.y - pc.height / 2), Math.abs(r.width - pc.width)) : null };
+      })() : null,
+      train: train ? (() => {
+        const r = train.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
+      })() : null,
+      // (The line's pieces his layer draws while the train rides, and how many it should: every piece on the line in the rules'
+      // position but a king, and the smashed one.)
+      aside: document.querySelectorAll(".bd-pieces piece").length,
+      lineCount: (() => {
+        const r = bd?.ride;
+        const fen = m?.boss?.board?.fen as string | undefined;
+        if (!r || !fen) return null;
+        const rows = fen.split(" ")[0]!.split("/").map((row) => row.replace(/\d/g, (d) => ".".repeat(Number(d))));
+        const at = (sq: string) => rows[8 - Number(sq[1])]![sq.charCodeAt(0) - 97]!;
+        return (r.squares as string[]).filter((sq) => at(sq) !== "." && at(sq).toLowerCase() !== "k").length + (r.spared || r.king || r.missed ? 0 : 1);
+      })(),
+      through: document.querySelector(".boss-dock .through-note")?.textContent?.trim() ?? null,
+      // (The dock's first line, and whether it's cut short; the smash's effect on the board; the drawn board's pieces, square:color kind.)
+      dock: (() => {
+        const el = document.querySelector<HTMLElement>(".boss-dock .dock-line");
+        return el ? { text: el.textContent?.trim() ?? "", cut: el.scrollWidth > el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth } : null;
+      })(),
+      smash: !!document.querySelector(".fx-board.bd-fx"),
+      drawn: [...document.querySelectorAll<HTMLElement>(".hb-board piece[data-square]")]
+        .map((e) => {
+          const c = e.className.split(/\s+/);
+          return `${e.dataset.square}:${c.find((x) => x === "white" || x === "black")} ${c.find((x) => /^(pawn|knight|bishop|rook|queen|king)$/.test(x))}`;
+        })
+        .sort()
+        .join(","),
+      cine: document.querySelector<HTMLElement>(".bd-cine")?.dataset.pic ?? null,
+      bar: document.querySelector(".boss-char.place-bar")?.getAttribute("data-anim") ?? null,
+      moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
     };
-    requestAnimationFrame(look);
   });
-}
 type Frame = {
   t: number;
   phase: string | null;
@@ -126,19 +119,7 @@ type Frame = {
   bar: string | null;
   moments: string[];
 };
-/**
- * The frames so far: only the ones since the last call are copied out of the page, the rest kept here (the recording only grows). Copying
- * all of it each time stalled the page's main thread longer as it grew (about 150 ms each poll a minute in, on this computer; over 400 on
- * a busy CI runner, Nov 27), and a stall on his fall's hit put its reveal's first frame that much late.
- */
-const fetched = new WeakMap<Page, Frame[]>();
-async function recorded(page: Page): Promise<Frame[]> {
-  const have = fetched.get(page) ?? [];
-  const more = await page.evaluate((from) => ((window as any).__bd as Frame[]).slice(from), have.length);
-  const all = [...have, ...more];
-  fetched.set(page, all);
-  return all;
-}
+const recordedFrames = (page: Page) => recorded<Frame>(page, "__bd");
 
 async function battle(page: Page, power: string) {
   await asAdmin(page);
@@ -207,7 +188,7 @@ test("Birdie's train: the crossing on his line, the dock names your piece, a sig
   const smashed = (f: Frame[]) => !!left && f.some((r) => r.ride?.at === left!.at && !r.ride.spared);
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
-    const rec = await recorded(page);
+    const rec = await recordedFrames(page);
     if (smashed(rec) && (await phase(page)) === "play") break;
     if ((await phase(page)) === "results") break;
     const s = await yourTurn(page);
@@ -232,7 +213,7 @@ test("Birdie's train: the crossing on his line, the dock names your piece, a sig
     await page.waitForTimeout(200);
   }
   await page.waitForTimeout(500);
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   expect(saved, "a warned piece moved").toBeTruthy();
   expect(smashed(rec), `a warned piece left and smashed: ${JSON.stringify(left)}`).toBe(true);
 
@@ -367,7 +348,7 @@ test("Birdie's train when you saved the piece (Eric, Nov 24): it still rides the
     await page.waitForTimeout(200);
   }
   expect(saved, "a warned piece moved").toBeTruthy();
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   // His train rides the warned line after your saving move: a miss.
   const ride = rec.filter((r) => r.ride?.at === saved!.at);
   expect(ride[0]!.ride).toMatchObject({ square: saved!.square, piece: saved!.piece, missed: true });
@@ -437,7 +418,7 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
   const played = new Set<string>();
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    const rec = await recorded(page);
+    const rec = await recordedFrames(page);
     // (Two of your turns after the cutscene, Armored Birdie at rest in them, and his train's next warning, on a turn after his fall.)
     const end = rec.findLastIndex((r) => r.cine);
     const fell = rec.find((r) => r.fell !== null)?.fell ?? null;
@@ -451,7 +432,7 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
     }
     await page.waitForTimeout(250);
   }
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   const fellAt = rec.findIndex((r) => r.fell !== null);
   expect(fellAt, "he fell").toBeGreaterThan(0);
   expect(rec.some((r) => r.events.includes("birdieFall"))).toBe(true);

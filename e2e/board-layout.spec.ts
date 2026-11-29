@@ -2,7 +2,7 @@ import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { Chess } from "chess.js";
 import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test } from "./helpers.ts";
-import { phase, playBest, yourMove, type YourMoveOptions } from "./boss-battle.ts";
+import { playBest, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 
 /**
  * The boss battle's board screen (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):

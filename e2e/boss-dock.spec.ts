@@ -1,7 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
-import { BOARD_SEL, asAdmin, engineTop, pickMove, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
-import { phase, playQuiet } from "./boss-battle.ts";
+import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -23,8 +23,7 @@ const QUIET = { wait: { timeout: 60_000, settle: 0 }, from: "runner", prefer: (m
 async function intoBattle(page: Page) {
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
   await bossAloneFromHome(page);
-  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 15_000 }).toBe(true);
+  await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
 

@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOSS_BANNER, BANNER_PLUS_MS } from "@chessroyale/core";
-import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { phase, play, quietMove, yourMove } from "./boss-battle.ts";
 
 /**
  * Every banner over the board a boss banner's whole length, and nothing of what follows under it (Eric, Oct 24: "we need

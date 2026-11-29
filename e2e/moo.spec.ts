@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, test, bossAloneFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
-import { engineMove, phase, quiet, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { BOARD_SEL, test, bossAloneFromHome, submitMove } from "./helpers.ts";
+import { engineMove, phase, quiet, recordFrames, recorded, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { MOO_LINES } from "../packages/app/src/characters/moo.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
@@ -41,10 +41,9 @@ const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWi
  * gold of his fur, #fbe53c, which his normal colors never have) and on the caster's at the board's corner, the power moments on
  * screen, each beam on the board (its square, phase and box), the game's phase, the held squares, his line and the boss bar's moon.
  */
-async function record(page: Page) {
-  await page.evaluate(() => {
+const record = (page: Page) =>
+  recordFrames(page, "__rec", () => {
     const w = window as any;
-    w.__rec = [] as any[];
     const gold = (c: HTMLCanvasElement | null) => {
       if (!c) return null;
       const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
@@ -52,60 +51,55 @@ async function record(page: Page) {
       for (let i = 0; i < d.length; i += 4) if (d[i] === 251 && d[i + 1] === 229 && d[i + 2] === 60 && d[i + 3]! > 0) n++;
       return n;
     };
-    const look = () => {
-      const bar = document.querySelector<HTMLElement>(".boss-char.place-bar");
-      const p = w.match?.boss?.powers;
-      w.__rec.push({
-        t: Date.now(),
-        anim: bar?.getAttribute("data-anim") ?? null,
-        barGold: gold(bar?.querySelector("canvas") ?? null),
-        casterGold: gold(document.querySelector<HTMLCanvasElement>(".pm-caster canvas, canvas.mo-cine-fig")),
-        cine: document.querySelector(".mo-cine")
-          ? [...document.querySelectorAll<HTMLElement>(".mo-pic")].map((e) => `${e.classList.contains("mo-close") ? "close" : e.classList.contains("mo-front") ? "front" : "field"}:${e.dataset.frame}:${e.style.opacity}`)
-          : null,
-        // (The rising moon: its top on screen, whether the field's front, the hills and the grass, is drawn over it, and whether the
-        // picture they're drawn from had arrived: its fetch done, Nov 20.)
-        bigMoon: (() => {
-          const m = document.querySelector<HTMLElement>(".mo-bigmoon");
-          const f = document.querySelector<HTMLElement>(".mo-front");
-          if (!m) return null;
-          const z = (e: HTMLElement) => Number(getComputedStyle(e).zIndex);
-          const url = (e: HTMLElement | null) => e?.style.backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "";
-          // (Its fetch done: the page's resource timing, kept whole by `keepTimings`.)
-          const arrived = (u: string) => !!u && performance.getEntriesByName(new URL(u, location.href).href).some((e) => (e as PerformanceResourceTiming).responseEnd > 0);
-          return {
-            top: m.getBoundingClientRect().top,
-            frontOver: !!f && f.parentElement === m.parentElement && z(f) > z(m) && Number(f.style.opacity) >= Number(m.style.opacity),
-            arrived: arrived(url(m)) && arrived(url(f)),
-          };
-        })(),
-        // (The field's picture: "layers" (the sky without its moon, under the moon and the front) or "sheet" (the field's own).)
-        fieldPic: (() => {
-          const e = document.querySelector<HTMLElement>(".mo-field");
-          return e ? (e.style.backgroundImage.includes("moo-field-layers") ? "layers" : "sheet") : null;
-        })(),
-        moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
-        // (What a tap on the board's middle would reach: the cinematic's field, while it's up, or the board.)
-        tapCine: (() => {
-          const b = document.querySelector(".board-wrap")?.getBoundingClientRect();
-          return b ? !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".mo-cine") : null;
-        })(),
-        beams: [...document.querySelectorAll<HTMLElement>(".mo-beam")].map((e) => {
-          const r = e.getBoundingClientRect();
-          return { square: e.dataset.square, phase: e.dataset.phase, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-        }),
-        phase: w.match?.phase?.kind ?? null,
-        stunned: p?.stunned ?? [],
-        fullMoon: p?.fullMoon ?? null,
-        events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
-        say: document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null,
-        moon: document.querySelector<HTMLElement>(".mo-moon")?.dataset.step ?? null,
-      });
-      requestAnimationFrame(look);
+    const bar = document.querySelector<HTMLElement>(".boss-char.place-bar");
+    const p = w.match?.boss?.powers;
+    return {
+      t: Date.now(),
+      anim: bar?.getAttribute("data-anim") ?? null,
+      barGold: gold(bar?.querySelector("canvas") ?? null),
+      casterGold: gold(document.querySelector<HTMLCanvasElement>(".pm-caster canvas, canvas.mo-cine-fig")),
+      cine: document.querySelector(".mo-cine")
+        ? [...document.querySelectorAll<HTMLElement>(".mo-pic")].map((e) => `${e.classList.contains("mo-close") ? "close" : e.classList.contains("mo-front") ? "front" : "field"}:${e.dataset.frame}:${e.style.opacity}`)
+        : null,
+      // (The rising moon: its top on screen, whether the field's front, the hills and the grass, is drawn over it, and whether the
+      // picture they're drawn from had arrived: its fetch done, Nov 20.)
+      bigMoon: (() => {
+        const m = document.querySelector<HTMLElement>(".mo-bigmoon");
+        const f = document.querySelector<HTMLElement>(".mo-front");
+        if (!m) return null;
+        const z = (e: HTMLElement) => Number(getComputedStyle(e).zIndex);
+        const url = (e: HTMLElement | null) => e?.style.backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "";
+        // (Its fetch done: the page's resource timing, kept whole by `keepTimings`.)
+        const arrived = (u: string) => !!u && performance.getEntriesByName(new URL(u, location.href).href).some((e) => (e as PerformanceResourceTiming).responseEnd > 0);
+        return {
+          top: m.getBoundingClientRect().top,
+          frontOver: !!f && f.parentElement === m.parentElement && z(f) > z(m) && Number(f.style.opacity) >= Number(m.style.opacity),
+          arrived: arrived(url(m)) && arrived(url(f)),
+        };
+      })(),
+      // (The field's picture: "layers" (the sky without its moon, under the moon and the front) or "sheet" (the field's own).)
+      fieldPic: (() => {
+        const e = document.querySelector<HTMLElement>(".mo-field");
+        return e ? (e.style.backgroundImage.includes("moo-field-layers") ? "layers" : "sheet") : null;
+      })(),
+      moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
+      // (What a tap on the board's middle would reach: the cinematic's field, while it's up, or the board.)
+      tapCine: (() => {
+        const b = document.querySelector(".board-wrap")?.getBoundingClientRect();
+        return b ? !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".mo-cine") : null;
+      })(),
+      beams: [...document.querySelectorAll<HTMLElement>(".mo-beam")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { square: e.dataset.square, phase: e.dataset.phase, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+      phase: w.match?.phase?.kind ?? null,
+      stunned: p?.stunned ?? [],
+      fullMoon: p?.fullMoon ?? null,
+      events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
+      say: document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null,
+      moon: document.querySelector<HTMLElement>(".mo-moon")?.dataset.step ?? null,
     };
-    requestAnimationFrame(look);
   });
-}
 type Rec = {
   t: number;
   anim: string | null;
@@ -128,7 +122,7 @@ type Rec = {
 };
 /** Every resource's timing kept (the browser keeps 250 by default): the recorder asks whether a picture's fetch is done. */
 const keepTimings = (page: Page) => page.addInitScript(() => performance.setResourceTimingBufferSize(100_000));
-const recorded = (page: Page) => page.evaluate(() => (window as any).__rec as Rec[]);
+const recordedFrames = (page: Page) => recorded<Rec>(page, "__rec");
 
 test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent into its square; it can't move for your turn, then it's free", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
@@ -163,7 +157,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
 
   // What the page drew, frame by frame: the beam on that square fell, hit and held, in that order, no beam anywhere else, and the Moon said a
   // line of its Moonbeam's as it fell.
-  const rec1 = await recorded(page);
+  const rec1 = await recordedFrames(page);
   const seen = rec1.flatMap((r) => r.beams.filter((b) => b.square === sq).map((b) => b.phase));
   const order = seen.filter((p, i) => p !== seen[i - 1]);
   expect(order.slice(0, 3), `phases ${order}`).toEqual(["fall", "hit", "hold"]);
@@ -236,7 +230,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
   expect(t.allowed).toBeNull();
   await expect(page.locator(".mo-beam")).toHaveCount(0);
   await expect(page.locator("canvas.mo-scorch")).toHaveCount(0);
-  const rec2 = await recorded(page);
+  const rec2 = await recordedFrames(page);
   const after = rec2.flatMap((x) => x.beams.filter((q) => q.square === sq).map((q) => q.phase));
   expect(after.at(-1), `phases ${after.filter((p, i) => p !== after[i - 1])}`).toBe("fade");
   expect(errors).toEqual([]);
@@ -275,7 +269,7 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   }
   clearInterval(watchBanner);
   await page.waitForTimeout(1500);
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   expect(kinds, "the power events shown").toEqual(expect.arrayContaining(["warn", "fullMoon", "flurry", "dazed"]));
   expect(banners.some((t) => /After your move: Full Moon/.test(t)), "the warning names it").toBe(true);
 
@@ -379,11 +373,11 @@ test("Moo & Moon's Full Moon on a cold load: the moon never shows before the lan
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   }
   await page.locator(".mo-cine").waitFor({ timeout: 30_000 });
-  await expect.poll(async () => (await recorded(page)).some((r) => r.fieldPic), { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => (await recordedFrames(page)).some((r) => r.fieldPic), { timeout: 10_000 }).toBe(true);
   // (The picture arrives as the moon would be rising: too late for this one, which never switches mid-rise.)
   release();
   await expect(page.locator(".mo-cine")).toHaveCount(0, { timeout: 30_000 });
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   const field = rec.filter((r) => r.fieldPic);
   expect(field.length, "the field shows").toBeGreaterThan(10);
   expect(rec.every((r) => !r.bigMoon || (r.bigMoon.arrived && r.bigMoon.frontOver)), "no moon before the land").toBe(true);
@@ -468,9 +462,9 @@ test("Moo & Moon at rest hug the moon, now and then sit on it, and hug it again;
   await record(page);
   // You wait: his idle goes on, then (after 7 s of rest) the switch to the sit, the sit, the switch back (about 5 s later) and the hug.
   await expect
-    .poll(async () => (await recorded(page)).map((r) => r.anim).filter((a, i, all) => a !== all[i - 1]).join(">"), { timeout: 45_000, intervals: [500] })
+    .poll(async () => (await recordedFrames(page)).map((r) => r.anim).filter((a, i, all) => a !== all[i - 1]).join(">"), { timeout: 45_000, intervals: [500] })
     .toMatch(/idle>toSit>sit>toHug>idle/);
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   const resting = rec.filter((r) => ["toSit", "sit", "toHug"].includes(r.anim ?? ""));
   expect(resting.length).toBeGreaterThan(20);
   expect(resting.every((r) => r.moments.length === 0 && r.phase === "play"), "only at rest: no moment, your turn").toBe(true);

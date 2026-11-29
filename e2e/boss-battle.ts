@@ -209,31 +209,46 @@ export async function playBest(page: Page, { timeout = 10_000, ...opts }: Parame
 
 /**
  * A frame recorder: runs `sample` in the page every animation frame from now and keeps what it returns (nothing for `undefined`) on
- * `window[key]`, up to `max` frames; `stopWhen` (in the page, given the frames so far) ends it. Read with `recorded`. `sample` and
+ * `window[key]`, until `stopWhen` (in the page, given the frames so far) says so, or `max` frames. Read with `recorded`. `sample` and
  * `stopWhen` run in the page: they can use only their argument (`arg`) and the page's globals, as with page.evaluate.
  */
 export async function recordFrames<T, A = undefined>(
   page: Page,
   key: string,
   sample: (arg: A) => T | undefined,
-  { arg, max = 20_000, stopWhen }: { arg?: A; max?: number; stopWhen?: (frames: T[]) => boolean } = {},
+  { arg, max = Infinity, stopWhen }: { arg?: A; max?: number; stopWhen?: (frames: T[]) => boolean } = {},
 ) {
+  fetched.get(page)?.delete(key);
   // (One expression from the functions' source, as page.evaluate sends a function: nothing is evaluated by the page's own code.)
   await page.evaluate(
     `(() => {
       const sample = (${sample.toString()});
       const stop = ${stopWhen ? `(${stopWhen.toString()})` : "null"};
       const arg = ${JSON.stringify(arg ?? null)};
+      const max = ${Number.isFinite(max) ? max : "Infinity"};
       const out = (window[${JSON.stringify(key)}] = []);
       const look = () => {
         const s = sample(arg);
         if (s !== undefined) out.push(s);
-        if (out.length < ${max} && !(stop && stop(out))) requestAnimationFrame(look);
+        if (out.length < max && !(stop && stop(out))) requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
     })()`,
   );
 }
 
-/** What recordFrames has kept on `window[key]` so far. */
-export const recorded = <T>(page: Page, key: string): Promise<T[]> => page.evaluate((k) => ((window as any)[k] ?? []) as T[], key);
+/**
+ * The frames recordFrames has kept on `window[key]` so far: only the ones since the last call are copied out of the page, the rest kept
+ * here (the recording only grows). Copying all of it each time stalled the page's main thread longer as it grew (about 150 ms each poll a
+ * minute in; over 400 on a busy CI runner, birdie.spec Nov 27), and a stall on a power's beat put its first frame that much late.
+ */
+const fetched = new WeakMap<Page, Map<string, unknown[]>>();
+export async function recorded<T>(page: Page, key: string): Promise<T[]> {
+  const mine = fetched.get(page) ?? new Map<string, unknown[]>();
+  fetched.set(page, mine);
+  const have = (mine.get(key) ?? []) as T[];
+  const more = await page.evaluate(([k, from]) => (((window as any)[k] ?? []) as T[]).slice(from), [key, have.length] as const);
+  const all = [...have, ...more];
+  mine.set(key, all);
+  return all;
+}

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
-import { BOARD_SEL, test, bossAloneFromHome, createLobbyFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
 import { chooseMove, engineMove, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
