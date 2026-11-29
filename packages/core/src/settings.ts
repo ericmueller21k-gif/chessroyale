@@ -3495,6 +3495,23 @@ export const FRONT_DOOR = {
 } as const;
 
 /**
+ * Home's "N games played today" (Eric, Nov 28: "fudge it a bit to be the last 24 hours so it's a bit bigger and include all recorded
+ * matches … we can dial this down later"): every match the server recorded in the last `windowHours` (a rolling window, not since
+ * midnight), worked out from D1 at most every `refreshMinutes` by the live hub and served from its memory (server live.ts gamesPlayed).
+ */
+export const GAMES_TODAY = {
+  windowHours: 24,
+  refreshMinutes: 5,
+} as const;
+/**
+ * Home's live line, what it shows (Eric, Nov 28: "delete the total online players, don't delete the code just hide it"): `showOnline`
+ * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today".
+ */
+export const LIVE_LINE = {
+  showOnline: false,
+} as const;
+
+/**
  * The home page's live window (a computer's; DECISIONS.md, "The live window"): a real match when one is running, else
  * bot-match replays (packages/app/public/replays/crowd-bots.json, made by packages/sim/scripts/bot-replays.ts) played
  * one after another on a cycle set by the clock, so everyone watching sees the same moment. More replays make the

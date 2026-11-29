@@ -1,10 +1,10 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
-import type { LiveCounts } from "../live.ts";
+import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -176,11 +176,26 @@ export function FdButton({
   );
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+/**
+ * "● 1,234 games played today" (with LIVE_LINE.showOnline, "● 214 online · 1,234 games played today"), from the server (an empty line
+ * of the same height until then).
+ */
+/** One part of the live line, its number in HunChess gold and bold ("1,234" of "1,234 games played today": Eric, Nov 28). */
+export function LivePart({ text }: { text: string }) {
+  const m = /^([\d,]+)(.*)$/.exec(text);
+  return m ? (
+    <>
+      <strong class="live-num">{m[1]}</strong>
+      {m[2]}
+    </>
+  ) : (
+    <>{text}</>
+  );
+}
 
-/** "● 214 online · 9 matches running · 31 in queue", from the server (an empty line of the same height until then). */
 export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
-  if (!live) {
+  const parts = live ? liveLineParts(live) : [];
+  if (!parts.length) {
     return (
       <div class="fd-live" aria-hidden="true">
         <span class="fd-dot off" />
@@ -188,16 +203,18 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       </div>
     );
   }
-  const label = `${live.online} online, ${live.matches} matches running, ${live.queue} in queue`;
+  const label = parts.join(", ");
   // (The computer's side panel: one number to a line.)
   if (stacked) {
     return (
       <div class="fd-live stacked" role="status" aria-label={label}>
         <span class="fd-dot" />
         <span class="fd-live-lines">
-          <strong>{live.online.toLocaleString("en-US")} online</strong>
-          <span>{plural(live.matches, "match", "matches")} running</span>
-          <span>{live.queue.toLocaleString("en-US")} in queue</span>
+          {parts.map((p) => (
+            <span key={p}>
+              <LivePart text={p} />
+            </span>
+          ))}
         </span>
       </div>
     );
@@ -205,8 +222,13 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
   return (
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
-      <span>
-        <strong>{live.online.toLocaleString("en-US")} online</strong> · {plural(live.matches, "match", "matches")} running · {live.queue.toLocaleString("en-US")} in queue
+      <span class="fd-live-text">
+        {parts.map((p, i) => (
+          <Fragment key={p}>
+            {i > 0 && " · "}
+            <LivePart text={p} />
+          </Fragment>
+        ))}
       </span>
     </div>
   );

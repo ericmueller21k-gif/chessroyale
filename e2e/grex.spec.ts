@@ -305,20 +305,31 @@ test("a raid's reveal draws the char marks as they were before the fire: a piece
   await page.evaluate(() => {
     const w = window as any;
     w.__rev = {};
+    // (And every boss turn's fire, read on its frames, not caught by the test's poll: a quick turn passed between two polls on a busy
+    // machine, main run 46203929380. LESSONS: a test never waits to catch a moment live.)
+    w.__fire = {};
     const tick = () => {
       const m = w.match;
       if (m?.phase.kind === "reveal" && m.boss) {
         const seen = (w.__rev[m.boss.crowdMoves] ??= []);
         for (const e of document.querySelectorAll(".hb-board piece.pw-charred")) if (!seen.includes((e as HTMLElement).dataset.square)) seen.push((e as HTMLElement).dataset.square);
       }
+      if (m?.phase.kind === "boss" && m.boss) w.__fire[m.boss.crowdMoves] = JSON.parse(JSON.stringify(m.boss.powers?.burnt ?? []));
       if (m?.phase.kind !== "results") requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   type Burn = { turn: number; square: string; piece?: string; charred?: string; hits?: number };
-  let checked = 0;
+  // Read afterward from what the frames kept: each boss turn's chars against the reveal before it.
+  const chars = () =>
+    page.evaluate(() => {
+      const w = window as any;
+      return Object.entries(w.__fire as Record<string, Burn[]>).flatMap(([turn, burnt]) =>
+        burnt.filter((b) => b.turn === Number(turn) && b.charred && (b.hits ?? 1) === 1).map((b) => ({ turn: Number(turn), square: b.square, rev: (w.__rev as Record<number, string[]>)[Number(turn)] ?? null })),
+      );
+    });
   const stopAt = Date.now() + 5 * 60_000;
-  while (Date.now() < stopAt && !checked && (await phase(page)) !== "results") {
+  while (Date.now() < stopAt && !(await chars()).length && (await phase(page)) !== "results") {
     const k = await phase(page);
     if (k === "play") {
       await page
@@ -330,19 +341,16 @@ test("a raid's reveal draws the char marks as they were before the fire: a piece
           if (m.phase.kind === "play" && m.phase.board.fen === fen) m.submit(top.move);
         })
         .catch(() => undefined);
-    } else if (k === "boss") {
-      // The fire this turn: a piece charred the first time was never drawn charred on the reveal before it.
-      const s = await page.evaluate(() => ({ turn: (window as any).match.boss.crowdMoves as number, burnt: ((window as any).match.boss.powers?.burnt ?? []) as Burn[], rev: (window as any).__rev as Record<number, string[]> }));
-      const chars = s.burnt.filter((b) => b.turn === s.turn && b.charred && (b.hits ?? 1) === 1);
-      if (chars.length) {
-        expect(s.rev[s.turn], `the reveal of turn ${s.turn} was watched`).toBeTruthy();
-        for (const b of chars) expect(s.rev[s.turn], `${b.square}, charred by turn ${s.turn}'s fire, drawn charred on its reveal`).not.toContain(b.square);
-        checked++;
-      }
     }
     await page.waitForTimeout(150);
   }
-  expect(checked, "a piece left on the candle's fire was charred").toBeGreaterThan(0);
+  // The fire's first chars: each was never drawn charred on the reveal before it.
+  const found = await chars();
+  expect(found.length, "a piece left on the candle's fire was charred").toBeGreaterThan(0);
+  for (const c of found) {
+    expect(c.rev, `the reveal of turn ${c.turn} was watched`).toBeTruthy();
+    expect(c.rev, `${c.square}, charred by turn ${c.turn}'s fire, drawn charred on its reveal`).not.toContain(c.square);
+  }
 });
 
 test("on a computer the dock is under the board at every width, the board and dock on screen, the God King beside it", async ({ page }) => {
