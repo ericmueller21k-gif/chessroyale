@@ -1,0 +1,30 @@
+Town phase 4, job B, round 2: done. Branch claude/town-phase4b (origin/main merged in: #1066). PR body: .pr-body.md (36 lines). No PR opened, no comments.
+
+Done here
+- One full page a district and its towns (`full.<district>[.player|.admin]`), not a page a home, a row, the park…: a player's town
+  is 36 files (main 48, round 1's 66), an admin's 37 (main 55). `common` as it was (`shared`, a page a sidekick). Far copies unchanged.
+- The picture list no longer names a group (`Want.group` and its helpers removed: nothing read it any more). A file's `group` is
+  now `full`, `far`, `shared` or `sidekick:<sheet>`.
+- Job A's four review nits, one commit (5aaa8760): the note's cost on a computer, "at least whenever it's
+  planned", `nearIds` sized `statics.length`, `gridState`'s doc on what `missed` checks.
+- Decision note (says adding a building changes its district's file only), the area page, docs/ideas/town-districts.md, .pr-body.md.
+
+Measured (a player's town, main -> this branch; the slowed phone, four runs each taken in turn, a first and a second visit a run)
+- Files 48 -> 36; bytes 1,216,587 -> 1,259,775 (+3.5%: bigger pages pack a little worse as PNG); pixels 14.26 M as before;
+  atlas pages on the GPU 6 -> 6 (an admin's 7 -> 6).
+- Fetching and decoding: mean 0.65 -> 0.58 s (0.49 to 0.91 -> 0.50 to 0.73). Tap to first frame: mean 3.74 -> 3.62 s
+  (3.43 to 4.04 -> 3.40 to 4.02). The ranges overlap: no slower, not provably faster.
+
+Changed checks beyond round 1's (all in .pr-body.md)
+- `town-bake.test.ts`: the groups `home:…`, `row:…`, `park`… -> `full`; one full page a district and its towns; a home's front on
+  its lot's district's page; an admins-first boss's pictures on an admin's file; a player's town fewer than 48 files; the far set
+  "fewer files than every page" -> "no more files" (36 and 36).
+- `e2e/town-street.spec.ts` "home fetches…": kept files > 44 -> > 30. No guard of docs/rules/eric.md, no @perf budget.
+
+For the director
+- No PR on this branch yet, so no CI has run on it. Run locally: typecheck; the town's unit tests and sw-versions (36 files, 478
+  tests); e2e phone: "only what's near", "home fetches…", "the town loads the build's baked pictures" (both towns), "the WebGL
+  context lost while the town loads"; @perf "a first visit and a second" (four times). All pass. Not run: desktop, the wider e2e.
+- The bytes went up 43 KB (3.5%) with the 12 fewer files; the load measured no slower. Your call if that trade is wrong.
+- Local e2e here: PLAYWRIGHT_BROWSERS_PATH at a folder with chromium_headless_shell-1194/chrome-linux/headless_shell linked to
+  /opt/pw-browsers' chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell.
