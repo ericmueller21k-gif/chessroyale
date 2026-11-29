@@ -10,7 +10,7 @@ const { STREET_LOTS, homesOn } = await import("../src/town/street.ts");
 const { N, WRAP, rowI, colI } = await import("../src/town/camera.ts");
 const { HOMES, PROPS, START, findPath, stepsFrom, tdist, walkable } = await import("../src/town/world.ts");
 const { streetBoxes, boxPoint, solidTop, pxOf } = await import("../src/town/boxes.ts");
-const { seenFrom } = await import("../src/town/seen.ts");
+const { seenFrom, seenSquare, seenEither } = await import("../src/town/seen.ts");
 const { StreetZoom, parkSide, isPark } = await import("../src/town/zoom-steps.ts");
 const { TOWN_FEEL } = await import("../src/town/feel.ts");
 
@@ -174,10 +174,10 @@ describe("the rows (round 4)", () => {
 describe("what the rows let you see (round 4): drawn, the rest left out at the close zoom steps", () => {
   const BOXES = streetBoxes(PROPS).filter((b) => b.kind !== "shed" && b.kind !== "hedge");
   const pt = { x: 0, y: 0 };
-  const seenBox = (seen: Uint8Array, b: (typeof BOXES)[number]) => {
+  const seenBox = (seen: ReturnType<typeof seenFrom>, b: (typeof BOXES)[number]) => {
     for (let u = 0; u <= b.box.front.w; u += 6) {
       boxPoint(b, b.box, Math.min(u, b.box.front.w - 0.5), 0.02, pt);
-      if (seen[rowI(Math.round(pt.y)) * N + colI(Math.round(pt.x))]) return true;
+      if (seenSquare(seen, colI(Math.round(pt.x)), rowI(Math.round(pt.y)))) return true;
     }
     return false;
   };
@@ -196,10 +196,28 @@ describe("what the rows let you see (round 4): drawn, the rest left out at the c
   });
   it("sees down the street and over the wrap, through a crossing up the avenue, and not through a row", () => {
     const s = seenFrom(4, 28);
-    expect(s[28 * N + 48]).toBe(1); // west along Fountain Street, over the wrap
-    expect(s[36 * N + 0]).toBe(1); // up Seam Avenue from its crossing
-    expect(s[36 * N + 8]).toBe(0); // Colosseum Row, behind Fountain Street's north row
-    expect(s[21 * N + 8]).toBe(0); // the gardens behind its south row
+    expect(seenSquare(s, 48, 28)).toBe(true); // west along Fountain Street, over the wrap
+    expect(seenSquare(s, 0, 36)).toBe(true); // up Seam Avenue from its crossing
+    expect(seenSquare(s, 8, 36)).toBe(false); // Colosseum Row, behind Fountain Street's north row
+    expect(seenSquare(s, 8, 21)).toBe(false); // the gardens behind its south row
+  });
+});
+
+describe("the sight lines touch only what's in reach (Nov 28, phase 4)", () => {
+  it("two views joined over the last two leave the town's flags as two joined from nothing, square for square, along a walk", () => {
+    const flags = new Uint8Array(N * N);
+    let was: [ReturnType<typeof seenFrom>, ReturnType<typeof seenFrom>] | null = null;
+    // (Along Fountain Street over the wrap, then up Seam Avenue: you, and the camera a few squares behind.)
+    const walk = [...Array.from({ length: 60 }, (_, i) => [i, 28, i - 3, 28] as const), ...Array.from({ length: 12 }, (_, i) => [0, 28 + i, 0, 25 + i] as const)];
+    for (const [c, r, cc, cr] of walk) {
+      const a = seenFrom(c, r);
+      const b = seenFrom(cc, cr);
+      seenEither(a, b, flags, was);
+      was = [a, b];
+      const fresh = seenEither(a, b, new Uint8Array(N * N));
+      expect(Buffer.compare(Buffer.from(flags), Buffer.from(fresh)), `at (${c}, ${r})`).toBe(0);
+      for (let k = 0; k < N * N; k++) if (fresh[k] !== +(seenSquare(a, k % N, Math.floor(k / N)) || seenSquare(b, k % N, Math.floor(k / N)))) throw new Error(`square ${k} at (${c}, ${r})`);
+    }
   });
 });
 

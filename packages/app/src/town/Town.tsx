@@ -3050,6 +3050,9 @@ function startTown(
     for (let i = 0; i < n; i++) r.draw(drawnAt, camX, camY, zoomCur, 0);
     return (performance.now() - t0) / n;
   };
+  // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
+  // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
+  const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
   // ... `__townHush(on)`: the bosses' speech bubbles stop (the one up goes at once) or start again, so a pixel check sees the world alone.
   const hookHush = (on: boolean) => {
     if (!testSwitchesAllowed()) return;
@@ -3110,7 +3113,7 @@ function startTown(
   };
   /** (Tests) The chips: how many faces have been drawn (one a place at most, `chipFaceFor`). */
   const hookChips = () => (testSwitchesAllowed() ? { faces: chipFaces } : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
+  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every

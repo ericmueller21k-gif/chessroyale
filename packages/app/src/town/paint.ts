@@ -59,6 +59,7 @@ export type Ctx = Pick<
    * (WebGL; Nov 28, the town's structure, phase 3) The ramp step pictures are drawn at from now until it's set back (kit/bake.ts
    * `rampOf`: -1 a step darker, a wall turned from the light or a roof's slope in shade; 1 a step lighter; 0 as painted): worked out
    * in the shader, to the same color the build used to paint into a second copy of the picture. Not part of `save` and `restore`.
+   * Set it only around a single picture's draws and back to 0 after them: nothing nests, and a draw made inside would take the step.
    */
   step?: -1 | 0 | 1;
   /**

@@ -158,6 +158,11 @@ export const TOWN_FEEL = {
    * buildings no straight line from your square (or the camera's) reaches past the lots are left out; the skyline's towers always show.
    */
   streetCull: true,
+  /**
+   * The grid's cell (squares a side; grid.ts, Nov 28, phase 4): what stands still is listed by the cell it's in, and a frame places,
+   * sorts and plans only the cells within reach of the camera.
+   */
+  gridCell: 6,
   /** A skyline tower no ray from you reaches still shows over the rows out to this far (squares); past it, it's in the haze. */
   streetTowerReach: 8,
   streetTreeFade: 1.5,

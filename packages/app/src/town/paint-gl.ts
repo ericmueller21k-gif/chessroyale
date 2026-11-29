@@ -63,27 +63,45 @@ const M_SOFTIMG = 3;
 const C_OVER = 0;
 const C_ADD = 1;
 const C_CUT = 2;
-const STEP_DARK = 1 << 3;
-const STEP_LIGHT = 2 << 3;
 
 /**
  * A picture's color one ramp step along (kit/bake.ts `rampOf`), as the shader works it out (Nov 28, the town's structure, phase 3:
  * until then the build painted every wall a second time, a step darker, and every roof once a camera quarter). In levels (0 to 255),
  * premultiplied by `a` (0 to 1) as the textures are: the dark step DARK_MIX of the way to SHADE, the light step LIGHT_MUL times as
  * bright; rounded half up, as `rampOf` rounds, so an opaque texel drawn nearest comes out the very color the baked copy held
- * (test/town-kit.test.ts: every level). The shader's lines below are these, term for term.
+ * (test/town-kit.test.ts: every level).
  */
 const SHADE_MIX = rgba(SHADE).slice(0, 3).map((v) => v * DARK_MIX);
 /** Added before the floor: a half (to round), and a little over it so a tie (x.5, a float away either side) always goes up. */
 const HALF_UP = 0.502;
+/**
+ * The two steps, one table: `stepLevel` and the shader's lines (`stepGlsl`) are both built from it, so neither can be edited alone.
+ * A step's level: floor(color * `mul` + `add` * alpha + HALF_UP), capped at alpha's own level where `cap` (premultiplied: a color is
+ * never over its alpha). `bit` is its flag (bits 3-4).
+ */
+const STEP_TABLE = [
+  { step: -1, bit: 1, mul: (1 - DARK_MIX) * 255, add: SHADE_MIX as readonly number[] | null, cap: false },
+  { step: 1, bit: 2, mul: LIGHT_MUL * 255, add: null, cap: true },
+] as const;
+const STEP_DARK = STEP_TABLE[0].bit << 3;
+const STEP_LIGHT = STEP_TABLE[1].bit << 3;
 export function stepLevel(v: number, a: number, step: -1 | 0 | 1, channel: 0 | 1 | 2): number {
+  const t = STEP_TABLE.find((s) => s.step === step);
+  if (!t) return v;
   const f = Math.fround;
-  const c = f(v / 255);
-  if (step < 0) return Math.floor(f(f(f(c * f((1 - DARK_MIX) * 255)) + f(SHADE_MIX[channel]! * a)) + HALF_UP));
-  if (step > 0) return Math.min(Math.floor(f(f(c * f(LIGHT_MUL * 255)) + HALF_UP)), f(a * 255));
-  return v;
+  let x = f(f(v / 255) * f(t.mul));
+  if (t.add) x = f(x + f(t.add[channel]! * a));
+  const level = Math.floor(f(x + HALF_UP));
+  return t.cap ? Math.min(level, f(a * 255)) : level;
 }
 const glsl = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+/** The shader's lines for the steps (on `c`, the texel, with `st` its flag's bits), from STEP_TABLE, term for term as `stepLevel`. */
+export const stepGlsl = (): string =>
+  STEP_TABLE.map((t, i) => {
+    const sum = `c.rgb * ${glsl(t.mul)}${t.add ? ` + vec3(${t.add.map(glsl).join(", ")}) * c.a` : ""} + ${HALF_UP}`;
+    const level = t.cap ? `min(floor(${sum}), vec3(c.a * 255.0))` : `floor(${sum})`;
+    return `${i ? "else " : ""}if (st == ${t.bit}u) c.rgb = ${level} / 255.0;`;
+  }).join("\n    ");
 
 const VS = `#version 300 es
 in vec2 a_pos;
@@ -163,8 +181,7 @@ void main() {
     c = smoothAt(slot, smoothed ? v_uv : nearUv(slot, v_uv));
     // Its ramp step (stepLevel, above): a wall turned from the light, a roof's slope in shade or in the light.
     uint st = (v_flags >> 3u) & 3u;
-    if (st == 1u) c.rgb = floor(c.rgb * ${glsl((1 - DARK_MIX) * 255)} + vec3(${SHADE_MIX.map(glsl).join(", ")}) * c.a + ${HALF_UP}) / 255.0;
-    else if (st == 2u) c.rgb = min(floor(c.rgb * ${glsl(LIGHT_MUL * 255)} + ${HALF_UP}), vec3(c.a * 255.0)) / 255.0;
+    ${stepGlsl()}
     c *= v_col;
   }
 #endif

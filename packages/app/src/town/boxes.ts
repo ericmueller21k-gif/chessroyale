@@ -543,8 +543,9 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     atCam(wp.x, wp.y);
     fp.dz = cq.dz;
     // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
-    // (A hedge's top is thin: always one piece.)
-    fp.whole = fg.n === 3 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
+    // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
+    // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
+    fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
     fp.on = true;
     p.light[i] = faceLight(nw.x, nw.y, fg.nz, v.hc, v.hs);
     fdz[nOrd] = fp.dz;
