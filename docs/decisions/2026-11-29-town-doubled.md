@@ -8,3 +8,6 @@ Eric: "we're trying to make it could last years." Phase 4, job D: the area page,
   computer, +16 to +26% on the slowed phone. The atlas needs 9 pages (an admin's 10), not 6.
 - **My calls:** the second half has its homes' buildings, no second bosses. How the card loads is unchanged: the phone's load
   and the atlas are Eric's (docs/ideas/town-districts.md, "left").
+- **The director's call on what's left:** leave both as they are. A longer first load for a town twice the size is fine, the
+  slowed phone is a measuring stick rather than a target (old phones aren't the floor; the iPhone 13 mini and 15 are), and the
+  atlas grows by itself. Look again only when the town really grows.
