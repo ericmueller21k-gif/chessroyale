@@ -32,7 +32,11 @@ Built as planned (`town/district-load.ts`; the area page, "By district: the load
 - **What a 2D context reads** (job B's review, 1): each place's face is `common`'s, each place's top row is the manifest's (`rows`,
   v5), hit masks come from whichever copy is in. A district's pictures can stand a few squares past its squares (the review, 2: a
   lot across a line, Pig's walk): `fullAhead` covers it. The lines in `street-plan.json` are as they were.
-- **A lost context:** `Districts.held` again under the card.
+- **A lost context:** nothing is brought in while it's lost; once it's back the card loads `first` for where the camera is (the
+  reach in full) with whatever else was held (`Districts.held`).
+- **Where the camera is going** (the review's should-fix 3): a chip's or the large map's glide brings in what's nearest its end
+  first, and only a district out of reach of both the camera and that end may go; a box grown (`resize` raising `reach`) looks again
+  at once.
 - **A boss dungeon** (Eric's idea: a district you teleport into; none built): a district no other shows from afar. Going in is
   `first` for it (its full page) under the same loading card, then the camera moves; coming out, the town's districts are still
   held. No loading code of its own: a place is a list of districts, and the town is one such list.
