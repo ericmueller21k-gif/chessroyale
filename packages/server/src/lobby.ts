@@ -2615,7 +2615,8 @@ export class LobbyCore {
   private requestStep(due: DueStep) {
     this.sealPremoves();
     this.r.phase = "boss";
-    this.r.bossKey = `s-${++this.r.counter}`;
+    // (`x-`: a step's key, as his extra move's was: e2e/hollow.spec.ts, a guard of Eric's rules, reads the host's answer by it.)
+    this.r.bossKey = `x-${++this.r.counter}`;
     this.r.bossKind = undefined;
     this.r.bossMinAt = due.when === "hisTurn" ? this.thinkMinAt() : undefined;
     this.r.step = this.stepRequest(due);
