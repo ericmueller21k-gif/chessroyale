@@ -74,7 +74,9 @@ export function showUnlockNotice(id: string): Promise<void> {
   noticeSubs.forEach((f) => f());
   return new Promise((ok) => (closed = ok));
 }
-const closeNotice = () => {
+/** The notice closed (its OK; its screen gone; the floor room it came in changing: Town.tsx clearTowerTimers). */
+export const closeUnlockNotice = () => {
+  if (!notice) return;
   notice = null;
   closed?.();
   closed = null;
@@ -93,8 +95,8 @@ export function useUnlockNotice(): [string | null, () => void] {
     return () => {
       noticeSubs.delete(f);
       // (Its screen gone, the notice with it: never brought back by the next one.)
-      if (!noticeSubs.size && notice) closeNotice();
+      if (!noticeSubs.size && notice) closeUnlockNotice();
     };
   }, []);
-  return [notice, closeNotice];
+  return [notice, closeUnlockNotice];
 }

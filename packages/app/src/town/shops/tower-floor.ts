@@ -110,6 +110,32 @@ export function farewellTimes(still: boolean, E = STRANGER_FAREWELL): FarewellTi
   return { say: [first, [from, end]], turn, walk, door, out: end - E.outMs, end };
 }
 
+/** What `whileShown` needs of the page (the document; a test's stand-in). */
+export interface Shown {
+  readonly hidden: boolean;
+  addEventListener(type: "visibilitychange", f: () => void): void;
+  removeEventListener(type: "visibilitychange", f: () => void): void;
+}
+/**
+ * A scene that must be seen to its end (his farewell: the server clears it only once it has played, the review of #1079): `play` starts it
+ * from its start and answers how to stop it. Played only while the page shows: hidden (another app, another tab), it stops; shown again,
+ * it plays again from the start (a timer that runs on behind a hidden tab never ends it unseen). Answers how to stop watching (and it).
+ */
+export function whileShown(page: Shown, play: () => () => void): () => void {
+  let stop: (() => void) | null = null;
+  const look = () => {
+    stop?.();
+    stop = page.hidden ? null : play();
+  };
+  page.addEventListener("visibilitychange", look);
+  look();
+  return () => {
+    page.removeEventListener("visibilitychange", look);
+    stop?.();
+    stop = null;
+  };
+}
+
 /** Him at `t` ms into his farewell: where (squares), how much shows (fading out at the door), walking, his turn (1 facing as before, -1 turned), his line up (null: none). */
 export interface FarewellNow extends BossNow {
   face: number;

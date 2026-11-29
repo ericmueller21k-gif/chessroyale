@@ -98,8 +98,8 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { enterPartyFloor, onPartyFloor, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
-import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords } from "./shops/tower-floor.ts";
-import { farewellDue, showUnlockNotice } from "../unlocks.ts";
+import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
+import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
@@ -378,9 +378,15 @@ export function TownScreen({
   const towerKind = useRef<RunKind>("solo");
   /** Your party's START placed its floor (tower-party.ts): up the elevator to it, everyone walking in. */
   const partyNext = useRef<PartyFloor | null>(null);
+  /** His farewell's watch on the page showing (floorShown, tower-floor.ts whileShown): stopped with the floor room's timers. */
+  const byeWatch = useRef<(() => void) | null>(null);
   const clearTowerTimers = () => {
     towerTimers.current.forEach((t) => clearTimeout(t));
     towerTimers.current = [];
+    byeWatch.current?.();
+    byeWatch.current = null;
+    // (His notice is the floor room's: it goes as the room changes, never over a party's walk-in into the next floor, the review of #1079.)
+    closeUnlockNotice();
   };
   // ---- The Hidden Boss's room challenge (Eric, Nov 12 and 13; hidden-net.ts, HiddenRoom.tsx; the server's: server/src/hidden-room.ts).
   /** The room's client (made as you first climb to his room), and his room's scene (the child, the others, the summoning). */
@@ -711,12 +717,22 @@ export function TownScreen({
     };
     // (His farewell, while it's pending: from the room's first frame; played to its end, the server told, then his notice. A floor to fight
     // here waits for both: its walk-in once the notice's OK, never under it.)
+    // Only while the page shows (tower-floor.ts whileShown): hidden, it stops (no word to the server, no notice); shown again, from its start.
     const bye = s.farewell;
     if (bye) {
-      bye.t0 = performance.now();
-      at(bye.times.end, () => {
-        void towerApi.farewell("stranger");
-        void showUnlockNotice("stranger").then(() => s.mode === "fight" && at(TOWER_FLOOR_FEEL.beatMs, walkIn));
+      byeWatch.current = whileShown(document, () => {
+        bye.t0 = performance.now();
+        const end = window.setTimeout(() => {
+          if (insideNow.current?.n !== n || floorS.current !== s || document.hidden) return;
+          byeWatch.current?.();
+          byeWatch.current = null;
+          void towerApi.farewell("stranger");
+          void showUnlockNotice("stranger").then(() => s.mode === "fight" && at(TOWER_FLOOR_FEEL.beatMs, walkIn));
+        }, bye.times.end);
+        return () => {
+          clearTimeout(end);
+          bye.t0 = null;
+        };
       });
     }
     if (s.mode !== "fight") {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, STRANGER_FAREWELL, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, farewellAt, farewellTimes, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, type BossNow, type FarewellNow } from "../src/town/shops/tower-floor.ts";
+import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, STRANGER_FAREWELL, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, farewellAt, farewellTimes, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, whileShown, type BossNow, type FarewellNow } from "../src/town/shops/tower-floor.ts";
 import { STRANGER } from "../src/characters/stranger.ts";
 import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
 import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
@@ -159,6 +159,42 @@ describe("the tower's floor room", () => {
     const S = farewellTimes(true);
     for (let t = 0; t < S.end; t += 100) expect(farewellAt(t, S, b)).toMatchObject({ ...bossMarks(1)[0], walking: false });
     expect([farewellAt(S.say[0]![0], S, b).line, farewellAt(S.say[1]![0], S, b).line, farewellAt(S.end, S, b).a]).toEqual([0, 1, 0]);
+  });
+
+  it("plays his farewell only while the page shows: hidden, it stops (its end never reached unseen); shown again, from its start", () => {
+    // (The review of #1079, 1: a hidden tab's timers run on, and the end's word to the server cleared his farewell before it was seen.)
+    vi.useFakeTimers();
+    try {
+      const page = { hidden: true, f: null as (() => void) | null, addEventListener: (_: string, f: () => void) => void (page.f = f), removeEventListener: () => void (page.f = null) };
+      const flip = (hidden: boolean) => ((page.hidden = hidden), page.f?.());
+      const T = farewellTimes(false);
+      let starts = 0;
+      let ends = 0;
+      const stop = whileShown(page, () => {
+        starts++;
+        const id = setTimeout(() => ends++, T.end);
+        return () => clearTimeout(id);
+      });
+      // Hidden from the start: not begun. Shown: from its start; hidden near its end, then long after: never ended.
+      vi.advanceTimersByTime(T.end * 2);
+      expect([starts, ends]).toEqual([0, 0]);
+      flip(false);
+      vi.advanceTimersByTime(T.end - 100);
+      flip(true);
+      vi.advanceTimersByTime(T.end * 3);
+      expect([starts, ends]).toEqual([1, 0]);
+      // Shown again: again from its start, the whole of it, then its end once.
+      flip(false);
+      vi.advanceTimersByTime(T.end - 1);
+      expect([starts, ends]).toEqual([2, 0]);
+      vi.advanceTimersByTime(1);
+      expect([starts, ends]).toEqual([2, 1]);
+      // Stopped (the room gone): no more watching.
+      stop();
+      expect(page.f).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("with reduced motion, nobody walks: everyone on their marks from the start, the pieces come up, then the match", () => {
