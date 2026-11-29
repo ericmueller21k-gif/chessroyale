@@ -692,7 +692,8 @@ export class Renderer {
   private readonly statics: Item[];
   /**
    * The grid (grid.ts): the boxes by their front line's middle, and what stands still by where it stands (a box's front and parts: where
-   * their box does, so they're visited exactly when it's planned). `nearIds`: a frame's answer; `boxNow`: the boxes planned this frame
+   * their box does, so they're visited at least whenever it's planned: a box planned means its items listed, not the reverse).
+   * `nearIds`: a frame's answer for what stands still; `boxNow`: the boxes planned this frame
    * (`nBoxNow` of them), `boxWas` the last frame's, `boxAt` the frame each was last planned in.
    */
   private readonly boxGrid: Grid;
@@ -1023,7 +1024,7 @@ export class Renderer {
         this.itemGrid.add(k, pt.x, pt.y);
       }
     });
-    this.nearIds = new Int32Array(Math.max(this.boxes.length, this.statics.length));
+    this.nearIds = new Int32Array(this.statics.length);
     this.boxNow = new Int32Array(this.boxes.length);
     this.boxWas = new Int32Array(this.boxes.length);
     this.boxAt = new Int32Array(this.boxes.length).fill(-1);
@@ -1882,7 +1883,9 @@ export class Renderer {
   /**
    * (Tests, `__townGrid`) The last frame's reach: how many boxes it planned and how many things it placed and sorted, of how many in
    * the town; and `missed`: whatever a walk over the whole town, as every frame made until phase 4, would have planned or drawn that
-   * the grid left out. None, ever. Allocates and walks the town: a test asks, never the frame.
+   * the grid left out. None, ever. Of the things, it checks only those with no box: a box's front and parts are placed by its plan,
+   * off while it isn't planned, so they never show here; the box check covers them (they're listed wherever their box is).
+   * Allocates and walks the town: a test asks, never the frame.
    */
   gridState(now: number): { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] } {
     const v = this.view;
