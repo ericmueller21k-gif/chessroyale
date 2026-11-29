@@ -1,0 +1,20 @@
+Town phase 4, first job: done. Branch claude/town-phase4 (from origin/main 0f4790bb). PR body: .pr-body.md. No PR opened.
+
+Done here
+- Step 0: phase 3's four review nits (one commit, 473262ae).
+- Step 1: the grid (town/grid.ts): box plans, placing and sorting visit only the cells in reach; sight lines are windows.
+- Step 2: the ground on the GPU measured and not built (2.9 of 11.5 ms slowed, 0.8 of 2.8 on a computer; bounded by the rim).
+- Decision note, area page, docs/ideas/town-districts.md.
+
+Split off (over four hours; each a job of its own, in docs/ideas/town-districts.md)
+- Job B: the bake writes districts and half-size far copies (no app change).
+- Job C: the app loads by district (the start district under the card, the rest between frames; a boss dungeon is a district).
+- Job D: the test plan with the town doubled (needs the plan handed in, and C for the load half). Until then the proof that cost
+  doesn't grow is test/town-grid.test.ts (a town 2 and 4 times as wide) and e2e "only what's near".
+
+For the director
+- CI hasn't run (no PR). Local: typecheck, the app's unit tests, and town-rows / town-fixed / town-street e2e on both projects pass,
+  except e2e/town-fixed.spec.ts:388 (phase 3's slanted front), which fails about half its runs here on main's build too.
+- Today's town costs the same per frame (it is mostly within reach): 11.5 -> 11.1 ms slowed phone, 2.8 -> 3.0 ms computer.
+- No stills: nothing meant to look different. One new rule: two things at exactly one depth draw in the order they were made.
+- Please ask Eric for /town?report on his phone and laptop once it's live.
