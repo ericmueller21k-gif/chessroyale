@@ -49,6 +49,17 @@ export const TAG_KINDS: readonly TagKind[] = ["you", "bot", "sidekick"];
 export const TAG_KEY_SPAN = 16;
 
 /**
+ * A name's tag of a kind as made now, at the size nearest `S` (`nearestMade` over its keys: render.ts's, by name), asking the picture
+ * service for nothing (`get`: its `get`). What the test hooks read (render.ts `tagList`, `__townTags`, `__townHere`): until Nov 29 they
+ * asked, as a frame does, and a read in the gap between a leaver's tags being let go (`dropGoneTags`) and the next frame (which no
+ * longer has her) made hers again, for good (main run 46218396278). A read never asks.
+ */
+export function tagMade<T>(keys: ReadonlyMap<string, readonly (string | undefined)[]>, text: string, kind: TagKind, S: number, get: (key: string) => T | null): T | null {
+  const ks = keys.get(text);
+  return ks ? nearestMade(ks, TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN, TAG_KEY_SPAN, S, get) : null;
+}
+
+/**
  * The tags nobody in the town wears now, let go (render.ts `forgetTags`, as the server's list is put in the town): every size made
  * of a name in a kind that no one here has (`keys`: render.ts's, a name's keys; `drop`: the picture service's), their keys forgotten,
  * and the name with its last. `here`: everyone in the town now, you and the bots among them, each with their tag's kind. So someone
