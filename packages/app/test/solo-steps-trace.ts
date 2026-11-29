@@ -17,8 +17,10 @@
  * - SOLO_STEPS_WIDE=1: the tower floors widened as that review did (every pair with a step boss and five threes, two seeds).
  * - SOLO_STEPS_SHARED=1: every battle on one module graph and one kit clock, as before that review: module state of the app or the
  *   rules carries from one battle to the next (not the kit's clock, not the bosses' memos; not found), so most battles play other
- *   games. Its games are the ones that reached a step due while another boss's hold plays (that review's floors; none in the
- *   fresh games on these seeds).
+ *   games. Its games are the ones that reached a step due while another boss's hold plays (that review's floors).
+ * Which runs see a step due while another boss's hold plays (the delta review of #1086, D1): the default run, one floor (`tower 5
+ * tiger+birdie+chandy`, seed 923: the canary for this kind of change); the shared tower floors (SOLO_STEPS_WIDE=1 SOLO_STEPS_SHARED=1
+ * SOLO_STEPS_ONLY=^tower), five. SOLO_STEPS_WIDE=1 on fresh modules alone reaches none: don't prove a timing change with it alone.
  */
 import { afterAll, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";

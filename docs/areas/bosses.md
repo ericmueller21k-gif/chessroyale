@@ -1339,7 +1339,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   "Adding a boss" above. A change meant to move nothing, by hand (their own configs, never `npm test`): the runner's battles,
   `packages/server/test/boss-steps-trace.ts`; solo's own (`SoloMatch` on fake timers, alone, raids, tower floors, reloads),
   `packages/app/test/solo-steps-trace.ts` (each battle on fresh modules, the same alone as in the list; `SOLO_STEPS_WIDE=1`: every tower
-  pair with a step boss, two seeds): run each on the old code and the new, compare the files.
+  pair with a step boss, two seeds): run each on the old code and the new, compare the files. A change to a step's timing shows in the
+  default run (seed 923's tower floor) and in `SOLO_STEPS_WIDE=1 SOLO_STEPS_SHARED=1 SOLO_STEPS_ONLY=^tower` (five floors), not in the
+  wide run on fresh modules alone (the delta review of #1086).
 - The boss specs' harness (`e2e/boss-battle.ts`, Nov 29, beside helpers.ts's `pickMove`): `phase`, `yourMove` (timeouts as options;
   `ended` fails at once on a battle's end; `settle: false`: "play" only), `powers`, `squareAt`, `tap`, `play`, `submit`, the pickers (`quietMove`/`playQuiet`, `engineMove`/
   `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.
