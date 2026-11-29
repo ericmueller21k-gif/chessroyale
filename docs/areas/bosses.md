@@ -82,9 +82,10 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   the piece's start; after it, or a battle joined later, `dropAt` 0: his theme's loop alone. Tests: `app/test/birdie.test.ts`,
   `e2e/birdie.spec.ts` ("Birdie's fall").
 - **Banners and lines (Eric, Nov 5):** a power's banner shows your pawn on the right (the God King only for his save, LastStand); a boss's name is his small portrait plus his name, never his emoji (`BossTag`, the status line); the banner's name stays whole. [decision](../decisions/2026-11-05-banners-emoji-cards.md); rules in [eric.md](../rules/eric.md).
-- **One look for every power banner (Eric, Nov 28):** one face, the app's own Archivo, for the boss's name (on a dark plate), the
-  title and its line; the title on one or two lines of one size, fitted to its longest line in the words' share (`fitBanner` in
-  `PowerParts.tsx`, sizes in cqw, no layout); no per-tone size or face. [decision](../decisions/2026-11-28-banner-consistent.md).
+- **Every power banner: the old look, the new fit (Eric, Nov 28 and 29):** the cut-in's own faces, as before Nov 28 (the boss's name in
+  the pixel face, the title in the heavy italic, the line in capitals); centered, the title on one or two lines of one size, fitted to
+  its longest line in the words' share (`fitBanner` in `PowerParts.tsx`, measured in those faces, sizes in cqw, no layout); no per-tone
+  size or face. [Nov 28](../decisions/2026-11-28-banner-consistent.md), [Nov 29](../decisions/2026-11-29-banner-old-look.md).
 - **A boss can be rested** (`PAUSE_BOSS_<ID>`, [ops.md](ops.md) "Kill switches"): the boss menu hides him, a raid
   lobby picked for him is refused, and every match's pick skips him (`rosterWithout` in `boss.ts`, a lobby's or solo
   game's `bossesOff`). The Crowd's boss final meets another while his boss rests, and its vote card names none.
