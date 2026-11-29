@@ -171,7 +171,7 @@ test("POST /api/problems: only JSON from this site, 413 past its size cap, 429 p
   expect(await ops.text()).toBe("Not found");
 });
 
-test("the health view: JSON for an admin (deployed version, live numbers, errors, budgets, D1), on /admin/ops too; Not found for a player", { tag: "@phone-only" }, async ({ page }) => {
+test("the health view: JSON for an admin (deployed version, live numbers, errors, budgets, D1), on /admin/ops too; Not found for a player", async ({ page }) => {
   test.skip(project() !== "desktop", "one run is enough");
   await page.goto("/");
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();

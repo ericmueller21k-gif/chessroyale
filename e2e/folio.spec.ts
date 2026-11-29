@@ -300,7 +300,7 @@ test("Folio's tile and stage, its figure in the bar or beside the board, at 320 
   expect(errors).toEqual([]);
 });
 
-test("Folio online: a reload mid-crease draws the crease as it stands, without its moment again", { tag: "@phone-only" }, async ({ page }) => {
+test("Folio online: a reload mid-crease draws the crease as it stands, without its moment again", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];

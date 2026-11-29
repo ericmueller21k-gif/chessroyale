@@ -455,7 +455,7 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   expect(errors).toEqual([]);
 });
 
-test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", { tag: "@phone-only" }, async ({ page }) => {
+test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   const errors: string[] = [];
