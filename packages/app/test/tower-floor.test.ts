@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, type BossNow } from "../src/town/shops/tower-floor.ts";
+import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, STRANGER_FAREWELL, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, farewellAt, farewellTimes, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, type BossNow, type FarewellNow } from "../src/town/shops/tower-floor.ts";
 import { STRANGER } from "../src/characters/stranger.ts";
-import { STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
 import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
 import { SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N } from "../src/town/shops/tower-art.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
@@ -117,6 +117,47 @@ describe("the tower's floor room", () => {
       expect(l.length).toBeLessThan(48);
       expect(Object.values(STRANGER_LINES).flat()).not.toContain(l);
     }
+  });
+
+  it("the Stranger's farewell (Eric, Nov 27): on his mark, his first line, a beat, his turn, round the table's east side clear of it and of your mark, his second line at the way down, then out through it, gone; about 10 s", () => {
+    const T = farewellTimes(false);
+    const b: FarewellNow = { c: 0, r: 0, a: 0, walking: false, face: 1, line: null };
+    const E = STRANGER_FAREWELL;
+    expect(T.end).toBeGreaterThan(8000);
+    expect(T.end).toBeLessThanOrEqual(10_000);
+    // (His lines: Eric's two, short enough for two rows of the bubble at 320 px.)
+    expect(STRANGER_FAREWELL_LINES).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+    for (const l of STRANGER_FAREWELL_LINES) expect(l.length).toBeLessThan(48);
+    // On the boss's mark from the first frame, facing you; his first line, then nothing for about a second, then his turn.
+    expect(farewellAt(0, T, b)).toMatchObject({ ...bossMarks(1)[0], a: 1, walking: false, face: 1, line: null });
+    expect(farewellAt(E.leadMs + 10, T, b)).toMatchObject({ ...bossMarks(1)[0], line: 0 });
+    expect(T.turn - T.say[0]![1]).toBe(E.beatMs);
+    expect(farewellAt(T.turn - 1, T, b)).toMatchObject({ ...bossMarks(1)[0], line: null, face: 1, walking: false });
+    expect(farewellAt(T.turn + E.turnMs / 2, T, b).face).toBeCloseTo(0, 5);
+    expect(farewellAt(T.walk, T, b).face).toBe(-1);
+    // His walk: every 50 ms off the table's squares and a square clear of your mark, rows only going down after his first step aside.
+    let last = -Infinity;
+    for (let t = T.walk; t < T.end; t += 50) {
+      farewellAt(t, T, b);
+      expect(b.a).toBeGreaterThan(0);
+      expect(Math.abs(b.c - FLOOR_TABLE.c) < 1.1 && Math.abs(b.r - FLOOR_TABLE.r) < 1.1, `off the table at ${t}`).toBe(false);
+      expect(Math.hypot(b.c - FLOOR_YOU.at.c, b.r - FLOOR_YOU.at.r), `clear of your mark at ${t}`).toBeGreaterThan(1);
+      expect(b.r).toBeGreaterThanOrEqual(last - 1e-9);
+      last = b.r;
+    }
+    // His second line as he reaches the way down; out through it over its end, fading; gone after.
+    const door = FAREWELL_PATH.at(-1)!;
+    expect(farewellAt(T.door, T, b)).toMatchObject({ c: door.c, r: door.r, line: 1, a: 1 });
+    expect(T.say[1]![0]).toBeLessThan(T.door);
+    expect(farewellAt(T.end - 1, T, b).a).toBeLessThan(0.05);
+    expect(farewellAt(T.end, T, b)).toMatchObject({ a: 0, line: null, ...FAREWELL_OUT });
+    // (The way down: the room's front door, columns 4-5 of its last row.)
+    expect(FAREWELL_OUT.r).toBeGreaterThan(SHOP_TOWER_FLOOR_N - 1.5);
+    expect(passArrive(room, "front")!.c).toBeGreaterThanOrEqual(4);
+    // Reduced motion: on his mark throughout, both lines, then he fades.
+    const S = farewellTimes(true);
+    for (let t = 0; t < S.end; t += 100) expect(farewellAt(t, S, b)).toMatchObject({ ...bossMarks(1)[0], walking: false });
+    expect([farewellAt(S.say[0]![0], S, b).line, farewellAt(S.say[1]![0], S, b).line, farewellAt(S.end, S, b).a]).toEqual([0, 1, 0]);
   });
 
   it("with reduced motion, nobody walks: everyone on their marks from the start, the pieces come up, then the match", () => {

@@ -61,6 +61,8 @@ export interface TowerState {
   runs: { solo: TowerRun | null; party: TowerRun | null };
   best: { solo: number; party: number };
   unlocked?: string[];
+  /** The bosses unlocked whose farewell in the floor room is still to play (Nov 29: the Stranger's, once; town/Town.tsx). */
+  farewell?: string[];
 }
 
 /** POST /api/tower/floor/start: the floor begun, or (`under`) the one already under way; `resting`: its bosses rest now (leaving is free). */
@@ -176,6 +178,8 @@ export const towerApi = {
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
+  /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
+  farewell: (boss: string) => ask<{ farewell: string[] }>("/api/tower/farewell", { boss }),
 };
 
 /** A boss as the screens draw it: his own, or a safe stand-in for an id this app doesn't know (a boss renamed or removed since). */
