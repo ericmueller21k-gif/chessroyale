@@ -592,9 +592,13 @@ export interface BossStep {
   play?(b: Battle, engines: readonly EngineLike[], kind: string): Promise<unknown>;
   /** Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). */
   apply(b: Battle, answer: StepAnswer | null, kind: string): unknown;
-  /** It can be his whole turn (no move of his follows it); `passGuard`: its answer may be PASS_WAIT (passing would lose real material: it waits, and he moves). */
-  wholeTurn?: boolean;
-  passGuard?: boolean;
+  /**
+   * By the kind due (true: every kind of it; a list: those kinds; Alfil's fusion only, not his Slam or cast). `wholeTurn`: it can be
+   * his whole turn (no move of his follows it; the kit fails a step that ends his turn without it). `passGuard`: the request's `pass`
+   * (lobby.ts PASS_KINDS: the host answers PASS_WAIT when passing would lose real material: it waits, and he moves; the kit ties the two).
+   */
+  wholeTurn?: StepKinds;
+  passGuard?: StepKinds;
   /** The moment it plays as, from what came of it (its length: powerMomentMs); null or left out: none (a whole turn shows as his turn's show). */
   moment?(result: unknown, kind: string): string | null;
   /** The move of the side's it made on the board (the hop), from what came of it: every other boss's trackers follow it (several bosses). */
@@ -623,6 +627,19 @@ export interface StepDone extends DueStep {
 export interface StepPick {
   candidates: string[];
 }
+
+/** Which kinds of a step a flag of it holds for (BossStep.wholeTurn, passGuard): true, every kind; a list, those kinds; left out, none. */
+export type StepKinds = boolean | readonly string[];
+
+/** A step's flag (StepKinds) for the kind due. */
+export const stepIs = (flag: StepKinds | undefined, kind: string): boolean => flag === true || (typeof flag === "object" && flag.includes(kind));
+
+/**
+ * The most steps a driver plays in a row at one moment (his turn's start, the crowd's turn's start) with nobody at the screen: the
+ * test kit, the parity test's solo and the sims. None of today's bosses has more than Alfil's three or the Dodge's three rounds; one
+ * still offered after that never clears, and the kit fails it (boss-kit-lib.ts runBattle).
+ */
+export const KIT_TURN_STEPS = 12;
 
 /** A step's answer as a device's pick (a position, a move, PASS_WAIT); anything else (none, a timed step's inputs): null. */
 export const pickOf = (answer: StepAnswer | null): string | null => (typeof answer === "string" ? answer : null);

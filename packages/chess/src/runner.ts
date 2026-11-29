@@ -196,6 +196,7 @@ import {
   type StepDone,
   type StepPick,
   type StepWhen,
+  stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import type { BossPowerSettings, BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, WaterResult } from "@chessroyale/core";
@@ -1789,7 +1790,7 @@ export class MatchRunner {
    * moments: bossTurnShowMs); else its moment (powerMomentMs); none: 0.
    */
   stepShowMs(done: StepDone, alone = false): number {
-    if (done.step.wholeTurn && done.when === "hisTurn" && !this.bossToMove()) return bossTurnShowMs(this.bossView(), alone);
+    if (stepIs(done.step.wholeTurn, done.kind) && done.when === "hisTurn" && !this.bossToMove()) return bossTurnShowMs(this.bossView(), alone);
     const moment = done.step.moment?.(done.result, done.kind);
     return moment ? powerMomentMs([{ kind: moment as keyof typeof POWER_FX }]) : 0;
   }
@@ -1861,7 +1862,8 @@ export class MatchRunner {
     return own ? (this.landStep(own, answer, own.kind).result ?? null) : null;
   }
 
-  // (The old methods, each now the step's, kept until the lobby, the host and solo move onto the steps: jobs B and C.)
+  // (The old methods, each now the step's, kept until the lobby, the host and solo move onto the steps: jobs B and C. With no such
+  // step on the sheet of the boss in focus, each is a no-op: null, or nothing (no rounds, no misses, nothing moved).)
 
   /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
   lightsOutDue(): boolean {
@@ -1870,12 +1872,13 @@ export class MatchRunner {
 
   /** Lights out begins (the clocks stopped): its rounds (see hollowBattle.startLightsOut). */
   startLightsOut(): LightsOutTest {
-    return this.stepOf("lightsout")!.timed!.start!(this.battle) as LightsOutTest;
+    const start = this.stepOf("lightsout")?.timed?.start;
+    return start ? (start(this.battle) as LightsOutTest) : { at: this.state.boss?.crowdMoves ?? 0, rounds: [] };
   }
 
   /** Lights out is over: each player's misses cost them (see hollowBattle.finishLightsOut). Returns what each missed. */
   finishLightsOut(missed: Readonly<Record<string, number>>): Record<string, number> {
-    return this.stepOf("lightsout")!.apply(this.battle, missed, "lightsout") as Record<string, number>;
+    return (this.stepOf("lightsout")?.apply(this.battle, missed, "lightsout") ?? {}) as Record<string, number>;
   }
 
   /** Lights out's crowd count so far (see hollowBattle.lightsTally). */
@@ -1964,7 +1967,8 @@ export class MatchRunner {
    */
   finishRush(places: Readonly<Record<string, Readonly<Record<string, unknown>>>>, only?: string): { correct: Record<string, number>; mean: number; held: boolean } {
     // (Solo's `only`: the Rush's own verdict with one person counted; every other driver, the step's.)
-    return only !== undefined ? dashBattle.finishRush(this.battle, places, only) : (this.stepOf("rush")!.apply(this.battle, places, "rush") as ReturnType<MatchRunner["finishRush"]>);
+    if (only !== undefined) return dashBattle.finishRush(this.battle, places, only);
+    return (this.stepOf("rush")?.apply(this.battle, places, "rush") ?? { correct: {}, mean: 0, held: true }) as ReturnType<MatchRunner["finishRush"]>;
   }
 
   /** Chandy's Dodge is due: it came as this crowd turn began (or from your mate, the battle waiting), and the turn waits for it, round by round (chandyBattle.dodgeDue). */
@@ -1987,7 +1991,7 @@ export class MatchRunner {
 
   /** The queen lock from this device's engines (solo, the sims: the pass guard); her square, or null: none, or it waits. */
   async playQueenLock(engines: readonly EngineLike[] = this.opts.engines): Promise<string | null> {
-    return (await this.stepOf("queenlock")?.play?.(this.battle, engines, "queenlock")) as string | null;
+    return ((await this.stepOf("queenlock")?.play?.(this.battle, engines, "queenlock")) ?? null) as string | null;
   }
 
   /** The queen lock's aim (the host's pass guard: PASS_WAIT waits a turn, anything else aims); her square, or null. */
@@ -2034,12 +2038,13 @@ export class MatchRunner {
 
   /** The funhouse: the boss picks the crowd's move (a weak but recoverable one) and plays it. */
   async playFunhouse(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    return this.stepOf("funhouse")!.play!(this.battle, [engine], "funhouse") as Promise<string>;
+    const play = this.stepOf("funhouse")?.play;
+    return play ? (play(this.battle, [engine], "funhouse") as Promise<string>) : "";
   }
 
   /** Plays the funhouse's move for the crowd (from the host's engine online; see boingoBattle.applyFunhouse). */
   applyFunhouse(move: string): string {
-    return this.stepOf("funhouse")!.apply(this.battle, move, "funhouse") as string;
+    return (this.stepOf("funhouse")?.apply(this.battle, move, "funhouse") ?? "") as string;
   }
 
   /** Big Boy's Big Bounce is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
@@ -2054,7 +2059,9 @@ export class MatchRunner {
 
   /** The Big Bounce, from this device's engines (bounceFrom: the candidates scored, the pick within the loss band). */
   async playBounce(engines: readonly EngineLike[] = this.opts.engines): Promise<BounceResult> {
-    return this.stepOf("bounce")!.play!(this.battle, engines, "bounce") as Promise<BounceResult>;
+    const play = this.stepOf("bounce")?.play;
+    if (play) return play(this.battle, engines, "bounce") as Promise<BounceResult>;
+    return { at: this.state.boss?.crowdMoves ?? 0, before: this.boards.get(this.state.boards[0]!)!.fen, moves: [], spots: [], loss: null };
   }
 
   /** The Big Bounce lands (from the host's engine online; see bigboyBattle.applyBounce). */

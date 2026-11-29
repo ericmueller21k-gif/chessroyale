@@ -567,7 +567,8 @@ export function reactionOf(growth: readonly WaterGrowth[]): "bigCheer" | "cheer"
  */
 export const GARDENER: BossRules = {
   id: "gardener",
-  // (The watering, at the start of his turn: his whole turn; the pass guard, or no answer: it waits, and he moves.)
+  // (The watering, at the start of his turn: his whole turn; no answer, or its own wait (waterAnswer's PASS_WAIT: its request carries
+  // no `pass`): it waits, and he moves.)
   steps: [
     {
       kind: "water",
@@ -581,7 +582,6 @@ export const GARDENER: BossRules = {
       play: (b, engines) => gardenerBattle.play(b, engines),
       apply: (b, answer) => gardenerBattle.apply(b, pickOf(answer)),
       wholeTurn: true,
-      passGuard: true,
     },
   ],
   // Watering: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move

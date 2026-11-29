@@ -4,6 +4,7 @@
  */
 import { BATTLE_TOWER, BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
 import {
+  KIT_TURN_STEPS,
   MatchRunner,
   allowedSearch,
   beamLines,
@@ -215,7 +216,7 @@ export async function solo(start: MatchRunner, pick = pickFor): Promise<Trace> {
     // turn begins, one at a time. On this device's engine, a timed one with nobody at the screen (the Dodge: everyone votes the safe
     // square; the Rush: nobody's placements; Lights out: nothing found), as online.)
     if (r.bossToMove()) {
-      for (let s = 0; s < 12 && r.nextStep("hisTurn"); s++) {
+      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) {
         await r.playStep(engines, "hisTurn");
         seen();
       }

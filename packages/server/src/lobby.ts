@@ -739,6 +739,11 @@ const FINAL_CUT_MS = 1800;
 /** Boss battle: how long the boss's move shows, how long a strike shows, and how long the host has to play the boss. */
 const BOSS_KILL_MS = 3800;
 const BOSS_TIMEOUT_MS = 15_000;
+/**
+ * The steps that spend his whole turn under the pass guard, on the host's engine (the request's `pass`: the host may answer PASS_WAIT).
+ * Each sheet's BossStep.passGuard says the same, kind by kind (boss-kit-parity.test.ts ties the two).
+ */
+export const PASS_KINDS: ReadonlySet<string> = new Set(["fuse", "carrots", "queenlock"]);
 /** What may come with the boss's move (Wrangler's drag or showdown line-up, Moo's lines, the tiger's balloon and hoops, Folio's Crease). */
 type BossExtras = { drag?: string; showdown?: string; outside?: boolean; beam?: string[]; balloon?: string; hoops?: string; crease?: string; storm?: string };
 /** A device's answer to a checked boss move: the move, what came with it, and `by` "maia" when Maia played it (else a fallback). */
@@ -2562,7 +2567,7 @@ export class LobbyCore {
       ...(move ? creaseAsk(runner) : {}),
       ...(move ? stormAsk(runner) : {}),
       // (A step that spends his whole turn: the pass guard, on the host's engine. The server never searches.)
-      ...(kind === "fuse" || kind === "carrots" || kind === "queenlock" ? { pass: true as const } : {}),
+      ...(kind && PASS_KINDS.has(kind) ? { pass: true as const } : {}),
       // (`only`: the move that plays, its extras asked of the host (playChecked, N2): that move alone, no long pull, no brain.)
       ...(only ? { allowed: [only] } : allowed && !pick ? { allowed } : {}),
       ...(brain ? { brain } : {}),

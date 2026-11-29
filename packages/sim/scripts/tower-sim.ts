@@ -27,7 +27,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { fileURLToPath } from "node:url";
 import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorStrength, mulberry32, newRun, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
-import { HumanUciEngine, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
+import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../src/maia-process.ts";
 
@@ -130,7 +130,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
     // (Every step (BossRules.steps): at the start of his turn one after another, then his move if they left it his; as the crowd's turn
     // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
-      for (let s = 0; s < 12 && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
+      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
       if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }

@@ -36,6 +36,7 @@
 import { vi } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
 import {
+  KIT_TURN_STEPS,
   MatchRunner,
   SAW_SWAP_TEST_CHECK,
   boardEnd,
@@ -47,7 +48,9 @@ import {
   prepareTurn,
   sanLineToUci,
   sideToMove,
+  stepIs,
   stockfishRefuses,
+  type DueStep,
   type EngineLike,
   type Opening,
   type RoundReport,
@@ -90,9 +93,6 @@ export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
   funhouseDue: "funhouse",
   darkForcedDue: "dark",
 };
-
-/** The most steps the driver plays at the start of one turn of his (none of today's bosses has more than Alfil's three). */
-const KIT_TURN_STEPS = 12;
 
 /** Runner methods that look like steps but aren't in RUNNER_STEPS. */
 export function unknownSteps(): string[] {
@@ -703,6 +703,20 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     return run;
   }
   const rng = mulberry32(k.seed * 7919);
+  // (A step that never clears ends the battle a failure: offered again right after it played (a timed one's next round excepted, the
+  // match having moved on: the Dodge's), or still offered after KIT_TURN_STEPS in a row. Online the lobby's chain has no cap: it would
+  // ask for it on every round for as long as the match lasts (the review of #1081, should-fix 1).)
+  const never = (step: DueStep, last: { kind: string; at: string | null } | null, n: number) =>
+    n >= KIT_TURN_STEPS ? `still due after ${KIT_TURN_STEPS} steps in a row` : last?.kind === step.kind && (last.at === null || last.at === JSON.stringify(r.snapshot())) ? "offered again right after it played" : null;
+  const stuck = (step: DueStep, why: string) => {
+    c.failures.push(`${where}: the ${step.kind} step never clears (${why}): its due must turn false once it has played, its apply(null) too`);
+    run.steps = c.steps;
+    return run;
+  };
+  // (A timed step's snapshot before it played (its rounds: the next one must find the match moved on); any other's: none.)
+  const mark = (step: DueStep) => ({ kind: step.kind, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
+  let crowdLast: { kind: string; at: string | null } | null = null;
+  let crowdRun = 0;
   await c.position(r, "the start");
   for (let i = 0; i < 400 && !r.isOver(); i++) {
     if (r.stageComplete()) {
@@ -715,11 +729,17 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
       const crowdLeft = r.boards.get(r.state.boards[0]!)!.fen;
       // (His turn's steps (BossRules.steps: Lights out, a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the
       // queen lock...), one after another on the stand-in engine, a timed one with nobody at the screen; then his move, if they left it his.)
-      for (let s = 0, step = r.nextStep("hisTurn"); step && s < KIT_TURN_STEPS; s++, step = r.nextStep("hisTurn")) {
+      let last: { kind: string; at: string | null } | null = null;
+      for (let s = 0, step = r.nextStep("hisTurn"); step; s++, step = r.nextStep("hisTurn")) {
+        const why = never(step, last, s);
+        if (why) return stuck(step, why);
+        last = mark(step);
         await r.playStep(engines, "hisTurn");
         note(step.kind);
         await c.position(r, `his ${step.kind} step`);
         c.promotion(r, crowdLeft, `his ${step.kind} step`);
+        // (One that ended his turn says so on its sheet, by the kind due (BossStep.wholeTurn: his turn's show, not its moment).)
+        if (!r.bossToMove() && !r.stageComplete() && !stepIs(step.step.wholeTurn, step.kind)) c.failures.push(`${where}: his ${step.kind} step ended his turn, but its sheet's wholeTurn leaves it out`);
       }
       if (r.bossToMove()) {
         // (The steps' events before his move: his move starts the crowd's turn's own, Chub & Chirp's Pawn Bounce's gone by then.)
@@ -735,6 +755,8 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
         c.endsTooProbe(pre, r, `his move ${move}`);
       }
       seen();
+      crowdLast = null;
+      crowdRun = 0;
       continue;
     }
     // (A step as the crowd's turn begins (Chandy's Dodge, Dash's Scramble Rush, his extra move, the funhouse): a timed one with nobody
@@ -742,6 +764,10 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     // never changes the board; any other is checked as a position.)
     const step = r.nextStep();
     if (step) {
+      const why = never(step, crowdLast, crowdRun);
+      if (why) return stuck(step, why);
+      crowdLast = mark(step);
+      crowdRun++;
       const before = r.boards.get(r.state.boards[0]!)!.fen;
       await r.playStep(engines);
       note(step.kind);
@@ -749,6 +775,8 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
       else if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the ${step.kind} step changed the board`);
       continue;
     }
+    crowdLast = null;
+    crowdRun = 0;
     r.deal();
     const fen = r.boards.get(r.state.boards[0]!)!.fen;
     const allowed = r.crowdAllowed() ?? legalMoves(fen);
