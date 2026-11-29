@@ -226,8 +226,8 @@ test.describe("a deploy landed, the service worker in charge", () => {
     test.setTimeout(180_000);
     let loads = 0;
     page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
-    // (Music off, Nov 29: after its first frame the town fetches every theme in the background, about 44 MB a piece at a time (music.ts
-    // preloadMusic), each from the network through the worker in charge. Chromium lets a next worker that called skipWaiting() take over
+    // (Music off, Nov 29: after its first frame the town fetches its own music in the background, a piece at a time (music.ts
+    // preloadMusic; every boss's too, about 44 MB, until Nov 29), each from the network through the worker in charge. Chromium lets a next worker that called skipWaiting() take over
     // only once the old one has no reply still streaming to the page, so on a busy runner the next worker sat "installed" behind a theme
     // on its way: the flaky poll below. This test is about a version's files across a deploy; the music isn't one of them.)
     await page.addInitScript(() => localStorage.setItem("brc.music", "0"));
