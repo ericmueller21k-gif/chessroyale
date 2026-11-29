@@ -32,6 +32,7 @@ import {
   type EngineLike,
   type NetBoss,
   type Opening,
+  type StepPick,
 } from "../src/index.ts";
 
 /**
@@ -279,8 +280,8 @@ describe("Leapfrog in a battle", () => {
     await crowd(r, "g1f3");
     expect(r.bossToMove()).toBe(true);
     expect(r.hopDue()).toBe(true);
-    expect(r.hopCandidates()).toHaveLength(1);
-    expect(r.hopNeedsEngine()).toBe(false);
+    // (One pawn can hop: nothing to weigh, no engine asked.)
+    expect(r.stepAsk()).toBeNull();
     const plies = r.boards.get(0)!.history.length;
     const hop = r.applyHop(null)!;
     expect(hop).toEqual({ at: 1, from: "e5", over: "e4", to: "e3" });
@@ -329,8 +330,7 @@ describe("Leapfrog in a battle", () => {
   it("several can: the host's (or this device's) engine picks; anything that isn't one of them (an older app's move, none), the first", async () => {
     const r = from(FOUR);
     await crowd(r, "a1b1");
-    expect(r.hopNeedsEngine()).toBe(true);
-    const c = r.hopCandidates();
+    const c = (r.stepAsk() as StepPick).candidates;
     expect(c).toHaveLength(4);
     expect(fromOf(r.applyHop(c[2]!))).toBe("e5");
     for (const pick of ["e2e4", "", null]) {
@@ -393,7 +393,7 @@ describe("Leapfrog in a battle", () => {
     await crowd(r, "g1f3");
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings: SETTINGS({ bossPowerTest: "leapfrog" }), rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
     expect(restored.hopDue()).toBe(true);
-    expect(restored.hopCandidates()).toEqual(r.hopCandidates());
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
   });
 });
 
@@ -449,8 +449,8 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     await crowd(r, "e2e4");
     expect(r.bossToMove()).toBe(true);
     expect(r.hopDue()).toBe(true);
-    expect(r.hopCandidates()).toEqual([]);
-    expect(r.hopNeedsEngine()).toBe(false);
+    // (No hop to pick: nothing to ask.)
+    expect(r.stepAsk()).toBeNull();
     // (Its cap from the settings it's given: none at pawnBounceMax 0, review of #883.)
     const battle = (r as unknown as { battle: Parameters<typeof hopperBattle.due>[0] }).battle;
     expect(hopperBattle.due(battle, { ...BOSS_POWERS, pawnBounceMax: 0 })).toBe(false);

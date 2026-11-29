@@ -706,16 +706,18 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
   // (A step that never clears ends the battle a failure: offered again right after it played (a timed one's next round excepted, the
   // match having moved on: the Dodge's), or still offered after KIT_TURN_STEPS in a row. Online the lobby's chain has no cap: it would
   // ask for it on every round for as long as the match lasts (the review of #1081, should-fix 1).)
-  const never = (step: DueStep, last: { kind: string; at: string | null } | null, n: number) =>
-    n >= KIT_TURN_STEPS ? `still due after ${KIT_TURN_STEPS} steps in a row` : last?.kind === step.kind && (last.at === null || last.at === JSON.stringify(r.snapshot())) ? "offered again right after it played" : null;
+  // (The same step: its kind and whose (three sheets share the kind "extra": two bosses' extra moves in a row are two steps).)
+  const never = (step: DueStep, last: Mark | null, n: number) =>
+    n >= KIT_TURN_STEPS ? `still due after ${KIT_TURN_STEPS} steps in a row` : last?.kind === step.kind && last.step === step.step && (last.at === null || last.at === JSON.stringify(r.snapshot())) ? "offered again right after it played" : null;
   const stuck = (step: DueStep, why: string) => {
     c.failures.push(`${where}: the ${step.kind} step never clears (${why}): its due must turn false once it has played, its apply(null) too`);
     run.steps = c.steps;
     return run;
   };
   // (A timed step's snapshot before it played (its rounds: the next one must find the match moved on); any other's: none.)
-  const mark = (step: DueStep) => ({ kind: step.kind, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
-  let crowdLast: { kind: string; at: string | null } | null = null;
+  type Mark = { kind: string; step: DueStep["step"]; at: string | null };
+  const mark = (step: DueStep): Mark => ({ kind: step.kind, step: step.step, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
+  let crowdLast: Mark | null = null;
   let crowdRun = 0;
   await c.position(r, "the start");
   for (let i = 0; i < 400 && !r.isOver(); i++) {
@@ -729,7 +731,7 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
       const crowdLeft = r.boards.get(r.state.boards[0]!)!.fen;
       // (His turn's steps (BossRules.steps: Lights out, a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the
       // queen lock...), one after another on the stand-in engine, a timed one with nobody at the screen; then his move, if they left it his.)
-      let last: { kind: string; at: string | null } | null = null;
+      let last: Mark | null = null;
       for (let s = 0, step = r.nextStep("hisTurn"); step; s++, step = r.nextStep("hisTurn")) {
         const why = never(step, last, s);
         if (why) return stuck(step, why);

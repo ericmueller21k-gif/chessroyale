@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerState, type Settings } from "@chessroyale/core";
-import { MatchRunner, PASS_WAIT, castAnswer, fuseFrom, legalMoves, passAnswer, passLoses, passScores, passTurn, pieceAt, sanLineToUci, type EngineLike, type Opening, type UciEngine } from "../src/index.ts";
+import { MatchRunner, PASS_WAIT, castAnswer, fuseFrom, legalMoves, passAnswer, passLoses, passScores, passTurn, pieceAt, sanLineToUci, type EngineLike, type Opening, type StepPick, type UciEngine } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 
 /**
@@ -81,7 +81,7 @@ describe("the pass guard on the real engine", () => {
     await crowd(r, "b1c3");
     expect(r.alfilStep()).toBe("fuse");
     // (The engine's measure: even the better square loses far more than two pawns.)
-    expect((await fuseFrom([engine], fenOf(r), r.alfilCandidates()))!.gain).toBeLessThanOrEqual(-BOSS_POWERS.passGuardPawns);
+    expect((await fuseFrom([engine], fenOf(r), (r.stepAsk() as StepPick).candidates))!.gain).toBeLessThanOrEqual(-BOSS_POWERS.passGuardPawns);
     const before = fenOf(r);
     expect(await r.playAlfil([engine])).toBeNull();
     const p = r.boss!.powers!;
@@ -109,7 +109,7 @@ describe("the pass guard on the real engine", () => {
     const r = battle("alfil", QUIET, MARKED);
     await crowd(r, "b1c3");
     expect(r.alfilStep()).toBe("fuse");
-    expect((await fuseFrom([engine], fenOf(r), r.alfilCandidates()))!.gain).toBeGreaterThan(-1);
+    expect((await fuseFrom([engine], fenOf(r), (r.stepAsk() as StepPick).candidates))!.gain).toBeGreaterThan(-1);
     expect(await r.playAlfil([engine])).toBe("fuse");
     expect(r.boss!.powers!.fused).toBe(1);
     expect(r.boss!.powers!.passWait).toBeUndefined();

@@ -493,7 +493,7 @@ describe("Repaint", () => {
     for (let i = 0; i < 20 && !r.boss!.powers!.repaints; i++) {
       if (r.bossToMove() && r.repaintDue()) {
         before = fenOf(r);
-        expect(r.repaintAny()).toBe(true);
+        expect((r.stepAsk() as { any: boolean }).any).toBe(true);
         await r.playRepaint();
         break;
       }

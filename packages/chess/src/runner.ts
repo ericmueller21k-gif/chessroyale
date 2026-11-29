@@ -2057,11 +2057,6 @@ export class MatchRunner {
     return this.stepDueNow("bounce");
   }
 
-  /** The Big Bounce's candidate positions (him to move): the same list on the server, the host and in solo. */
-  bounceCandidates(): string[] {
-    return (this.stepOf("bounce")?.ask?.(this.battle, "bounce") as StepPick | undefined)?.candidates ?? [];
-  }
-
   /** The Big Bounce, from this device's engines (bounceFrom: the candidates scored, the pick within the loss band). */
   async playBounce(engines: readonly EngineLike[] = this.opts.engines): Promise<BounceResult> {
     const play = this.stepOf("bounce")?.play;
@@ -2083,19 +2078,9 @@ export class MatchRunner {
     return this.state.boss?.powers ? ((this.stepOf("alfil")?.due(this.battle) || null) as AlfilStep | null) : null;
   }
 
-  /** The positions the step's engine pick weighs (the cast's pairs, the fusion's squares, the Slam's lifts): the same on the server, the host and in solo. */
-  alfilCandidates(): string[] {
-    return alfilBattle.candidates(this.battle);
-  }
-
   /** His fusion's look ahead: its squares weighed with the Slam's pieces down when they land right after it (alfilBattle.fusionAhead); null: none. */
   alfilFusionAhead(): ((fen: string) => string) | null {
     return alfilBattle.fusionAhead(this.battle);
-  }
-
-  /** The step needs an engine's pick: a cast with a choice, a fusion or a Slam with a way to go to weigh (else it lands at once). */
-  alfilNeedsEngine(): boolean {
-    return alfilBattle.needsEngine(this.battle);
   }
 
   /** The step, from this device's engines (the cast's pair and the fusion's square: fuseFrom; the fusion's wait: the pass guard; the Slam's lift: slamFrom); null: nothing came of it. */
@@ -2119,16 +2104,6 @@ export class MatchRunner {
    */
   hopDue(): boolean {
     return this.stepDueNow("hop");
-  }
-
-  /** The hop's candidate positions (one per hop he could make): the same on the server, the host and in solo. */
-  hopCandidates(): string[] {
-    return hopperBattle.candidates(this.battle);
-  }
-
-  /** The hop needs an engine's pick: more than one pawn can hop (one alone hops at once). */
-  hopNeedsEngine(): boolean {
-    return hopperBattle.needsEngine(this.battle);
   }
 
   /** The hop, from this device's engines (hopFrom: the one best for him), or the Pawn Bounce; null: none was due. */
@@ -2170,16 +2145,6 @@ export class MatchRunner {
    */
   repaintDue(): boolean {
     return this.stepDueNow("repaint");
-  }
-
-  /** The Repaint's candidate positions (one per pair, the crowd to move): the same on the server, the host and in solo. */
-  repaintCandidates(): string[] {
-    return smudgyBattle.candidates(this.battle);
-  }
-
-  /** The Repaint's pick may fall outside the band: the test switch's first, or the admins' trigger. */
-  repaintAny(): boolean {
-    return smudgyBattle.any(this.battle);
   }
 
   /** The Repaint from this device's engines (repaintFrom); null: none was due, or no pair in the band (he moves). */
@@ -2240,19 +2205,6 @@ export class MatchRunner {
    */
   waterDue(): boolean {
     return this.stepDueNow("water");
-  }
-
-  /**
-   * What the watering needs placed (the boss request's `water`): the seeds' rolls, taken the first time it's asked for and
-   * kept, the plain plants on the board, the order of the squares tried. Null when none is due.
-   */
-  waterAsk(): WaterAsk | null {
-    return gardenerBattle.ask(this.battle);
-  }
-
-  /** The watering comes even when it would lose him real material (the test switch's first, the admins' trigger, or the guard has held it ultWaitMax times). */
-  waterAny(): boolean {
-    return gardenerBattle.any(this.battle);
   }
 
   /** The watering from this device's engines (waterFrom); null: none was due, or it waits (he moves). */

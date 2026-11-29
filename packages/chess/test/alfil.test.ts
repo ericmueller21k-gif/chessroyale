@@ -771,7 +771,8 @@ describe("the Mammoth Slam: when", () => {
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     expect(slamDue(r.boss)).toBe(true);
     expect(r.alfilStep()).toBe("slam");
-    expect(r.alfilNeedsEngine()).toBe(true);
+    // (An engine to ask: the step's ask.)
+    expect(r.stepAsk()).not.toBeNull();
     const plies = r.boards.get(0)!.history.length;
     await r.playAlfil();
     // Not a move: his move comes after it.
@@ -939,6 +940,6 @@ describe("Alfil: the ground rules, over many battles", () => {
     const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 2000, bossId: "alfil", lastStandFrom: 999, bossPowerTest: "slam" } as Settings;
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
     expect(restored.alfilStep()).toBe("slam");
-    expect(restored.alfilCandidates()).toEqual(r.alfilCandidates());
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
   });
 });

@@ -198,7 +198,7 @@ describe("the hippo gardener online", () => {
     const record = structuredClone(L.core.save());
     const restored = new LobbyCore(record, L.io, library, mulberry32(8), L.settings);
     const runner = (restored as unknown as { runner: MatchRunner }).runner;
-    expect(runner.waterAsk()!.kinds).toEqual(waterOf(req)!.kinds);
+    expect((runner.stepAsk() as { water: WaterAsk }).water.kinds).toEqual(waterOf(req)!.kinds);
     expect(runner.boss!.powers!.garden!.roll!.clock).toBe(req.at);
     const { answer } = await waterAnswer([fakeEngine()], req.fen, waterOf(req)!, true);
     restored.message("p1", { t: "bossMove", key: req.key, move: answer });
