@@ -244,7 +244,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
         sidekicks[t]++;
       }
   });
-  const merge = <K extends "roofs" | "glows" | "anims" | "tops">(k: K): Bake.TownBake[K] => {
+  const merge = <K extends "roofs" | "glows" | "anims" | "tops" | "rows">(k: K): Bake.TownBake[K] => {
     const all: Record<string, unknown> = {};
     for (const tb of towns)
       for (const [key, v] of Object.entries(tb[k])) {
@@ -340,7 +340,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     const s = stored.get(p.hash)!;
     pictures[name] = s.far ? [...s.place, p.px.w, p.px.h, ...s.far] : [...s.place, p.px.w, p.px.h];
   }
-  const manifest: TownManifest = { v: 4, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops") };
+  const manifest: TownManifest = { v: 5, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops"), rows: merge("rows") };
   const manifestText = JSON.stringify(manifest);
   const manifestName = `manifest.${hashOf(manifestText).slice(0, 12)}.json`;
   const index = new Map(Object.keys(pictures).map((n, i) => [n, i]));

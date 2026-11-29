@@ -30,10 +30,10 @@ export interface TownFile {
   bytes: number;
 }
 export interface TownManifest {
-  /** 4 since phase 4 (Nov 29): files by district, a full page each, and each (but `COMMON`) with a half-size far copy. (3, phase 3: a roof is one painting a
+  /** 5 since phase 4's job C (Nov 29): `rows`, and each place's face is `COMMON`'s. (4, job B: files by district, a full page each, and each (but `COMMON`) with a half-size far copy. 3, phase 3: a roof is one painting a
    * box's art, a piece a face; no picture comes a step darker. 2, phase 1c: the sidekicks' frames are pictures,
    * `sidekick:<sheet>:<animation>#<frame>`, not sheets listed apart.) */
-  v: 4;
+  v: 5;
   /** The district the plan's start square is in: a player's first frame is drawn from it and `COMMON`. */
   start: string;
   files: TownFile[];
@@ -53,6 +53,8 @@ export interface TownManifest {
   anims: Record<string, number[]>;
   /** Each box's solid top (boxes.ts `solidTop`), by its art's id. */
   tops: Record<string, number>;
+  /** Each place's picture's first row with anything drawn in it (its building's top: its name stands on it), by its art's id. */
+  rows: Record<string, number>;
 }
 
 /** A baked file's name: letters, digits, dots and dashes, then its contents' hash (12 hex) and its kind. Nothing that leaves the folder. */
@@ -72,7 +74,7 @@ const nums = (x: unknown): x is number[] => Array.isArray(x) && x.every((v) => t
  * file the server no longer has, a cut-off answer).
  */
 export function manifestFrom(x: unknown): TownManifest | null {
-  if (!isRec(x) || x.v !== 4 || typeof x.start !== "string" || !Array.isArray(x.files) || !isRec(x.pictures) || !isRec(x.roofs) || !isRec(x.glows) || !isRec(x.anims) || !isRec(x.tops)) return null;
+  if (!isRec(x) || x.v !== 5 || typeof x.start !== "string" || !Array.isArray(x.files) || !isRec(x.pictures) || !isRec(x.roofs) || !isRec(x.glows) || !isRec(x.anims) || !isRec(x.tops) || !isRec(x.rows)) return null;
   const files = x.files as Partial<TownFile>[];
   for (const f of files)
     if (!isRec(f) || typeof f.name !== "string" || !BAKED_NAME.test(f.name) || !isInt(f.w) || !isInt(f.h) || !f.w || !f.h || !isInt(f.bytes) || !Array.isArray(f.towns) || !f.towns.every((t) => (TOWNS as readonly string[]).includes(t)) || typeof f.district !== "string" || (f.far !== undefined && (f.far !== true || f.district === COMMON))) return null;
@@ -89,7 +91,7 @@ export function manifestFrom(x: unknown): TownManifest | null {
   for (const r of Object.values(x.roofs)) if (!nums(r) || r.length % 7) return null;
   for (const g of Object.values(x.glows)) if (!nums(g) || g.length % 7) return null;
   for (const a of Object.values(x.anims)) if (!nums(a) || !a.length) return null;
-  for (const t of Object.values(x.tops)) if (typeof t !== "number" || !Number.isFinite(t)) return null;
+  for (const t of [...Object.values(x.tops), ...Object.values(x.rows)]) if (typeof t !== "number" || !Number.isFinite(t)) return null;
   return x as unknown as TownManifest;
 }
 

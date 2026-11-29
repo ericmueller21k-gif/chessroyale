@@ -42,7 +42,7 @@ import { statueArt } from "./houses/statues.ts";
 import type { PaintSpec } from "./paint-jobs.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { STREET_BUILDINGS, STREET_LOTS, type StreetLot } from "./street.ts";
-import { COLISEUM_PLACE, HOMES, PROPS, STATUES, TOWN_BOTS, hasFigure, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
+import { COLISEUM_PLACE, HOMES, PROPS, STATUES, TOWN_BOTS, hasFigure, hasTownBoss, isSprite, type Home, type HomeId, type IndoorId, type NoFigureId, type Place, type TownBossId } from "./world.ts";
 
 // ---- The town's figures (here since Nov 28, from render.ts: the list names their frames).
 
@@ -146,6 +146,17 @@ export function makeTownArt(homes: readonly Home[] = HOMES, figures: readonly Ho
     bosses: figures.map((id) => cache(figureArt(id))),
     wall: (ch) => walls.get(ch) ?? walls.set(ch, cache(ch)).get(ch)!,
   };
+}
+
+/**
+ * Whose first frame is place `i`'s face (render.ts `chipFace`: the box round its head): its boss's out front, or, with nobody or a
+ * stand-in there, its own picture's. Null: the Colosseum's (its crown is a picture of its own, made on the device).
+ */
+export function faceArt(art: TownArt, i: number): ArtCache | null {
+  const pl = art.places[i]!;
+  if (pl.id === COLISEUM_PLACE.id) return null;
+  const b = art.figures.indexOf(pl.id as HomeId);
+  return b >= 0 && hasTownBoss(pl as Home) ? art.bosses[b]! : art.houses[i]!;
 }
 
 // ---- The list.
@@ -272,6 +283,12 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   art.props.forEach((c, i) => frames(c, propAt(i)));
   art.houses.forEach((c, i) => frames(c, placeAt(i)));
   art.bosses.forEach((c, i) => frames(c, placeAt(art.places.findIndex((h) => h.id === art.figures[i]))));
+  // (Phase 4, job C: a place's face, read by a 2D context wherever you stand (its chip, the large map, its card), is `common`'s: in
+  // whole however far its district is.)
+  art.places.forEach((_, i) => {
+    const face = faceArt(art, i);
+    if (face) drawn(`${face.ch.id}#0`, COMMON);
+  });
   STATUES.forEach((s, i) => {
     const name = `statue:${s.id}`;
     out.push({ kind: "statue", name, spec: { kind: "frame", ch: statueArt(s.id, 1), k: 0 }, at: drawn(name, districtAt(s.c, s.r)), i });
