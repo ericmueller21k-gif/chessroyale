@@ -6,3 +6,5 @@ import them and state only what they want (their own timeouts, `want`/`keep`/`pr
 fail-at-once on a battle's end (opt-in `ended`: a replay waits through the last results), birdie's incremental frame read, and the
 game's allowed moves read where some pickers ignored them. Kept in the specs: scenario moves, boss-powers' hint check, bespoke
 recorders with observers.
+The guard specs it edits (boss-powers' Freeze, Smudgy's status lines, Hollow's dark, bulbs and taunt) moved onto the harness with
+their assertions word for word: Eric's OK, Nov 29 ("Yes, continue with phase 4").
