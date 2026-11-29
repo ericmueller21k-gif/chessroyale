@@ -21,8 +21,12 @@ export const TOWN_W: number = PLAN_W;
 export const TOWN_D: number = PLAN_D;
 /** Today's town's side (its plan is a square): the tests'. The town's own code reads `TOWN_W` and `TOWN_D`. */
 export const N: number = TOWN_W;
-/** The most squares a view spans either way (half of it each side of the camera): a square is seen once, whichever way the camera faces. */
-const SPAN = Math.min(TOWN_W, TOWN_D);
+/**
+ * The most squares a view spans across the way the world wraps (half of it each side of the camera): a square is seen once. Today's
+ * town (54) is narrower than the camera's reach across (58 to 66 squares), so this is what ends its view at the sides; a wider town's
+ * view ends at the rim.
+ */
+const SPAN = TOWN_W;
 
 /**
  * Which ways the world wraps. The street town (Nov 5, round 4; Eric: "the Colosseum sits at the top centre, at the north edge ... nothing
@@ -218,7 +222,7 @@ export function setView(v: View, W: number, H: number, zoom: number, mag = 1, oy
   // Where the ground passes over the curve, straight ahead: the world's rim is there or nearer.
   let best = Infinity;
   let bz = 0;
-  for (let dz = 0; dz < SPAN / 2; dz += 0.25) if (proj(v, 0, dz, 0, tmp) && tmp.y < best) ((best = tmp.y), (bz = dz));
+  for (let dz = 0; dz < Math.min(TOWN_W, TOWN_D) / 2; dz += 0.25) if (proj(v, 0, dz, 0, tmp) && tmp.y < best) ((best = tmp.y), (bz = dz));
   v.rim = Math.min(bz, P.rim * (1 + f.zoomOutRim * zoom));
   v.rimX = P.rimX;
   v.hy = proj(v, 0, v.rim, 0, tmp) ? tmp.y : H * 0.2;

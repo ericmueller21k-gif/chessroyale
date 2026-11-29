@@ -161,7 +161,9 @@ function withRows(lots: StreetLot[]): StreetLot[] {
     if (l.twin && l.facing === "S") l.at = { x: l.c0 + l.w / 2 - 0.5 + (l.shift ?? 0), y: l.r0 - 0.5 + l.inset };
     if (l.kind !== "tall") return;
     const tower = l.id === "tower";
-    const seed = 7001 + i * 97;
+    // (The test plan: a copy's tower is the first's, as its rows are: the seed of the lot it copies.)
+    const first = l.copy ? out.findIndex((o) => !o.copy && o.kind === l.kind && o.id === l.id && o.r0 === l.r0 && o.c0 === l.c0 - l.copy! * PLAN_SPAN) : i;
+    const seed = 7001 + first * 97;
     l.look = { seed, w: Math.round(l.w * ROW_PX), tall: 2, floors: (tower ? 8 : 6) + (seed % 3), corner: null, depth: l.depth, px: ROW_PX, free: true, flat: false };
     l.at = { x: l.c0 + l.w / 2 - 0.5, y: l.r0 - 0.5 + l.inset };
   });

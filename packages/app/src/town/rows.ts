@@ -303,8 +303,9 @@ const SIDES: readonly RowSide[] = [
   { id: "ave-w", street: "seam-ave", facing: "E", a0: cornerBack(17, "S"), a1: cornerBack(25, "N"), d0: SIZE - 4, d1: SIZE - 4, corner0: false, corner1: false, seed: 1201, inset: ROW_INSET_BACK, flat: 0.8, cornerDepth: 0.8 },
 ];
 /**
- * (The test plan: plan.ts `doublePlan`.) The sides again for each further copy of the plan, that many widths east, each with a seed of
- * its own (its fronts are its own buildings).
+ * (The test plan: plan.ts `doublePlan`.) The sides again for each further copy of the plan, that many widths east, with the same seeds:
+ * a copy's rows are the first's, front for front (as many boxes and things in a camera's reach there as here, so a frame's cost is
+ * compared like for like), their pictures under the copy's own names (boxes.ts `twinBox`).
  */
 export const ROW_SIDES: readonly RowSide[] = Array.from({ length: PLAN_COPIES }, (_, k) => k).flatMap((k) =>
   k === 0
@@ -312,6 +313,6 @@ export const ROW_SIDES: readonly RowSide[] = Array.from({ length: PLAN_COPIES },
     : SIDES.map((s): RowSide => {
         const across = s.facing === "S" || s.facing === "N";
         const east = k * SIZE;
-        return { ...s, id: `${s.id}-${k + 1}`, seed: s.seed + 5003 * k, copy: k, a0: s.a0 + (across ? east : 0), a1: s.a1 + (across ? east : 0), d0: s.d0 + (across ? 0 : east), d1: s.d1 + (across ? 0 : east) };
+        return { ...s, id: `${s.id}-${k + 1}`, copy: k, a0: s.a0 + (across ? east : 0), a1: s.a1 + (across ? east : 0), d0: s.d0 + (across ? 0 : east), d1: s.d1 + (across ? 0 : east) };
       }),
 );
