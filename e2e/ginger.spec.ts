@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { SUPER_FREEZE_BEATS as SF } from "@chessroyale/chess";
 import { engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, playBest, powers } from "./boss-battle.ts";
 
 /**
  * Ginger's Super Freeze (Eric, Nov 18; docs/decisions/2026-11-18-ginger-super-freeze.md), played through alone with its test switch
@@ -10,22 +11,10 @@ import { engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
  * refused; their ice melting as his turn starts, and free again.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-/** Waits for your move, then plays the engine's best allowed move (solo: the runner's are the allowed ones). */
-async function playBest(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await page.waitForTimeout(300);
-  const { top } = await engineTop(page);
-  const move = top[0]?.move ?? null;
-  await page.evaluate((mv) => {
-    const m = (window as any).match;
-    if (m.phase.kind === "play" && mv) m.submit(mv);
-  }, move);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
-}
+/** The engine's best move, as playBest plays it here: a minute for your move, a beat into it, then 20 s for his turn to come. */
+const BEST = { wait: { timeout: 60_000, settle: false as const, pause: 300 }, timeout: 20_000 };
 
 /** From before it can come: when the block first shows and when your turn next begins, read in the page each frame (ms, page clock). */
 async function watchMoment(page: Page) {
@@ -73,7 +62,7 @@ test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he
   // Your move lands: SUPER FREEZE! while he thinks, his cast, the block of ice over the 3 x 3; his move waits for all of it.
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SUPER FREEZE!.*Your (pawn|knight|bishop|rook|queen)( and the pieces around it)? (is|are) iced/ }, block: { selector: ".pw-superice" } });
   const times = await watchMoment(page);
-  await playBest(page);
+  await playBest(page, BEST);
   await expect.poll(async () => (await seen.seen()).banner, { timeout: 15_000 }).toBe(true);
   await expect.poll(async () => (await seen.seen()).block, { timeout: 15_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
@@ -123,7 +112,7 @@ test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he
     return true;
   });
   expect(melted).toBe(true);
-  await playBest(page);
+  await playBest(page, BEST);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   const p3 = await powers(page);
   expect(p3.superFreeze.held).toEqual([]);
@@ -143,7 +132,7 @@ test("Ginger's Super Freeze (?power=superfreeze): the meter, the moment while he
   // (Full again on this turn with the switch: it comes as this move lands, the second and last.)
   await expect(meter).toHaveClass(/full/);
   const second = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SUPER FREEZE!/ } });
-  await playBest(page);
+  await playBest(page, BEST);
   await expect.poll(async () => (await second.seen()).banner, { timeout: 15_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   expect((await powers(page)).superFreeze.used).toBe(2);
