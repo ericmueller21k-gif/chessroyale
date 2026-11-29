@@ -263,7 +263,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   expect(errors).toEqual([]);
 });
 
-test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won, his notice once, and he's yours to pick", { tag: "@phone-only" }, async ({ page }) => {
+test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won; back in the room his farewell (a reload: again from the start), his notice once, and he's yours to pick", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);
   await page.goto(`/?debug&wip=1`);
   await openBossRaid(page);
@@ -359,18 +359,99 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(drawn.find((f) => f.anim === "draw")!.t, "his blades after his second line").toBeGreaterThan(drawn.filter((f) => f.line === lines[1]).at(-1)!.t);
   // (His figure whole in the room's view at every frame: Eric, Nov 4, sprites always on screen.)
   expect(drawn.filter((f) => f.box![0]! + (f.box![2]! - f.box![0]!) * 0.25 < 0 || f.box![2]! - (f.box![2]! - f.box![0]!) * 0.25 > f.box![4]! || f.box![1]! + (f.box![3]! - f.box![1]!) * 0.1 < 0 || f.box![3]! > f.box![5]!).length, "his figure in the room's view").toBe(0);
-  // Won (the test's quick mate): the floor's end, then his notice in the game's blue window, once.
+  // Won (the test's quick mate): the floor's end, and no notice on it (his notice comes after his farewell, Nov 29).
   await submitMove(page, "h5f7");
   await expect(page.getByTestId("es-line")).toHaveText("Floor 10 cleared!", { timeout: 120_000 });
   const notice = page.getByRole("dialog", { name: "The Stranger is now available in Boss Battle" });
-  await expect(notice).toBeVisible({ timeout: 30_000 });
+  const back = page.getByRole("button", { name: "Back to the Battle Tower" });
+  await expect(back).toBeEnabled({ timeout: 30_000 });
+  await expect(notice).toHaveCount(0);
+  // His farewell (Eric, Nov 27: "when you go back, he's standing there ... says something like 'I hope you don't think that was my real
+  // strength', and then pauses for a second, and then as he turns and walks out ... he goes down the other way, the way we exit, and right
+  // before he disappears at the door, he says 'I'm looking forward to our next battle.'"): back in floor 10's room, he's on his mark.
+  type Bye = { floor: number; mode: string; t: number; walkIn: number | null; line: string | null; c: number; r: number; a: number; face: number; walking: boolean; box: number[] | null; notice: boolean };
+  const watchFarewell = () =>
+    page.evaluate(() => {
+      const w = window as any;
+      w.__bye = [] as unknown[];
+      const look = () => {
+        const f = w.__towerFloor?.();
+        const b = f?.farewell;
+        const cv = document.querySelector("canvas.town-shop-canvas")?.getBoundingClientRect();
+        if (b && b.t !== null && b.c !== undefined)
+          w.__bye.push({ floor: f.floor, mode: f.mode, t: b.t, walkIn: f.t, line: b.line ?? null, c: b.c, r: b.r, a: b.a, face: b.face, walking: b.walking, box: cv ? [b.x, b.y, b.x + b.w, b.y + b.h, cv.width, cv.height] : null, notice: !!document.querySelector(".unlock-notice") });
+        if (w.__bye.length < 6000) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+  const byeFrames = async () => (await page.evaluate(() => (window as any).__bye)) as Bye[];
+  await watchFarewell();
+  await back.click();
+  await expect.poll(async () => (await byeFrames()).some((f) => f.walking), { timeout: 40_000 }).toBe(true);
+  const first = await byeFrames();
+  expect([first[0]!.floor, first[0]!.mode, first[0]!.c, first[0]!.r], "floor 10's room, he on the boss's mark").toEqual([10, "won", 4.5, 2]);
+  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual(["Don't think that was my real strength."]);
+  // A reload as he walks out: the server still has it pending, so the next floor room plays it again from the start (the clerk's
+  // Continue, up to floor 11: he's there before its bosses, whose walk-in waits for him and his notice).
+  await page.reload();
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(room).toHaveAttribute("data-room", "tower");
+  expect(await page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell)).toEqual(["stranger"]);
+  await expect(async () => {
+    if (await clerk.isVisible()) return;
+    const xy = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+    const cv = xy && (await room.boundingBox());
+    expect(xy && cv, "the clerk on screen").toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(clerk).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 40_000 });
+  await watchFarewell();
+  await clerk.getByRole("button", { name: "Continue: floor 11" }).click();
+  // (STILLS=<dir>: his farewell's frames, for its GIF.)
+  if (process.env.STILLS) {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const dir = `${process.env.STILLS}/farewell-${test.info().project.name}`;
+    mkdirSync(dir, { recursive: true });
+    for (let n = 0; n < 600 && !(await notice.isVisible()); n++) {
+      const t = await page.evaluate(() => (window as any).__towerFloor?.()?.farewell?.t ?? null);
+      const shot = await page.screenshot({ type: "jpeg", quality: 90, scale: "css" });
+      if (t !== null) writeFileSync(`${dir}/${String(Math.round(t) + 100000)}.jpg`, shot);
+    }
+  }
+  await expect(notice).toBeVisible({ timeout: 40_000 });
+  const seenBye = await byeFrames();
+  const out = seenBye.filter((f) => f.a > 0);
+  expect([out[0]!.floor, out[0]!.mode, out[0]!.c, out[0]!.r]).toEqual([11, "fight", 4.5, 2]);
+  expect(out[0]!.t, "from the start").toBeLessThan(400);
+  const said = [...new Set(out.map((f) => f.line).filter(Boolean))];
+  expect(said).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+  for (const l of said) {
+    const up = out.filter((f) => f.line === l);
+    expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 2.5 s`).toBeGreaterThan(2000);
+  }
+  // A beat between his lines, standing; turned as he walks; out by the way down (the room's bottom), his second line there, gone at its end.
+  const firstEnd = out.filter((f) => f.line === said[0]).at(-1)!.t;
+  const walkFrom = out.find((f) => f.walking)!;
+  expect(walkFrom.t - firstEnd, "a beat (about 1 s), then he turns and goes").toBeGreaterThan(900);
+  expect(out.filter((f) => f.t < walkFrom.t).every((f) => f.c === 4.5 && f.r === 2)).toBe(true);
+  expect(out.filter((f) => f.walking).every((f) => f.face === -1)).toBe(true);
+  const lastSeen = out.at(-1)!;
+  expect(lastSeen.r, "out by the way down").toBeGreaterThan(8.6);
+  expect(lastSeen.a).toBeLessThan(0.2);
+  expect(out.filter((f) => f.line === said[1]).every((f) => f.r > 6.5), "his second line by the door").toBe(true);
+  expect(seenBye.at(-1)!.t - out[0]!.t, "about 10 s").toBeLessThan(10_500);
+  // (His figure whole in the room's view whenever he's mostly there; nothing of the floor's walk-in and no notice under him.)
+  expect(out.filter((f) => f.a > 0.5 && f.box && (f.box[0]! + (f.box[2]! - f.box[0]!) * 0.25 < 0 || f.box[2]! - (f.box[2]! - f.box[0]!) * 0.25 > f.box[4]! || f.box[1]! + (f.box[3]! - f.box[1]!) * 0.1 < 0 || f.box[3]! > f.box[5]!)).length, "his figure in the room's view").toBe(0);
+  expect(out.every((f) => f.walkIn === null && !f.notice)).toBe(true);
+  // Then his notice in the game's blue window; the server's farewell cleared, once.
   await expect(notice).toHaveClass(/ff-window/);
   await expect(notice.getByRole("button")).toHaveText(["▶ OK"]);
   if (process.env.STILLS) await page.screenshot({ path: `${process.env.STILLS}/notice-${test.info().project.name}.png` });
+  await expect.poll(() => page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell), { timeout: 10_000 }).toEqual([]);
   await notice.getByRole("button", { name: "OK" }).click();
   await expect(notice).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("brc.unlock.told"))).toBe('["stranger"]');
-  // (Once: the server has him unlocked, this device has said so; nothing brings it back on this screen.)
+  // (Floor 11's own walk-in once it's closed.)
+  await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.t ?? null), { timeout: 10_000 }).not.toBeNull();
   await page.waitForTimeout(1500);
   await expect(notice).toHaveCount(0);
   const ten = await page.evaluate(async () => {
