@@ -1,0 +1,49 @@
+# Chess Town by district (the rest of phase 4: not built yet)
+
+Phase 4 of the town's structure (`DESIGN.md` on `claude/town-architecture`, "Only what's near") is split into jobs. The grid is in
+([decision](../decisions/2026-11-28-town-only-whats-near.md)); these are the jobs left, each its own branch and PR, in this order.
+
+## Job B: the bake writes districts and far copies (no app change; about 3 hours)
+
+- **A district** is a named piece of the plan: `street-plan.json` gets a `districts` list (a name and the squares it covers); a group
+  belongs to the district it stands in. Today's groups are already local (a home, a street's row, the park, the Colosseum) but a row runs the
+  town's whole width: a row's group is cut at the district lines. What walks or stands everywhere (the props, the sidekicks) is the
+  district `common`.
+- **The far copy:** each group's pages again at half size (each picture halved by a 2 x 2 box of its premultiplied pixels, packed as
+  the full pages are), a file of its own.
+- **Manifest v4:** each file's `district` and `far` (the file it is the half-size copy of); each picture's place on its far file.
+- **Checks:** the far copy is the full picture's 2 x 2 mean, pixel for pixel; every picture is in exactly one district; home's idle
+  fetch (`__TOWN_PAGES__`) lists the start district and the far copies only.
+
+## Job C: the app loads by district (full lane's e2e; about 5 hours)
+
+- **One loader:** `need(district, "far" | "full")` fetches, decodes and uploads a district's files; a promise when it's on the GPU.
+  The loading card waits for `need(start, "full")`, `need(common, "full")` and `need(d, "far")` for every other district of the place
+  you're in; then it lifts. Between frames (the picture service's slice, a strip of rows at a time, never a whole page in one) it
+  brings in `full` for the districts nearest you, and lets a far one's full pages go when the atlas is short of room.
+- **Drawing:** an atlas entry gets a scale (1, or 0.5 for a far copy). The painter picks per draw: the far copy only where the picture
+  is drawn at half size or less (it's then as sharp), or where the full one isn't in yet. That choice is in the painter alone.
+- **Load first, then show (Eric):** the start district is everything that can be drawn at over half size from where you start, so
+  the first frame is whole; nothing on screen swaps from soft to sharp after the card lifts.
+- **A lost context:** `need` again for what was held, under the card, as today.
+- **Boss dungeons (Eric's idea: a district you teleport into):** a dungeon is a district that no other district shows from afar.
+  Going in is `need(dungeon, "full")` under the same loading card, then the camera moves; coming out is the town's districts, still
+  held. No new loading code: a place is a list of districts, and the town is one such list.
+
+## Job D: the test plan with the town doubled (about 3 hours)
+
+- The plan and the picture list become things a test can hand in (today `street-plan.json` is imported by `camera.ts`, `street.ts`,
+  `rows.ts`, `minimap.ts` and `coliseum-shape.ts`, and one `N` is the world's width and its depth). A test plan: the town twice, side by
+  side, the second half's art under its own names, so its files, decoding and uploads are really twice the town's.
+- `@perf`, the slowed phone and a computer, runs taken in turn: our frame's parts on the same walk, and the tap to the first frame,
+  within 10% of today's town's.
+- Until then the grid's own proof is `test/town-grid.test.ts` (a town two and four times as wide: the same cells read, the same
+  things listed) and `e2e/town-street.spec.ts`, "only what's near".
+
+## Not planned: the ground on the GPU
+
+Measured Nov 28 (the decision note): the ground is about a quarter of our frame, bounded by the camera's rim whatever the town's size.
+If Eric's `/town?report` shows it mattering on his phone: a mesh of the plan's squares the GPU keeps, the camera's formula
+(`camera.ts` `toCam`, `proj`), the seam's inset and the haze step all in the vertex shader, one flat color a square, so the pixels
+stay as they are; the rows' sight lines as a small texture. It needs a second program and a draw of its own between the sky and the
+things, which the painter's one stream doesn't have today.
