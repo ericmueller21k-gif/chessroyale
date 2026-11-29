@@ -376,4 +376,7 @@ export const ZEBRA_UI = {
   barProp: ({ boss, moments, crowdMoved }) => <OvenTimers boss={boss} moments={moments} crowdMoved={crowdMoved} />,
   sideProp: true,
   board: (p) => ZebraLayer(p),
+  turnMoments: (b) => zebraTurnMoments(b),
+  // (A piece risen from his dough off its square until the rise's pop.)
+  shownBoard: ({ boss, moments, now, fen }) => zebraFen(boss, moments, now, fen),
 } satisfies BossUi;

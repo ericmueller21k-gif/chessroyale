@@ -2,11 +2,11 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bossBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
-import { growingRun, resetGrowing } from "./RecluseChild.ts";
+import { growingRun } from "./RecluseChild.ts";
+// (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
+import { ChandyLook, bossUi, everyBossUi, keepStranger, releaseStranger } from "./BossPowers.tsx";
 import { figure, onResetBeats, setFigureRun, suit } from "./boss-figure.ts";
 import { stanceAt } from "../characters/stance.ts";
-import { resetMoo } from "../characters/moo-state.ts";
-import { resetBirdie } from "../characters/birdie-state.ts";
 import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
 import type { BossView, GameView, Phase } from "../game.ts";
@@ -15,25 +15,6 @@ import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
 import { frameImage, prewarmAnims } from "./BossEffect.tsx";
-import { prewarmBigBoy } from "./BigBoy.tsx";
-import { prewarmGinger } from "./Ginger.tsx";
-import { prewarmBoingo } from "./Boingo.tsx";
-import { prewarmGrex } from "./Grex.tsx";
-import { keepStranger, prewarmStranger, releaseStranger } from "./Stranger.tsx";
-import { prewarmSawyer } from "./Sawyer.tsx";
-import { prewarmPig } from "./Pig.tsx";
-import { prewarmAlfil } from "./Alfil.tsx";
-import { prewarmHopper } from "./Hopper.tsx";
-import { prewarmSmudgy } from "./Smudgy.tsx";
-import { prewarmMoo } from "./Moo.tsx";
-import { prewarmChandy } from "./Chandy.tsx";
-import { prewarmBirdie } from "./Birdie.tsx";
-import { ChandyLook } from "./ChandyWeapon.tsx";
-import { prewarmGardener, resetGarden } from "./Gardener.tsx";
-import { prewarmTiger } from "./Tiger.tsx";
-import { resetTiger } from "../tiger-show.ts";
-import { prewarmFolio } from "./Folio.tsx";
-import { prewarmRecluse } from "./Recluse.tsx";
 import { coated } from "../characters/recluse.ts";
 import { CRITICAL, LOW, NORMAL, VoiceBubble, bossVoice, holdMs, type Priority } from "../speech.tsx";
 import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
@@ -73,11 +54,8 @@ onResetBeats(() => {
   started.clear();
   played.clear();
   inPlace.run = null;
-  resetMoo();
-  resetBirdie();
-  resetGarden();
-  resetTiger();
-  resetGrowing();
+  // (Each boss's screen's own state too: Moo's daze, Birdie's armor, Puddles' garden, Babur's show, the Hidden Boss's growing child.)
+  for (const ui of everyBossUi()) ui.reset?.();
 });
 export { resetBeats, setFigureRun, setSuitAt, type FigureRun } from "./boss-figure.ts";
 
@@ -312,40 +290,8 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     // what follows draws ahead from them without building a boss in one stall.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
     return prewarmAnims(chs.flatMap((ch) => Object.values(ch.anims)), () => {
-      // (Big Boy's snack, toss and bounce drawn ahead too: his bounce is big, and his snack plays seconds in.)
-      if (kit.ch.id === "bigboy") prewarmBigBoy(kit.ch.name, boss.crowdSide === "b" ? "blackPawn" : undefined);
-      // (Sawyer's split, cuts and board saw too: the split plays seconds in, after his first move.)
-      if (kit.ch.id === "sawyer") prewarmSawyer(kit.ch.name);
-      // (The Stranger's finisher's board art: his square's fire and ice, a piece burning.)
-      if (kit.ch.id === "stranger") prewarmStranger();
-      // (Wrangler's leap and lasso too: his long pull comes a move in; then his wind-up and haul.)
-      if (kit.ch.id === "pig") prewarmPig(kit.ch.name);
-      // (Ginger's ice: its crack, thin ice and thaw.)
-      if (kit.ch.id === "gingerbread") prewarmGinger();
-      // (Boingo's freeze, a piece his pie splatted twice: the cream heaping up, its loop and its slide.)
-      if (kit.ch.id === "clown") prewarmBoingo();
-      // (Grex's Roman candle: him, its shots and fireballs.)
-      if (kit.ch.id === "grex") prewarmGrex(kit.ch.name);
-      // (Alfil's cast, fusion and Slam, and the shadows his pieces cast while they're up.)
-      if (kit.ch.id === "alfil") prewarmAlfil(kit.ch.name);
-      // (Chub & Chirp's hop, cast and race, and the carrots.)
-      if (kit.ch.id === "hopper") prewarmHopper(kit.ch.name);
-      // (Smudgy's splash, reveal and Repaint, and the paint.)
-      if (kit.ch.id === "smudgy") prewarmSmudgy(kit.ch.name);
-      // (Moo's moonbeam, flurry and daze, his powered-up twins, his sit, and the beams on the board.)
-      if (kit.ch.id === "moo") prewarmMoo(kit.ch.name);
-      // (Puddles' tosses, watering and reactions, and the seeds, sweep and plants on the board.)
-      if (kit.ch.id === "gardener") prewarmGardener(kit.ch.name);
-      // (Babur's trip to the pump, his place, reactions and hoops, and the balloons and rings on the board.)
-      if (kit.ch.id === "tiger") prewarmTiger(kit.ch.name);
-      // (Folio's ink, its paper, the crease and Revision's strokes on the board.)
-      if (kit.ch.id === "folio") prewarmFolio();
-      // (The Hidden Boss's phase change: his rage, his leap onto the board, the book thrown down, the chant.)
-      if (kit.ch.id === "recluse") prewarmRecluse(boss.crowdSide);
-      // (Chandy's Dodge clones, the rifle's stages, his figure at each (his phone bar's too, "chandy-bar"), his board art.)
-      if (kit.ch.id === "chandy" || kit.ch.id === "chandy-bar") prewarmChandy();
-      // (Birdie's train, its crossing and smash, and his fall's cutscene picture.)
-      if (kit.ch.id === "birdie") prewarmBirdie();
+      // (His powers' own drawings too, his BossUi.prewarm: Big Boy's bounce, Sawyer's split, Birdie's train...)
+      bossUi(boss)?.prewarm?.(kit.ch, boss);
       // (Its attack on a king too: the God King's Last Stand, or its mate.)
       prewarmKingAttack(kit.ch.name);
     });

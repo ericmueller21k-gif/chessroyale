@@ -426,6 +426,13 @@ export const PIG_UI = {
     const show = !!sd && (!m || now >= m.at + SHOWDOWN.drawAt);
     return { over: show ? <Duels sd={sd!} orientation={orientation} /> : null };
   },
+  // (His long pull, lasso drag and showdown: the piece where it was until his tug, the line-up's pieces where they stood until each pair
+  // is yanked in (the moment draws them on their way); the eval bar keeps the position before.)
+  shownBoard: ({ boss, moments, now, fen }) => pigBoard(boss, moments, now, fen),
+  // (His leap and lasso too: his long pull comes a move in; then his wind-up and haul.)
+  prewarm: (ch) => {
+    if (ch.id === "pig") prewarmPig(ch.name);
+  },
 } satisfies BossUi;
 
 export type { LassoDrag, LongPull };

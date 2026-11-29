@@ -3,7 +3,7 @@ import { BIRDIE_CINEMATIC, BIRDIE_SIGN } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BIRDIE_TRAIN } from "../characters/effects/birdie.ts";
-import { noteArmor } from "../characters/birdie-state.ts";
+import { noteArmor, resetBirdie } from "../characters/birdie-state.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import type { BossView } from "../game.ts";
 import type { PieceDecor } from "../board/types.ts";
@@ -404,4 +404,13 @@ export const BIRDIE_UI = {
   ultimate: { name: "The Fall", when: "When he's lost enough" },
   moments: MOMENTS,
   board: (p) => birdieLayer(p),
+  turnMoments: (b) => birdieTurnMoments(b),
+  // (His train: the piece it smashes on its square until it rides, the line's pieces off the board while it rides (his layer draws them
+  // stepping aside), your king off its square once his train has hit it; the board doesn't animate those.)
+  shownBoard: ({ boss, moments, now, fen }) => birdieFen(boss, moments, now, fen),
+  // (His train, its crossing and smash, and his fall's cutscene picture.)
+  prewarm: (ch) => {
+    if (ch.id === "birdie") prewarmBirdie();
+  },
+  reset: () => resetBirdie(),
 } satisfies BossUi;

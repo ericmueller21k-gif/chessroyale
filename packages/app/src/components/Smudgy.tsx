@@ -290,4 +290,12 @@ export const SMUDGY_UI = {
   moments: MOMENTS,
   // His Repaint was his whole turn: no move to show.
   noMove: (boss) => (boss.powers?.repaint && boss.powers.repaint.at === boss.crowdMoves && !boss.lastMove ? REPAINT_LINE : null),
+  turnMoments: (b) => rookTakenMoment(b),
+  // (The rook where he lifted it until the paint covers his pawns, a revealed rook still a pawn until the paint drips off it (its move
+  // not named yet: `hush`), a Repaint's pieces in their old colors until each stroke.)
+  shownBoard: ({ boss, moments, now, fen }) => smudgyFen(boss, moments, now, fen),
+  // (His splash, reveal and Repaint, and the paint.)
+  prewarm: (ch) => {
+    if (ch.id === "smudgy") prewarmSmudgy(ch.name);
+  },
 } satisfies BossUi;

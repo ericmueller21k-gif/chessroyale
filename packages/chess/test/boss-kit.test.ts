@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BOSS_ROSTER, mulberry32 } from "@chessroyale/core";
-import { MatchRunner, applyMove, boardEnd, bossShowMs, bossTurnShowMs, keptEnPassant, landCheck, legalMoves, sanLineToUci, START_FEN } from "../src/index.ts";
+import { BOSS_ROSTER, mulberry32, type BossState } from "@chessroyale/core";
+import { MatchRunner, applyMove, birdieTurnMs, bigboyTurnMs, boardEnd, bossShowMs, bossTurnHoldMs, bossTurnShowMs, chandyTurnMs, folioTurnMs, fullMoonMs, gingerTurnMs, keptEnPassant, landCheck, landedEarlyMs, legalMoves, popOffMs, sanLineToUci, sawyerTurnMs, START_FEN, strangerTurnMs, zebraTurnMs } from "../src/index.ts";
 import { KIT_FIRST_MOVE, KIT_OPENING, KNOWN_STEPS, PROMOTION_OPT_OUT, StockfishMoves, epKept, fakeEngine, kitBattles, kitBosses, kitSettings, newPromotions, positionProblems, quickSearches, runBattle, unknownSteps } from "./boss-kit-lib.ts";
 
 /**
@@ -153,4 +153,51 @@ describe("the boss kit: every boss, every step", () => {
       expect([...kinds].filter((k) => !k.startsWith("step:") && k !== "warn").length, `no power event in ${def.id}'s battles`).toBeGreaterThan(0);
     }, 60_000 * (1 + EXTRA));
   }
+});
+
+describe("the one sum for his turn's hold (bossTurnHoldMs), every boss's battle (review of #1077, should-fix 1)", () => {
+  // (The eleven terms as the server and solo wrote them by hand before phase 0, each read from the input it read then: the server's from
+  // his view or his state, solo's all from the view. Each is also asked with the other input bare, so a boss's hook that reads the
+  // wrong one fails here even where his view and his state agree.)
+  type View = Parameters<typeof bossTurnHoldMs>[0];
+  type State = BossState;
+  const serverSum = (view: View, b: State) =>
+    landedEarlyMs(b) + fullMoonMs(view) + gingerTurnMs(view) + folioTurnMs(b) + popOffMs(b) + zebraTurnMs(b) + chandyTurnMs(b) + bigboyTurnMs(b) + sawyerTurnMs(view) + birdieTurnMs(view) + strangerTurnMs(view);
+  const soloSum = (v: View) =>
+    landedEarlyMs(v) + fullMoonMs(v) + gingerTurnMs(v) + folioTurnMs(v) + popOffMs(v) + zebraTurnMs(v) + chandyTurnMs(v) + bigboyTurnMs(v) + sawyerTurnMs(v) + birdieTurnMs(v) + strangerTurnMs(v);
+  /** Every way to ask: the server's two inputs, each against a bare one, and solo's view alone (problems, in words). */
+  const mismatches = (view: View, b: State, where: string): string[] => {
+    // (Bare: his id, his move count and an empty board, nothing more.)
+    const bare = { id: b.id, crowdMoves: b.crowdMoves, crowdSide: view.crowdSide, board: { fen: START_FEN, history: [] } } as unknown as View & State;
+    const out: string[] = [];
+    for (const [name, v, s] of [["server", view, b], ["view, bare state", view, bare], ["bare view, state", bare, b]] as const)
+      if (bossTurnHoldMs(v, s) !== serverSum(v, s)) out.push(`${where}, ${name}: ${bossTurnHoldMs(v, s)}, by hand ${serverSum(v, s)}`);
+    if (bossTurnHoldMs(view) !== soloSum(view)) out.push(`${where}, solo: ${bossTurnHoldMs(view)}, by hand ${soloSum(view)}`);
+    return out;
+  };
+
+  for (const def of kitBosses()) {
+    it(`${def.id}: before each of his moves, the one sum equals the eleven terms, from the server's two inputs and from solo's view`, async () => {
+      const wrong: string[] = [];
+      let checked = 0;
+      for (const battle of kitBattles(def, MAX_MOVES, EXTRA)) {
+        await runBattle(battle, null, (r, _fen, who) => {
+          if (who !== "boss") return;
+          const b = r.state.boss!;
+          wrong.push(...mismatches(r.bossView()!, b, `?power=${battle.test || "none"}, move ${b.crowdMoves}`));
+          checked++;
+        });
+      }
+      expect(wrong.slice(0, 5).join("\n")).toBe("");
+      expect(checked).toBeGreaterThan(5);
+    }, 60_000 * (1 + EXTRA));
+  }
+
+  it("Alfil's early landing and Big Boy's toppled tower (seen in no short battle) are read from his state, as the server did", () => {
+    const b = { id: "alfil", crowdMoves: 3, crowdSide: "w", board: { fen: START_FEN, history: [] }, powers: { landed: { early: true, at: 3 }, events: [{ kind: "topple", by: "crowd" }] } } as unknown as State;
+    expect(landedEarlyMs(b)).toBeGreaterThan(0);
+    expect(bigboyTurnMs(b)).toBeGreaterThan(0);
+    expect(mismatches(b as unknown as View, b, "crafted")).toEqual([]);
+    expect(bossTurnHoldMs({ id: "alfil", crowdMoves: 3, crowdSide: "w", board: { fen: START_FEN, history: [] } } as unknown as View, b)).toBe(landedEarlyMs(b) + bigboyTurnMs(b));
+  });
 });

@@ -16,7 +16,7 @@ import type { SoundName } from "../sound.ts";
 import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
 import { NORMAL, bossVoice } from "../speech.tsx";
-import { FLY_MS, LAND_MS, colorLook, flyAnim, landAnim, landBeats, noteTiger, popReactAt, pumpShows, ringShows, type EndShow, type TigerShow } from "../tiger-show.ts";
+import { FLY_MS, LAND_MS, colorLook, flyAnim, landAnim, landBeats, noteTiger, popReactAt, resetTiger, pumpShows, ringShows, type EndShow, type TigerShow } from "../tiger-show.ts";
 import { SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, figureRestBox, playInPlace, type FigureMove } from "./BossCharacter.tsx";
 import { casterPoint, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
@@ -592,4 +592,9 @@ export const TIGER_UI = {
   // (A tower floor of several: the pump in his part of the split bar, 1x, phone and computer: Nov 20.)
   towerProp: true,
   board: (p) => ({ over: <TigerLayer {...p} /> }),
+  // (Babur's trip to the pump, his place, reactions and hoops, and the balloons and rings on the board.)
+  prewarm: (ch) => {
+    if (ch.id === "tiger") prewarmTiger(ch.name);
+  },
+  reset: () => resetTiger(),
 } satisfies BossUi;

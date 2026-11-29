@@ -560,6 +560,8 @@ const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSetting
  */
 export const STRANGER: BossRules = {
   id: "stranger",
+  // (What plays while he thinks, his thinking waiting for it: his block, his finisher. BossRules.turnHoldMs.)
+  turnHoldMs: (view) => strangerTurnMs(view),
   // (The trigger waits for his move: each storm turn's pick comes with it.)
   triggerAtHisTurn: true,
   // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed.

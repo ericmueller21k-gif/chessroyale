@@ -1051,4 +1051,15 @@ export const STRANGER_UI = {
       ),
     };
   },
+  turnMoments: (b) => strangerTurnMoments(b),
+  // (His finisher, while he thinks: his move on the board from the moment it kills your piece, until his move shows; his storm's scene:
+  // the pieces it nudges aside off the board. Under everyone's board.)
+  shownBoard: ({ boss, moments, now, fen, orientation }) => {
+    const shown = strangerBoard(boss, moments, now, fen, orientation);
+    return shown ? { ...shown, under: true } : null;
+  },
+  // (His finisher's board art: his square's fire and ice, a piece burning.)
+  prewarm: (ch) => {
+    if (ch.id === "stranger") prewarmStranger();
+  },
 } satisfies BossUi;

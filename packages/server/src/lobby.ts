@@ -18,19 +18,11 @@ import {
   bossTurnShowMs,
   bossThinkMs,
   fireShows,
-  landedEarlyMs,
-  fullMoonMs,
-  gingerTurnMs,
-  zebraTurnMs,
-  bigboyTurnMs,
-  chandyTurnMs,
-  strangerTurnMs,
+  bossTurnHoldMs,
   dodgeSeen,
   dodgeOver,
   popOffMs,
   popOffPending,
-  folioTurnMs,
-  sawyerTurnMs,
   birdieTurnMs,
   birdieImpactMs,
   powerWinShowMs,
@@ -2478,7 +2470,8 @@ export class LobbyCore {
     const burnt = fireShows(b);
     // (Alfil's pieces came down early after your move: their landing plays first too; so does Moo's Full Moon, his
     // transformation at the start of his turn, Ginger's Super Freeze and Sawyer's Saw Swap; the Stranger's block, a piece of his just taken.)
-    const own = landedEarlyMs(b) + fullMoonMs(view) + gingerTurnMs(view) + folioTurnMs(b) + popOffMs(b) + zebraTurnMs(b) + chandyTurnMs(b) + bigboyTurnMs(b) + sawyerTurnMs(view) + birdieTurnMs(view) + strangerTurnMs(view);
+    // (Every boss's own hold, summed in one place: bossTurnHoldMs, as solo asks it.)
+    const own = bossTurnHoldMs(view, b);
     // (Birdie's moments begin with this thinking: when, kept for every message of it, so a device rejoining carries them on. A second
     // thinking of the same turn, if any, keeps the first's.)
     const turn = view.powers?.turn ?? -1;

@@ -14,6 +14,7 @@ import {
   bossThinkMs,
   chooseBeams,
   crowdAllowed,
+  bossTurnHoldMs,
   fullMoonMs,
   initPowers,
   legalMoves,
@@ -394,6 +395,9 @@ describe("Full Moon", () => {
     const view = r.bossView()!;
     expect(fullMoonMs(view)).toBe(MOO_FX.fullMoon + MOO_CINEMATIC.tailPadMs);
     expect(bossThinkMs(view, false, fullMoonMs(view))).toBeGreaterThanOrEqual(MOO_FX.fullMoon);
+    // (The one sum solo and the server ask, his own hold in it, read the same from his view or his state: bossTurnHoldMs.)
+    expect(bossTurnHoldMs(view)).toBe(fullMoonMs(view));
+    expect(bossTurnHoldMs(view, r.boss!)).toBe(fullMoonMs(view));
     expect(r.bossMoveKind()).toBe("best");
   });
 

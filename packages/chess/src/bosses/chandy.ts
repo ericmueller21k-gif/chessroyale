@@ -1011,6 +1011,8 @@ function landMove(c: ChandyState, t: TurnContext): ChandyState {
 
 export const CHANDY: BossRules = {
   id: "chandy",
+  // (What plays while he thinks, his thinking waiting for it: the queen lock's shot, a taught capture's lock. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.chandyTurnMs(state),
   ultimateMax: BOSS_POWERS.maxUltimates["chandy"],
   spentMeterShown: true,
   // His own rage meter (Eric, Nov 16): from the fifth upgrade, over dodgeAfterMoves of your moves; nothing else fills or drains it.

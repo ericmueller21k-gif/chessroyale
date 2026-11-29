@@ -259,6 +259,8 @@ const hisMarks = (marks: readonly DoughMark[], turn: number): DoughMark[] => mar
 
 export const ZEBRA: BossRules = {
   id: "zebra",
+  // (What plays while he thinks, his thinking waiting for it: his dough and Gold Plate as your move lands. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.zebraTurnMs(state),
   // Gold Plate: the meter full as a turn begins (with a piece to gild), its warning that turn; at the start of his turn after it,
   // as the crowd's move lands (afterCrowdMove). The trigger (`ultNext`, kept): at the start of his next turn, without the warning.
   ultimateOnHisTurn: true,
