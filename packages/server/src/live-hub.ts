@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { BOSS_ROSTER, CAPACITY, FRIENDS, FRONT_DOOR, HIDDEN_ROOM, bossInText, hiddenRoomSettings, pausedLine, type Activity, type ItemLook, type PawnColor } from "@chessroyale/core";
 import { d1Sql, ensureSchema } from "./accounts.ts";
-import { LiveBoard, pruneLive, typicalWait, writeLastSeen, type LiveCounts, type LiveHealth, type LobbySummary, type Presence } from "./live.ts";
+import { LiveBoard, gamesToday, pruneLive, typicalWait, writeLastSeen, type LiveCounts, type LiveHealth, type LobbySummary, type Presence } from "./live.ts";
 import { countCall } from "./ops.ts";
 import { GlobalChat, TEST_GLOBAL_CHAT, type GlobalChatSnapshot, type GlobalLine, type GlobalPost, type GlobalSender } from "./global-chat.ts";
 import { TOWN_CHAT_ROOM, TownChat, type ChallengeNote, type TownLine, type TownPost, type TownSender, type TownSnapshot } from "./town-chat.ts";
@@ -149,7 +149,9 @@ export class LiveHub extends DurableObject<Env> {
         this.waits = { at: now, value: this.waits?.value ?? { crowd: null, boss: null } };
       }
     }
-    return this.board.counts(now, this.waits?.value ?? { crowd: null, boss: null }, only);
+    // (Home's "N games played today": D1 at most every GAMES_TODAY.refreshMinutes, kept in memory between: live.ts gamesToday.)
+    const games = this.env.DB ? await gamesToday(d1Sql(this.env.DB), now).catch(() => null) : null;
+    return { ...this.board.counts(now, this.waits?.value ?? { crowd: null, boss: null }, only), gamesToday: games };
   }
 
   /** The live line's numbers (each Worker instance asks at most every 3 s). `only`: the live window's match is that lobby's (a test switch). */

@@ -10182,6 +10182,19 @@ button.fd-logo {
 .fd-live strong {
   color: var(--fd-text);
 }
+/* The live line's numbers in HunChess gold and bold, the logo's "Chess" (Eric, Nov 28). */
+.fd-live .live-num,
+.rc-online .live-num {
+  color: var(--fd-gold-text);
+  font-weight: 700;
+}
+/* One line whatever the numbers (Nov 28: "1,234 online · 123,456 games played today" wrapped at 320 px and pushed home down). */
+.fd-live-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .fd-dot {
   width: 10px;
   height: 10px;
@@ -16919,6 +16932,8 @@ img.qicon {
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rc-online b {
   color: var(--fd-text);
