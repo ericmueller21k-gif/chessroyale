@@ -59,7 +59,7 @@ function dodgeStep(lobby: BossLobby) {
   }
   const r = tl.rounds[d.results.length]!;
   if (t >= r.closeAt) {
-    runner.applyStep(l.votes);
+    runner.applyStep(l.votes, "dodge");
     l.round++;
     l.votes = {};
   }

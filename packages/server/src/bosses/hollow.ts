@@ -87,7 +87,7 @@ function lightsStep(lobby: BossLobby) {
   }
   const missed: Record<string, number> = {};
   for (const id of Object.keys(l.taps)) missed[id] = lightsMine(lobby, id).reduce((n, r, i) => n + (runner.boss!.powers!.lightsOut!.rounds[i]!.pieces.length - r.found.length), 0);
-  runner.applyStep(missed);
+  runner.applyStep(missed, "lightsout");
   lobby.r.lights = undefined;
   lobby.requestBoss();
 }

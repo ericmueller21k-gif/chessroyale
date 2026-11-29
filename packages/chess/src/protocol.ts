@@ -810,20 +810,23 @@ export interface NetLeft {
   result: { placement: number; players: number; ranked: boolean; partied?: true } | null;
 }
 
-/** A battle on the Maia brain, as the lobby tells the host's device (bossBrainFor's plan). */
 /**
  * A step of his battle that isn't his move, asked of the host (the boss request's `step`; BossRules.steps): whose it is (his id), the
- * kind due, what his sheet asks the host's engines (BossStep.ask: the candidates, the roll), and `pass`: it can be his whole turn under the
- * pass guard (BossStep.passGuard), so the answer may be PASS_WAIT. Asked only of an app whose hello says `steps`; the server lands
- * whatever comes back through the step's own checks (MatchRunner.applyStep).
+ * kind due, and what his sheet asks the host's engines (BossStep.ask: the candidates, the roll). Asked only of an app whose hello says
+ * `steps`; the server lands whatever comes back through the step's own checks (MatchRunner.applyStep).
  */
 export interface NetBossStep {
   boss: string;
   kind: string;
   ask: unknown;
+  /**
+   * Informational: it can be his whole turn under the pass guard (BossStep.passGuard), so the answer may be PASS_WAIT. No app reads it:
+   * each sheet's `answer` decides PASS_WAIT by its kind (the review's N3).
+   */
   pass?: true;
 }
 
+/** A battle on the Maia brain, as the lobby tells the host's device (bossBrainFor's plan). */
 export interface NetBossBrain {
   brain: BossBrain;
   rating: number;

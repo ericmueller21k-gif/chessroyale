@@ -240,13 +240,16 @@ describe("boss powers online", () => {
     const f = L.last("p1", "bossRequest")!;
     expect(f.step?.kind).toBe("funhouse");
     const crowdOk = L.core.save().runner!.state.boss!.powers!.pies!.map((x) => x.square);
-    if (f.allowed) expect(f.allowed.some((m) => crowdOk.includes(m.slice(2, 4)))).toBe(false);
+    // (The crowd's allowed moves are the step's ask's (the review's N1): the runner's, none onto a pie.)
+    const allowed = (f.step!.ask as { allowed: string[] | null }).allowed;
+    expect(allowed).toEqual((L.core as unknown as { runner: MatchRunner }).runner.crowdAllowed());
+    expect((allowed ?? legalMoves(f.fen)).some((m) => crowdOk.includes(m.slice(2, 4)))).toBe(false);
     expect(L.core.record.phase).toBe("boss");
     const scoresBefore = L.core.save().runner!.state.players.map((p) => p.finalLosses.length);
     hostBoss(L);
     const fun = L.last("p2", "boss")!;
     const played = fun.boss.powers!.funhouse!;
-    expect(played.move).toBe((f.allowed ?? legalMoves(f.fen))[0]);
+    expect(played.move).toBe((allowed ?? legalMoves(f.fen))[0]);
     expect(played.san).toBeTruthy();
     expect(fun.boss.powers!.events.map((e) => e.kind)).toContain("funhouse");
     expect(fun.boss.powers!.angle).toBe(180);
@@ -292,11 +295,54 @@ describe("boss powers online", () => {
     L.advance(16_000);
     const fun = L.last("p1", "boss")!;
     expect(fun.boss.powers!.funhouse!.move).toBeTruthy();
-    expect(f.allowed ?? legalMoves(f.fen)).toContain(fun.boss.powers!.funhouse!.move);
+    expect((f.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(f.fen)).toContain(fun.boss.powers!.funhouse!.move);
     expect(L.core.save().runner!.state.players.map((p) => p.finalLosses.length)).toEqual(scoresBefore);
     // Then the boss's own move is asked for.
     L.advance(fun.until - L.now + 10);
     expect(L.last("p1", "bossRequest")!.step).toBeUndefined();
+  });
+
+  it("the host gone mid-funhouse beside a tab left open across a deploy (no hello `steps`): the request goes at once to a device that answers steps, never to the old tab, which misses nothing (the review's S2)", () => {
+    // (P1, the computer, hosts; P2 a computer whose tab is old (pickHost's first choice by device); P3 a phone that answers steps.)
+    const battle = (steps: boolean[]) => {
+      const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "clown", bossPowerTest: "funhouse" });
+      const ids = steps.map((_, i) => `p${i + 1}`);
+      steps.forEach((ok, i) => L.core.connect(undefined, `P${i + 1}`, i === 2 ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, ok));
+      L.core.message("p1", { t: "start" });
+      L.advance(1000);
+      L.advance(60_000);
+      crowdMove(L, ids);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      crowdMove(L, ids);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      const f = L.last("p1", "bossRequest")!;
+      expect(f.step?.kind).toBe("funhouse");
+      expect(L.last("p2", "bossRequest")).toBeUndefined();
+      for (const id of ids) L.inbox.set(id, []);
+      L.core.disconnect("p1");
+      return { L, f };
+    };
+    const { L, f } = battle([true, false, true]);
+    // The phone hosts now, asked the same funhouse at once; the old tab is sent nothing and isn't counted as asked.
+    expect(L.core.save().hostId).toBe("p3");
+    const again = L.last("p3", "bossRequest")!;
+    expect(again).toMatchObject({ key: f.key, step: f.step });
+    expect(L.last("p2", "bossRequest")).toBeUndefined();
+    expect(L.core.save().bossCheck!.asked).not.toContain("p2");
+    L.core.message("p3", { t: "bossMove", key: f.key, move: ((again.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(f.fen))[0]! });
+    expect(L.last("p2", "boss")!.boss.powers!.funhouse!.move).toBe(((f.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(f.fen))[0]);
+    expect(L.core.save().bossMisses?.p2).toBeUndefined();
+    // Nobody else answers steps: nothing sent to the old tab; at the timeout the random fallback, and the old tab missed nothing.
+    const { L: M, f: g } = battle([true, false]);
+    expect(M.last("p2", "bossRequest")).toBeUndefined();
+    expect(M.core.save().bossCheck!.asked).not.toContain("p2");
+    M.advance(16_000);
+    const fun = M.last("p2", "boss")!;
+    expect(((g.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(g.fen))).toContain(fun.boss.powers!.funhouse!.move);
+    expect(M.last("p2", "bossRequest")).toBeUndefined();
+    expect(M.core.save().bossMisses?.p2).toBeUndefined();
   });
 
   it("a random boss avoids the one most of the lobby met last; only playable bosses are met", () => {
@@ -1038,6 +1084,47 @@ describe("Big Boy online", () => {
     expect(shown.boss.powers!.events.at(-1)).toEqual({ kind: "bounce", turn: 2 });
   });
 
+  it("a step's answer an older server held for your queen banner (`bossPending`): restored, it lands as the step, never as his move (the review's S1)", () => {
+    const patch = { ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "bigboy", bossPowerTest: "bounce" };
+    const L = raid({ bossId: "bigboy", bossPowerTest: "bounce" });
+    play(L);
+    hostBoss(L);
+    // (His queen where a crowd pawn takes it, as in "the bounce waits for QUEEN SLAIN!".)
+    const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+    const board = runner.boards.get(0)!;
+    const ply = board.history.length;
+    const { fen, take } = queenEnPrise(board.fen, runner.state.boss!.powers!.tower?.square ?? null);
+    runner.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen }] });
+    toRound(L);
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "pick", key: L.last(id, "round")!.key, move: take });
+    expect(L.hostScores("p1")).toBe(true);
+    L.advance(30_000);
+    const ask = L.last("p1", "bossRequest")!;
+    const pick = asks(ask, "bounce")![2]!;
+    // The host's bounce in at once: held for the banner.
+    L.core.message("p1", { t: "bossMove", key: ask.key, move: pick });
+    expect(L.core.record.bossPending).toBe(pick);
+    expect(L.core.record.bossKey).toBeUndefined();
+    // (The record as an older server stored it, the answer held: no `step`, the step's kind in `bossKind`, its candidates beside it.)
+    const { step: _step, ...rest } = structuredClone(L.core.save());
+    const old = { ...rest, bossKind: "bounce", bounceCandidates: asks(ask, "bounce") } as unknown as ReturnType<typeof L.core.save>;
+    let now = L.now;
+    const sent: Msg[] = [];
+    const refused = vi.spyOn(console, "error");
+    const core = new LobbyCore(old, { now: () => now, send: (_id, msg) => sent.push(msg as Msg), icon: () => undefined }, library, mulberry32(7), { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...patch });
+    expect(core.save().step).toMatchObject({ boss: "bigboy", kind: "bounce", ask: ask.step!.ask });
+    expect(core.save().timer?.kind).toBe("bossPlay");
+    // Past the banner: the bounce lands, the board bounced, not a move of his.
+    now = core.save().bossMinAt! + 10;
+    core.alarm();
+    const shown = [...sent].reverse().find((m) => m.t === "boss") as Extract<Msg, { t: "boss" }>;
+    expect(shown.boss.board.fen).toBe(pick);
+    expect(shown.boss.board.history.at(-1)).toBe(take);
+    expect(shown.boss.powers!.events.at(-1)).toMatchObject({ kind: "bounce" });
+    expect(refused).not.toHaveBeenCalled();
+    expect(core.save().step).toBeUndefined();
+  });
+
   it("the admins' trigger: the bounce at the start of his turn after the crowd's move, without the warning", () => {
     const L = raid({ bossId: "bigboy" });
     expect(L.core.ultimateTrigger("p1", true)).toBe(true);
@@ -1445,7 +1532,8 @@ describe("Alfil online", () => {
         const req = asked(L);
         if (!req) return;
         if (asks(req, "tusks", "fuse") || asks(req, "slam")) {
-          sent.push({ what: "pick", land: req.land });
+          // (A pick's pieces in the air are its step's ask's, as the fusion's are: the review's N1.)
+          sent.push({ what: "pick", land: req.land ?? (req.step!.ask as { land?: unknown }).land });
           answer(L, req.key, (asks(req, "tusks", "fuse") ?? asks(req, "slam"))![0] ?? "");
           continue;
         }
@@ -1704,7 +1792,7 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
     L.advance(5_000);
     // (The pass guard on the host's engine: no candidates, no move asked for; the placement is the server's own.)
     const req = asked(L);
-    expect(req.step?.pass).toBe(true);
+    expect(req.step).toEqual({ boss: "hopper", kind: "carrots", ask: {}, pass: true });
     expect(sideToMove(req.fen)).toBe("b");
     expect(asks(req, "tusks", "fuse") ?? asks(req, "slam") ?? asks(req, "hop") ?? req.allowed ?? req.brain ?? req.race).toBeUndefined();
     expect(runnerOf(L).boss!.powers!.carrots ?? null).toBeNull();

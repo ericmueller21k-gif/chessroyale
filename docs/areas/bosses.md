@@ -1262,7 +1262,8 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
   (the host answers the request's `step` with his sheet's `answer`: `answerStep`; a timed one also adds a line to `server/src/bosses/index.ts`;
   [2026-11-29-boss-steps-online.md](../decisions/2026-11-29-boss-steps-online.md)); solo still names each step. One play a turn per kind; a step
   with rounds is `timed`. Its `due` turns false once it has played, `apply(null)` too (the kit fails one that never clears); `wholeTurn` and
-  `passGuard` go by the kind due, `passGuard` being the request's `pass`. A step goes only to an app whose hello says `steps` (an old tab: its fallback);
+  `passGuard` go by the kind due, `passGuard` being the request's `pass` (informational). A step goes only to an app whose hello says `steps`:
+  one rule, `canAnswer`, picks every host and checker while a step is asked (an old tab never; none left: its fallback);
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in
