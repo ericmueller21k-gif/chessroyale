@@ -14012,6 +14012,9 @@ button.fd-seat {
   }
   .fd-root.framed .fd-home:not(.queueing) {
     max-width: none;
+    /* Centered down the window as one block, not left at the top with the window's empty space under it (Eric, Nov 29: "center the
+       whole center stuff on desktop"); set by the window, never by what's in it, so nothing moves as it fills. */
+    justify-content: safe center;
   }
   /* Your pawn's card fills its column from the top (Eric: it sat low, with a big empty space above it). */
   .fd-root.framed .fd-hero {
