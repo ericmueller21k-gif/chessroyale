@@ -160,7 +160,29 @@ export interface TowerRunView {
  * a floor of his own won with him on it, solo or party). What a raid's and a party's pick are checked against, and GET /api/tower's.
  */
 export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> {
-  return (await sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId)).map((r) => r.boss);
+  return (await unlockRows(sql, userId)).filter((b) => !b.startsWith(FAREWELL));
+}
+
+/**
+ * A boss's farewell seen (Eric, Nov 27: the first time you beat the Stranger, he's still in the floor room when you come back, says his two
+ * lines and walks out; once): kept as a row of its own in `boss_unlocks` (`farewell:<boss>`, when it played to its end), so it needs no
+ * new column, and it goes where the unlock goes (a guest's sign-in, deleting the account). A boss unlocked with no such row: his farewell
+ * is pending (GET /api/tower's `farewell`).
+ */
+const FAREWELL = "farewell:";
+const unlockRows = async (sql: Sql, userId: string): Promise<string[]> =>
+  (await sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId)).map((r) => r.boss);
+/** The bosses unlocked whose farewell hasn't played to its end yet, from the account's `boss_unlocks` rows. */
+export const pendingFarewells = (rows: readonly string[]): string[] => rows.filter((b) => !b.startsWith(FAREWELL) && !rows.includes(FAREWELL + b));
+
+/** POST /api/tower/farewell {boss}: his farewell played to its end: never again (a boss not unlocked: nothing written). The farewells still pending. */
+export async function seenFarewell(sql: Sql, userId: string, boss: unknown, now: number): Promise<{ farewell: string[] }> {
+  const rows = await unlockRows(sql, userId);
+  if (typeof boss === "string" && pendingFarewells(rows).includes(boss)) {
+    await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, FAREWELL + boss, now);
+    return { farewell: pendingFarewells([...rows, FAREWELL + boss]) };
+  }
+  return { farewell: pendingFarewells(rows) };
 }
 
 /**
@@ -175,6 +197,8 @@ export interface TowerState {
   runs: Record<TowerKind, TowerRunView | null>;
   best: Record<TowerKind, number>;
   unlocked: string[];
+  /** The bosses unlocked whose farewell in the floor room is still to play (seenFarewell): the first unlock's, once. */
+  farewell: string[];
 }
 
 /** An answer: its HTTP status and body. */
@@ -334,18 +358,19 @@ const floorResting = (run: TowerRun, pool: readonly string[]) => sideRefusal(run
 
 /** GET /api/tower: your open runs (between floors, the next floor's bosses as dealt now) and your bests. */
 export async function towerState(sql: Sql, userId: string, pool: readonly string[]): Promise<TowerState> {
-  const [rows, bests, unlocked] = await Promise.all([
+  const [rows, bests, marks] = await Promise.all([
     sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, userId),
     sql.all<{ kind: string; floor: number }>("SELECT kind, floor FROM tower_best WHERE user_id = ?", userId),
-    towerUnlocks(sql, userId),
+    unlockRows(sql, userId),
   ]);
+  const unlocked = marks.filter((b) => !b.startsWith(FAREWELL));
   const names = await namesOf(sql, rows.flatMap((r) => (r.kind === "party" ? (membersOf(r.members)?.uids ?? []) : [])));
   const run = (kind: TowerKind) => {
     const row = rows.find((r) => r.kind === kind);
     return row ? viewOf(row, pool, names) : null;
   };
   const best = (kind: TowerKind) => bests.find((b) => b.kind === kind)?.floor ?? 0;
-  return { runs: { solo: run("solo"), party: run("party") }, best: { solo: best("solo"), party: best("party") }, unlocked };
+  return { runs: { solo: run("solo"), party: run("party") }, best: { solo: best("solo"), party: best("party") }, unlocked, farewell: pendingFarewells(marks) };
 }
 
 /**
@@ -645,7 +670,7 @@ export interface TowerEnv {
 /** An admin's jump to a floor (setTowerFloor): admins only, by the server's own list (ADMIN_EMAILS); anyone else is answered 404. */
 const ADMIN_FLOOR = "/api/tower/admin/floor";
 /** The routes under /api/tower whose body is JSON (POST). */
-const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", ADMIN_FLOOR]);
+const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", ADMIN_FLOOR]);
 
 /**
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
@@ -659,6 +684,7 @@ const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/f
  *     answer for the last result taken, sent again) | 409 {message, run, best, fight?} (read the run again) | 409 {message, confirm}
  *   POST /api/tower/stop {fight?, moves?} → {stopped: "between" | "free" | "lost", run, status?, lives?, lost?, …} | 409
  *   POST /api/tower/admin/floor {floor} → {message, floor, run} | 400 | 404 (not an admin) | 409 {message, fight, run} (a floor under way)
+ *   POST /api/tower/farewell {boss} → {farewell} (seenFarewell)
  */
 export async function towerResponse(request: Request, sql: Sql, userId: string, env: TowerEnv, now: number): Promise<Response | null> {
   const path = new URL(request.url).pathname;
@@ -674,7 +700,8 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
     const body = ((await request.json().catch(() => null)) ?? {}) as { floor?: unknown };
     return answer(await setTowerFloor(sql, userId, now, body, { pool }));
   }
-  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown };
+  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown };
+  if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
   if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool }));
