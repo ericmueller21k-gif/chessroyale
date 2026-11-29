@@ -16457,24 +16457,14 @@ img.qicon {
   background: repeating-linear-gradient(115deg, #7e1d5c 0 6cqw, #5b21b6 6cqw 12cqw);
   border-color: #fde68a;
 }
-/* One face for the name, the title and the line under it (Eric, Nov 28: "All the words look different"): the app's own Archivo,
-   the same on a phone and a computer. Sizes: PowerBanner's fitBanner (the title's lines one size, at most two). The name on a
-   dark plate above the title, so the stripes never eat it. docs/decisions/2026-11-28-banner-consistent.md. */
+/* The old look, the new fit (Eric, Nov 29: "the ones on the left win out completely ... we want to use the style for all of the
+   text on the left ... but just with the proper alignment"): the name in the pixel face (`.kc-label`), the title in the cut-in's
+   heavy italic (`.fb-text`), the line in capitals; centered, the title's lines one size, at most two (PowerBanner's fitBanner).
+   docs/decisions/2026-11-29-banner-old-look.md (Nov 28's one face: 2026-11-28-banner-consistent.md). */
 .fight-banner.power-cut .kc-words {
   max-width: 42cqw;
-  font-family: Archivo, system-ui, sans-serif;
 }
 .fight-banner.power-cut .kc-label {
-  font-family: inherit;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  padding: 0.18em 0.65em;
-  border-radius: 999px;
-  background: rgba(8, 6, 16, 0.78);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
-  text-shadow: none;
   color: #fecaca;
   white-space: nowrap;
 }
@@ -16482,7 +16472,6 @@ img.qicon {
   color: #bae6fd;
 }
 .fight-banner.power-cut .kc-text {
-  font-family: inherit;
   text-shadow:
     5px 5px 0 #0b0b1a,
     0 0 var(--fb-glow, 24px) rgba(252, 165, 165, 0.9);
@@ -16501,18 +16490,10 @@ img.qicon {
 .fight-banner.power-cut .fb-sub {
   max-width: 100%;
   margin-top: 0.8cqw;
-  font-family: inherit;
-  font-size: 3.6cqw;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: 3.4cqw;
   line-height: 1.2;
-  text-transform: none;
   text-align: center;
   text-wrap: balance;
-  /* (The title's dark outline, so it reads on any tone's stripes.) */
-  -webkit-text-stroke: 3px #0b0b1a;
-  paint-order: stroke fill;
-  text-shadow: 2px 2px 0 #0b0b1a;
 }
 /* The rage meter in the boss bar: fills as the boss loses material; flashes for the warning. */
 .rage-meter {

@@ -364,23 +364,26 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
 }
 
 /**
- * The power banner's type (Eric, Nov 28: "All the words look different… his name looks weird… the worlds is, like, bigger than
- * the rest"): one face, the app's own Archivo (the same on a phone and a computer), for the name, the title and the line under it;
- * the title's lines one size. Sizes in cqw (hundredths of the board's width: styles.css, `.power-cut`), so the fit needs no layout.
+ * The power banner's type (Eric, Nov 29: "the ones on the left win out completely ... the style for all of the text on the left ...
+ * just with the proper alignment"): the cut-in's own faces, as before Nov 28: the title in the heavy italic (`.fb-text`), the name
+ * in the pixel face (`.kc-label`), the line in capitals; kept from Nov 28: centered, the title's lines one size, at most two. Sizes
+ * in cqw (hundredths of the board's width: styles.css, `.power-cut`), so the fit needs no layout.
  */
-export const BANNER_FONT = "Archivo, system-ui, sans-serif";
+export const BANNER_FONT = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
+/** The name's face (styles.css `.kc-label`). */
+export const NAME_FONT = '"Press Start 2P", ui-monospace, monospace';
 /** The words' share of the banner (cqw): between the boss's portrait and your pawn (styles.css, `.power-cut .kc-words`). */
 const ROOM = 42;
-/** The title's size when it fits (cqw), and the name's. */
+/** The title's size when it fits (cqw), and the name's (`.kc-label`'s own). */
 const TITLE_MAX = 8;
-const NAME_MAX = 3.6;
+const NAME_MAX = 2.6;
 
 let measurer: CanvasRenderingContext2D | null | undefined;
-/** A text's width in ems, in the banner's face (a canvas: no layout); a rough width where there's no canvas (unit tests). */
-const ems = (text: string, weight: string, spacing: number): number => {
+/** A text's width in ems, in `face` (a canvas: no layout); a rough width where there's no canvas (unit tests). */
+const ems = (text: string, weight: string, spacing: number, face: string = BANNER_FONT): number => {
   measurer ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   if (!measurer) return text.length * (0.72 + spacing);
-  measurer.font = `${weight} 100px ${BANNER_FONT}`;
+  measurer.font = `${weight} 100px ${face}`;
   return measurer.measureText(text).width / 100 + text.length * spacing;
 };
 
@@ -389,8 +392,8 @@ const ems = (text: string, weight: string, spacing: number): number => {
  * the size that fits its longest line in the words' share (never above TITLE_MAX); the name on one line, smaller only if it must.
  * (Before: each word wrapped on its own and the longest one sized the title, so "STORM OF TWO WORLDS!" took three ragged lines.)
  */
-export function fitBanner(text: string, name: string, measure = ems): { lines: string[]; size: number; nameSize: number } {
-  // (Margin: the letters' stroke and shadow; the name's plate.)
+export function fitBanner(text: string, name: string, measure: (text: string, weight: string, spacing: number, face?: string) => number = ems): { lines: string[]; size: number; nameSize: number } {
+  // (Margin: the letters' stroke and shadow.)
   const wide = (line: string) => measure(line, "italic 900", 0.02) + 0.15;
   const words = text.split(" ");
   let lines = [text];
@@ -401,7 +404,7 @@ export function fitBanner(text: string, name: string, measure = ems): { lines: s
     if (w < longest && longest * TITLE_MAX > ROOM) [lines, longest] = [two, w];
   }
   const size = Math.min(TITLE_MAX, ROOM / longest);
-  const nameSize = Math.min(NAME_MAX, ROOM / (measure(name.toUpperCase(), "800", 0.08) + 1.3));
+  const nameSize = Math.min(NAME_MAX, ROOM / (measure(name, "400", 0.06, NAME_FONT) + 0.3));
   return { lines, size: Math.floor(size * 100) / 100, nameSize: Math.floor(nameSize * 100) / 100 };
 }
 
@@ -414,8 +417,9 @@ export function PowerBanner({ boss, side, text, sub, tone = "", ms }: { boss: Bo
   // (Fitted again once the face has loaded, where a battle opens before it has: measured in the fallback until then.)
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
-    const face = `italic 900 10px ${BANNER_FONT}`;
-    if (typeof document !== "undefined" && document.fonts && !document.fonts.check(face)) void document.fonts.load(face).then(() => setLoaded(1), () => undefined);
+    if (typeof document === "undefined" || !document.fonts) return;
+    const faces = [`italic 900 10px ${BANNER_FONT}`, `400 10px ${NAME_FONT}`].filter((f) => !document.fonts.check(f));
+    if (faces.length) void Promise.all(faces.map((f) => document.fonts.load(f))).then(() => setLoaded(1), () => undefined);
   }, []);
   const fit = useMemo(() => fitBanner(text, name), [text, name, loaded]);
   return (
