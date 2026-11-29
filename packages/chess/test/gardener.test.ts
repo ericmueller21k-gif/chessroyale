@@ -34,7 +34,16 @@ import {
   waterGuard,
   waterMs,
   type EngineLike,
+  gardenerBattle,
+  type WaterAsk,
 } from "../src/index.ts";
+
+/** The battle a runner plays (its rules' view of the match), for the watering's own functions. */
+const battleOf = (r: MatchRunner) => (r as unknown as { battle: Parameters<typeof gardenerBattle.ask>[0] }).battle;
+/** What the watering needs placed (its step's ask: the roll, taken the first time it's asked for and kept), or null when none is due. */
+const waterAsk = (r: MatchRunner): WaterAsk | null => gardenerBattle.ask(battleOf(r));
+/** The watering comes even when it would lose him real material (the test switch's first, the trigger, the guard's ultWaitMax waits). */
+const waterAny = (r: MatchRunner): boolean => gardenerBattle.any(battleOf(r));
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -204,11 +213,11 @@ describe("Seeds: the count as a pure function of the clock", () => {
     expect(r.waterDue()).toBe(true);
     const counted = seedsAt(gardenOf(r), now).count;
     expect(counted).toBeGreaterThan(5);
-    const ask = r.waterAsk()!;
+    const ask = waterAsk(r)!;
     expect(ask.kinds).toHaveLength(counted);
     // (Taken once: asked again later, the same roll.)
     now += 60_000;
-    expect(r.waterAsk()!.kinds).toEqual(ask.kinds);
+    expect(waterAsk(r)!.kinds).toEqual(ask.kinds);
     const takenAt = now - 60_000;
     const w = await r.playWater([fakeEngine()]);
     expect(w).not.toBeNull();
@@ -433,7 +442,7 @@ describe("Watering: the engine's placement within the band", () => {
     const at = (waits: number | undefined, crowdMoves = 9) => {
       const p = r.boss!.powers!;
       r.state.boss = { ...r.boss!, crowdMoves, powers: { ...p, warnAt: 1, ultNext: false, garden: { ...p.garden!, waits } } };
-      return r.waterAny();
+      return waterAny(r);
     };
     expect(at(undefined)).toBe(false);
     expect(at(2)).toBe(false);
@@ -495,7 +504,7 @@ describe("Watering: the regrowth (Eric, Nov 26: the piece he'd lose by passing g
     };
     const r = await due(21);
     onPosition(r, KNIGHT, ["plant", "nothing"]);
-    expect(r.waterAsk()!.regrow).toBe("n");
+    expect(waterAsk(r)!.regrow).toBe("n");
     const w = (await r.playWater(engines))!;
     expect(w).not.toBeNull();
     expect(r.boss!.powers!.garden!.waterings).toBe(1);
@@ -510,14 +519,14 @@ describe("Watering: the regrowth (Eric, Nov 26: the piece he'd lose by passing g
     // A pawn at risk: no regrowth asked; the watering as before.
     const p = await due(22);
     onPosition(p, PAWN, ["plant"]);
-    expect(p.waterAsk()!.regrow).toBeUndefined();
+    expect(waterAsk(p)!.regrow).toBeUndefined();
     const pw = (await p.playWater(engines))!;
     expect(pw.growth.some((g) => g.regrow)).toBe(false);
     // (His pieces off this battle, noAdd: no regrowth, as no seed grows a piece.)
     const off = await due(23);
     onPosition(off, KNIGHT, ["plant"]);
     off.state.boss = { ...off.boss!, powers: { ...off.boss!.powers!, noAdd: true } } as typeof off.state.boss;
-    expect(off.waterAsk()!.regrow).toBeUndefined();
+    expect(waterAsk(off)!.regrow).toBeUndefined();
   });
 
   it("an even trade isn't a loss: no regrowth when the engine's line trades a piece of that kind evenly, and none of the budget spent (review of #983)", async () => {
@@ -632,7 +641,7 @@ describe("Watering in a battle", () => {
       await step(r);
     }
     expect(r.bossView()!.powers!.garden!.taken).toBeNull();
-    const ask = r.waterAsk()!;
+    const ask = waterAsk(r)!;
     const view = r.bossView()!.powers!.garden!;
     expect(view.taken).toEqual({ clock: now, seeds: ask.kinds.length });
     // (No kinds in the view: what the seeds rolled stays off the screens until it comes up.)
@@ -723,7 +732,7 @@ describe("Watering in a battle", () => {
     await w.playBoss(fakeEngine());
     await step(w);
     expect(w.waterDue()).toBe(true);
-    expect(w.waterAsk()!.kinds).toHaveLength(3);
+    expect(waterAsk(w)!.kinds).toHaveLength(3);
   });
 
   it("the admins' trigger brings it at the start of his next turn, without the warning, its pass guard off", async () => {
@@ -735,7 +744,7 @@ describe("Watering in a battle", () => {
     r.state = { ...r.state, boss: pulled.boss! };
     for (let i = 0; i < 6 && !r.waterDue(); i++) await step(r);
     expect(r.waterDue()).toBe(true);
-    expect(r.waterAny()).toBe(true);
+    expect(waterAny(r)).toBe(true);
   });
 });
 

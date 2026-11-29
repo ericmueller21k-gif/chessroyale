@@ -4,6 +4,7 @@
  * running). The lobby routes its messages ("darkTry", "lightsTap") and its timer ("lights") here.
  */
 import { judgeTaps, lightsDeadline, lightsOutTimeline, lightsRoundEnd, type NetLightsOut } from "@chessroyale/chess";
+import type { LightsOutTest } from "@chessroyale/core";
 import type { BossLobby } from "./base.ts";
 
 /**
@@ -51,7 +52,7 @@ function roundEndNow(lobby: BossLobby): number {
 /** Lights out begins at the start of his turn: the game paused, nobody's clock running, the server timing each round. */
 function startLights(lobby: BossLobby) {
   const runner = lobby.runner!;
-  const test = runner.startLightsOut();
+  const test = runner.startStep() as LightsOutTest;
   lobby.r.phase = "boss";
   lobby.r.lights = { key: `l-${++lobby.r.counter}`, at: lobby.now(), ended: 0, endedAt: [], taps: {}, tapAt: {} };
   for (const p of runner.alive())
@@ -86,7 +87,7 @@ function lightsStep(lobby: BossLobby) {
   }
   const missed: Record<string, number> = {};
   for (const id of Object.keys(l.taps)) missed[id] = lightsMine(lobby, id).reduce((n, r, i) => n + (runner.boss!.powers!.lightsOut!.rounds[i]!.pieces.length - r.found.length), 0);
-  runner.finishLightsOut(missed);
+  runner.applyStep(missed, "lightsout");
   lobby.r.lights = undefined;
   lobby.requestBoss();
 }

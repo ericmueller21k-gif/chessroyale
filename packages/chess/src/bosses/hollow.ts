@@ -362,6 +362,12 @@ export const HOLLOW: BossRules = {
         inputs: "misses",
         timeline: (b, ended = []) => lightsOutTimeline((b.state.boss?.powers?.lightsOut?.rounds ?? []).map((r, i) => ({ ms: r.ms, endedAt: ended[i] })), b.settings.lateGraceMs),
         start: (b) => hollowBattle.startLightsOut(b),
+        // (Begun this turn, its misses not yet given: its due is over from its start.)
+        begun: (b) => {
+          const boss = b.state.boss;
+          const test = boss?.powers?.lightsOut;
+          return !!test && test.at === boss!.crowdMoves && !test.missed && b.bossToMove();
+        },
         standIn: () => ({}),
       },
     },

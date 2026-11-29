@@ -544,6 +544,7 @@ export const ALFIL: BossRules = {
   steps: [
     {
       kind: "alfil",
+      kinds: ["slam", "fuse", "tusks"],
       when: "hisTurn",
       due: (b) => alfilBattle.step(b),
       ask: (b, kind): AlfilAsk | null => {
