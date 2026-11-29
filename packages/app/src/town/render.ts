@@ -49,7 +49,7 @@ import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.t
 import { P, REC, upName, type PartId } from "./frame-report.ts";
 import { halves, type Piece, type RoofArt } from "./box-draw.ts";
 import type { Baked } from "./baked.ts";
-import { Pictures } from "./keep-pictures.ts";
+import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
@@ -2040,7 +2040,8 @@ export class Renderer {
     // frame (its taps' mask), each place's face (its boss's first frame or its own: its chip's, the map's, its card's) and each
     // sidekick's. Each is cut from its file onto its own canvas here, a job a picture, so nothing reads the GPU back for it once the
     // files are let go (baked.ts `release`). (Phase 4, job C: the faces are `common`'s, in whole wherever you start; a park thing in a
-    // district in from afar is cut from its far copy, good for a mask. A home's top row is the manifest's.)
+    // district in from afar is cut from its far copy, and again from its full page as that's let go: `propMask`. A home's top row is
+    // the manifest's.)
     for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
     this.places.forEach((_, i) => {
       const face = faceArt(this.art, i);
@@ -4483,18 +4484,21 @@ export class Renderer {
     const py = clamp(Math.floor(((y - it.y0) / (it.y1 - it.y0)) * fc.ch.h), 0, fc.ch.h - 1);
     return !!m[py * w + px];
   }
-  private readonly propMasks = new Map<FrameCache, Uint8Array>();
-  /** Which of a park thing's first frame's pixels are drawn, read once a picture. */
+  private readonly propMasks = new Map<FrameCache, { m: Uint8Array; afar: boolean }>();
+  /**
+   * Which of a park thing's first frame's pixels are drawn, read once a picture; again once its full page has come, if it was read
+   * from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
+   */
   private propMask(fc: FrameCache): Uint8Array {
-    let m = this.propMasks.get(fc);
-    if (!m) {
-      const img = fc.get(0);
+    const img = fc.get(0);
+    let k = this.propMasks.get(fc);
+    if (!k || (k.afar && !cutAfar(img))) {
       const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
-      m = new Uint8Array(img.width * img.height);
+      const m = new Uint8Array(img.width * img.height);
       for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
-      this.propMasks.set(fc, m);
+      this.propMasks.set(fc, (k = { m, afar: cutAfar(img) }));
     }
-    return m;
+    return k.m;
   }
 
   /** The statue (its figure or its pedestal) drawn under (x, y), or null. */

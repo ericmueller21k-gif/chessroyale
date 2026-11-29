@@ -2213,7 +2213,7 @@ function startTown(
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
     // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
-    if (r.svc.busy || districts?.wants(camX, camY)) pumpSoon();
+    if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
     const h = town.you.walker.here();
@@ -2307,14 +2307,15 @@ function startTown(
     setTimeout(() => {
       pumping = false;
       if (!alive || failed || loading || dark()) return;
-      const t0 = performance.now();
-      let more = r.svc.pump(f.picSliceMs);
-      // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in what's left of the slice,
-      // one strip at least; `tick` then sees it there, and looks for the next district to bring in.)
+      // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in the same `kept` as the
+      // service's pictures, after them, in what's left of the slice and one strip at least: one a slice, not one a call. `tick` then
+      // sees it there and looks for the next district to bring in, nearest first to where the camera is going.)
+      let more = r.svc.pump(f.picSliceMs, true, !!districts?.uploading);
       if (districts) {
-        if (districts.uploading && (painter.kept?.(Math.max(0, f.picSliceMs - (performance.now() - t0))) ?? 1) < 1) more = true;
-        districts.tick(camX, camY);
-        more ||= districts.wants(camX, camY);
+        const ax = glide?.x ?? camX;
+        const ay = glide?.y ?? camY;
+        districts.tick(camX, camY, ax, ay);
+        more ||= districts.wants(ax, ay);
       }
       if (more && !raf) setTimeout(pumpSoon, 50);
     }, 0);
@@ -3104,9 +3105,9 @@ function startTown(
   };
   const hookPaint = () => {
     if (!testSwitchesAllowed()) return null;
-    const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
+    const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts?.state() ?? null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts?.state() ?? null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3347,6 +3348,7 @@ function startTown(
   const port = {
     fetch: async (files: readonly number[]) => !!baked && alive && (await baked.load(files, NET, { closed: townClosed.signal })) === "ok",
     adopt: (files: readonly number[], now = false) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files), now),
+    lost: () => !!painter.lost,
     placed: (files: readonly number[]) => painter.placed?.(files) ?? true,
     drop: (files: readonly number[]) => painter.drop?.(files),
     close: (files: readonly number[]) => baked?.release(gpuRead, files),
@@ -3374,8 +3376,9 @@ function startTown(
   const restoreTown = async () => {
     refilling = true;
     halt();
-    // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`.)
+    // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
     districts?.lost();
+    districts?.first(camX, camY);
     onLoading(0, "pictures", true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;

@@ -34,7 +34,7 @@
  * typed arrays and objects that grow and are reused.
  */
 import { REC } from "./frame-report.ts";
-import type { TownGlFallback } from "@chessroyale/core";
+import { TOWN_PICTURES, type TownGlFallback } from "@chessroyale/core";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
 import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
@@ -543,8 +543,6 @@ export function placeOn(pg: { shelves: { y: number; h: number; x: number }[]; to
   return at;
 }
 
-/** (`kept`) How many rows of a file one upload takes, between frames: about half a megabyte across a full page. */
-const STRIP = 64;
 
 /**
  * (Pure: tests) Where whole files go on the town's own layers of the atlas (`adopt`: a district's page, a far copy), each a rectangle
@@ -648,6 +646,8 @@ class GLPainter implements Painter {
    * Counted all the same, so a test would see one. And atlas pages started again: none (kept for the tests that read it).
    */
   uploads = 0;
+  /** (Tests) The same in every frame since the painter was made: a running total, so a test that reads now and then misses none. */
+  inFrames = 0;
   readonly resets = 0;
   private ups = 0;
   /** Between `frame` and `done`: a frame is being drawn. */
@@ -819,6 +819,7 @@ class GLPainter implements Painter {
     this.flush(this.main);
     this.drawCalls = this.calls;
     this.uploads = this.ups;
+    this.inFrames += this.ups;
     this.farDraws = this.farNow;
     this.drawing = false;
   }
@@ -1114,7 +1115,7 @@ class GLPainter implements Painter {
     }
     while (f.rows < f.h) {
       const t1 = REC ? performance.now() : 0;
-      const n = Math.min(STRIP, f.h - f.rows);
+      const n = Math.min(TOWN_PICTURES.strip, f.h - f.rows);
       const c = (this.strip ??= document.createElement("canvas"));
       const g = c.getContext("2d", { willReadFrequently: true })!;
       if (c.width !== f.w || c.height !== n) {

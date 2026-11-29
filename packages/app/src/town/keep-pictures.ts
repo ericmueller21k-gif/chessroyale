@@ -39,7 +39,14 @@ export interface PageIO {
   standIn(w: number, h: number, source: () => PicSource | null): HTMLCanvasElement;
   /** Puts a stand-in's pixels on it now, if they aren't yet. False: they couldn't be read just now (anything but a stand-in: true). */
   fill(c: HTMLCanvasElement): boolean;
+  /** (Phase 4) A stand-in cut from its far copy: cut again now, from its full page if that's open (baked.ts `release`). */
+  again?(c: HTMLCanvasElement): void;
 }
+
+/** (`domPageIO`) Each stand-in cut from its far copy (half size), and what cuts it again (`PageIO.again`). */
+const afar = new WeakMap<object, () => boolean>();
+/** Whether a stand-in's pixels are its far copy's, drawn back to its size (render.ts: a park thing's tap mask is read again once not). */
+export const cutAfar = (c: object): boolean => afar.has(c);
 
 /**
  * The loading screen's pictures, in the order its jobs come to them (render.ts `plan`), each once: the build's baked ones (`baked`,
@@ -174,6 +181,8 @@ export function domPageIO(art2d: (c: HTMLCanvasElement) => CanvasRenderingContex
         delete (c as { getContext?: unknown }).getContext;
         try {
           const g = art2d(c);
+          // (Cut again, from its full page: its far copy's pixels gone first.)
+          if (afar.delete(c)) g.clearRect(0, 0, w, h);
           if (!("page" in from)) g.putImageData(from.pixels, 0, 0);
           else if (!from.half) g.drawImage(from.page as ImageBitmap, from.x, from.y, w, h, 0, 0, w, h);
           else {
@@ -183,6 +192,8 @@ export function domPageIO(art2d: (c: HTMLCanvasElement) => CanvasRenderingContex
             const hh = (h + 1) >> 1;
             g.imageSmoothingEnabled = false;
             g.drawImage(from.page as ImageBitmap, from.x, from.y, hw, hh, 0, 0, hw * 2, hh * 2);
+            g.imageSmoothingEnabled = true;
+            afar.set(c, cut);
           }
           return true;
         } catch {
@@ -196,5 +207,6 @@ export function domPageIO(art2d: (c: HTMLCanvasElement) => CanvasRenderingContex
       return c;
     },
     fill,
+    again: (c) => void afar.get(c)?.(),
   };
 }
