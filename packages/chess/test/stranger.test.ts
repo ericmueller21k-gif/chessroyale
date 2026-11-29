@@ -133,7 +133,7 @@ describe("the burn on its tile", () => {
     // Your e2 knight takes him on the tile: yours stands on it as it burns, a knight lost (his was taken by the move, not the burn).
     expect(burnLoss(fen, "e2d4", "d4", "w")).toBe(3);
     // The judge's view: no move scored up for leaving his piece there.
-    const evaluation = { bestMove: "e1d1", bestExpected: 0.4, expectedAfter: { e1d1: 0.4, e2c3: 0.45 } };
+    const evaluation = { bestMove: "e2c3", bestExpected: 0.45, expectedAfter: { e1d1: 0.4, e2c3: 0.45 } };
     expect(burnJudged(evaluation, fen, "d4", "w")).toEqual(evaluation);
   });
 
