@@ -61,7 +61,7 @@ import { nodeTransport } from "../src/node.ts";
 export const PROMOTION_OPT_OUT: Readonly<Record<string, string>> = {};
 
 /**
- * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep, dueStep: null), the boss's
+ * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep and their helpers: null), the boss's
  * strike (bossKillDue, the match's own: null), and the old methods kept as aliases of a step on a boss's sheet (its kind) until the
  * lobby, the host and solo move onto the steps. A runner method that names a step and isn't listed here fails the
  * kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps), where the driver plays it with no edit.
@@ -72,6 +72,9 @@ export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
   applyStep: null,
   startStep: null,
   dueStep: null,
+  runStep: null,
+  landStep: null,
+  ownStep: null,
   bossKillDue: null,
   lightsOutDue: "lightsout",
   bounceDue: "bounce",

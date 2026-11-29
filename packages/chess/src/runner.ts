@@ -1738,7 +1738,11 @@ export class MatchRunner {
    */
   async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
     const due = this.dueStep(when);
-    if (!due) return null;
+    return due ? this.runStep(due, engines) : null;
+  }
+
+  /** Plays a step due now (playStep's, and the old methods' for their own step) on these engines. */
+  private async runStep(due: { step: BossStep; kind: string; owner: number }, engines: readonly EngineLike[]): Promise<StepDone> {
     const { step, kind, owner } = due;
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
     const timed = step.timed;
@@ -1758,8 +1762,13 @@ export class MatchRunner {
   applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen): StepDone | null {
     const due = this.dueStep(when);
     if (!due || (kind !== undefined && kind !== due.kind && due.step.kind === due.kind)) return null;
+    return this.landStep(due, answer, kind ?? due.kind);
+  }
+
+  /** Lands a step due now with an answer (applyStep's, and the old methods' for their own step), checked by the step. */
+  private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string): StepDone {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind ?? due.kind)), fen);
+    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind)), fen);
   }
 
   /** What the step due now asks of the host's engines (BossStep.ask: worked out once and kept), or null: it lands at once, or none is due. */
@@ -1824,7 +1833,14 @@ export class MatchRunner {
 
   /** The step of this kind is due now (whatever comes before it in his sheet): the old methods' aliases. */
   private stepDueNow(kind: string): boolean {
-    return !!this.state.boss?.powers && !!this.stepOf(kind)?.due(this.battle);
+    return !!this.ownStep(kind);
+  }
+
+  /** The step of this kind of the boss in focus, when it's due now (whatever comes before it in his sheet), with the kind due. */
+  private ownStep(kind: string): { step: BossStep; kind: string; owner: number } | null {
+    const step = this.stepOf(kind);
+    const due = this.state.boss?.powers && step ? step.due(this.battle) : null;
+    return step && due ? { step, kind: typeof due === "string" ? due : step.kind, owner: this.state.focus ?? 0 } : null;
   }
 
   /** The place on the side of the boss whose sheet has a step of this kind (one boss: 0); -1: none. */
@@ -1835,12 +1851,14 @@ export class MatchRunner {
 
   /** Plays the step of this kind when it's due now (playStep), else nothing (null): the old methods' aliases. */
   private async playKind(kind: string, engines: readonly EngineLike[]): Promise<unknown> {
-    return this.stepDueNow(kind) ? ((await this.playStep(engines))?.result ?? null) : null;
+    const own = this.ownStep(kind);
+    return own ? ((await this.runStep(own, engines)).result ?? null) : null;
   }
 
   /** Lands the step of this kind with an answer when it's due now (applyStep), else nothing (null): the old methods' aliases. */
   private applyKind(kind: string, answer: string | null): unknown {
-    return this.stepDueNow(kind) ? (this.applyStep(answer)?.result ?? null) : null;
+    const own = this.ownStep(kind);
+    return own ? (this.landStep(own, answer, own.kind).result ?? null) : null;
   }
 
   // (The old methods, each now the step's, kept until the lobby, the host and solo move onto the steps: jobs B and C.)
@@ -1877,14 +1895,14 @@ export class MatchRunner {
 
   /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine; Double hop's, his best quiet one. */
   async playExtraMove(engine: EngineLike = this.opts.engines[0]!): Promise<string | null> {
-    if (this.extraMoveDue()) return ((await this.playStep([engine]))?.result ?? null) as string | null;
+    if (this.extraMoveDue()) return (await this.playKind("extra", [engine])) as string | null;
     this.extraMoveOver(null);
     return null;
   }
 
   /** Plays his extra move (from the host's engine online; see hollowBattle.applyExtraMove, dashBattle's, hopperBattle.applyDouble). Returns it, or null. */
   applyExtraMove(move: string | null): string | null {
-    if (this.extraMoveDue()) return (this.applyStep(move, "extra")?.result ?? null) as string | null;
+    if (this.extraMoveDue()) return this.applyKind("extra", move) as string | null;
     this.extraMoveOver(null);
     return null;
   }
