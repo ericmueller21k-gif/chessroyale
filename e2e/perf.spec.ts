@@ -1005,7 +1005,7 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       resets: number;
       pictures: { files: number; bytes: number };
       districts: { far: string[]; first: { full: number; far: number; files: number; reach: number } };
-      atlas: { pages: number; keptPages: number; town: { bare: number; farDraws: number } };
+      atlas: { pages: number; keptPages: number; town: { bare: number; farDraws: number; farTotal: number } };
     };
   };
   const ROUTE = [[START.c, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [START.c, START.r]] as const;
@@ -1024,6 +1024,7 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 120_000 });
       const loaded = await p.evaluate(() => performance.now() - (window as unknown as W).__tap);
       const first = await p.evaluate(() => (window as unknown as W).__townPaint());
+      if (doubled) expect(first.districts.first.full + first.districts.first.far, "the doubled town's 24 districts: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toBe(24);
       await p.evaluate(() => (window as unknown as W).__townHush(true));
       let inFrames = 0;
       let bare = 0;
@@ -1042,7 +1043,7 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       const s = (await p.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
       const end = await p.evaluate(() => (window as unknown as W).__townPaint());
       const parts = s.segs[0]!.avg.slice(0, P.outside);
-      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, first: first.districts.first, pages: end.atlas.pages, kept: end.atlas.keptPages, farDraws: end.atlas.town.farDraws, far: end.districts.far.length, inFrames: inFrames + s.uploads, bare, grid };
+      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, first: first.districts.first, pages: end.atlas.pages, kept: end.atlas.keptPages, farDraws: end.atlas.town.farTotal, far: end.districts.far.length, inFrames: inFrames + s.uploads, bare, grid };
     } finally {
       await ctx.close();
     }

@@ -68,7 +68,7 @@ the doubled test plan with its checks (`town-doubled.test.ts`, e2e "the town dou
 DESIGN.md's bar (within 10% of today's), four passes: our frame +2 to +7% on the slowed phone, +5 to +12% on a computer (about at
 the bar: its wider reach holds a sixth more than today's town has once round); the load holds on a computer.
 
-**Left** (none built; the first two need Eric's call when the town is about to grow):
+**Left** (none built; the director's call, Nov 29: leave the first two as they are, and look again when the town really grows):
 
 - **The load on a slowed phone: +16 to +26% at twice the size** (4.15 → 5.07 s on the last pass). The card waits for every district within the camera's
   reach, any heading and zoom, and that is 20 of 24. To hold 10%: the card waits in full only for what the view you arrive with
@@ -82,6 +82,10 @@ the bar: its wider reach holds a sixth more than today's town has once round); t
   the reach.
 - **Per home, every frame:** the edge chips and the homes' names (16) walk every place; the bosses and people are always on the
   list. Twice the homes would pay for these per home (not measured: the test plan has one set of homes).
+- **A town deeper than it's wide:** rows still go through `wrapI` (by the width) in `world.ts` (lamps, stools, statues;
+  `camera.ts`'s note). Right while the depth is at most the width, as both plans are; a deeper town wants `rowI` there.
+- **The second half's park tables** are numbered 12 to 23, and the server's `readSeat` takes 0 to 11 (`town-here-api.ts`), so a
+  seat there isn't shared. Test-only; widen it if the doubled town is ever used to test tables.
 - **On Eric's phone:** the test plan isn't in a deploy's build. To read it with `/town?report&towndouble` there, one deploy would
   have to bake it (`TOWN_DOUBLED=1`): about 1.7 MB of files more on the server, reached only with the test switches on.
 

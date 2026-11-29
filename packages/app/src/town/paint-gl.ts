@@ -821,6 +821,7 @@ class GLPainter implements Painter {
     this.uploads = this.ups;
     this.inFrames += this.ups;
     this.farDraws = this.farNow;
+    this.farTotal += this.farNow;
     this.drawing = false;
   }
 
@@ -1015,6 +1016,8 @@ class GLPainter implements Painter {
   private strip: HTMLCanvasElement | null = null;
   /** (Tests, `stats`) Pictures drawn from their far copy in the last frame (their full page not on the GPU). */
   farDraws = 0;
+  /** (Tests) The same in every frame since the painter was made: a running total, like `inFrames`, so a walk's late page shows. */
+  farTotal = 0;
   farNow = 0;
 
   /**
@@ -1272,7 +1275,7 @@ class GLPainter implements Painter {
    * handed over, pictures that found no room, pictures placed where one let go had been, own-texture ones and their pixels; each
    * group's pages, pictures and texels; and the town's own files (`town`).
    */
-  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; reused: number; big: number; bigPx: number; groups: { pages: number; pictures: number; px: number }[]; town: { room: number; files: number; far: number; soft: number; bare: number; farDraws: number } } {
+  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; reused: number; big: number; bigPx: number; groups: { pages: number; pictures: number; px: number }[]; town: { room: number; files: number; far: number; soft: number; bare: number; farDraws: number; farTotal: number } } {
     const groups: { pages: number; pictures: number; px: number }[] = [];
     const of = (g: number) => (groups[g] ??= { pages: 0, pictures: 0, px: 0 });
     const fill = (town: boolean) => {
@@ -1309,7 +1312,7 @@ class GLPainter implements Painter {
     // (The town's own: the layers it may have, its files on the GPU and how many of them are far copies, the pictures only a far copy
     // holds, the baked pictures with neither copy there (none, once the loading card has lifted), and how many pictures the last
     // frame drew from a far copy.)
-    const town = { room: this.quota[0] ?? this.town.length, files: files.length, far: files.filter((f) => f.far).length, soft, bare, farDraws: this.farDraws };
+    const town = { room: this.quota[0] ?? this.town.length, files: files.length, far: files.filter((f) => f.far).length, soft, bare, farDraws: this.farDraws, farTotal: this.farTotal };
     return { pages: this.cap, keptPages: this.pages.filter((p) => p.group === 0).length, keptFill: fill(true), spareFill: fill(false), kept, live: this.live.size, unkept: this.unkept, reused: this.reuses, big, bigPx, groups, town };
   }
 

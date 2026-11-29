@@ -946,7 +946,7 @@ test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet
     __townHush: (on: boolean) => void;
     __townWalk: (s: readonly [number, number]) => boolean;
     __townYou: () => { moving: boolean } | null;
-    __townPaint: () => { uploads: number; resets: number; districts: { full: string[]; far: string[]; first: { full: number; far: number; files: number } }; atlas: { keptPages: number; town: { bare: number; farDraws: number } } };
+    __townPaint: () => { inFrames: number; resets: number; districts: { full: string[]; far: string[]; first: { full: number; far: number; files: number } }; atlas: { keptPages: number; town: { bare: number; farDraws: number; farTotal: number } } };
   };
   const errors = watchErrors(page);
   const open = async (query: string) => {
@@ -956,19 +956,19 @@ test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet
   };
   const [today, todays] = await open("");
   const [grid, paint] = await open("&towndouble");
+  const first = paint.districts.first;
+  expect(first.full + first.far, "the doubled town's 24 districts: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toBe(24);
   // Twice the town; a frame's share of it is the camera's reach (the grid), which today's town, 54 across, is narrower than.
   expect([grid.allBoxes, grid.missed], "the doubled town's boxes; what the grid left out").toEqual([2 * today.allBoxes, []]);
   expect(grid.allStill, "its things that stand still").toBeGreaterThan(1.9 * today.allStill);
   expect([grid.boxes / today.boxes, grid.still / today.still].map((x) => +x.toFixed(2)).every((x) => x < 1.3), `boxes planned ${grid.boxes} against ${today.boxes}, things placed ${grid.still} against ${today.still}`).toBe(true);
   // The card: every district there (24), those out of reach from afar, none bare; more files than today's, and the atlas's pages for them.
-  const first = paint.districts.first;
-  expect([first.full + first.far, paint.atlas.town.bare, paint.atlas.town.farDraws]).toEqual([24, 0, 0]);
+  expect([paint.atlas.town.bare, paint.atlas.town.farTotal], "bare pictures, pictures drawn from a far copy so far").toEqual([0, 0]);
   expect(first.far, "districts out of the camera's reach at the start: from afar under the card").toBeGreaterThanOrEqual(2);
   expect(first.files, "files the card waited for, against today's").toBeGreaterThan(todays.districts.first.files);
   expect(paint.atlas.keptPages, "the atlas pages the doubled town's own pictures fill (docs/areas/town-square.md: what must grow)").toBeLessThanOrEqual(9);
   // The walk: down the promenade and east along South Street, over the seam (column 54) into the second half.
   await page.evaluate(() => (window as unknown as W).__townHush(true));
-  let inFrames = 0;
   let bare = 0;
   for (const sq of [[22, 14], [60, 14]] as const) {
     expect(await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
@@ -976,7 +976,6 @@ test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet
       .poll(
         async () => {
           const [p, g, moving] = await page.evaluate(() => [(window as unknown as W).__townPaint(), (window as unknown as W).__townGrid(), !!(window as unknown as W).__townYou()?.moving] as const);
-          inFrames += p.uploads + p.resets;
           bare += p.atlas.town.bare;
           expect(g.missed).toEqual([]);
           return moving ? null : await you(page);
@@ -986,7 +985,8 @@ test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet
       .toEqual([...sq]);
   }
   const end = await page.evaluate(() => (window as unknown as W).__townPaint());
-  expect([inFrames, bare, end.atlas.town.farDraws], "uploads inside frames, bare pictures, pictures drawn from a far copy on the walk").toEqual([0, 0, 0]);
+  // Running totals since the town opened (`inFrames`, `farTotal`), so no frame of the walk goes unread.
+  expect([end.inFrames + end.resets, bare, end.atlas.town.farTotal], "uploads inside frames, bare pictures, pictures drawn from a far copy on the walk").toEqual([0, 0, 0]);
   expect(end.districts.full, "the second half's districts round you, in full").toEqual(expect.arrayContaining(["south-w-2", "meadow-w-2"]));
   expect(end.atlas.keptPages).toBeLessThanOrEqual(9);
   expect(errors).toEqual([]);
