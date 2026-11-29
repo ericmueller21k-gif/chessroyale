@@ -4712,11 +4712,12 @@ button.history-label {
 .vote-pawn.in {
   opacity: 0.55;
 }
-/* Gliding into a zone (or back home): across with a soft landing, up a little faster, so it curves. */
+/* Gliding into a zone: a straight line to its spot, a soft landing (Eric, Nov 28: "a straight line to some spot in the square that
+   they vote in ... better than these random curves"). Across and up on the same easing, so the path never bends. */
 .vote-layer.animate .vote-pawn {
   transition:
     left 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 700ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 300ms;
 }
 
@@ -4743,7 +4744,7 @@ button.history-label {
 .vote-layer.animate .vote-pawn.vote-me {
   transition:
     left 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 450ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 280ms ease-in;
 }
 .vote-pawn.vote-me.can {
