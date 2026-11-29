@@ -285,7 +285,7 @@ describe("Dash online: the Scramble Rush", () => {
     expect(L.runner().boards.get(L.runner().state.boards[0]!)!.fen).toBe(fen);
     L.advance(tl.total - tl.placeUntil + 10);
     const req = L.last("p1", "bossRequest")!;
-    expect(req.extra).toBe(true);
+    expect(req.step?.kind).toBe("extra");
   });
 });
 

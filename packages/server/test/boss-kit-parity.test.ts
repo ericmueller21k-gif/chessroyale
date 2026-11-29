@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { SAW_SWAP_TEST_CHECK, bossRules, pieceAt, type StepKinds } from "@chessroyale/chess";
+import { SAW_SWAP_TEST_CHECK, bossRules, pieceAt, stepIs, type StepKinds } from "@chessroyale/chess";
 import { kitBosses, quickSearches } from "../../chess/test/boss-kit-lib.ts";
-import { PASS_KINDS } from "../src/lobby.ts";
 import { PARITY_SIDE_CAP, online, paritySides, pickFor, solo } from "./boss-kit-parity-lib.ts";
 
 /**
@@ -21,12 +20,15 @@ beforeAll(() => {
 afterAll(() => undoSearches?.());
 
 describe("the boss kit: solo and online agree", () => {
-  it("each sheet's pass guard is the request's `pass`, kind by kind: the lobby's set exactly, each one his whole turn", () => {
+  it("each sheet's pass guard (the request's `pass`: boss-step-answers.test.ts) is on kinds of his whole turn, of the step's own kinds", () => {
     // (true: the step's one kind; a list: those kinds of a step of several (Alfil's fusion, not his Slam or cast).)
     const kinds = (flag: StepKinds | undefined, kind: string) => (flag === true ? [kind] : typeof flag === "object" ? [...flag] : []);
     const steps = kitBosses().flatMap((d) => bossRules({ id: d.id })?.steps ?? []);
-    expect(steps.flatMap((x) => kinds(x.passGuard, x.kind)).sort()).toEqual([...PASS_KINDS].sort());
-    for (const x of steps) for (const k of kinds(x.passGuard, x.kind)) expect(kinds(x.wholeTurn, x.kind), `${x.kind}: ${k}`).toContain(k);
+    for (const x of steps)
+      for (const k of [...kinds(x.passGuard, x.kind), ...kinds(x.wholeTurn, x.kind)]) {
+        expect(x.kinds ?? [x.kind], `${x.kind}: ${k}`).toContain(k);
+        if (stepIs(x.passGuard, k)) expect(kinds(x.wholeTurn, x.kind), `${x.kind}: ${k}`).toContain(k);
+      }
   });
 
   for (const def of kitBosses()) {

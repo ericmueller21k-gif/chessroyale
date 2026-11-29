@@ -10,6 +10,10 @@ import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
  */
 
 type Msg = ServerMessage;
+
+/** A step's candidates as a boss request asks them (its sheet's ask), when the step is one of these kinds; else (his own move, another step) none. */
+const asks = (m: Extract<Msg, { t: "bossRequest" }> | undefined, ...kinds: string[]): string[] | undefined =>
+  m?.step && kinds.includes(m.step.kind) ? (m.step.ask as { candidates?: string[] }).candidates : undefined;
 const hash = (s: string) => {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -139,20 +143,20 @@ describe("Smudgy online", () => {
     }
     L.crowdPlays();
     const req = L.asked()!;
-    expect(req.repaint?.length).toBeGreaterThan(0);
-    expect(req.repaintAny).toBe(true);
-    expect(req.allowed ?? req.brain ?? req.hop ?? req.fuse).toBeUndefined();
+    expect(asks(req, "repaint")?.length).toBeGreaterThan(0);
+    expect((req.step?.ask as { any?: boolean } | undefined)?.any).toBe(true);
+    expect(req.allowed ?? req.brain ?? asks(req, "hop") ?? asks(req, "tusks", "fuse")).toBeUndefined();
     // "" (none in the band): no Repaint now, and his move is asked for at once.
     L.answer("");
     const move = L.asked()!;
-    expect(move.repaint).toBeUndefined();
+    expect(asks(move, "repaint")).toBeUndefined();
     expect(L.runner().boss!.powers!.repaintWait).toBe(L.runner().boss!.crowdMoves);
     L.answer((move.allowed ?? legalMoves(move.fen))[0]!);
     // Next turn it's asked again: the host's pick this time.
     L.crowdPlays();
     const again = L.asked()!;
-    expect(again.repaint?.length).toBeGreaterThan(0);
-    const pick = again.repaint![0]!;
+    expect(asks(again, "repaint")?.length).toBeGreaterThan(0);
+    const pick = asks(again, "repaint")![0]!;
     L.answer(pick);
     const round = L.toRound();
     const p = round.boss!.powers!;

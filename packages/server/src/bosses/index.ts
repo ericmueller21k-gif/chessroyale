@@ -1,7 +1,7 @@
 /**
  * The timed steps of the bosses' battles on the lobby server (BossStep.timed: Hollow's Lights out, Dash's Scramble Rush, Chandy's Dodge),
  * by the kind due: each one's start, in its boss's own file, which times it on the server's clock and lands its verdict (applyStep). The
- * lobby starts the step the runner has due from this list and names none of them. A new timed step adds its line here (lobby-steps.test.ts
+ * lobby starts the step the runner has due from this list and names none of them. A new timed step adds its line here (boss-step-answers.test.ts
  * fails on a sheet's timed step missing from it).
  */
 import type { BossLobby } from "./base.ts";

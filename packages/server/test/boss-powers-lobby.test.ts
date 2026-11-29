@@ -24,6 +24,10 @@ const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({
 
 type Msg = ServerMessage;
 
+/** A step's candidates as a boss request asks them (its sheet's ask), when the step is one of these kinds; else (his own move, another step) none. */
+const asks = (m: Extract<Msg, { t: "bossRequest" }> | undefined, ...kinds: string[]): string[] | undefined =>
+  m?.step && kinds.includes(m.step.kind) ? (m.step.ask as { candidates?: string[] }).candidates : undefined;
+
 /** A fake lobby: clock, outboxes per player, and a fake host that scores with a hash "engine". */
 function setup(settings: Partial<Settings> = {}, icons: Record<string, string> = {}, seed = 7, io: Partial<LobbyIO> = {}) {
   let now = 1_000_000;
@@ -103,7 +107,9 @@ function crowdMove(L: ReturnType<typeof setup>, ids = ["p1", "p2"]) {
 function hostBoss(L: ReturnType<typeof setup>) {
   const req = L.last("p1", "bossRequest")!;
   expect(req).toBeTruthy();
-  L.core.message("p1", { t: "bossMove", key: req.key, move: (req.allowed ?? legalMoves(req.fen))[0]! });
+  // (A step's own limits are its ask's: the funhouse's, the crowd's moves.)
+  const allowed = req.step ? (req.step.ask as { allowed?: string[] | null } | null)?.allowed : req.allowed;
+  L.core.message("p1", { t: "bossMove", key: req.key, move: (allowed ?? legalMoves(req.fen))[0]! });
   L.inbox.set("p1", (L.inbox.get("p1") ?? []).filter((m) => m.t !== "bossRequest"));
   return req;
 }
@@ -231,7 +237,7 @@ describe("boss powers online", () => {
     L.advance(before.until - L.now + 10);
     // The funhouse: the host is asked for the crowd's move (from the crowd's allowed ones), nobody picks.
     const f = L.last("p1", "bossRequest")!;
-    expect(f.funhouse).toBe(true);
+    expect(f.step?.kind).toBe("funhouse");
     const crowdOk = L.core.save().runner!.state.boss!.powers!.pies!.map((x) => x.square);
     if (f.allowed) expect(f.allowed.some((m) => crowdOk.includes(m.slice(2, 4)))).toBe(false);
     expect(L.core.record.phase).toBe("boss");
@@ -254,7 +260,7 @@ describe("boss powers online", () => {
     // upside down for everyone.
     L.advance(fun.until - L.now + 10);
     const reply = L.last("p1", "bossRequest")!;
-    expect(reply.funhouse).toBeUndefined();
+    expect(reply.step).toBeUndefined();
     hostBoss(L);
     L.advance(L.last("p1", "boss")!.until - L.now + 10);
     expect(L.core.record.phase).toBe("play");
@@ -266,7 +272,7 @@ describe("boss powers online", () => {
     crowdMove(L);
     // (The boss's strike may play first.)
     for (let i = 0; i < 10 && !L.last("p1", "bossRequest"); i++) L.advance(5_000);
-    expect(L.last("p1", "bossRequest")!.funhouse).toBeUndefined();
+    expect(L.last("p1", "bossRequest")!.step).toBeUndefined();
   });
 
   it("Boingo's funhouse with no engine anywhere: a random allowed crowd move, still unscored, and the match goes on", () => {
@@ -278,7 +284,7 @@ describe("boss powers online", () => {
     hostBoss(L);
     L.advance(L.last("p1", "boss")!.until - L.now + 10);
     const f = L.last("p1", "bossRequest")!;
-    expect(f.funhouse).toBe(true);
+    expect(f.step?.kind).toBe("funhouse");
     const scoresBefore = L.core.save().runner!.state.players.map((p) => p.finalLosses.length);
     // The only device doesn't answer: the server plays one itself.
     L.inbox.set("p1", (L.inbox.get("p1") ?? []).filter((m) => m.t !== "bossRequest"));
@@ -289,7 +295,7 @@ describe("boss powers online", () => {
     expect(L.core.save().runner!.state.players.map((p) => p.finalLosses.length)).toEqual(scoresBefore);
     // Then the boss's own move is asked for.
     L.advance(fun.until - L.now + 10);
-    expect(L.last("p1", "bossRequest")!.funhouse).toBeUndefined();
+    expect(L.last("p1", "bossRequest")!.step).toBeUndefined();
   });
 
   it("a random boss avoids the one most of the lobby met last; only playable bosses are met", () => {
@@ -584,7 +590,7 @@ describe("Hollow online", () => {
     // After his own move (and its moments), he thinks again: the host is asked for his extra move.
     for (let i = 0; i < 6 && !L.last("p1", "bossRequest"); i++) L.advance(5000);
     const extra = L.last("p1", "bossRequest")!;
-    expect(extra).toMatchObject({ extra: true });
+    expect(extra).toMatchObject({ step: { boss: "hollow", kind: "extra" } });
     expect(L.core.save().phase).toBe("boss");
     expect(L.last("p2", "boss")!.thinking).toBe(true);
     const quiet = extraMoveCandidates(passTurn(extra.fen)!);
@@ -638,7 +644,7 @@ describe("Hollow online", () => {
     hostBoss(M);
     for (let i = 0; i < 12 && !M.last("p1", "bossRequest"); i++) M.advance(5000);
     const ask = M.last("p1", "bossRequest")!;
-    expect(ask).toMatchObject({ extra: true });
+    expect(ask).toMatchObject({ step: { boss: "hollow", kind: "extra" } });
     M.core.message("p1", { t: "bossMove", key: ask.key, move: "" });
     const r = toRound(M);
     expect(r.board!.history.length).toBe(4);
@@ -888,11 +894,11 @@ describe("Big Boy online", () => {
     play(L);
     // His turn: the host is asked to pick the bounce, not his move; everyone sees him get ready.
     const ask = L.last("p1", "bossRequest")!;
-    expect(ask.bounce!.length).toBe(BOSS_POWERS.bounceCandidates);
+    expect(asks(ask, "bounce")!.length).toBe(BOSS_POWERS.bounceCandidates);
     expect(ask.allowed).toBeUndefined();
     expect(L.last("p2", "boss")!.thinking).toBe(true);
     const before = ask.fen;
-    const pick = ask.bounce![3]!;
+    const pick = asks(ask, "bounce")![3]!;
     L.inbox.set("p1", []);
     L.core.message("p1", { t: "bossMove", key: ask.key, move: pick });
     const shown = L.last("p2", "boss")!;
@@ -907,7 +913,7 @@ describe("Big Boy online", () => {
     // Then his own move, from the new position.
     L.advance(shown.until - L.now + 10);
     const move = L.last("p1", "bossRequest")!;
-    expect(move.bounce).toBeUndefined();
+    expect(asks(move, "bounce")).toBeUndefined();
     expect(move.fen).toBe(pick);
     hostBoss(L);
     const r3 = toRound(L);
@@ -939,13 +945,13 @@ describe("Big Boy online", () => {
     L.advance(30_000);
     // The bounce's thinking: your banner; the bounce, in at once, waits for it.
     const ask = L.last("p1", "bossRequest")!;
-    expect(ask.bounce).toBeTruthy();
+    expect(asks(ask, "bounce")).toBeTruthy();
     const thinking = L.last("p2", "boss")!;
     expect(thinking.thinking).toBe(true);
     expect(thinking.boss.board.history.at(-1)).toBe(take);
     expect(queenSlain(thinking.boss)).toBe(true);
     expect(L.core.record.bossMinAt).toBe(thinking.now + bossBannerMs() + 500);
-    L.core.message("p1", { t: "bossMove", key: ask.key, move: ask.bounce![0]! });
+    L.core.message("p1", { t: "bossMove", key: ask.key, move: asks(ask, "bounce")![0]! });
     expect(L.last("p2", "boss")!.boss.powers!.bounce?.at).not.toBe(thinking.boss.crowdMoves);
     L.advance(L.core.record.bossMinAt! - L.now + 10);
     const shown = L.last("p2", "boss")!;
@@ -980,13 +986,64 @@ describe("Big Boy online", () => {
     }
   });
 
+  it("a step and a tab left open across a deploy (no hello `steps`): never asked of it; another device that answers steps is; with none, its fallback at once", () => {
+    // (P1, the computer, hosts; `steps` says whose app answers a step.)
+    const battle = (steps: [boolean, boolean]) => {
+      const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "bigboy", bossPowerTest: "bounce" });
+      steps.forEach((ok, i) => L.core.connect(undefined, `P${i + 1}`, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, ok));
+      L.core.message("p1", { t: "start" });
+      L.advance(1000);
+      L.advance(60_000);
+      play(L);
+      hostBoss(L);
+      toRound(L);
+      play(L);
+      return L;
+    };
+    // The old tab hosts his moves; the bounce goes to the phone, which hosts from now.
+    const L = battle([false, true]);
+    expect(L.last("p1", "bossRequest")).toBeUndefined();
+    const ask = L.last("p2", "bossRequest")!;
+    expect(ask.step?.kind).toBe("bounce");
+    expect(L.core.save().hostId).toBe("p2");
+    L.core.message("p2", { t: "bossMove", key: ask.key, move: asks(ask, "bounce")![1]! });
+    expect(L.last("p1", "boss")!.boss.board.fen).toBe(asks(ask, "bounce")![1]);
+    // Old tabs only: nobody is asked it, and it lands at once with its fallback (nothing moves), then his move from the old host.
+    const M = battle([false, false]);
+    expect(M.last("p1", "bossRequest") ?? M.last("p2", "bossRequest")).toBeUndefined();
+    const shown = M.last("p1", "boss")!;
+    expect(shown.boss.powers!.bounce!.moves).toEqual([]);
+    M.advance(shown.until - M.now + 10);
+    expect(M.last("p1", "bossRequest")!.step).toBeUndefined();
+  });
+
+  it("a step asked by an older server, a deploy mid-battle (its kind in `bossKind`, its candidates beside it): it lands as the step", () => {
+    const L = raid({ bossId: "bigboy", bossPowerTest: "bounce" });
+    play(L);
+    hostBoss(L);
+    toRound(L);
+    play(L);
+    const ask = L.last("p1", "bossRequest")!;
+    // (The record as an older server stored it: no `step`.)
+    const { step: _step, ...rest } = structuredClone(L.core.save());
+    const old = { ...rest, bossKind: "bounce", bounceCandidates: asks(ask, "bounce") } as unknown as ReturnType<typeof L.core.save>;
+    const sent: Msg[] = [];
+    const core = new LobbyCore(old, { now: () => L.now, send: (_id, msg) => sent.push({ ...msg, now: L.now } as Msg), icon: () => undefined }, library, mulberry32(7), { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "bigboy", bossPowerTest: "bounce" });
+    expect(core.save().step).toMatchObject({ boss: "bigboy", kind: "bounce", ask: ask.step!.ask });
+    expect((core.save() as { bossKind?: string; bounceCandidates?: unknown }).bounceCandidates ?? core.save().bossKind).toBeUndefined();
+    core.message("p1", { t: "bossMove", key: ask.key, move: asks(ask, "bounce")![2]! });
+    const shown = [...sent].reverse().find((m) => m.t === "boss") as Extract<Msg, { t: "boss" }>;
+    expect(shown.boss.board.fen).toBe(asks(ask, "bounce")![2]);
+    expect(shown.boss.powers!.events.at(-1)).toEqual({ kind: "bounce", turn: 2 });
+  });
+
   it("the admins' trigger: the bounce at the start of his turn after the crowd's move, without the warning", () => {
     const L = raid({ bossId: "bigboy" });
     expect(L.core.ultimateTrigger("p1", true)).toBe(true);
     play(L);
     const ask = L.last("p1", "bossRequest")!;
-    expect(ask.bounce).toBeTruthy();
-    L.core.message("p1", { t: "bossMove", key: ask.key, move: ask.bounce![0]! });
+    expect(asks(ask, "bounce")).toBeTruthy();
+    L.core.message("p1", { t: "bossMove", key: ask.key, move: asks(ask, "bounce")![0]! });
     expect(L.last("p2", "boss")!.boss.powers!.bounce!.at).toBe(1);
     expect(L.last("p2", "boss")!.boss.powers!.warned).toBe(false);
     expect(L.core.ultimateTrigger("p1", true)).toBe(false);
@@ -1209,7 +1266,7 @@ describe("Alfil online", () => {
     for (let i = 0; i < 4; i++) {
       const req = asked(L);
       if (!req) return;
-      const pick = req.fuse ?? req.slam;
+      const pick = asks(req, "tusks", "fuse") ?? asks(req, "slam");
       if (!pick) return hostBoss(L);
       answer(L, req.key, pick[0] ?? "");
     }
@@ -1225,14 +1282,14 @@ describe("Alfil online", () => {
     crowdMove(L);
     // The cast: the host weighs the pairs' fusions as if they came now (as the fusion's own pick), before his move.
     const ask = asked(L);
-    expect(ask.fuse!.length).toBeGreaterThan(1);
+    expect(asks(ask, "tusks", "fuse")!.length).toBeGreaterThan(1);
     expect(ask.allowed).toBeUndefined();
     expect(ask.brain).toBeUndefined();
     // (Not a step that spends his turn: his move follows it, so no pass guard.)
-    expect(ask.pass).toBeUndefined();
-    answer(L, ask.key, ask.fuse![ask.fuse!.length - 1]!);
+    expect(ask.step?.pass).toBeUndefined();
+    answer(L, ask.key, asks(ask, "tusks", "fuse")![asks(ask, "tusks", "fuse")!.length - 1]!);
     const move = asked(L);
-    expect(move.fuse ?? move.slam).toBeUndefined();
+    expect(asks(move, "tusks", "fuse") ?? asks(move, "slam")).toBeUndefined();
     const cast = shown(L, "p2", from).find((m) => !m.thinking && m.boss.powers!.events.at(-1)?.kind === "tusks")!;
     expect(cast).toBeTruthy();
     expect(cast.until - (cast as unknown as { now: number }).now).toBe(powerFxMs({ kind: "tusks" }));
@@ -1240,7 +1297,7 @@ describe("Alfil online", () => {
     expect(marked).toHaveLength(2);
     for (const sq of marked) expect(pieceAt(cast.boss.board.fen, sq)).toMatchObject({ color: "b", type: "p" });
     // (The pair whose way the host picked: the board shows the pawns as they stand, not the fusion yet.)
-    expect(pieceAt(ask.fuse![ask.fuse!.length - 1]!, marked[0]!) === null || pieceAt(ask.fuse![ask.fuse!.length - 1]!, marked[1]!) === null).toBe(true);
+    expect(pieceAt(asks(ask, "tusks", "fuse")![asks(ask, "tusks", "fuse")!.length - 1]!, marked[0]!) === null || pieceAt(asks(ask, "tusks", "fuse")![asks(ask, "tusks", "fuse")!.length - 1]!, marked[1]!) === null).toBe(true);
     expect(move.fen).toBe(cast.boss.board.fen);
     expect(move.fen).toBe(ask.fen);
     hostBoss(L);
@@ -1250,15 +1307,15 @@ describe("Alfil online", () => {
     crowdMove(L);
     const req = asked(L);
     // (The host's engine picks the square, and checks the pass guard: the fusion spends his whole turn.)
-    expect(req.fuse).toHaveLength(2);
-    expect(req.pass).toBe(true);
+    expect(asks(req, "tusks", "fuse")).toHaveLength(2);
+    expect(req.step?.pass).toBe(true);
     expect(req.allowed).toBeUndefined();
     expect(req.brain).toBeUndefined();
-    answer(L, req.key, req.fuse![1]!);
+    answer(L, req.key, asks(req, "tusks", "fuse")![1]!);
     // Everyone sees the elephant land, and that's his move: no move after it; your turn once the turn's moments (the
     // fusion's first) have played.
     const fused = shown(L, "p2", from).find((m) => !m.thinking && m.boss.powers!.fusion?.to)!;
-    expect(fused.boss.board.fen).toBe(req.fuse![1]);
+    expect(fused.boss.board.fen).toBe(asks(req, "tusks", "fuse")![1]);
     expect(fused.boss.lastMove).toBeNull();
     expect(sideToMove(fused.boss.board.fen)).toBe("w");
     expect(fused.until - (fused as unknown as { now: number }).now).toBe(bossTurnShowMs(fused.boss));
@@ -1292,25 +1349,25 @@ describe("Alfil online", () => {
     const first = asked(other);
     answer(other, first.key, "wait");
     const after = asked(other);
-    expect(after.fuse ?? after.slam).toBeUndefined();
-    for (const sq of runnerOf(other).boss!.powers!.tusks!.pawns) expect(pieceAt(first.fuse![0]!, sq)?.type ?? "b").toBe("b");
+    expect(asks(after, "tusks", "fuse") ?? asks(after, "slam")).toBeUndefined();
+    for (const sq of runnerOf(other).boss!.powers!.tusks!.pawns) expect(pieceAt(asks(first, "tusks", "fuse")![0]!, sq)?.type ?? "b").toBe("b");
     // The fusion: "wait".
     const L = alfil({ bossPowerTest: "tusks" });
     crowdMove(L);
     const cast = asked(L);
-    answer(L, cast.key, cast.fuse![0]!);
-    expect(asked(L).fuse).toBeUndefined();
+    answer(L, cast.key, asks(cast, "tusks", "fuse")![0]!);
+    expect(asks(asked(L), "tusks", "fuse")).toBeUndefined();
     hostBoss(L);
     const marked = runnerOf(L).boss!.powers!.tusks!.pawns;
     toRound(L);
     sparing(L, marked);
     const fuse = asked(L);
-    expect(fuse.pass).toBe(true);
+    expect(fuse.step?.pass).toBe(true);
     const from = (L.inbox.get("p2") ?? []).length;
     answer(L, fuse.key, "wait");
     // No fusion: the board as it was, the pawns still marked, and his move asked for on it (a move, not a pick).
     const instead = asked(L);
-    expect(instead.fuse ?? instead.slam ?? instead.pass).toBeUndefined();
+    expect(asks(instead, "tusks", "fuse") ?? asks(instead, "slam") ?? instead.step?.pass).toBeUndefined();
     expect(instead.fen).toBe(fuse.fen);
     const p = runnerOf(L).boss!.powers!;
     expect(p.tusks!.pawns).toEqual(marked);
@@ -1322,8 +1379,8 @@ describe("Alfil online", () => {
     toRound(L);
     sparing(L, runnerOf(L).boss!.powers!.tusks!.pawns);
     const again = asked(L);
-    expect(again.pass).toBe(true);
-    answer(L, again.key, again.fuse![0]!);
+    expect(again.step?.pass).toBe(true);
+    answer(L, again.key, asks(again, "tusks", "fuse")![0]!);
     expect(runnerOf(L).boss!.powers!.fused).toBe(1);
     expect(L.last("p1", "bossRequest")).toBeUndefined();
   });
@@ -1335,21 +1392,21 @@ describe("Alfil online", () => {
     expect(toRound(L).boss!.powers!.warned).toBe(true);
     crowdMove(L);
     const ask = asked(L);
-    expect(ask.slam!.length).toBe(BOSS_POWERS.slamLooks);
+    expect(asks(ask, "slam")!.length).toBe(BOSS_POWERS.slamLooks);
     expect(ask.allowed).toBeUndefined();
     expect(L.last("p2", "boss")!.thinking).toBe(true);
-    answer(L, ask.key, ask.slam![1]!);
+    answer(L, ask.key, asks(ask, "slam")![1]!);
     const slam = L.last("p2", "boss")!;
-    expect(slam.boss.board.fen).toBe(ask.slam![1]);
+    expect(slam.boss.board.fen).toBe(asks(ask, "slam")![1]);
     expect(slam.until - L.now).toBe(powerFxMs({ kind: "slam" }));
     const p = slam.boss.powers!;
     expect(p.events.at(-1)!.kind).toBe("slam");
     expect(p.slam!.pieces.length).toBeGreaterThan(0);
     expect(p.slam!.loss).toBeNull();
     expect(p.airborne!.map((x) => x.square)).toEqual(p.slam!.pieces.map((x) => x.square));
-    expect(slam.boss.board.bases).toContainEqual({ ply: slam.boss.board.history.length, fen: ask.slam![1] });
+    expect(slam.boss.board.bases).toContainEqual({ ply: slam.boss.board.history.length, fen: asks(ask, "slam")![1] });
     expect(slam.boss.powers).toEqual(L.last("p1", "boss")!.boss.powers);
-    expect(asked(L).fen).toBe(ask.slam![1]);
+    expect(asked(L).fen).toBe(asks(ask, "slam")![1]);
     hostBoss(L);
     // Three of your turns with them up, the shadows growing; they land as the next begins.
     const stages: number[] = [];
@@ -1376,7 +1433,7 @@ describe("Alfil online", () => {
     crowdMove(L);
     const ask = asked(L);
     expect(ask.land).toBeUndefined();
-    answer(L, ask.key, ask.slam![1]!);
+    answer(L, ask.key, asks(ask, "slam")![1]!);
     const pieces = L.last("p2", "boss")!.boss.powers!.slam!.pieces;
     // His move after the Slam, then his turn after each of yours with them up: every request the host gets, turn by turn.
     const turns: { what: "move" | "pick"; land: unknown }[][] = [];
@@ -1386,9 +1443,9 @@ describe("Alfil online", () => {
       for (let i = 0; i < 4; i++) {
         const req = asked(L);
         if (!req) return;
-        if (req.fuse || req.slam) {
+        if (asks(req, "tusks", "fuse") || asks(req, "slam")) {
           sent.push({ what: "pick", land: req.land });
-          answer(L, req.key, (req.fuse ?? req.slam)![0] ?? "");
+          answer(L, req.key, (asks(req, "tusks", "fuse") ?? asks(req, "slam"))![0] ?? "");
           continue;
         }
         sent.push({ what: "move", land: req.land });
@@ -1419,7 +1476,7 @@ describe("Alfil online", () => {
       toRound(L);
       crowdMove(L);
       const ask = asked(L);
-      expect(ask.slam).toBeTruthy();
+      expect(asks(ask, "slam")).toBeTruthy();
       const from = (L.inbox.get("p1") ?? []).length;
       // (No answer: the only other device gone, the host never answers; the timeout.)
       if (reply === null) {
@@ -1429,7 +1486,7 @@ describe("Alfil online", () => {
       } else answer(L, ask.key, reply);
       // His turn goes on (his move here) on the same board, with no Slam's moment, and the meter still full.
       const next = asked(L);
-      expect(next.slam).toBeUndefined();
+      expect(asks(next, "slam")).toBeUndefined();
       expect(next.fen).toBe(ask.fen);
       const seen = shown(L, "p1", from);
       expect(seen.length).toBeGreaterThan(0);
@@ -1444,7 +1501,7 @@ describe("Alfil online", () => {
       expect(toRound(L).boss!.powers!.warned).toBe(true);
       // His next turn: the Slam is asked for again.
       crowdMove(L, reply === null ? ["p1"] : ["p1", "p2"]);
-      expect(asked(L).slam).toBeTruthy();
+      expect(asks(asked(L), "slam")).toBeTruthy();
     }
   });
 
@@ -1452,20 +1509,20 @@ describe("Alfil online", () => {
     const L = alfil({ bossPowerTest: "tusks" });
     crowdMove(L);
     const cast = asked(L);
-    expect(cast.fuse).toBeTruthy();
+    expect(asks(cast, "tusks", "fuse")).toBeTruthy();
     expect(L.core.ultimateTrigger("p1", true)).toBe(true);
-    answer(L, cast.key, cast.fuse![0]!);
+    answer(L, cast.key, asks(cast, "tusks", "fuse")![0]!);
     // Nothing of the cast: the Slam's lifts asked for, on the same board.
     const slam = asked(L);
-    expect(slam.slam).toBeTruthy();
+    expect(asks(slam, "slam")).toBeTruthy();
     expect(slam.fen).toBe(cast.fen);
     expect(L.last("p1", "boss")!.boss.powers!.tusks).toBeNull();
-    answer(L, slam.key, slam.slam![0]!);
+    answer(L, slam.key, asks(slam, "slam")![0]!);
     const p = L.last("p2", "boss")!.boss.powers!;
     expect(p.slam!.pieces.length).toBeGreaterThan(0);
     expect(p.ults).toBe(1);
     // Then the cast, asked anew.
-    expect(asked(L).fuse).toBeTruthy();
+    expect(asks(asked(L), "tusks", "fuse")).toBeTruthy();
   });
 
   it("the admins' trigger: the Slam at the start of his next turn, without the warning", () => {
@@ -1473,8 +1530,8 @@ describe("Alfil online", () => {
     expect(L.core.ultimateTrigger("p1", true)).toBe(true);
     crowdMove(L);
     const ask = asked(L);
-    expect(ask.slam).toBeTruthy();
-    answer(L, ask.key, ask.slam![0]!);
+    expect(asks(ask, "slam")).toBeTruthy();
+    answer(L, ask.key, asks(ask, "slam")![0]!);
     expect(L.last("p2", "boss")!.boss.powers!.slam!.at).toBe(1);
     expect(L.last("p2", "boss")!.boss.powers!.warned).toBe(false);
   });
@@ -1525,7 +1582,7 @@ describe("Chub & Chirp online (Leapfrog)", () => {
     crowdPlays(L, "g1f3");
     const req = asked(L);
     // (The hop needed no pick: the host is asked for his move straight after it, on the position with his pawn on e3.)
-    expect(req.hop).toBeUndefined();
+    expect(asks(req, "hop")).toBeUndefined();
     expect(pieceAt(req.fen, "e3")).toMatchObject({ color: "b", type: "p" });
     expect(pieceAt(req.fen, "e5")).toBeNull();
     expect(sideToMove(req.fen)).toBe("b");
@@ -1548,19 +1605,19 @@ describe("Chub & Chirp online (Leapfrog)", () => {
     const L = hopper({}, FOUR);
     crowdPlays(L, "a1b1");
     const req = asked(L);
-    expect(req.hop).toHaveLength(4);
+    expect(asks(req, "hop")).toHaveLength(4);
     expect(req.allowed).toBeUndefined();
     expect(req.brain).toBeUndefined();
     expect(L.last("p2", "boss")!.thinking).toBe(true);
     L.inbox.set("p1", []);
-    L.core.message("p1", { t: "bossMove", key: req.key, move: req.hop![2]! });
+    L.core.message("p1", { t: "bossMove", key: req.key, move: asks(req, "hop")![2]! });
     const hop = L.last("p2", "boss")!;
-    expect(hop.boss.board.fen).toBe(req.hop![2]);
+    expect(hop.boss.board.fen).toBe(asks(req, "hop")![2]);
     expect(hop.boss.powers!.hop).toMatchObject({ from: "e5", over: "e4", to: "e3" });
     expect(hop.until - L.now).toBe(powerFxMs({ kind: "hop" }));
     const move = asked(L);
-    expect(move.hop).toBeUndefined();
-    expect(move.fen).toBe(req.hop![2]);
+    expect(asks(move, "hop")).toBeUndefined();
+    expect(move.fen).toBe(asks(req, "hop")![2]);
   });
 
   it("an answer that isn't one of them (an older app's move, \"\"), or no host at all: the first pawn that can hops", () => {
@@ -1568,7 +1625,7 @@ describe("Chub & Chirp online (Leapfrog)", () => {
       const L = hopper({}, FOUR);
       crowdPlays(L, "a1b1");
       const req = asked(L);
-      expect(req.hop).toHaveLength(4);
+      expect(asks(req, "hop")).toHaveLength(4);
       if (answer === null) {
         // (No answer: the only other device gone, the host never answers; the timeout.)
         L.core.disconnect("p2");
@@ -1585,7 +1642,7 @@ describe("Chub & Chirp online (Leapfrog)", () => {
     crowdPlays(L, "g1f3");
     // (The host checks the pass guard first: "", it comes.)
     const req = asked(L);
-    expect(req.pass).toBe(true);
+    expect(req.step?.pass).toBe(true);
     L.core.message("p1", { t: "bossMove", key: req.key, move: "" });
     const next = toRound(L);
     expect(next.boss!.powers!.carrots!.at).toBe(1);
@@ -1644,9 +1701,9 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
     L.advance(5_000);
     // (The pass guard on the host's engine: no candidates, no move asked for; the placement is the server's own.)
     const req = asked(L);
-    expect(req.pass).toBe(true);
+    expect(req.step?.pass).toBe(true);
     expect(sideToMove(req.fen)).toBe("b");
-    expect(req.fuse ?? req.slam ?? req.hop ?? req.allowed ?? req.brain ?? req.race).toBeUndefined();
+    expect(asks(req, "tusks", "fuse") ?? asks(req, "slam") ?? asks(req, "hop") ?? req.allowed ?? req.brain ?? req.race).toBeUndefined();
     expect(runnerOf(L).boss!.powers!.carrots ?? null).toBeNull();
     L.core.message("p1", { t: "bossMove", key: req.key, move: "" });
     const cast = shown(L, "p2", from).find((m) => !m.thinking && m.boss.powers!.carrots)!;
@@ -1675,13 +1732,13 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
     expect(L.hostScores("p1")).toBe(true);
     L.inbox.set("p1", []);
     const req = asked(L);
-    expect(req.pass).toBe(true);
+    expect(req.step?.pass).toBe(true);
     L.inbox.set("p1", []);
     L.core.message("p1", { t: "bossMove", key: req.key, move: "wait" });
     // No cast: his move is asked for on the same board, the race not begun, the warning and its turn kept.
     // (His turn goes on as any other: here Leapfrog's hop first, nose to nose on the e-file, then his move.)
     const move = asked(L);
-    expect(move.pass ?? move.hop).toBeUndefined();
+    expect(move.step?.pass ?? asks(move, "hop")).toBeUndefined();
     const p = runnerOf(L).boss!.powers!;
     expect(p.carrots ?? null).toBeNull();
     expect(p.ultAt).toBeUndefined();
@@ -1695,7 +1752,7 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
     // His next turn: asked again; "" (the guard happy), it comes.
     crowdPlays(L, legalMoves(r1.board!.fen)[0]!);
     const again = asked(L);
-    expect(again.pass).toBe(true);
+    expect(again.step?.pass).toBe(true);
     L.core.message("p1", { t: "bossMove", key: again.key, move: "" });
     expect(toRound(L).boss!.powers!.carrots!.squares).toHaveLength(5);
   });
@@ -1939,7 +1996,7 @@ describe("the boss's brain online (BOSS_BRAIN: Maia while it's off for players o
     hostBoss(L);
     L.advance(L.last("p1", "boss")!.until - L.now + 10);
     const f = L.last("p1", "bossRequest")!;
-    expect(f.funhouse).toBe(true);
+    expect(f.step?.kind).toBe("funhouse");
     expect(f.brain).toBeUndefined();
   });
 
@@ -1950,7 +2007,7 @@ describe("the boss's brain online (BOSS_BRAIN: Maia while it's off for players o
       crowdMove(L);
       for (let k = 0; k < 10 && !L.last("p1", "bossRequest"); k++) L.advance(5_000);
       const req = L.last("p1", "bossRequest")!;
-      if (req.bounce) {
+      if (asks(req, "bounce")) {
         expect(req.brain).toBeUndefined();
         break;
       }
