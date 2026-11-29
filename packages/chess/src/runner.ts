@@ -1883,8 +1883,9 @@ export class MatchRunner {
     return own ? (this.landStep(own, answer, own.kind).result ?? null) : null;
   }
 
-  // (The old methods, each now the step's, kept until the lobby, the host and solo move onto the steps: jobs B and C. With no such
-  // step on the sheet of the boss in focus, each is a no-op: null, or nothing (no rounds, no misses, nothing moved).)
+  // (The old methods, each now the step's: no driver calls them since the lobby, the host and solo play the steps (jobs B and C, Nov 29),
+  // only the rules' own tests and boss-sim's measured steps, until those move onto the step API too. With no such step on the sheet of
+  // the boss in focus, each is a no-op: null, or nothing (no rounds, no misses, nothing moved).)
 
   /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
   lightsOutDue(): boolean {

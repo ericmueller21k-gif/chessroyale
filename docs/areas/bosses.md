@@ -1336,7 +1336,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 - The shared boss test kit (every boss in the roster, no edit per boss): `packages/chess/test/boss-kit.test.ts` (with
   `boss-kit-lib.ts`; `KIT_SEEDS=<n>` for more seeds by hand), `packages/server/test/boss-kit-parity.test.ts` (solo and
   online agree), `e2e/boss-smoke.spec.ts` (every playable boss on a phone, the first on a computer). What each checks:
-  "Adding a boss" above.
+  "Adding a boss" above. A change meant to move nothing, by hand (their own configs, never `npm test`): the runner's battles,
+  `packages/server/test/boss-steps-trace.ts`; solo's own (`SoloMatch` on fake timers, alone, raids, tower floors, reloads),
+  `packages/app/test/solo-steps-trace.ts`: run each on the old code and the new, compare the files.
 - The boss specs' harness (`e2e/boss-battle.ts`, Nov 29, beside helpers.ts's `pickMove`): `phase`, `yourMove` (timeouts as options;
   `ended` fails at once on a battle's end; `settle: false`: "play" only), `powers`, `squareAt`, `tap`, `play`, `submit`, the pickers (`quietMove`/`playQuiet`, `engineMove`/
   `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.

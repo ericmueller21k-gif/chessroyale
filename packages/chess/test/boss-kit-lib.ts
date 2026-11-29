@@ -64,9 +64,10 @@ import { nodeTransport } from "../src/node.ts";
 export const PROMOTION_OPT_OUT: Readonly<Record<string, string>> = {};
 
 /**
- * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep and their helpers: null), the boss's
- * strike (bossKillDue, the match's own: null), and the old methods kept as aliases of a step on a boss's sheet (its kind) until the
- * lobby, the host and solo move onto the steps. A runner method that names a step and isn't listed here fails the
+ * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep, begunStep and their helpers: null),
+ * the boss's strike (bossKillDue, the match's own: null), and the old methods kept as aliases of a step on a boss's sheet (its kind): no
+ * driver calls them (the lobby, the host and solo play the steps, Nov 29), only the rules' own tests and boss-sim's measured steps, until
+ * those move onto the step API too. A runner method that names a step and isn't listed here fails the
  * kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps), where the driver plays it with no edit.
  */
 export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
