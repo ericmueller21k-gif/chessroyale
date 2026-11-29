@@ -4801,6 +4801,8 @@ export const ALERTS = {
  * With no room left for a nearer district's page, the farthest one's goes (its far copy stays).
  * `swapGap`: only one this many squares farther than the one coming in, and out of the camera's reach.
  * `againMs`: a district's page that didn't come (after `retryMs`), or found no room, is tried again after this long.
+ * `strip`: the rows of a district's page one upload between frames takes (about half a megabyte across a full page); a slice between
+ * frames takes one at least, past its budget if it must.
  */
 export const TOWN_PICTURES = {
   homeFetchAfterMs: 4000,
@@ -4811,6 +4813,7 @@ export const TOWN_PICTURES = {
   atlasPages: 6,
   swapGap: 4,
   againMs: 10000,
+  strip: 64,
 } as const;
 
 /**

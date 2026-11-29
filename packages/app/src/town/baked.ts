@@ -332,6 +332,9 @@ function baked(m: TownManifest, kind: TownKind, first: number[], pages: Page[], 
     },
     release: (from, only) => {
       read = from;
+      // (A picture cut from its far copy before its full page came, a park thing's tap mask, phase 4: cut again from the full page while
+      // it's still open, so nothing keeps its far copy's half-size pixels for the visit.)
+      for (const [i] of open) if (!m.files[i]!.far && (!only || only.includes(i))) for (const p of on.get(i) ?? []) io.again?.(p.src);
       close(only);
     },
     close: () => {

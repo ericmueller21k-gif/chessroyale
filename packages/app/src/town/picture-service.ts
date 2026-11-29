@@ -187,8 +187,10 @@ export class PictureService {
    * `budgetMs` (one step is always made, so a slow device still gets there); then what the GPU holds is ready. The loading screen
    * passes `upload` false (its own loop runs the painter's `kept`, with everything else it keeps) and calls `settle` after it.
    * A job in steps takes one and goes to the back of the queue; one that throws fails alone (`fail`). True: there's more to do.
+   * `files`: the painter has a file going up too (a district's page, Town.tsx): its `kept` runs with nothing sent as well, once, so
+   * the slice takes one strip at least past its budget, not one a call (Nov 29's review: two).
    */
-  pump(budgetMs: number, upload = true): boolean {
+  pump(budgetMs: number, upload = true, files = false): boolean {
     const t0 = this.now();
     // (Those that waited for room and whose turn has come: handed over again.)
     for (let i = this.stuck.length - 1; i >= 0; i--) {
@@ -228,9 +230,9 @@ export class PictureService {
     // (The context lost: nothing can go up, and nothing is held. Once it's back the town puts everything on the GPU again under its
     // loading card, and `settle` follows.)
     if (this.painter.lost) return this.busy;
-    if (this.sent.length) {
+    if (this.sent.length || files) {
       const done = this.painter.kept?.(Math.max(0, budgetMs - (this.now() - t0))) ?? 1;
-      this.settle(done >= 1);
+      if (this.sent.length) this.settle(done >= 1);
     }
     return this.busy;
   }

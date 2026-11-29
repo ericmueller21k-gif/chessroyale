@@ -50,6 +50,8 @@ function fake(room: number) {
     missing: new Set<number>(),
     /** The painter refuses a far copy handed over to go up at once (it can't, in the room its own page left; if it did). */
     refuseNow: false,
+    /** The context is lost: the painter places nothing. */
+    dark: false,
     /** Everything handed over is uploaded. */
     land: () => {
       for (const f of going) onGpu.add(f);
@@ -63,6 +65,7 @@ function fake(room: number) {
         return true;
       },
       adopt: (files, now) => {
+        if (o.dark) return (log.push(`lost ${files}`), false);
         if (size(onGpu) + size(going) + size(files) > room || (now && o.refuseNow)) return (log.push(`no room ${files}`), false);
         for (const f of files) (now ? onGpu : going).add(f);
         log.push(`adopt ${files}${now ? " at once" : ""}`);
@@ -76,6 +79,7 @@ function fake(room: number) {
       close: (files) => {
         for (const f of files) open.delete(f);
       },
+      lost: () => o.dark,
       now: () => o.now,
     } satisfies DistrictPort,
   };
@@ -98,7 +102,7 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     // (At 12, in b, reaching 6 squares, 2 more ahead: a (2 away), b and c (8 away) in full; d (18) and e (28) from afar.)
     const d = new Districts(manifest(), "player", 6, f.port, SET, dist);
     expect(d.first(12, 0)).toEqual([0, FULL("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
-    expect(d.state()).toEqual({ full: ["a", "b", "c"], far: ["d", "e"], busy: null });
+    expect(d.state()).toEqual({ full: ["a", "b", "c"], far: ["d", "e"], bare: [], busy: null });
     expect(d.held(), "what's loaded again after a lost context").toEqual([0, FULL("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
     // (Every district of the town is in one list or the other: none is left with nothing to draw.)
     expect([...d.state().full, ...d.state().far].sort()).toEqual(IDS);
@@ -120,7 +124,7 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     await step(d, 12);
     f.land();
     await step(d, 12);
-    expect(d.state()).toEqual({ full: IDS, far: [], busy: null });
+    expect(d.state()).toEqual({ full: IDS, far: [], bare: [], busy: null });
     expect(f.log).toEqual([`fetch ${FULL("d")}`, `adopt ${FULL("d")}`, `fetch ${FULL("e")}`, `adopt ${FULL("e")}`]);
     // (Every district in: nothing more to do, whatever the camera does.)
     expect([d.wants(12, 0), d.wants(40, 0)]).toEqual([false, false]);
@@ -139,12 +143,24 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     await step(d, 12);
     await step(d, 13);
     expect([f.log, d.wants(13, 0)]).toEqual([[], false]);
+    // (A box grown, the reach raised: it looks again at once. Still no room: a, b and c are all in reach.)
+    d.reach = 7;
+    expect(d.wants(13, 0)).toBe(true);
+    await step(d, 13);
+    expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`]);
+    // (A lost context and back: what waited for room is tried afresh.)
+    f.log.length = 0;
+    d.lost();
+    await step(d, 13);
+    expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`]);
+    d.reach = 6;
+    f.log.length = 0;
     // (Walked to 27, in c: d is 3 away; a is 17 away, out of reach and well farther. a's far copy has no room beside its full page,
     // the atlas full: it goes up at once in that page's place, so a is never without a copy. That leaves room for half of d's page:
     // b, 7 away, may not go, so d waits, from afar still.)
     await step(d, 27);
     expect(f.log).toEqual([`fetch ${FULL("d")}`, `no room ${FULL("d")}`, `fetch ${FAR("a")}`, `no room ${FAR("a")}`, `drop ${FULL("a")}`, `adopt ${FAR("a")} at once`, `no room ${FULL("d")}`]);
-    expect([d.state(), [...f.open]]).toEqual([{ full: ["b", "c"], far: ["a", "d", "e"], busy: null }, []]);
+    expect([d.state(), [...f.open]]).toEqual([{ full: ["b", "c"], far: ["a", "d", "e"], bare: [], busy: null }, []]);
     expect(d.held(), "every district has a copy on the GPU").toEqual([0, FAR("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
     // (Walked on to 33, in d: b is 13 away now. There's room for its far copy beside its page this time: up first, a strip a slice,
     // then its page goes and d's has room.)
@@ -167,6 +183,7 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     await step(d, 27);
     expect(d.state().full).toEqual(["b", "c"]);
     expect(d.held(), "a has neither copy").toEqual([0, FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
+    expect([d.state().far, d.state().bare], "the hook names it so").toEqual([["d", "e"], ["a"]]);
     f.refuseNow = false;
     f.log.length = 0;
     expect(d.wants(27, 0)).toBe(true);
@@ -197,13 +214,54 @@ describe("Chess Town by district (town/district-load.ts)", () => {
     f.land();
     await step(d, 38);
     expect(f.log.slice(4)).toEqual([`drop ${FULL("a")}`, `adopt ${FULL("e")}`]);
-    expect(d.state()).toEqual({ full: ["b", "c", "d"], far: ["a", "e"], busy: "e" });
+    expect(d.state()).toEqual({ full: ["b", "c", "d"], far: ["a", "e"], bare: [], busy: "e" });
     // (The context lost with e's page on its way: dropped, its decoded copy let go. What was on the GPU is what's loaded again: a
     // from afar now, e from afar still.)
     d.lost();
     await settle();
     expect([d.state().busy, [...f.open]]).toEqual([null, []]);
     expect(d.held()).toEqual([0, FAR("a"), FULL("b"), FULL("c"), FULL("d"), FAR("d"), FAR("e")]);
+  });
+
+  it("a context lost while a district's page is on its way (Nov 29's review): nothing is let go, nothing is put off, and once it's back the card loads the reach in full with what was held", async () => {
+    // (The review's case: reach 25, 2 more ahead. From 0, a b c in full, d e from afar; room for exactly that.)
+    const f = fake(10);
+    const d = new Districts(manifest(), "player", 25, f.port, SET, dist);
+    expect(d.first(0, 0)).toEqual([0, FULL("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")]);
+    for (const i of d.held()) f.onGpu.add(i);
+    // (The camera at 45: e's page is fetched, and the context is lost before it lands.)
+    d.tick(45, 0);
+    f.dark = true;
+    await settle();
+    expect(f.log, "e's page landed as the context is lost: not handed over, no far copy fetched, no page dropped").toEqual([`fetch ${FULL("e")}`]);
+    expect([d.state(), d.held(), [...f.open]]).toEqual([{ full: ["a", "b", "c"], far: ["d", "e"], bare: [], busy: null }, [0, FULL("a"), FULL("b"), FULL("c"), FAR("d"), FAR("e")], []]);
+    // (While it's lost, nothing is tried.)
+    f.log.length = 0;
+    await step(d, 45);
+    expect([f.log, d.wants(45, 0)]).toEqual([[], false]);
+    // (Back: the card loads the reach from 45 in full (b c d e) and what was held (a in full, d e's far copies).)
+    f.dark = false;
+    d.lost();
+    expect(d.first(45, 0)).toEqual([0, FULL("a"), FULL("b"), FULL("c"), FULL("d"), FAR("d"), FULL("e"), FAR("e")]);
+    expect(d.state()).toEqual({ full: IDS, far: [], bare: [], busy: null });
+  });
+
+  it("with a glide on, what's nearest where the camera is going comes in first; what may go is out of reach of both where it is and where it's going", async () => {
+    // (At 12, gliding to 45: e comes in before d.)
+    const f = fake(99);
+    const d = new Districts(manifest(), "player", 6, f.port, SET, dist);
+    for (const i of d.first(12, 0)) f.onGpu.add(i);
+    expect(d.wants(45, 0)).toBe(true);
+    d.tick(12, 0, 45, 0);
+    await settle();
+    expect(f.log).toEqual([`fetch ${FULL("e")}`, `adopt ${FULL("e")}`]);
+    // (Short of room: a, b and c are near the camera still, so none goes for e, however far they are from where it's going.)
+    const g = fake(10);
+    const t = new Districts(manifest(), "player", 6, g.port, SET, dist);
+    for (const i of t.first(12, 0)) g.onGpu.add(i);
+    t.tick(12, 0, 45, 0);
+    await settle();
+    expect([g.log, t.state().full]).toEqual([[`fetch ${FULL("e")}`, `no room ${FULL("e")}`], ["a", "b", "c"]]);
   });
 
   it("a district's page that doesn't come is no failure of the town: its far copy stays, and it's asked for again later", async () => {

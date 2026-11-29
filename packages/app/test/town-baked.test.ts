@@ -56,10 +56,12 @@ const cutsOf = (c: unknown) => (c as Stand).cuts;
  * Files as blobs naming themselves; decoding gives a page of the manifest's size (or `width`; or fails, `fail` times at most if
  * `failTimes` is given); a stand-in keeps what gives its pixels, and `fill` notes where they came from.
  */
-const io = (m: TownManifest, o: { fail?: string; failTimes?: number; width?: number } = {}): PageIO & { decodes: string[] } => {
+const io = (m: TownManifest, o: { fail?: string; failTimes?: number; width?: number } = {}): PageIO & { decodes: string[]; recut: string[] } => {
   const decodes: string[] = [];
+  const recut: string[] = [];
   return {
     decodes,
+    recut,
     decode: async (b) => {
       const name = await b.text();
       decodes.push(name);
@@ -75,7 +77,12 @@ const io = (m: TownManifest, o: { fail?: string; failTimes?: number; width?: num
       cutsOf(c).push("page" in from ? `${(from.page as Page & { name: string }).name}@${from.x},${from.y}` : "gpu");
       return true;
     },
-  };
+    // (Asked to cut a stand-in again (one that was cut from its far copy): what it would be cut from now.)
+    again: (c) => {
+      const from = (c as unknown as Stand).source();
+      recut.push(from && "page" in from ? `${(from.page as Page & { name: string }).name}@${from.x},${from.y}` : "none");
+    },
+  } as PageIO & { decodes: string[]; recut: string[] };
 };
 const net = (m: TownManifest | null, o: { missing?: string; missingTimes?: number; manifestFails?: number } = {}): BakedNet & { asked: string[]; manifests: number } => {
   const asked: string[] = [];
@@ -385,10 +392,11 @@ describe("loading the baked town (town/baked.ts)", () => {
     // (Open already: not fetched again. Another town's file: never.)
     n.asked.length = 0;
     expect([await b.load([0, 1], n), await b.load([2], n), n.asked]).toEqual(["ok", "ok", []]);
-    // (Let go alone, once it's uploaded: the others stay open.)
+    // (Let go alone, once it's uploaded: the others stay open. Its pictures are cut again first, from it, while it's open: a park
+    // thing's tap mask cut from its far copy is its full page's for the rest of the visit.)
     closed.length = 0;
     b.release(() => null, [1]);
-    expect([closed, b.pages().map((p) => p.id)]).toEqual([[m.files[1]!.name], [0, 5]]);
+    expect([closed, b.pages().map((p) => p.id), d.recut]).toEqual([[m.files[1]!.name], [0, 5], [`${m.files[1]!.name}@2,2`]]);
     // (One that doesn't come is no failure of the town: why, and what's open stays open.)
     expect(await b.load([1], net(m, { missing: m.files[1]!.name }), NOW)).toBe("file");
     expect(b.pages().map((p) => p.id)).toEqual([0, 5]);

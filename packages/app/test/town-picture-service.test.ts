@@ -35,7 +35,9 @@ function painter(room: number[] = [99, 99, 99]) {
       p.keeps.push(x.id);
       queue.push([x, group]);
     },
+    kepts: 0,
     kept() {
+      p.kepts++;
       for (const [c, g] of queue.splice(0)) {
         if ([...held.values()].filter((x) => x === g).length >= room[g]!) continue;
         held.set(c, g);
@@ -60,6 +62,18 @@ const L = PIC_GROUP.looks;
 describe("the picture service: asked ahead, made and uploaded between frames, drawn when ready", () => {
   // (One test below sets the frame recorder: off again after each, so none runs with another's.)
   afterEach(() => setRec(null));
+
+  it("a slice runs the painter's kept once (Nov 29, phase 4 job C's review): with a district's page going up, even with no picture sent; with nothing to upload, not at all", () => {
+    const p = painter();
+    const s = new PictureService(p);
+    s.pump(5);
+    expect(p.kepts, "nothing to upload").toBe(0);
+    s.pump(5, true, true);
+    expect(p.kepts, "a district's page going up, no picture sent: its strip").toBe(1);
+    s.ask(T, "tag|bot|12|Ann", 0, () => ({ cv: src(cv("Ann")) }));
+    s.pump(5, true, true);
+    expect([p.kepts, p.held()], "pictures sent and a page going up: one kept for both, not one each").toEqual([2, ["Ann"]]);
+  });
 
   it("holds one picture per key: a sidekick's blue tag, a pawn's white and yours gold are three of the same name; another name or size is another picture", () => {
     const p = painter();
