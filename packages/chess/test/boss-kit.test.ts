@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_ROSTER, mulberry32, type BossState } from "@chessroyale/core";
-import { MatchRunner, applyMove, birdieTurnMs, bigboyTurnMs, boardEnd, bossShowMs, bossTurnHoldMs, bossTurnShowMs, chandyTurnMs, folioTurnMs, fullMoonMs, gingerTurnMs, keptEnPassant, landCheck, landedEarlyMs, legalMoves, popOffMs, sanLineToUci, sawyerTurnMs, START_FEN, strangerTurnMs, zebraTurnMs } from "../src/index.ts";
-import { KIT_FIRST_MOVE, KIT_OPENING, KNOWN_STEPS, PROMOTION_OPT_OUT, StockfishMoves, epKept, fakeEngine, kitBattles, kitBosses, kitSettings, newPromotions, positionProblems, quickSearches, runBattle, unknownSteps } from "./boss-kit-lib.ts";
+import { MatchRunner, applyMove, birdieTurnMs, bossRules, bigboyTurnMs, boardEnd, bossShowMs, bossTurnHoldMs, bossTurnShowMs, chandyTurnMs, folioTurnMs, fullMoonMs, gingerTurnMs, keptEnPassant, landCheck, landedEarlyMs, legalMoves, popOffMs, sanLineToUci, sawyerTurnMs, START_FEN, strangerTurnMs, zebraTurnMs } from "../src/index.ts";
+import { KIT_FIRST_MOVE, KIT_OPENING, PROMOTION_OPT_OUT, RUNNER_STEPS, StockfishMoves, epKept, fakeEngine, kitBattles, kitBosses, kitSettings, newPromotions, positionProblems, quickSearches, runBattle, unknownSteps } from "./boss-kit-lib.ts";
 
 /**
  * The shared boss test kit (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md): every boss in BOSS_ROSTER, hidden
@@ -38,9 +38,12 @@ describe("the boss kit: its own ground", () => {
     expect(ids).toContain("recluse");
   });
 
-  it("plays every kind of step the match runner has (a new one must be added to the driver, never skipped)", () => {
-    expect(unknownSteps(), `add these to KNOWN_STEPS and to runBattle in boss-kit-lib.ts (and the parity test's host): ${unknownSteps().join(", ")}`).toEqual([]);
-    expect(KNOWN_STEPS.length).toBeGreaterThan(0);
+  it("the match runner has no step of its own: each method that names one is its steps' own, the strike, or an alias of a boss's step", () => {
+    expect(unknownSteps(), `put these on their boss's sheet (BossRules.steps), where the kit plays them with no edit: ${unknownSteps().join(", ")}`).toEqual([]);
+    const kinds = new Set(kitBosses().flatMap((d) => bossRules({ id: d.id })?.steps?.map((x) => x.kind) ?? []));
+    for (const [name, kind] of Object.entries(RUNNER_STEPS)) if (kind) expect(kinds.has(kind), `${name}: no boss has a "${kind}" step`).toBe(true);
+    // (Every step on a sheet comes at a moment the driver plays: his turn, the crowd's turn, or the crowd's pick.)
+    for (const d of kitBosses()) for (const x of bossRules({ id: d.id })?.steps ?? []) expect(["hisTurn", "crowdTurn", "crowdPick"], `${d.id}'s ${x.kind}`).toContain(x.when);
   });
 
   it("the promotion opt-outs are only bosses on the roster, each with its sheet's reason", () => {

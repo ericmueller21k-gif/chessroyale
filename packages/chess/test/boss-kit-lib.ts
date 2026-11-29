@@ -61,15 +61,39 @@ import { nodeTransport } from "../src/node.ts";
 export const PROMOTION_OPT_OUT: Readonly<Record<string, string>> = {};
 
 /**
- * The runner's steps the driver plays, by name. A runner method that names a step (`…Due`, `…Step`) and isn't listed
- * here fails the kit (`unknownSteps`): a new kind of step must be played by the driver, never skipped silently.
+ * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep: null), the boss's
+ * strike (bossKillDue, the match's own: null), and the old methods kept as aliases of a step on a boss's sheet (its kind) until the
+ * lobby, the host and solo move onto the steps. A runner method that names a step and isn't listed here fails the
+ * kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps), where the driver plays it with no edit.
  */
-export const KNOWN_STEPS = ["lightsOutDue", "bounceDue", "alfilStep", "carrotDue", "repaintDue", "waterDue", "hopDue", "rushDue", "extraMoveDue", "funhouseDue", "darkForcedDue", "bossKillDue", "dodgeDue", "queenLockDue"] as const;
+export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
+  nextStep: null,
+  playStep: null,
+  applyStep: null,
+  startStep: null,
+  bossKillDue: null,
+  lightsOutDue: "lightsout",
+  bounceDue: "bounce",
+  alfilStep: "alfil",
+  carrotDue: "carrots",
+  repaintDue: "repaint",
+  waterDue: "water",
+  hopDue: "hop",
+  queenLockDue: "queenlock",
+  rushDue: "rush",
+  dodgeDue: "dodge",
+  extraMoveDue: "extra",
+  funhouseDue: "funhouse",
+  darkForcedDue: "dark",
+};
 
-/** Runner methods that look like steps but aren't in KNOWN_STEPS. */
+/** The most steps the driver plays at the start of one turn of his (none of today's bosses has more than Alfil's three). */
+const KIT_TURN_STEPS = 12;
+
+/** Runner methods that look like steps but aren't in RUNNER_STEPS. */
 export function unknownSteps(): string[] {
   const names = Object.getOwnPropertyNames(MatchRunner.prototype).filter((n) => /(?:Due|Step)$/.test(n));
-  return names.filter((n) => !(KNOWN_STEPS as readonly string[]).includes(n));
+  return names.filter((n) => !(n in RUNNER_STEPS));
 }
 
 /** A device's search budget in the kit (ms of the kit's clock): a power that searches against the clock gets this. */
@@ -653,7 +677,7 @@ export interface KitRun {
 
 /**
  * One battle through the match runner, as solo plays one (simulateRest's order of steps), every invariant after every
- * step. The steps at the start of his turn are the runner's own (KNOWN_STEPS); his move is `playBoss` on the stand-in
+ * step. Every step is the runner's one branch over the bosses' sheets (nextStep, playStep: BossRules.steps); his move is `playBoss` on the stand-in
  * engine. `watch`: called as each crowd turn is dealt (`who` "crowd", the crowd to move) and before each move of his ("boss")
  * (the board layer's twin tests read it).
  */
@@ -685,55 +709,13 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     if (r.boss!.crowdMoves + 1 >= k.triggerFrom) r.triggerUltimate();
     if (r.bossToMove()) {
       const crowdLeft = r.boards.get(r.state.boards[0]!)!.fen;
-      if (r.lightsOutDue()) {
-        r.startLightsOut();
-        r.finishLightsOut({});
-        note("lightsout");
-        await c.position(r, "Lights out");
-        c.promotion(r, crowdLeft, "Lights out");
-      }
-      if (r.bounceDue()) {
-        await r.playBounce(engines).catch(() => r.applyBounce(null));
-        note("bounce");
-        await c.position(r, "the bounce");
-        c.promotion(r, crowdLeft, "the bounce");
-      }
-      for (let s = 0; s < 3; s++) {
-        const step = r.alfilStep();
-        if (!step) break;
-        await r.playAlfil(engines).catch(() => r.applyAlfil(null));
-        note(step);
-        await c.position(r, `Alfil's ${step}`);
-        c.promotion(r, crowdLeft, `Alfil's ${step}`);
-      }
-      if (r.bossToMove() && r.carrotDue()) {
-        r.applyCarrots();
-        note("carrots");
-        await c.position(r, "the Carrot Patch's cast");
-        c.promotion(r, crowdLeft, "the Carrot Patch's cast");
-      }
-      if (r.bossToMove() && r.repaintDue()) {
-        await r.playRepaint(engines).catch(() => r.applyRepaint(null));
-        note("repaint");
-        await c.position(r, "the Repaint");
-        c.promotion(r, crowdLeft, "the Repaint");
-      }
-      if (r.bossToMove() && r.waterDue()) {
-        await r.playWater(engines).catch(() => r.applyWater(null));
-        note("water");
-        await c.position(r, "the watering");
-        c.promotion(r, crowdLeft, "the watering");
-      }
-      if (r.bossToMove() && r.hopDue()) {
-        await r.playHop(engines).catch(() => r.applyHop(null));
-        note("hop");
-        await c.position(r, "the hop");
-        c.promotion(r, crowdLeft, "the hop");
-      }
-      if (r.bossToMove() && r.queenLockDue()) {
-        await r.playQueenLock(engines).catch(() => r.applyQueenLock(null));
-        note("queenlock");
-        await c.position(r, "the queen lock's aim");
+      // (His turn's steps (BossRules.steps: Lights out, a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the
+      // queen lock...), one after another on the stand-in engine, a timed one with nobody at the screen; then his move, if they left it his.)
+      for (let s = 0, step = r.nextStep(); step && s < KIT_TURN_STEPS; s++, step = r.nextStep()) {
+        await r.playStep(engines);
+        note(step.kind);
+        await c.position(r, `his ${step.kind} step`);
+        c.promotion(r, crowdLeft, `his ${step.kind} step`);
       }
       if (r.bossToMove()) {
         // (The steps' events before his move: his move starts the crowd's turn's own, Chub & Chirp's Pawn Bounce's gone by then.)
@@ -751,34 +733,16 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
       seen();
       continue;
     }
-    if (r.dodgeDue()) {
-      // (Chandy's Dodge: the crowd votes the safe square, so the battle goes on for the invariants (a hit ends it: chandy.test.ts);
-      // the board never changes.)
+    // (A step as the crowd's turn begins (Chandy's Dodge, Dash's Scramble Rush, his extra move, the funhouse): a timed one with nobody
+    // at the screen (the Dodge's stand-in votes the safe square, so the battle goes on for the invariants; a hit ends it: chandy.test.ts)
+    // never changes the board; any other is checked as a position.)
+    const step = r.nextStep();
+    if (step) {
       const before = r.boards.get(r.state.boards[0]!)!.fen;
-      const d = r.boss!.powers!.chandy!.dodge!;
-      r.finishDodgeRound({ [r.alive()[0]!.id]: d.rounds[d.results.length]!.safe });
-      note("dodge");
-      if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: Dodge changed the board`);
-      continue;
-    }
-    if (r.rushDue()) {
-      // (Dash's Scramble Rush: nobody's placements, so none back; the board never changes.)
-      const before = r.boards.get(r.state.boards[0]!)!.fen;
-      r.finishRush({});
-      note("rush");
-      if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the Scramble Rush changed the board`);
-      continue;
-    }
-    if (r.extraMoveDue()) {
-      await r.playExtraMove(engines[0]);
-      note("extra");
-      await c.position(r, "his extra move");
-      continue;
-    }
-    if (r.funhouseDue()) {
-      await r.playFunhouse(engines[0]).catch(() => r.applyFunhouse(""));
-      note("funhouse");
-      await c.position(r, "the funhouse's move");
+      await r.playStep(engines);
+      note(step.kind);
+      if (!step.step.timed) await c.position(r, `the ${step.kind} step`);
+      else if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the ${step.kind} step changed the board`);
       continue;
     }
     r.deal();
@@ -793,7 +757,9 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     // the battle at his turn's start, before the kit has a battle to check: birdie.test.ts plays that end. Every other boss: as ever.)
     const train = r.trainJob();
     const kingOut = train && pieceAt(fen, train)?.type === "k" ? allowed.filter((m) => m.startsWith(train)) : [];
-    const move = r.darkForcedDue() ? await r.playDarkForced(engines[0]) : first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng);
+    // (A step as the crowd picks (Hollow's dark): its pick is the crowd's move.)
+    const picked = r.nextStep("crowdPick") ? ((await r.playStep(engines, "crowdPick"))?.result as string) : null;
+    const move = picked ?? (first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng));
     const report = await r.score(new Map([[r.alive()[0]!.id, { move, thinkMs: 1000 }]]));
     note("crowd");
     c.round(r, report, allowed, `the crowd's move ${move}`);

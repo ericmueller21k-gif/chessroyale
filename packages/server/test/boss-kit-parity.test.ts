@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BOSS_POWERS, SAW_SWAP_TEST_CHECK, pieceAt } from "@chessroyale/chess";
+import { BOSS_POWERS } from "@chessroyale/core";
+import { SAW_SWAP_TEST_CHECK, pieceAt } from "@chessroyale/chess";
 import { kitBosses, quickSearches } from "../../chess/test/boss-kit-lib.ts";
 import { PARITY_SIDE_CAP, online, paritySides, pickFor, solo } from "./boss-kit-parity-lib.ts";
 

@@ -27,6 +27,9 @@ import {
   creaseAnswer,
   stormAnswer,
   dashExtraMoveFrom,
+  doubleHopFrom,
+  castAnswer,
+  passAnswer,
   applyMove,
   dodgeTimeline,
   slamFrom,
@@ -92,13 +95,18 @@ export async function hostScore(engine: EngineLike, s: Settings, job: Extract<Ms
 export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, { t: "bossRequest" }>, focus: string | undefined): Promise<Extract<Parameters<LobbyCore["message"]>[1], { t: "bossMove" }>> {
   const engines = [engine];
   const reply = (move: string, extra: { drag?: string; showdown?: string } = {}) => ({ t: "bossMove" as const, key: m.key, move, ...extra });
-  if (m.extra) return reply((await (focus === "dash" ? dashExtraMoveFrom : extraMoveFrom)(engine, m.fen)) ?? "");
+  if (m.extra) return reply((await (focus === "dash" ? dashExtraMoveFrom : focus === "hopper" ? doubleHopFrom : extraMoveFrom)(engine, m.fen)) ?? "");
   if (m.bounce) return reply((await bounceFrom(engines, m.fen, m.bounce))?.fen ?? "");
-  if (m.fuse) return reply((await fuseFrom(engines, m.fen, m.fuse, undefined, m.land?.length ? slamAhead(m.land).after : null))?.fen ?? "");
+  if (m.fuse) {
+    const pick = await fuseFrom(engines, m.fen, m.fuse, undefined, m.land?.length ? slamAhead(m.land).after : null);
+    return reply((m.pass ? passAnswer(pick) : pick?.fen) ?? "");
+  }
   if (m.slam) return reply((await slamFrom(engines, m.fen, m.slam))?.fen ?? "");
   if (m.hop) return reply((await hopFrom(engines, m.fen, m.hop))?.fen ?? "");
   if (m.repaint) return reply((await repaintFrom(engines, m.fen, m.repaint, !!m.repaintAny))?.fen ?? "");
   if (m.water) return reply((await waterAnswer(engines, m.fen, m.water, !!m.waterAny)).answer);
+  // (The Carrot Patch's cast and Chandy's queen lock spend his whole turn: only the pass guard to ask.)
+  if (m.pass) return reply((await castAnswer(engines, m.fen)) ?? "");
   const kind = m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo";
   const ahead = m.land?.length && !m.funhouse ? slamAhead(m.land) : null;
   const look = m.race && !m.funhouse ? { race: m.race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
@@ -201,49 +209,20 @@ export async function solo(start: MatchRunner, pick = pickFor): Promise<Trace> {
       trace.result = r.finishBossBattle();
       break;
     }
+    // (Every step (BossRules.steps): at the start of his turn, one after another, then his move if they left it his; as the crowd's
+    // turn begins, one at a time. On this device's engine, a timed one with nobody at the screen (the Dodge: everyone votes the safe
+    // square; the Rush: nobody's placements; Lights out: nothing found), as online.)
     if (r.bossToMove()) {
-      if (r.lightsOutDue()) {
-        r.startLightsOut();
-        r.finishLightsOut({});
+      for (let s = 0; s < 12 && r.nextStep(); s++) {
+        await r.playStep(engines);
         seen();
       }
-      if (r.bounceDue()) await r.playBounce(engines).catch(() => r.applyBounce(null));
-      seen();
-      for (let s = 0; s < 3 && r.alfilStep(); s++) {
-        await r.playAlfil(engines).catch(() => r.applyAlfil(null));
-        seen();
-      }
-      if (r.bossToMove() && r.carrotDue()) r.applyCarrots();
-      seen();
-      if (r.bossToMove() && r.repaintDue()) await r.playRepaint(engines).catch(() => r.applyRepaint(null));
-      seen();
-      if (r.bossToMove() && r.waterDue()) await r.playWater(engines).catch(() => r.applyWater(null));
-      seen();
-      if (r.bossToMove() && r.hopDue()) await r.playHop(engines).catch(() => r.applyHop(null));
-      seen();
-      // (Chandy's queen lock: aimed, as online where the host's answer to the pass guard is a move, never "wait".)
-      if (r.bossToMove() && r.queenLockDue()) r.applyQueenLock(null);
-      seen();
       // (A moment with his move known, before it shows, as solo shows it: Chandy's first lock.)
       if (r.bossToMove()) await r.playBoss(engines[0], async () => seen());
       continue;
     }
-    // (Chandy's Dodge: everyone votes the safe square, as online.)
-    while (r.dodgeDue()) {
-      const d = r.boss!.powers!.chandy!.dodge!;
-      const safe = d.rounds[d.results.length]!.safe;
-      r.finishDodgeRound(Object.fromEntries(r.alive().map((p) => [p.id, safe])));
-    }
-    seen();
-    if (r.stageComplete()) continue;
-    // (Dash's Scramble Rush: nobody's placements, as online.)
-    if (r.rushDue()) r.finishRush({});
-    if (r.extraMoveDue()) {
-      await r.playExtraMove(engines[0]);
-      continue;
-    }
-    if (r.funhouseDue()) {
-      await r.playFunhouse(engines[0]).catch(() => r.applyFunhouse(""));
+    if (r.nextStep()) {
+      await r.playStep(engines);
       continue;
     }
     r.deal();
