@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, bossDef, canPick, chooseBoss, finishFloor, floorBoss, floorUnlocks, isPlayable, menuBosses, mulberry32, newRun, startFloor, towerPool, unlockBosses, unlockFloor, unlockReady, type BossDef, type PowerEvent } from "@chessroyale/core";
-import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnJudged, burnLoss, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
+import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
 
 /**
  * The Stranger's rules (docs/decisions/2026-11-27-stranger-rules.md; bosses/stranger.ts): his Frostfire strike (its pick, the freeze for
- * one turn, the flee turn, the burn of whatever is on the tile, never a king, the judge's view), the placeholder ultimate that never
- * fires, and his Battle Tower floors and unlock (core tower.ts).
+ * one turn, the flee turn, the burn of your piece on the tile, never his nor a king: 2026-11-29-stranger-no-self-burn.md, the judge's
+ * view), his storm, and his Battle Tower floors and unlock (core tower.ts).
  */
 
 const fenOf = (r: MatchRunner) => r.boards.get(r.state.boards[0]!)!.fen;
@@ -62,16 +62,20 @@ describe("the Frostfire strike's pick", () => {
 });
 
 describe("the burn on its tile", () => {
-  it("burns whatever stands there, either side's; spares a king; nothing there, nothing", () => {
+  it("burns your piece there; spares his own (Eric, Nov 29: 'No, his pieces should not burn') and a king; nothing there, nothing", () => {
     // Him (Black) to move: your d4 knight on the tile burns.
     const fen = "4k3/8/8/8/3N4/8/8/4K3 b - - 0 1";
     const out = frostfireOutcome(fen, "d4")!;
     expect(out.spared).toBeUndefined();
     expect([out.piece, out.side]).toEqual(["n", "w"]);
     expect(pieceAt(out.fen, "d4")).toBeNull();
-    // His own piece left on the tile burns too ("whatever's on it").
-    const his = frostfireOutcome("4k3/8/8/8/3n4/8/8/4K3 b - - 0 1", "d4")!;
-    expect([his.piece, his.side, his.spared]).toEqual(["n", "b", undefined]);
+    // His own piece on the tile: spared, as a king is, the board unchanged. Either side's raid (him White: your d4 knight his).
+    for (const his of ["4k3/8/8/8/3n4/8/8/4K3 b - - 0 1", "4k3/8/8/8/3N4/8/8/4K3 w - - 0 1"]) {
+      const kept = frostfireOutcome(his, "d4")!;
+      expect([kept.piece, kept.side === his.split(" ")[1], kept.spared, kept.fen]).toEqual(["n", true, true, his]);
+    }
+    // (And a queen of his: every kind of his spared.)
+    expect(frostfireOutcome("4k3/8/8/8/3q4/8/8/4K3 b - - 0 1", "d4")).toMatchObject({ piece: "q", side: "b", spared: true });
     // A king on the tile: spared, the board unchanged.
     expect(frostfireOutcome("4k3/8/8/8/3K4/8/8/8 b - - 0 1", "d4")).toMatchObject({ piece: "k", spared: true, fen: "4k3/8/8/8/3K4/8/8/8 b - - 0 1" });
     expect(frostfireOutcome(fen, "c3")).toBeNull();
@@ -111,6 +115,26 @@ describe("the burn on its tile", () => {
     expect(strangerOf(last)?.strike ?? null).toBeNull();
     expect(last.boss!.powers!.events.some((e) => e.kind === "frostfire")).toBe(false);
     expect(bossRules(last.boss)!.powerTurn!(last.boss!)).toBe(false);
+  });
+
+  it("the storm's fire marks the same (one rule for every burn of his): your piece on a mark burns, his spared", () => {
+    // Him (Black) to move: marks on your c3 knight, his d4 knight and the empty e5. Yours burns, his stays, e5 burns empty.
+    const fen = "4k3/8/8/8/3n4/2N5/8/4K3 b - - 0 1";
+    const out = burnAll(fen, ["e5", "d4", "c3"]);
+    expect(out.burnt).toEqual([{ square: "c3", piece: "n", side: "w" }, { square: "d4", piece: "n", side: "b", spared: true }, { square: "e5" }]);
+    expect([pieceAt(out.fen, "c3"), pieceAt(out.fen, "d4")]).toEqual([null, { color: "b", type: "n" }]);
+  });
+
+  it("the judge's loss for a move that leaves his piece on a burning square is 0 (never a gain); your piece moved onto it still counts", () => {
+    // Your move with his d4 knight on the tile (he took the frozen piece there): a quiet move loses nothing, and gains nothing.
+    const fen = "4k3/8/8/8/3n4/8/4N3/4K3 w - - 0 1";
+    expect(burnLoss(fen, "e1d1", "d4", "w")).toBe(0);
+    expect(burnLoss(fen, "e1d1", ["d4", "a8"], "w")).toBe(0);
+    // Your e2 knight takes him on the tile: yours stands on it as it burns, a knight lost (his was taken by the move, not the burn).
+    expect(burnLoss(fen, "e2d4", "d4", "w")).toBe(3);
+    // The judge's view: no move scored up for leaving his piece there.
+    const evaluation = { bestMove: "e2c3", bestExpected: 0.45, expectedAfter: { e1d1: 0.4, e2c3: 0.45 } };
+    expect(burnJudged(evaluation, fen, "d4", "w")).toEqual(evaluation);
   });
 
   it("the judge counts a piece left on the tile as gone, and one moved off it as saved", () => {
@@ -172,6 +196,34 @@ describe("the strike in a battle: frozen a turn, thawed a turn, then the tile bu
     expect(burn).toMatchObject({ at: st.burnAt, square: st.square });
     expect(burn.piece).toBeUndefined();
     expect(pieceAt(fenOf(r), off[0]!.slice(2, 4))?.type).toBe(kind);
+  });
+
+  it("his piece on the tile as it burns is spared (he took the frozen piece): shown as spared, no base, nothing he lost, no block", async () => {
+    const r = battle(5, "w", "frostfire");
+    await untilTurn(r, 2, opener);
+    const st = strangerOf(r)!.strike!;
+    expect([st.turn, st.square, st.burnAt]).toEqual([2, "d1", 3]);
+    await crowdMove(r, opener);
+    // (His move: his knight takes your frozen queen on its tile, on a board set up for it.)
+    const board = r.boards.get(r.state.boards[0]!)!;
+    const set = "4k3/8/8/8/8/4n3/6PP/3Q3K b - - 0 1";
+    r.boards.set(board.id, { ...board, fen: set, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen: set }] });
+    r.applyBossMove("e3d1", false, {});
+    r.deal();
+    expect(pieceAt(fenOf(r), "d1")).toEqual({ color: "b", type: "n" });
+    expect(r.boss!.crowdMoves + 1).toBe(st.burnAt);
+    expect(burnSquares(r.boss)).toEqual(["d1"]);
+    // The flee turn: the judge counts nothing for leaving his knight there.
+    expect(burnLoss(fenOf(r), "h2h3", burnSquares(r.boss), "w")).toBe(0);
+    const bases = r.boards.get(board.id)!.bases!.length;
+    await crowdMove(r, () => "h2h3");
+    expect(strangerOf(r)!.burn).toEqual({ at: st.burnAt, square: "d1", piece: "n", side: "b", spared: true });
+    expect(pieceAt(fenOf(r), "d1")).toEqual({ color: "b", type: "n" });
+    expect(r.boards.get(board.id)!.bases!.length, "no base: the board unchanged").toBe(bases);
+    expect(r.boss!.powers!.events.find((e) => e.kind === "frostfireBurn")).toMatchObject({ square: "d1", shape: "n", fizzled: ["d1"] });
+    // Nothing of his lost to your move or the burn: no block in his thinking, only the burn's moment.
+    expect(hisLoss(r.boards.get(board.id)!, "w")).toBe(0);
+    expect(strangerTurnMs(r.bossView())).toBe(STRANGER_FX.frostfireBurn);
   });
 
   it("the frozen turn and the flee turn are power turns (no fair-play signal, no Last Stand); the turn after isn't", async () => {

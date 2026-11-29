@@ -432,7 +432,7 @@ test("Babur's pump at 320 in the bar's free room, at its right end, clear of the
   expect(errors).toEqual([]);
 });
 
-test("Babur online: a reload mid-hoops draws the rings as they are, without the cast again", { tag: "@phone-only" }, async ({ page }) => {
+test("Babur online: a reload mid-hoops draws the rings as they are, without the cast again", async ({ page }) => {
   test.skip(!desktop(), "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];

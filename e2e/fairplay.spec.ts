@@ -152,7 +152,7 @@ test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban 
   expect(((await (await fresh.request.get("/api/me")).json()) as { user: { id: string } }).user.id).toBe(id);
 });
 
-test("the reviewer's API lists a reported player's case with its evidence", { tag: "@phone-only" }, async ({ page, browser }) => {
+test("the reviewer's API lists a reported player's case with its evidence", async ({ page, browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers it");
   await named(page, "Reporter");
   await page.goto("/?debug");

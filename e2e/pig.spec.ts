@@ -318,7 +318,7 @@ test("Wrangler's SHOWDOWN! (?power=showdown): the line-up yanked into the middle
   expect(errors).toEqual([]);
 });
 
-test("Wrangler online: the host's engine lines up the showdown, the server checks it, the duel is forced, and his reply is the engine's best", { tag: "@phone-only" }, async ({ page }) => {
+test("Wrangler online: the host's engine lines up the showdown, the server checks it, the duel is forced, and his reply is the engine's best", async ({ page }) => {
   test.setTimeout(8 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   const errors: string[] = [];
