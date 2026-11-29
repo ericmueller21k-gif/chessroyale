@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
 import { localSql, openBossRaid, submitMove, tapInTown, test } from "./helpers.ts";
-import { phase } from "./boss-battle.ts";
+import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
 /**
  * The Stranger (Eric, Nov 27; docs/decisions/2026-11-27-stranger-rules.md), on a phone: his Frostfire strike (your piece frozen for your
@@ -21,20 +21,14 @@ const turnNow = (page: Page) =>
     return { fen: m.phase.board.fen, allowed: p?.allowed ?? null, strike: p?.stranger?.strike ?? null, burn: p?.stranger?.burn ?? null, turn: p?.turn ?? 0, kinds: (p?.events ?? []).map((e: any) => e.kind) } as Turn;
   });
 
-/** Waits for your turn (the board in play, settled), up to `ms`. */
-async function yourTurn(page: Page, ms = 60_000): Promise<Turn> {
-  let t: Turn | null = null;
-  await expect.poll(async () => !!(t = await turnNow(page)), { timeout: ms }).toBe(true);
-  return t!;
+/** Waits for your turn (the board in play, settled: yourMove), up to `ms`, and reads it. */
+/** Your move (chooseMove: a quiet one, a knight's first), never from `sq` unless nothing else can move. */
+const moveBut = (t: Turn, sq: string | null) => chooseMove(t.fen, { allowed: t.allowed, keep: (_, m) => m.from !== sq }) ?? chooseMove(t.fen, { allowed: t.allowed });
+async function turnIn(page: Page, ms = 60_000): Promise<Turn> {
+  await yourMove(page, { timeout: ms });
+  return (await turnNow(page))!;
 }
 
-/** Your move: the first allowed move not from `keep` (a knight's if it can), never from `keep` unless nothing else can move. */
-async function moveBut(page: Page, t: Turn, keep: string | null) {
-  const legal = new Chess(t.fen).moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), from: m.from, knight: m.piece === "n" }));
-  const ok = legal.filter((m) => !t.allowed || t.allowed.includes(m.uci)).sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  const pick = ok.find((m) => m.from !== keep && m.knight) ?? ok.find((m) => m.from !== keep) ?? ok[0]!;
-  await submitMove(page, pick.uci, t.fen);
-}
 
 test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice), thawed the next (its square ablaze), then the square burns it", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(150_000);
@@ -46,10 +40,10 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
   expect(await page.evaluate(() => (window as any).match.boss.id)).toBe("stranger");
   // Your moves until his strike stands (the test switch: from his first move).
-  let t = await yourTurn(page);
+  let t = await turnIn(page);
   for (let i = 0; i < 6 && !t.strike; i++) {
-    await moveBut(page, t, null);
-    t = await yourTurn(page);
+    await submitMove(page, moveBut(t, null), t.fen);
+    t = await turnIn(page);
   }
   const st = t.strike!;
   expect(st, "his strike after his first move").toBeTruthy();
@@ -58,9 +52,9 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   expect((t.allowed ?? []).some((m) => m.startsWith(st.square))).toBe(false);
   await expect(page.locator(`.pw-ice[data-square="${st.square}"]`)).toBeVisible();
   const kind = new Chess(t.fen).get(st.square as any)!.type;
-  await moveBut(page, t, st.square);
+  await submitMove(page, moveBut(t, st.square), t.fen);
   // Thawed: its ice gone, its square ablaze (the fire tile, its countdown 1); its moves allowed again if it has any.
-  t = await yourTurn(page);
+  t = await turnIn(page);
   expect(t.turn).toBe(st.burnAt);
   await expect(page.locator(`.pw-ice[data-square="${st.square}"]`)).toHaveCount(0);
   await expect(page.locator(`.pw-frostfire[data-square="${st.square}"]`)).toBeVisible();
@@ -68,8 +62,8 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   if (own.length) expect(t.allowed === null || own.some((m) => t.allowed!.includes(m))).toBe(true);
   // Left there: the square burns it as your move lands.
   const left = new Chess(t.fen).get(st.square as any);
-  await moveBut(page, t, st.square);
-  t = await yourTurn(page);
+  await submitMove(page, moveBut(t, st.square), t.fen);
+  t = await turnIn(page);
   expect(t.burn?.at).toBe(st.burnAt);
   expect(t.burn?.square).toBe(st.square);
   if (left && left.type !== "k" && t.burn?.piece === kind) expect(new Chess(t.fen).get(st.square as any)?.color ?? null).not.toBe("w");
@@ -175,7 +169,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   let litBefore = 0;
   let shaded = false;
   for (let i = 0; i < 8 && kinds.size < 2; i++) {
-    const t = await yourTurn(page, 90_000);
+    const t = await turnIn(page, 90_000);
     const pick = await pickNow();
     if (!pick && !litBefore && (await page.locator(".boss-dock .mv-row").count())) litBefore = await brightest(page, await rowBox());
     if (pick && !shaded) {
@@ -206,7 +200,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       expect(pick.squares.length).toBeGreaterThan(0);
       expect((t.allowed ?? []).every((m) => pick.free!.includes(m.slice(0, 2)) || new Chess(t.fen).get(m.slice(0, 2) as any)?.type === "k")).toBe(true);
       for (const sq of pick.squares) await expect(page.locator(`.pw-ice[data-square="${sq}"]`)).toHaveCount(1);
-      await moveBut(page, t, null);
+      await submitMove(page, moveBut(t, null), t.fen);
     } else if (pick?.kind === "fire") {
       kinds.add("fire");
       for (const sq of pick.squares) await expect(page.locator(`.pw-storm-fire[data-square="${sq}"]`)).toHaveCount(1);
@@ -218,7 +212,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       const move = mine.length ? ok.find((m) => !pick.squares.includes(m.from) && !pick.squares.includes(m.to)) : ok.find((m) => pick.squares.includes(m.to) && m.piece !== "k");
       const target = mine[0] ?? move?.to;
       await submitMove(page, (move ?? ok[0])!.uci, t.fen);
-      const after = await yourTurn(page, 90_000);
+      const after = await turnIn(page, 90_000);
       const sc = await page.evaluate(() => (window as any).match.boss.powers.stranger?.scorch ?? null);
       expect(sc?.at).toBe(pick.turn);
       const b = sc.burnt.find((x: { square: string }) => x.square === target);
@@ -226,7 +220,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
         expect(new Chess(after.fen).get(target as any)?.color ?? null).not.toBe("w");
         burnt = true;
       }
-    } else await moveBut(page, t, null);
+    } else await submitMove(page, moveBut(t, null), t.fen);
   }
   expect([...kinds].sort()).toEqual(["fire", "ice"]);
   expect(burnt, "a marked piece of yours burnt").toBe(true);
@@ -431,13 +425,13 @@ test("his finisher: your bishop takes his knight (he blocks), he takes your bish
   await openBossRaid(page);
   await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
   await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
-  const t = await yourTurn(page);
+  const t = await turnIn(page);
   const crowd: "w" | "b" = await page.evaluate(() => (window as any).match.boss.crowdSide);
   const [take, square] = crowd === "w" ? ["g5f6", "f6"] : ["g4f3", "f3"];
   const mine = crowd === "w" ? "white" : "black";
   await record(page, square);
   await submitMove(page, take, t.fen);
-  await yourTurn(page);
+  await turnIn(page);
   const log: Frame[] = await page.evaluate(() => (window as any).__fin);
   // He blocks as your bishop takes his knight (his thinking: a piece of his taken that isn't a pawn), and his hop comes as the block ends
   // (his thinking lasts at least FINISHER_BLOCK_MS, 1800; no wait after it: before Nov 27 it came 3 s or more after the block began).

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpers.ts";
-import { phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { chooseMove, engineMove, goesOn, phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Chub & Chirp (id hopper; live since Oct 18, their art wired in), played alone with real taps on a phone and a
@@ -23,18 +23,6 @@ import { phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-/** The legal moves now (no promotions) that keep the battle going and that `ok` says yes to. */
-function moves(fen: string, ok: (m: { from: string; to: string; captured?: string }, after: Chess) => boolean = () => true): string[] {
-  return new Chess(fen)
-    .moves({ verbose: true })
-    .filter((m) => {
-      if (m.promotion) return false;
-      const after = new Chess(fen);
-      after.move({ from: m.from, to: m.to });
-      return !after.isGameOver() && ok(m, after);
-    })
-    .map((m) => m.from + m.to);
-}
 /** The carrots still in the ground. */
 const openCarrots = (c: { squares: string[]; by: (string | null)[] }) => c.squares.filter((_, i) => !c.by[i]);
 /** A prize's key, its pieces sorted ("-": nothing), as the reel's cards carry it. */
@@ -238,7 +226,8 @@ test("Chub & Chirp's Carrot Patch (the test switches): the cast and its ladder, 
     await yourMove(page);
     const fen = await fenNow(page);
     const open = openCarrots(c);
-    const pull = moves(fen, (m) => open.includes(m.to))[0];
+    // (A pull: a move onto an open carrot that keeps the battle going; else the engine's best.)
+    const pull = chooseMove(fen, { keep: (mv, m) => !m.promotion && goesOn(fen, mv) && open.includes(m.to) });
     const move = pull ?? (await engineTop(page)).top[0]!.move;
     const popSeen = pull ? await watchFor(page, { pop: { selector: ".pm-carrot" } }) : null;
     await play(page, move);
@@ -303,10 +292,10 @@ test("his fifth carrot (?carrots=5): you leave them, he pulls them one by one, c
     }
     const fen = await fenNow(page);
     const open = c ? openCarrots(c) : [];
-    const quiet = moves(fen, (m, after) => !open.includes(m.to) && !m.captured && !after.inCheck());
-    const off = moves(fen, (m) => !open.includes(m.to));
-    const top = (await engineTop(page)).top.map((m) => m.move);
-    await play(page, top.find((m) => quiet.includes(m)) ?? quiet[0] ?? top.find((m) => off.includes(m)) ?? off[0] ?? top[0]!);
+    // (The engine's best move off the open carrots that keeps the battle going, a quiet one (no capture, no check) first.)
+    const off = (mv: string) => !mv[4] && goesOn(fen, mv) && !open.includes(mv.slice(2, 4));
+    const calm = (mv: string) => new Chess(fen).moves({ verbose: true }).some((m) => m.lan === mv && !m.captured && !m.san.includes("+"));
+    await play(page, await engineMove(page, { wait: false, keep: off, prefer: calm }));
   }
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("results");
   expect((await bossNow(page)).powers.carrots).toMatchObject({ boss: 5, over: "won", spin: null });

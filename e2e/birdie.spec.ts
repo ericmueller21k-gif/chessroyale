@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
 import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
-import { phase, yourMove } from "./boss-battle.ts";
+import { chooseMove, phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Birdie (id birdie), played alone as an admin (he's in the game for admins first), the state read from the game and what's on screen
@@ -190,11 +190,8 @@ const yourTurn = (page: Page) =>
   });
 
 /** A move that lets him mate at once is never played (pickMove); `from`: only this piece's moves; `not`: never this piece's. */
-const moveOf = (fen: string, allowed: string[] | null, only?: { from?: string; not?: string }) => {
-  const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.lan).filter((m) => !allowed || allowed.includes(m));
-  const ok = legal.filter((m) => (!only?.from || m.startsWith(only.from)) && (!only?.not || !m.startsWith(only.not)));
-  return pickMove(fen, { allowed: ok.length ? ok : legal, prefer: (m) => m.piece === "n" });
-};
+const moveOf = (fen: string, allowed: string[] | null, only?: { from?: string; not?: string }) =>
+  chooseMove(fen, { allowed, keep: (_, m) => (!only?.from || m.from === only.from) && (!only?.not || m.from !== only.not) }) ?? quiet(fen, allowed);
 
 test("Birdie's train: the crossing on his line, the dock names your piece, a sign over it; moved, it's saved; left, his train rides the line and smashes it", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
