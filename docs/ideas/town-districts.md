@@ -65,12 +65,12 @@ Differences from the plan above, and why:
 
 **Done:** the grid (a frame plans, places and sorts what's in reach); districts and far copies in the bake; the load by district;
 the doubled test plan with its checks (`town-doubled.test.ts`, e2e "the town doubled", `@perf` "Chess Town doubled"). Against
-DESIGN.md's bar (within 10% of today's), two passes: our frame +2% and +7% on the slowed phone, +10% and +5% on a computer (at
+DESIGN.md's bar (within 10% of today's), four passes: our frame +2 to +7% on the slowed phone, +5 to +12% on a computer (about at
 the bar: its wider reach holds a sixth more than today's town has once round); the load holds on a computer.
 
 **Left** (none built; the first two need Eric's call when the town is about to grow):
 
-- **The load on a slowed phone: +17% and +26% at twice the size** (4.41 → 5.18 s; 4.15 → 5.22). The card waits for every district within the camera's
+- **The load on a slowed phone: +16 to +26% at twice the size** (4.15 → 5.07 s on the last pass). The card waits for every district within the camera's
   reach, any heading and zoom, and that is 20 of 24. To hold 10%: the card waits in full only for what the view you arrive with
   shows, and the rest of the reach comes in between frames (about half a second, job C's numbers). A turn or a zoom in that half
   second could show a far copy, softer: against "load first, then show", so not done. Or leave it: the slowed phone is a measuring

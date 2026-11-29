@@ -976,14 +976,15 @@ test("an admin's locker on a slow phone: one of every item, shiny, opened from h
  * - **The load:** the loading card waits for the districts within the camera's reach in full and the rest from afar (job C). The
  *   reach is 35 squares on a phone and 39 on this computer, of a town 108 across, so 20 of the doubled town's 24 districts are within
  *   it at the start: what the card waits for grows with the town until the town outgrows the reach. Measured Nov 29: the same on a
- *   computer, 1.26 x today's on the slowed phone (over the bar: the area page, and docs/ideas/town-districts.md for what could hold
+ *   computer, 1.16 to 1.26 x today's on the slowed phone (over the bar: the area page, and docs/ideas/town-districts.md for what could hold
  *   it). Checked here so it grows no further: under `TOWN_DOUBLE_LOAD` x today's.
  * - **The atlas:** nothing drawn from a far copy on the walk, nothing uploaded inside a frame, no picture bare, and the town's own
  *   pages within `TOWN_DOUBLE_PAGES`.
  */
-/** (DESIGN.md's bar is 1.1. Measured Nov 29, two passes: 1.02 and 1.07 on the slowed phone, 1.10 and 1.05 on a computer, whose wider
- * reach holds a sixth more things than today's town has once round. The bound is the largest and a twentieth, so a run's noise doesn't fail it.) */
-const TOWN_DOUBLE_FRAME = 1.15;
+/** (DESIGN.md's bar is 1.1. Measured Nov 29, four passes of 3 to 5 runs each: 1.02 to 1.07 on the slowed phone, 1.05 to 1.12 on a
+ * computer, whose wider reach holds a sixth more things than today's town has once round. The bound leaves a pass's noise room: what it
+ * is here to catch is a frame that grows with the town, which would read 1.5 to 2.) */
+const TOWN_DOUBLE_FRAME = 1.2;
 const TOWN_DOUBLE_LOAD = 1.45;
 const TOWN_DOUBLE_PAGES = 9;
 test("Chess Town doubled: a frame of the same walk costs about what today's town's does; its load, its atlas pages and nothing drawn from afar (Nov 29, phase 4)", { tag: "@perf" }, async ({ page, browser }) => {
