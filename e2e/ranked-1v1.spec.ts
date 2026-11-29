@@ -10,7 +10,7 @@ import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayo
  * rules, L1: the one who didn't move pays, the other nothing), leaving during the vote (the confirm's words, home's note), and
  * the no-opponent fallback (Keep waiting; Play a bot, unranked). Each test queues in a pool of its own (`?pool=`, a
  * test switch), so tests never meet; `clock=` (each side's seconds, a test switch) makes a flag quick, and `fewAfter=`
- * brings the "Few players online" choice forward.
+ * brings the "Expanding search" choice forward.
  */
 
 const isComputer = () => test.info().project.name === "desktop";
@@ -428,7 +428,7 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
-test("nobody to play: the search's Cancel, then Few players online: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
+test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
   const pool = poolName();
@@ -436,7 +436,7 @@ test("nobody to play: the search's Cancel, then Few players online: Keep waiting
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
   const few = a.locator(".dv-few");
-  await expect(few).toContainText("Few players online right now", { timeout: 10_000 });
+  await expect(few).toContainText("Expanding the search", { timeout: 10_000 });
   await few.getByRole("button", { name: "Keep waiting" }).click();
   await expect(few).toHaveCount(0);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
@@ -656,7 +656,7 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
         .toEqual([]);
     }
   };
-  // Searching, with "Few players online right now" (after 1 s here) above Cancel: the tallest the search gets.
+  // Searching, with "Expanding the search" (after 1 s here) above Cancel: the tallest the search gets.
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=1`);
   await expect(a.locator(".dv-st-you .dv-st-name")).toHaveText(WIDE);
   await expect(a.locator(".dv-st-you .dv-st-rank")).toHaveText("Transcendent – 1199");

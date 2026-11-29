@@ -225,9 +225,13 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
     // (Profile is the side menu's).
     await expect(panel.getByRole("button", { name: /^FRIENDS/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "View profile", exact: true })).toHaveCount(0);
-    // Your card starts at the top (level with the logo), not low with space above it.
-    const hero = (await page.locator(".fd-hero").boundingBox())!;
-    expect(hero.y).toBeLessThan(40);
+    // Below 1280 px (one column) your card starts at the top, level with the logo. From 1280 px the card and the play column are one
+    // block centered down the window (Eric, Nov 29: "center the whole center stuff on desktop"): the same room above and under it.
+    if (w < 1280) expect((await page.locator(".fd-hero").boundingBox())!.y).toBeLessThan(40);
+    else {
+      const block = (await page.locator(".fd-home-main").boundingBox())!;
+      expect(Math.abs(block.y - (h - block.y - block.height)), `home ${w}: centered (${block.y.toFixed(0)} above)`).toBeLessThanOrEqual(6);
+    }
     expect(await sideways(page), `home ${w}`).toBe(0);
 
     await pickMode(page);

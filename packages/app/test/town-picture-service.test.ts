@@ -3,7 +3,7 @@ import { FrameRec, setRec } from "../src/town/frame-report.ts";
 import { giveFree, placeOn, shelfTakes, type FreePlace } from "../src/town/paint-gl.ts";
 import { ATLAS } from "../src/town/paint.ts";
 import { PIC_GROUP, PictureService } from "../src/town/picture-service.ts";
-import { TAG_KEY_SPAN, TAG_KINDS, dropGoneTags, tagKey, type TagKind } from "../src/town/tags.ts";
+import { TAG_KEY_SPAN, TAG_KINDS, dropGoneTags, tagKey, tagMade, type TagKind } from "../src/town/tags.ts";
 
 /**
  * The town's picture service (Nov 28, the town's structure, phase 2; docs/decisions/2026-11-28-town-picture-service.md): the one door
@@ -489,6 +489,25 @@ describe("letting go to make room, on the atlas's own shelves (the review of pha
     here = here.filter((w) => w.name !== "Ann");
     dropGoneTags(keys, here, (key) => s.drop(key));
     expect({ ann: keys.has("Ann"), held: p.held().length }).toEqual({ ann: false, held: 91 });
+  });
+
+  it("a test hook reading the last frame's tags asks for nothing: a leaver's tag, let go, stays gone (Nov 29, main run 46218396278: `__townHere` read between `forgetTags` and the next frame, asking as a frame does, and her tag was made again for good)", () => {
+    const p = painter();
+    const s = new PictureService(p);
+    const keys = new Map<string, (string | undefined)[]>();
+    const key = tagKey("bot", 12, "Ann");
+    keys.set("Ann", [])!.get("Ann")![TAG_KINDS.indexOf("bot") * TAG_KEY_SPAN + 12] = key;
+    // Ann is drawn (the frame asks for her tag) and it's made between frames.
+    s.tick();
+    s.ask(T, key, 0, () => ({ cv: src(cv(key)) }));
+    s.pump(1e9);
+    expect(tagMade(keys, "Ann", "bot", 12, (k) => s.get(k)), "the hook reads her tag").not.toBeNull();
+    // She leaves (render.ts `forgetTags`); the last frame still listed her tag when the hook reads it, before the next frame.
+    dropGoneTags(keys, [], (k) => s.drop(k));
+    expect(tagMade(keys, "Ann", "bot", 12, (k) => s.get(k)), "nothing of hers to read").toBeNull();
+    s.tick();
+    s.pump(1e9);
+    expect({ hers: s.get(key), waiting: s.waiting, held: p.held() }, "nothing made again: the service and the GPU hold nothing of hers").toEqual({ hers: null, waiting: 0, held: [] });
   });
 
   it("stops after a round that made no room: one round of four a try, not round after round until all that may go are gone", () => {

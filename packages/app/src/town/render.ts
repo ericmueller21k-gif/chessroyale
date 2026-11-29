@@ -56,7 +56,7 @@ import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVI
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
-import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, type NamesMode, type TagKind } from "./tags.ts";
+import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -1453,14 +1453,15 @@ export class Renderer {
   /**
    * (Tests, `__townTags`) The name tags drawn in the last frame: each one's name, kind, alpha, pill and ink (`TAG_STYLE`), where its
    * pill is on the screen (CSS pixels in the world's box), the size it's drawn at and the size its picture was made at (0: not made
-   * yet, left out). Allocates its answer, so it's asked only by a test, never in the frame.
+   * yet, left out). Allocates its answer, so it's asked only by a test, never in the frame. Reads what's made, asking for nothing
+   * (tags.ts `tagMade`): asked, a leaver's tag in the last frame was made again after `forgetTags` let it go (Nov 29).
    */
   tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
     const out = [];
     for (let i = 0; i < this.nTags; i++) {
       const t = this.tags[i]!;
       const s = Math.round(t.size);
-      const a = this.tagPic(t.text, t.kind, s);
+      const a = tagMade<TagArt>(this.tagKeys, t.text, t.kind, picSize(this.tagSizes(), s), (key) => this.svc.get<TagArt>(key));
       const w = a ? (a.w * s) / a.s : 0;
       const h = a ? (a.h * s) / a.s : 0;
       out.push({ text: t.text, kind: t.kind, alpha: t.alpha, ...TAG_STYLE[t.kind], x: t.x - w / 2, y: t.y - h, w, h, who: t.who, size: s, made: a?.s ?? 0 });
