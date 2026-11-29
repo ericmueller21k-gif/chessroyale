@@ -575,6 +575,8 @@ export type StepAnswer = string | Readonly<Record<string, unknown>>;
 export interface BossStep {
   /** Its name, as the drivers, the request and the screens call it ("bounce"); a step of several kinds names the one due (`due`). */
   kind: string;
+  /** A step of several kinds: each kind it's due as (Alfil's Slam, fusion and cast), so a request's kind finds it on his sheet (sheetStep). */
+  kinds?: readonly string[];
   when: StepWhen;
   /** Due now: true, or the kind due (Alfil's: "slam", "fuse" or "tusks"); false or null: not now. */
   due(b: Battle): boolean | string | null;
@@ -609,13 +611,19 @@ export interface BossStep {
   holdsFocus?: boolean;
   /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
+  /**
+   * Its answer is the crowd's move this turn, played for it (Boingo's funhouse). Online it's asked as his own move is: of two devices
+   * with one seed, compared (BOSS_CHECK); with no engine anywhere, a random allowed move; and nobody sees him think over it.
+   */
+  crowdMove?: boolean;
 }
 
-/** The step due now, as the runner offers it (MatchRunner.nextStep): its kind due, when it comes, and the step itself. */
+/** The step due now, as the runner offers it (MatchRunner.nextStep): its kind due, when it comes, the step itself, and whose it is (his id). */
 export interface DueStep {
   kind: string;
   when: StepWhen;
   step: BossStep;
+  boss: string;
 }
 
 /** A step just played (MatchRunner.playStep, applyStep): the step due as it came, and what came of it (its apply's return; null: nothing). */
@@ -652,6 +660,11 @@ export interface TimedStep {
   timeline(b: Battle, ended?: readonly (number | undefined)[]): { total: number };
   /** It begins (the clocks stop): what it sets up (Lights out's rounds). Left out: it set itself up as it came. */
   start?(b: Battle): unknown;
+  /**
+   * It has begun (its `start`) and waits for its verdict, no longer `due` (so nothing starts it again): its verdict still lands on it
+   * (MatchRunner.applyStep, the server's clock between the two). Left out: it stays due until its verdict (the Rush, the Dodge).
+   */
+  begun?(b: Battle): boolean;
   /**
    * The inputs of each person still in with nobody at the screen (the sims, a played-out rest, the test kit): nothing for a step whose
    * miss only gives him a move more (his extra move then plays), the right answer for one whose miss ends the battle (the Dodge).

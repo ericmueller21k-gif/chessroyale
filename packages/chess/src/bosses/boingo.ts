@@ -237,6 +237,7 @@ export const BOINGO: BossRules = {
       play: (b, engines) => boingoBattle.playFunhouse(b, engines[0]!),
       apply: (b, answer) => boingoBattle.applyFunhouse(b, pickOf(answer) ?? ""),
       moment: () => "funhouse",
+      crowdMove: true,
     },
   ],
   wearOff(next, t) {

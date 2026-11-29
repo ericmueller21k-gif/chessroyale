@@ -7,35 +7,22 @@ import {
   KIT_TURN_STEPS,
   MatchRunner,
   allowedSearch,
+  answerStep,
   beamLines,
   bossGuardFrom,
   bossMoveFrom,
-  bounceFrom,
-  extraMoveFrom,
-  funhouseMoveFrom,
-  fuseFrom,
-  hopFrom,
   jobEscapes,
   jobOffers,
   judgeCandidates,
   legalMoves,
   pigTurn,
   repliesFrom,
-  repaintFrom,
   slamAhead,
-  waterAnswer,
   hoopsAnswer,
   creaseAnswer,
   stormAnswer,
-  dashExtraMoveFrom,
-  doubleHopFrom,
-  castAnswer,
-  passAnswer,
-  landingAhead,
-  sideToMove,
   applyMove,
   dodgeTimeline,
-  slamFrom,
   SAW_SWAP_TEST_CHECK,
   pieceAt,
   type BoardScore,
@@ -92,41 +79,31 @@ export async function hostScore(engine: EngineLike, s: Settings, job: Extract<Ms
 }
 
 /**
- * The app's host (net.ts): its answer to a boss request, on the stand-in engine. `focus`: the boss of the last view it was sent (net.ts's
- * `this.boss`): his extra move is picked as his (Dash's after a failed Scramble Rush, else Hollow's; audit 1, finding 5).
+ * The app's host (net.ts): its answer to a boss request, on the stand-in engine: a step of his battle with his sheet's own answer, as
+ * net.ts answers it (answerStep), and his own move as net.ts plays it.
  */
-export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, { t: "bossRequest" }>, focus: string | undefined): Promise<Extract<Parameters<LobbyCore["message"]>[1], { t: "bossMove" }>> {
+export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, { t: "bossRequest" }>): Promise<Extract<Parameters<LobbyCore["message"]>[1], { t: "bossMove" }>> {
   const engines = [engine];
   const reply = (move: string, extra: { drag?: string; showdown?: string } = {}) => ({ t: "bossMove" as const, key: m.key, move, ...extra });
-  if (m.extra) return reply((await (focus === "dash" ? dashExtraMoveFrom : focus === "hopper" ? doubleHopFrom : extraMoveFrom)(engine, m.fen)) ?? "");
-  if (m.bounce) return reply((await bounceFrom(engines, m.fen, m.bounce))?.fen ?? "");
-  if (m.fuse) {
-    const pick = await fuseFrom(engines, m.fen, m.fuse, undefined, m.land?.length ? landingAhead(m.land, sideToMove(m.fen) === "w" ? "b" : "w") : null);
-    return reply((m.pass ? passAnswer(pick) : pick?.fen) ?? "");
-  }
-  if (m.slam) return reply((await slamFrom(engines, m.fen, m.slam))?.fen ?? "");
-  if (m.hop) return reply((await hopFrom(engines, m.fen, m.hop))?.fen ?? "");
-  if (m.repaint) return reply((await repaintFrom(engines, m.fen, m.repaint, !!m.repaintAny))?.fen ?? "");
-  if (m.water) return reply((await waterAnswer(engines, m.fen, m.water, !!m.waterAny)).answer);
-  // (The Carrot Patch's cast and Chandy's queen lock spend his whole turn: only the pass guard to ask.)
-  if (m.pass) return reply((await castAnswer(engines, m.fen)) ?? "");
+  if (m.step) return reply(await answerStep(m.step, engines, m.fen));
   const kind = m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo";
-  const ahead = m.land?.length && !m.funhouse ? slamAhead(m.land) : null;
-  const look = m.race && !m.funhouse ? { race: m.race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
+  const ahead = m.land?.length ? slamAhead(m.land) : null;
+  const look = m.race ? { race: m.race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
   const ordinary = () => bossMoveFrom(engine, m.fen, m.elo, m.nodes, kind, Math.random, s.kingStrikeLoss, bossGuardFrom(s), m.allowed ?? null, undefined, ahead, look, false, m.lock ?? null);
-  if (m.seed !== undefined && !m.funhouse) {
-    const answer = await pigTurn(engines, m.fen, { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) }, ordinary);
+  if (m.seed !== undefined) {
+    // (Wrangler's turn, Chub & Chirp's Long legs too: the seed's object as net.ts sends it, legs and all.)
+    const answer = await pigTurn(engines, m.fen, { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) }, ordinary);
     return reply(answer.move, { ...(answer.drag !== undefined ? { drag: answer.drag } : {}), ...(answer.showdown !== undefined ? { showdown: answer.showdown } : {}) });
   }
-  const move = m.funhouse ? await funhouseMoveFrom(engine, m.fen, m.allowed ?? null) : await ordinary();
+  const move = await ordinary();
   // (Moo's Moonbeam after his move: the crowd's top moves after it go with the move.)
-  const beam = m.beam && !m.funhouse ? await beamLines(engine, m.fen, move, m.beam) : null;
+  const beam = m.beam ? await beamLines(engine, m.fen, move, m.beam) : null;
   // (The circus tiger's hoops and balloon due after his move: the cast's blocks and where it lands go with the move.)
-  const end = (m.balloon || m.hoops) && !m.funhouse ? await hoopsAnswer(engines, applyMove(m.fen, move), m.hoops ?? null, m.balloon ?? null) : null;
+  const end = m.balloon || m.hoops ? await hoopsAnswer(engines, applyMove(m.fen, move), m.hoops ?? null, m.balloon ?? null) : null;
   // (Folio's Crease wanted with its move: the line after it goes with the move.)
-  const crease = m.crease && !m.funhouse ? await creaseAnswer(engines, applyMove(m.fen, move), m.crease) : "";
+  const crease = m.crease ? await creaseAnswer(engines, applyMove(m.fen, move), m.crease) : "";
   // (The Stranger's storm, a turn of it after his move: its pick goes with the move.)
-  const storm = m.storm && !m.funhouse ? await stormAnswer(engines, applyMove(m.fen, move), m.storm) : "";
+  const storm = m.storm ? await stormAnswer(engines, applyMove(m.fen, move), m.storm) : "";
   return { ...reply(move), ...(beam ? { beam } : {}), ...(end?.land ? { balloon: end.land.square } : {}), ...(end?.answer ? { hoops: end.answer } : {}), ...(crease ? { crease } : {}), ...(storm ? { storm } : {}) };
 }
 
@@ -139,14 +116,18 @@ export interface Trace {
 export const turnKey = (fen: string, allowed: readonly string[] | null | undefined) => `${fen} | ${allowed ? [...allowed].sort().join(",") : "any"}`;
 export const eventKey = (e: object) => JSON.stringify(e, Object.keys(e).sort());
 
-/** The battle online: two people (the host, p1, answers every request), each crowd turn the same pick from both. */
-export async function online(bossId: string, test: string, patch: Partial<Settings> = {}, pick = pickFor): Promise<{ trace: Trace; start: MatchRunner }> {
+/**
+ * The battle online: two people (the host, p1, answers every request), each crowd turn the same pick from both. `see`: shown each boss
+ * request before the host answers it, with the lobby's runner as it stands and the boss of the last view sent (net.ts's `this.boss`).
+ */
+export async function online(bossId: string, test: string, patch: Partial<Settings> = {}, pick = pickFor, see?: (m: Extract<Msg, { t: "bossRequest" }>, runner: MatchRunner, focus: string | undefined) => Promise<void>): Promise<{ trace: Trace; start: MatchRunner }> {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId, bossPowerTest: test, bossUnfinished: true, bossHidden: true, bossMaxMoves: MAX_MOVES, bossSeedTest: KIT_SEEDS_WAITING, bossStageTest: KIT_BALLOON_STAGE, ...patch } as Settings;
   const core = new LobbyCore(newLobbyRecord("KITPA", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  // (Rated 3000: the boss a step above, past the strength where he slips, so his move is the same on both paths.)
-  for (const [i, id] of ["P1", "P2"].entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 3000);
+  // (Rated 3000: the boss a step above, past the strength where he slips, so his move is the same on both paths. The last `true`: its
+  // app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of ["P1", "P2"].entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 3000, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const runner = (core as unknown as { runner: MatchRunner }).runner;
   const start = MatchRunner.restore(structuredClone(runner.snapshot()), { settings: runner.settings, rng: mulberry32(99), engines: [fakeEngine()], library });
@@ -176,7 +157,8 @@ export async function online(bossId: string, test: string, patch: Partial<Settin
         acted = true;
       }
       if (m.t === "bossRequest") {
-        core.message("p1", await hostBoss(engine, runner.settings, m, focus));
+        await see?.(m, runner, focus);
+        core.message("p1", await hostBoss(engine, runner.settings, m));
         acted = true;
       }
       if (m.t === "round" && m.board && m.boss && !picked.has(m.key)) {

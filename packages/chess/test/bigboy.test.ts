@@ -691,7 +691,7 @@ describe("Big Boy's Big Bounce on the lobby server", () => {
     const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 2000, bossId: "bigboy", lastStandFrom: 999, bossPowerTest: "bounce" } as Settings;
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
     expect(restored.bounceDue()).toBe(true);
-    expect(restored.bounceCandidates()).toEqual(r.bounceCandidates());
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
     expect(restored.kingCallers).toBeInstanceOf(Set);
     // (Leaving a match hands a seat over on a restored runner too.)
     restored.handOver("h0", { id: "rb1", name: "Relief", skill: 4 });

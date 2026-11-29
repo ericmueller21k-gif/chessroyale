@@ -205,7 +205,8 @@
         "packages/chess/src/bosses/base.ts",
         "packages/chess/src/bosses/index.ts",
         "packages/chess/src/bosses/grid.ts",
-        "packages/server/src/bosses/base.ts"
+        "packages/server/src/bosses/base.ts",
+        "packages/server/src/bosses/index.ts"
       ],
       "specs": [
         "e2e/alfil.spec.ts",
