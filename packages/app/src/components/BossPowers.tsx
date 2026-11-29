@@ -28,10 +28,10 @@ import { ZEBRA_UI } from "./Zebra.tsx";
 import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
-import { Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
-import { partOf } from "../boss-side.ts";
+import { partOf, partsOf, sideOf } from "../boss-side.ts";
 import { playTip, tipNow } from "../power-tips.ts";
 
 /**
@@ -55,11 +55,69 @@ export { PIE, FUNHOUSE, FUNHOUSE_LINES, SPIN, angleView, funhouseFlipAt, funhous
 export { BURN, CANDLE, CandlePips, FIREBALL, FireBurn, SPARK, candleShotPath, candleShotTimes, fireCountdown, fireballLandAt, shadowItems, shadowsAt } from "./Grex.tsx";
 export { DARK, DarkCost, HOLLOW_CASTER, hollowCastFrom } from "./Hollow.tsx";
 export { PowerBanner, type Moment } from "./PowerParts.tsx";
+// (What the battle screen and the boss's figure still name a boss for, with no hook of its own yet: the timed steps (Lights out, the
+// Rush, the Dodge), Big Boy's snack in the intro, the God King's words on a moment, Grex's burn line, Dash's gag, Don Dough's gold, the
+// Hidden Boss's block, Chandy's weapon screen, the Stranger's storm sheets. The boss architecture's later phases give them hooks.)
+export { SnackTime, snackPawnShown } from "./BigBoy.tsx";
+export { SHOWDOWN_KING_AT } from "./Pig.tsx";
+export { noteMooMoments } from "./Moo.tsx";
+export { DashHangOn, hangOnAt } from "./Dash.tsx";
+export { fireLine } from "./Grex.tsx";
+export { ZEBRA_BEATS, zebraGold } from "./Zebra.tsx";
+export { LightsDock, LightsOutLayer, lightsStatus } from "./LightsOut.tsx";
+export { RushLayer, rushBoard, rushDock } from "./DashRush.tsx";
+export { DodgeLayer, FIRE_AT as CHANDY_FIRE_AT, dodgeDock, dodgeFen } from "./Chandy.tsx";
+export { ChandyLook } from "./ChandyWeapon.tsx";
+export { keepStranger, releaseStranger } from "./Stranger.tsx";
+export { kingBlocked } from "./Recluse.tsx";
 
-/** Every boss with powers on screen, by its BOSS_ROSTER id. */
-const BOSS_UI: ReadonlyMap<string, BossUi> = new Map(([GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, DASH_UI, ZEBRA_UI, CHANDY_UI, BIRDIE_UI, STRANGER_UI] as BossUi[]).map((u) => [u.id, u]));
+/**
+ * Every boss with powers on screen, by its BOSS_ROSTER id, in the screens' order: the order the board's fold reads (shownBoardOf,
+ * joltOf), so it decides whose board shows when two bosses on a floor both answer (the old chain's order: Chandy's and the Stranger's
+ * boards go under everyone's, so they come first; then Big Boy, Sawyer, Wrangler, Alfil, Chub & Chirp, Smudgy, Puddles, Folio, Timber,
+ * Don Dough, Birdie, and Dash's "Hang on" last).
+ */
+const BOSS_UI: ReadonlyMap<string, BossUi> = new Map(([CHANDY_UI, STRANGER_UI, GINGER_UI, BOINGO_UI, GREX_UI, HOLLOW_UI, BIGBOY_UI, SAWYER_UI, PIG_UI, RECLUSE_UI, ALFIL_UI, HOPPER_UI, SMUDGY_UI, MOO_UI, GARDENER_UI, TIGER_UI, FOLIO_UI, TIMBER_UI, ZEBRA_UI, BIRDIE_UI, DASH_UI] as BossUi[]).map((u) => [u.id, u]));
 /** A boss's own UI (its moments, bar pieces, props); null without one. */
 export const bossUi = (boss: Pick<BossView, "id"> | null | undefined): BossUi | null => (boss?.id ? (BOSS_UI.get(boss.id) ?? null) : null);
+/** Every boss's screen, in the screens' order. */
+export const everyBossUi = (): Iterable<BossUi> => BOSS_UI.values();
+const RANK = new Map([...BOSS_UI.keys()].map((id, i) => [id, i]));
+/** The bosses on the side (each his own part), in the screens' order. */
+const inOrder = (boss: BossView): BossView[] => {
+  const parts = partsOf(boss);
+  return parts.length < 2 ? parts : [...parts].sort((a, b) => (RANK.get(a.id ?? "") ?? -1) - (RANK.get(b.id ?? "") ?? -1));
+};
+
+/** His moments while he thinks, every boss's on the side (BossUi.turnMoments), each from his own part, named his on a floor of several. */
+export const turnMomentsOf = (boss: BossView): Moment[] => partsOf(boss).flatMap((b) => (bossUi(b)?.turnMoments?.(b) ?? []).map((m) => (sideOf(boss) ? { ...m, boss: b.id } : m)));
+
+/**
+ * What the board shows now (BossUi.shownBoard): the bosses on the side asked in the screens' order. An answer `under` the rest (Chandy's,
+ * the Stranger's) is the position the next ones start from (`fen`; `under` keeps its stillness and last move); the first other answer
+ * is `top`, and the fold stops there.
+ */
+export function shownBoardOf(boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } {
+  let under = null as ShownBoard | null;
+  let base = fen;
+  for (const b of inOrder(boss)) {
+    const s = bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation });
+    if (!s) continue;
+    if (!s.under) return { fen: base, under, top: s };
+    under = { fen: s.fen, still: !!under?.still || !!s.still, lastMove: s.lastMove ?? under?.lastMove };
+    base = s.fen;
+  }
+  return { fen: base, under, top: null };
+}
+
+/** The board's jolt now (BossUi.jolt): the first boss's answer, in the screens' order; null: none. */
+export function joltOf(boss: BossView, moments: readonly Moment[], moment: Moment | null, now: number): "bump" | "crash" | null {
+  for (const b of inOrder(boss)) {
+    const j = bossUi(b)?.jolt?.({ moments, moment, now });
+    if (j) return j;
+  }
+  return null;
+}
 /** The kinds of power moment a boss has (its file's), for the power tips' table test. */
 export const bossMomentKinds = (id: string): PowerEventKind[] => Object.keys(BOSS_UI.get(id)?.moments ?? {}) as PowerEventKind[];
 

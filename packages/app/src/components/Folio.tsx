@@ -328,4 +328,12 @@ export const FOLIO_UI = {
       ),
     };
   },
+  turnMoments: (b) => folioMoments(b),
+  // (Its Revision: the position after your move until its moment takes both moves back (the game's board is already back: a base); the
+  // board slides the pieces back then.)
+  shownBoard: ({ boss, moments, now }) => revisionFen(boss, moments, now),
+  // (Its ink, its paper, the crease and Revision's strokes on the board.)
+  prewarm: (ch) => {
+    if (ch.id === "folio") prewarmFolio();
+  },
 } satisfies BossUi;
