@@ -138,8 +138,8 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
   await host.getByRole("button", { name: /^Start with 2 players/ }).click();
   const debug = host.locator(".brain-debug");
   await expect(debug).toContainText(/Maia \d+ · no guard/, { timeout: 60_000 });
-  // The other device is told to load Maia to check his moves (BOSS_CHECK.loaders), as the battle begins; both are loaded before
-  // the crowd's first move, so each of his moves is Maia's on both (the host's alone while the checker's still loads).
+  // The other device is told to load Maia to check his moves (BOSS_CHECK.loaders) as the battle begins, or as its speed check comes
+  // in if that's later (it joined just before the start); both are loaded before the crowd's first move, so his first move is checked.
   await expect.poll(() => guestTap.got.some((m) => m.t === "bossBrain" && m.check === true), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => host.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""), { timeout: 60_000 }).toMatch(/· ready$/);
   await expect.poll(() => guestTap.sent.some((m) => m.t === "maiaReady" && !m.off), { timeout: 60_000 }).toBe(true);

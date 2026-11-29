@@ -3634,6 +3634,11 @@ export class LobbyCore {
     if (maiaSaved) h.maiaSaved = true;
     const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0 });
     d.nps = Math.round(Math.max(10_000, Math.min(this.jcfg.maxNps ?? JUDGES.maxNps, nps)));
+    // (On the Maia brain, a speed check in after his battle began (a device that joined just before the start) missed the start's
+    // draw of loaders: drawn now while that fell short of BOSS_CHECK.loaders, so his first moves can be checked, not unvouched.)
+    const told = this.r.bossLoaders;
+    const host = this.r.hostId;
+    if (told && told.length < BOSS_CHECK.loaders && host && this.r.phase !== "results" && this.r.phase !== "phase2") this.moreLoaders(host, BOSS_CHECK.loaders - told.length);
   }
 
   /** Who may send the Crowd bots' early picks this round: the host, or (many judges) a judge of the board. */

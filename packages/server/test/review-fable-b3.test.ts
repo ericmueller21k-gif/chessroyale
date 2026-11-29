@@ -383,6 +383,36 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     expect(next.reqs.map((x) => x.id).sort()).toEqual(["p1", "p4"]);
   });
 
+  it("E1: a speed check in after his battle began (joined just before the start) is told to load Maia then, and checks his first move; a phone without it, never", () => {
+    const L = raid({ server: true });
+    join(L, "Host", "computer");
+    join(L, "Late", "computer");
+    join(L, "Phone", "phone");
+    ready(L, ["p1"], true);
+    L.core.message("p1", { t: "maiaReady" });
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    // (The battle began before the others' speed checks: nobody to draw.)
+    expect(L.core.record.bossIntroDone).toBe(true);
+    expect(L.core.record.bossBrain?.brain).toMatch(/^maia/);
+    expect(L.core.record.bossLoaders).toEqual([]);
+    L.core.message("p3", { t: "speed", nps: 300_000 });
+    L.core.message("p2", { t: "speed", nps: 800_000 });
+    expect(L.take("p3", "bossBrain")).toEqual([]);
+    expect(L.take("p2", "bossBrain")).toEqual([expect.objectContaining({ check: true })]);
+    L.core.message("p2", { t: "maiaReady" });
+    // His first move: the host and the late computer, one seed; the two agree: vouched.
+    const { key, reqs } = nextBossTurn(L, ["p1", "p2", "p3"]);
+    expect(reqs.map((x) => x.id).sort()).toEqual(["p1", "p2"]);
+    expect(reqs.every((x) => typeof x.r.draw === "number" && x.r.draw === reqs[0]!.r.draw && !!x.r.brain)).toBe(true);
+    // (The host scored the crowd's rounds alone here (judging off): only his move's word is under test.)
+    L.core.record.unvouched = undefined;
+    const move = honestMove(reqs[0]!.r.fen, allowedOf(reqs[0]!.r));
+    answer(L, key, reqs, () => ({ move, by: "maia" }));
+    expect(played(L)).toBe(move);
+    expect(L.core.record.unvouched).toBeUndefined();
+  });
+
   it("m2: an app from before the seed never checks; a host from before it plays alone (unvouched)", () => {
     const L = raid({ server: true });
     join(L, "Old", "computer", true);
