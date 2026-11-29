@@ -295,7 +295,8 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
   // (When this beat's one-shot ends, for figureBusy.)
   const shot = kit && beat ? kit.ch.anims[beatShot(kit, beat)] : undefined;
   beatEnds.at = shot && !shot.loop ? since + length(shot) : 0;
-  // (The Stranger's storm sheets let go once his battle's screen has closed: not as a phase draws it again, keepStranger.)
+  // (The Stranger's storm sheets let go once his battle's screen has closed: not as a phase draws it again, keepStranger. One figure of
+  // his at a time today (one Character per boss); two at once would need a count here, or one's release would let the other's sheets go.)
   useEffect(() => {
     if (kit?.ch.id !== "stranger") return;
     keepStranger();

@@ -31,7 +31,7 @@ import { GlobalChat } from "../src/global-chat.ts";
 import { LiveBoard } from "../src/live.ts";
 import { equipLocker, openCrate } from "../src/locker.ts";
 import { countBossBattle, grantTestItems, startSoloBattle } from "../src/boss-tokens.ts";
-import { finishTowerFloor, newTowerRun, startTowerFloor } from "../src/tower.ts";
+import { finishTowerFloor, newTowerRun, seenFarewell, startTowerFloor } from "../src/tower.ts";
 import { towerPool } from "@chessroyale/core";
 import { memoryDb, stockCrates } from "./memory-db.ts";
 
@@ -119,6 +119,8 @@ async function world() {
   await startTowerFloor(sql, a.id, T0 + 60_001, { pool: towerPool() });
   // (And a boss she unlocked by beating him on a floor of his own, the Stranger: the review of #1000, N8.)
   await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", a.id, T0 + 18);
+  // (And his farewell seen in the floor room after: its own row, `farewell:stranger` (tower.ts seenFarewell), Nov 29.)
+  await seenFarewell(sql, a.id, "stranger", T0 + 19);
   return { sql, d1, ann, bo, cy, a, phone };
 }
 
@@ -256,7 +258,9 @@ describe("download my data", () => {
     expect(d.tower.runs).toMatchObject([{ kind: "solo", floor: 2, status: "open", fight_at: new Date(T0 + 60_001).toISOString(), started_at: new Date(T0 + 16).toISOString() }]);
     expect(d.tower.runs[0].floors).toHaveLength(2);
     expect(d.tower.best).toEqual([{ kind: "solo", floor: 1, at: new Date(T0 + 60_000).toISOString() }]);
+    // (The unlocks are bosses only; his farewell seen is listed apart, never as a boss unlocked: the review of #1079, 2.)
     expect(d.tower.unlocked).toEqual([{ boss: "stranger", at: new Date(T0 + 18).toISOString() }]);
+    expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);
     // Nothing of anyone else's but the names the app shows her: no other email, no report about her, no hash.
     const text = JSON.stringify(d);
     for (const secret of ["bo@example.com", "cy@example.com", "Offensive name or icon", "token_hash", "code_hash", DEVICE, "more bosses", "bang", "taunting", "eric@example.com", "spamming"]) {

@@ -98,7 +98,9 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { enterPartyFloor, onPartyFloor, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
-import { FLOOR_YOU, TOWER_FLOOR_FEEL, floorTimes, ownEntrance, upWords } from "./shops/tower-floor.ts";
+import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
+import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
+import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
 import { dressedPawn, lookKey, loopOf, offFace, offRide } from "./you-look.ts";
@@ -376,9 +378,15 @@ export function TownScreen({
   const towerKind = useRef<RunKind>("solo");
   /** Your party's START placed its floor (tower-party.ts): up the elevator to it, everyone walking in. */
   const partyNext = useRef<PartyFloor | null>(null);
+  /** His farewell's watch on the page showing (floorShown, tower-floor.ts whileShown): stopped with the floor room's timers. */
+  const byeWatch = useRef<(() => void) | null>(null);
   const clearTowerTimers = () => {
     towerTimers.current.forEach((t) => clearTimeout(t));
     towerTimers.current = [];
+    byeWatch.current?.();
+    byeWatch.current = null;
+    // (His notice is the floor room's: it goes as the room changes, never over a party's walk-in into the next floor, the review of #1079.)
+    closeUnlockNotice();
   };
   // ---- The Hidden Boss's room challenge (Eric, Nov 12 and 13; hidden-net.ts, HiddenRoom.tsx; the server's: server/src/hidden-room.ts).
   /** The room's client (made as you first climb to his room), and his room's scene (the child, the others, the summoning). */
@@ -669,8 +677,14 @@ export function TownScreen({
       setNote(towerKind.current === "party" ? "No party climb to go on with." : "Talk to the clerk to start a climb.");
       return null;
     }
-    return { floor: run.floor, mode: "fight", bosses: run.bosses, times: null, t0: null, board: null, kind: towerKind.current, lives: run.lives };
+    return { floor: run.floor, mode: "fight", bosses: run.bosses, times: null, t0: null, board: null, kind: towerKind.current, lives: run.lives, ...farewellOf(a.body.farewell) };
   };
+  /**
+   * His farewell (the Stranger's, Nov 29: tower-floor.ts STRANGER_FAREWELL), in the floor room you're going into while the server has it
+   * pending (his first unlock's, until it has played to its end): back from his floor's battle, or any floor room you come up to after
+   * (a reload, another device). Not on a party's floor going in (its START walks everyone in together): it waits for a room after.
+   */
+  const farewellOf = (pending: readonly string[] | undefined): Pick<FloorScript, "farewell"> => (farewellDue(pending) ? { farewell: { t0: null, times: farewellTimes(stillNow()) } } : {});
   /** The clerk's Start or Continue (`kind`: your solo run, or your party copy played alone): you walk into the elevator, and up. */
   const towerGo = async (kind: RunKind = "solo") => {
     // (A solo boss battle kept on this device (step 2): a floor is another solo game, so "Forfeit your game in progress?" first.)
@@ -689,15 +703,43 @@ export function TownScreen({
     const n = insideNow.current?.n;
     if (!s) return;
     clearTowerTimers();
-    s.t0 = performance.now();
-    const off = { c: FLOOR_YOU.at.c - FLOOR_YOU.sq.c, r: FLOOR_YOU.at.r - FLOOR_YOU.sq.r };
-    if (s.mode !== "fight") return void shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off);
-    const still = stillNow();
-    // (A floor that is one boss's alone, the Stranger's: his own entrance, tower-floor.ts ownEntrance.)
-    s.times = floorTimes(s.bosses.length, 1, still, undefined, s.mates?.length ?? 0, ownEntrance(s.bosses));
     const at = (ms: number, fn: () => void) => towerTimers.current.push(window.setTimeout(() => insideNow.current?.n === n && floorS.current === s && fn(), ms));
-    at(s.times.youGo, () => shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off, TOWER_FLOOR_FEEL.stepMs));
-    at(s.times.go, () => void floorGo(s, still));
+    const off = { c: FLOOR_YOU.at.c - FLOOR_YOU.sq.c, r: FLOOR_YOU.at.r - FLOOR_YOU.sq.r };
+    /** The floor's walk-in (a floor to fight), from now. */
+    const walkIn = () => {
+      s.t0 = performance.now();
+      if (s.mode !== "fight") return;
+      const still = stillNow();
+      // (A floor that is one boss's alone, the Stranger's: his own entrance, tower-floor.ts ownEntrance.)
+      s.times = floorTimes(s.bosses.length, 1, still, undefined, s.mates?.length ?? 0, ownEntrance(s.bosses));
+      at(s.times.youGo, () => shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off, TOWER_FLOOR_FEEL.stepMs));
+      at(s.times.go, () => void floorGo(s, still));
+    };
+    // (His farewell, while it's pending: from the room's first frame; played to its end, the server told, then his notice. A floor to fight
+    // here waits for both: its walk-in once the notice's OK, never under it.)
+    // Only while the page shows (tower-floor.ts whileShown): hidden, it stops (no word to the server, no notice); shown again, from its start.
+    const bye = s.farewell;
+    if (bye) {
+      byeWatch.current = whileShown(document, () => {
+        bye.t0 = performance.now();
+        const end = window.setTimeout(() => {
+          if (insideNow.current?.n !== n || floorS.current !== s || document.hidden) return;
+          byeWatch.current?.();
+          byeWatch.current = null;
+          void towerApi.farewell("stranger");
+          void showUnlockNotice("stranger").then(() => s.mode === "fight" && at(TOWER_FLOOR_FEEL.beatMs, walkIn));
+        }, bye.times.end);
+        return () => {
+          clearTimeout(end);
+          bye.t0 = null;
+        };
+      });
+    }
+    if (s.mode !== "fight") {
+      s.t0 = performance.now();
+      return void shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off);
+    }
+    if (!bye) walkIn();
   };
   /**
    * Everyone's on their marks and the pieces are up: the floor starts on the server (or the one under way answers) as the room zooms
@@ -739,8 +781,12 @@ export function TownScreen({
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
-    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}) };
+    // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
+    // room loads, not before it; the room's scene, made after, draws him.)
+    const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     const room = chunk(import("./shops/ShopRoom.tsx")).then(async (m) => ({ room: await (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor)), View: m.ShopRoom }));
+    const pending = await pendingNow;
+    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     const got = await room.catch(() => null);
     const fx = await (roomFxOf("tower", lobby ? "front" : "top") ?? Promise.resolve(null)).catch(() => null);
     if (!got || !box.current) return void streetInstead();
@@ -1007,7 +1053,7 @@ export function TownScreen({
     const hooks = window as unknown as { __towerFloor?: () => unknown };
     const hook = () => {
       const s = floorS.current;
-      return s && insideNow.current?.room.def.home === "tower" && insideNow.current.room.def.part === "top" ? { floor: s.floor, mode: s.mode, bosses: s.bosses, t: s.t0 === null ? null : performance.now() - s.t0, go: s.times?.go ?? null, mates: s.mates?.length ?? 0, arrow: s.arrow?.on ? { ...s.arrow } : null, entrance: s.entrance ? { ...s.entrance } : null } : null;
+      return s && insideNow.current?.room.def.home === "tower" && insideNow.current.room.def.part === "top" ? { floor: s.floor, mode: s.mode, bosses: s.bosses, t: s.t0 === null ? null : performance.now() - s.t0, go: s.times?.go ?? null, mates: s.mates?.length ?? 0, arrow: s.arrow?.on ? { ...s.arrow } : null, entrance: s.entrance ? { ...s.entrance } : null, farewell: s.farewell ? { t: s.farewell.t0 === null ? null : performance.now() - s.farewell.t0, end: s.farewell.times.end, ...(s.farewell.drawn ?? {}) } : null } : null;
     };
     hooks.__towerFloor = hook;
     return () => void (hooks.__towerFloor === hook && delete hooks.__towerFloor);
@@ -1260,6 +1306,8 @@ export function TownScreen({
         )}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
         {note && <RoomNote text={note} onOk={() => setNote(null)} />}
+        {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
+        <UnlockNotice />
         {towerAsk && (
           <div class="mm-scrim" onClick={() => setTowerAsk(null)}>
             {towerAsk.kind === "elsewhere" ? (

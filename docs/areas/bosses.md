@@ -1066,7 +1066,7 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   canvas, a few image draws a frame from the clock alone, the turn's element leading, 88% see-through; the rift (`StormRift`, `RIFT_ART`, a boss under-layer, half see-through) tears open with the swords, stays under the pieces and heals a stage
   each turn. Ice reuses Ginger's ice (the rules' `iced`), Fire Grex's tile and burn. Dock line through each turn: `refused.ts` `stormLine`.
   Frames: `node scripts/frames-stranger-storm.mjs <dir> phone` (stills, a real-speed GIF from true screenshots, the opening's GIF; `PERF=1`:
-  frame times; `NOSTILLS=1 RAW=1`: every frame, for contact sheets; `CROWD=4 MP4=1`: a crowded middle, an MP4). Unlocked by a win, he's said once: `unlocks.ts` `wonUnlockFloor`, `UnlockNotice.tsx`.
+  frame times; `NOSTILLS=1 RAW=1`: every frame, for contact sheets; `CROWD=4 MP4=1`: a crowded middle, an MP4). Unlocked by a win, his farewell in the floor room, then his notice, once (battle-tower.md, "His farewell"; `UnlockNotice.tsx`).
 
 - **Chandy** (Nov 16; art docs/decisions/2026-11-16-chandy-art.md, rules 2026-11-16-chandy-rules.md): rules `bosses/chandy.ts`
   (and `chandyBattle`: the meter, the queen lock's shot, Dodge's rounds), server `server/src/bosses/chandy.ts` (Dodge's timer and
