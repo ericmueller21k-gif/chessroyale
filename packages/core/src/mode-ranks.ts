@@ -87,8 +87,9 @@ export interface FieldOpponent {
 /**
  * Glicko-1's update with a whole field as one rating period, each opponent weighted min(1, fullField / n): a match is worth about
  * `fullField` games however many play. `as` is the rating the expected results are worked from (a squad's strength for its
- * members; yourself otherwise); the deviation and the change are yours. `share` (Squads: squadShare) scales the match's weight,
- * so a member whose result is mostly their teammates' moves (and grows surer) less. The deviation never drops below minRd.
+ * members; yourself otherwise); the deviation and the change are yours. `share` (Squads: squadShare) scales the match's weight:
+ * a member whose squad's result says more about their teammates moves less and grows surer less. The deviation never drops below
+ * minRd.
  */
 export function fieldUpdate(me: HiddenRating, field: readonly FieldOpponent[], fullField: number, s: RankSettings = RANKED_1V1, as: HiddenRating = me, share = 1): HiddenRating {
   if (field.length === 0) return me;
@@ -118,8 +119,9 @@ export interface Finish {
 /**
  * A match's rank points: 2 × perMatch × (your result − the expected), both the field's averages, plus 1 v 1's catch-up
  * (perRating × (hidden rating after − the ladder's rating), within ±maxAdjust; on a loss, one that would deepen it counts only
- * min(1, lossCatchUp × (expected − result)) of itself); all scaled by min(1, n / fullField) (a match with one other real player moves a third) and the share. Finishing
- * above the expected never takes RP, below never gives it; a 1st place never loses RP and a last place never gains any.
+ * min(1, lossCatchUp × (expected − result)) of itself); all scaled by min(1, n / fullField) (a match with one other real player
+ * moves a third) and the share. Finishing above the expected never takes RP, below never gives it; a 1st place never loses RP
+ * and a last place never gains any.
  */
 export function modePoints(
   result: number,
