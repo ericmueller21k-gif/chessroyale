@@ -796,8 +796,9 @@ test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side m
   // Over a minute on the profile (review m5): Back asks again, and the list still comes back where it was.
   await rows.last().click();
   await expect(page.getByText("Ladder 199", { exact: true }).first()).toBeVisible();
-  await page.clock.install();
-  await page.clock.fastForward("01:05");
+  // (The page's time a minute on, its timers still running: `install` + `fastForward` faked the timers too, and Back's own timers
+  // then waited on the fake clock, so the ladder sometimes never asked: main run 46206610628.)
+  await page.clock.setFixedTime(Date.now() + 65_000);
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect.poll(() => asked).toBe(1);
   await expect(rows).toHaveCount(LADDER.size);
