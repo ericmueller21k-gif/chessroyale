@@ -932,6 +932,66 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
   expect(errors).toEqual([]);
 });
 
+/**
+ * The town doubled (Nov 29, the town's structure, phase 4, job D: docs/areas/town-square.md "The town doubled"). `?towndouble` (a test
+ * switch, in a build that baked it: `TOWN_DOUBLED=1`, as the e2e's builds are) is the town twice, side by side (town/plan.ts
+ * `doublePlan`), the second half's pictures its own files. What keeps a bigger town's frame and load what they are, by numbers (the
+ * times are `@perf`'s, e2e/perf.spec.ts "Chess Town doubled").
+ */
+test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet a frame plans and places about what today's does; the loading card waits for the districts in reach in full and the rest from afar; a walk over the seam into the second half draws none from afar and uploads nothing inside a frame", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  type Grid = { boxes: number; allBoxes: number; still: number; allStill: number; missed: unknown[] };
+  type W = {
+    __townGrid: () => Grid;
+    __townHush: (on: boolean) => void;
+    __townWalk: (s: readonly [number, number]) => boolean;
+    __townYou: () => { moving: boolean } | null;
+    __townPaint: () => { uploads: number; resets: number; districts: { full: string[]; far: string[]; first: { full: number; far: number; files: number } }; atlas: { keptPages: number; town: { bare: number; farDraws: number } } };
+  };
+  const errors = watchErrors(page);
+  const open = async (query: string) => {
+    await page.goto(`/town?sky=day${query}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    return page.evaluate(() => [(window as unknown as W).__townGrid(), (window as unknown as W).__townPaint()] as const);
+  };
+  const [today, todays] = await open("");
+  const [grid, paint] = await open("&towndouble");
+  // Twice the town; a frame's share of it is the camera's reach (the grid), which today's town, 54 across, is narrower than.
+  expect([grid.allBoxes, grid.missed], "the doubled town's boxes; what the grid left out").toEqual([2 * today.allBoxes, []]);
+  expect(grid.allStill, "its things that stand still").toBeGreaterThan(1.9 * today.allStill);
+  expect([grid.boxes / today.boxes, grid.still / today.still].map((x) => +x.toFixed(2)).every((x) => x < 1.3), `boxes planned ${grid.boxes} against ${today.boxes}, things placed ${grid.still} against ${today.still}`).toBe(true);
+  // The card: every district there (24), those out of reach from afar, none bare; more files than today's, and the atlas's pages for them.
+  const first = paint.districts.first;
+  expect([first.full + first.far, paint.atlas.town.bare, paint.atlas.town.farDraws]).toEqual([24, 0, 0]);
+  expect(first.far, "districts out of the camera's reach at the start: from afar under the card").toBeGreaterThanOrEqual(2);
+  expect(first.files, "files the card waited for, against today's").toBeGreaterThan(todays.districts.first.files);
+  expect(paint.atlas.keptPages, "the atlas pages the doubled town's own pictures fill (docs/areas/town-square.md: what must grow)").toBeLessThanOrEqual(9);
+  // The walk: down the promenade and east along South Street, over the seam (column 54) into the second half.
+  await page.evaluate(() => (window as unknown as W).__townHush(true));
+  let inFrames = 0;
+  let bare = 0;
+  for (const sq of [[22, 14], [60, 14]] as const) {
+    expect(await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const [p, g, moving] = await page.evaluate(() => [(window as unknown as W).__townPaint(), (window as unknown as W).__townGrid(), !!(window as unknown as W).__townYou()?.moving] as const);
+          inFrames += p.uploads + p.resets;
+          bare += p.atlas.town.bare;
+          expect(g.missed).toEqual([]);
+          return moving ? null : await you(page);
+        },
+        { timeout: 120_000, intervals: [500], message: `walking to (${sq})` },
+      )
+      .toEqual([...sq]);
+  }
+  const end = await page.evaluate(() => (window as unknown as W).__townPaint());
+  expect([inFrames, bare, end.atlas.town.farDraws], "uploads inside frames, bare pictures, pictures drawn from a far copy on the walk").toEqual([0, 0, 0]);
+  expect(end.districts.full, "the second half's districts round you, in full").toEqual(expect.arrayContaining(["south-w-2", "meadow-w-2"]));
+  expect(end.atlas.keptPages).toBeLessThanOrEqual(9);
+  expect(errors).toEqual([]);
+});
+
 test("home fetches Chess Town's baked pictures when idle and the service worker keeps them (Nov 28): none while its queue shows; then every file of a player's town in the worker's cache before the town opens; then the town loads them", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   const pngs: string[] = [];
