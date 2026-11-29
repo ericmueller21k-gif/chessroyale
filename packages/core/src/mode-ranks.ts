@@ -23,6 +23,7 @@ import {
 export type RankMode = keyof typeof MODE_RANKS;
 export const RANK_MODES = Object.keys(MODE_RANKS) as RankMode[];
 export type ModeRankRules = (typeof MODE_RANKS)[RankMode];
+type SquadRankRules = typeof MODE_RANKS.squads;
 type RankSettings = typeof RANKED_1V1;
 
 /** A mode's rank settings: 1 v 1's, with the mode's own placements and points a match (so rankView and placeLadder take them). */
@@ -110,7 +111,7 @@ export function fieldUpdate(me: HiddenRating, field: readonly FieldOpponent[], f
 export interface Finish {
   /** 1st place (the podium's winner; a squad's 1st): never loses RP (the hidden rating can still drop), and counts as a win. */
   first: boolean;
-  /** 50 v 50's last place (Eric's rule): never gains RP. The hidden rating still moves. */
+  /** 50 v 50's last place (Eric's rule; crowdLastPlace): never gains RP. The hidden rating still moves. */
   last?: boolean;
   /** Squads: how much of the squad's result is this member's (squadShare; 1 otherwise): scales the hidden rating's step and the RP. */
   share?: number;
@@ -149,6 +150,9 @@ export interface ModeChange extends RankChange {
   opponents: number;
 }
 
+/** One player's counted match: their record after it and what changed. */
+export type ModeDone = { next: ModeRecord; change: ModeChange };
+
 /**
  * One counted match for one player: their record (read fresh when the result is written, docs/ideas/mode-ranks.md 3), the field
  * with their result against each (the opponents as read at join), how it ended for them, the match's end time, and (Squads) the
@@ -163,7 +167,7 @@ export function modeMatch(
   now: number,
   mode: RankMode,
   opts: { as?: HiddenRating; m?: ModeRankRules; s?: RankSettings } = {},
-): { next: ModeRecord; change: ModeChange } | null {
+): ModeDone | null {
   if (field.length === 0) return null;
   const m = opts.m ?? MODE_RANKS[mode];
   const s = opts.s ?? modeRankSettings(mode, m);
@@ -249,20 +253,47 @@ export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], 
 }
 
 /**
- * A finished 50 v 50's rank changes: one per real player who had someone to compare with (the rest: absent, nothing changes).
- * 1st place never loses RP; the match's last place (the worst place of any seat) never gains any (Eric's rule).
+ * 50 v 50's last place for Eric's rule: the worst place among the real players who didn't leave. Bots and leavers placed below
+ * don't count (a bot cut below you, or a leaver given the last place still open, doesn't lift you off last). A leaver placed at or
+ * below it is last too (behind everyone, their result was a loss anyway). Nobody real stayed: Infinity, so nobody is last.
  */
-export function crowdRanks(entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd): Map<string, { next: ModeRecord; change: ModeChange }> {
+export function crowdLastPlace(entrants: readonly CrowdEntrant[]): number {
+  let worst = -Infinity;
+  for (const e of entrants) if (e.record !== null && !e.left) worst = Math.max(worst, e.place);
+  return worst === -Infinity ? Infinity : worst;
+}
+
+/** One real player's 50 v 50 change from `record` (their row) against the field, the match's last place given. */
+function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, last: number, m: ModeRankRules, s: RankSettings): ModeDone | null {
+  const finish = { first: me.place === 1, last: me.place >= last };
+  return modeMatch(record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s });
+}
+
+/**
+ * A finished 50 v 50's rank changes: one per real player who had someone to compare with (the rest: absent, nothing changes).
+ * 1st place never loses RP; last place (crowdLastPlace) never gains any (Eric's rule).
+ */
+export function crowdRanks(entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd): Map<string, ModeDone> {
   const s = modeRankSettings("crowd", m);
-  const lastPlace = entrants.reduce((w, e) => Math.max(w, e.place), 1);
-  const out = new Map<string, { next: ModeRecord; change: ModeChange }>();
+  const last = crowdLastPlace(entrants);
+  const out = new Map<string, ModeDone>();
   for (const me of entrants) {
     if (me.record === null) continue;
-    const finish = { first: me.place === 1, last: me.place === lastPlace };
-    const done = modeMatch(me.record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s });
+    const done = crowdRankFor(me, me.record, entrants, now, last, m, s);
     if (done) out.set(me.id, done);
   }
   return out;
+}
+
+/**
+ * One player's 50 v 50 change for the write (docs/ideas/mode-ranks.md 3): `fresh` is their own row as read at write time, in place
+ * of the join snapshot's; everyone else as in `entrants`. Works out that player only; with `fresh` the snapshot's row it equals
+ * crowdRanks's entry. Null: not a real player in this match, or nobody to compare with.
+ */
+export function crowdRankOf(id: string, fresh: ModeRecord, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd): ModeDone | null {
+  const me = entrants.find((e) => e.id === id);
+  if (!me || me.record === null) return null;
+  return crowdRankFor(me, fresh, entrants, now, crowdLastPlace(entrants), m, modeRankSettings("crowd", m));
 }
 
 // ---------------- Squads ----------------
@@ -303,36 +334,65 @@ export function squadFillBotSkill(squad: Pick<SquadEntrant, "people">, now: numb
 }
 
 /**
- * How much of a squad's result is one member's: min(1, their deviation² ÷ the mean of the squad's people's). Teammates as sure as
- * each other share it fully (1); a settled player with brand-new or long-away teammates gets a small share, since the result then
- * says little about them and much about the newcomers (so new accounts seeded low can't carry a main up).
+ * How much of a squad's result is one member's: min(1, (their deviation² + k²) ÷ (the mean of the squad's people's deviation² +
+ * k²)), k = MODE_RANKS.squads.shareSoften. Teammates as sure as each other share it fully (1); a settled player with brand-new
+ * teammates gets a small share (about 0.13 with three), since the result then says little about them and much about the newcomers
+ * (so new accounts seeded low can't carry a main up). k keeps ordinary gaps small (teammates 9 days away: 0.87), so the most active
+ * player in a regular squad isn't held back for good; teammates' RP can still differ a little.
  */
-export function squadShare(rd: number, squad: Pick<SquadEntrant, "people">, now: number, s: RankSettings = modeRankSettings("squads")): number {
+export function squadShare(rd: number, squad: Pick<SquadEntrant, "people">, now: number, s: RankSettings = modeRankSettings("squads"), k: number = MODE_RANKS.squads.shareSoften): number {
   const rds = squad.people.map((p) => modeRatingNow(p.record, now, s).rd);
   const mean = rds.reduce((t, x) => t + x * x, 0) / Math.max(1, rds.length);
-  return mean > 0 ? Math.min(1, (rd * rd) / mean) : 1;
+  const soft = k * k;
+  return mean + soft > 0 ? Math.min(1, (rd * rd + soft) / (mean + soft)) : 1;
 }
+
+type SquadPerson = SquadEntrant["people"][number];
+
+/** One person's Squads change: their squad `mine` (as listed in `squads`), every squad's strength by id. */
+function squadMemberRank(p: SquadPerson, mine: SquadEntrant, squads: readonly SquadEntrant[], strength: ReadonlyMap<string, HiddenRating>, now: number, m: SquadRankRules, s: RankSettings): ModeDone | null {
+  const place = p.place ?? mine.place;
+  const field = squads
+    .filter((o) => o.id !== mine.id && o.people.length > 0)
+    .map((o) => ({ rating: strength.get(o.id)!, score: place < o.place ? 1 : place > o.place ? 0 : 0.5 }));
+  const finish = { first: place === 1, share: squadShare(modeRatingNow(p.record, now, s).rd, mine, now, s, m.shareSoften) };
+  return modeMatch(p.record, field, finish, now, "squads", { m, s, as: strength.get(mine.id)! });
+}
+
+const squadStrengths = (squads: readonly SquadEntrant[], now: number, s: RankSettings) => new Map(squads.map((q) => [q.id, squadStrength(q, now, s)]));
 
 /**
  * A finished Squads lobby's rank changes, one per real player who had another real squad to compare with. Each squad is measured
- * against every other squad with a real player in it, by place alone (ahead 1, equal ½, behind 0: every member the same); the
- * expected results come from the squads' strengths (people only), the change is each member's own, scaled by their share.
+ * against every other squad with a real player in it, by place alone (ahead 1, equal ½, behind 0: every member the same result);
+ * the expected results come from the squads' strengths (people only), the change is each member's own, scaled by their share (so
+ * teammates' RP can differ a little: squadShare).
  */
-export function squadsRanks(squads: readonly SquadEntrant[], now: number, m: ModeRankRules = MODE_RANKS.squads): Map<string, { next: ModeRecord; change: ModeChange }> {
+export function squadsRanks(squads: readonly SquadEntrant[], now: number, m: SquadRankRules = MODE_RANKS.squads): Map<string, ModeDone> {
   const s = modeRankSettings("squads", m);
-  const strength = new Map(squads.map((q) => [q.id, squadStrength(q, now, s)]));
-  const out = new Map<string, { next: ModeRecord; change: ModeChange }>();
+  const strength = squadStrengths(squads, now, s);
+  const out = new Map<string, ModeDone>();
   for (const mine of squads) {
-    const others = squads.filter((o) => o.id !== mine.id && o.people.length > 0);
     for (const p of mine.people) {
-      const place = p.place ?? mine.place;
-      const field = others.map((o) => ({ rating: strength.get(o.id)!, score: place < o.place ? 1 : place > o.place ? 0 : 0.5 }));
-      const finish = { first: place === 1, share: squadShare(modeRatingNow(p.record, now, s).rd, mine, now, s) };
-      const done = modeMatch(p.record, field, finish, now, "squads", { m, s, as: strength.get(mine.id)! });
+      const done = squadMemberRank(p, mine, squads, strength, now, m, s);
       if (done) out.set(p.id, done);
     }
   }
   return out;
+}
+
+/**
+ * One player's Squads change for the write (docs/ideas/mode-ranks.md 3): `fresh` is their own row as read at write time, swapped in
+ * for the join snapshot's (so their squad's strength and their share use it too); teammates and other squads as in `squads`. Works
+ * out that player only; with `fresh` the snapshot's row it equals squadsRanks's entry. Null: not among the people, or no other
+ * real squad.
+ */
+export function squadsRankOf(id: string, fresh: ModeRecord, squads: readonly SquadEntrant[], now: number, m: SquadRankRules = MODE_RANKS.squads): ModeDone | null {
+  const mine = squads.find((q) => q.people.some((p) => p.id === id));
+  if (!mine) return null;
+  const swapped: SquadEntrant = { ...mine, people: mine.people.map((p) => (p.id === id ? { ...p, record: fresh } : p)) };
+  const all = squads.map((q) => (q === mine ? swapped : q));
+  const s = modeRankSettings("squads", m);
+  return squadMemberRank(swapped.people.find((p) => p.id === id)!, swapped, all, squadStrengths(all, now, s), now, m, s);
 }
 
 // ---------------- Leavers ----------------

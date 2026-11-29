@@ -3,7 +3,9 @@ import { MODE_RANKS, RANKED_1V1, botSkillForRating } from "../src/settings.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder } from "../src/ranked.ts";
 import {
   crowdField,
+  crowdLastPlace,
   crowdPairScore,
+  crowdRankOf,
   crowdRanks,
   fieldUpdate,
   leaverBotSkill,
@@ -15,6 +17,7 @@ import {
   squadFillBotSkill,
   squadShare,
   squadStrength,
+  squadsRankOf,
   squadsRanks,
   type CrowdEntrant,
   type ModeRecord,
@@ -220,10 +223,54 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(last.next.rating).toBeGreaterThan(1200);
     const best = crowdRanks(field(100, 1900, 1200, 100, 1200, [0, 2]), NOW).get("me")!;
     expect(best.change.points).toBe(0);
-    // Last of the whole match, bots included: a player behind a bot isn't last if a bot is behind them too.
-    const withBots = [seat("me", 3, settled(1200), { perMoveAt: [0] }), seat("a", 1, settled(1900), { perMoveAt: [2] }), seat("bot", 4, null)];
-    expect(crowdRanks(withBots, NOW).get("me")!.change.points!).toBeGreaterThan(0);
-    expect(crowdRanks([...withBots.slice(0, 2), { ...withBots[2]!, place: 2 }], NOW).get("me")!.change.points).toBe(0);
+  });
+
+  it("last is the worst place among the real players who stayed: a bot cut below or a leaver below doesn't lift you off it", () => {
+    // The review's cases (each was +6 RP): the same 1200 last among 1900s, with one bot cut below at 101st ...
+    const bot = crowdRanks([...field(100, 1900, 1200, 100, 1200, [1, 1]), seat("bot", 101, null)], NOW).get("me")!;
+    expect(bot.change.points).toBe(0);
+    expect(bot.next.rating).toBeGreaterThan(1200);
+    // ... and 99th of 100 with a leaver (a 1900, the last place still open when they left) at 100th.
+    const withLeaver = [...field(99, 1900, 1200, 99, 1200, [1, 1]), seat("gone", 100, settled(1900), { left: true, perMoveAt: [1] })];
+    expect(crowdLastPlace(withLeaver)).toBe(99);
+    const leaver = crowdRanks(withLeaver, NOW);
+    expect(leaver.get("me")!.change.points).toBe(0);
+    expect(leaver.get("me")!.next.rating).toBeGreaterThan(1200);
+    expect(leaver.get("gone")!.change.points!).toBeLessThan(0); // the leaver below is last too: their loss stands
+    // A small lobby: behind a 1900 with a better score, a bot behind you (before: the bot made you not last, +RP).
+    const small = [seat("me", 3, settled(1200), { perMoveAt: [0] }), seat("a", 1, settled(1900), { perMoveAt: [2] }), seat("bot", 4, null)];
+    expect(crowdRanks(small, NOW).get("me")!.change.points).toBe(0);
+    expect(crowdRanks(small.slice(0, 2), NOW).get("me")!.change.points).toBe(0);
+    // Nobody real stayed: nobody is last.
+    expect(crowdLastPlace([seat("x", 2, settled(1500), { left: true }), seat("b", 1, null)])).toBe(Infinity);
+  });
+
+  it("ties for last: every real player sharing the worst place gains no RP (bots tied or below don't change it)", () => {
+    const tied = [
+      ...Array.from({ length: 98 }, (_, i) => seat(`p${i}`, i + 1, settled(1900), { perMoveAt: [1] })),
+      seat("me", 99, settled(1200), { perMoveAt: [1] }),
+      seat("you", 99, settled(1200), { perMoveAt: [1] }),
+      seat("bot", 99, null),
+      seat("bot2", 100, null),
+    ];
+    const ch = crowdRanks(tied, NOW);
+    for (const id of ["me", "you"]) {
+      expect(ch.get(id)!.change.points).toBe(0);
+      expect(ch.get(id)!.next.rating).toBeGreaterThan(1200); // they did beat the expected
+    }
+    // One place up, the same player gains (the rule is last place only).
+    expect(crowdRanks(tied.map((e) => (e.id === "me" ? { ...e, place: 98 } : e.id === "p97" ? { ...e, place: 99 } : e)), NOW).get("me")!.change.points!).toBeGreaterThan(0);
+  });
+
+  it("a leaver in last keeps their own result: the place part only, a loss as any", () => {
+    const lobby = [...Array.from({ length: 9 }, (_, i) => seat(`p${i}`, i + 1, settled(1500), { perMoveAt: [3] })), seat("gone", 10, settled(1500), { left: true, perMoveAt: [0.1] })];
+    const gone = crowdRanks(lobby, NOW).get("gone")!;
+    // The same as staying in last with no score (place part only), and as modeMatch without the last-place flag.
+    const stayed = crowdRanks(lobby.map((e) => (e.id === "gone" ? { ...e, left: false, perMoveAt: [] } : e)), NOW).get("gone")!;
+    expect(gone.change.points!).toBeLessThan(0);
+    expect(gone).toEqual(stayed);
+    expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
+    expect(crowdLastPlace(lobby)).toBe(9);
   });
 });
 
@@ -315,27 +362,45 @@ describe("mode ranks: Squads", () => {
     let main = settled(2000);
     let alts = [0, 1, 2].map(() => newModeRecord("squads", { crowd: 100 }));
     expect(alts[0]!.rating).toBe(RANKED_1V1.rating.seedMin);
-    expect(squadShare(60, squad("us", 1, [["m", main], ...alts.map((a, k) => [`a${k}`, a] as [string, ModeRecord])]), NOW)).toBeLessThan(0.05);
-    let rp = 0;
+    expect(squadShare(60, squad("us", 1, [["m", main], ...alts.map((a, k) => [`a${k}`, a] as [string, ModeRecord])]), NOW)).toBeLessThan(0.15);
+    const rp: number[] = [];
     for (let i = 1; i <= 10; i++) {
       const rivals = Array.from({ length: 7 }, (_, k) => squad(`q${k}`, k < 1 ? 2 : k < 3 ? 3 : 5, [[`x${k}`, 1500]]));
       const us = squad("us", 1, [["main", main], ...alts.map((a, k) => [`a${k}`, a] as [string, ModeRecord])]);
       const ch = squadsRanks([us, ...rivals], NOW + i * 3_600_000);
-      rp += ch.get("main")!.change.points!;
+      rp.push(ch.get("main")!.change.points!);
       main = ch.get("main")!.next;
       alts = alts.map((_, k) => ch.get(`a${k}`)!.next);
     }
-    expect(main.rating - 2000).toBeLessThan(15);
-    expect(rp).toBeLessThanOrEqual(12);
+    // With the softened share (k = 100): +5 in the first win, about 31 over the ten (the full step: 38 in the first alone).
+    expect(rp[0]!).toBeLessThanOrEqual(6);
+    expect(rp.reduce((t, x) => t + x, 0)).toBeLessThanOrEqual(35);
+    expect(main.rating - 2000).toBeLessThan(35);
     for (const a of alts) expect(a.rating).toBeGreaterThan(1800);
   });
 
-  it("a member's share: min(1, their deviation² over the squad's mean deviation²); as sure as each other, all of it", () => {
+  it("a member's share: min(1, (their deviation² + k²) over (the squad's mean deviation² + k²)); as sure as each other, all of it", () => {
+    const k2 = MODE_RANKS.squads.shareSoften ** 2;
     const q = squad("q", 1, [["a", { ...settled(1500), rd: 60 }], ["b", { ...settled(1500), rd: 60 }], ["c", { ...settled(1500), rd: 350 }]]);
-    expect(squadShare(60, q, NOW)).toBeCloseTo((60 * 60) / ((2 * 60 * 60 + 350 * 350) / 3), 9);
+    expect(squadShare(60, q, NOW)).toBeCloseTo((60 * 60 + k2) / ((2 * 60 * 60 + 350 * 350) / 3 + k2), 9);
     expect(squadShare(350, q, NOW)).toBe(1);
     expect(squadShare(60, four("e", 1, 1500), NOW)).toBe(1);
     expect(squadShare(200, squad("s", 1, [["z", { ...settled(1500), rd: 200 }]]), NOW)).toBe(1);
+    expect(squadShare(60, q, NOW, crowdS, 0)).toBeCloseTo((60 * 60) / ((2 * 60 * 60 + 350 * 350) / 3), 9); // k = 0: the unsoftened share
+  });
+
+  it("ordinary squads share nearly all of it: the most active player isn't held back for good (the review's cases)", () => {
+    const with3 = (rd: number | ModeRecord) => squad("q", 1, [["main", 1500], ...[0, 1, 2].map((j) => [`f${j}`, typeof rd === "number" ? { ...settled(1500), rd } : rd] as [string, ModeRecord])]);
+    expect(squadShare(60, with3(100), NOW)).toBeCloseTo(0.74, 2); // friends at RD 100 (was 0.43)
+    expect(squadShare(60, with3(80), NOW)).toBeCloseTo(0.87, 2); // friends about 9 days away (was 0.63)
+    // One friend back after 30 days (the others settled): the three regulars take about 0.85 (was 0.60).
+    const back = squad("q", 1, [["a", 1500], ["b", 1500], ["c", 1500], ["d", { ...settled(1500), lastAt: NOW - 30 * 86_400_000 }]]);
+    expect(squadShare(60, back, NOW)).toBeCloseTo(0.85, 2);
+    // A 1st among seven equal squads: the regulars and the returner gain, the returner more (so teammates' RP can differ).
+    const rivals = Array.from({ length: 7 }, (_, k) => four(`e${k}`, k < 1 ? 2 : k < 3 ? 3 : 5, 1500));
+    const ch = squadsRanks([back, ...rivals], NOW);
+    expect(ch.get("a")!.change.points!).toBeGreaterThanOrEqual(16);
+    expect(ch.get("d")!.change.points!).toBeGreaterThan(ch.get("a")!.change.points!);
   });
 
   it("placement only: every member the same result; all-bot squads aren't opponents", () => {
@@ -376,6 +441,53 @@ describe("mode ranks: Squads", () => {
 
   it("no other real squad: no change", () => {
     expect(squadsRanks([squad("a", 1, [["a1", 1500]]), squad("b", 2, [])], NOW).size).toBe(0);
+  });
+});
+
+describe("mode ranks: one player's change, their own row fresh (the write)", () => {
+  const people = (id: string, place: number, rs: [string, ModeRecord][], gone?: string): SquadEntrant => ({
+    id,
+    place,
+    people: rs.map(([pid, record]) => ({ id: pid, record, ...(pid === gone ? { place: 5 } : {}) })),
+  });
+
+  it("50 v 50: crowdRankOf equals crowdRanks's entry when nothing changed; a fresh row is used for that player alone", () => {
+    const lobby = [
+      seat("a", 1, settled(1700), { perMoveAt: [0.5, 0.7] }),
+      seat("b", 2, { ...settled(1500), rd: 140, lastAt: NOW - 5 * 86_400_000 }, { perMoveAt: [0.9, 1.0], party: "x" }),
+      seat("c", 3, settled(1500), { perMoveAt: [0.4], party: "x" }),
+      seat("bot", 4, null),
+      seat("d", 5, newModeRecord("crowd", { account: 1300 }), { perMoveAt: [1.5] }),
+      seat("gone", 6, settled(1600), { left: true }),
+      seat("bot2", 7, null),
+    ];
+    const all = crowdRanks(lobby, NOW);
+    for (const e of lobby) expect(crowdRankOf(e.id, e.record ?? settled(1500), lobby, NOW)).toEqual(all.get(e.id) ?? null);
+    expect(crowdRankOf("nobody", settled(1500), lobby, NOW)).toBeNull();
+    // Another of b's matches ended first: the fresh row (one more game, a new rating) is the base; the result is crowdRanks's with it swapped in.
+    const fresh = { ...lobby[1]!.record!, rating: 1540, rd: 120, games: 21, lastAt: NOW - 60_000 };
+    const mine = crowdRankOf("b", fresh, lobby, NOW)!;
+    expect(mine.next.games).toBe(22);
+    expect(mine).toEqual(crowdRanks(lobby.map((e) => (e.id === "b" ? { ...e, record: fresh } : e)), NOW).get("b"));
+    expect(mine).not.toEqual(all.get("b"));
+  });
+
+  it("Squads: squadsRankOf equals squadsRanks's entry when nothing changed; a fresh row is swapped into the squad's strength and share", () => {
+    const lobby = [
+      people("us", 1, [["m", settled(1900)], ["n", newModeRecord("squads", { crowd: 1400 })], ["o", { ...settled(1600), lastAt: NOW - 20 * 86_400_000 }]], "o"),
+      people("them", 3, [["t", settled(1500)]]),
+      people("bots", 3, []),
+      people("far", 5, [["f", settled(1700)], ["g", settled(1300)]]),
+    ];
+    const all = squadsRanks(lobby, NOW);
+    for (const q of lobby) for (const p of q.people) expect(squadsRankOf(p.id, p.record, lobby, NOW)).toEqual(all.get(p.id));
+    expect(squadsRankOf("nobody", settled(1500), lobby, NOW)).toBeNull();
+    expect(squadsRankOf("t", settled(1500), [lobby[1]!, lobby[2]!], NOW)).toBeNull(); // no other real squad
+    const fresh = { ...settled(1950), rd: 70, games: 21 };
+    const mine = squadsRankOf("m", fresh, lobby, NOW)!;
+    const swapped = lobby.map((q, i) => (i === 0 ? { ...q, people: q.people.map((p) => (p.id === "m" ? { ...p, record: fresh } : p)) } : q));
+    expect(mine).toEqual(squadsRanks(swapped, NOW).get("m"));
+    expect(mine.next.games).toBe(22);
   });
 });
 
