@@ -2,7 +2,6 @@ import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
 import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
-import { legacyStepAnswer } from "./host-steps.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, LEAVING, heldVotes, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
@@ -26,7 +25,7 @@ import {
   recheckCloseCalls,
   repliesFrom,
   bossMoveFrom,
-  funhouseMoveFrom,
+  answerStep,
   slamAhead,
   hoopsAnswer,
   creaseAnswer,
@@ -588,8 +587,8 @@ export class NetMatch implements GameView {
       } catch {
         // No storage: join as a new player.
       }
-      // (`seeded`: this app plays a boss request's seed, so it may check the boss's moves: BOSS_CHECK.)
-      this.send({ t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) });
+      // (`seeded`: this app plays a boss request's seed, so it may check the boss's moves: BOSS_CHECK. `steps`: it answers a request's step.)
+      this.send({ t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, steps: true, ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) });
     };
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as ServerMessage);
     ws.onclose = () => {
@@ -951,10 +950,10 @@ export class NetMatch implements GameView {
         this.lights = { ...this.lights, view: { ...this.lights.view, crowd: m.crowd } };
         return this.showLights();
       case "bossRequest": {
-        // (A step of his battle that isn't his move: host-steps.ts.)
-        const step = legacyStepAnswer(m, this.boss?.id);
-        if (step) return void this.hostPick(m.key, step);
-        return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, !!m.funhouse, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null);
+        // (A step of his battle that isn't his move: his sheet's own answer, whichever step it is.)
+        const step = m.step;
+        if (step) return void this.hostPick(m.key, (engines) => answerStep(step, engines, m.fen));
+        return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null);
       }
       case "recluseCutscene":
         return this.phase2.onCutscene(m.at, m.until);
@@ -1085,7 +1084,7 @@ export class NetMatch implements GameView {
    * position after the move goes with it (stormAnswer). `check` (BOSS_CHECK): this device checks the host's move, so a phone
    * doesn't download Maia for it. `share`: the bridge band's share, drawn by the lobby (Stockfish's move, no brain).
    */
-  private async hostBoss(key: string, fen: string, elo: number, nodes: number, kind: BossMoveKind, allowed: string[] | null = null, funhouse = false, brain?: NetBossBrain, asks: BossAsks | null = null, land: SlamPiece[] | null = null, race: CarrotRace | null = null, beam: number | null = null, balloon: BalloonAsk | null = null, hoops: HoopsAsk | null = null, crease: CreaseAsk | null = null, draw: number | null = null, check = false, share = false, lock: string[] | null = null, storm: StormAsk | null = null) {
+  private async hostBoss(key: string, fen: string, elo: number, nodes: number, kind: BossMoveKind, allowed: string[] | null = null, brain?: NetBossBrain, asks: BossAsks | null = null, land: SlamPiece[] | null = null, race: CarrotRace | null = null, beam: number | null = null, balloon: BalloonAsk | null = null, hoops: HoopsAsk | null = null, crease: CreaseAsk | null = null, draw: number | null = null, check = false, share = false, lock: string[] | null = null, storm: StormAsk | null = null) {
     try {
       const engines = await this.engines();
       const [engine] = engines;
@@ -1098,27 +1097,26 @@ export class NetMatch implements GameView {
       const maia = brain && this.maia ? { brain: brain.brain, rating: brain.rating, ...(brain.stockfishShare ? { stockfishShare: brain.stockfishShare } : {}), ...(brain.draw ? { draw: brain.draw } : {}), ...(draw ? { seed: draw } : {}), engine: this.maia, onNote: (n: BrainNote) => ((this.brainNote = n), (by = n.by)) } : undefined;
       // (The admins' debug line: the battle is on Maia, but this move is the engine's.)
       if ((kind === "best" || share) && this.bossPlan) this.brainNote = { brain: this.bossPlan.brain, rating: this.bossPlan.rating, ...(this.bossPlan.stockfishShare ? { share: this.bossPlan.stockfishShare } : {}), by: "stockfish", why: share ? "share" : "power" };
-      const ahead = land?.length && !funhouse ? slamAhead(land) : null;
+      const ahead = land?.length ? slamAhead(land) : null;
       // (Chub & Chirp's Carrot Patch: his race brain on this device's engine, with the race the server sent.)
-      const look = race && !funhouse ? { race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
+      const look = race ? { race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
       // (Chandy's locks: his ordinary move steered toward them, as the server asked.)
       const ordinary = () => bossMoveFrom(engine!, fen, elo, nodes, kind, rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, maia, ahead, look, !!draw, lock);
-      if (asks && !funhouse) {
+      if (asks) {
         // Wrangler's turn: his long pull (his first move) or his move, then his drag or his showdown's line-up after it,
         // on this device's engines (the scout's line-ups first). The server checks them against his rules.
         const answer = await pigTurn(engines, fen, asks, ordinary, this.scout);
         this.send({ t: "bossMove", key, move: answer.move, ...(answer.drag !== undefined ? { drag: answer.drag } : {}), ...(answer.showdown !== undefined ? { showdown: answer.showdown } : {}), ...(brain ? { by } : {}) });
         return this.emit();
       }
-      // Boingo's funhouse: the crowd's move, played for it (a weak but recoverable one); else the boss's own (a pie
-      // stops it too). The server sends the one move to everyone.
-      const move = funhouse ? await funhouseMoveFrom(engine!, fen, allowed) : await ordinary();
-      const lines = beam && !funhouse ? await beamLines(engine!, fen, move, beam) : null;
-      const end = (balloon || hoops) && !funhouse ? await (async () => hoopsAnswer(engines, applyMove(fen, move), hoops, balloon))().catch(() => null) : null;
-      const line = crease && !funhouse ? await (async () => creaseAnswer(engines, applyMove(fen, move), crease))().catch(() => "") : "";
+      // His own move (a pie stops it too). The server sends the one move to everyone.
+      const move = await ordinary();
+      const lines = beam ? await beamLines(engine!, fen, move, beam) : null;
+      const end = balloon || hoops ? await (async () => hoopsAnswer(engines, applyMove(fen, move), hoops, balloon))().catch(() => null) : null;
+      const line = crease ? await (async () => creaseAnswer(engines, applyMove(fen, move), crease))().catch(() => "") : "";
       // (The Stranger's storm: its next turn's pick on the position after his move, on this device's engines.)
-      const gust = storm && !funhouse ? await (async () => stormAnswer(engines, applyMove(fen, move), storm))().catch(() => "") : "";
-      this.send({ t: "bossMove", key, move, ...(lines ? { beam: lines } : {}), ...(end?.land ? { balloon: end.land.square } : {}), ...(end?.answer ? { hoops: end.answer } : {}), ...(line ? { crease: line } : {}), ...(gust ? { storm: gust } : {}), ...(brain && !funhouse ? { by } : {}) });
+      const gust = storm ? await (async () => stormAnswer(engines, applyMove(fen, move), storm))().catch(() => "") : "";
+      this.send({ t: "bossMove", key, move, ...(lines ? { beam: lines } : {}), ...(end?.land ? { balloon: end.land.square } : {}), ...(end?.answer ? { hoops: end.answer } : {}), ...(line ? { crease: line } : {}), ...(gust ? { storm: gust } : {}), ...(brain ? { by } : {}) });
       this.emit();
     } catch {
       // No engine here: the server asks someone else, or plays a random move.
@@ -1211,8 +1209,8 @@ export class NetMatch implements GameView {
   }
 
   /**
-   * A step of the boss's battle that isn't his move (host-steps.ts), host only: its pick on this device's engines (a position, a move,
-   * PASS_WAIT), or "" (none: the step's fallback with no engine).
+   * A step of the boss's battle that isn't his move (the request's `step`), host only: his sheet's answer on this device's engines (a
+   * position, a move, PASS_WAIT), or "" (none: the step's fallback with no engine).
    */
   private async hostPick(key: string, pick: (engines: UciEngine[]) => Promise<string | null>) {
     try {

@@ -525,7 +525,9 @@ export class MatchRunner {
 
   /** Hollow in Boss alone: the dark is to play your move this turn (a 3rd or 7th bulb out), not yet picked. */
   darkForcedDue(): boolean {
-    return this.nextStep("crowdPick")?.kind === "dark";
+    // (The dark's owner on the side, by his own step's due: a crowd-pick step of another boss's never hides it.)
+    const o = this.sideOwner("dark");
+    return o >= 0 && !this.bossToMove() && !!this.state.boss?.powers && this.asBoss(o, () => !!this.stepOf("dark")?.due(this.battle));
   }
 
   /** The dark's move for you (a bad one: darkForcedMoveFrom), from this device's engine: the turn's only move from now. */
@@ -1729,7 +1731,7 @@ export class MatchRunner {
    */
   nextStep(when?: StepWhen): DueStep | null {
     const due = this.dueStep(when);
-    return due ? { kind: due.kind, when: due.step.when, step: due.step } : null;
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
   }
 
   /**
@@ -1761,7 +1763,8 @@ export class MatchRunner {
    * drops it itself: Alfil's). Null: none was due.
    */
   applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen): StepDone | null {
-    const due = this.dueStep(when);
+    // (A timed step begun, startStep, its verdict now: Lights out is no longer due from its start.)
+    const due = this.dueStep(when, true);
     if (!due || (kind !== undefined && kind !== due.kind && due.step.kind === due.kind)) return null;
     return this.landStep(due, answer, kind ?? due.kind);
   }
@@ -1796,7 +1799,7 @@ export class MatchRunner {
   }
 
   /** The step due now and whose it is (`owner`: his place on the side, the order dealt; one boss: 0). */
-  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn"): { step: BossStep; kind: string; owner: number } | null {
+  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn", verdict = false): { step: BossStep; kind: string; owner: number; boss: string } | null {
     const b = this.state.boss;
     if (!b?.powers || (when === "hisTurn") !== this.bossToMove()) return null;
     const f = this.state.focus ?? 0;
@@ -1806,8 +1809,8 @@ export class MatchRunner {
       const hit = this.asBoss(i, () => {
         for (const step of bossRules(this.state.boss)?.steps ?? []) {
           if (step.when !== when) continue;
-          const due = step.due(this.battle);
-          if (due) return { step, kind: typeof due === "string" ? due : step.kind };
+          const due = step.due(this.battle) || (verdict && !!step.timed?.begun?.(this.battle));
+          if (due) return { step, kind: typeof due === "string" ? due : step.kind, boss: this.state.boss!.id ?? "" };
         }
         return null;
       });
@@ -1820,11 +1823,13 @@ export class MatchRunner {
    * A step was played (`fen`: the position before it). Several bosses: a move of the side's it made reaches every other boss's
    * trackers (the hop), and his extra move is named and followed as the side's move, the order going on after him.
    */
-  private stepDone(due: { step: BossStep; kind: string }, result: unknown, fen: string): StepDone {
+  private stepDone(due: { step: BossStep; kind: string; owner: number }, result: unknown, fen: string): StepDone {
+    // (Whose it was, before his extra move's refocus: the boss at his place on the side.)
+    const boss = this.asBoss(due.owner, () => this.state.boss?.id ?? "");
     const moved = due.step.moved?.(result);
     if (moved) this.followOthers(moved, fen);
     if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
-    return { kind: due.kind, when: due.step.when, step: due.step, result };
+    return { kind: due.kind, when: due.step.when, step: due.step, boss, result };
   }
 
   /** The step of this kind in the sheet of the boss in focus (the old methods' aliases below). */
