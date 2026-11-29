@@ -248,14 +248,21 @@ export const BOARD_SEL = {
  * Nov 20), and a mate: recluse's a3, a4, a5, a6 against the Hidden Boss's child let in Qxf2#, and the match ended before the test's
  * Win this form (Nov 20). One picker for every spec that just needs a move.
  */
-export function pickMove(fen: string, { allowed = null, prefer }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean } = {}): string {
+export function pickMove(
+  fen: string,
+  { allowed = null, prefer, byName = false }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean; byName?: boolean } = {},
+): string {
   const c = new Chess(fen);
   const legal = c.moves({ verbose: true }).filter((m) => !allowed || allowed.includes(m.lan));
   if (!legal.length) throw new Error(`pickMove: no move the game takes in ${fen}`);
   const quiet = (m: Move) => !m.captured && !m.promotion;
   const rank = (m: Move) => (quiet(m) ? (prefer?.(m) ? 0 : 1) : 2);
-  // (A stable order: chess.js's own within each rank.)
-  const order = legal.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
+  // (A stable order: chess.js's own within each rank; `byName`: the moves' names in order, "b1a3" before "b1c3" before "g1f3": a knight
+  // goes out and comes back, the knights' shuffle boss-smoke.spec's bosses' passives were tuned to.)
+  const order = legal
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || (byName ? (a.m.lan < b.m.lan ? -1 : a.m.lan > b.m.lan ? 1 : 0) : a.i - b.i))
+    .map((x) => x.m);
   const letsMate = (m: Move) => {
     c.move({ from: m.from, to: m.to, promotion: m.promotion });
     const mate = c.moves({ verbose: true }).some((r) => {

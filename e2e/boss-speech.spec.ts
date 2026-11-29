@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { SPEECH } from "@chessroyale/core";
-import { engineTop, test, bossAloneFromHome } from "./helpers.ts";
+import { test, bossAloneFromHome } from "./helpers.ts";
+import { phase, playBest } from "./boss-battle.ts";
 
 /**
  * Speech stays up long enough to read (Eric, Oct 10: Ginger froze his queen, and Ginger's text box came and went at once).
@@ -86,23 +87,12 @@ async function watchSpeech(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __speech: Speech }).__speech);
 }
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /**
- * Waits for your move, then plays the engine's best allowed move: never a blunder, so the God King's Last Stand (his leap
- * hides his words, as it should) never cuts into a line being timed.
+ * The engine's best move, as playBest plays it here (a minute for your move, a beat into it, then 20 s for his turn to come): never a
+ * blunder, so the God King's Last Stand (his leap hides his words, as it should) never cuts into a line being timed.
  */
-async function playBest(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await page.waitForTimeout(300);
-  const { top } = await engineTop(page);
-  const move = top[0]?.move ?? null;
-  await page.evaluate((mv) => {
-    const m = (window as any).match;
-    if (m.phase.kind === "play" && mv) m.submit(mv);
-  }, move);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
-}
+const BEST = { wait: { timeout: 60_000, settle: false as const, pause: 300 }, timeout: 20_000 };
 
 /**
  * How long `text` first stayed whole on screen without a break: from its first such frame to the first frame it
@@ -130,7 +120,7 @@ for (const boss of BOSSES) {
     // Best moves until the moment comes (Ginger, Boingo, Grex and Big Boy as your second turn begins, Sawyer's saw
     // cut as your third does; Hollow after his first move).
     for (let i = 0; i < 4 && !(await speech()).banners[boss.banner]; i++) {
-      await playBest(page);
+      await playBest(page, BEST);
       await expect.poll(async () => !!(await speech()).banners[boss.banner] || (await phase(page)) === "play", { timeout: 60_000 }).toBe(true);
     }
     const bannerAt = (await speech()).banners[boss.banner]!;

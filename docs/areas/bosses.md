@@ -1313,7 +1313,7 @@ sheet's words in `PROMOTION_OPT_OUT` (`boss-kit-lib.ts`), with the decision file
    - anything that changes the position outside a move leaves a base (`afterCrowdMove`, `afterBossMove`, or the boss's own moment), and never a position the engine refuses (`stockfishRefuses`: a ninth pawn of one side, more pieces than promotions could make, the side not to move in check, …).
 8. **Its attack on a king** (optional; the boss keeps today's Last Stand and mate without one): see "A boss's attack on
    a king" above.
-9. **Tests**: the shared kit covers the ground rules (above); add `packages/chess/test/<boss>.test.ts` (his rules and his sheet's numbers, the judge's view), a lobby test in `packages/server/test/boss-powers-lobby.test.ts` for any request of his own, app tests for its character and moments, `e2e/<boss>.spec.ts`. Watch it frame by frame (`npm run frames:powers`, or a `frames-<boss>.mjs`), run `npm run perf:boss -- <dir> <boss id> both 25`, and give Eric the test links (`?boss=<id>`, `?power=<ultimate>`).
+9. **Tests**: the shared kit covers the ground rules (above); add `packages/chess/test/<boss>.test.ts` (his rules and his sheet's numbers, the judge's view), a lobby test in `packages/server/test/boss-powers-lobby.test.ts` for any request of his own, app tests for its character and moments, `e2e/<boss>.spec.ts` on the boss specs' harness (`e2e/boss-battle.ts`). Watch it frame by frame (`npm run frames:powers`, or a `frames-<boss>.mjs`), run `npm run perf:boss -- <dir> <boss id> both 25`, and give Eric the test links (`?boss=<id>`, `?power=<ultimate>`).
 10. **Docs**: its row in the table above, its block in the FAQ (`BOSS_BLOCKS` in `packages/app/src/faq/content.ts`:
     its opening, passive and ultimate in a player's words; `faq.test.ts` fails without it), and this checklist if the
     shape changed. A change to any boss's rules changes its FAQ block in the same PR.
@@ -1332,6 +1332,11 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `boss-kit-lib.ts`; `KIT_SEEDS=<n>` for more seeds by hand), `packages/server/test/boss-kit-parity.test.ts` (solo and
   online agree), `e2e/boss-smoke.spec.ts` (every playable boss on a phone, the first on a computer). What each checks:
   "Adding a boss" above.
+- The boss specs' harness (`e2e/boss-battle.ts`, Nov 29, beside helpers.ts's `pickMove`): `phase`, `yourMove` (timeouts as options;
+  `ended` fails at once on a battle's end; `settle: false`: "play" only), `powers`, `squareAt`, `tap`, `play`, `submit`, the pickers (`quietMove`/`playQuiet`, `engineMove`/
+  `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.
+  A boss spec declares none of these: it passes its timeouts and the moves it wants. `e2e/areas.json` traces the harness (`traced.modules`,
+  as helpers.ts): a change runs the specs that use what changed ([decision](../decisions/2026-11-29-boss-spec-harness.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),

@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { asAdmin, openBossRaid, test } from "./helpers.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Don Dough, the zebra kingpin (docs/decisions/2026-11-11-don-dough.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile
@@ -10,41 +11,8 @@ import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
  * and Gold Plate (the admins' trigger: at the start of his turn after your move, his queen drawn gold on the board from then on).
  * Nothing in the bar or the board moves for any of it.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
-/**
- * Your move: never onto his dough (a quiet one, so it rises), a knight to an empty square when it may, else the first allowed; and
- * never one that leaves him a mate in one, when another doesn't (Nov 27: main's run on ac75eaa lost to a mate before the dough rose,
- * the knights' shuffle leaving it open).
- */
-async function playOne(page: Page, onto?: string) {
-  await yourMove(page);
-  const s = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null, lumps: ((m.boss?.powers?.zebra?.lumps ?? []) as { square: string }[]).map((l) => l.square) };
-  });
-  const legal = new Chess(s.fen).moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), knight: m.piece === "n" && !m.captured, to: m.to as string, quiet: !m.captured }));
-  const ok = legal.filter((m) => (!s.allowed || s.allowed.includes(m.uci)) && (onto ? m.to === onto : !s.lumps.includes(m.to))).sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  const mates = (uci: string) => {
-    const g = new Chess(s.fen);
-    g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    return g.moves({ verbose: true }).some((r) => {
-      const h = new Chess(g.fen());
-      h.move(r.san);
-      return h.isCheckmate();
-    });
-  };
-  const safe = ok.filter((m) => !mates(m.uci));
-  const from = safe.length ? safe : ok;
-  const pick = from.find((m) => m.knight) ?? from.find((m) => m.quiet) ?? from[0];
-  await submitMove(page, pick!.uci, s.fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /**
  * Every frame: the power events shown, the banners' words, the timers' slots and the board's box, the timers' frames, and the
@@ -88,6 +56,8 @@ async function watch(page: Page) {
   });
 }
 const seen = (page: Page) => page.evaluate(() => (window as any).__dd as { kinds: string[]; banners: string[]; timers: string[]; board: string[]; frames: string[]; gold: string[]; left0: number[]; shown0: [number, string, number][] });
+/** Your move off his dough (a quiet one, so it rises): playQuiet's `keep` (a knight's first, never one that leaves him a mate in one). */
+const offTheLumps = (_: string, m: Move, powers: any) => !((powers?.zebra?.lumps ?? []) as { square: string }[]).some((l) => l.square === m.to);
 const zebraOf = (page: Page) => page.evaluate(() => (window as any).match.boss.powers.zebra as { lumps: { n: number; piece: string; square: string; left: number; slot: number }[]; drops: number; rise: { n: number; square: string; piece: string } | null; gold: string[] });
 
 test.describe("Don Dough", () => {
@@ -118,7 +88,7 @@ test.describe("Don Dough", () => {
     await expect(page.locator(".dd-slot")).toHaveCount(BOSS_POWERS.doughLive);
     await expect(page.locator(".dd-slot.empty")).toHaveCount(BOSS_POWERS.doughLive);
     // Your move; his move, then his lump of dough: a pawn's (the test switch), on his half, its timer at doughTimers.p (8:00).
-    await playOne(page);
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     let z = await zebraOf(page);
     expect(z.drops).toBe(1);
@@ -145,7 +115,7 @@ test.describe("Don Dough", () => {
     // A minute off each move, yours and his: 3 after yours, 2 after his.
     // (Read from the watcher, every frame: your move's minute comes off once the judge has scored it, which took over 5 s on CI's
     // desktop (main's run 43016010621), and a look after his move has already seen 2.)
-    await playOne(page);
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     let s = await seen(page);
     const P = BOSS_POWERS.doughTimers.p;
@@ -165,12 +135,12 @@ test.describe("Don Dough", () => {
     expect(s.frames).toContain(`pRoll${mm(P - 1)}:6`);
     // (Down to 2: a minute off each move, yours and his.)
     for (let left = P - 2; left > 2; left -= 2) {
-      await playOne(page);
+      await playQuiet(page, { keep: offTheLumps, byName: true });
       await yourMove(page);
       expect((await zebraOf(page)).lumps.find((l) => l.n === 0)?.left).toBe(left - 2);
     }
     // 1 after yours, 0 after his: it rises into his pawn (the guards allowing), the timer's ding, the dough's rise.
-    await playOne(page);
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     z = await zebraOf(page);
     const rose = z.rise?.n === 0 ? z.rise : null;
@@ -183,7 +153,7 @@ test.describe("Don Dough", () => {
     } else expect(z.lumps.find((l) => l.n === 0)?.left).toBe(0);
     // Gold Plate by the admins' trigger: at the start of his turn after your move, his queen turns gold, and stays gold on the board.
     await page.locator(".ult-test").click();
-    await playOne(page);
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     z = await zebraOf(page);
     expect(z.gold.length).toBe(1);
