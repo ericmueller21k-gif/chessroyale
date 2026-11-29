@@ -1,9 +1,0 @@
-Town phase 4, job C: done (branch claude/town-phase4c, main merged in after #1069). PR body: .pr-body.md (39 lines).
-- Nothing player-visible today: from the start every district is inside the camera's reach (24 to 46 squares of 54), so a visit
-  loads the same 36 files, the same pixels, the same 160 MB. No stills made for that reason. It takes hold as the town grows (job D).
-- Measured main -> branch, in turn: load 4.13 -> 4.07 s slowed phone, 2.24 -> 2.23 s computer; our frame 10.2 -> 10.1 ms, 2.62 -> 2.67.
-- CI has not run: it runs on pull requests only, and helpers open none. Run here: typecheck, the town's unit tests (487), e2e phone
-  town-street / town-fixed / town, "by district" several times, @perf "Chess Town on a slow phone" (3). Wants the full-e2e label.
-- My calls, for the director: the far copy is drawn only where a full page isn't in (not by size); home still fetches full pages
-  only; manifest v5 (places' top rows; each place's face in common); TOWN_PICTURES.atlasPages 6, fullAhead 6, swapGap 4, againMs 10 s.
-- For job D: atlasPages must hold a reach's worth of districts (docs/ideas/town-districts.md, "For job D, from job C").
