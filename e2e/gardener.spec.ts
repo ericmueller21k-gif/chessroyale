@@ -5,7 +5,7 @@ import { rollSeed } from "@chessroyale/chess";
 import { GARDENER_LINES } from "../packages/app/src/characters/gardener-lines.ts";
 import { frontMs } from "../packages/app/src/garden-sweep.ts";
 import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } from "./helpers.ts";
-import { phase, yourMove } from "./boss-battle.ts";
+import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Puddles, the hippo gardener (id gardener; live since Oct 23: docs/decisions/2026-10-21-gardener-rules.md and 2026-10-23-gardener-wired.md),
@@ -33,8 +33,6 @@ const state = (p: Page) =>
   });
 
 
-/** A quiet move of yours, allowed now (a knight first; never one that lets him mate at once while another doesn't: pickMove). */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
 /** His army short a pawn, a bishop, a knight and the queen, the crowd's whole: a grown piece can come up (set from the page before the first move). */
 const SHORT_FEN = "rn2kb1r/ppppppp1/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

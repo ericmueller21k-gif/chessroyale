@@ -104,12 +104,12 @@ export type Choice = {
   keep?: (move: string, m: Move) => boolean;
   /** These first, in order, when the game takes them and `keep` does (captures too). */
   want?: readonly string[];
-  /** Then pickMove's order: a quiet move, `prefer`'s first, never one that lets the other side mate at once. */
+  /** Then pickMove's order: a quiet move, `prefer`'s first (default: a knight's), never one that lets the other side mate at once. */
   prefer?: (m: Move) => boolean;
 };
 
 /** Your move, picked without the engine (`want`'s first, else pickMove over the moves kept); null when no move is kept. */
-export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer }: Choice = {}): string | null {
+export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer = (m) => m.piece === "n" }: Choice = {}): string | null {
   const ok = new Chess(fen)
     .moves({ verbose: true })
     .filter((m) => (!allowed || allowed.includes(m.lan)) && keep(m.lan, m))
@@ -119,40 +119,76 @@ export function chooseMove(fen: string, { allowed = null, keep = () => true, wan
   return ok.length ? pickMove(fen, { allowed: ok, prefer }) : null;
 }
 
+/** A quiet move the game takes (pickMove: a knight's first unless `prefer` says otherwise; never one that lets the other side mate at once). */
+export const quiet = (fen: string, allowed: readonly string[] | null, prefer: (m: Move) => boolean = (m) => m.piece === "n"): string => pickMove(fen, { allowed, prefer });
+
+/** Where a page-level picker reads the moves the game takes (yourTurn; `none`: every legal move), and how it waits for your move. */
+type OnPage = { from?: "powers" | "runner" | "none"; wait?: YourMoveOptions | false };
+
+/** Waits for your move (`wait`; false: it's your move already) and reads it (yourTurn, from `from`). */
+async function turnFor(page: Page, { from = "powers", wait = {} }: OnPage): Promise<Turn> {
+  if (wait) await yourMove(page, wait);
+  const t = await yourTurn(page, from === "none" ? "powers" : from);
+  return from === "none" ? { ...t, allowed: null } : t;
+}
+
 /**
- * Your move as the engine ranks them (engineTop, the judge's ranking), for a test that needs the battle to go on: the engine's moves that
- * the game takes and `keep` keeps; `within`: only those within that much expected score of the best of them; `only`: then only these.
- * `want`'s first of those, else `prefer`'s first, else the best; with `only` and none of those close enough, the best of `only`'s. When
- * the engine names none: chooseMove over the same moves. (`engine`: a ranking already asked for this position.)
+ * Your move once it's your move, without the engine: chooseMove on the position, over the moves the game takes (the boss's powers'
+ * list by default; `from`). For a test that just needs the game to go on, or wants certain moves (`want`, `prefer`).
+ */
+export async function quietMove(page: Page, choice: Omit<Choice, "allowed"> & OnPage = {}): Promise<string> {
+  const { fen, allowed } = await turnFor(page, choice);
+  const move = chooseMove(fen, { ...choice, allowed });
+  if (!move) throw new Error(`quietMove: no move kept in ${fen} (allowed: ${allowed?.join(" ") ?? "every move"})`);
+  return move;
+}
+
+/**
+ * Plays a quietMove (its `choice`) through the match's hook on the position it was picked in, then waits `timeout` (default 10 s) for
+ * the phase to move on (false: doesn't wait). Returns the move.
+ */
+export async function playQuiet(page: Page, { timeout = 10_000, ...choice }: Omit<Choice, "allowed"> & OnPage & { timeout?: number | false } = {}): Promise<string> {
+  const { fen, allowed } = await turnFor(page, choice);
+  const move = chooseMove(fen, { ...choice, allowed });
+  if (!move) throw new Error(`playQuiet: no move kept in ${fen} (allowed: ${allowed?.join(" ") ?? "every move"})`);
+  if (timeout === false) await submitMove(page, move, fen);
+  else await submit(page, move, fen, timeout);
+  return move;
+}
+
+/**
+ * Your move once it's your move, as the engine ranks them (engineTop, the judge's ranking), for a test that needs the battle to go on:
+ * the engine's moves that the game takes (`from`, as quietMove) and `keep` keeps; `within`: only those within that much expected
+ * score of the best of them; `only`: then only these. `want`'s first of those, else `prefer`'s first, else the best; with `only` and
+ * none of those close enough, the best of `only`'s. When the engine names none: chooseMove over the same moves (`prefer`'s first, else a knight's).
  */
 export async function engineMove(
   page: Page,
   {
-    allowed = null,
     keep = () => true,
     within,
     only,
     want = [],
-    prefer = () => false,
-    engine,
+    prefer,
+    ...on
   }: {
-    allowed?: readonly string[] | null;
-    keep?: (move: string) => boolean;
+    keep?: (move: string, fen: string) => boolean;
     within?: number;
-    only?: (move: string) => boolean;
+    only?: (move: string, fen: string) => boolean;
     want?: readonly string[];
-    prefer?: (move: string) => boolean;
-    engine?: { fen: string; top: { move: string; expected?: number }[] };
-  } = {},
+    prefer?: (move: string, fen: string) => boolean;
+  } & OnPage = {},
 ): Promise<string> {
-  const { fen, top } = (engine ?? (await engineTop(page))) as { fen: string; top: { move: string; expected?: number }[] };
-  const ranked = top.filter((t) => (!allowed || allowed.includes(t.move)) && keep(t.move));
+  const { allowed } = await turnFor(page, on);
+  const { fen, top } = (await engineTop(page)) as { fen: string; top: { move: string; expected?: number }[] };
+  const ranked = top.filter((t) => (!allowed || allowed.includes(t.move)) && keep(t.move, fen));
   const best = ranked[0]?.expected;
   const fine = ranked.filter((t) => within === undefined || best === undefined || (t.expected ?? -Infinity) >= best - within).map((t) => t.move);
-  const close = only ? fine.filter(only) : fine;
-  const pick = want.find((m) => close.includes(m)) ?? close.find(prefer) ?? close[0] ?? (only ? ranked.map((t) => t.move).find(only) : undefined);
+  const close = only ? fine.filter((m) => only(m, fen)) : fine;
+  const pick =
+    want.find((m) => close.includes(m)) ?? (prefer && close.find((m) => prefer(m, fen))) ?? close[0] ?? (only ? ranked.map((t) => t.move).find((m) => only(m, fen)) : undefined);
   if (pick) return pick;
-  const fallback = chooseMove(fen, { allowed, keep: (mv) => keep(mv) && (!only || only(mv)), prefer: (m) => prefer(m.lan) });
+  const fallback = chooseMove(fen, { allowed, keep: (mv) => keep(mv, fen) && (!only || only(mv, fen)), prefer: prefer ? (m) => prefer(m.lan, fen) : (m) => m.piece === "n" });
   if (!fallback) throw new Error(`engineMove: no move kept in ${fen}`);
   return fallback;
 }

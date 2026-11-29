@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
-import { phase, yourMove } from "./boss-battle.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Chandy (his rules, Nov 16; docs/decisions/2026-11-16-chandy-rules.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile only
@@ -19,22 +19,6 @@ const S = BOSS_POWERS.chandy;
 const CHANDY_MATE_LINE = ["Mate? Negative.", "One shot left in the chamber."];
 
 
-/** Your move: `pick` from the allowed moves (default: a quiet knight move, else the first quiet one, else the first). */
-async function playOne(page: Page, pick?: (legal: { uci: string; piece: string; to: string; captured?: string }[], fen: string) => string | undefined) {
-  await yourMove(page);
-  const s = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
-  const legal = new Chess(s.fen)
-    .moves({ verbose: true })
-    .map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), piece: m.piece as string, to: m.to as string, captured: m.captured as string | undefined }))
-    .filter((m) => !s.allowed || s.allowed.includes(m.uci))
-    .sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  const move = pick?.(legal, s.fen) ?? legal.find((m) => m.piece === "n" && !m.captured)?.uci ?? legal.find((m) => !m.captured)?.uci ?? legal[0]!.uci;
-  await submitMove(page, move, s.fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** Every frame: the power events shown, the banners' words, his layer over the board, the upgrade window, Dodge's phases and words. */
 async function watch(page: Page) {
@@ -192,7 +176,7 @@ test.describe("Chandy", () => {
       page.on("pageerror", (e) => errors.push(e.message));
       await battle(page, power);
       // (The switch: the move unlocked, the meter full after your first move: it lands as your second turn begins.)
-      await playOne(page);
+      await playQuiet(page);
       await yourMove(page);
       const s = await seen(page);
       expect(s.kinds).toContain(kind);
@@ -215,7 +199,7 @@ test.describe("Chandy", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await battle(page, "queenlock");
     // (Your queen on d1 behind your d2 pawn: a save is there already. Keep the d-file as it is.)
-    await playOne(page, (legal) => legal.find((m) => m.uci === "g1f3" || m.uci === "b1c3")?.uci);
+    await playQuiet(page, { want: ["b1c3", "g1f3"] });
     await yourMove(page);
     let s = await seen(page);
     expect(s.kinds).toContain("queenAim");
@@ -228,7 +212,7 @@ test.describe("Chandy", () => {
     await expect.poll(async () => (await seen(page)).king.some((t) => /queen/i.test(t) && /front|behind|block/i.test(t)), { timeout: 10_000 }).toBe(true);
     const upgrades = await page.evaluate(() => (window as any).match.boss.powers.chandy.upgrades as number);
     // (His turn was spent: no move of his on the board since yours.)
-    await playOne(page, (legal) => legal.find((m) => m.piece === "n" && !m.captured && m.uci !== "d2d3" && m.uci !== "d2d4")?.uci);
+    await playQuiet(page);
     await yourMove(page);
     s = await seen(page);
     expect(s.kinds).toContain("queenShot");
@@ -281,15 +265,8 @@ test.describe("Chandy", () => {
       requestAnimationFrame(look);
     });
     // (Each of your moves leaves a piece he can take for free; the switch has him take one as soon as he can: his first capture.)
-    const hang = (legal: { uci: string; piece: string; to: string; captured?: string }[], fen: string) => {
-      const c = new Chess(fen);
-      return legal.find((m) => m.piece !== "k" && m.piece !== "q" && !m.captured && c.isAttacked(m.to as never, "b") && !(() => {
-        const after = new Chess(fen);
-        after.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: "q" });
-        return after.isAttacked(m.to as never, "w");
-      })())?.uci;
-    };
-    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playOne(page, hang);
+    const hangs = (m: Move) => m.piece !== "k" && m.piece !== "q" && !m.captured && new Chess(m.before).isAttacked(m.to, "b") && !new Chess(m.after).isAttacked(m.to, "w");
+    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playQuiet(page, { prefer: hangs });
     const s = await seen(page);
     expect(s.kinds).toContain("lockOn");
     expect(s.kinds).toContain("upgrade");
@@ -314,8 +291,8 @@ test.describe("Chandy", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await battle(page, "dodge");
     // (The switch: the rifle whole from the start, the warning as your second turn begins, Dodge as your third does.)
-    await playOne(page);
-    await playOne(page);
+    await playQuiet(page);
+    await playQuiet(page);
     await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.dodge), { timeout: 30_000 }).toBe(true);
     const d = await page.evaluate(() => (window as any).match.boss.powers.chandy.dodge);
     // The warning volley first (no vote): "DODGE THE NEXT ONE!".

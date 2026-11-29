@@ -4,7 +4,7 @@ import { BOSS_POWERS } from "@chessroyale/core";
 import { hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
 import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } from "./helpers.ts";
-import { phase, yourMove } from "./boss-battle.ts";
+import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Babur, the circus tiger (id tiger; docs/decisions/2026-10-23-tiger-rules.md and 2026-10-24-tiger-wired.md), played alone, the state
@@ -28,8 +28,6 @@ const state = (p: Page) =>
   });
 
 
-/** A quiet move of yours, allowed now (a knight first; never one that lets him mate at once while another doesn't: pickMove). */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
 /** Every power event the boss view shows, watched every frame (a moment can come and go between two looks). */
 async function watchKinds(page: Page) {

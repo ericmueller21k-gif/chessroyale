@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, openBossRaid, submitMove, test } from "./helpers.ts";
-import { phase, yourMove } from "./boss-battle.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 
 /** A box on screen: left, top, right, bottom. */
@@ -17,18 +17,6 @@ type Box = [number, number, number, number];
  */
 
 
-/** Your move: a knight to an empty square when it may, else the first allowed. */
-async function playOne(page: Page) {
-  await yourMove(page);
-  const s = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
-  const legal = new Chess(s.fen).moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), knight: m.piece === "n" && !m.captured }));
-  const ok = legal.filter((m) => !s.allowed || s.allowed.includes(m.uci)).sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  await submitMove(page, (ok.find((m) => m.knight) ?? ok[0])!.uci, s.fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** Every frame: the power events shown, the banners' words, the strip's and the board's boxes, his teeth seen on the board. */
 async function watch(page: Page) {
@@ -97,7 +85,7 @@ test.describe("Timber", () => {
     const before = await strip(page);
     await expect.poll(() => strip(page), { timeout: 10_000 }).not.toBe(before);
     // Your move; his move, then his pawn drops on his half: the build moment, the plank on its square, the slot back to 0.
-    await playOne(page);
+    await playQuiet(page);
     await yourMove(page);
     const w = await page.evaluate(() => (window as any).match.boss.powers.workshop);
     expect(w.drops).toBe(1);
@@ -109,7 +97,7 @@ test.describe("Timber", () => {
     // The Gnaw by the admins' trigger: after his next move one of your pawns is eaten.
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     await page.locator(".ult-test").click();
-    await playOne(page);
+    await playQuiet(page);
     await yourMove(page);
     const after = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, gnaw: (window as any).match.boss.powers.workshop.gnaw }));
     expect(after.gnaw?.square).toBeTruthy();
@@ -228,7 +216,7 @@ test.describe("Timber", () => {
       const bar = await box(".boss-bar");
       // The Gnaw by the admins' trigger; his teeth and cast come on his turn after the warning.
       await page.locator(".ult-test").click();
-      await playOne(page);
+      await playQuiet(page);
       await yourMove(page);
       const geo = await page.evaluate(() => (window as any).__geo as { rest: Box[]; cast: Box[]; anims: string[] });
       const hit = (a: Box, b: Box | null) => !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { BOARD_SEL, createLobbyFromHome, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, powers, squareAt, tap } from "./boss-battle.ts";
+import { engineMove, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Wrangler, the cowboy pig, played alone on a phone and a computer with real taps: his long pull as his first move
@@ -18,27 +18,6 @@ import { phase, play, powers, squareAt, tap } from "./boss-battle.ts";
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null);
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
-async function yourMove(page: Page, timeout = 90_000) {
-  await expect.poll(() => phase(page), { timeout }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-/** An allowed move once it's your move, preferring `want`: a quiet one, so the battle goes on. */
-async function allowedMove(page: Page, want: string[] = []): Promise<string> {
-  await yourMove(page);
-  const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: (window as any).match.boss?.powers?.allowed as string[] | null }));
-  const legal = allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-  return want.find((m) => legal.includes(m)) ?? legal.filter((m) => m.length === 4).sort()[0]!;
-}
-/**
- * A good move once it's your move (the engine's best that's allowed), so the game stays a game: a careless crowd is
- * soon lost, and in a decided game his engine work can't read the small swings it aims for (no drag, no showdown).
- */
-async function goodMove(page: Page): Promise<string> {
-  await yourMove(page);
-  const allowed = (await powers(page))?.allowed as string[] | null;
-  const { top } = await engineTop(page);
-  return top.map((m) => m.move).find((m) => !allowed || allowed.includes(m)) ?? (await allowedMove(page));
-}
 /** Where a line-up stands (Eric, Oct 13): anywhere off both back ranks. */
 const inZone = (sq: string) => Number(sq[1]) >= 2 && Number(sq[1]) <= 7;
 
@@ -142,7 +121,7 @@ async function untilShowdown(page: Page, turns = 8) {
     const b = await bossNow(page);
     expect(b.powers.events.map((e: { kind: string }) => e.kind)).not.toContain("warn");
     if (b.powers.showdown && b.powers.showdown.turn === b.powers.turn) return b;
-    const move = await goodMove(page);
+    const move = await engineMove(page);
     // (His scout's search on this position wound down (it stops early on a hopeless one), up to the 6 s a crowd might think.)
     if (b.powers.scout)
       await page.evaluate(() => {
@@ -250,7 +229,7 @@ test("Wrangler's long pull as his first move, then a lasso drag (?power=drag)", 
   const turns: string[] = [];
   for (let i = 0; i < 6 && !drag; i++) {
     before = (await bossNow(page)).board.history.length;
-    await play(page, await goodMove(page));
+    await play(page, await engineMove(page));
     await yourMove(page);
     const b = await bossNow(page);
     turns.push(`t${b.powers.turn} ${b.board.fen.split(" ")[0]} ${await page.evaluate(() => (window as any).match.brainLine ?? "")}`);
@@ -392,7 +371,7 @@ test("Wrangler's showdown on demand (the admins' trigger): his meter full at onc
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   await expect.poll(async () => (await powers(page)).rage).toBe(1);
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SHOWDOWN!/ }, draw: { selector: ".fight-banner.power-cut", text: /DRAW!/ } });
-  await play(page, await goodMove(page));
+  await play(page, await engineMove(page));
   await yourMove(page);
   const b = await bossNow(page);
   expect(b.powers.showdown?.turn).toBe(b.powers.turn);

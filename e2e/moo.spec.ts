@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, test, bossAloneFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
-import { phase, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { engineMove, phase, quiet, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { MOO_LINES } from "../packages/app/src/characters/moo.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
@@ -34,17 +34,7 @@ const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWi
 
 
 
-/** A quiet move of yours, allowed now (a knight's first; never one that lets him mate at once: pickMove): the fallback if the engine names none. */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
-/**
- * The engine's best move that the powers allow now. A careless player is mated within a few moves of some of his openings (a
- * knight wandering from b1 to b6 in a King's Gambit that has his king on f1), which ends the test before the beam.
- */
-async function soundMove(page: Page, s: { fen: string; allowed: string[] | null }): Promise<string> {
-  const { top } = await engineTop(page);
-  return (s.allowed ? top.find((t) => s.allowed!.includes(t.move))?.move : top[0]?.move) ?? quiet(s.fen, s.allowed);
-}
 
 /**
  * Records every frame from now on: his bar figure's animation and how much of his powered-up gold is on its canvas (the lemon
@@ -159,7 +149,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
     const s = await state(page);
     expect(s.stunned).toEqual([]);
     expect(await page.locator(".mo-beam").count()).toBe(0);
-    await submitMove(page, await soundMove(page, s), s.fen);
+    await submitMove(page, await engineMove(page, { wait: false }), s.fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   }
   await yourMove(page);
@@ -238,7 +228,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
 
   // Another move; the crowd's move landing lets the piece go: the beam and the crescent fade away, and on your next turn it's free
   // (his 4th move brings no beam).
-  await submitMove(page, await soundMove(page, s), s.fen);
+  await submitMove(page, await engineMove(page, { wait: false }), s.fen);
   await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   await yourMove(page);
   const t = await state(page);
@@ -278,7 +268,7 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
       const s = await state(page);
       if (!played.has(s.fen)) {
         played.add(s.fen);
-        await submitMove(page, await soundMove(page, s), s.fen);
+        await submitMove(page, await engineMove(page, { wait: false }), s.fen);
       }
     }
     await page.waitForTimeout(200);
