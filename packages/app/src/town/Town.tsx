@@ -70,13 +70,14 @@ import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "
 import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
-import { art2d, painter2d, type Backend, type Painter } from "./paint.ts";
+import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { PIC_GROUP } from "./picture-service.ts";
-import { adoptOrKeep, loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
+import { loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
+import { Districts } from "./district-load.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
@@ -1762,6 +1763,10 @@ function startTown(
   };
   const painter: Painter = makePainter();
   cv.dataset.backend = painter.kind;
+  // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
+  // of the camera's reach, loaded from afar.)
+  const testAt = !stand && !seat && testSwitchesAllowed() ? /^(\d+),(\d+)$/.exec(testParams().get("townat") ?? "") : null;
+  if (testAt) stand = { c: Number(testAt[1]), r: Number(testAt[2]), facing: 1, view: 0 };
   const town = createTown(performance.now(), undefined, seat, undefined, stand);
   /** (Its speech, for the loading's end: loadTown's `town` is a share.) */
   const speech = town.speech;
@@ -2199,7 +2204,8 @@ function startTown(
     if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
-    if (r.svc.busy) pumpSoon();
+    // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
+    if (r.svc.busy || districts?.wants(camX, camY)) pumpSoon();
     placeChips();
     placeCard();
     const h = town.you.walker.here();
@@ -2293,7 +2299,16 @@ function startTown(
     setTimeout(() => {
       pumping = false;
       if (!alive || failed || loading || dark()) return;
-      if (r.svc.pump(f.picSliceMs) && !raf) setTimeout(pumpSoon, 50);
+      const t0 = performance.now();
+      let more = r.svc.pump(f.picSliceMs);
+      // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in what's left of the slice,
+      // one strip at least; `tick` then sees it there, and looks for the next district to bring in.)
+      if (districts) {
+        if (districts.uploading && (painter.kept?.(Math.max(0, f.picSliceMs - (performance.now() - t0))) ?? 1) < 1) more = true;
+        districts.tick(camX, camY);
+        more ||= districts.wants(camX, camY);
+      }
+      if (more && !raf) setTimeout(pumpSoon, 50);
     }, 0);
   };
   // A picture whose maker threw (picture-service.ts `fail`; a phone out of canvas memory gives no 2D context): said once
@@ -3083,7 +3098,7 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts?.state() ?? null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3146,12 +3161,21 @@ function startTown(
       // twice; then, or with nothing arriving for `TOWN_PICTURES.stallMs`, the card says the town didn't load, with Retry (`unloaded`).
       // (The labels' fonts are asked for now, beside the files: waited for below.)
       const fonts = r.labelFonts();
-      const got = await loadBaked(ADMIN_TOWN ? "admin" : "player", NET, domPageIO(art2d), { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures") });
+      // (Phase 4, job C: by district. `common`'s pages, the full page of each district the camera can reach from where you stand, the
+      // far copies of the rest: district-load.ts. A room for the town's own pictures on the atlas: `TOWN_PICTURES.atlasPages`.)
+      const kind = ADMIN_TOWN ? "admin" : "player";
+      painter.reserve?.(PIC_GROUP.town, testRoomPages() * ATLAS.page * ATLAS.page);
+      const got = await loadBaked(kind, NET, domPageIO(art2d), {
+        closed: townClosed.signal,
+        onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures"),
+        first: (m) => (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY),
+      });
       // (The town closed meanwhile: nothing to say.)
       if (got === null) return;
       if (typeof got === "string") return unloaded(got);
       if (!alive || !r.takeBaked(got)) {
         got.close();
+        districts = null;
         return alive ? unloaded("list") : undefined;
       }
       baked = got;
@@ -3266,19 +3290,16 @@ function startTown(
       }
       const l0 = losses;
       const lost = () => painter.lost || losses !== l0;
-      // (`whole` false: the painter couldn't take the files whole the first time, so each picture was cut onto its own canvas and
-      // uploaded alone: they're uploaded again from those, with the rest it keeps.)
-      if (whole !== false) {
-        if (!b.open) {
-          const got = await b.reopen(NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
-          if (got === null) return false;
-          if (got !== "ok") return unloaded(got), false;
-          if (lost()) continue;
-        }
-        const took = adoptOrKeep(painter, b.pages(), b.fill);
-        if (whole === true && !took) return unloaded("gpu"), false;
-        whole = took;
+      // (After a lost context, their decoded copies let go: what was on the GPU, fetched and decoded again; the service worker has the files.)
+      const held = districts!.held();
+      if (!held.every((i) => b.pages([i]).length)) {
+        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
+        if (got === null) return false;
+        if (got !== "ok") return unloaded(got), false;
+        if (lost()) continue;
       }
+      // (No room for what the first frames need: the Retry card, never a town with a picture short.)
+      if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
       onLoading(f.loadPaintShare, "building", again);
       for (let share = 0; share < 1 && alive && !lost(); ) {
         share = painter.kept?.(f.loadSliceMs) ?? 1;
@@ -3290,7 +3311,7 @@ function startTown(
       // (What the picture service handed over is on the GPU: ready to draw.)
       r.svc.settle(true);
       // (Uploaded whole: the decoded files let go. A picture's pixels, should a 2D context still ask, are read back from the GPU.)
-      if (whole && b.open) b.release((c) => painter.read?.(c) ?? null);
+      b.release(gpuRead, held);
       const tw = performance.now();
       for (let i = 0, smooth = 0, best = Infinity; smooth < f.loadWarmFrames && i < f.loadWarmMaxFrames && alive && !lost(); i++) {
         const t1 = performance.now();
@@ -3312,8 +3333,36 @@ function startTown(
       if (!lost()) return true;
     }
   };
-  /** (`onGpu`) Whether the painter took the baked files whole (null: not asked yet). */
-  let whole: boolean | null = null;
+  /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
+  const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
+  /**
+   * The town by district (phase 4, job C; district-load.ts): which districts' full pages and far copies are on the GPU. Made as the
+   * manifest is read (`loadTown`), ticked between frames (`pumpSoon`): the nearest district not in full is fetched, decoded and
+   * uploaded a strip a slice. Its files and the painter, through `port`.
+   */
+  let districts: Districts | null = null;
+  const port = {
+    fetch: async (files: readonly number[]) => !!baked && alive && (await baked.load(files, NET, { closed: townClosed.signal })) === "ok",
+    adopt: (files: readonly number[]) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files)),
+    placed: (files: readonly number[]) => painter.placed?.(files) ?? true,
+    drop: (files: readonly number[]) => painter.drop?.(files),
+    close: (files: readonly number[]) => baked?.release(gpuRead, files),
+    now: () => performance.now(),
+  };
+  /**
+   * (`?townreach=N`, a test switch) The camera's reach taken as N squares, not its own: today every district is within the real one
+   * from nearly everywhere (24 to 46 squares of a town 54 across), so a test of districts in from afar, their pages coming in between
+   * frames, asks for a short one.
+   */
+  const testReach = () => {
+    const n = testSwitchesAllowed() ? Number(testParams().get("townreach") ?? NaN) : NaN;
+    return n >= 0 ? n : null;
+  };
+  /** The atlas pages the town's own pictures may fill (`TOWN_PICTURES.atlasPages`; `?townpages=N`, a test switch: fewer, so districts' pages come and go). */
+  const testRoomPages = () => {
+    const n = testSwitchesAllowed() ? Number(testParams().get("townpages") ?? NaN) : NaN;
+    return n >= 1 ? n : TOWN_PICTURES.atlasPages;
+  };
   /**
    * The WebGL context back after a loss, the town showing (`onLost`): nothing of the town is on the GPU, and the files' decoded copies
    * were let go once uploaded. So the loading card comes back up (no frames meanwhile: a picture drawn now would be blank), the files
@@ -3322,6 +3371,8 @@ function startTown(
   const restoreTown = async () => {
     refilling = true;
     halt();
+    // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`.)
+    districts?.lost();
     onLoading(0, "pictures", true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;

@@ -22,8 +22,11 @@ export interface Page {
   close(): void;
 }
 
-/** Where a stand-in's pixels come from now: its place on its open page, or the pixels themselves (as the GPU holds them, read back). */
-export type PicSource = { page: Page; x: number; y: number } | { pixels: ImageData };
+/**
+ * Where a stand-in's pixels come from now: its place on its open page (`half`: on its far copy, at half size, each pixel there four
+ * of its own), or the pixels themselves (as the GPU holds them, read back).
+ */
+export type PicSource = { page: Page; x: number; y: number; half?: boolean } | { pixels: ImageData };
 
 /** The browser's part (tests pass their own). */
 export interface PageIO {
@@ -170,8 +173,17 @@ export function domPageIO(art2d: (c: HTMLCanvasElement) => CanvasRenderingContex
         uncut.delete(c);
         delete (c as { getContext?: unknown }).getContext;
         try {
-          if ("page" in from) art2d(c).drawImage(from.page as ImageBitmap, from.x, from.y, w, h, 0, 0, w, h);
-          else art2d(c).putImageData(from.pixels, 0, 0);
+          const g = art2d(c);
+          if (!("page" in from)) g.putImageData(from.pixels, 0, 0);
+          else if (!from.half) g.drawImage(from.page as ImageBitmap, from.x, from.y, w, h, 0, 0, w, h);
+          else {
+            // (From its far copy, phase 4: half its size, rounded up, drawn back to its own with no smoothing. A hit test's mask or a
+            // tap's pixel, a pixel out at the edges at most; nothing a player sees is read from one.)
+            const hw = (w + 1) >> 1;
+            const hh = (h + 1) >> 1;
+            g.imageSmoothingEnabled = false;
+            g.drawImage(from.page as ImageBitmap, from.x, from.y, hw, hh, 0, 0, hw * 2, hh * 2);
+          }
           return true;
         } catch {
           // (Its page let go between the asking and the drawing: asked again the next time.)

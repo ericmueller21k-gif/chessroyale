@@ -99,10 +99,31 @@ export function manifestFrom(x: unknown): TownManifest | null {
 export function filesOf(m: TownManifest, kind: TownKind): number[] {
   return m.files.flatMap((f, i) => (f.towns.includes(kind) && !f.far ? [i] : []));
 }
+/** The districts a town of this kind draws in (`COMMON` left out), in the files' order. */
+export function districtsOf(m: TownManifest, kind: TownKind): string[] {
+  return [...new Set(m.files.filter((f) => f.towns.includes(kind) && f.district !== COMMON).map((f) => f.district))];
+}
+/** A district's files for a town of this kind (their indexes in `files`): its full pages, or (`far`) its far copies. */
+export function districtFiles(m: TownManifest, kind: TownKind, district: string, far = false): number[] {
+  return m.files.flatMap((f, i) => (f.towns.includes(kind) && f.district === district && !f.far === !far ? [i] : []));
+}
 /**
- * What a town of this kind shows its first frame from, and every other district from afar (phase 4: what its loading card will wait
- * for, and home fetch ahead, once the app loads by district): the start district's and `COMMON`'s pages, and every other district's
- * far copies. Until then the app fetches `filesOf`.
+ * What home fetches ahead for a town of this kind, in this order (phase 4, job C: the app loads by district): every full page,
+ * `COMMON`'s and the start district's first (a visit from the plan's start draws from most of them: today every district is within
+ * the camera's reach of it), then the far copies (a visit that starts elsewhere shows the districts out of reach from those).
+ */
+export function fetchOrder(m: TownManifest, kind: TownKind): number[] {
+  const rank = (f: TownFile) => (f.far ? 3 : f.district === COMMON ? 0 : f.district === m.start ? 1 : 2);
+  return m.files
+    .map((f, i) => [f, i] as const)
+    .filter(([f]) => f.towns.includes(kind))
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([, i]) => i);
+}
+/**
+ * The least a town of this kind's loading card waits for (the bake's report): the start district's and `COMMON`'s pages and every
+ * other district's far copies. A real load adds the full page of each district the camera can reach from where you stand (today,
+ * from the plan's start, all of them): district-load.ts `first`.
  */
 export function aheadOf(m: TownManifest, kind: TownKind): number[] {
   return m.files.flatMap((f, i) => (f.towns.includes(kind) && !f.far === (f.district === m.start || f.district === COMMON) ? [i] : []));

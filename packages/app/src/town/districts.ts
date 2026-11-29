@@ -33,3 +33,17 @@ export function districtAt(x: number, y: number): string {
 }
 /** The district a player starts in. */
 export const START_DISTRICT = districtAt(PLAN.start.c, PLAN.start.r);
+
+/**
+ * How far (x, y) is from district `id`'s nearest square, in squares (0: in it), the short way round where the plan wraps: what decides
+ * whose full page is needed (phase 4, job C: district-load.ts).
+ */
+export function districtDist(id: string, x: number, y: number): number {
+  const d = DISTRICTS.find((q) => q.id === id);
+  if (!d) return Infinity;
+  let best = Infinity;
+  for (const [c0, r0, c1, r1] of d.squares)
+    for (const sx of PLAN.wrap.ew ? [-N, 0, N] : [0])
+      for (const sy of PLAN.wrap.ns ? [-N, 0, N] : [0]) best = Math.min(best, Math.hypot(Math.max(c0 - 0.5 + sx - x, 0, x - (c1 + 0.5 + sx)), Math.max(r0 - 0.5 + sy - y, 0, y - (r1 + 0.5 + sy))));
+  return best;
+}
