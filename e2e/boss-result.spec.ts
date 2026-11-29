@@ -118,6 +118,8 @@ test("a boss battle's victory and defeat screens: the title in the pixel type, n
   // usual figure again. At rest (before and after) his painted figure is at least 16 px from your pawn (Eric's rule: nothing touches);
   // his attack's blow lands on your pawn (pies, ink, the lasso fly to it, as to a king) but never passes it (2026-11-09-boss-result-v2.md).
   await expect(page.locator(".results-duo")).toHaveAttribute("data-attack", "done", { timeout: 10_000 });
+  // (The recorder's frame after "done" reached the page: read before it, the last sample was still "on". Main run on d3c94b64, desktop.)
+  await expect.poll(async () => (await duoSamples(page)).at(-1)?.stage, { timeout: 5_000 }).toBe("done");
   const s = await duoSamples(page);
   const on = s.filter((x) => x.stage === "on");
   expect(new Set(on.map((x) => x.frame)).size, "the attack's frames advance").toBeGreaterThan(8);
