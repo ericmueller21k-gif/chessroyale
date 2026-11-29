@@ -1,0 +1,5 @@
+Boss phase 0 done (branch claude/boss-phase0). PR title and body: .pr-body.md. Lane: targeted.
+Boss.tsx and BossCharacter.tsx import no boss file (20 and 18 before); the holds are one sum (bossTurnHoldMs).
+Proof: typecheck; app + chess unit suites (5,014), server boss lobby tests and the boss kit; the 20 boss e2e specs on phone and
+computer locally (193 passed, 0 failed); Big Boy's bounce and Birdie's train recorded frame by frame before and after (identical).
+Stills (before/after, bounce and train) are on the helper's machine only: no PR number yet for a stills/<PR#> branch.
