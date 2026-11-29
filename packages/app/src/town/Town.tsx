@@ -781,10 +781,12 @@ export function TownScreen({
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
-    // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back.)
-    const pending = lobby ? undefined : await towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined));
-    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
+    // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
+    // room loads, not before it; the room's scene, made after, draws him.)
+    const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     const room = chunk(import("./shops/ShopRoom.tsx")).then(async (m) => ({ room: await (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor)), View: m.ShopRoom }));
+    const pending = await pendingNow;
+    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     const got = await room.catch(() => null);
     const fx = await (roomFxOf("tower", lobby ? "front" : "top") ?? Promise.resolve(null)).catch(() => null);
     if (!got || !box.current) return void streetInstead();

@@ -228,7 +228,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   once as the page opens, so they hold for the page (Oct 24), and `rideScale=K` (0.5 to 1.25: every ride drawn at that size
   under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `townsolo`
   (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
-  floor room, battle-tower.md; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
+  floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
   - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; preferences
     and pages (`anim`, `trail`, `crates`); the town square's `crowd=N` (N more pawns with names, up to 100, wandering the

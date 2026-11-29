@@ -6,3 +6,5 @@ Eric, Nov 27: after you first beat him, "he would still be there ... turns and w
 - **The notice** shows only at his farewell's end, on the server's word (review of #1029, should-fixes 1-2): never for a boss you had, and
   the result never waits on a GET.
 - **His turn:** a flip through his middle (no back view).
+- **A party's floor after it (review of #1079, 3):** his notice closes as the floor room changes, not a held walk-in: a party's START walks
+  everyone in together, so one player's notice can't hold it.
