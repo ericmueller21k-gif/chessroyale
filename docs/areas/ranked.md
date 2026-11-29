@@ -238,8 +238,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Mode ranks (50 v 50, Squads; designed Nov 27, not recorded yet):** a rank each on these tiers, from placement and engine score
   against the lobby (Squads: placement alone); [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md). Only the pure math is in (core
   `mode-ranks.ts`, `MODE_RANKS`); the stored data, the ladder's other modes and the screens are its PRs 3-5. Bots never count: a
-  squad's strength is its people's mean (ranked fill bots play at it), each member's step scaled by their share; 50 v 50's last
-  place never gains RP; a loss's catch-up scales with the loss ([the fix round](../decisions/2026-11-29-mode-ranks-fixes.md)).
+  squad's strength is its people's mean (ranked fill bots play at it), each member's step scaled by their share (softened, so
+  teammates' RP differ only a little); 50 v 50's last place (among the real players who stayed) never gains RP; a loss's catch-up
+  scales with the loss; `crowdRankOf`/`squadsRankOf` give one player's change ([the fix round](../decisions/2026-11-29-mode-ranks-fixes.md)).
 - **The emblems** (Eric's set, approved Oct 28: a chess piece in a cut-gem badge; d5 plain, d4 studs, d3 wings, d2 a
   crest, d1 a gem crown and a wide glow; Pearlescent and Transcendent 2 s loops):
   - **The drawing** is `packages/app/src/characters/rank-set.ts` (as drawn on `claude/boss-art`, a8d5aa57; only its

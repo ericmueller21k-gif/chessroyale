@@ -54,7 +54,7 @@ Every mode's settings are `RANKED_1V1` with its own placements and points (core 
 - **A leaver** gets the place part only (no credit for a good score before leaving): the last place still open, as today.
 
 **Squads: placement only** (Eric). Your squad's place of 8 (1, 2, 3 = 3rd-4th, 5 = 5th-8th) against each other counted squad's: 1
-ahead, ½ equal, 0 behind. Every member gets the same result.
+ahead, ½ equal, 0 behind. Every member gets the same result; their RP can differ a little, by their share (c).
 
 ### c. The expected result (E): "judged against the lobby's average"
 
@@ -65,9 +65,12 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
 - **A squad's strength** is the mean hidden rating of its **people** (`squadStrength`). Bots never count: ranked Squads' fill bots
   play at that mean (`squadFillBotSkill`, through the bot curve as a leaver's bot), so the squad plays at the level its people's
   ratings say and no bot's number reaches anyone's rating. The opponent counted is the squad; your own squad's strength is yours for `E`.
-- **Your share** (Squads): the match counts min(1, your deviation² ÷ your squad's mean deviation²) for you (`squadShare`), in the
-  hidden rating's step and the RP. Teammates as sure as each other take all of it; with brand-new or long-away teammates the
-  result is mostly theirs, so new accounts seeded low can't carry a main up (they climb; the main barely moves).
+- **Your share** (Squads): the match counts min(1, (your deviation² + k²) ÷ (your squad's mean deviation² + k²)) for you
+  (`squadShare`, k = `shareSoften` 100), in the hidden rating's step and the RP. Teammates as sure as each other take all of it.
+  With brand-new teammates the result says little about you and much about them, so a settled main with three new low-seeded
+  accounts takes about 0.13 (+5 RP for the first win, about 31 over ten straight) while the accounts climb. k keeps ordinary
+  gaps small (friends 9 days away: 0.87; one back after 30 days: 0.85), so the most active player isn't held back for good. So
+  **teammates' RP can differ** (a 1st among equals with one returner: +18 for the regulars, +23 for the returner).
 - **Read at join, your own row fresh:** the other players' mode rating, deviation and record are read into the lobby when they take
   their seat (as `joiningProfileOf` reads `users.rating`), never from an app. Your own row is read fresh when your results row is
   written (section 3), so a match that ends while another of yours is still on counts both, in either order.
@@ -81,7 +84,8 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
   (`lossCatchUp` 2): a near-expected finish in a strong lobby costs little whatever the rank, a full loss among equals takes all of
   it. `perMatch` 20: about ±20 for a typical match with a full field, as a 1 v 1 game; one other real player, a third of that.
   Finishing above `E` never takes RP, below never gives it; a 1st place never loses RP (the hidden rating can still drop), and
-  **50 v 50's last place** (the worst place of any seat) **never gains RP** (Eric's rule; the hidden rating may still rise).
+  **50 v 50's last place** (the worst place among the real players who didn't leave, `crowdLastPlace`: a bot cut below or a
+  leaver below doesn't lift you off it; ties all count) **never gains RP** (Eric's rule; the hidden rating may still rise).
 
 | A 50 v 50 of 100 real players, all settled (worked out by PR 1's code, place alone) | E | Finish | RP | Hidden rating |
 | --- | --- | --- | --- | --- |
@@ -124,7 +128,8 @@ place part by up to 30% of each pair. Before the fix round the rank-above row wa
   either, and the season job (S1) adds one to every ranked table at once. 1 v 1 stays in `ranked_1v1`.
 - **`results`** gains `rp INTEGER` (the points that match moved; null: none, in placements or held) for the profile's Recent rows.
 - **One write:** the rank update rides in the results row's own keyed batch. It reads the player's own `ranked_modes` row fresh,
-  works the update from it (the opponents from the join snapshot), and writes guarded on that `games` (compare-and-set, as
+  works the update from it with `crowdRankOf` / `squadsRankOf` (that player only, their row swapped into the join snapshot; the
+  opponents and teammates from the snapshot), and writes guarded on that `games` (compare-and-set, as
   `recordDuel`); on a miss it re-reads and recomputes, a few tries. So a retry can't count a match twice, and two of a player's
   matches ending close together both count, in either order (a leave from match A, then match B ending first, no longer lets
   A's leave go uncharged). `now` is the match's end time (its results row's), never the retry's, and `lastAt` never moves back.
@@ -151,10 +156,19 @@ place part by up to 30% of each pair. Before the fix round the rank-above row wa
 | 4 | **Squads recorded:** the same through `squads-do.ts` (its `ranked: false` goes), a squad's strength from the join snapshot, ranked fill bots at `squadFillBotSkill`, `?mode=squads` | ranked + director, **full lane**, xhigh |
 | 5 | **Screens:** the podium's and Squads' rank line, the profile card's entries, home's line, the ladder's mode pick, the FAQ | hub + director, targeted, high |
 
+**Notes for PR 2 and PR 3** (the delta review's nits). PR 2: rounding at small shares isn't symmetric (the review, at share 0.04:
+a 1st or 2nd +1, a 5th-8th 0; the softened share's smallest is about 0.13), so check it at the shares the sim sees. PR 3:
+`scoreMinMoves` is checked on the whole match's moves, so keep each player's counted moves per cut beside `perMoveAt` and check the
+pair's window; key each `perMoveAt` entry by its cut's `after` (or test that a player cut at cut k has k + 1 entries), since one
+stray entry shifts a window without a sign.
+
 **Risks.** (1) 50 v 50's RP rests on the judge's scores from players' devices, and the score part raises their stakes: `engine` and
-`fairplay` look before launch ("no ranked launch until scoring is trustworthy"). (2) Squads' bots play at their people's level through the bot
-curve (`botSkillForRating`); if that curve sits b off the Squads scale, a player alone with 3 bots settles about 3b off: PR 2's sim
-measures it. (3) Few real players pre-launch: the weights keep moves small, and the
+`fairplay` look before launch ("no ranked launch until scoring is trustworthy"). (2) Squads' fill bots play at their people's level
+through the bot curve (`botSkillForRating`), so a party of one's three bots follow its own rating: whatever flattens results
+(Squads' tied places: a squad 100 above seven equals scores about 0.62 against Glicko's 0.64) counts about 3× in where it settles,
+and slowly (the review's model: a true 1800 settles near 1743 alone, 1766 as a duo, 1783 as a full squad; a curve 50 too strong
+settles a true 1500 near 1600; a true 2600 alone near 2456, its bots capped at 2400). PR 2's sim reports solo and duo squads
+against full ones. (3) Few real players pre-launch: the weights keep moves small, and the
 first season's tiers may bunch (one settings edit per mode). (4) About 100 more row updates a 50 v 50, inside writes already made.
 
 ## 6. Calls made (Eric can reverse any)
@@ -165,5 +179,5 @@ first season's tiers may bunch (one settings edit per mode). (4) About 100 more 
 4. The score part replaces the rework's tie band (the same purpose from numbers already in the results).
 5. No season column yet (none for 1 v 1 either).
 6. The fix round (Nov 29; `docs/decisions/2026-11-29-mode-ranks-fixes.md`): a squad's strength from its people only, its fill bots
-   at their mean, each member's share; the loss catch-up scaled; 50 v 50's last place never gains RP; points a move over the moves
-   both played.
+   at their mean, each member's share (softened by k = 100 in the delta round); the loss catch-up scaled; 50 v 50's last place
+   (among the real players who stayed) never gains RP; points a move over the moves both played.
