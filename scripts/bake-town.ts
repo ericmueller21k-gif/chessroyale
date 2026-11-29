@@ -15,8 +15,8 @@
  *   (`.admin`, `.player`), so no device fetches what it never draws. Pictures with the same pixels are stored once.
  * - districts (phase 4, job B: docs/ideas/town-districts.md): a picture is filed under the one district of the plan it's drawn in
  *   (town/districts.ts; a street's row is so cut at the district lines), or under `common` if more than one draws it (the props, the
- *   lamps, a building that stands in two) and for the sidekicks, who walk everywhere. So a district's files and `common`'s are
- *   everything it draws.
+ *   lamps, a building that stands in two: together one group there, `shared`) and for the sidekicks, who walk everywhere. So a
+ *   district's files and `common`'s are everything it draws.
  * - far copies: each page of a district's again at half size, a file of its own (`.far`): each picture halved (`halve`) and packed as
  *   the full ones are. None for `common`, whose full pages a device always holds.
  * - the sidekicks' frames (phase 1c): each sheet (packages/app/src/town/sidekicks/<name>.png, made by scripts/bake-sidekicks.ts) cut
@@ -72,6 +72,9 @@ export interface BakeResult {
   };
   ms: { load: number; paint: number; pack: number; write: number; total: number };
 }
+
+/** The group of every picture more than one district draws (`COMMON`'s, beside the sidekicks' own groups). */
+export const SHARED = "shared";
 
 /** Some files' count, their pictures' pixels and their bytes. */
 export interface Sum {
@@ -268,9 +271,11 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     }
   }
   const districtOf = (s: Stored) => (s.at.size === 1 ? [...s.at][0]! : COMMON);
+  // (What several districts draw is a few pictures of many groups: one group, `SHARED`, not a small file of each.)
+  const groupOf = (s: Stored) => (districtOf(s) === COMMON && !s.group.startsWith("sidekick:") ? SHARED : s.group);
   const sets = new Map<string, Stored[]>();
   for (const s of stored.values()) {
-    const key = `${districtOf(s)}|${s.group}|${TOWNS.filter((t) => s.towns.has(t)).join(",")}`;
+    const key = `${districtOf(s)}|${groupOf(s)}|${TOWNS.filter((t) => s.towns.has(t)).join(",")}`;
     sets.set(key, [...(sets.get(key) ?? []), s]);
   }
   const files: TownFile[] = [];
@@ -391,12 +396,12 @@ export function report(r: BakeResult): string {
     const f = r.manifest.files[row.file]!;
     if (f.far !== undefined) continue;
     const far = farOf.get(row.file);
-    lines.push(`${f.name.padEnd(58)} ${f.towns.join("+").padEnd(13)} ${String(row.pictures).padStart(9)}  ${mp(row.pixels)}      ${kb(f.bytes)}  ${far ? kb(far.bytes) : "     -"}`);
+    lines.push(`${f.name.padEnd(58)} ${f.towns.join("+").padEnd(13)} ${String(row.pictures).padStart(9)}  ${mp(row.pixels).padStart(10)}  ${kb(f.bytes)}  ${far ? kb(far.bytes) : "-".padStart(6)}`);
   }
   const t = r.totals;
   lines.push(`${"district".padEnd(18)} files  pictures  pixels (M)      KB   far: files  pixels (M)      KB`);
   for (const [d, s] of Object.entries(t.districts))
-    lines.push(`${`${d}${d === r.manifest.start ? " (start)" : ""}`.padEnd(18)} ${String(s.files).padStart(5)} ${String(s.pictures).padStart(9)}  ${mp(s.pixels)}      ${kb(s.bytes)}   ${String(s.far.files).padStart(10)}  ${mp(s.far.pixels)}      ${kb(s.far.bytes)}`);
+    lines.push(`${`${d}${d === r.manifest.start ? " (start)" : ""}`.padEnd(18)} ${String(s.files).padStart(5)} ${String(s.pictures).padStart(9)}  ${mp(s.pixels).padStart(10)}  ${kb(s.bytes)}   ${String(s.far.files).padStart(10)}  ${mp(s.far.pixels).padStart(10)}  ${kb(s.far.bytes)}`);
   lines.push(`all: ${t.files} files, ${t.names} pictures by name (${t.stored} stored: the same pixels once), ${mp(t.pixels).trim()} M pixels, ${mb(t.bytes)} MB; and ${t.far.files} far copies, ${mp(t.far.pixels).trim()} M pixels, ${mb(t.far.bytes)} MB`);
   for (const k of TOWNS) {
     const s = t.towns[k];

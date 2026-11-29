@@ -16,7 +16,8 @@ export interface TownFile {
   /** Its name under /town-pictures/: its group, its district (and the one town that draws it, if only one does; `far` for a half-size
    * copy), then its contents' hash. */
   name: string;
-  /** `home:<id>`, `row:<street>:<facing>`, `park`, `colosseum`, `props`, or `sidekick:<sheet>` (a sidekick's frames, each a picture). */
+  /** `home:<id>`, `row:<street>:<facing>`, `park`, `colosseum`, `props`, `sidekick:<sheet>` (a sidekick's frames, each a picture), or
+   * `shared` (what more than one district draws, of any of the others but a sidekick's: `COMMON`'s). */
   group: string;
   /** The piece of the plan its pictures stand in (street-plan.json `districts`, town/districts.ts), or `COMMON`. */
   district: string;

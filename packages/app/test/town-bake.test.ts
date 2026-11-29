@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BOSS_ADMIN_FIRST } from "@chessroyale/core";
-import { TOWNS, bakeTown, type BakeResult, type TownKind, type TownManifest, type TownOrder } from "../../../scripts/bake-town.ts";
+import { SHARED, TOWNS, bakeTown, type BakeResult, type TownKind, type TownManifest, type TownOrder } from "../../../scripts/bake-town.ts";
 import { unpng } from "../../../scripts/png.ts";
 import { DISTRICTS, START_DISTRICT, districtAt } from "../src/town/districts.ts";
 import { BAKED_NAME, COMMON, aheadOf, filesOf, halfOf, manifestFrom } from "../src/town/manifest.ts";
@@ -202,7 +202,7 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     // A home of a boss in the game for admins first is an admin's file; a player's town fetches none of it.
     const groupsOf = (kind: TownKind) => new Set(filesOf(manifest, kind).map((i) => manifest.files[i]!.group));
     for (const id of BOSS_ADMIN_FIRST) expect([groupsOf("admin").has(`home:${id}`), groupsOf("player").has(`home:${id}`)], id).toEqual([true, false]);
-    for (const g of ["home:alfil", "park", "colosseum", "props", "row:south-st:S", "sidekick:boingo"]) expect(groupsOf("player").has(g), g).toBe(true);
+    for (const g of ["home:alfil", "park", "colosseum", SHARED, "row:south-st:S", "sidekick:boingo"]) expect(groupsOf("player").has(g), g).toBe(true);
     // (Rivet's and Tick's frames, the admins-first bosses' kids: an admin's files.)
     for (const g of ["sidekick:timber", "sidekick:blitz"]) expect([groupsOf("admin").has(g), groupsOf("player").has(g)], g).toEqual([true, false]);
     // The printed totals are the files': the full pages', and the far copies' apart.
@@ -227,9 +227,12 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     const districtsOf = (group: string) => [...new Set(filesOf(manifest, "player").map((i) => manifest.files[i]!).filter((f) => f.group === group).map((f) => f.district))].sort();
     for (const h of PLAN.lots.filter((l) => l.kind === "home" && districtsOf(`home:${l.id}`).length)) expect(districtsOf(`home:${h.id}`), `home:${h.id}`).toContain(districtAt(h.c0 + (h.w - 1) / 2, h.r0 + (h.d - 1) / 2));
     expect(districtsOf("home:grex")).toEqual(["park-e"]);
-    expect(districtsOf("row:south-st:S").filter((d) => d !== COMMON)).toEqual(["south-c", "south-e", "south-w"]);
-    // (What stands all over town is common's: most hedges and sheds, the lamps. A run of hedge only one garden has is its district's.)
-    for (const g of ["props", "park"]) expect(districtsOf(g), g).toContain(COMMON);
+    expect(districtsOf("row:south-st:S")).toEqual(["south-c", "south-e", "south-w"]);
+    // What more than one district draws (the lamps, most hedges, a building that stands in two) is common's, one group; the sidekicks'
+    // frames, a group a sidekick, are the rest of it. (A hedge only one garden has is its district's.)
+    expect(districtsOf(SHARED)).toEqual([COMMON]);
+    expect(manifest.files.filter((f) => f.district === COMMON && f.group !== SHARED && !f.group.startsWith("sidekick:")).map((f) => f.name), "common's other files").toEqual([]);
+    expect(manifest.files[manifest.pictures["glow:park-lamp"]?.[0] ?? -1]?.group, "the lamps' glow").toBe(SHARED);
     // The printed lines a district: its files', and nothing left out.
     const sums = Object.values(baked.totals.districts);
     expect(Object.keys(baked.totals.districts)).toEqual([...ids, COMMON]);
