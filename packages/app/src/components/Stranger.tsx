@@ -36,9 +36,16 @@ function strikeMoment({ boss, moment, t, orientation, banner, cast }: MomentProp
   );
 }
 
+/**
+ * His Frostfire's burn on its tile, for Grex's burn art: your piece burning up, or the fire fizzling under a piece it spared (a king, his
+ * own: his pieces never burn, Nov 29), or the tile burning out empty.
+ */
+export const frostfireBurnt = (m: Pick<Moment, "square" | "shape" | "fizzled">) =>
+  m.square ? [{ square: m.square, ...(m.shape && !m.fizzled?.length ? { piece: m.shape } : {}), ...(m.fizzled?.length ? { fizzled: true } : {}) }] : [];
+
 function burnMoment({ moment, now, orientation }: MomentProps) {
   if (!moment.square) return null;
-  const burnt = [{ square: moment.square, ...(moment.shape && !moment.fizzled?.length ? { piece: moment.shape } : {}), ...(moment.fizzled?.length ? { fizzled: true } : {}) }];
+  const burnt = frostfireBurnt(moment);
   return (
     <div class="power-moment pm-frostfire-burn">
       {/* (Quiet: Grex's tile and burn art, but his own burn sound plays, from his figure: Grex's poof and fizz are Grex's.) */}

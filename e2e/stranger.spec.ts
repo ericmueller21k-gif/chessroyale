@@ -6,7 +6,7 @@ import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
 /**
  * The Stranger (Eric, Nov 27; docs/decisions/2026-11-27-stranger-rules.md), on a phone: his Frostfire strike (your piece frozen for your
- * next turn, thawed the turn after, then its square burns what's left on it), his locked card in the Boss Battle picker (a tap shows him
+ * next turn, thawed the turn after, then its square burns your piece left on it, never his), his locked card in the Boss Battle picker (a tap shows him
  * and how to unlock him, every way to play greyed), the unlock once Battle Tower floor 10, his, is won (the server's record of it), and his
  * Storm of Two Worlds (docs/decisions/2026-11-27-stranger-storm.md: its opening scene, then Ice and Fire turns). Live since his storm;
  * `?wip=1` stays on the links (a test switch, harmless now).

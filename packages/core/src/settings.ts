@@ -2462,8 +2462,8 @@ export const BOSS_POWERS = {
    *   next (the director's call: near Birdie's 5 and Ginger's freeze), it comes with his move: your most valuable piece but the king
    *   (ties: the most central, then the seed's pick), only one whose freeze leaves you a move and whose burning would be legal now.
    * - Frozen `freezeTurns` crowd turns (that turn: it can't move); then `fleeTurns` turns thawed, your chance to move it off; then, as
-   *   the last of those moves lands (the start of his turn), the tile burns whatever is on it, his own pieces too, never a king (and
-   *   never a loss no game can have: spared). No piece fits: it waits a turn.
+   *   the last of those moves lands (the start of his turn), the tile burns your piece on it, never his own (Eric, Nov 29: "No, his
+   *   pieces should not burn") nor a king (and never a loss no game can have: spared). No piece fits: it waits a turn.
    * - The judge counts a piece left on the tile on the flee turn as gone (its value at `burnPawnLogit` log-odds a pawn, the fire's
    *   way), and always scores the moves that save it.
    * His ultimate, the Storm of Two Worlds (Eric, Nov 27: "every turn it toggles between scattering spots on the board where anything
@@ -2471,8 +2471,9 @@ export const BOSS_POWERS = {
    * game ... you lose like a pawn at most of value each time"; docs/decisions/2026-11-27-stranger-storm.md): the rage meter's, at most
    * `stormMax` a battle; `stormTurns` of your turns, Fire and Ice by turns, the first of them from the seed.
    * - Ice: all your pieces but the king and `iceFree` are frozen that turn; one of the free ones holds the engine's best move.
-   * - Fire: `fireMarks` squares marked (3 or 4, from the seed), burning whatever stands on them after your move (the Frostfire's burn and
-   *   its guards): never his pieces, at most one of yours, the piece of the engine's best move (which moves it off), the rest empty.
+   * - Fire: `fireMarks` squares marked (3 or 4, from the seed), burning your pieces on them after your move (the Frostfire's burn and
+   *   its guards, his pieces spared): never on his pieces, at most one of yours, the piece of the engine's best move (which moves it
+   *   off), the rest empty.
    * - The fairness check (the engine's `stormLines` top moves at `stormNodes`, with his move: the host's engines online, this device's
    *   solo): your best move under the storm within `fairPawns` of your best without it, and your next best within `decentPawns` (or no
    *   worse than the position's own second best by more than `fairPawns`). Up to `stormTries` picks; none passes: a milder one (Ice: the
