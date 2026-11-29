@@ -247,11 +247,17 @@ function maiaFileBytes(): Record<string, number> {
 export default defineConfig(async ({ command }) => {
   const baked = command === "build" ? await bakeTown(join(APP, "public", TOWN_PICTURES_DIR)) : null;
   if (baked) console.log(report(baked));
+  // (`TOWN_DOUBLED=1`, phase 4's job D: the test plan's town too, the town twice (src/town/plan.ts), baked beside the town's own for
+  // the checks that measure a town twice the size (`?towndouble`, a test switch). The e2e's builds ask for it; a deploy's never does,
+  // so no player's device is sent its files or can ask for them.)
+  const doubled = baked && process.env.TOWN_DOUBLED === "1" ? await bakeTown(join(APP, "public", TOWN_PICTURES_DIR), 9, true) : null;
+  if (doubled) console.log(`the test plan (the town twice): a player's town ${doubled.totals.towns.player.files} files, ${(doubled.totals.towns.player.pixels / 1e6).toFixed(2)} M pixels, ${(doubled.totals.towns.player.bytes / 1e6).toFixed(2)} MB; baked in ${(doubled.ms.total / 1000).toFixed(1)} s`);
   return {
     define: {
       __MAIA_FILE_BYTES__: JSON.stringify(maiaFileBytes()),
       __APP_VERSION__: JSON.stringify(VERSION),
       __TOWN_PICTURES__: JSON.stringify(baked?.manifestName ?? "order.json"),
+      __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },
     plugins: [stockfish(), maiaBox(), townPictures(), preact(), serviceWorker(), versionFile()],

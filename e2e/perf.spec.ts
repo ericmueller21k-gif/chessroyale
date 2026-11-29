@@ -963,3 +963,109 @@ test("an admin's locker on a slow phone: one of every item, shiny, opened from h
   expect(open.filled, "every cell drawn (ms)").toBeLessThan(5000);
   expect(s.p95, "95th percentile frame while open (ms)").toBeLessThan(100);
 });
+
+/**
+ * The town doubled (Nov 29, the town's structure, phase 4, job D: docs/ideas/town-districts.md, docs/areas/town-square.md "The town
+ * doubled"). `?towndouble` (a test switch, in a build that baked it: `TOWN_DOUBLED=1`, as the e2e's builds are) is the town twice, side by
+ * side, the second half's pictures its own files. Today's town and it, taken in turn (`TOWN_DOUBLE_ROUNDS` each, 5), each in a browser
+ * of its own (nothing kept from the run before): home, the tap, the town's first frame, then one walk (down the promenade, east along
+ * South Street, up Seam Avenue where the two halves meet, back along Fountain Street and through the park) under `?report`.
+ * - **Our frame** (every part of it but the time outside our code), the doubled town's against today's: DESIGN.md's bar is 10%. A
+ *   frame plans, places and sorts what's within the camera's reach (the grid, phase 4's first job), whatever the town's size; today's
+ *   town is narrower than the reach across, so a wider one has a little more in it (`TOWN_DOUBLE_FRAME`).
+ * - **The load:** the loading card waits for the districts within the camera's reach in full and the rest from afar (job C). The
+ *   reach is 35 squares on a phone and 39 on this computer, of a town 108 across, so 20 of the doubled town's 24 districts are within
+ *   it at the start: what the card waits for grows with the town until the town outgrows the reach. Measured Nov 29: the same on a
+ *   computer, 1.16 to 1.26 x today's on the slowed phone (over the bar: the area page, and docs/ideas/town-districts.md for what could hold
+ *   it). Checked here so it grows no further: under `TOWN_DOUBLE_LOAD` x today's.
+ * - **The atlas:** nothing drawn from a far copy on the walk, nothing uploaded inside a frame, no picture bare, and the town's own
+ *   pages within `TOWN_DOUBLE_PAGES`.
+ */
+/** (DESIGN.md's bar is 1.1. Measured Nov 29, four passes of 3 to 5 runs each: 1.02 to 1.07 on the slowed phone, 1.05 to 1.12 on a
+ * computer, whose wider reach holds a sixth more things than today's town has once round. The bound leaves a pass's noise room: what it
+ * is here to catch is a frame that grows with the town, which would read 1.5 to 2.) */
+const TOWN_DOUBLE_FRAME = 1.2;
+const TOWN_DOUBLE_LOAD = 1.45;
+const TOWN_DOUBLE_PAGES = 9;
+test("Chess Town doubled: a frame of the same walk costs about what today's town's does; its load, its atlas pages and nothing drawn from afar (Nov 29, phase 4)", { tag: "@perf" }, async ({ page, browser }) => {
+  const phone = test.info().project.name === "phone";
+  const rounds = Number(process.env.TOWN_DOUBLE_ROUNDS) || 5;
+  test.setTimeout(rounds * 8 * 60_000);
+  await page.close();
+  type Sum = { frames: number; segs: { mean: number; avg: number[] }[]; uploads: number };
+  type W = {
+    __tap: number;
+    __townHush: (on: boolean) => void;
+    __townWalk: (s: readonly [number, number]) => boolean;
+    __townYou: () => { moving: boolean } | null;
+    __townReport: () => { summary: Sum | null } | null;
+    __townGrid: () => { boxes: number; allBoxes: number; still: number; allStill: number; missed: unknown[] };
+    __townPaint: () => {
+      uploads: number;
+      resets: number;
+      pictures: { files: number; bytes: number };
+      districts: { far: string[]; first: { full: number; far: number; files: number; reach: number } };
+      atlas: { pages: number; keptPages: number; town: { bare: number; farDraws: number; farTotal: number } };
+    };
+  };
+  const ROUTE = [[START.c, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [START.c, START.r]] as const;
+  const run = async (doubled: boolean) => {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`/?sky=day&report=180${doubled ? "&towndouble" : ""}`);
+      const town = p.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first();
+      await town.waitFor({ timeout: 60_000 });
+      await p.waitForTimeout(2000);
+      if (phone) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.evaluate(() => addEventListener("pointerup", () => ((window as unknown as W).__tap = performance.now()), { capture: true, once: true }));
+      await town.click();
+      const canvas = p.locator("canvas.town-canvas");
+      await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 120_000 });
+      const loaded = await p.evaluate(() => performance.now() - (window as unknown as W).__tap);
+      const first = await p.evaluate(() => (window as unknown as W).__townPaint());
+      if (doubled) expect(first.districts.first.full + first.districts.first.far, "the doubled town's 24 districts: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toBe(24);
+      await p.evaluate(() => (window as unknown as W).__townHush(true));
+      let inFrames = 0;
+      let bare = 0;
+      const grid = { boxes: 0, still: 0, all: [0, 0] };
+      for (const sq of ROUTE) {
+        expect(await p.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
+        await p.waitForTimeout(300);
+        await p.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 120_000 });
+        const [paint, g] = await p.evaluate(() => [(window as unknown as W).__townPaint(), (window as unknown as W).__townGrid()] as const);
+        inFrames += paint.uploads + paint.resets;
+        bare += paint.atlas.town.bare;
+        expect(g.missed, "what a walk over the whole town would draw that the grid left out").toEqual([]);
+        [grid.boxes, grid.still, grid.all] = [Math.max(grid.boxes, g.boxes), Math.max(grid.still, g.still), [g.allBoxes, g.allStill]];
+      }
+      await p.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
+      const s = (await p.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
+      const end = await p.evaluate(() => (window as unknown as W).__townPaint());
+      const parts = s.segs[0]!.avg.slice(0, P.outside);
+      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, first: first.districts.first, pages: end.atlas.pages, kept: end.atlas.keptPages, farDraws: end.atlas.town.farTotal, far: end.districts.far.length, inFrames: inFrames + s.uploads, bare, grid };
+    } finally {
+      await ctx.close();
+    }
+  };
+  const runs: { today: Awaited<ReturnType<typeof run>>[]; doubled: Awaited<ReturnType<typeof run>>[] } = { today: [], doubled: [] };
+  for (let k = 0; k < rounds; k++) {
+    runs.today.push(await run(false));
+    runs.doubled.push(await run(true));
+  }
+  const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+  const range = (xs: number[], d = 1) => `${mid(xs).toFixed(d)} (${Math.min(...xs).toFixed(d)} to ${Math.max(...xs).toFixed(d)})`;
+  const line = (name: string, rs: typeof runs.today) => {
+    const r = rs[0]!;
+    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (placing and sorting ${range(rs.map((x) => x.placing), 2)}, the ground ${range(rs.map((x) => x.ground), 2)}; ${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; the card waited for ${r.files} files, ${(r.bytes / 1e6).toFixed(2)} MB, ${r.first.full} districts in full and ${r.first.far} from afar (reach ${r.first.reach.toFixed(1)}); the atlas ${r.pages} pages, ${r.kept} the town's; at most ${Math.max(...rs.map((x) => x.grid.boxes))} of ${r.grid.all[0]} boxes planned and ${Math.max(...rs.map((x) => x.grid.still))} of ${r.grid.all[1]} things placed; drawn from afar ${rs.map((x) => x.farDraws).join(", ")}, districts left from afar ${rs.map((x) => x.far).join(", ")}`;
+  };
+  console.log(`Chess Town doubled (${phone ? "slowed phone" : "computer"}, ${rounds} runs each, taken in turn)\n  ${line("today's town", runs.today)}\n  ${line("the town doubled", runs.doubled)}`);
+  const [t, d] = [runs.today, runs.doubled];
+  expect(Math.min(...[...t, ...d].map((x) => x.frames)), "frames recorded on each walk").toBeGreaterThan(40);
+  expect(d[0]!.grid.all[0], "the doubled town's boxes: about twice today's").toBeGreaterThan(1.8 * t[0]!.grid.all[0]!);
+  expect(d[0]!.bytes, "what the doubled town's loading card waited for (bytes): more than today's, its second half's own files").toBeGreaterThan(1.3 * t[0]!.bytes);
+  expect([...t, ...d].map((x) => [x.inFrames, x.bare, x.farDraws]), "each walk: pictures uploaded inside frames, pictures bare, pictures drawn from a far copy").toEqual([...t, ...d].map(() => [0, 0, 0]));
+  expect(Math.max(...d.map((x) => x.kept)), "the atlas pages the doubled town's own pictures fill").toBeLessThanOrEqual(TOWN_DOUBLE_PAGES);
+  expect(mid(d.map((x) => x.ours)) / mid(t.map((x) => x.ours)), "our frame on the same walk, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_FRAME);
+  expect(mid(d.map((x) => x.loaded)) / mid(t.map((x) => x.loaded)), "the tap to the first frame, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_LOAD);
+});

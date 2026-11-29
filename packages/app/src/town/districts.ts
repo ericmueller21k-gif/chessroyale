@@ -4,7 +4,7 @@
  * under the district it stands in (pictures.ts `Want.at`, scripts/bake-town.ts), so a device can come to hold only the districts near
  * it. Data only: the plan, nothing else.
  */
-import PLAN from "./street-plan.json" with { type: "json" };
+import { PLAN, PLAN_D, PLAN_W } from "./plan.ts";
 
 /** A piece of the plan: its id (a file's `district`, in its name too), its name, and its squares as boxes (c0, r0, c1, r1; each end in). */
 export interface District {
@@ -14,20 +14,21 @@ export interface District {
 }
 export const DISTRICTS = PLAN.districts as unknown as readonly District[];
 
-const N = PLAN.size;
-/** Each square's district (index r * N + c): its index in DISTRICTS; 255 for a square no district covers, 254 for one that two do. */
-const OF = new Uint8Array(N * N).fill(255);
+const W = PLAN_W;
+const D = PLAN_D;
+/** Each square's district (index r * W + c): its index in DISTRICTS; 255 for a square no district covers, 254 for one that two do. */
+const OF = new Uint8Array(W * D).fill(255);
 DISTRICTS.forEach((d, i) => {
-  for (const [c0, r0, c1, r1] of d.squares) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) OF[r * N + c] = OF[r * N + c] === 255 ? i : 254;
+  for (const [c0, r0, c1, r1] of d.squares) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) OF[r * W + c] = OF[r * W + c] === 255 ? i : 254;
 });
-const along = (v: number, wraps: boolean) => (wraps ? ((Math.round(v) % N) + N) % N : Math.min(N - 1, Math.max(0, Math.round(v))));
+const along = (v: number, n: number, wraps: boolean) => (wraps ? ((Math.round(v) % n) + n) % n : Math.min(n - 1, Math.max(0, Math.round(v))));
 
 /**
  * The district of the square (x, y) is in (a square's middle at whole numbers), wrapped where the plan wraps; off an edge that doesn't
  * (the Colosseum's ring runs past the north one), its nearest square's.
  */
 export function districtAt(x: number, y: number): string {
-  const d = DISTRICTS[OF[along(y, PLAN.wrap.ns) * N + along(x, PLAN.wrap.ew)]!];
+  const d = DISTRICTS[OF[along(y, D, PLAN.wrap.ns) * W + along(x, W, PLAN.wrap.ew)]!];
   if (!d) throw new Error(`street-plan.json: square (${Math.round(x)}, ${Math.round(y)}) is in no one district`);
   return d.id;
 }
@@ -43,7 +44,7 @@ export function districtDist(id: string, x: number, y: number): number {
   if (!d) return Infinity;
   let best = Infinity;
   for (const [c0, r0, c1, r1] of d.squares)
-    for (const sx of PLAN.wrap.ew ? [-N, 0, N] : [0])
-      for (const sy of PLAN.wrap.ns ? [-N, 0, N] : [0]) best = Math.min(best, Math.hypot(Math.max(c0 - 0.5 + sx - x, 0, x - (c1 + 0.5 + sx)), Math.max(r0 - 0.5 + sy - y, 0, y - (r1 + 0.5 + sy))));
+    for (const sx of PLAN.wrap.ew ? [-W, 0, W] : [0])
+      for (const sy of PLAN.wrap.ns ? [-D, 0, D] : [0]) best = Math.min(best, Math.hypot(Math.max(c0 - 0.5 + sx - x, 0, x - (c1 + 0.5 + sx)), Math.max(r0 - 0.5 + sy - y, 0, y - (r1 + 0.5 + sy))));
   return best;
 }

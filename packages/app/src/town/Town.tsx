@@ -48,7 +48,7 @@ import { play, warmSounds } from "../sound.ts";
 import { preloadMusic, roomMusic, roomMusicLoad, splashDone, splashMusic, townMusic } from "../music.ts";
 import { AreaBanner, areaBannerOf, type AreaBannerText } from "./AreaBanner.tsx";
 import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.ts";
-import { N, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_W, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
 import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
@@ -75,6 +75,7 @@ import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts"
 import { painterGL } from "./paint-gl.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
+import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
 import { PIC_GROUP } from "./picture-service.ts";
 import { loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
 import { Districts } from "./district-load.ts";
@@ -2647,7 +2648,7 @@ function startTown(
     const c = colI(h.c + turned.dc);
     const rr = rowI(h.r + turned.dr);
     if (c < 0 || rr < 0) return;
-    const home = plotAt[rr * N + c];
+    const home = plotAt[rr * TOWN_W + c];
     const next: Card | null = home ? { kind: "home", i: HOMES.indexOf(home), confirm: false } : onColiseum(c, rr) ? { kind: "coliseum", i: HOMES.length, confirm: false } : null;
     const key = next ? `${next.kind}:${next.i}` : "";
     if (next && key !== keysAsked && !card) setCard(next);
@@ -3107,7 +3108,7 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts?.state() ?? null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() } };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3177,7 +3178,12 @@ function startTown(
       const got = await loadBaked(kind, NET, domPageIO(art2d), {
         closed: townClosed.signal,
         onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures"),
-        first: (m) => (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY),
+        first: (m) => {
+          const files = (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY);
+          const st = districts.state();
+          firstDistricts = { full: st.full.length, far: st.far.length, files: files.length, reach: districts.reach };
+          return files;
+        },
       });
       // (The town closed meanwhile: nothing to say.)
       if (got === null) return;
@@ -3261,7 +3267,8 @@ function startTown(
       void preloadMusic();
     }, MUSIC.townPreloadAfterMs);
   };
-  const NET: BakedNet = { manifest: bakedManifest, file: bakedFile };
+  // (`?towndouble`, a test switch: the test plan's town, from its own bake: test-plan.ts.)
+  const NET: BakedNet = { manifest: TOWN_DOUBLED ? (o) => bakedManifest(o, TEST_MANIFEST) : bakedManifest, file: bakedFile };
   /** The next animation frame (the loading screen's slices: the bar moves between them). */
   const aFrame = () => new Promise<void>((go) => requestAnimationFrame(() => go()));
   /**
@@ -3359,6 +3366,8 @@ function startTown(
    * from nearly everywhere (24 to 46 squares of a town 54 across), so a test of districts in from afar, their pages coming in between
    * frames, asks for a short one.
    */
+  /** (`__townPaint().districts.first`) What the loading card waited for: the districts in full and from afar, the files, and the reach it took. */
+  let firstDistricts: { full: number; far: number; files: number; reach: number } | null = null;
   const testReach = () => {
     const n = testSwitchesAllowed() ? Number(testParams().get("townreach") ?? NaN) : NaN;
     return n >= 0 ? n : null;

@@ -124,7 +124,7 @@ export function halve(px: Px): Px {
 }
 
 /** The app's bake code (town/bake.ts) for one town, bundled for Node and loaded; and the source files it was bundled from. */
-async function loadTown(admin: boolean, dir: string): Promise<{ mod: typeof Bake; inputs: string[] }> {
+async function loadTown(admin: boolean, dir: string, doubled = false): Promise<{ mod: typeof Bake; inputs: string[] }> {
   const out = await build({
     absWorkingDir: APP,
     entryPoints: ["src/town/bake.ts"],
@@ -142,11 +142,13 @@ async function loadTown(admin: boolean, dir: string): Promise<{ mod: typeof Bake
         name: "town-of",
         setup(b) {
           b.onLoad({ filter: /[\\/]town[\\/]admin-town\.ts$/ }, () => ({ contents: `export const ADMIN_TOWN = ${admin};`, loader: "ts" }));
+          // (Which plan: the town's, or the test plan, the town twice. town/test-plan.ts reads the address on a device.)
+          b.onLoad({ filter: /[\\/]town[\\/]test-plan\.ts$/ }, () => ({ contents: `export const TEST_MANIFEST = null; export const TOWN_DOUBLED = ${doubled};`, loader: "ts" }));
         },
       },
     ],
   });
-  const file = join(dir, `bake-${admin ? "admin" : "player"}.mjs`);
+  const file = join(dir, `bake-${admin ? "admin" : "player"}${doubled ? "-doubled" : ""}.mjs`);
   writeFileSync(file, out.outputFiles[0]!.contents);
   return { mod: (await import(pathToFileURL(file).href)) as typeof Bake, inputs: Object.keys(out.metafile.inputs).map((p) => join(APP, p)) };
 }
@@ -158,11 +160,15 @@ const hashOf = (...parts: (string | Uint8Array | Uint8ClampedArray)[]) => {
   return h.digest("hex");
 };
 
+/** A picture's copy of the plan, by its name (the test plan: boxes.ts `twinCh` names a later copy's art `<id>@<copy + 1>`); "" for the plan's own. */
+const copyOf = (name: string): string => /@\d+/.exec(name)?.[0] ?? "";
+
 /**
  * Bakes the town into `out` (emptied first). `level`: the PNGs' zlib level (9, the smallest; tests may take a quicker one: the pixels
- * are the same).
+ * are the same). `doubled` (phase 4, job D: docs/ideas/town-districts.md): the test plan's town instead, the town twice (town/plan.ts
+ * `doublePlan`), each copy's pictures stored apart; written beside what `out` holds already (the town's own bake), with no order.json.
  */
-export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_DIR), level = 9): Promise<BakeResult> {
+export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_DIR), level = 9, doubled = false): Promise<BakeResult> {
   const t0 = performance.now();
   const tmp = mkdtempSync(join(tmpdir(), "town-bake-"));
   let towns: Bake.TownBake[];
@@ -175,7 +181,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
   let tLoad = 0;
   let inputs: string[];
   try {
-    const loaded = await Promise.all(TOWNS.map((t) => loadTown(t === "admin", tmp)));
+    const loaded = await Promise.all(TOWNS.map((t) => loadTown(t === "admin", tmp, doubled)));
     const mods = loaded.map((l) => l.mod);
     inputs = [...new Set(loaded.flatMap((l) => l.inputs))].sort();
     tLoad = performance.now() - t0;
@@ -198,13 +204,14 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     sheet?: string;
     at: Set<string>;
     px: Px;
+    /** Its pixels' hash, then its copy of the plan (`copyOf`): a later copy's picture is stored apart from the art it copies. */
     hash: string;
     towns: Set<TownKind>;
   }
   const byName = new Map<string, Pic>();
   towns.forEach((tb, ti) => {
     for (const [name, p] of tb.pictures) {
-      const hash = hashOf(`${p.px.w}x${p.px.h}:`, p.px.data);
+      const hash = hashOf(`${p.px.w}x${p.px.h}:`, p.px.data) + copyOf(name);
       const had = byName.get(name);
       if (!had) byName.set(name, { at: new Set(p.at), px: p.px, hash, towns: new Set([TOWNS[ti]!]) });
       else if (had.hash !== hash) throw new Error(`town bake: "${name}" is one picture in a ${[...had.towns][0]}'s town and another in an ${TOWNS[ti]}'s`);
@@ -348,11 +355,11 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
   const tPack = performance.now() - t0 - tLoad - tPaint - tWrite;
 
   const tw = performance.now();
-  rmSync(out, { recursive: true, force: true });
+  if (!doubled) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   files.forEach((f, i) => writeFileSync(join(out, f.name), pngs[i]!));
   writeFileSync(join(out, manifestName), manifestText);
-  writeFileSync(join(out, "order.json"), JSON.stringify(order));
+  if (!doubled) writeFileSync(join(out, "order.json"), JSON.stringify(order));
   tWrite += performance.now() - tw;
 
   /** The files that `keep`: how many, their pictures' pixels and their bytes. */
@@ -406,4 +413,4 @@ export function report(r: BakeResult): string {
   return lines.join("\n");
 }
 
-if (process.argv[1]?.endsWith("bake-town.ts")) console.log(report(await bakeTown(process.argv[2])));
+if (process.argv[1]?.endsWith("bake-town.ts")) console.log(report(await bakeTown(process.argv[2], 9, process.argv[3] === "doubled")));

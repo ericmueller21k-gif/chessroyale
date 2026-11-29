@@ -4,7 +4,7 @@ import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { account } from "../account.ts";
 import { AWAY_LIMITS, AwayClock, GuestTime, readAwaySwitch, readGuestSwitch, type AwayLimits, type AwayState } from "./afk.ts";
 import { mayReadTownChat, mayTownChat } from "./chat-net.ts";
-import { N } from "./camera.ts";
+import { TOWN_D, TOWN_W } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { TABLES, Walker, seated, spotNear, taken, walkWalker, walkable, type Person, type Sq, type Town } from "./world.ts";
 
@@ -61,7 +61,7 @@ export function applyHere(t: Town, others: readonly HereOther[], now: number): {
   const came: Person[] = [];
   const listed = new Set<string>();
   for (const o of others) {
-    if (o.c < 0 || o.r < 0 || o.c >= N || o.r >= N || !walkable(o.c, o.r)) continue;
+    if (o.c < 0 || o.r < 0 || o.c >= TOWN_W || o.r >= TOWN_D || !walkable(o.c, o.r)) continue;
     const id = `player:${o.id}`;
     listed.add(id);
     const side = o.pawn === "black" ? "dark" : "light";

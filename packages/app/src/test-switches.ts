@@ -40,6 +40,19 @@ export function queuePool(): string | null {
   return testParams().get("pool") ?? POOL_ASKED;
 }
 
+/** `?towndouble` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
+const TOWN_DOUBLE_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").has("towndouble");
+  } catch {
+    return false;
+  }
+})();
+/** `?towndouble` (a test switch): the test plan's town, the town twice (town/test-plan.ts; docs/areas/town-square.md, "The town doubled"). */
+export function townDoubleSwitch(): boolean {
+  return testSwitchesAllowed() && (testParams().has("towndouble") || TOWN_DOUBLE_ASKED);
+}
+
 /** `?debug` as the page opened, read as `pool` is: leaving a lobby puts the address back to "/", and the hooks still follow the next one. */
 const DEBUG_ASKED = (() => {
   try {

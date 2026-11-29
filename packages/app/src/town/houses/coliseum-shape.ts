@@ -2,7 +2,7 @@
  * The street town's Colosseum's shape (Nov 5, the north edge round): its oval, the ring of straight stretches round it, the portal's size.
  * Pure numbers (no art), so the plan (street.ts) can place its boxes before any picture loads; houses/coliseum-ring.ts draws them.
  */
-import PLAN from "../street-plan.json" with { type: "json" };
+import { PLAN } from "../plan.ts";
 
 const SQ = 37;
 /** The oval (world squares): its middle and half axes, across (a) and deep (b). The plan's (scripts/street-plan-north.py OVAL). */
