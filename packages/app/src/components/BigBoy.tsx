@@ -497,7 +497,11 @@ function bounceMoment({ boss, moment, now, orientation, banner }: MomentProps) {
 const STACK_BEATS: Partial<Record<number, "stack3" | "stack6" | "stack9" | "wobble">> = { 3: "stack3", 6: "stack6", 9: "stack9", 10: "wobble" };
 
 /** Big Boy's powers on screen. His rules: packages/chess/src/bosses/bigboy.ts. */
-/** The turn's bounce-like moment (his Big Bounce, or Chub & Chirp's hop and Pawn Bounce on a floor with him): the first found. */
+/**
+ * The turn's bounce-like moment (his Big Bounce, or Chub & Chirp's hop and Pawn Bounce on a floor with him): the first found.
+ * (An old quirk, kept on purpose, as main's Boss.tsx had it: with a hop or Pawn Bounce before his bounce in `moments`, bounceFen gets the
+ * hop, answers null, and his bounce isn't drawn. Finding only `"bounce"` would change what a shared floor shows: a decision, not a tidy-up.)
+ */
 const bounceOf = (moments: readonly Moment[]) => moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce") ?? null;
 
 export const BIGBOY_UI = {

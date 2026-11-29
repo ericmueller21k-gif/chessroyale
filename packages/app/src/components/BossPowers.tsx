@@ -101,11 +101,15 @@ export const turnMomentsOf = (boss: BossView): Moment[] => partsOf(boss).flatMap
  * the Stranger's) is the position the next ones start from (`fen`; `under` keeps its stillness and last move); the first other answer
  * is `top`, and the fold stops there.
  */
-export function shownBoardOf(boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } {
+export const shownBoardOf = (boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } =>
+  foldShownBoard(inOrder(boss).map((b) => (base: string) => bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation })), fen);
+
+/** shownBoardOf's fold (its own, for its test): each boss's answer in turn, asked with the position so far. */
+export function foldShownBoard(asks: readonly ((fen: string) => ShownBoard | null | undefined)[], fen: string): { fen: string; under: ShownBoard | null; top: ShownBoard | null } {
   let under = null as ShownBoard | null;
   let base = fen;
-  for (const b of inOrder(boss)) {
-    const s = bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation });
+  for (const ask of asks) {
+    const s = ask(base);
     if (!s) continue;
     if (!s.under) return { fen: base, under, top: s };
     under = { fen: s.fen, still: !!under?.still || !!s.still, lastMove: s.lastMove ?? under?.lastMove };
