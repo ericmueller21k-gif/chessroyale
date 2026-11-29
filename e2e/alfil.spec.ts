@@ -310,7 +310,13 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
       continue;
     }
     if (await slamPending()) {
-      await play(page, (await engineMove(page, going(queenAttacked)).catch(() => null)) ?? (await engineMove(page, going())));
+      // (It's your move already, above: neither asks again. Only "no move kept" falls back to any going move; a lost turn or an engine
+      // error fails here, as it did.)
+      const noneKept = (e: unknown) => {
+        if (e instanceof Error && /no move kept/.test(e.message)) return null;
+        throw e;
+      };
+      await play(page, (await engineMove(page, { ...going(queenAttacked), wait: false }).catch(noneKept)) ?? (await engineMove(page, { ...going(), wait: false })));
       continue;
     }
     const hang = legal.find((m) => m.piece === "q" && !m.captured && hangs(s.fen, m));

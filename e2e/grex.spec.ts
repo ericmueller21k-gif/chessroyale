@@ -19,7 +19,7 @@ const banner = (p: Page, text: string) => p.locator(".fight-banner.power-cut", {
  * squares where a pawn was left to burn.
  */
 async function playTurn(page: Page, opts: { leave?: boolean; step?: boolean } = {}) {
-  await yourMove(page, { timeout: 60_000, settle: 0, pause: 300 });
+  await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
   const ranked = await engineTop(page);
   const { fen } = ranked;

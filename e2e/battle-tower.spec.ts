@@ -33,7 +33,7 @@ async function still(page: Page, name: string) {
 
 
 /** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
-const A_MOVE = { wait: { settle: 0 }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
+const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
 /** Into the tower's lobby from the street (its card's Go in). */
 async function intoTower(page: Page, query = "") {
   await page.goto(`/town?debug&pace=quick&sky=day${query}`);

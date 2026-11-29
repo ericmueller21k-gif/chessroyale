@@ -18,7 +18,7 @@ import { phase, playQuiet, yourMove } from "./boss-battle.ts";
  * check, every answer can be a capture (PR #300's CI: Ginger had taken the queen with check), and then any allowed move; never one
  * that lets the boss mate at once).
  */
-const QUIET = { wait: { timeout: 60_000, settle: 0 }, from: "runner", prefer: (m: Move) => m.piece === "p" } as const;
+const QUIET = { wait: { timeout: 60_000, settle: false }, from: "runner", prefer: (m: Move) => m.piece === "p" } as const;
 
 async function intoBattle(page: Page) {
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");

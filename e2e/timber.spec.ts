@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, openBossRaid, test } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";

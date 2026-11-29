@@ -21,13 +21,15 @@ const turnNow = (page: Page) =>
     return { fen: m.phase.board.fen, allowed: p?.allowed ?? null, strike: p?.stranger?.strike ?? null, burn: p?.stranger?.burn ?? null, turn: p?.turn ?? 0, kinds: (p?.events ?? []).map((e: any) => e.kind) } as Turn;
   });
 
-/** Waits for your turn (the board in play, settled: yourMove), up to `ms`, and reads it. */
 /** Your move (chooseMove: a quiet one, a knight's first), never from `sq` unless nothing else can move. */
 const moveBut = (t: Turn, sq: string | null) =>
   chooseMove(t.fen, { allowed: t.allowed, keep: (_, m) => m.from !== sq, byName: true }) ?? chooseMove(t.fen, { allowed: t.allowed, byName: true });
+/** Waits for your turn (the board in play, settled: yourMove), up to `ms`, and reads it (polled, as before: a turn gone between the two reads waits again). */
 async function turnIn(page: Page, ms = 60_000): Promise<Turn> {
   await yourMove(page, { timeout: ms });
-  return (await turnNow(page))!;
+  let t: Turn | null = null;
+  await expect.poll(async () => !!(t = await turnNow(page)), { timeout: ms }).toBe(true);
+  return t!;
 }
 
 

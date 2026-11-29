@@ -30,7 +30,7 @@ async function asAdmin(page: Page) {
 }
 
 /** playQuiet's options here: a quiet, safe-ish move, a pawn's step off its second rank first (the God King's Last Stand isn't what's tested). */
-const SAFE = (timeout = 60_000) => ({ wait: { timeout, settle: 0 }, prefer: (m: Move) => /^[a-h]2[a-h][34]$/.test(m.lan), timeout: 20_000 });
+const SAFE = (timeout = 60_000) => ({ wait: { timeout, settle: false as const }, prefer: (m: Move) => /^[a-h]2[a-h][34]$/.test(m.lan), timeout: 20_000 });
 
 test("an admin's ?brain= link: Ginger on Maia with the full guard, on a phone; Maia's moves come through", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");

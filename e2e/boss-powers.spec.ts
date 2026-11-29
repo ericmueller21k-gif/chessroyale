@@ -52,7 +52,7 @@ function lasts(board: { fen: string; history: string[] | null }, mv: string): bo
  * `lasting`, the best one after which the battle lasts (`lasts`): a test that needs the battle to last.
  */
 async function playBest(page: Page, lasting = false) {
-  await yourMove(page, { timeout: 60_000, settle: 0, pause: 300 });
+  await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
   const ranked = await engineTop(page);
   const { top } = ranked;

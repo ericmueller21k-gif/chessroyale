@@ -15,8 +15,8 @@ export const powers = (p: Page): Promise<any> => p.evaluate(() => (window as any
 export type YourMoveOptions = {
   /** How long to wait for your move (ms). */
   timeout?: number;
-  /** How far into your move to wait (ms after it starts): its board is drawn and taps land. */
-  settle?: number;
+  /** How far into your move to wait (ms after it starts): its board is drawn and taps land. false: no such wait, "play" is enough. */
+  settle?: number | false;
   /** How long to wait for that (ms). */
   settleTimeout?: number;
   /** Then a pause (ms), for a spec that taps at once. */
@@ -26,7 +26,7 @@ export type YourMoveOptions = {
 };
 
 /**
- * Waits for your move, `settle` ms into it (defaults: 90 s, then 300 ms in within 10 s). With `ended`, the results fail it at once,
+ * Waits for your move, `settle` ms into it (defaults: 90 s, then 300 ms in within 10 s; `settle: false`, only for "play"). With `ended`, the results fail it at once,
  * saying how the battle ended (smudgy.spec, CI main Nov 22: Qxf2# after 5 moves). Not the default: a spec that plays again waits from
  * the last battle's results.
  */
@@ -35,7 +35,7 @@ export async function yourMove(page: Page, { timeout = 90_000, settle = 300, set
     await expect.poll(() => phase(page), { timeout }).toMatch(/^(play|results)$/);
     expect(await ended(page), "the battle ended mid-test").toBeNull();
   } else await expect.poll(() => phase(page), { timeout }).toBe("play");
-  await expect.poll(() => page.evaluate((ms) => Date.now() >= (window as any).match.phase.startsAt + ms, settle), { timeout: settleTimeout }).toBe(true);
+  if (settle !== false) await expect.poll(() => page.evaluate((ms) => Date.now() >= (window as any).match.phase.startsAt + ms, settle), { timeout: settleTimeout }).toBe(true);
   if (pause) await page.waitForTimeout(pause);
 }
 

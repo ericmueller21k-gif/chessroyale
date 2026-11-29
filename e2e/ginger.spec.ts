@@ -14,7 +14,7 @@ import { phase, playBest, powers } from "./boss-battle.ts";
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
 /** The engine's best move, as playBest plays it here: a minute for your move, a beat into it, then 20 s for his turn to come. */
-const BEST = { wait: { timeout: 60_000, settle: 0, pause: 300 }, timeout: 20_000 };
+const BEST = { wait: { timeout: 60_000, settle: false as const, pause: 300 }, timeout: 20_000 };
 
 /** From before it can come: when the block first shows and when your turn next begins, read in the page each frame (ms, page clock). */
 async function watchMoment(page: Page) {

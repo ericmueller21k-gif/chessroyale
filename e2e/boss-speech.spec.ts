@@ -92,7 +92,7 @@ async function watchSpeech(page: Page) {
  * The engine's best move, as playBest plays it here (a minute for your move, a beat into it, then 20 s for his turn to come): never a
  * blunder, so the God King's Last Stand (his leap hides his words, as it should) never cuts into a line being timed.
  */
-const BEST = { wait: { timeout: 60_000, settle: 0, pause: 300 }, timeout: 20_000 };
+const BEST = { wait: { timeout: 60_000, settle: false as const, pause: 300 }, timeout: 20_000 };
 
 /**
  * How long `text` first stayed whole on screen without a break: from its first such frame to the first frame it
