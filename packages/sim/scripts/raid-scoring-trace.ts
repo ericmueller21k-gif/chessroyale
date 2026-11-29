@@ -76,7 +76,7 @@ async function trace(bossId: string, raids: number, seed: number) {
       }
       // (Every step (BossRules.steps), on these engines, a timed one with nobody at the screen; then his move if they left it his.)
       if (runner.bossToMove()) {
-        for (let s = 0; s < 12 && runner.nextStep(); s++) await runner.playStep(engines);
+        for (let s = 0; s < 12 && runner.nextStep("hisTurn"); s++) await runner.playStep(engines, "hisTurn");
         if (runner.bossToMove()) await runner.playBoss(engines[0]);
         continue;
       }

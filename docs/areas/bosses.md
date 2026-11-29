@@ -1206,6 +1206,7 @@ A boss's rules are a `BossRules` object; every hook sees only its own boss's bat
 | `bestReply(boss, board)` | The boss's move now is a follow-up its power's engine search scored: the engine's best at full strength (`bossMoveKind` "best"), never the brain's, a slip or a stumble | Wrangler (his reply to the showdown's duel, and his next moves while its tactics are live), Moo & Moon (his moves during the Full Moon: the engine at full strength), Folio (its move in place of the two Revision crossed out) |
 | `brainNow(boss, plan, s)` | The brain for each move of his, from the battle's (Maia's rating or Stockfish, and Stockfish's strength); the runner's `brainNow` asks it after the Hidden Boss's child's ramp, for solo's `playBoss` and the lobby's request alike | Birdie (Armored Birdie much stronger after his fall: `armoredBrain`) |
 | `asks(boss, fen)` | What the boss's turn must work out with the engine besides its move (the server asks the host with the move) | Wrangler (his pulls, a drag, the showdown) |
+| `steps` | His battle's steps that aren't his move, in the order tried: each its `when` (his turn, the crowd's turn, the crowd's pick), `due`, `ask` and `answer` (the host's engines), `play` (this device), `apply` (checks; no answer: the fallback with no engine), `wholeTurn`, `passGuard`, `moment`, and for the timed ones `timed` (timeline, inputs, the stand-in input). The runner's `nextStep`, `playStep`, `applyStep`, `stepAsk`, `stepShowMs` | Hollow (Lights out, extra move, the dark), Big Boy, Alfil, Chub & Chirp (cast, hop, Double hop), Smudgy, Puddles, Chandy (queen lock, Dodge), Dash (Rush, extra move), Boingo |
 | `outOfTurn(boss, board)` | Several bosses on one side (the Battle Tower): his move now comes out of turn, before the boss whose turn it is; the order goes on after him | Wrangler (his reply to the duel), Folio (its move again after Revision) |
 | `sideStops(boss)` | Several bosses: the part of its `bossStops` that binds the other bosses too (left out: all of it; null: none) | Smudgy (the disguise; his forced moves are his own), Sawyer (none: his first move is his own) |
 | `followBoard(b)` | Several bosses: after every turn and crowd move, a tracked piece of the side no longer where it's tracked (another boss's power moved it) is let go, as a capture lets it go | Smudgy, Sawyer, Alfil, Don Dough, Boingo (splats), Grex (char marks), Birdie (a warned piece no longer on its square) |
@@ -1253,8 +1254,10 @@ for his character and moments, and `e2e/<boss>.spec.ts` for what his powers show
 body is named in his kit (`barProps`), so it doesn't size his phone bar. Three things the kit needs from him:
 
 - a power that decides the battle names its event `<something>Win` (as `carrotWin`): the kit's result checks key on it;
-- a new kind of step at the start of his turn (a runner method `…Due` or `…Step`) goes into the kit's driver
-  (`KNOWN_STEPS` and `runBattle` in `boss-kit-lib.ts`, the parity test's `solo` and its host): the kit fails until it does;
+- a step of his battle that isn't his move goes on his sheet (`BossRules.steps`: when, due, ask, answer, apply, whole turn, pass
+  guard, moment, timed), never in the runner (`RUNNER_STEPS`: the kit fails on a runner method `…Due` or `…Step` of its own). The
+  runner's `nextStep`, `playStep` and `applyStep` play it; the kit, the parity test's solo and the sims need no edit (Nov 29,
+  [2026-11-29-boss-steps-as-data.md](../decisions/2026-11-29-boss-steps-as-data.md)); the lobby, the host and solo still name each step;
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in

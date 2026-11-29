@@ -30,6 +30,8 @@ import {
   doubleHopFrom,
   castAnswer,
   passAnswer,
+  landingAhead,
+  sideToMove,
   applyMove,
   dodgeTimeline,
   slamFrom,
@@ -98,7 +100,7 @@ export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, 
   if (m.extra) return reply((await (focus === "dash" ? dashExtraMoveFrom : focus === "hopper" ? doubleHopFrom : extraMoveFrom)(engine, m.fen)) ?? "");
   if (m.bounce) return reply((await bounceFrom(engines, m.fen, m.bounce))?.fen ?? "");
   if (m.fuse) {
-    const pick = await fuseFrom(engines, m.fen, m.fuse, undefined, m.land?.length ? slamAhead(m.land).after : null);
+    const pick = await fuseFrom(engines, m.fen, m.fuse, undefined, m.land?.length ? landingAhead(m.land, sideToMove(m.fen) === "w" ? "b" : "w") : null);
     return reply((m.pass ? passAnswer(pick) : pick?.fen) ?? "");
   }
   if (m.slam) return reply((await slamFrom(engines, m.fen, m.slam))?.fen ?? "");
@@ -213,8 +215,8 @@ export async function solo(start: MatchRunner, pick = pickFor): Promise<Trace> {
     // turn begins, one at a time. On this device's engine, a timed one with nobody at the screen (the Dodge: everyone votes the safe
     // square; the Rush: nobody's placements; Lights out: nothing found), as online.)
     if (r.bossToMove()) {
-      for (let s = 0; s < 12 && r.nextStep(); s++) {
-        await r.playStep(engines);
+      for (let s = 0; s < 12 && r.nextStep("hisTurn"); s++) {
+        await r.playStep(engines, "hisTurn");
         seen();
       }
       // (A moment with his move known, before it shows, as solo shows it: Chandy's first lock.)

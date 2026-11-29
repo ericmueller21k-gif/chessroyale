@@ -130,7 +130,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
     // (Every step (BossRules.steps): at the start of his turn one after another, then his move if they left it his; as the crowd's turn
     // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
-      for (let s = 0; s < 12 && r.nextStep(); s++) await r.playStep(engines);
+      for (let s = 0; s < 12 && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
       if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }

@@ -711,8 +711,8 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
       const crowdLeft = r.boards.get(r.state.boards[0]!)!.fen;
       // (His turn's steps (BossRules.steps: Lights out, a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the
       // queen lock...), one after another on the stand-in engine, a timed one with nobody at the screen; then his move, if they left it his.)
-      for (let s = 0, step = r.nextStep(); step && s < KIT_TURN_STEPS; s++, step = r.nextStep()) {
-        await r.playStep(engines);
+      for (let s = 0, step = r.nextStep("hisTurn"); step && s < KIT_TURN_STEPS; s++, step = r.nextStep("hisTurn")) {
+        await r.playStep(engines, "hisTurn");
         note(step.kind);
         await c.position(r, `his ${step.kind} step`);
         c.promotion(r, crowdLeft, `his ${step.kind} step`);

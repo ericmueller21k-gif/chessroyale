@@ -828,12 +828,12 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);
           };
           // (His turn's steps (BossRules.steps), one after another: each the runner's, or measured here; then his move, if they left it his.)
-          for (let s = 0, step = runner.nextStep(); step && s < 12; s++, step = runner.nextStep()) {
+          for (let s = 0, step = runner.nextStep("hisTurn"); step && s < 12; s++, step = runner.nextStep("hisTurn")) {
             if (step.kind !== "carrots") hopLook();
             const at = runner.boss!.crowdMoves;
             const measure = measured[step.kind];
             if (measure) await measure(at);
-            else await runner.playStep(engines);
+            else await runner.playStep(engines, "hisTurn");
             // (A step that came as his ultimate: the turn it came.)
             if (step.kind === "lightsout" || step.kind === "bounce") ults.push({ kind: step.kind, turn: at });
             // (Chandy's queen lock: his whole turn, unless the pass guard has it wait: then his move.)

@@ -1723,7 +1723,8 @@ export class MatchRunner {
   /**
    * The step due now, or null: his move (his turn), or the crowd's (its turn). `when`: where the battle is: at the start of his turn
    * (him to move), as the crowd's turn begins (the crowd to move, not yet dealt), or as the crowd picks (`crowdPick`: dealt, asked for
-   * by name). The boss in focus's steps in his sheet's order, the first due; a crowd-pick step, any boss's on the side.
+   * by name). The boss in focus's steps in his sheet's order, the first due; a crowd-pick step, any boss's on the side. A driver
+   * playing his turn's steps asks for "hisTurn": after one that was his whole turn, the battle is at the crowd's turn.
    */
   nextStep(when?: StepWhen): DueStep | null {
     const due = this.dueStep(when);
