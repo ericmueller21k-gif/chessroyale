@@ -842,6 +842,96 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
  * this town's files when idle, before any visit to the town; they're in the worker's cache then, each under its contents' name, and the
  * town loads them.
  */
+/**
+ * The town loads by district (Nov 29, the town's structure, phase 4, job C: town/district-load.ts,
+ * docs/decisions/2026-11-29-town-loads-by-district.md). Today every district is within the camera's reach of the plan's start (24 to 46
+ * squares of a town 54 across), so an ordinary load is every full page and no far copy. `?townreach=N` (a test switch) takes the reach
+ * as N squares, `?townat=c,r` starts you on a square and `?townpages=N` sets the atlas pages the town's own pictures may fill: the town
+ * as it will load once it's bigger than the camera's reach.
+ */
+test("by district (Nov 29, phase 4, job C): an ordinary load holds every district in full and no far copy; with a short reach the districts out of it are in from afar before the loading card lifts, none with nothing, and their full pages go up between frames until every picture is on the GPU as an ordinary load has it; with too little room the farthest stay from afar, and one's page goes for a nearer one's", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  type Town = { room: number; files: number; far: number; soft: number; bare: number; farDraws: number };
+  type W = { __townPaint: () => { uploads: number; inFrames: number; resets: number; pictures: { open: boolean; files: number }; districts: { full: string[]; far: string[]; bare: string[]; busy: string | null }; atlas: { keptPages: number; town: Town } }; __townPictureSum: (each: boolean) => { n: number; each: number[] } };
+  const errors = watchErrors(page);
+  const paint = () => page.evaluate(() => (window as unknown as W).__townPaint());
+  const each = () => page.evaluate(() => (window as unknown as W).__townPictureSum(true).each);
+  const open = async (query: string) => {
+    await page.goto(`/town?sky=day${query}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  };
+  /** Waits until no district is coming in and none has for three seconds (between two jobs there's a moment with none under way). */
+  const atRest = async () => {
+    let same = 0;
+    let last = "";
+    await expect(async () => {
+      await page.waitForTimeout(750);
+      const d = (await paint()).districts;
+      const now = d.busy === null ? d.full.join() : "";
+      same = now && now === last ? same + 1 : 0;
+      last = now;
+      expect(same, `districts at rest (${d.busy ?? "none"} coming in)`).toBeGreaterThanOrEqual(4);
+    }).toPass({ timeout: 150_000, intervals: [0] });
+    return paint();
+  };
+  // An ordinary load, from the plan's start: all twelve districts in full, no far copy fetched or held, nothing drawn from one.
+  await open("");
+  const whole = await paint();
+  expect([whole.districts.full.length, whole.districts.far, whole.districts.bare, whole.districts.busy]).toEqual([12, [], [], null]);
+  expect(whole.atlas.town, "every file a full page, every picture in full").toMatchObject({ far: 0, soft: 0, bare: 0, farDraws: 0 });
+  expect(whole.atlas.keptPages, "the town's own atlas pages, as before it loaded by district").toBeLessThanOrEqual(TOWN_PICTURES.atlasPages);
+  const texels = await each();
+  expect(texels.filter((t) => !t).length, "pictures the GPU doesn't hold in full").toBe(0);
+
+  // A short reach, from the south-west corner, with room for everything: the north and the park are out of it. Before the card lifts
+  // each is there from afar (its far copy; none of its pictures with nothing), and what's near is in full.
+  const corner = "&townat=6,6&townreach=4";
+  await open(`${corner}&townpages=8`);
+  const first = await paint();
+  // (Six of them as the card lifts: the nearest may have come in full by the time this reads it.)
+  expect(first.districts.far.length, `districts from afar: ${first.districts.far}`).toBeGreaterThanOrEqual(4);
+  expect(first.districts.bare, "districts with neither copy").toEqual([]);
+  expect(first.districts.full).toEqual(expect.arrayContaining(["meadow-w", "south-w"]));
+  expect(first.atlas.town.far, "far copies on the GPU").toBeGreaterThanOrEqual(6);
+  expect(first.atlas.town.soft, "pictures held from afar only").toBeGreaterThan(100);
+  expect(first.atlas.town.bare, "pictures with neither copy on the GPU").toBe(0);
+  expect(first.pictures.files, "fewer files than an ordinary load's, not more").toBeLessThanOrEqual(whole.pictures.files);
+  // Then the rest come in, nearest first, between frames: never an upload inside one (the painter's running total over every frame
+  // since the load), no page started again, no picture ever bare.
+  let bare = 0;
+  await expect
+    .poll(
+      async () => {
+        const p = await paint();
+        bare += p.atlas.town.bare + p.districts.bare.length;
+        return [...p.districts.far, ...p.districts.bare];
+      },
+      { timeout: 120_000, intervals: [250], message: "districts still from afar" },
+    )
+    .toEqual([]);
+  const all = await paint();
+  expect([all.inFrames + all.resets, bare, all.atlas.town.soft, all.atlas.town.farDraws, all.pictures.open], "uploads inside frames, bare pictures, pictures from afar, decoded files open").toEqual([0, 0, 0, 0, false]);
+  // (A page that went up a strip a slice holds the very texels one uploaded whole does.)
+  expect(await each(), "what the GPU holds for each picture, as an ordinary load has it").toEqual(texels);
+
+  // Too little room for them all (5 pages): what's near comes in, the farthest stay from afar, and nothing is tried over and over.
+  await open(`${corner}&townpages=5`);
+  const tight = await atRest();
+  expect(tight.districts.far.length, `districts left from afar: ${tight.districts.far}`).toBeGreaterThanOrEqual(1);
+  expect(tight.districts.far.every((d) => d.startsWith("north") || d.startsWith("park")), `the farthest ones: ${tight.districts.far}`).toBe(true);
+  expect([tight.atlas.keptPages, tight.atlas.town.bare, tight.districts.bare]).toEqual([5, 0, []]);
+  // The camera taken to the Colosseum's plaza, at the far end: its district's page comes in, and one behind you goes for it (its far
+  // copy stays: still none bare).
+  const gone = tight.districts.far.filter((d) => d.startsWith("north"));
+  expect(gone.length, "a northern district is from afar").toBeGreaterThanOrEqual(1);
+  await page.evaluate(() => (window as unknown as Hooks).__townGlide?.([27, 44]));
+  await expect.poll(async () => (await paint()).districts.full, { timeout: 120_000, intervals: [500], message: "the Colosseum's district in full" }).toContain("north-c");
+  const swapped = await atRest();
+  expect(swapped.districts.far.some((d) => tight.districts.full.includes(d)), `a district in full before is from afar now: ${swapped.districts.far}`).toBe(true);
+  expect([swapped.atlas.keptPages, swapped.atlas.town.bare, swapped.districts.bare, swapped.inFrames, swapped.resets]).toEqual([5, 0, [], 0, 0]);
+  expect(errors).toEqual([]);
+});
+
 test("home fetches Chess Town's baked pictures when idle and the service worker keeps them (Nov 28): none while its queue shows; then every file of a player's town in the worker's cache before the town opens; then the town loads them", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   const pngs: string[] = [];

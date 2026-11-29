@@ -91,13 +91,16 @@ export const ATLAS = { page: 2048, pad: 2, big: 1024 } as const;
 
 /**
  * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a district's page, as wide and
- * tall as its pictures reach). Its decoded pixels, its size, and each picture on it
- * (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a place).
+ * tall as its pictures reach, or its far copy). Its `id` (the file's, the same each time it's handed over), its decoded pixels, its
+ * size, and each picture on it (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a
+ * place). `far`: a far copy, each picture on it at half its width and height (rounded up).
  */
 export interface AtlasPage {
+  readonly id: number;
   readonly img: TexImageSource;
   readonly width: number;
   readonly height: number;
+  readonly far?: boolean;
   readonly pics: readonly { readonly src: HTMLCanvasElement; readonly x: number; readonly y: number }[];
 }
 
@@ -138,7 +141,10 @@ export interface Painter {
    * group needs.
    */
   kept?(budgetMs: number): number;
-  /** (With `keep`, before the first `kept`) Group `group`'s pages: room for what it's handed on the loading screen and `px` texels more. */
+  /**
+   * (With `keep`, before the first `kept`) Group `group`'s pages: room for what it's handed on the loading screen and `px` texels more.
+   * The town's own (group 0, the baked files: `adopt`): room for `px` texels in all, or what the loading screen hands it if that's more.
+   */
   reserve?(group: number, px: number): void;
   /** (With `keep`) Whether `src` is on the GPU now: uploaded, and its place not lost with the context. */
   holds?(src: CanvasImageSource): boolean;
@@ -149,17 +155,23 @@ export interface Painter {
   /** (WebGL, tests) Pictures placed where another had been, and the texels of the clear pixels round them that aren't clear (none). */
   padding?(): { reused: number; dirty: number };
   /**
-   * (With `keep`, the loading screen, before `kept`; Nov 25) Whole pages (the build's baked files), uploaded whole by `kept`, each
-   * placed on the atlas's layers: each picture on them kept as `keep` keeps one, where its page put it, never uploaded alone. `fill`
-   * puts a picture's pixels on its canvas (empty until then) should it be uploaded alone (false: they can't be read just now, and it
-   * isn't uploaded). Says whether it took them: false (too many for the atlas, or `kept` has started), and none is placed: hand each
-   * picture to `keep` then (baked.ts `adoptOrKeep`). After a lost context the pages are handed over again (their decoded copies are
-   * let go once uploaded: baked.ts `release`, `reopen`).
+   * (With `keep`) Whole pages (the build's baked files) placed on the town's own layers of the atlas, each picture on them kept where
+   * its page put it, never uploaded alone. Handed over before the first `kept` (the loading screen; again after a lost context), `kept`
+   * uploads each whole; handed over later, a strip of rows a slice, between frames, and its pictures are drawn from it only once all of
+   * it is up. A picture is drawn from its full page where that's on the GPU, else from its far copy, stretched (phase 4: a district in
+   * from afar). False: no room for them all (`reserve` sets the town's room), and none is placed. A page handed over again: nothing.
+   * `now` (between frames, for a far copy taking the place its district's full page just left: up to 2048 x 221 today, about 3.5
+   * strips): uploaded at once, in one go outside the slice's budget, so its pictures are never without a copy for a frame.
    */
-  adopt?(pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => boolean): boolean;
+  adopt?(pages: readonly AtlasPage[], now?: boolean): boolean;
+  /** (With `adopt`) Whether every one of these pages (their ids) is on the GPU now: placed, and all of it uploaded. */
+  placed?(ids: readonly number[]): boolean;
+  /** (With `adopt`) Lets these pages go: their room is the next page's, and their pictures are drawn from their other copy, if it's there. */
+  drop?(ids: readonly number[]): void;
   /**
    * (WebGL) What the GPU holds for `src` now, as a canvas would give its pixels: a baked picture's, its decoded page let go, for a 2D
-   * context that asks (a tap's hit test, a chip's face). Null: nothing of it is there just now (a lost context).
+   * context that asks (a tap's hit test, a chip's face); from its far copy, each pixel four, where only that is there. Null: nothing of
+   * it is there just now (a lost context).
    */
   read?(src: object): ImageData | null;
   /**

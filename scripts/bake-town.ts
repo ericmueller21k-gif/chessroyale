@@ -15,7 +15,7 @@
  * - districts (phase 4, job B: docs/ideas/town-districts.md): a picture is filed under the one district of the plan it's drawn in
  *   (town/districts.ts), every picture of a district on one page (`full.<district>`: until Nov 29 a page a home, a street's row,
  *   the park…, 66 files a player's town; each file is a request and a decode under the loading card, about 10 ms on the slowed
- *   phone). So adding a building changes its district's file and no other. Under `common` if more than one district draws it (the
+ *   phone). So adding a building usually changes its district's file and no other. Under `common` if more than one district draws it (the
  *   lamps, most hedges, a building that stands in two: one page, `shared`) and for the sidekicks, who walk everywhere (a page each).
  *   A district's files and `common`'s are everything it draws.
  * - far copies: each district's pictures again at half size (`halve`), packed as the full ones are: one file a district and its
@@ -244,7 +244,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
         sidekicks[t]++;
       }
   });
-  const merge = <K extends "roofs" | "glows" | "anims" | "tops">(k: K): Bake.TownBake[K] => {
+  const merge = <K extends "roofs" | "glows" | "anims" | "tops" | "rows">(k: K): Bake.TownBake[K] => {
     const all: Record<string, unknown> = {};
     for (const tb of towns)
       for (const [key, v] of Object.entries(tb[k])) {
@@ -340,7 +340,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     const s = stored.get(p.hash)!;
     pictures[name] = s.far ? [...s.place, p.px.w, p.px.h, ...s.far] : [...s.place, p.px.w, p.px.h];
   }
-  const manifest: TownManifest = { v: 4, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops") };
+  const manifest: TownManifest = { v: 5, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops"), rows: merge("rows") };
   const manifestText = JSON.stringify(manifest);
   const manifestName = `manifest.${hashOf(manifestText).slice(0, 12)}.json`;
   const index = new Map(Object.keys(pictures).map((n, i) => [n, i]));

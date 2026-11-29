@@ -4794,12 +4794,26 @@ export const ALERTS = {
  * in; the page showing). Never a cap on a load that's still moving (Eric, Nov 27-28: load first, then show).
  * `retryMs`: a file that didn't come, didn't decode or isn't its size is asked for again after each of these waits (twice); still
  * failing, the loading card says "The town didn't load. Please retry." with Retry (never a half town).
+ * By district (Nov 29, phase 4, job C: the app's town/district-load.ts; docs/decisions/2026-11-29-town-loads-by-district.md):
+ * `fullAhead`: a district's full page is on the GPU before the loading card lifts if it's within the camera's reach of you and this
+ * many squares more (the rest come in between frames, nearest first; their far copies are there meanwhile).
+ * `atlasPages`: the atlas pages the town's own pictures may fill (16 MB each; more only if what the loading card needs takes more).
+ * With no room left for a nearer district's page, the farthest one's goes (its far copy stays).
+ * `swapGap`: only one this many squares farther than the one coming in, and out of the camera's reach.
+ * `againMs`: a district's page that didn't come (after `retryMs`), or found no room, is tried again after this long.
+ * `strip`: the rows of a district's page one upload between frames takes (about half a megabyte across a full page); a slice between
+ * frames takes one at least, past its budget if it must.
  */
 export const TOWN_PICTURES = {
   homeFetchAfterMs: 4000,
   homeFetchNotOn: ["slow-2g", "2g", "3g"],
   stallMs: 15000,
   retryMs: [500, 1500],
+  fullAhead: 6,
+  atlasPages: 6,
+  swapGap: 4,
+  againMs: 10000,
+  strip: 64,
 } as const;
 
 /**

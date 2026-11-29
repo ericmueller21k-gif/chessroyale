@@ -20,7 +20,8 @@ declare const __TOWN_PAGES__: Partial<Record<TownKind, readonly string[]>> | und
 export const TOWN_MANIFEST: string | null = typeof __TOWN_PICTURES__ === "string" && __TOWN_PICTURES__ ? __TOWN_PICTURES__ : null;
 const NAMED_BY = "order.json";
 /**
- * Each town's pages' names, as the build's manifest has them (`filesOf`; none in the dev server, where home fetches nothing ahead):
+ * Each town's pages' names, as the build's manifest has them (`filesOf`: every full page, no far copy, which a visit from the plan's
+ * start doesn't load today; none in the dev server, where home fetches nothing ahead):
  * home fetches them by these, so it never reads the manifest (378 KB of JSON and 2,900 pictures checked, on its main thread; the review
  * of phase 1b). The town's own load reads the manifest, under its loading card.
  */

@@ -49,9 +49,9 @@ import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.t
 import { P, REC, upName, type PartId } from "./frame-report.ts";
 import { halves, type Piece, type RoofArt } from "./box-draw.ts";
 import type { Baked } from "./baked.ts";
-import { Pictures } from "./keep-pictures.ts";
+import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
-import { BOSS_ART, SHEET_ANIMS, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
+import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
 import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
@@ -931,8 +931,8 @@ export class Renderer {
   private readonly frameCount = (ch: Character): number => this.frameTimes(ch.id)?.length ?? ch.anims.idle!.frames.length;
   /**
    * Takes the build's baked town (before the first `warm`): false, and nothing taken, if it isn't this town's: a picture, a roof's or a
-   * glow's pieces, a sidekick's frame or a box's top this town's list names isn't in it. From then on `plan` puts its pictures in their
-   * places, by name, and the boxes' tops are the manifest's.
+   * glow's pieces, a sidekick's frame, a box's top or a place's top row this town's list names isn't in it. From then on `plan` puts
+   * its pictures in their places, by name, and the boxes' tops and the places' top rows are the manifest's.
    */
   takeBaked(b: Baked): boolean {
     if (this.pics || this.warmJobs || this.baked) return false;
@@ -947,7 +947,7 @@ export class Renderer {
         if (!g || (g.length > 0 && !b.has(w.name))) return false;
       } else if (!b.has(w.name)) return false;
     }
-    if (!this.boxes.every((bx) => typeof m.tops[bx.box.id] === "number")) return false;
+    if (!this.boxes.every((bx) => typeof m.tops[bx.box.id] === "number") || !this.houseFrames.every((fc) => typeof m.rows[fc.ch.id] === "number")) return false;
     // (And every frame of each sidekick this town shows: phase 1c.)
     for (const sp of this.spriteArt.values()) if (!sp.names().every((n) => b.has(n))) return false;
     this.baked = b;
@@ -1809,6 +1809,22 @@ export class Renderer {
   private reach(): number {
     return this.view.rim + 4;
   }
+  /**
+   * How far from where you stand a frame can show anything, whichever way the camera turns and at any zoom step, in squares (phase 4,
+   * job C: the districts within it are loaded in full before the loading card lifts, district-load.ts).
+   */
+  reachAll(): number {
+    // (No box yet: everything, so nothing is left to load from afar on a guess.)
+    if (!(this.W > 0 && this.H > 0)) return Infinity;
+    const v = newView();
+    const cams = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
+    let most = 0;
+    for (let s = 0; s < TOWN_FEEL.streetZoomSteps.length; s++) {
+      setView(v, this.W, this.H, 0, 1, 0, 0, stepCams(TOWN_FEEL.streetZoomSteps, s, cams));
+      most = Math.max(most, (v.rim + 4) * Math.max(1, v.rimX));
+    }
+    return most;
+  }
   /** Where a home's or a prop's item stands in the world (its picture's foot), into `out`. */
   private standsAt(it: Item, out: { x: number; y: number }): void {
     if (it.kind === "house") {
@@ -2020,13 +2036,17 @@ export class Renderer {
     // (The sidekicks' frames, phase 1c: the baked pictures too, a file a sidekick. Not on the list above: `pics.list` is the painted
     // pictures', as the picture hash has counted them since phase 1a.)
     for (const sp of this.spriteArt.values()) jobs.push(() => sp.take((name) => P().baked.pic(name)));
-    // What a 2D context reads of these pictures later, read now (phase 1c), while their files are in memory: each home's first frame
-    // (its top, and a tap's test of its pixels), each park thing's (its taps' mask), each boss's and sidekick's (a chip's face, a
-    // card's). Each is cut from its file onto its own canvas here, a job a picture, so nothing reads the GPU back for it once the
-    // files are let go (baked.ts `release`).
-    this.houseFrames.forEach((_, i) => jobs.push(() => void this.houseTop(i)));
+    // What a 2D context reads of these pictures later, read now (phase 1c), while their files are in memory: each park thing's first
+    // frame (its taps' mask), each place's face (its boss's first frame or its own: its chip's, the map's, its card's) and each
+    // sidekick's. Each is cut from its file onto its own canvas here, a job a picture, so nothing reads the GPU back for it once the
+    // files are let go (baked.ts `release`). (Phase 4, job C: the faces are `common`'s, in whole wherever you start; a park thing in a
+    // district in from afar is cut from its far copy, and again from its full page as that's let go: `propMask`. A home's top row is
+    // the manifest's.)
     for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
-    for (const fc of this.bossFrames) jobs.push(() => void art2d(fc.get(0)));
+    this.places.forEach((_, i) => {
+      const face = faceArt(this.art, i);
+      if (face) jobs.push(() => void art2d(this.fcOf(face).get(0)));
+    });
     for (const sp of this.spriteArt.values()) jobs.push(() => void (sp.frames.idle[0] && art2d(sp.frames.idle[0])));
     // (Every box's roof found now: `roofArt` only looks one up from here on. One not baked stops the load: nothing is painted as it's
     // first drawn.)
@@ -3721,21 +3741,9 @@ export class Renderer {
     this.box(it, p.depth, x0, y0, x0 + w, y0 + h, p.x, p.y, y0);
   }
 
-  /** The first row of a home's picture with anything drawn in it (its building's top), found once. */
+  /** The first row of a home's picture with anything drawn in it (its building's top): the manifest's (until phase 4, read from the picture). */
   private houseTop(i: number): number {
-    let t = this.tops[i];
-    if (t === undefined) {
-      const img = this.houseFrames[i]!.get(0);
-      const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
-      let first = d.length;
-      for (let j = 3; j < d.length; j += 4)
-        if (d[j]! > 0) {
-          first = j;
-          break;
-        }
-      this.tops[i] = t = Math.floor(first / 4 / img.width);
-    }
-    return t;
+    return (this.tops[i] ??= this.baked?.manifest.rows[this.houseFrames[i]!.ch.id] ?? 0);
   }
 
   /**
@@ -4476,18 +4484,21 @@ export class Renderer {
     const py = clamp(Math.floor(((y - it.y0) / (it.y1 - it.y0)) * fc.ch.h), 0, fc.ch.h - 1);
     return !!m[py * w + px];
   }
-  private readonly propMasks = new Map<FrameCache, Uint8Array>();
-  /** Which of a park thing's first frame's pixels are drawn, read once a picture. */
+  private readonly propMasks = new Map<FrameCache, { m: Uint8Array; afar: boolean }>();
+  /**
+   * Which of a park thing's first frame's pixels are drawn, read once a picture; again once its full page has come, if it was read
+   * from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
+   */
   private propMask(fc: FrameCache): Uint8Array {
-    let m = this.propMasks.get(fc);
-    if (!m) {
-      const img = fc.get(0);
+    const img = fc.get(0);
+    let k = this.propMasks.get(fc);
+    if (!k || (k.afar && !cutAfar(img))) {
       const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
-      m = new Uint8Array(img.width * img.height);
+      const m = new Uint8Array(img.width * img.height);
       for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
-      this.propMasks.set(fc, m);
+      this.propMasks.set(fc, (k = { m, afar: cutAfar(img) }));
     }
-    return m;
+    return k.m;
   }
 
   /** The statue (its figure or its pedestal) drawn under (x, y), or null. */
