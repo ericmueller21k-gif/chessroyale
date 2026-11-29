@@ -1,0 +1,35 @@
+/**
+ * Chess Town's districts (Nov 29, the town's structure, phase 4, job B: docs/ideas/town-districts.md): named pieces of the plan
+ * (`street-plan.json` `districts`: a name and the squares it covers, every square in exactly one). The build's bake files each picture
+ * under the district it stands in (pictures.ts `Want.at`, scripts/bake-town.ts), so a device can come to hold only the districts near
+ * it. Data only: the plan, nothing else.
+ */
+import PLAN from "./street-plan.json" with { type: "json" };
+
+/** A piece of the plan: its id (a file's `district`, in its name too), its name, and its squares as boxes (c0, r0, c1, r1; each end in). */
+export interface District {
+  id: string;
+  name: string;
+  squares: readonly (readonly [c0: number, r0: number, c1: number, r1: number])[];
+}
+export const DISTRICTS = PLAN.districts as unknown as readonly District[];
+
+const N = PLAN.size;
+/** Each square's district (index r * N + c): its index in DISTRICTS; 255 for a square no district covers, 254 for one that two do. */
+const OF = new Uint8Array(N * N).fill(255);
+DISTRICTS.forEach((d, i) => {
+  for (const [c0, r0, c1, r1] of d.squares) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) OF[r * N + c] = OF[r * N + c] === 255 ? i : 254;
+});
+const along = (v: number, wraps: boolean) => (wraps ? ((Math.round(v) % N) + N) % N : Math.min(N - 1, Math.max(0, Math.round(v))));
+
+/**
+ * The district of the square (x, y) is in (a square's middle at whole numbers), wrapped where the plan wraps; off an edge that doesn't
+ * (the Colosseum's ring runs past the north one), its nearest square's.
+ */
+export function districtAt(x: number, y: number): string {
+  const d = DISTRICTS[OF[along(y, PLAN.wrap.ns) * N + along(x, PLAN.wrap.ew)]!];
+  if (!d) throw new Error(`street-plan.json: square (${Math.round(x)}, ${Math.round(y)}) is in no one district`);
+  return d.id;
+}
+/** The district a player starts in. */
+export const START_DISTRICT = districtAt(PLAN.start.c, PLAN.start.r);

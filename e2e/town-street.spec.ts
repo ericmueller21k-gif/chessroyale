@@ -864,26 +864,31 @@ test("home fetches Chess Town's baked pictures when idle and the service worker 
   await leaveQueue(page);
   await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first().waitFor({ timeout: 60_000 });
   // The files this town draws from (the manifest, by the name order.json gives; its sidekicks' frames among them since phase 1c).
+  // Its pages, not their half-size far copies (phase 4, job B: baked, and fetched by nothing until the app loads by district).
   const kept = () =>
     page.evaluate(async () => {
       const order = (await (await fetch("/town-pictures/order.json")).json()) as { manifest: string };
-      const m = (await (await fetch(`/town-pictures/${order.manifest}`)).json()) as { files: { name: string; towns: string[] }[] };
-      const want = [order.manifest, ...m.files.filter((f) => f.towns.includes("player")).map((f) => f.name)];
+      const m = (await (await fetch(`/town-pictures/${order.manifest}`)).json()) as { files: { name: string; towns: string[]; far?: true }[] };
+      const want = [order.manifest, ...m.files.filter((f) => f.towns.includes("player") && !f.far).map((f) => f.name)];
       let n = 0;
       for (const name of want) if (await caches.match(`/town-pictures/${name}`)) n++;
-      return { want: want.length, kept: n, admins: (await Promise.all(m.files.filter((f) => !f.towns.includes("player")).map((f) => caches.match(`/town-pictures/${f.name}`)))).filter(Boolean).length };
+      const inCache = async (files: typeof m.files) => (await Promise.all(files.map((f) => caches.match(`/town-pictures/${f.name}`)))).filter(Boolean).length;
+      return { want: want.length, kept: n, admins: await inCache(m.files.filter((f) => !f.towns.includes("player"))), far: await inCache(m.files.filter((f) => f.far)), fars: m.files.filter((f) => f.far).length };
     });
   // (Home's fetch starts TOWN_PICTURES.homeFetchAfterMs after it shows, a file at a time, each through the worker: all of them kept.)
   await expect.poll(async () => ((k) => k.want - k.kept)(await kept()), { message: "files of a player's town, and the manifest, not in the worker's cache yet", timeout: 60_000, intervals: [1000] }).toBe(0);
   const all = await kept();
-  expect(all.want).toBeGreaterThan(44);
+  // (The manifest and 36 files since Nov 29, a full page a district; 48 files until then, a page a group.)
+  expect(all.want).toBeGreaterThan(30);
   expect(all.admins, "none of an admin's town's own files").toBe(0);
+  expect([all.fars >= 12, all.far], "far copies baked (one a district at least), none fetched").toEqual([true, 0]);
   // (Each once at most: home never asks again for a file this page has read.)
   expect(new Set(pngs).size, "each page fetched ahead once").toBe(pngs.length);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   const pictures = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number } } }).__townPaint().pictures);
   expect(pictures, "the town loaded them").toMatchObject({ baked: true, files: all.want - 1 });
+  expect((await kept()).far, "far copies the town fetched").toBe(0);
   expect(errors).toEqual([]);
 });
 

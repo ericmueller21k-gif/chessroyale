@@ -910,7 +910,7 @@ class GLPainter implements Painter {
 
   /**
    * Whole pages of pictures, packed as the atlas packs (`ATLAS`: each picture with its clear pixels round it): the build's baked files
-   * (baked.ts, Nov 28: a group's page each, as wide and tall as its pictures reach). Each is uploaded whole by `kept`, onto a layer of
+   * (baked.ts, Nov 28: a district's page each, as wide and tall as its pictures reach). Each is uploaded whole by `kept`, onto a layer of
    * the atlas beside and under the others (`placePages`; one big picture's, into its own texture), and each picture on it kept where
    * its page put it, as `keep` would keep it. Until Nov 25, 7.0 s to a slowed phone's first frame, 3.3 s of it cutting 1,912 pictures
    * out of these pages and 0.55 s uploading each.

@@ -63,7 +63,7 @@ function maiaBox(): Plugin {
 /**
  * Chess Town's baked pictures (scripts/bake-town.ts; Nov 28, the town's structure, phase 1): the build paints every picture the town
  * draws that is the same for every player and writes them, with their manifest, into public/town-pictures/ (not committed), so they're
- * served at /town-pictures/. It prints what each group cost (pictures, pixels, bytes) and the totals. The app is handed the manifest's
+ * served at /town-pictures/. It prints what each file and district cost (pictures, pixels, bytes) and the totals. The app is handed the manifest's
  * name (`__TOWN_PICTURES__`, named by its contents: the config below), fetches it and its files on the town's loading screen
  * (src/town/baked.ts) and uploads them; the service worker keeps them (`serviceWorker` below).
  *

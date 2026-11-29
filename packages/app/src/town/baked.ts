@@ -1,7 +1,7 @@
 /**
  * Chess Town's pictures as the build baked them, loaded (Nov 28, the town's structure, phase 1: DESIGN.md §2,
  * docs/decisions/2026-11-28-town-load-baked.md, 2026-11-28-town-no-device-painting.md). The build paints every picture the town draws
- * that is the same for every player (pictures.ts, scripts/bake-town.ts) into files: a PNG a group's page, and a manifest. Here the
+ * that is the same for every player (pictures.ts, scripts/bake-town.ts) into files: a PNG a district's page, and a manifest. Here the
  * loading screen fetches the manifest and this town's files (baked-files.ts; the service worker keeps them), has the browser decode
  * them off the main thread, and hands them to the painter whole (`Painter.adopt`): nothing is painted on the device.
  *
@@ -311,7 +311,7 @@ function baked(m: TownManifest, want: number[], first: Page[], io: PageIO): Bake
 }
 
 /**
- * Hands whole pages to the painter (`Painter.adopt`). Pages it couldn't take whole (no room left on the atlas: never today, 10 or 11
+ * Hands whole pages to the painter (`Painter.adopt`). Pages it couldn't take whole (no room left on the atlas: never today, 6
  * layers of 46): each picture kept alone as a painted one is (`keep`), so it's still uploaded under the loading card, never on its
  * first draw. Says whether it took them whole.
  */

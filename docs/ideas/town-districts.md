@@ -1,19 +1,25 @@
 # Chess Town by district (the rest of phase 4: not built yet)
 
 Phase 4 of the town's structure (`DESIGN.md` on `claude/town-architecture`, "Only what's near") is split into jobs. The grid is in
-([decision](../decisions/2026-11-28-town-only-whats-near.md)); these are the jobs left, each its own branch and PR, in this order.
+([decision](../decisions/2026-11-28-town-only-whats-near.md)); these are its other jobs, each its own branch and PR, in this order.
 
-## Job B: the bake writes districts and far copies (no app change; about 3 hours)
+## Job B: the bake writes districts and far copies (built Nov 29: [decision](../decisions/2026-11-29-town-districts-bake.md))
 
-- **A district** is a named piece of the plan: `street-plan.json` gets a `districts` list (a name and the squares it covers); a group
-  belongs to the district it stands in. Today's groups are already local (a home, a street's row, the park, the Colosseum) but a row runs the
-  town's whole width: a row's group is cut at the district lines. What walks or stands everywhere (the props, the sidekicks) is the
-  district `common`.
-- **The far copy:** each group's pages again at half size (each picture halved by a 2 x 2 box of its premultiplied pixels, packed as
-  the full pages are), a file of its own.
-- **Manifest v4:** each file's `district` and `far` (the file it is the half-size copy of); each picture's place on its far file.
-- **Checks:** the far copy is the full picture's 2 x 2 mean, pixel for pixel; every picture is in exactly one district; home's idle
-  fetch (`__TOWN_PAGES__`) lists the start district and the far copies only.
+- **A district** is a named piece of the plan: `street-plan.json` `districts` (an id, a name and the squares it covers), 12 today. A
+  picture is filed under the one district that draws it, a district's pictures on one full page (`full.<district>`; what only one
+  town draws there, a page of its own), so adding a building changes its district's file and no other. One that several draw
+  (one page, `shared`), and the sidekicks' frames, under `common`. A district's files and `common`'s are everything it draws.
+- **The far copy:** each district's pictures again at half size (each halved by a 2 x 2 box of its premultiplied pixels, packed as
+  the full pages are): one file a district and its towns, not one a group. None for `common`.
+- **Manifest v4:** each file's `district` and whether it's a far copy; each picture's far copy and place there; `start`.
+- **For job C, from its numbers:** a file costs a slowed phone about 10 ms to fetch and decode (with a page a home, a row, the
+  park… in each district a player's town was 66 files, the same bytes and pixels: 0.74 → 0.91 s), so a full page and a far copy
+  are each one file a district: 36 files, against main's 48. The start square's own district (`park-c`) holds 6 pictures: what's
+  drawn at over half size from the start is several districts, so the loader asks for the districts within that distance (the
+  plan's boxes give it), not for one. A far copy is a quarter of its pixels but about 80% of its bytes (halving blends the flat
+  colors PNG packs so well): the win is decoding, uploading and GPU memory (36 files and 6.2 of 14.3 M pixels for a player's first
+  frame), not the download (1.03 against 1.22 MB), unless the far copies get a PNG filter or fewer colors.
+- Home's idle fetch (`__TOWN_PAGES__`) still lists every page, as the app loads every page: it changes with the loader, to `aheadOf`.
 
 ## Job C: the app loads by district (full lane's e2e; about 5 hours)
 
