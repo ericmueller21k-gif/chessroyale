@@ -481,7 +481,7 @@ test("his watering on the board: the sweep, a sprout per seed, each outcome at i
   expect(errors).toEqual([]);
 });
 
-test("online: the meter counts by the server's clock, and a reload mid-battle keeps it and shows the plants as they are, without the watering again", { tag: "@phone-only" }, async ({ page }) => {
+test("online: the meter counts by the server's clock, and a reload mid-battle keeps it and shows the plants as they are, without the watering again", async ({ page }) => {
   test.skip(!desktop(), "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];

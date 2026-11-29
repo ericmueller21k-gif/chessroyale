@@ -555,7 +555,7 @@ test("Boingo's funhouse at every angle (a computer: upside down): a move by tap 
   expect(errors).toEqual([]);
 });
 
-test("Boingo online: the funhouse turns the board for everyone and the host plays your move (unscored)", { tag: "@phone-only" }, async ({ page }) => {
+test("Boingo online: the funhouse turns the board for everyone and the host plays your move (unscored)", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   await page.goto("/?debug&pace=quick&mode=raid&boss=clown&power=funhouse&bossMoves=4&clock=30");
