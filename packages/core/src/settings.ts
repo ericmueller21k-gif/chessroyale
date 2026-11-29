@@ -3981,16 +3981,19 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  * 1 v 1's tiers, ladder and hidden-rating scale (RANKED_1V1), measured against the real players in the match outside your party.
  * - `placeWeight`: your result against each opponent is this share placement (ahead 1, equal ½, behind 0) and the rest engine score
  *   (your points a move against theirs). Squads: 1, "entirely on your placement" (Eric, Nov 16).
- * - `scoreBand`: points a move within this of each other are an equal score (½).
+ * - `scoreBand`: points a move within this of each other are an equal score (½). A pair's points a move compare over the moves
+ *   both played (each one's as it stood at the earlier one's last cut).
  * - `scoreMinMoves`: either of a pair with fewer counted moves than this: the score part is the place part.
  * - `fullField`: a whole match is worth this many 1 v 1 games, however many play: each opponent's weight is min(1, fullField / n),
  *   and the RP is scaled by min(1, n / fullField) (one other real player in a 50 v 50: a third).
  * - `perMatch`: RP = 2 × perMatch × (your result − the expected) for a full field, as 1 v 1's perGame; the catch-up as 1 v 1's.
+ * - `lossCatchUp`: on a loss, a catch-up that would deepen it (the rank above the hidden rating) counts min(1, lossCatchUp ×
+ *   (expected − result)) of itself, so a near-expected finish costs little (a full loss among equals, 0.5 below: all of it).
  * - `placements`: counted matches before a rank shows (1 v 1 has 5); then placed from the hidden rating, at most Radiant 5 0.
  */
 export const MODE_RANKS = {
-  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 3, perMatch: 20, placements: 3 },
-  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, placements: 3 },
+  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 3, perMatch: 20, lossCatchUp: 2, placements: 3 },
+  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3 },
 };
 
 /**
