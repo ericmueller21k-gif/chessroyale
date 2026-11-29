@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { POWER_FX } from "@chessroyale/chess";
 import { BOARD_SEL, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Big Boy, the baby boss, played alone on a phone and a computer with real taps: his snack before move 1 (he waddles
@@ -14,14 +14,8 @@ import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
  */
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
-/** An allowed move once it's your move (the toy blocks' limits), preferring `want`; never onto his tower (that knocks it over). */
-async function allowedMove(page: Page, want: string[] = []): Promise<string> {
-  await yourMove(page, { timeout: 60_000 });
-  const { fen, allowed, tower } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: (window as any).match.boss?.powers?.allowed as string[] | null, tower: ((window as any).match.boss?.powers?.tower?.square ?? null) as string | null }));
-  const legal = (allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""))).filter((m) => m.slice(2, 4) !== tower);
-  // (A quiet move: nothing that gives a piece away, so the battle goes on.)
-  return want.find((m) => legal.includes(m)) ?? legal.filter((m) => m.length === 4).sort()[0]!;
-}
+/** quietMove's options here: `want`'s first, never onto his tower (that knocks it over); a minute for your move. */
+const offTower = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, keep: (_: string, m: Move, powers: any) => m.to !== (powers?.tower?.square ?? null) });
 /** How opaque a canvas over the board is at a square's middle. */
 const covered = (page: Page, square: string, canvas: string) =>
   squareAt(page, square).then((q) =>
@@ -62,7 +56,7 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
   const banner = await watchFor(page, { block: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ } });
   // (Its banner off the board before he throws it: Eric, Oct 16, "he threw it and we couldn't even see".)
   const order = await watchSpans(page, { banner: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ }, flight: { selector: ".pw-flight.blockFly" } });
-  await play(page, await allowedMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   await expect.poll(async () => (await soundsHeard(page)).map((s) => s.split(":")[0]), { timeout: 10_000 }).toContain("move");
   expect((await soundsHeard(page))[0]!.split(":")[0]).toBe("move");
 
@@ -101,7 +95,7 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
   }
   // One more block each turn (his toss, the block dropping onto the top), on the same square.
   for (let h = 2; h <= 4; h++) {
-    await play(page, await allowedMove(page, ["h2h3", "a2a3", "h3h4", "a3a4", "b1c3", "g1f3"]), { timeout: 60_000 });
+    await play(page, await quietMove(page, offTower(["h2h3", "a2a3", "h3h4", "a3a4", "b1c3", "g1f3"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
     // (His piece may topple it too, rarely: on a turn it's open to him and his engine picks that move. Then the stacking ends here.)
     const now = await powers(page);
@@ -124,7 +118,7 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
   await page.goto("/?debug&clock=60&boss=bigboy&power=tower&laststand=0");
   await bossAloneFromHome(page);
   const seen = await watchFor(page, { tip: { selector: '.bb-tower[data-anim^="tip"]' }, flight: { selector: ".pm-topple .pw-flight.blockFly" } });
-  await play(page, await allowedMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   const tower = (await powers(page)).tower;
   expect(tower.height).toBe(8);
@@ -168,7 +162,7 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
       // Knocked over with your move: it falls while he thinks.
       await expect.poll(async () => (await powers(page)).scatter?.by ?? null, { timeout: 30_000 }).toBe("crowd");
       scatter = (await powers(page)).scatter;
-    } else await play(page, await allowedMove(page, ["h2h3", "a2a3", "h3h4", "a3a4"]), { timeout: 60_000 });
+    } else await play(page, await quietMove(page, offTower(["h2h3", "a2a3", "h3h4", "a3a4"])), { timeout: 60_000 });
   }
   expect(scatter).not.toBeNull();
   await expect.poll(async () => (await seen.seen()).tip, { timeout: 15_000 }).toBe(true);
@@ -188,7 +182,7 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
   await expect(page.locator(".bb-tower")).toHaveCount(0);
   // Then they vanish, and a new tower starts at once.
   for (let i = 0; i < 3 && (await powers(page)).scatter; i++) {
-    await play(page, await allowedMove(page, ["h2h3", "a2a3", "h3h4", "a3a4", "b1c3"]), { timeout: 60_000 });
+    await play(page, await quietMove(page, offTower(["h2h3", "a2a3", "h3h4", "a3a4", "b1c3"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
   }
   const z = await powers(page);
@@ -234,7 +228,7 @@ test("Big Boy's Big Bounce (the admins' trigger): pieces knocked up, the crash, 
   // (Its banner off the board before he leaps: Eric, Oct 16, "they are ulting while the banner is still up".)
   const order = await watchSpans(page, { banner: { selector: ".fight-banner.power-cut", text: /BIG BOUNCE!/ }, boy: { selector: ".bb-layer .bb-boy" } });
   await page.evaluate(() => ((window as any).__soundLog = []));
-  await play(page, await allowedMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   // At the start of his turn, before his move: the bounce.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.boss?.powers?.bounce), { timeout: 30_000 }).toBe(true);
   const b = (await powers(page)).bounce;

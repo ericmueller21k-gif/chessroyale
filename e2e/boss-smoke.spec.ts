@@ -1,8 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
 import { BOSS_ROSTER, adminFirst, isPlayable, unlockReady, type PowerEventKind, type PowerId } from "@chessroyale/core";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
-import { phase } from "./boss-battle.ts";
+import { chooseMove, phase, takes } from "./boss-battle.ts";
 
 /**
  * The shared boss test kit's smoke test (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md): every playable boss in
@@ -77,7 +76,7 @@ async function watchPowers(page: Page) {
 const seen = (page: Page) => page.evaluate(() => (window as any).__smoke as { kinds: string[]; ults: number; phases: string[] });
 
 /**
- * Your move: a knight to an empty square when it may (the battle lasts), else the first move allowed. Once a position
+ * Your move: a quiet one (chooseMove: a knight's first, never one that lets him mate at once; the battle lasts). Once a position
  * (`done`: the positions already played from). Returns the position played from, or null. A piece Birdie's train is warned
  * for moves first (his test switch warns every turn: a king left on the line would end the battle before his ultimate).
  */
@@ -87,11 +86,10 @@ async function playOne(page: Page, done: Set<string>, first: string[] = []): Pro
     return m.phase.kind === "play" && Date.now() >= m.phase.startsAt + 300 ? { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null, warned: (m.boss?.powers?.birdie?.warn?.square ?? null) as string | null } : null;
   });
   if (!s || done.has(s.fen)) return null;
-  const chess = new Chess(s.fen);
-  const legal = chess.moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), knight: m.piece === "n" && !m.captured, warned: m.from === s.warned }));
-  const ok = legal.filter((m) => !s.allowed || s.allowed.includes(m.uci)).sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  const planned = first.length && ok.some((m) => m.uci === first[0]) ? first.shift() : undefined;
-  await submitMove(page, planned ?? (ok.find((m) => m.warned) ?? ok.find((m) => m.knight) ?? ok[0])?.uci, s.fen);
+  // (His planned first moves while the game takes them, else a piece off Birdie's warned square, else a quiet one: chooseMove.)
+  const planned = first.length && takes(s.fen, s.allowed, first[0]!) ? first.shift() : undefined;
+  const warned = s.warned ? chooseMove(s.fen, { allowed: s.allowed, keep: (_, m) => m.from === s.warned }) : null;
+  await submitMove(page, planned ?? warned ?? chooseMove(s.fen, { allowed: s.allowed }), s.fen);
   done.add(s.fen);
   return s.fen;
 }

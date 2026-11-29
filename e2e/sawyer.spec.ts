@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS, SAWYER_LOOKS } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK, SAW_SWAP_TEST_MOVES, applyMove, chooseCut, fenAfter, fenAtPly, sawSwapFen } from "@chessroyale/chess";
 import { BOARD_SEL, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { engineMove, goesOn, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../packages/app/src/refused.ts";
 
 /**
@@ -17,40 +17,23 @@ import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../p
  */
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
+/** A quiet move for his knock: no capture, no promotion, no castling (its knock is "castle"). */
+const knockQuiet = (mv: string, fen: string) => new Chess(fen).moves({ verbose: true }).some((m) => m.lan === mv && !m.captured && !m.promotion && !/[kq]/.test(m.flags));
 /**
- * The crowd's moves now, ranked as the judge ranks them (his cuts' limits kept), best first, never one that ends the
- * battle (mate or stalemate: these tests need it to go on, and the engine's best moves mated him before his split now
- * and then, docs/decisions/2026-10-16-flaky-e2e-batch-3.md); its quiet moves (no castling: its knock is "castle"); its
- * pawn takes.
+ * engineMove's options here, once it's your move (a minute): the crowd's moves ranked as the judge ranks them (his cuts' limits kept),
+ * within a tenth of the best's expected score (such a move never walks into a quick mate, which ended the battle early now and then,
+ * Oct 15), never one that ends the battle (mate or stalemate: these tests need it to go on, and the engine's best moves mated him before
+ * his split now and then, docs/decisions/2026-10-16-flaky-e2e-batch-3.md): `want`'s first, else the best quiet one, else the best.
+ * `quiet`: a quiet move whatever (the knock test).
  */
-async function ranked(page: Page) {
-  await yourMove(page, { timeout: 60_000 });
-  const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
-  const goesOn = (mv: string) => {
-    const after = new Chess(fen);
-    after.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
-    return !after.isGameOver();
-  };
-  const top = ((await engineTop(page)).top as { move: string; expected: number }[]).filter((m) => goesOn(m.move));
-  const moves = new Chess(fen).moves({ verbose: true }).filter((m) => !m.promotion);
-  return {
-    top,
-    quiet: moves.filter((m) => !m.captured && !/[kq]/.test(m.flags)).map((m) => m.from + m.to),
-    takes: moves.filter((m) => m.captured === "p").map((m) => m.from + m.to),
-  };
-}
-/**
- * An allowed move once it's your move that doesn't lose (within a tenth of the best's expected score: such a move never
- * walks into a quick mate, which ended the battle early now and then, Oct 15): `want`'s first, else the best quiet one,
- * else the best. `quiet`: a quiet move whatever (the knock test).
- */
-async function allowedMove(page: Page, want: string[] = [], opts: { quiet?: boolean } = {}): Promise<string> {
-  const { top, quiet } = await ranked(page);
-  const fine = top.filter((m) => m.expected >= top[0]!.expected - 0.1).map((m) => m.move);
-  const pick = want.find((m) => fine.includes(m) && (!opts.quiet || quiet.includes(m))) ?? fine.find((m) => quiet.includes(m));
-  if (pick) return pick;
-  return opts.quiet ? (top.map((m) => m.move).find((m) => quiet.includes(m)) ?? quiet[0]!) : fine[0]!;
-}
+const fine = (want: string[] = [], quiet = false) => ({
+  wait: { timeout: 60_000 },
+  keep: (mv: string, fen: string) => goesOn(fen, mv),
+  within: 0.1,
+  want,
+  prefer: knockQuiet,
+  ...(quiet ? { only: knockQuiet } : {}),
+});
 const file = (sq: string) => sq.charCodeAt(0) - 97;
 const crossesMiddle = (m: string) => file(m.slice(0, 2)) <= 3 !== file(m.slice(2, 4)) <= 3;
 /** How opaque a canvas over the board is at a point between two squares' middles (`k` of the way from a to b). */
@@ -103,7 +86,7 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
     line: { selector: ".bc-bubble", text: /Two for one!|Half off!|Double trouble!|Measure once, cut twice!/ },
   });
   // (A quiet move: its knock is the plain move's.)
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6", "h2h3", "h7h6"], { quiet: true }), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["g1f3", "b1c3", "g8f6", "b8c6", "h2h3", "h7h6"], true)), { timeout: 60_000 });
   await expect.poll(async () => (await soundsHeard(page)).map((s) => s.split(":")[0]), { timeout: 10_000 }).toContain("move");
   expect((await soundsHeard(page))[0]!.split(":")[0]).toBe("move");
   await yourMove(page, { timeout: 60_000 });
@@ -146,7 +129,7 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
       expect(await coveredBetween(page, p.cut.a, p.cut.b, ".sw-cut-board", 0)).toBe(0);
       for (const m of p.allowed ?? []) expect([`${p.cut.a}${p.cut.b}`, `${p.cut.b}${p.cut.a}`]).not.toContain(m);
     } else {
-      await play(page, await allowedMove(page), { timeout: 60_000 });
+      await play(page, await engineMove(page, fine()), { timeout: 60_000 });
       await yourMove(page, { timeout: 60_000 });
     }
   }
@@ -163,7 +146,7 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
   await page.evaluate(() => ((window as any).__soundLog = []));
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["g1f3", "b1c3", "g8f6", "b8c6"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   // The test switch warned of it as the 2nd turn began; it comes as the 3rd begins.
   expect((await powers(page)).warned).toBe(true);
@@ -175,7 +158,7 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     jolt: { selector: ".board-area.pw-crash" },
     line: { selector: ".bc-bubble", text: /Timber!|Renovation time!|Down the middle!/ },
   });
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   expect(await saw.seen()).toEqual({ banner: true, run: true, groove: true, part: true, jolt: true, line: true });
   const p3 = await powers(page);
@@ -225,7 +208,7 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
   const cutSeen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SAW CUT!/ }, caster: { selector: '.pm-cut .pm-caster, .screen:has(.pm-cut) .boss-char.place-side[data-anim="sawDown"]' } });
   const crowd = await page.evaluate(() => (window as any).match.boss.crowdSide as "w" | "b");
   for (;;) {
-    await play(page, await allowedMove(page, ["h2h3", "a2a3", "h7h6", "a7a6"]), { timeout: 60_000 });
+    await play(page, await engineMove(page, fine(["h2h3", "a2a3", "h7h6", "a7a6"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
     const now = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, p: (window as any).match.boss.powers }));
     // (Whether there's an edge for it, not which: the seed only picks among them.)
@@ -264,8 +247,8 @@ test("Sawyer's board saw on Maia (Eric, Oct 17): his moves never cross it while 
   await page.goto("/?debug&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   await bossAloneFromHome(page);
   // The test switch: warned as the 2nd turn begins, the saw as the 3rd, up to the 7th; it's gone as the 8th begins.
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["g1f3", "b1c3", "g8f6", "b8c6"])), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"])), { timeout: 60_000 });
   let before: string | null = null;
   let tried = false;
   const brains: string[] = [];
@@ -333,7 +316,7 @@ test("Sawyer's board saw on Maia (Eric, Oct 17): his moves never cross it while 
         tried = true;
       }
     }
-    const mine = await allowedMove(page, ["h2h3", "a2a3", "h7h6", "a7a6", "g2g3", "b2b3", "g7g6", "b7b6"]);
+    const mine = await engineMove(page, fine(["h2h3", "a2a3", "h7h6", "a7a6", "g2g3", "b2b3", "g7g6", "b7b6"]));
     expect(crossesMiddle(mine)).toBe(false);
     const after = new Chess(now.fen);
     after.move({ from: mine.slice(0, 2), to: mine.slice(2, 4), promotion: mine[4] ?? "q" });
@@ -366,8 +349,8 @@ test("Sawyer's board saw lifted for his only move (Eric's position, Oct 17): Qxf
   await page.goto("/?debug&clock=60&boss=sawyer&power=boardsaw&laststand=0");
   await bossAloneFromHome(page);
   // The test switch: the saw from the 3rd turn to the 7th.
-  await play(page, await allowedMove(page, ["g1f3", "b1c3", "g8f6", "b8c6"]), { timeout: 60_000 });
-  await play(page, await allowedMove(page, ["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["g1f3", "b1c3", "g8f6", "b8c6"])), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).boardSaw).toEqual({ at: 3, until: 7 });
   // On the phone, a narrow one from here on (the dock's text has 112 px at 320).
@@ -428,7 +411,7 @@ test("Sawyer's board saw lifted for his only move (Eric's position, Oct 17): Qxf
   expect((await page.evaluate(() => (window as any).match.phase.board.fen as string)).split(" ")[0]).toBe(rows);
   // Your turn: the line stays (past a refusal's few seconds too), then your move, picked and tapped.
   await page.waitForTimeout(REFUSED_MS + 1000);
-  const mine = await allowedMove(page);
+  const mine = await engineMove(page, fine());
   await play(page, mine, { timeout: 60_000 });
   const frames = (await page.evaluate(() => {
     const w = window as any;
@@ -461,7 +444,7 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   await btn.click();
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   const both = await watchFor(page, { split: { selector: ".fight-banner.power-cut", text: /SPLIT PAWN!/ }, saw: { selector: ".fight-banner.power-cut", text: /BOARD SAW!/ } });
-  await play(page, await allowedMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["g1f3", "b1c3"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   // (The split too, on the same turn, when there was room for it.)
   expect(await both.seen()).toEqual({ split: !!(await powers(page)).split?.square, saw: true });
@@ -472,14 +455,14 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   expect((await powers(page)).rage).toBe(1);
 
   // The cut on the 3rd turn: raw, then taped (stage 1), more tape (stage 2), then healing away.
-  await play(page, await allowedMove(page, ["h2h3", "a2a3"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["h2h3", "a2a3"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   const cut = (await powers(page)).cut;
   expect(cut).toMatchObject({ at: 3, until: 5 });
   for (const stage of [0, 1, 2]) {
     await expect(page.locator(`.sw-cut[data-cut="${cut.a}-${cut.b}"][data-stage="${stage}"]`)).toHaveCount(1);
     await expect.poll(() => coveredBetween(page, cut.a, cut.b, ".sw-cut-board", 0.47), { timeout: 5000 }).toBeGreaterThan(0);
-    await play(page, await allowedMove(page, ["a2a3", "h2h3", "a3a4", "h3h4"]), { timeout: 60_000 });
+    await play(page, await engineMove(page, fine(["a2a3", "h2h3", "a3a4", "h3h4"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
   }
   // Turn 6: the cut is gone; its tape has faded away.
@@ -489,7 +472,7 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   // Turn 7: the board saw is over: the halves close up and rejoin.
   expect((await powers(page)).boardSaw).toEqual({ at: 2, until: 6 });
   const close = await watchFor(page, { close: { selector: '.sw-gap[data-state="close"]' } });
-  await play(page, await allowedMove(page, ["a3a4", "h3h4", "a4a5", "h4h5"]), { timeout: 60_000 });
+  await play(page, await engineMove(page, fine(["a3a4", "h3h4", "a4a5", "h4h5"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).boardSaw ?? null).toBeNull();
   expect((await close.seen()).close).toBe(true);

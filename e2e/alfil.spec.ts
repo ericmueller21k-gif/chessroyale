@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { fusionOptions } from "@chessroyale/chess";
 import { BOARD_SEL, asAdmin, engineTop, test, bossAloneFromHome, watchFor } from "./helpers.ts";
-import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { engineMove, goesOn, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Alfil, the woolly mammoth (live since Oct 17), played alone with real taps on a phone and a computer: his tile and
@@ -17,20 +17,13 @@ import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
  *   down as the turn after begins. (A Slam that lifts nothing, every lift past its cap, keeps the meter and comes again
  *   on his next turn: the test plays on until one lifts.)
  */
+/**
+ * engineMove's options for a move after which the battle goes on (no promotion; never one that ends the game) and that `avoid` doesn't
+ * rule out.
+ */
+const going = (avoid?: (fen: string, move: string) => boolean) => ({ keep: (mv: string, fen: string) => mv.length === 4 && goesOn(fen, mv) && !avoid?.(fen, mv) });
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-/** A good move now (the engine's, as the judge ranks them; never a promotion) that keeps the battle going and isn't one of `avoid`. */
-async function goodMove(page: Page, avoid: (fen: string, move: string) => boolean = () => false): Promise<string> {
-  await yourMove(page);
-  const { fen, top } = await engineTop(page);
-  const goesOn = (mv: string) => {
-    const after = new Chess(fen);
-    after.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
-    return !after.isGameOver();
-  };
-  const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-  return [...top.map((m) => m.move), ...legal].find((m) => !m.slice(4) && goesOn(m) && !avoid(fen, m))!;
-}
 /** The pieces drawn on the board now, by color and kind (what the app shows: ghosts and fading pieces aside). */
 const drawn = (page: Page, color: "white" | "black", kind: string) => page.locator(`${BOARD_SEL.piece}.${color}.${kind}:not(.ghost):not(.fading)`).count();
 /** The pieces a position has, by color and kind. */
@@ -56,7 +49,7 @@ test("Alfil's Tusks (the test switch): two of his pawns marked before his move, 
   // Your first move (no check); his turn begins with the cast ("TUSKS!", his two pawns glowing from its beat), then his
   // move.
   const castSeen = await watchFor(page, { banner: { selector: ".fight-banner", text: /TUSKS!/ }, glow: { selector: ".al-glow" } });
-  await play(page, await goodMove(page, checks));
+  await play(page, await engineMove(page, going(checks)));
   await yourMove(page);
   const cast = await powers(page);
   expect(await castSeen.seen()).toEqual({ banner: true, glow: true });
@@ -97,7 +90,7 @@ test("Alfil's Tusks (the test switch): two of his pawns marked before his move, 
     bishops = counted(fen, his, "b");
     pawns = counted(fen, his, "p");
     plies = await page.evaluate(() => (window as any).match.phase.board.history.length as number);
-    await play(page, await goodMove(page, loud));
+    await play(page, await engineMove(page, going(loud)));
     await yourMove(page);
     fused = await powers(page);
   }
@@ -138,7 +131,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
   await yourMove(page);
   const crowd: "w" | "b" = await page.evaluate(() => (window as any).match.boss.crowdSide);
   const you = crowd === "w" ? "white" : "black";
-  await play(page, await goodMove(page));
+  await play(page, await engineMove(page, going()));
   await yourMove(page);
   expect((await powers(page)).warned).toBe(true);
   let p: any = null;
@@ -151,7 +144,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
       expect(p.warned).toBe(true);
       expect(p.airborne).toEqual([]);
     }
-    const mine = await goodMove(page);
+    const mine = await engineMove(page, going());
     before = new Chess(await fenNow(page));
     before.move({ from: mine.slice(0, 2), to: mine.slice(2, 4) });
     at = await page.evaluate(() => (window as any).match.boss.crowdMoves + 1);
@@ -197,7 +190,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
     landSeen.push(await watchFor(page, { drop: { selector: '.al-layer[data-land="on"] piece.al-piece' }, dock: { selector: ".dock-line", text: /Your pieces? (is|are) back\./ } }));
     const fen = await fenNow(page);
     for (const k of ["pawn", "knight", "bishop"] as const) await expect.poll(() => drawn(page, you, k)).toBe(counted(fen, crowd, k[0] === "k" ? "n" : k[0]!));
-    await play(page, await goodMove(page));
+    await play(page, await engineMove(page, going()));
   }
   // Back down as your next turn begins: each on its own square, or the nearest one allowed.
   await yourMove(page);
@@ -317,11 +310,11 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
       continue;
     }
     if (await slamPending()) {
-      await play(page, (await goodMove(page, queenAttacked)) ?? (await goodMove(page)));
+      await play(page, (await engineMove(page, going(queenAttacked)).catch(() => null)) ?? (await engineMove(page, going())));
       continue;
     }
     const hang = legal.find((m) => m.piece === "q" && !m.captured && hangs(s.fen, m));
-    await play(page, hang ? hang.from + hang.to : await goodMove(page));
+    await play(page, hang ? hang.from + hang.to : await engineMove(page, going()));
   }
   const order = await page.evaluate(() => (window as any).__banners as string[]);
   console.log(`alfil slam after queens: his takes of yours ${took}, yours of his ${slew}; banners in order: ${order.join(" | ")}`);

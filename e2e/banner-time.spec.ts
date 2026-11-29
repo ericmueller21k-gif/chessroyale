@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { BOSS_BANNER, BANNER_PLUS_MS } from "@chessroyale/core";
 import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
-import { phase, play, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { phase, play, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Every banner over the board a boss banner's whole length, and nothing of what follows under it (Eric, Oct 24: "we need
@@ -22,14 +22,9 @@ const plusParam = asked === undefined ? "" : `&bannerplus=${asked}`;
 const shownMs = BOSS_BANNER.ms + plusMs;
 
 /** Your move, by tapping its squares (after a real think). */
+/** quietMove's options here: a quiet move (no capture, no promotion), `want`'s first; a minute for your move. */
+const calm = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, keep: (_: string, m: Move) => !m.captured && !m.promotion });
 const state = (page: Page) => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
-/** A quiet move of yours, allowed now (one of `want` first). */
-async function quietMove(page: Page, want: string[] = []): Promise<string> {
-  await yourMove(page, { timeout: 60_000 });
-  const { fen, allowed } = await state(page);
-  const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion).map((m) => m.from + m.to).filter((m) => !allowed || allowed.includes(m));
-  return want.find((m) => legal.includes(m)) ?? legal.sort()[0]!;
-}
 
 type Seen = { banner: { first: number; last: number } | null; motion: number | null; gaps: number };
 /**
@@ -86,7 +81,7 @@ test("the toy block: TOY BLOCK! up its length, the block thrown after it", { tag
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
   await watch(page, /TOY BLOCK!/, ".pw-flight.blockFly");
-  await play(page, await quietMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await quietMove(page, calm(["g1f3", "b1c3"])), { timeout: 60_000 });
   await check(page, "TOY BLOCK! (Big Boy) → the throw");
 });
 
@@ -99,7 +94,7 @@ test("the Big Bounce: BIG BOUNCE! up its length, his leap after it", { tag: "@ph
   await page.locator(".ult-test").click();
   await expect(page.locator(".ult-test")).toHaveAccessibleName("Ultimate next turn (testing)");
   await watch(page, /BIG BOUNCE!/, ".bb-layer .bb-boy");
-  await play(page, await quietMove(page, ["g1f3", "b1c3"]), { timeout: 60_000 });
+  await play(page, await quietMove(page, calm(["g1f3", "b1c3"])), { timeout: 60_000 });
   await check(page, "BIG BOUNCE! (Big Boy) → his leap");
 });
 
@@ -133,7 +128,7 @@ test("Babur's hoops: his warning, RAGE!, up its length, your turn after it (the 
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
   await watch(page, /RAGE!/, "play");
-  for (let i = 0; i < 4 && !(await seen(page)).banner; i++) await play(page, await quietMove(page, ["g1f3", "b1c3", "g2g3", "b2b3"]), { timeout: 60_000 });
+  for (let i = 0; i < 4 && !(await seen(page)).banner; i++) await play(page, await quietMove(page, calm(["g1f3", "b1c3", "g2g3", "b2b3"])), { timeout: 60_000 });
   await check(page, "RAGE! (Babur's hoops warning) → your turn");
 });
 

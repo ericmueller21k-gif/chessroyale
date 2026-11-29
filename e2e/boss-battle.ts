@@ -76,8 +76,8 @@ export async function submit(page: Page, move: string | null | undefined, fen?: 
   await expect.poll(() => phase(page), { timeout }).not.toBe("play");
 }
 
-/** Your move's position and the moves the game takes now (null: every legal one). */
-export type Turn = { fen: string; allowed: string[] | null };
+/** Your move's position, the moves the game takes now (null: every legal one) and the boss's powers (`match.boss.powers`). */
+export type Turn = { fen: string; allowed: string[] | null; powers: any };
 
 /**
  * Your move's position and the moves the game takes: from the boss's powers (`powers`: `match.boss.powers.allowed`) or from the
@@ -87,7 +87,7 @@ export const yourTurn = (page: Page, from: "powers" | "runner" = "powers"): Prom
   page.evaluate((from) => {
     const m = (window as any).match;
     const allowed = from === "runner" ? m.runner.crowdAllowed() : m.boss?.powers?.allowed;
-    return { fen: m.phase.board.fen as string, allowed: (allowed ?? null) as string[] | null };
+    return { fen: m.phase.board.fen as string, allowed: (allowed ?? null) as string[] | null, powers: m.boss?.powers ?? null };
   }, from);
 
 /** Whether `move` (lan) leaves the game going: no mate, stalemate or draw after it. */
@@ -100,19 +100,23 @@ export function goesOn(fen: string, move: string): boolean {
 export type Choice = {
   /** The moves the game takes (lan; null: every legal one). */
   allowed?: readonly string[] | null;
-  /** The moves this test can play at all (lan, and chess.js's move). */
-  keep?: (move: string, m: Move) => boolean;
+  /** The moves this test can play at all (lan, chess.js's move, and the boss's powers when a page-level picker reads them). */
+  keep?: (move: string, m: Move, powers: any) => boolean;
   /** These first, in order, when the game takes them and `keep` does (captures too). */
   want?: readonly string[];
   /** Then pickMove's order: a quiet move, `prefer`'s first (default: a knight's), never one that lets the other side mate at once. */
   prefer?: (m: Move) => boolean;
 };
 
+/** Whether the game takes `move` (lan) in `fen`: legal, and in `allowed` (null: every legal move). */
+export const takes = (fen: string, allowed: readonly string[] | null, move: string): boolean =>
+  (!allowed || allowed.includes(move)) && new Chess(fen).moves({ verbose: true }).some((m) => m.lan === move);
+
 /** Your move, picked without the engine (`want`'s first, else pickMove over the moves kept); null when no move is kept. */
-export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer = (m) => m.piece === "n" }: Choice = {}): string | null {
+export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer = (m) => m.piece === "n" }: Choice = {}, powers: any = null): string | null {
   const ok = new Chess(fen)
     .moves({ verbose: true })
-    .filter((m) => (!allowed || allowed.includes(m.lan)) && keep(m.lan, m))
+    .filter((m) => (!allowed || allowed.includes(m.lan)) && keep(m.lan, m, powers))
     .map((m) => m.lan);
   const wanted = want.find((m) => ok.includes(m));
   if (wanted) return wanted;
@@ -137,8 +141,8 @@ async function turnFor(page: Page, { from = "powers", wait = {} }: OnPage): Prom
  * list by default; `from`). For a test that just needs the game to go on, or wants certain moves (`want`, `prefer`).
  */
 export async function quietMove(page: Page, choice: Omit<Choice, "allowed"> & OnPage = {}): Promise<string> {
-  const { fen, allowed } = await turnFor(page, choice);
-  const move = chooseMove(fen, { ...choice, allowed });
+  const { fen, allowed, powers } = await turnFor(page, choice);
+  const move = chooseMove(fen, { ...choice, allowed }, powers);
   if (!move) throw new Error(`quietMove: no move kept in ${fen} (allowed: ${allowed?.join(" ") ?? "every move"})`);
   return move;
 }
@@ -148,8 +152,8 @@ export async function quietMove(page: Page, choice: Omit<Choice, "allowed"> & On
  * the phase to move on (false: doesn't wait). Returns the move.
  */
 export async function playQuiet(page: Page, { timeout = 10_000, ...choice }: Omit<Choice, "allowed"> & OnPage & { timeout?: number | false } = {}): Promise<string> {
-  const { fen, allowed } = await turnFor(page, choice);
-  const move = chooseMove(fen, { ...choice, allowed });
+  const { fen, allowed, powers } = await turnFor(page, choice);
+  const move = chooseMove(fen, { ...choice, allowed }, powers);
   if (!move) throw new Error(`playQuiet: no move kept in ${fen} (allowed: ${allowed?.join(" ") ?? "every move"})`);
   if (timeout === false) await submitMove(page, move, fen);
   else await submit(page, move, fen, timeout);
@@ -170,6 +174,7 @@ export async function engineMove(
     only,
     want = [],
     prefer,
+    engine,
     ...on
   }: {
     keep?: (move: string, fen: string) => boolean;
@@ -177,10 +182,12 @@ export async function engineMove(
     only?: (move: string, fen: string) => boolean;
     want?: readonly string[];
     prefer?: (move: string, fen: string) => boolean;
+    /** The engine's ranking, already asked for this position (engineTop). */
+    engine?: { fen: string; top: { move: string; expected?: number }[] };
   } & OnPage = {},
 ): Promise<string> {
   const { allowed } = await turnFor(page, on);
-  const { fen, top } = (await engineTop(page)) as { fen: string; top: { move: string; expected?: number }[] };
+  const { fen, top } = (engine ?? (await engineTop(page))) as { fen: string; top: { move: string; expected?: number }[] };
   const ranked = top.filter((t) => (!allowed || allowed.includes(t.move)) && keep(t.move, fen));
   const best = ranked[0]?.expected;
   const fine = ranked.filter((t) => within === undefined || best === undefined || (t.expected ?? -Infinity) >= best - within).map((t) => t.move);
@@ -191,6 +198,13 @@ export async function engineMove(
   const fallback = chooseMove(fen, { allowed, keep: (mv) => keep(mv, fen) && (!only || only(mv, fen)), prefer: prefer ? (m) => prefer(m.lan, fen) : (m) => m.piece === "n" });
   if (!fallback) throw new Error(`engineMove: no move kept in ${fen}`);
   return fallback;
+}
+
+/** Plays an engineMove (its options) through the match's hook, then waits `timeout` (default 10 s) for the phase to move on. Returns it. */
+export async function playBest(page: Page, { timeout = 10_000, ...opts }: Parameters<typeof engineMove>[1] & { timeout?: number } = {}): Promise<string> {
+  const move = await engineMove(page, opts);
+  await submit(page, move, undefined, timeout);
+  return move;
 }
 
 /**
