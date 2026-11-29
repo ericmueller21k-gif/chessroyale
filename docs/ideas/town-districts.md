@@ -7,7 +7,7 @@ Phase 4 of the town's structure (`DESIGN.md` on `claude/town-architecture`, "Onl
 
 - **A district** is a named piece of the plan: `street-plan.json` `districts` (an id, a name and the squares it covers), 12 today. A
   picture is filed under the one district that draws it, a district's pictures on one full page (`full.<district>`; what only one
-  town draws there, a page of its own), so adding a building changes its district's file and no other. One that several draw
+  town draws there, a page of its own), so adding a building usually changes its district's file and no other. One that several draw
   (one page, `shared`), and the sidekicks' frames, under `common`. A district's files and `common`'s are everything it draws.
 - **The far copy:** each district's pictures again at half size (each halved by a 2 x 2 box of its premultiplied pixels, packed as
   the full pages are): one file a district and its towns, not one a group. None for `common`.

@@ -7,3 +7,13 @@ Town phase 4, job C: done (branch claude/town-phase4c, main merged in after #106
 - My calls, for the director: the far copy is drawn only where a full page isn't in (not by size); home still fetches full pages
   only; manifest v5 (places' top rows; each place's face in common); TOWN_PICTURES.atlasPages 6, fullAhead 6, swapGap 4, againMs 10 s.
 - For job D: atlasPages must hold a reach's worth of districts (docs/ideas/town-districts.md, "For job D, from job C").
+- The director's message about job B's review reached this session after the work above was pushed (read 04:36 UTC). Where it stands:
+  1. 2D reads: not option (a) as written. Each place's face is common's (every boss's first frame; the three homes whose own
+     picture is their face), each place's top row is the manifest's, hit masks come from whichever copy is in. Option (a) in full
+     would put every prop's first frame in common, and the props include every street front: most of the town, not 20 to 30 small
+     pictures. Say if you want the homes' first frames in common too (about 0.5 M pixels).
+  2. District lines: not moved, and reach is still measured from a district's squares; fullAhead (6 squares) covers a lot across a
+     line (3 at most) and Pig's walk, for the loading card and for what may be let go. Pictures' extents: not built.
+  Nits: far texels are mapped as w/2 (done before); the area page's far-copy numbers, "usually", and a readable error at
+  pictures.ts placeAt: done in the last commit.
+

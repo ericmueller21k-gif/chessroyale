@@ -15,7 +15,7 @@
  * - districts (phase 4, job B: docs/ideas/town-districts.md): a picture is filed under the one district of the plan it's drawn in
  *   (town/districts.ts), every picture of a district on one page (`full.<district>`: until Nov 29 a page a home, a street's row,
  *   the park…, 66 files a player's town; each file is a request and a decode under the loading card, about 10 ms on the slowed
- *   phone). So adding a building changes its district's file and no other. Under `common` if more than one district draws it (the
+ *   phone). So adding a building usually changes its district's file and no other. Under `common` if more than one district draws it (the
  *   lamps, most hedges, a building that stands in two: one page, `shared`) and for the sidekicks, who walk everywhere (a page each).
  *   A district's files and `common`'s are everything it draws.
  * - far copies: each district's pictures again at half size (`halve`), packed as the full ones are: one file a district and its

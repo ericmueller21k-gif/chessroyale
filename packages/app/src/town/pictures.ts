@@ -201,7 +201,11 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   const out: Want[] = [];
   // Where each stands (phase 4): a place's ground's middle, a lot's, a prop's square. A home's box stands where its place does.
   const lotAt = (l: StreetLot) => districtAt(l.c0 + (l.w - 1) / 2, l.r0 + (l.d - 1) / 2);
-  const placeAt = (i: number) => districtAt(art.places[i]!.cx, art.places[i]!.cy);
+  const placeAt = (i: number) => {
+    const pl = art.places[i];
+    if (!pl) throw new Error("town pictures: a figure's home isn't one of this town's places");
+    return districtAt(pl.cx, pl.cy);
+  };
   const propAt = (i: number) => (PROPS[i]!.kind === "front" ? lotAt(STREET_BUILDINGS[PROPS[i]!.lot!]!) : districtAt(PROPS[i]!.c, PROPS[i]!.r));
   const boxAt = (b: BoxInst) => {
     const hi = b.home ? art.places.findIndex((h) => h.id === b.home) : -1;
