@@ -79,7 +79,7 @@
  */
 import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type Rng, type Settings } from "@chessroyale/core";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type Opening } from "@chessroyale/chess";
+import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 
 /** A hopper row's Turf, finished: his and your squares as the battle ended. */
@@ -706,7 +706,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               return true;
             }
             if (out.forced) {
-              const forced = await runner.playDarkForced(engines[0]);
+              const forced = (await runner.playStep(engines, "crowdPick"))?.result as string;
               (runner as unknown as { planned: Map<string, string> }).planned.set(pl.id, forced);
               const [best] = await engines[0]!.topMoves(fen, 1);
               const both = best ? await engines[0]!.scoreMoves(fen, [best.move, forced]) : [];
@@ -721,6 +721,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         return false;
       };
       const t0 = Date.now();
+      // (Chandy's Dodge under way: his powers as its first round began, for its log at its end.)
+      let dodgeFrom: NonNullable<NonNullable<typeof runner.boss>["powers"]> | null = null;
       while (!runner.isOver()) {
         if (bossId === "chandy") chandyLook();
         if (bossId === "birdie") birdieLook();
@@ -730,118 +732,11 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           break;
         }
         if (runner.bossToMove()) {
-          if (bossId === "chandy" && runner.queenLockDue()) {
-            // (Chandy's queen lock: his whole turn, unless the pass guard has it wait: then his move.)
-            const at = runner.boss!.crowdMoves;
-            await runner.playQueenLock(engines).catch(() => runner.applyQueenLock(null));
-            (runner.bossToMove() ? chandy.aimWaits : chandy.aims).push(at);
-            chandyLook();
-          }
-          if (runner.lightsOutDue()) {
-            ults.push({ kind: "lightsout", turn: runner.boss!.crowdMoves });
-            runner.startLightsOut();
-            runner.finishLightsOut({});
-          }
-          if (runner.bounceDue()) {
-            ults.push({ kind: "bounce", turn: runner.boss!.crowdMoves });
-            await runner.playBounce(engines).catch(() => runner.applyBounce(null));
-          }
-          for (let step = runner.alfilStep(); step; step = runner.alfilStep()) {
-            if (step === "slam") {
-              // (Every Slam tried is logged; one that lifts nothing keeps the meter and comes again on his next turn, so
-              // only one that lifts counts as an ultimate.)
-              const at = runner.boss!.crowdMoves;
-              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-              const scored = await slamScores(engines, fen, runner.alfilCandidates());
-              const pick = scored ? pickSlam(scored.before, scored.outs) : null;
-              const lifted = runner.applyAlfil(pick?.fen ?? null, pick?.loss ?? null, step);
-              const p = runner.boss!.powers!;
-              if (lifted) ults.push({ kind: "slam", turn: at });
-              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? p.slam!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
-              continue;
-            }
-            if (step === "tusks") alfil.casts++;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const ahead = runner.alfilFusionAhead();
-            if (ahead) alfil.fuseLanding++;
-            const pick = await fuseFrom(engines, fen, runner.alfilCandidates(), undefined, ahead);
-            // (His fusion spends his whole turn: the pass guard may have it wait, logged with what it would have cost.)
-            const answer = step === "fuse" ? passAnswer(pick) : (pick?.fen ?? null);
-            if (answer === PASS_WAIT) alfil.waits.push({ at: runner.boss!.crowdMoves, gain: pick!.gain });
-            runner.applyAlfil(answer, null, step);
-            const f = runner.boss!.powers!.fusion;
-            if (step === "fuse" && answer !== PASS_WAIT) f?.to ? alfil.fused++ : alfil.nowhere++;
-            if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);
-          }
-          if (bossId === "hopper" && runner.carrotDue()) {
-            // (The Carrot Patch's cast: his whole turn, unless the pass guard has it wait: then his turn goes on.)
-            const at = runner.boss!.crowdMoves;
-            const before = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const passed = passTurn(before)!;
-            const spots = carrotSpots(passed, runner.boss!.crowdSide);
-            const answer = await castAnswer(engines, before);
-            runner.applyCarrots(answer);
-            const c = runner.boss!.powers!.carrots;
-            if (!c) {
-              carrots.waits.push(at);
-              continue;
-            }
-            const spot = (sq: string) => spots.find((x) => x.square === sq)!;
-            const round = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : -1);
-            carrots.cast = { at, squares: c.squares, leads: c.squares.map((sq) => spot(sq).lead), his: c.squares.map((sq) => round(spot(sq).his)), crowd: c.squares.map((sq) => round(spot(sq).crowd)) };
-            ults.push({ kind: "carrots", turn: at });
-            look();
-            continue;
-          }
-          if (bossId === "smudgy" && runner.repaintDue()) {
-            // (His Repaint: his whole turn, unless no pair fits the band: then his move.)
-            const at = runner.boss!.crowdMoves;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const candidates = runner.repaintCandidates();
-            // (repaintFrom's own steps, every pair's gain kept for the log.)
-            const scores = (await passScores(engines, fen, candidates, BOSS_POWERS.repaintNodes)) ?? [];
-            const gains = scores.map((x) => Math.round(x.gain * 100) / 100).sort((a, b) => a - b);
-            const pick = repaintPick(scores, runner.repaintAny());
-            const done = runner.applyRepaint(pick?.fen ?? null, pick?.gain ?? null);
-            if (done) {
-              smudgy.repaints.push({ at, of: candidates.length, gain: pick!.gain, pawn: done.pawn, piece: done.piece, gains });
-              ults.push({ kind: "repaint", turn: at });
-              look();
-              continue;
-            }
-            smudgy.waits.push({ at, of: candidates.length, gains });
-          }
-          if (bossId === "gardener" && runner.waterDue()) {
-            // (His watering: his whole turn, unless the pass guard has it wait (or no answer): then his move.)
-            const at = runner.boss!.crowdMoves;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const ask = runner.waterAsk()!;
-            const tw = Date.now();
-            const { answer, pick } = await waterAnswer(engines, fen, ask, runner.waterAny());
-            const ms = Date.now() - tw;
-            const done = runner.applyWater(answer, pick?.gain ?? null);
-            const tally = (ks: readonly string[]) => ks.reduce<Record<string, number>>((t, k) => ((t[k] = (t[k] ?? 0) + 1), t), {});
-            if (done) {
-              garden.waterings.push({
-                at,
-                seeds: done.seeds,
-                rolled: tally(done.rolled),
-                placed: tally(done.growth.map((x) => x.kind)),
-                dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))),
-                gain: done.gain,
-                looks: pick?.looks ?? 0,
-                ms,
-                own: done.growth.filter((x) => x.own).length,
-                jackpot: !!done.jackpot,
-              });
-              garden.plants += done.growth.filter((x) => x.kind === "plant").length;
-              ults.push({ kind: "water", turn: at });
-              look();
-              continue;
-            }
-            garden.waits.push({ at, seeds: ask.kinds.length, gain: pick?.gain ?? null, answer: answer === PASS_WAIT ? "wait" : answer || "none" });
-          }
-          if (bossId === "hopper") {
+          // (Chub & Chirp's pawns nose to nose, once a turn of theirs, before their hop and after a Carrot Patch that waited.)
+          let looked = false;
+          const hopLook = () => {
+            if (looked || bossId !== "hopper") return;
+            looked = true;
             const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
             const his = runner.boss!.crowdSide === "w" ? "b" : "w";
             const race = runner.boss!.powers!.carrots;
@@ -850,15 +745,102 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             const spent = (runner.boss!.powers!.hops ?? 0) >= BOSS_POWERS.hopMax;
             for (const r of refused) hopper.refused[r.why] = (hopper.refused[r.why] ?? 0) + 1;
             if (spent) hopper.refused.cap = (hopper.refused.cap ?? 0) + options.length;
-            if (runner.hopDue()) {
+          };
+          /**
+           * The steps this sim measures, by kind: each answered here on the sim's engines as the step's own answer would be, its numbers
+           * kept for the log, then landed (the runner's own landing). Every other step: the runner's (playStep).
+           */
+          const measured: Record<string, (at: number) => Promise<void>> = {
+            slam: async (at) => {
+              // (Every Slam tried is logged; one that lifts nothing keeps the meter and comes again on his next turn, so only one that
+              // lifts counts as an ultimate.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const scored = await slamScores(engines, fen, runner.alfilCandidates());
+              const pick = scored ? pickSlam(scored.before, scored.outs) : null;
+              const lifted = runner.applyAlfil(pick?.fen ?? null, pick?.loss ?? null, "slam");
+              const p = runner.boss!.powers!;
+              if (lifted) ults.push({ kind: "slam", turn: at });
+              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? p.slam!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
+            },
+            tusks: (at) => alfilCast("tusks", at),
+            fuse: (at) => alfilCast("fuse", at),
+            carrots: async (at) => {
+              // (The Carrot Patch's cast: his whole turn, unless the pass guard has it wait: then his turn goes on.)
+              const before = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const spots = carrotSpots(passTurn(before)!, runner.boss!.crowdSide);
+              runner.applyCarrots(await castAnswer(engines, before));
+              const c = runner.boss!.powers!.carrots;
+              if (!c) return void carrots.waits.push(at);
+              const spot = (sq: string) => spots.find((x) => x.square === sq)!;
+              const round = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : -1);
+              carrots.cast = { at, squares: c.squares, leads: c.squares.map((sq) => spot(sq).lead), his: c.squares.map((sq) => round(spot(sq).his)), crowd: c.squares.map((sq) => round(spot(sq).crowd)) };
+              ults.push({ kind: "carrots", turn: at });
+            },
+            repaint: async (at) => {
+              // (His Repaint: his whole turn, unless no pair fits the band: then his move. repaintFrom's own steps, every pair's gain kept.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const candidates = runner.repaintCandidates();
+              const scores = (await passScores(engines, fen, candidates, BOSS_POWERS.repaintNodes)) ?? [];
+              const gains = scores.map((x) => Math.round(x.gain * 100) / 100).sort((a, b) => a - b);
+              const pick = repaintPick(scores, runner.repaintAny());
+              const done = runner.applyRepaint(pick?.fen ?? null, pick?.gain ?? null);
+              if (!done) return void smudgy.waits.push({ at, of: candidates.length, gains });
+              smudgy.repaints.push({ at, of: candidates.length, gain: pick!.gain, pawn: done.pawn, piece: done.piece, gains });
+              ults.push({ kind: "repaint", turn: at });
+            },
+            water: async (at) => {
+              // (His watering: his whole turn, unless the pass guard has it wait (or no answer): then his move.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const ask = runner.waterAsk()!;
+              const tw = Date.now();
+              const { answer, pick } = await waterAnswer(engines, fen, ask, runner.waterAny());
+              const ms = Date.now() - tw;
+              const done = runner.applyWater(answer, pick?.gain ?? null);
+              const tally = (ks: readonly string[]) => ks.reduce<Record<string, number>>((t, k) => ((t[k] = (t[k] ?? 0) + 1), t), {});
+              if (!done) return void garden.waits.push({ at, seeds: ask.kinds.length, gain: pick?.gain ?? null, answer: answer === PASS_WAIT ? "wait" : answer || "none" });
+              garden.waterings.push({ at, seeds: done.seeds, rolled: tally(done.rolled), placed: tally(done.growth.map((x) => x.kind)), dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))), gain: done.gain, looks: pick?.looks ?? 0, ms, own: done.growth.filter((x) => x.own).length, jackpot: !!done.jackpot });
+              garden.plants += done.growth.filter((x) => x.kind === "plant").length;
+              ults.push({ kind: "water", turn: at });
+            },
+            hop: async () => {
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
               const candidates = runner.hopCandidates();
               const pick = candidates.length > 1 ? await hopFrom(engines, fen, candidates) : null;
               const h = runner.applyHop(pick?.fen ?? null)!;
               // (Their Pawn Bounce comes first when due: one a turn. Not a hop.)
               if (isHop(h)) hopper.hops.push({ at: h.at, from: h.from, over: h.over, to: h.to, of: candidates.length });
               if (hopperStepKind(h) === "turfHop") turf.hopArounds++;
-            }
+            },
+          };
+          /** Alfil's cast or fusion: the pair or square on the sim's engines (fuseFrom), the fusion's wait logged with what it would have cost. */
+          const alfilCast = async (step: "tusks" | "fuse", at: number) => {
+            if (step === "tusks") alfil.casts++;
+            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+            const ahead = runner.alfilFusionAhead();
+            if (ahead) alfil.fuseLanding++;
+            const pick = await fuseFrom(engines, fen, runner.alfilCandidates(), undefined, ahead);
+            // (His fusion spends his whole turn: the pass guard may have it wait, logged with what it would have cost.)
+            const answer = step === "fuse" ? passAnswer(pick) : (pick?.fen ?? null);
+            if (answer === PASS_WAIT) alfil.waits.push({ at, gain: pick!.gain });
+            runner.applyAlfil(answer, null, step);
+            const f = runner.boss!.powers!.fusion;
+            if (step === "fuse" && answer !== PASS_WAIT) f?.to ? alfil.fused++ : alfil.nowhere++;
+            if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);
+          };
+          // (His turn's steps (BossRules.steps), one after another: each the runner's, or measured here; then his move, if they left it his.)
+          for (let s = 0, step = runner.nextStep("hisTurn"); step && s < KIT_TURN_STEPS; s++, step = runner.nextStep("hisTurn")) {
+            if (step.kind !== "carrots") hopLook();
+            const at = runner.boss!.crowdMoves;
+            const measure = measured[step.kind];
+            if (measure) await measure(at);
+            else await runner.playStep(engines, "hisTurn");
+            // (A step that came as his ultimate: the turn it came.)
+            if (step.kind === "lightsout" || step.kind === "bounce") ults.push({ kind: step.kind, turn: at });
+            // (Chandy's queen lock: his whole turn, unless the pass guard has it wait: then his move.)
+            if (step.kind === "queenlock") (runner.bossToMove() ? chandy.aimWaits : chandy.aims).push(at);
+            if (bossId === "chandy") chandyLook();
           }
+          if (runner.bossToMove()) hopLook();
           // (Alfil's fusion is his move: then his turn is over.)
           if (runner.bossToMove()) {
             const at = runner.boss!.crowdMoves;
@@ -958,25 +940,25 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           look();
           continue;
         }
-        // (Chandy's Dodge, as the crowd's turn begins: the bots' votes, round by round; the second hit ends the battle.)
-        if (runner.dodgeDue()) {
-          const p0 = runner.boss!.powers!;
-          const d0 = p0.chandy!.dodge!;
-          ults.push({ kind: "dodge", turn: runner.boss!.crowdMoves });
-          while (runner.dodgeDue()) runner.finishDodgeRound({});
-          const d = runner.boss!.powers!.chandy!.dodge!;
-          // (`last`: warned and come on one turn: the last chance until Nov 26, none now. A Dodge from the crowd's mate comes after its move.)
-          const hits = d.results.filter((r) => r.hit).length;
-          chandy.dodges.push({ at: d0.at, rounds: d.results.length, hit: hits > 0, hits, won: hits >= BOSS_POWERS.chandy.dodgeHits, random: d.results.filter((r) => r.random).length, last: p0.warnAt === p0.ultAt, upgrades: p0.chandy!.upgrades });
-          continue;
-        }
-        if (runner.extraMoveDue()) {
-          if (await runner.playExtraMove(engines[0]) && bossId === "hopper") turf.doubles++;
-          continue;
-        }
-        if (runner.funhouseDue()) {
-          ults.push({ kind: "funhouse", turn: runner.boss!.crowdMoves + 1 });
-          await runner.playFunhouse(engines[0]);
+        // (A step as the crowd's turn begins (BossRules.steps): Chandy's Dodge round by round (the bots' votes; the second hit ends the
+        // battle), Dash's Scramble Rush (the bots' from the seed), his extra move, the funhouse: each the runner's, on these engines.)
+        const crowdStep = runner.nextStep();
+        if (crowdStep) {
+          const at = runner.boss!.crowdMoves;
+          const dodge0 = crowdStep.kind === "dodge" && !runner.boss!.powers!.chandy!.dodge!.results.length ? runner.boss!.powers! : null;
+          if (dodge0) ults.push({ kind: "dodge", turn: at });
+          if (crowdStep.kind === "funhouse") ults.push({ kind: "funhouse", turn: at + 1 });
+          if (dodge0) dodgeFrom = dodge0;
+          const done = await runner.playStep(engines);
+          if (crowdStep.kind === "extra" && done?.result && bossId === "hopper") turf.doubles++;
+          if (crowdStep.kind === "dodge" && runner.nextStep()?.kind !== "dodge" && dodgeFrom) {
+            const p0 = dodgeFrom;
+            dodgeFrom = null;
+            const d = runner.boss!.powers!.chandy!.dodge!;
+            // (`last`: warned and come on one turn: the last chance until Nov 26, none now. A Dodge from the crowd's mate comes after its move.)
+            const hits = d.results.filter((r) => r.hit).length;
+            chandy.dodges.push({ at: p0.chandy!.dodge!.at, rounds: d.results.length, hit: hits > 0, hits, won: hits >= BOSS_POWERS.chandy.dodgeHits, random: d.results.filter((r) => r.random).length, last: p0.warnAt === p0.ultAt, upgrades: p0.chandy!.upgrades });
+          }
           continue;
         }
         runner.deal();

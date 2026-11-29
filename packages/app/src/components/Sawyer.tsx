@@ -710,4 +710,22 @@ export const SAWYER_UI = {
       ),
     };
   },
+  turnMoments: (b) => sawyerMoments(b),
+  // (His split after his first move: the new half isn't on the board until the pawn cracks, and both are in the air (the moment draws
+  // them) until they've landed. His Saw Swap: the position before it until his half's blocks come loose, then without his half's
+  // pieces while they slide. The board doesn't animate those, a beat past each: a hold of the board alone goes under the rest.)
+  shownBoard: ({ boss, moments, now, fen }) => {
+    const split = moments.find((m) => m.kind === "split") ?? null;
+    const still = splitStill(split, now) || swapStill(moments, now);
+    const shown = splitFen(boss.powers?.split, split, now, fen);
+    if (shown) return { fen: shown, still };
+    const swap = sawSwapBoard(boss, moments, now);
+    if (swap) return { ...swap, still };
+    return still ? { fen, still, under: true } : null;
+  },
+  jolt: ({ moment, now }) => boardSawJolt(moment, now),
+  // (His split, cuts and board saw too: the split plays seconds in, after his first move.)
+  prewarm: (ch) => {
+    if (ch.id === "sawyer") prewarmSawyer(ch.name);
+  },
 } satisfies BossUi;

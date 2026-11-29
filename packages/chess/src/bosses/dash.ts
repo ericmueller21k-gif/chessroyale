@@ -45,7 +45,7 @@ import { BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP, type BossPowerSettings
 import { playOnBoard, type BoardState } from "../boards.ts";
 import { applyMove, inCheck, legalMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
-import { powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
+import { pickOf, powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
 import { extraMoveCandidates, extraMoveFrom, passTurn } from "./hollow.ts";
 
 // ---------------- His moments ----------------
@@ -146,6 +146,30 @@ const scrambleMax = (s: Pick<BossPowerSettings, "maxUltimates"> = BOSS_POWERS): 
 
 export const DASH: BossRules = {
   id: "dash",
+  // (As the crowd's turn begins: the Scramble Rush (people put the swept pieces back on a clock; a person at no screen puts none
+  // back), then, the Rush failed, his extra move.)
+  steps: [
+    {
+      kind: "rush",
+      when: "crowdTurn",
+      due: (b) => dashBattle.rushDue(b),
+      apply: (b, places) => dashBattle.finishRush(b, places && typeof places === "object" ? (places as Record<string, Record<string, unknown>>) : {}),
+      timed: { inputs: "placements", timeline: () => rushTimeline(), standIn: () => ({}) },
+    },
+    {
+      kind: "extra",
+      when: "crowdTurn",
+      due: (b) => dashBattle.extraMoveDue(b),
+      ask: () => ({}),
+      answer: async (engines, fen) => (await dashExtraMoveFrom(engines[0]!, fen)) ?? "",
+      play: (b, engines) => dashBattle.playExtraMove(b, engines[0]!),
+      apply: (b, answer) => dashBattle.applyExtraMove(b, pickOf(answer) || null),
+      moment: (played) => (played ? "rushExtra" : null),
+      extraMove: true,
+    },
+  ],
+  // (What plays while he thinks, his thinking waiting for it: his pop-off or "Hang on". BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state) => popOffMs(state),
   noTimeLoss: true,
   // At most maxUltimates.dash Time Scrambles a battle (Eric, Nov 6: "about twice a game"): then his meter stays empty, dimmed.
   get ultimateMax() {

@@ -16,7 +16,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, raidBossElo, type Settings } from "@chessroyale/core";
-import { HumanUciEngine, MatchRunner, legalMoves, materialSlips, type HumanPick, type Opening } from "@chessroyale/chess";
+import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, legalMoves, materialSlips, type HumanPick, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../src/maia-process.ts";
 
@@ -74,26 +74,14 @@ async function trace(bossId: string, raids: number, seed: number) {
         result = runner.finishBossBattle();
         break;
       }
+      // (Every step (BossRules.steps), on these engines, a timed one with nobody at the screen; then his move if they left it his.)
       if (runner.bossToMove()) {
-        if (runner.lightsOutDue()) {
-          runner.startLightsOut();
-          runner.finishLightsOut({});
-        }
-        if (runner.bounceDue()) await runner.playBounce(engines).catch(() => runner.applyBounce(null));
+        for (let s = 0; s < KIT_TURN_STEPS && runner.nextStep("hisTurn"); s++) await runner.playStep(engines, "hisTurn");
         if (runner.bossToMove()) await runner.playBoss(engines[0]);
         continue;
       }
-      if (runner.extraMoveDue()) {
-        await runner.playExtraMove(engines[0]);
-        continue;
-      }
-      if (runner.funhouseDue()) {
-        await runner.playFunhouse(engines[0]);
-        continue;
-      }
-      if (runner.dodgeDue()) {
-        // Chandy's Dodge (his meter, or your mate holding the battle): every round dodged, as the other drivers play it.
-        while (runner.dodgeDue()) runner.finishDodgeRound({});
+      if (runner.nextStep()) {
+        await runner.playStep(engines);
         continue;
       }
       runner.deal();

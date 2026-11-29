@@ -79,7 +79,7 @@ import { boardEnd, type BoardState } from "../boards.ts";
 import { applyMove, attackedSquares, exchangeNet, fenAtPly, kingAttacked, legalMoves, pieceAt, sideToMove, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { PASS_WAIT, VALUE, from, logit, other, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
+import { PASS_WAIT, VALUE, from, logit, other, pickOf, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
 import { heldIn, marksStop, type LayerMarks, type PieceMark, type SquareMark } from "../board-layer.ts";
 import { lands } from "./boingo.ts";
 import { passTurn } from "./hollow.ts";
@@ -1011,6 +1011,38 @@ function landMove(c: ChandyState, t: TurnContext): ChandyState {
 
 export const CHANDY: BossRules = {
   id: "chandy",
+  // (The queen lock at the start of his turn, his whole turn under the pass guard; his Dodge as the crowd's turn begins, round by round:
+  // each person's square, the bots' from the seed. A crowd that isn't there votes the safe square: a hit ends the battle.)
+  steps: [
+    {
+      kind: "queenlock",
+      when: "hisTurn",
+      due: (b) => chandyBattle.queenLockDue(b),
+      ask: () => ({}),
+      answer: async (engines, fen) => (await castAnswer(engines, fen)) ?? "",
+      play: (b, engines) => chandyBattle.playQueenLock(b, engines),
+      apply: (b, answer) => chandyBattle.applyQueenLock(b, pickOf(answer)),
+      wholeTurn: true,
+      passGuard: true,
+    },
+    {
+      kind: "dodge",
+      when: "crowdTurn",
+      due: (b) => chandyBattle.dodgeDue(b),
+      apply: (b, votes) => chandyBattle.finishDodgeRound(b, votes && typeof votes === "object" ? votes : {}),
+      timed: {
+        inputs: "square",
+        timeline: () => dodgeTimeline(),
+        standIn: (b) => {
+          const d = b.state.boss?.powers?.chandy?.dodge;
+          const safe = d?.rounds[d.results.length]?.safe;
+          return safe ? Object.fromEntries(b.alive().filter((pl) => !pl.isBot).map((pl) => [pl.id, safe])) : {};
+        },
+      },
+    },
+  ],
+  // (What plays while he thinks, his thinking waiting for it: the queen lock's shot, a taught capture's lock. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.chandyTurnMs(state),
   ultimateMax: BOSS_POWERS.maxUltimates["chandy"],
   spentMeterShown: true,
   // His own rage meter (Eric, Nov 16): from the fifth upgrade, over dodgeAfterMoves of your moves; nothing else fills or drains it.

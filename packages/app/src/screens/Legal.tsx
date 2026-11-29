@@ -231,7 +231,7 @@ function Privacy() {
             Your climbs: the floor each is on (or ended on), the bosses dealt for each floor so far, whether it's going, finished,
             lost or set aside (when signing in brought two climbs together, the lower one), the last floor result your device sent, when it began
             and last changed, and when a floor you're playing began (our server times it). Your best floor. The bosses you've unlocked by
-            beating them there, and when. A party's climb: your own copy
+            beating them there, and when; and when you saw a boss's farewell there, so it plays once. A party's climb: your own copy
             of it, which names the players who climbed it with you (their accounts), and theirs name you.
           </p>
         }

@@ -37,7 +37,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   build on the server (a dropped connection) just fails, for its caller to try again (Nov 25,
   [decision](../decisions/2026-11-25-stale-reload-only-for-a-deploy.md); it had thrown the Boss Battle screen back to home). A second
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
-  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
+  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). A new worker
+  takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
+  its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
+  ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
   (the e2e server's `/api/e2e/sw.js`, `e2e-sql.ts`, serves the next deploy's worker).
 - **A page the network answered is never replaced by the saved app** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md)):
   the worker's `navigate` branch passes on whatever the network answers (an error page, the site's gate's redirect to its login, which
@@ -227,7 +230,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   server's default) and `talkplus=SECONDS` (0 to 3: added to every speech line's read time), both read from the address
   once as the page opens, so they hold for the page (Oct 24), and `rideScale=K` (0.5 to 1.25: every ride drawn at that size
   under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `townsolo`
-  (the town's music always starts partway in, its first piano solo 37 s in; Nov 16). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
+  (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
+  floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
   - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; preferences
     and pages (`anim`, `trail`, `crates`); the town square's `crowd=N` (N more pawns with names, up to 100, wandering the

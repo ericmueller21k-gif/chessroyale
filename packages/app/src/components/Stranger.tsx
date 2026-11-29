@@ -578,7 +578,7 @@ if (typeof window !== "undefined") (window as unknown as { __stormArt?: typeof d
  * nor fade in again. It follows the ring: on while the ring draws (`keepShade`, each frame), eased out once the ring has been gone a
  * moment (the storm over, or its screen closed).
  */
-const shade = { el: null as HTMLElement | null, on: false, at: 0, watch: 0 as unknown as ReturnType<typeof setInterval>, out: 0 as unknown as ReturnType<typeof setTimeout> };
+const shade = { el: null as HTMLElement | null, on: false, at: 0, seen: false, watch: 0 as unknown as ReturnType<typeof setInterval>, out: 0 as unknown as ReturnType<typeof setTimeout> };
 const SHADE_GONE_MS = 400;
 function keepShade(now: number): void {
   shade.at = now;
@@ -595,7 +595,10 @@ function keepShade(now: number): void {
   }
   document.documentElement.classList.add("sg-shading");
   shade.el.classList.add("on");
-  shade.watch = setInterval(() => Date.now() - shade.at > SHADE_GONE_MS && dropShade(false), 200);
+  // (A hidden tab stops the frame loop, not the watch: the ring counts as drawn until the tab's back, so the shade never re-fades in.)
+  if (!shade.seen) document.addEventListener("visibilitychange", () => (shade.at = Date.now()));
+  shade.seen = true;
+  shade.watch = setInterval(() => (document.hidden ? (shade.at = Date.now()) : Date.now() - shade.at > SHADE_GONE_MS && dropShade(false)), 200);
 }
 /** The shade off: eased out, then taken away (`now`: at once, as his battle's screen closes). */
 function dropShade(now: boolean): void {
@@ -1047,5 +1050,16 @@ export const STRANGER_UI = {
         </>
       ),
     };
+  },
+  turnMoments: (b) => strangerTurnMoments(b),
+  // (His finisher, while he thinks: his move on the board from the moment it kills your piece, until his move shows; his storm's scene:
+  // the pieces it nudges aside off the board. Under everyone's board.)
+  shownBoard: ({ boss, moments, now, fen, orientation }) => {
+    const shown = strangerBoard(boss, moments, now, fen, orientation);
+    return shown ? { ...shown, under: true } : null;
+  },
+  // (His finisher's board art: his square's fire and ice, a piece burning.)
+  prewarm: (ch) => {
+    if (ch.id === "stranger") prewarmStranger();
   },
 } satisfies BossUi;

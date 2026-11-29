@@ -4,6 +4,8 @@ import type { ComponentChildren, JSX } from "preact";
 import type { ChandyMove, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
 import { bossKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import type { BossView } from "../game.ts";
+import type { PieceDecor } from "../board/types.ts";
+import type { Character } from "../characters/sprite.ts";
 import { BossFace, drawnX, playInPlace } from "./BossCharacter.tsx";
 import { BossEffect, BossMoment, type BoardItem } from "./BossEffect.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
@@ -177,6 +179,50 @@ export interface BossUi {
    * warning's too (Dash, Nov 3: his figure never covers a square).
    */
   inPlace?: boolean;
+  /**
+   * His moments while he thinks, at the start of his turn (Alfil's early landing, Moo's Full Moon, Birdie's train...), from his own
+   * view (on a floor of several, his own part). Left out: none. The boss screen gathers every boss's (turnMomentsOf).
+   */
+  turnMoments?: (boss: BossView) => Moment[];
+  /**
+   * What the board shows while one of his moments plays, instead of the game's position (Big Boy's pieces in the air, Birdie's
+   * train, Folio's Revision...); null: the position as it is. The boss screen asks every boss on the side in the screens' order and
+   * takes the first answer (shownBoardOf), so that order decides who wins when two answer at once.
+   */
+  shownBoard?: (p: ShownProps) => ShownBoard | null;
+  /** The board's jolt now (Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam); null: none. The first boss's answer, in the screens' order. */
+  jolt?: (p: { moments: readonly Moment[]; moment: Moment | null; now: number }) => "bump" | "crash" | null;
+  /** His drawings made ahead, in idle slices, once his figure is up (`ch`: the figure drawn there; a phone's bar may have its own). */
+  prewarm?: (ch: Character, boss: BossView) => void;
+  /** A new battle: his screen's own state forgotten (what he has shown, where his moments were). */
+  reset?: () => void;
+}
+
+/** What a boss's shownBoard is asked with: his own view (his part on a floor of several), the screen's moments, its clock, the board so far. */
+export interface ShownProps {
+  boss: BossView;
+  moments: readonly Moment[];
+  now: number;
+  /** The position the board shows so far (the game's, with the boards that go under every answer). */
+  fen: string;
+  orientation: "white" | "black";
+}
+
+/** What the board shows meanwhile (BossUi.shownBoard). */
+export interface ShownBoard {
+  fen: string;
+  /** The eval bar's position meanwhile (the one before his moment). Left out: the board's. */
+  evalFen?: string;
+  /** The board's last-move mark meanwhile (null: none). Left out: the board's own. */
+  lastMove?: string | null;
+  /** The board doesn't animate its changes meanwhile (his moment draws them). */
+  still?: boolean;
+  /** The newest move isn't named yet, in the dock or the move list (Smudgy's reveal under the paint). */
+  hush?: boolean;
+  /** What the board draws on its pieces meanwhile, instead of the battle's own (Puddles' plants). */
+  decor?: PieceDecor;
+  /** A board under the rest (Chandy's queen lock, the Stranger's finisher; a hold of the board only, Sawyer's): the next answers start from it. */
+  under?: boolean;
 }
 
 /**
