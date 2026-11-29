@@ -549,8 +549,9 @@ const STRIP = 64;
 /**
  * (Pure: tests) Where whole files go on the town's own layers of the atlas (`adopt`: a district's page, a far copy), each a rectangle
  * as it is (its pictures padded inside it already): on shelves, a file beside another where both fit across. A file let go (`free`)
- * leaves its place to the next that fits (the lowest shelf tall enough is taken first), and a shelf emptied at the bottom of its layer
- * is given back. Handed the files tallest first, the shelves fill as the atlas's pages do.
+ * leaves its place to the next that fits: the lowest shelf tall enough is taken first, an empty shelf taller than the file is cut in
+ * two (the rest stays a shelf of its own), empty shelves one under another join again, and one emptied at the bottom of its layer is
+ * given back. Handed the files tallest first, the shelves fill as the atlas's pages do.
  */
 export class FileRoom {
   /** Each layer's shelves, top down (each one's free runs across), and how far down it's filled. */
@@ -558,20 +559,29 @@ export class FileRoom {
   /** A place for a w x h file, taken: its layer (from 0), x and y. Null: none on `max` layers (nothing taken), or it's bigger than one. */
   place(w: number, h: number, max: number): { layer: number; x: number; y: number } | null {
     if (w < 1 || h < 1 || w > PAGE || h > PAGE) return null;
-    let on: { layer: number; shelf: { y: number; h: number; free: [number, number][] }; run: number } | null = null;
+    let on: { layer: number; k: number; run: number } | null = null;
+    let low = Infinity;
     for (let l = 0; l < this.layers.length && l < max; l++)
-      for (const shelf of this.layers[l]!.shelves) {
-        if (shelf.h < h || (on && on.shelf.h <= shelf.h)) continue;
+      this.layers[l]!.shelves.forEach((shelf, k) => {
+        if (shelf.h < h || shelf.h >= low) return;
         const run = shelf.free.findIndex((f) => f[1] >= w);
-        if (run >= 0) on = { layer: l, shelf, run };
-      }
+        if (run >= 0) [on, low] = [{ layer: l, k, run }, shelf.h];
+      });
     if (on) {
-      const f = on.shelf.free[on.run]!;
+      const { layer, k, run } = on as { layer: number; k: number; run: number };
+      const shelves = this.layers[layer]!.shelves;
+      const shelf = shelves[k]!;
+      // (An empty shelf taller than the file: the file's height of it, the rest a shelf of its own.)
+      if (shelf.h > h && empty(shelf)) {
+        shelves.splice(k + 1, 0, { y: shelf.y + h, h: shelf.h - h, free: [[0, PAGE]] });
+        shelf.h = h;
+      }
+      const f = shelf.free[run]!;
       const x = f[0];
       f[0] += w;
       f[1] -= w;
-      if (!f[1]) on.shelf.free.splice(on.run, 1);
-      return { layer: on.layer, x, y: on.shelf.y };
+      if (!f[1]) shelf.free.splice(run, 1);
+      return { layer, x, y: shelf.y };
     }
     for (let l = 0; l < max; l++) {
       const L = this.layers[l] ?? { shelves: [], top: 0 };
@@ -598,8 +608,17 @@ export class FileRoom {
       a[1] += b[1];
       shelf.free.splice(i, 1);
     }
-    // (The shelves emptied at the bottom of the layer: its room again, for a file of any height.)
-    for (let last = L.shelves[L.shelves.length - 1]; last && last.free.length === 1 && last.free[0]![1] === PAGE; last = L.shelves[L.shelves.length - 1]) {
+    // (Empty shelves one under another: one again, room for a taller file.)
+    for (let k = L.shelves.length - 1; k > 0; k--) {
+      const a = L.shelves[k - 1]!;
+      const b = L.shelves[k]!;
+      if (!empty(a) || !empty(b)) continue;
+      a.h += b.h;
+      L.shelves.splice(k, 1);
+    }
+    // (The one emptied at the bottom of the layer: its room again, for a file of any height.)
+    const last = L.shelves[L.shelves.length - 1];
+    if (last && empty(last)) {
       L.shelves.pop();
       L.top = last.y;
     }
@@ -613,6 +632,8 @@ export class FileRoom {
     return n;
   }
 }
+/** (`FileRoom`) A shelf with no file on it. */
+const empty = (shelf: { free: [number, number][] }) => shelf.free.length === 1 && shelf.free[0]![0] === 0 && shelf.free[0]![1] === PAGE;
 
 class GLPainter implements Painter {
   readonly kind = "webgl" as const;
@@ -1242,7 +1263,7 @@ class GLPainter implements Painter {
    * handed over, pictures that found no room, pictures placed where one let go had been, own-texture ones and their pixels; each
    * group's pages, pictures and texels; and the town's own files (`town`).
    */
-  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; reused: number; big: number; bigPx: number; groups: { pages: number; pictures: number; px: number }[]; town: { room: number; files: number; far: number; soft: number; farDraws: number } } {
+  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; reused: number; big: number; bigPx: number; groups: { pages: number; pictures: number; px: number }[]; town: { room: number; files: number; far: number; soft: number; bare: number; farDraws: number } } {
     const groups: { pages: number; pictures: number; px: number }[] = [];
     const of = (g: number) => (groups[g] ??= { pages: 0, pictures: 0, px: 0 });
     const fill = (town: boolean) => {
@@ -1261,9 +1282,11 @@ class GLPainter implements Painter {
     let bigPx = 0;
     /** (Phase 4) Pictures whose far copy alone is on the GPU: drawn soft, if they're drawn. */
     let soft = 0;
+    let bare = 0;
     for (const e of this.live) {
       if (!e.tex || e.gen !== this.gen) {
         if (e.far && e.fgen === this.gen) soft++;
+        else if (e.stand) bare++;
         continue;
       }
       kept++;
@@ -1275,8 +1298,9 @@ class GLPainter implements Painter {
     for (let g = 0; g < groups.length; g++) of(g);
     const files = [...this.files.values()].filter((f) => f.done);
     // (The town's own: the layers it may have, its files on the GPU and how many of them are far copies, the pictures only a far copy
-    // holds, and how many pictures the last frame drew from a far copy.)
-    const town = { room: this.quota[0] ?? this.town.length, files: files.length, far: files.filter((f) => f.far).length, soft, farDraws: this.farDraws };
+    // holds, the baked pictures with neither copy there (none, once the loading card has lifted), and how many pictures the last
+    // frame drew from a far copy.)
+    const town = { room: this.quota[0] ?? this.town.length, files: files.length, far: files.filter((f) => f.far).length, soft, bare, farDraws: this.farDraws };
     return { pages: this.cap, keptPages: this.pages.filter((p) => p.group === 0).length, keptFill: fill(true), spareFill: fill(false), kept, live: this.live.size, unkept: this.unkept, reused: this.reuses, big, bigPx, groups, town };
   }
 

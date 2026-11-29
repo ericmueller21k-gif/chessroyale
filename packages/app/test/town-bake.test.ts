@@ -9,7 +9,8 @@ import { unpng } from "../../../scripts/png.ts";
 import { DISTRICTS, START_DISTRICT, districtAt } from "../src/town/districts.ts";
 import { BAKED_NAME, COMMON, aheadOf, filesOf, halfOf, manifestFrom } from "../src/town/manifest.ts";
 import { ATLAS } from "../src/town/paint.ts";
-import { SHEET_ANIMS, sidekickFrame } from "../src/town/pictures.ts";
+import { BOSS_ART, SHEET_ANIMS, sidekickFrame } from "../src/town/pictures.ts";
+import { hasTownBoss, type HomeId } from "../src/town/world.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "../src/town/sidekick-sheets.ts";
 import PLAN from "../src/town/street-plan.json" with { type: "json" };
 
@@ -93,8 +94,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       expect(order[kind].map((i) => names[i])).toEqual(want.order);
       expect(want.order.length).toBeGreaterThanOrEqual(want.pictures.size);
       // What the renderer needs beside the pixels: each as this town works it out.
-      for (const k of ["roofs", "glows", "anims", "tops"] as const) {
-        expect(Object.keys(want[k]).length, k).toBeGreaterThan(50);
+      for (const k of ["roofs", "glows", "anims", "tops", "rows"] as const) {
+        expect(Object.keys(want[k]).length, k).toBeGreaterThan(k === "rows" ? 15 : 50);
         for (const [key, v] of Object.entries(want[k])) if (JSON.stringify(manifest[k][key]) !== JSON.stringify(v)) throw new Error(`${k} "${key}" differs`);
       }
       // A roof's pieces (one a face) lie on its sheet (its `/<n>` picture), a glow's on its own picture.
@@ -235,7 +236,21 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     const fileOf = (name: string) => manifest.files[manifest.pictures[name]?.[0] ?? -1];
     const homes = PLAN.lots.filter((l) => l.kind === "home" && fileOf(`house-${l.id}#0`));
     expect(homes.length).toBeGreaterThan(15);
-    for (const h of homes) expect(fileOf(`house-${h.id}#0`)!.district, `house-${h.id}`).toBe(districtAt(h.c0 + (h.w - 1) / 2, h.r0 + (h.d - 1) / 2));
+    // (Job C: a home with nobody of its own out front (a stand-in's, or no figure) shows its own picture as its face, on its chip and the
+    // map: that first frame is common's, in whole wherever you stand. So is every boss's first frame.)
+    const ownFace = (id: string) => !hasTownBoss({ id: id as HomeId });
+    for (const h of homes) expect(fileOf(`house-${h.id}#0`)!.district, `house-${h.id}`).toBe(ownFace(h.id) ? COMMON : districtAt(h.c0 + (h.w - 1) / 2, h.r0 + (h.d - 1) / 2));
+    expect(homes.filter((h) => ownFace(h.id)).map((h) => h.id).sort(), "the homes whose own picture is their face").toEqual(["recluse", "tower", "zebra"]);
+    for (const [id, ch] of Object.entries(BOSS_ART)) if (manifest.pictures[`${ch.id}#0`]) expect(fileOf(`${ch.id}#0`)!.district, `${id}'s face`).toBe(COMMON);
+    // (And each place's top row, where its name stands: the first row of its first frame with anything drawn, as the device used to read it.)
+    expect(Object.keys(manifest.rows).length).toBeGreaterThan(15);
+    for (const h of homes) {
+      const [f, x, y, w, hh] = manifest.pictures[`house-${h.id}#0`]!;
+      const pg = page(f);
+      let row = 0;
+      while (row < hh && !Array.from({ length: w }, (_, i) => pg.data[((y + row) * pg.w + x + i) * 4 + 3]).some(Boolean)) row++;
+      expect(manifest.rows[`house-${h.id}`], `house-${h.id}'s top row`).toBe(row);
+    }
     expect(fileOf("house-grex#0")!.name).toMatch(/^full\.park-e\.[0-9a-f]{12}\.png$/);
     // What more than one district draws (the lamps, most hedges, a building that stands in two) is common's, one page; the sidekicks'
     // frames, a page a sidekick, are the rest of it. (A hedge only one garden has is its district's.)
@@ -283,7 +298,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       if (!same && bad.length < 5) bad.push(name);
     }
     expect(bad, "pictures whose far copy isn't their 2 x 2 mean").toEqual([]);
-    expect(checked, "pictures with a far copy").toBeGreaterThan(1500);
+    // (Job C: 1,453, the places' faces common's now. Until then over 1,500.)
+    expect(checked, "pictures with a far copy").toBeGreaterThan(1400);
     // The far copies are a quarter of their districts' pixels (a little over: odd sides round up).
     const fullPx = Object.entries(baked.totals.districts).reduce((s, [d, t]) => s + (d === COMMON ? 0 : t.pixels), 0);
     expect(baked.totals.far.pixels / fullPx).toBeGreaterThan(0.25);

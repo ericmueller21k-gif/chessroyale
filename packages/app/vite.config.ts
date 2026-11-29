@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import { APP_CACHE } from "../core/src/settings.ts";
 import { TOWN_PICTURES_DIR, bakeTown, report, type BakeResult } from "../../scripts/bake-town.ts";
-import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, fetchOrder } from "./src/town/manifest.ts";
+import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, filesOf } from "./src/town/manifest.ts";
 
 const require = createRequire(import.meta.url);
 /** This config's own folder (packages/app): its files resolve from here, whichever folder Vite was started from. */
@@ -242,8 +242,8 @@ function maiaFileBytes(): Record<string, number> {
 
 // (`__TOWN_PICTURES__`, Nov 28, phase 1b: the baked town's manifest's name, by its contents. A build bakes here, before the app is
 // built, so the app is handed the name. The dev server is handed `order.json`, which names the latest bake's: `townPictures` above.)
-// (`__TOWN_PAGES__`: each town's files' names, as the manifest has them, in the order home fetches them ahead (`fetchOrder`: the full
-// pages, then the far copies), without reading the manifest: src/town/baked-files.ts. None in the dev server, where home fetches nothing ahead.)
+// (`__TOWN_PAGES__`: each town's pages' names, as the manifest has them. Home fetches them ahead by these, without reading the manifest:
+// src/town/baked-files.ts. None in the dev server, where home fetches nothing ahead.)
 export default defineConfig(async ({ command }) => {
   const baked = command === "build" ? await bakeTown(join(APP, "public", TOWN_PICTURES_DIR)) : null;
   if (baked) console.log(report(baked));
@@ -252,7 +252,7 @@ export default defineConfig(async ({ command }) => {
       __MAIA_FILE_BYTES__: JSON.stringify(maiaFileBytes()),
       __APP_VERSION__: JSON.stringify(VERSION),
       __TOWN_PICTURES__: JSON.stringify(baked?.manifestName ?? "order.json"),
-      __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, fetchOrder(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
+      __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },
     plugins: [stockfish(), maiaBox(), townPictures(), preact(), serviceWorker(), versionFile()],
     server: { host: true },
