@@ -1220,8 +1220,8 @@ export class LobbyCore {
       if (resident) existing.resident = true;
       else delete existing.resident;
       delete existing.maiaReady;
-      // (No host here: chosen now, as hostNow chooses: this device, unless it can't answer what's asked now (an old tab while a step is
-      // asked: the review's S2); nobody can, as it was.)
+      // (No host here: chosen now, as hostNow chooses (this device, as a rule; never an old tab while a step is asked: the review's S2);
+      // nobody can: as it was.)
       if (!this.r.hostId || !this.human(this.r.hostId)?.connected) this.r.hostId = this.hostNow() ?? this.r.hostId;
       // (A real person back while a resident hosts: the host is chosen again now, so the work in flight goes to the person's device
       // below, and the resident's late answer isn't heard: scores and bossMove come from the host alone. The review's m1.)

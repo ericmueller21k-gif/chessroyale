@@ -338,6 +338,10 @@ describe("boss powers online", () => {
     const { L: M, f: g } = battle([true, false]);
     expect(M.last("p2", "bossRequest")).toBeUndefined();
     expect(M.core.save().bossCheck!.asked).not.toContain("p2");
+    // (The old tab back, its hello as ever: it doesn't host the step either.)
+    M.core.connect(M.core.save().humans[1]!.token, undefined);
+    expect(M.core.save().hostId).not.toBe("p2");
+    expect(M.last("p2", "bossRequest")).toBeUndefined();
     M.advance(16_000);
     const fun = M.last("p2", "boss")!;
     expect(((g.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(g.fen))).toContain(fun.boss.powers!.funhouse!.move);
