@@ -8,13 +8,16 @@ Phase 4 of the town's structure (`DESIGN.md` on `claude/town-architecture`, "Onl
 - **A district** is a named piece of the plan: `street-plan.json` `districts` (an id, a name and the squares it covers), 12 today. A
   picture is filed under the one district that draws it (a street's row is so cut at the district lines); one that several draw
   (together one group, `shared`), and the sidekicks' frames, under `common`. A district's files and `common`'s are everything it draws.
-- **The far copy:** each page of a district's again at half size (each picture halved by a 2 x 2 box of its premultiplied pixels,
-  packed as the full pages are), a file of its own. None for `common`.
-- **Manifest v4:** each file's `district` and `far` (the file it is the half-size copy of); each picture's place on its far file; `start`.
-- **For job C, from its numbers:** the start square's own district (`park-c`) holds 6 pictures: what's drawn at over half size from
-  the start is several districts, so the loader asks for the districts within that distance (the plan's boxes give it), not for one.
-  A far copy is a quarter of its page's pixels but about 60% of its bytes (halving blends the flat colors PNG packs so well): the
-  win is decoding, uploading and GPU memory (6.2 of 14.3 M pixels for a player's first frame), less so the download.
+- **The far copy:** each district's pictures again at half size (each halved by a 2 x 2 box of its premultiplied pixels, packed as
+  the full pages are): one file a district and its towns, not one a group. None for `common`.
+- **Manifest v4:** each file's `district` and whether it's a far copy; each picture's far copy and place there; `start`.
+- **For job C, from its numbers:** a file costs a slowed phone about 10 ms to fetch and decode (a player's town went 48 → 66 files
+  with the same bytes and pixels: 0.74 → 0.91 s), so the far copies are a file a district, and a full page a district (not a group)
+  would bring 66 down to 36: worth doing with the loader. The start square's own district (`park-c`) holds 6 pictures: what's
+  drawn at over half size from the start is several districts, so the loader asks for the districts within that distance (the
+  plan's boxes give it), not for one. A far copy is a quarter of its pixels but about 80% of its bytes (halving blends the flat
+  colors PNG packs so well): the win is decoding, uploading and GPU memory (36 files and 6.2 of 14.3 M pixels for a player's first
+  frame), not the download (1.03 against 1.22 MB), unless the far copies get a PNG filter or fewer colors.
 - Home's idle fetch (`__TOWN_PAGES__`) still lists every page, as the app loads every page: it changes with the loader, to `aheadOf`.
 
 ## Job C: the app loads by district (full lane's e2e; about 5 hours)

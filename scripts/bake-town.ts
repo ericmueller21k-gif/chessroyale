@@ -17,13 +17,14 @@
  *   (town/districts.ts; a street's row is so cut at the district lines), or under `common` if more than one draws it (the props, the
  *   lamps, a building that stands in two: together one group there, `shared`) and for the sidekicks, who walk everywhere. So a
  *   district's files and `common`'s are everything it draws.
- * - far copies: each page of a district's again at half size, a file of its own (`.far`): each picture halved (`halve`) and packed as
- *   the full ones are. None for `common`, whose full pages a device always holds.
+ * - far copies: each district's pictures again at half size (`halve`), packed as the full ones are: one file a district and its
+ *   towns (`far.<district>`), not one a group, since a far copy is small and each file more is a request and a decode more under the
+ *   loading card (measured Nov 29: about 10 ms a file on the slowed phone). None for `common`, whose full pages a device always holds.
  * - the sidekicks' frames (phase 1c): each sheet (packages/app/src/town/sidekicks/<name>.png, made by scripts/bake-sidekicks.ts) cut
  *   into its frames, each a picture of its own with the atlas's clear pixels round it (`sidekick:<name>:<animation>#<frame>`), a
  *   file a sidekick. As a sheet a frame has 0 to 2 clear pixels at its edge, so a smoothed draw would read its neighbor.
- * - manifest.<hash>.json (`TownManifest`, town/manifest.ts): each file (its district; a far copy's full file), each picture's place
- *   (and its place on its far copy), the start district, the roofs' and glows' pieces, the
+ * - manifest.<hash>.json (`TownManifest`, town/manifest.ts): each file (its district; whether it's a far copy), each picture's place
+ *   (and its place on its district's far copy), the start district, the roofs' and glows' pieces, the
  *   animations' frame times, the boxes' tops. Named by its contents too (phase 1b): the build hands the app its name
  *   (`__TOWN_PICTURES__`), so an app the service worker kept reads its own town, never a newer one's.
  * - order.json: each town's loading screen's pictures in its order, by their index in the manifest's `pictures`, and the manifest's
@@ -75,6 +76,8 @@ export interface BakeResult {
 
 /** The group of every picture more than one district draws (`COMMON`'s, beside the sidekicks' own groups). */
 export const SHARED = "shared";
+/** A far copy's group: its district's pictures of every group, at half size. */
+export const FAR = "far";
 
 /** Some files' count, their pictures' pixels and their bytes. */
 export interface Sum {
@@ -178,7 +181,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     pad = mods[0]!.ATLAS.pad;
     start = mods[0]!.START_DISTRICT;
     districts = mods[0]!.DISTRICTS.map((d) => d.id);
-    for (const d of districts) if (!/^[a-z0-9][a-z0-9-]*$/.test(d) || d === COMMON || d === "far" || (TOWNS as readonly string[]).includes(d)) throw new Error(`town bake: "${d}" can't name a district (it goes in its files' names)`);
+    for (const d of districts) if (!/^[a-z0-9][a-z0-9-]*$/.test(d) || d === COMMON || (TOWNS as readonly string[]).includes(d)) throw new Error(`town bake: "${d}" can't name a district (it goes in its files' names)`);
     frameName = mods[0]!.sidekickFrame;
     anims = mods[0]!.SHEET_ANIMS;
     towns = mods.map((m) => m.bakeList());
@@ -258,8 +261,8 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     at: Set<string>;
     towns: Set<TownKind>;
     place: [file: number, x: number, y: number];
-    /** Its place on its file's far copy (none: `COMMON`'s). */
-    far: [x: number, y: number] | null;
+    /** Its place on its district's far copy (none: `COMMON`'s). */
+    far: [file: number, x: number, y: number] | null;
   }
   const stored = new Map<string, Stored>();
   for (const p of byName.values()) {
@@ -312,30 +315,30 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     pngs.push(body);
     return files.length - 1;
   };
-  /** Each full page's pictures, for its far copy (after every full file, so the full ones' indexes are the first). */
-  const fullPages: { file: number; list: Stored[] }[] = [];
   for (const key of [...sets.keys()].sort()) {
     const list = sets.get(key)!;
     const [district, group, ts] = key.split("|") as [string, string, string];
     const fileTowns = ts.split(",") as TownKind[];
     const only = fileTowns.length < TOWNS.length ? `.${fileTowns.join("-")}` : "";
     const { at, pages } = pack(list.map((s) => [s.px.w, s.px.h] as const));
-    pages.forEach((size, pg) => {
-      const on: Stored[] = [];
-      const file = writePage(list.map((s) => s.px), at, pg, size, { group, district, towns: fileTowns }, only, (i, x, y) => {
-        list[i]!.place = [files.length, x, y];
-        on.push(list[i]!);
-      });
-      if (district !== COMMON) fullPages.push({ file, list: on });
-    });
+    pages.forEach((size, pg) => writePage(list.map((s) => s.px), at, pg, size, { group, district, towns: fileTowns }, only, (i, x, y) => (list[i]!.place = [files.length, x, y])));
   }
+  // The far copies, after every full file (so the full ones' indexes are the first): each district's pictures of every group, halved,
+  // a file a (district, its towns)'s page.
   const fullFiles = files.length;
-  for (const { file, list } of fullPages) {
-    const full = files[file]!;
+  const farSets = new Map<string, Stored[]>();
+  for (const s of stored.values()) {
+    if (districtOf(s) === COMMON) continue;
+    const key = `${districtOf(s)}|${TOWNS.filter((t) => s.towns.has(t)).join(",")}`;
+    farSets.set(key, [...(farSets.get(key) ?? []), s]);
+  }
+  for (const key of [...farSets.keys()].sort()) {
+    const list = farSets.get(key)!;
+    const [district, ts] = key.split("|") as [string, string];
+    const fileTowns = ts.split(",") as TownKind[];
     const halves = list.map((s) => halve(s.px));
     const { at, pages } = pack(halves.map((h) => [h.w, h.h] as const));
-    if (pages.length !== 1) throw new Error(`town bake: ${full.name}'s pictures at half size don't pack onto one page`);
-    writePage(halves, at, 0, pages[0]!, { group: full.group, district: full.district, far: file, towns: full.towns }, `${full.towns.length < TOWNS.length ? `.${full.towns.join("-")}` : ""}.far`, (i, x, y) => (list[i]!.far = [x, y]));
+    pages.forEach((size, pg) => writePage(halves, at, pg, size, { group: FAR, district, far: true, towns: fileTowns }, fileTowns.length < TOWNS.length ? `.${fileTowns.join("-")}` : "", (i, x, y) => (list[i]!.far = [files.length, x, y])));
   }
   const pictures: TownManifest["pictures"] = {};
   for (const [name, p] of byName) {
@@ -363,7 +366,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     pixels: rows.reduce((n, r) => n + (keep(files[r.file]!, r.file) ? r.pixels : 0), 0),
     bytes: files.reduce((n, f, i) => n + (keep(f, i) ? f.bytes : 0), 0),
   });
-  const full = (f: TownFile) => f.far === undefined;
+  const full = (f: TownFile) => !f.far;
   const totals: BakeResult["totals"] = {
     names: byName.size,
     stored: stored.size,
@@ -383,20 +386,17 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
 }
 
 /**
- * The bake's report: a line a full file (its group, its district, who draws it, its pictures, pixels and bytes, and its far copy's
- * bytes), a line a district, then the totals and the time.
+ * The bake's report: a line a file (its group, its district, who draws it, its pictures, pixels and bytes; the far copies last), a
+ * line a district, then the totals and the time.
  */
 export function report(r: BakeResult): string {
   const mp = (n: number) => (n / 1e6).toFixed(2).padStart(6);
   const kb = (n: number) => (n / 1024).toFixed(0).padStart(6);
   const mb = (n: number) => (n / 1e6).toFixed(2);
-  const farOf = new Map(r.manifest.files.flatMap((f) => (f.far === undefined ? [] : [[f.far, f] as const])));
-  const lines = [`${"file".padEnd(58)} towns          pictures  pixels (M)      KB  far KB`];
+  const lines = [`${"file".padEnd(58)} towns          pictures  pixels (M)      KB`];
   for (const row of r.rows) {
     const f = r.manifest.files[row.file]!;
-    if (f.far !== undefined) continue;
-    const far = farOf.get(row.file);
-    lines.push(`${f.name.padEnd(58)} ${f.towns.join("+").padEnd(13)} ${String(row.pictures).padStart(9)}  ${mp(row.pixels).padStart(10)}  ${kb(f.bytes)}  ${far ? kb(far.bytes) : "-".padStart(6)}`);
+    lines.push(`${f.name.padEnd(58)} ${f.towns.join("+").padEnd(13)} ${String(row.pictures).padStart(9)}  ${mp(row.pixels).padStart(10)}  ${kb(f.bytes)}`);
   }
   const t = r.totals;
   lines.push(`${"district".padEnd(18)} files  pictures  pixels (M)      KB   far: files  pixels (M)      KB`);
