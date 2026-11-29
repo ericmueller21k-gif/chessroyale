@@ -15,7 +15,7 @@ import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
 /** quietMove's options here: `want`'s first, never onto his tower (that knocks it over); a minute for your move. */
-const offTower = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, keep: (_: string, m: Move, powers: any) => m.to !== (powers?.tower?.square ?? null) });
+const offTower = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, byName: true, keep: (_: string, m: Move, powers: any) => m.to !== (powers?.tower?.square ?? null) });
 /** How opaque a canvas over the board is at a square's middle. */
 const covered = (page: Page, square: string, canvas: string) =>
   squareAt(page, square).then((q) =>

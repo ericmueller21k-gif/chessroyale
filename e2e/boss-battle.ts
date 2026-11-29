@@ -104,6 +104,8 @@ export type Choice = {
   want?: readonly string[];
   /** Then pickMove's order: a quiet move, `prefer`'s first (default: a knight's), never one that lets the other side mate at once. */
   prefer?: (m: Move) => boolean;
+  /** pickMove's `byName`: within each rank, the moves in name order (the knights' shuffle), not chess.js's. */
+  byName?: boolean;
 };
 
 /** Whether the game takes `move` (lan) in `fen`: legal, and in `allowed` (null: every legal move). */
@@ -111,14 +113,14 @@ export const takes = (fen: string, allowed: readonly string[] | null, move: stri
   (!allowed || allowed.includes(move)) && new Chess(fen).moves({ verbose: true }).some((m) => m.lan === move);
 
 /** Your move, picked without the engine (`want`'s first, else pickMove over the moves kept); null when no move is kept. */
-export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer = (m) => m.piece === "n" }: Choice = {}, powers: any = null): string | null {
+export function chooseMove(fen: string, { allowed = null, keep = () => true, want = [], prefer = (m) => m.piece === "n", byName }: Choice = {}, powers: any = null): string | null {
   const ok = new Chess(fen)
     .moves({ verbose: true })
     .filter((m) => (!allowed || allowed.includes(m.lan)) && keep(m.lan, m, powers))
     .map((m) => m.lan);
   const wanted = want.find((m) => ok.includes(m));
   if (wanted) return wanted;
-  return ok.length ? pickMove(fen, { allowed: ok, prefer }) : null;
+  return ok.length ? pickMove(fen, { allowed: ok, prefer, byName }) : null;
 }
 
 /** A quiet move the game takes (pickMove: a knight's first unless `prefer` says otherwise; never one that lets the other side mate at once). */

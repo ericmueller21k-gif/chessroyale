@@ -88,7 +88,7 @@ test.describe("Don Dough", () => {
     await expect(page.locator(".dd-slot")).toHaveCount(BOSS_POWERS.doughLive);
     await expect(page.locator(".dd-slot.empty")).toHaveCount(BOSS_POWERS.doughLive);
     // Your move; his move, then his lump of dough: a pawn's (the test switch), on his half, its timer at doughTimers.p (8:00).
-    await playQuiet(page, { keep: offTheLumps });
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     let z = await zebraOf(page);
     expect(z.drops).toBe(1);
@@ -115,7 +115,7 @@ test.describe("Don Dough", () => {
     // A minute off each move, yours and his: 3 after yours, 2 after his.
     // (Read from the watcher, every frame: your move's minute comes off once the judge has scored it, which took over 5 s on CI's
     // desktop (main's run 43016010621), and a look after his move has already seen 2.)
-    await playQuiet(page, { keep: offTheLumps });
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     let s = await seen(page);
     const P = BOSS_POWERS.doughTimers.p;
@@ -135,12 +135,12 @@ test.describe("Don Dough", () => {
     expect(s.frames).toContain(`pRoll${mm(P - 1)}:6`);
     // (Down to 2: a minute off each move, yours and his.)
     for (let left = P - 2; left > 2; left -= 2) {
-      await playQuiet(page, { keep: offTheLumps });
+      await playQuiet(page, { keep: offTheLumps, byName: true });
       await yourMove(page);
       expect((await zebraOf(page)).lumps.find((l) => l.n === 0)?.left).toBe(left - 2);
     }
     // 1 after yours, 0 after his: it rises into his pawn (the guards allowing), the timer's ding, the dough's rise.
-    await playQuiet(page, { keep: offTheLumps });
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     z = await zebraOf(page);
     const rose = z.rise?.n === 0 ? z.rise : null;
@@ -153,7 +153,7 @@ test.describe("Don Dough", () => {
     } else expect(z.lumps.find((l) => l.n === 0)?.left).toBe(0);
     // Gold Plate by the admins' trigger: at the start of his turn after your move, his queen turns gold, and stays gold on the board.
     await page.locator(".ult-test").click();
-    await playQuiet(page, { keep: offTheLumps });
+    await playQuiet(page, { keep: offTheLumps, byName: true });
     await yourMove(page);
     z = await zebraOf(page);
     expect(z.gold.length).toBe(1);

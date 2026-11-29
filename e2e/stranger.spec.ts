@@ -23,7 +23,8 @@ const turnNow = (page: Page) =>
 
 /** Waits for your turn (the board in play, settled: yourMove), up to `ms`, and reads it. */
 /** Your move (chooseMove: a quiet one, a knight's first), never from `sq` unless nothing else can move. */
-const moveBut = (t: Turn, sq: string | null) => chooseMove(t.fen, { allowed: t.allowed, keep: (_, m) => m.from !== sq }) ?? chooseMove(t.fen, { allowed: t.allowed });
+const moveBut = (t: Turn, sq: string | null) =>
+  chooseMove(t.fen, { allowed: t.allowed, keep: (_, m) => m.from !== sq, byName: true }) ?? chooseMove(t.fen, { allowed: t.allowed, byName: true });
 async function turnIn(page: Page, ms = 60_000): Promise<Turn> {
   await yourMove(page, { timeout: ms });
   return (await turnNow(page))!;

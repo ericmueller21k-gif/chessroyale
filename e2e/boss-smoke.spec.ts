@@ -76,7 +76,7 @@ async function watchPowers(page: Page) {
 const seen = (page: Page) => page.evaluate(() => (window as any).__smoke as { kinds: string[]; ults: number; phases: string[] });
 
 /**
- * Your move: a quiet one (chooseMove: a knight's first, never one that lets him mate at once; the battle lasts). Once a position
+ * Your move: a quiet one (chooseMove: a knight's first by name, the knights' shuffle; never one that lets him mate at once). Once a position
  * (`done`: the positions already played from). Returns the position played from, or null. A piece Birdie's train is warned
  * for moves first (his test switch warns every turn: a king left on the line would end the battle before his ultimate).
  */
@@ -88,8 +88,8 @@ async function playOne(page: Page, done: Set<string>, first: string[] = []): Pro
   if (!s || done.has(s.fen)) return null;
   // (His planned first moves while the game takes them, else a piece off Birdie's warned square, else a quiet one: chooseMove.)
   const planned = first.length && takes(s.fen, s.allowed, first[0]!) ? first.shift() : undefined;
-  const warned = s.warned ? chooseMove(s.fen, { allowed: s.allowed, keep: (_, m) => m.from === s.warned }) : null;
-  await submitMove(page, planned ?? warned ?? chooseMove(s.fen, { allowed: s.allowed }), s.fen);
+  const warned = s.warned ? chooseMove(s.fen, { allowed: s.allowed, keep: (_, m) => m.from === s.warned, byName: true }) : null;
+  await submitMove(page, planned ?? warned ?? chooseMove(s.fen, { allowed: s.allowed, byName: true }), s.fen);
   done.add(s.fen);
   return s.fen;
 }

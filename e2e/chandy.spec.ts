@@ -176,7 +176,7 @@ test.describe("Chandy", () => {
       page.on("pageerror", (e) => errors.push(e.message));
       await battle(page, power);
       // (The switch: the move unlocked, the meter full after your first move: it lands as your second turn begins.)
-      await playQuiet(page);
+      await playQuiet(page, { byName: true });
       await yourMove(page);
       const s = await seen(page);
       expect(s.kinds).toContain(kind);
@@ -212,7 +212,7 @@ test.describe("Chandy", () => {
     await expect.poll(async () => (await seen(page)).king.some((t) => /queen/i.test(t) && /front|behind|block/i.test(t)), { timeout: 10_000 }).toBe(true);
     const upgrades = await page.evaluate(() => (window as any).match.boss.powers.chandy.upgrades as number);
     // (His turn was spent: no move of his on the board since yours.)
-    await playQuiet(page);
+    await playQuiet(page, { byName: true });
     await yourMove(page);
     s = await seen(page);
     expect(s.kinds).toContain("queenShot");
@@ -266,7 +266,7 @@ test.describe("Chandy", () => {
     });
     // (Each of your moves leaves a piece he can take for free; the switch has him take one as soon as he can: his first capture.)
     const hangs = (m: Move) => m.piece !== "k" && m.piece !== "q" && !m.captured && new Chess(m.before).isAttacked(m.to, "b") && !new Chess(m.after).isAttacked(m.to, "w");
-    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playQuiet(page, { prefer: hangs });
+    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playQuiet(page, { prefer: hangs, byName: true });
     const s = await seen(page);
     expect(s.kinds).toContain("lockOn");
     expect(s.kinds).toContain("upgrade");
@@ -291,8 +291,8 @@ test.describe("Chandy", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await battle(page, "dodge");
     // (The switch: the rifle whole from the start, the warning as your second turn begins, Dodge as your third does.)
-    await playQuiet(page);
-    await playQuiet(page);
+    await playQuiet(page, { byName: true });
+    await playQuiet(page, { byName: true });
     await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.dodge), { timeout: 30_000 }).toBe(true);
     const d = await page.evaluate(() => (window as any).match.boss.powers.chandy.dodge);
     // The warning volley first (no vote): "DODGE THE NEXT ONE!".

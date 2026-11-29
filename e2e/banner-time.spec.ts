@@ -23,7 +23,7 @@ const shownMs = BOSS_BANNER.ms + plusMs;
 
 /** Your move, by tapping its squares (after a real think). */
 /** quietMove's options here: a quiet move (no capture, no promotion), `want`'s first; a minute for your move. */
-const calm = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, keep: (_: string, m: Move) => !m.captured && !m.promotion });
+const calm = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, byName: true, keep: (_: string, m: Move) => !m.captured && !m.promotion });
 const state = (page: Page) => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
 
 type Seen = { banner: { first: number; last: number } | null; motion: number | null; gaps: number };

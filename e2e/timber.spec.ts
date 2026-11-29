@@ -85,7 +85,7 @@ test.describe("Timber", () => {
     const before = await strip(page);
     await expect.poll(() => strip(page), { timeout: 10_000 }).not.toBe(before);
     // Your move; his move, then his pawn drops on his half: the build moment, the plank on its square, the slot back to 0.
-    await playQuiet(page);
+    await playQuiet(page, { byName: true });
     await yourMove(page);
     const w = await page.evaluate(() => (window as any).match.boss.powers.workshop);
     expect(w.drops).toBe(1);
@@ -97,7 +97,7 @@ test.describe("Timber", () => {
     // The Gnaw by the admins' trigger: after his next move one of your pawns is eaten.
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     await page.locator(".ult-test").click();
-    await playQuiet(page);
+    await playQuiet(page, { byName: true });
     await yourMove(page);
     const after = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, gnaw: (window as any).match.boss.powers.workshop.gnaw }));
     expect(after.gnaw?.square).toBeTruthy();
@@ -216,7 +216,7 @@ test.describe("Timber", () => {
       const bar = await box(".boss-bar");
       // The Gnaw by the admins' trigger; his teeth and cast come on his turn after the warning.
       await page.locator(".ult-test").click();
-      await playQuiet(page);
+      await playQuiet(page, { byName: true });
       await yourMove(page);
       const geo = await page.evaluate(() => (window as any).__geo as { rest: Box[]; cast: Box[]; anims: string[] });
       const hit = (a: Box, b: Box | null) => !!b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];

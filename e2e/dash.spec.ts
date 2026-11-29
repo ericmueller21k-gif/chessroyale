@@ -93,7 +93,7 @@ test.describe("Dash", () => {
     await expect(page.locator(".tk-tally .tk-text")).toHaveText("−0:00");
     // Your move; his first move slaps (the test switch): slapBankSeconds off your bank, the time flying to him at the corner.
     const bank0 = await page.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.bankMs ?? null);
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     const d1 = await dash(page);
     expect(d1.slap).toMatchObject({ ms: BOSS_POWERS.slapBankSeconds * 1000, bank: true });
@@ -107,7 +107,7 @@ test.describe("Dash", () => {
     // Time Scramble by the admins' trigger: after his next move, TIME SCRAMBLE!, then your move has 5 seconds (the battle's first: Eric,
     // Nov 26, 5 s for 3 moves the first time, 3 s the second).
     await page.locator(".ult-test").click();
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     const clock = await page.evaluate(() => ({ ms: (window as any).match.phase.deadline - (window as any).match.phase.startsAt }));
     expect(clock.ms).toBe(BOSS_POWERS.scrambleSeconds[0]! * 1000);
@@ -129,7 +129,7 @@ test.describe("Dash", () => {
     // Still scrambled: this move too has 5 seconds and its countdown; a move in time is played as ever.
     expect(await page.evaluate(() => (window as any).match.phase.deadline - (window as any).match.phase.startsAt)).toBe(BOSS_POWERS.scrambleSeconds[0]! * 1000);
     await expect(page.locator(".dash-count")).toHaveAttribute("data-left", String(BOSS_POWERS.scrambleMoves - 1));
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // Nothing shifts: the board, your clock and Tick's tally kept their places and sizes all along.
     s = await seen(page);
     expect(s.board).toHaveLength(1);
@@ -151,8 +151,8 @@ test.describe("Dash", () => {
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     // (The test switch: its warning as the second turn begins, the scramble as the third does.)
-    await playQuiet(page, { wait: { settle: 100 } });
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     await expect(page.locator(".dash-count")).toBeVisible();
     const [count, board] = await Promise.all([page.locator(".dash-count").boundingBox(), page.locator(BOARD_SEL.wrap).boundingBox()]);
@@ -239,7 +239,7 @@ for (const [right, held] of [
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     await yourMove(page, { settle: 100 });
     await watchRush(page);
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // His move, then the warning a turn ahead: RAGE!, "Next turn: Scramble Rush", his line; nothing swept, your move as ever.
     await yourMove(page, { settle: 100 });
     expect(await page.evaluate(() => (window as any).match.boss.powers.dash.rush ?? null)).toBeNull();
@@ -247,7 +247,7 @@ for (const [right, held] of [
     expect(early.banners.some((b) => /RAGE!/.test(b) && /Next turn: Scramble Rush/.test(b))).toBe(true);
     await expect.poll(async () => ((await page.evaluate(() => (window as any).__rush)) as RushSeen).said.some((x) => (DASH_RUSH_LINES.warn as readonly string[]).includes(x)), { timeout: 10_000 }).toBe(true);
     expect(early.rushAt).toBe(0);
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // His move, then the Rush: the game's position frozen as it began.
     await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.rush), { timeout: 60_000 }).toBe(true);
     const start = await page.evaluate(() => {
@@ -431,8 +431,8 @@ test.describe("Dash's clock", () => {
     await yourMove(page, { settle: 100 });
     await watchClock(page);
     // (The test switch: the multi-hit comes on his second turn.)
-    await playQuiet(page, { wait: { settle: 100 } });
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     const seen = await page.evaluate(() => (window as any).__clock as ClockSeen);
     const hits = Object.values(seen.moments).filter((m) => m.kind === "clockFit");
@@ -455,7 +455,7 @@ test.describe("Dash's clock", () => {
     await watchClock(page);
     // (The test switch: the pop-off is his second turn's; his fourth's is his "Hang on" since Nov 26, its own test below. His pop-off
     // comes as your move before his turn does, so two of your moves reach it.)
-    for (let i = 0; i < 2; i++) await playQuiet(page, { wait: { settle: 100 } });
+    for (let i = 0; i < 2; i++) await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     const seen = await page.evaluate(() => (window as any).__clock as ClockSeen);
     const pops = Object.values(seen.moments).filter((m) => m.kind === "popOff").sort((x, y) => x.at - y.at);
@@ -506,7 +506,7 @@ test.describe("Dash's clock", () => {
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     await yourMove(page, { settle: 100 });
     await watchClock(page);
-    await playQuiet(page, { wait: { settle: 100 } });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     await yourMove(page, { settle: 100 });
     // Your second move: what it is, and from then each frame the board's two squares, your clock as shown, the bank and the moves.
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
