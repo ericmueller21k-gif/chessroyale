@@ -11,15 +11,17 @@
  *
  *   SOLO_STEPS_TRACE=before.txt npx vitest run --config packages/app/test/solo-steps-trace.config.ts
  *
- * Not part of `npm test` (its own config): a check by hand, for a change meant to move nothing.
+ * Not part of `npm test` (its own config): a check by hand, for a change meant to move nothing. Each battle plays on a fresh module
+ * graph (the app's, the rules' and the kit's state new: vi.resetModules) and its own kit clock (quickSearches), so it plays the same
+ * alone (SOLO_STEPS_ONLY) as in the list, and a change in one battle never shows in the ones after it (the review of #1086, N1).
+ * SOLO_STEPS_WIDE=1: the tower floors widened as the review of #1086 did (every pair with a step boss and five threes, two seeds).
  */
-import { afterAll, beforeAll, it, vi } from "vitest";
+import { afterAll, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
 import { BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
 import { legalMoves, type UciEngine } from "@chessroyale/chess";
-import { fakeEngine, hash, kitPairs, kitThrees, quickSearches } from "../../chess/test/boss-kit-lib.ts";
-import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
-import { SoloKeep, loadKeptSolo } from "../src/solo-kept.ts";
+import { hash, kitPairs, kitThrees } from "../../chess/test/boss-kit-lib.ts";
+import type { SoloMatch } from "../src/solo.ts";
 import type { FloorPlay, KeptGame } from "../src/tower.ts";
 
 const OUT = process.env.SOLO_STEPS_TRACE ?? "solo-steps-trace.txt";
@@ -29,16 +31,18 @@ const h = (v: unknown) => hash(JSON.stringify(v) ?? "").toFixed(10);
 const T0 = Date.UTC(2026, 10, 1, 12);
 const store = new Map<string, string>();
 const page = { listeners: new Map<string, () => void>() };
-let undoSearches: () => void;
 
-beforeAll(async () => {
-  await loadOpenings();
-  undoSearches = quickSearches();
-});
 afterAll(() => {
-  undoSearches?.();
   writeFileSync(OUT, lines.join("\n") + "\n");
 });
+
+/** A battle's own modules, loaded fresh (nothing kept from the battles before it), the opening library in them loaded. */
+async function fresh() {
+  vi.resetModules();
+  const [solo, kept, kit] = await Promise.all([import("../src/solo.ts"), import("../src/solo-kept.ts"), import("../../chess/test/boss-kit-lib.ts")]);
+  await solo.loadOpenings();
+  return { SoloMatch: solo.SoloMatch, SoloKeep: kept.SoloKeep, loadKeptSolo: kept.loadKeptSolo, kit };
+}
 
 function globals() {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
@@ -57,8 +61,8 @@ function undoGlobals() {
 }
 
 /** The battle's engine: the kit's stand-in (a pure function of the position), its re-check the same. */
-const engine = () => {
-  const e = fakeEngine();
+const engine = (kit: Awaited<ReturnType<typeof fresh>>["kit"]) => {
+  const e = kit.fakeEngine();
   return { ...e, scoreMovesAt: (fen: string, moves: string[]) => e.scoreMoves(fen, moves) } as unknown as UciEngine;
 };
 
@@ -105,6 +109,8 @@ const ONLY = process.env.SOLO_STEPS_ONLY ? new RegExp(process.env.SOLO_STEPS_ONL
 
 async function play(plan: Plan) {
   if (ONLY && !ONLY.test(plan.name)) return;
+  const { SoloMatch, SoloKeep, loadKeptSolo, kit } = await fresh();
+  const undoSearches = kit.quickSearches();
   globals();
   const t0 = Date.now();
   const rng = mulberry32(plan.seed);
@@ -113,7 +119,7 @@ async function play(plan: Plan) {
   const note = (s: string) => out.push(`  ${Date.now() - t0} ${s}`);
   const tower = plan.tower ? towerOf(note) : null;
   const make = () => {
-    const m = new SoloMatch([engine()], "Ann", plan.settings, false, !!plan.bots);
+    const m = new SoloMatch([engine(kit)], "Ann", plan.settings, false, !!plan.bots);
     if (tower) m.tower = tower;
     else {
       m.kept = new SoloKeep({ at: t0, bots: !!plan.bots, settings: () => m.settings, facts: () => ({ mode: "boss" as const, players: 1, team: null, bossId: plan.settings.bossId ?? "", bossElo: 1600 }), boss: () => m.runner?.boss?.id ?? null });
@@ -197,6 +203,7 @@ async function play(plan: Plan) {
   m.dispose();
   random.mockRestore();
   undoGlobals();
+  undoSearches();
 }
 
 const ALONE = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossDifficulty: 0, bossAloneMaia: 0, bossAloneClock: true, bossUnfinished: true, bossHidden: true, bossMaxMoves: 16, lastStandFrom: 999 } as Settings;
@@ -221,12 +228,13 @@ it("a Solo raid with bots, each boss with a step", async () => {
 }, 1_800_000);
 
 it("Battle Tower floors of two and three (one reloaded mid-floor)", async () => {
-  const sides = [...kitPairs().filter((s) => s.some((b) => STEP_BOSSES.includes(b))).filter((_, k) => k % 6 === 0), ...kitThrees(5)];
-  for (const [i, ids] of sides.entries()) {
+  const wide = !!process.env.SOLO_STEPS_WIDE;
+  const pairs = kitPairs().filter((s) => s.some((b) => STEP_BOSSES.includes(b)));
+  const sides = [...(wide ? pairs : pairs.filter((_, k) => k % 6 === 0)), ...kitThrees(5)];
+  // (Wide: each side again at a second seed, the trigger at your second move.)
+  for (const [i, ids] of [...sides, ...(wide ? sides : [])].entries()) {
     const floor = 2 + (i % 10);
     const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600, bossDifficulty: 0, bossAloneMaia: 0, bossHidden: false, bossUnfinished: false, bossMaxMoves: 16, lastStandFrom: 999, towerFloor: floor, bossId: ids[0]!, bossIds: ids, bossAvoid: "" } as Settings;
-    await play({ name: `tower ${floor} ${ids.join("+")}${i % 3 === 0 ? " reload" : ""}`, settings, seed: 900 + i, tower: true, reload: i % 3 === 0, trigger: 3 });
+    await play({ name: `tower ${floor} ${ids.join("+")}${i % 3 === 0 ? " reload" : ""}`, settings, seed: 900 + i, tower: true, reload: i % 3 === 0, trigger: i < sides.length ? 3 : 2 });
   }
-}, 1_800_000);
-
-void HUMAN;
+}, 3_600_000);
