@@ -31,6 +31,8 @@ import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
 import { BIRDIE_TOWN } from "../characters/birdie-figure.ts";
 import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
 import { lotArt, streetBoxes, type BoxInst } from "./boxes.ts";
+import { districtAt } from "./districts.ts";
+import { COMMON } from "./manifest.ts";
 import { bed, bush, hedgeFront, hedgeTop, shed } from "./dressing.ts";
 import { PIECE_ART } from "./houses/coliseum.ts";
 import { artOf } from "./houses/index.ts";
@@ -155,9 +157,10 @@ export type GlowOf = { of: "place"; i: number } | { of: "front"; i: number } | {
  * One thing the loading screen makes ready, in its order: a picture (a frame, a statue), or a roof's or a glow's (its sheets). `name`:
  * the picture's own, the same in every town and build that draws it (a frame's `<art>#<frame>`; `roof:<box>`, its faces' one painting;
  * `glow:<art>`; `statue:<id>`): two wants of one name are one picture's pixels. `group`: the piece of town it belongs to (`groupNames`).
- * `spec`: how it's painted (paint-jobs.ts `paintSpec`).
+ * `spec`: how it's painted (paint-jobs.ts `paintSpec`). `at`: every district this town draws the picture in (districts.ts; phase 4: the
+ * build's bake files it under its one district, or under `common`), whole once the list is made: the wants of one name share it.
  */
-export type Want = { name: string; group: string; spec: PaintSpec } & (
+export type Want = { name: string; group: string; spec: PaintSpec; at: ReadonlySet<string> } & (
   | {
       kind: "frame";
       cache: ArtCache;
@@ -195,70 +198,94 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
     return pr.kind === "front" ? lotGroup(STREET_BUILDINGS[pr.lot!]!) : PARK_KINDS.has(pr.kind) ? "park" : pr.kind === "piece" || pr.kind === "statue" ? "colosseum" : "props";
   };
   const boxGroup = (b: BoxInst) => (b.home === "coliseum" ? "colosseum" : b.home ? `home:${b.home}` : b.lot >= 0 ? lotGroup(STREET_LOTS[b.lot]!) : "props");
+  // Where each stands (phase 4): a place's ground's middle, a lot's, a prop's square. A home's box stands where its place does.
+  const lotAt = (l: StreetLot) => districtAt(l.c0 + (l.w - 1) / 2, l.r0 + (l.d - 1) / 2);
+  const placeAt = (i: number) => districtAt(art.places[i]!.cx, art.places[i]!.cy);
+  const propAt = (i: number) => (PROPS[i]!.kind === "front" ? lotAt(STREET_BUILDINGS[PROPS[i]!.lot!]!) : districtAt(PROPS[i]!.c, PROPS[i]!.r));
+  const boxAt = (b: BoxInst) => {
+    const hi = b.home ? art.places.findIndex((h) => h.id === b.home) : -1;
+    return hi >= 0 ? placeAt(hi) : b.lot >= 0 ? lotAt(STREET_LOTS[b.lot]!) : b.prop >= 0 ? propAt(b.prop) : districtAt(b.fx, b.fy);
+  };
+  const where = new Map<string, Set<string>>();
+  /** `name` is drawn in `district` too: its districts so far. */
+  const drawn = (name: string, district: string) => {
+    let s = where.get(name);
+    if (!s) where.set(name, (s = new Set()));
+    return s.add(district);
+  };
 
   const glowSeen = new Set<object>();
-  const glow = (key: object, group: string, ch: Character, spots: readonly LightSpot[], pools: readonly LightPool[], to: GlowOf) => {
+  const glow = (key: object, group: string, d: string, ch: Character, spots: readonly LightSpot[], pools: readonly LightPool[], to: GlowOf) => {
+    const at = drawn(`glow:${ch.id}`, d);
     if (glowSeen.has(key)) return;
     glowSeen.add(key);
-    out.push({ kind: "glow", name: `glow:${ch.id}`, group, spec: { kind: "glow", ch, spots, pools }, ch, spots, pools, to });
+    out.push({ kind: "glow", name: `glow:${ch.id}`, group, spec: { kind: "glow", ch, spots, pools }, at, ch, spots, pools, to });
   };
   const framesOf = new Map<ArtCache, Set<number>>();
-  const frame = (cache: ArtCache, k: number, group: string) => {
+  const frame = (cache: ArtCache, k: number, group: string, d: string) => {
     let m = framesOf.get(cache);
     if (!m) framesOf.set(cache, (m = new Set()));
     const fresh = !m.has(k);
     m.add(k);
-    out.push({ kind: "frame", name: `${cache.ch.id}#${k}`, group, spec: { kind: "frame", ch: cache.ch, k }, cache, k, fresh });
+    out.push({ kind: "frame", name: `${cache.ch.id}#${k}`, group, spec: { kind: "frame", ch: cache.ch, k }, at: drawn(`${cache.ch.id}#${k}`, d), cache, k, fresh });
   };
   const whole = new Set<ArtCache>();
-  const frames = (cache: ArtCache, group: string) => {
-    if (whole.has(cache)) return;
+  const frames = (cache: ArtCache, group: string, d: string) => {
+    const n = count(cache.ch);
+    if (whole.has(cache)) {
+      // (Listed already, by the first to show it: drawn here too.)
+      for (let k = 0; k < n; k++) drawn(`${cache.ch.id}#${k}`, d);
+      return;
+    }
     whole.add(cache);
-    for (let k = 0, n = count(cache.ch); k < n; k++) frame(cache, k, group);
+    for (let k = 0; k < n; k++) frame(cache, k, group, d);
   };
   const roofed = new Set<object>();
   const roof = (b: BoxInst) => {
     const fresh = !roofed.has(b.box);
     roofed.add(b.box);
-    out.push({ kind: "roof", name: `roof:${b.box.id}`, group: boxGroup(b), spec: { kind: "roof", b }, b, fresh });
+    out.push({ kind: "roof", name: `roof:${b.box.id}`, group: boxGroup(b), spec: { kind: "roof", b }, at: drawn(`roof:${b.box.id}`, boxAt(b)), b, fresh });
   };
 
   // The lights (Nov 26): every home's, front's, side's and lamp's glow, whatever the sky now (the clock brings dusk as you play).
   art.places.forEach((pl, i) => {
     const a = artOf(pl);
-    if (a.lights.length || a.pools.length) glow(a, placeGroup(i), a.ch, a.lights, a.pools, { of: "place", i });
+    if (a.lights.length || a.pools.length) glow(a, placeGroup(i), placeAt(i), a.ch, a.lights, a.pools, { of: "place", i });
   });
   PROPS.forEach((pr, i) => {
     if (pr.lot !== undefined) {
       const box = lotArt(STREET_BUILDINGS[pr.lot]!);
-      if (box.lights.length) glow(art.props[i]!, propGroup(i), box.front, box.lights, [], { of: "front", i });
+      if (box.lights.length) glow(art.props[i]!, propGroup(i), propAt(i), box.front, box.lights, [], { of: "front", i });
     }
-    if (pr.kind === "lamp") glow(PARK_LAMP, "park", PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, { of: "lamp" });
+    if (pr.kind === "lamp") glow(PARK_LAMP, "park", propAt(i), PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, { of: "lamp" });
   });
   for (const b of art.boxes)
     for (const side of [b.box.left, b.box.right, b.box.back ?? b.box.rear])
-      if (side?.lights.length) glow(side.ch, boxGroup(b), side.ch, side.lights, [], { of: "side", ch: side.ch });
+      if (side?.lights.length) glow(side.ch, boxGroup(b), boxAt(b), side.ch, side.lights, [], { of: "side", ch: side.ch });
   // Each box: its sides' and back's, its front's frames, its roof.
   for (const b of art.boxes) {
     const B = b.box;
     const g = boxGroup(b);
+    const d = boxAt(b);
     for (const side of [b.hideL ? null : B.left, b.hideR ? null : B.right, B.back ?? B.rear]) {
       if (!side) continue;
-      frame(art.wall(side.ch), 0, g);
+      frame(art.wall(side.ch), 0, g, d);
     }
     const hi = b.home ? art.places.findIndex((h) => h.id === b.home) : -1;
     const pi = hi < 0 ? art.propBox.indexOf(b) : -1;
     const front = hi >= 0 ? art.houses[hi] : pi >= 0 ? art.props[pi] : undefined;
-    if (front) for (let k = 0, n = count(front.ch); k < n; k++) frame(front, k, g);
+    if (front) for (let k = 0, n = count(front.ch); k < n; k++) frame(front, k, g, d);
     roof(b);
   }
-  for (const c of art.hedgeTops) frames(c, "props");
-  art.props.forEach((c, i) => frames(c, propGroup(i)));
-  art.houses.forEach((c, i) => frames(c, placeGroup(i)));
-  art.bosses.forEach((c, i) => frames(c, `home:${art.figures[i]!}`));
+  // (The hedges' tops: wherever a run of hedge stands.)
+  const hedgesAt = new Set(art.boxes.filter((b) => b.tile).map(boxAt));
+  for (const c of art.hedgeTops) for (const d of hedgesAt.size ? hedgesAt : [COMMON]) frames(c, "props", d);
+  art.props.forEach((c, i) => frames(c, propGroup(i), propAt(i)));
+  art.houses.forEach((c, i) => frames(c, placeGroup(i), placeAt(i)));
+  art.bosses.forEach((c, i) => frames(c, `home:${art.figures[i]!}`, placeAt(art.places.findIndex((h) => h.id === art.figures[i]))));
   STATUES.forEach((s, i) => {
     const name = `statue:${s.id}`;
-    out.push({ kind: "statue", name, group: "colosseum", spec: { kind: "frame", ch: statueArt(s.id, 1), k: 0 }, i });
+    out.push({ kind: "statue", name, group: "colosseum", spec: { kind: "frame", ch: statueArt(s.id, 1), k: 0 }, at: drawn(name, districtAt(s.c, s.r)), i });
   });
   return out;
 }

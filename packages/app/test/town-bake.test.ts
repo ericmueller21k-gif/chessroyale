@@ -6,10 +6,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BOSS_ADMIN_FIRST } from "@chessroyale/core";
 import { TOWNS, bakeTown, type BakeResult, type TownKind, type TownManifest, type TownOrder } from "../../../scripts/bake-town.ts";
 import { unpng } from "../../../scripts/png.ts";
-import { BAKED_NAME, filesOf, manifestFrom } from "../src/town/manifest.ts";
+import { DISTRICTS, START_DISTRICT, districtAt } from "../src/town/districts.ts";
+import { BAKED_NAME, COMMON, aheadOf, filesOf, halfOf, manifestFrom } from "../src/town/manifest.ts";
 import { ATLAS } from "../src/town/paint.ts";
 import { SHEET_ANIMS, sidekickFrame } from "../src/town/pictures.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "../src/town/sidekick-sheets.ts";
+import PLAN from "../src/town/street-plan.json" with { type: "json" };
 
 /**
  * The build bakes Chess Town's pictures (Nov 28, the town's structure, phase 1a: scripts/bake-town.ts, docs/decisions/2026-11-28-town-bake.md).
@@ -17,7 +19,7 @@ import { SIDEKICK_SHEETS, type SidekickSheet } from "../src/town/sidekick-sheets
  * painting code, is in the baked files pixel for pixel, at the place the manifest gives it, in a player's town and an admin's; with it
  * the roofs' and glows' pieces, the animations' frame times and the boxes' tops. And each frame of each sidekick the town shows (phase
  * 1c), cut from its sheet. (That the device's canvases are this list's pictures, in this order: e2e/perf.spec.ts, by the town's own
- * picture hash.)
+ * picture hash.) Phase 4, job B (Nov 29, docs/ideas/town-districts.md): the files are by district, each district's with a half-size far copy.
  */
 let dir = "";
 let baked: BakeResult;
@@ -62,6 +64,7 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       let differ = 0;
       let elsewhere = 0;
       const bad: string[] = [];
+      const astray: string[] = [];
       for (const [name, { px }] of want.pictures) {
         const at = manifest.pictures[name];
         if (!at) {
@@ -71,6 +74,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
         const [f, x, y, w, h] = at;
         // (On a file this town fetches.)
         if (!manifest.files[f]!.towns.includes(kind)) elsewhere++;
+        // (Phase 4: on a file of the district this town draws it in, or of common's: a district's files and common's are all it draws.)
+        if (!at.length || ![...want.pictures.get(name)!.at].every((d) => [d, COMMON].includes(manifest.files[f]!.district))) astray.push(name);
         const pg = page(f);
         let same = w === px.w && h === px.h && x + w <= pg.w && y + h <= pg.h;
         for (let j = 0; same && j < h; j++) {
@@ -83,6 +88,7 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       expect(missing, "pictures not in the manifest").toBe(0);
       expect(differ, `pictures whose baked pixels differ (${bad.join(", ")})`).toBe(0);
       expect(elsewhere, "pictures on a file this town doesn't fetch").toBe(0);
+      expect(astray, "pictures on a file of a district that doesn't draw them").toEqual([]);
       // The loading screen's own order (the device's canvases, a name again where it paints one picture twice).
       expect(order[kind].map((i) => names[i])).toEqual(want.order);
       expect(want.order.length).toBeGreaterThanOrEqual(want.pictures.size);
@@ -138,7 +144,7 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
             if (!at) throw new Error(`${name}: not in the manifest`);
             const [f, x, y, w, h] = at;
             const file = manifest.files[f]!;
-            expect([file.group, file.towns.includes(kind), w, h], name).toEqual([`sidekick:${id}`, true, sheet.w, sheet.h]);
+            expect([file.group, file.district, file.towns.includes(kind), w, h], name).toEqual([`sidekick:${id}`, COMMON, true, sheet.w, sheet.h]);
             const pg = page(f);
             for (let j = 0; j < h; j++) {
               const a = Buffer.from(pg.data.buffer, pg.data.byteOffset + ((y + j) * pg.w + x) * 4, w * 4);
@@ -153,13 +159,19 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       vi.doUnmock("../src/town/admin-town.ts");
     });
 
-  it("each file is named by its group and its pixels, holds its pictures as the atlas packs them (clear pixels round each, nothing else on the page), and no town fetches a file it draws nothing of", () => {
+  it("each file (a far copy too) is named by its group, its district and its pixels, holds its pictures as the atlas packs them (clear pixels round each, nothing else on the page), and no town fetches a file it draws nothing of", () => {
     const { pad, big, page: side } = ATLAS;
+    const farOf = new Map(manifest.files.flatMap((f, i) => (f.far === undefined ? [] : [[f.far, i] as const])));
     const on = new Map<number, Set<string>>();
-    for (const [f, x, y, w, h] of Object.values(manifest.pictures)) on.set(f, (on.get(f) ?? new Set()).add(`${x},${y},${w},${h}`));
+    for (const [f, x, y, w, h, fx, fy] of Object.values(manifest.pictures)) {
+      on.set(f, (on.get(f) ?? new Set()).add(`${x},${y},${w},${h}`));
+      // (On its file's far copy: half its size, each side rounded up.)
+      if (fx !== undefined) on.set(farOf.get(f)!, (on.get(farOf.get(f)!) ?? new Set()).add(`${fx},${fy},${halfOf(w)},${halfOf(h)}`));
+    }
     manifest.files.forEach((file, i) => {
-      expect(file.name, "a group's name, a hash, .png").toMatch(/^[a-z0-9-]+(\.(player|admin))?\.[0-9a-f]{12}\.png$/);
-      expect(file.name.startsWith(file.group.replace(/[^a-z0-9]+/gi, "-").toLowerCase()), `${file.name}: named by its group`).toBe(true);
+      expect(file.name, "a group's name, a district's, a hash, .png").toMatch(/^[a-z0-9-]+\.[a-z0-9-]+(\.(player|admin))?(\.far)?\.[0-9a-f]{12}\.png$/);
+      expect(file.name.startsWith(`${file.group.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.${file.district}.`), `${file.name}: named by its group and its district`).toBe(true);
+      expect(file.name.includes(".far."), `${file.name}: a far copy named as one`).toBe(file.far !== undefined);
       expect(file.name.includes(`.${file.towns[0]}.`), `${file.name}: named by its one town`).toBe(file.towns.length === 1);
       expect(file.towns.length).toBeGreaterThan(0);
       const pg = page(i);
@@ -188,15 +200,91 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       expect(stray, `${file.name}: pixels drawn outside its pictures`).toBe(0);
     });
     // A home of a boss in the game for admins first is an admin's file; a player's town fetches none of it.
-    const groupsOf = (kind: TownKind) => new Set(manifest.files.filter((f) => f.towns.includes(kind)).map((f) => f.group));
+    const groupsOf = (kind: TownKind) => new Set(filesOf(manifest, kind).map((i) => manifest.files[i]!.group));
     for (const id of BOSS_ADMIN_FIRST) expect([groupsOf("admin").has(`home:${id}`), groupsOf("player").has(`home:${id}`)], id).toEqual([true, false]);
     for (const g of ["home:alfil", "park", "colosseum", "props", "row:south-st:S", "sidekick:boingo"]) expect(groupsOf("player").has(g), g).toBe(true);
     // (Rivet's and Tick's frames, the admins-first bosses' kids: an admin's files.)
     for (const g of ["sidekick:timber", "sidekick:blitz"]) expect([groupsOf("admin").has(g), groupsOf("player").has(g)], g).toEqual([true, false]);
-    // The printed totals are the files'.
-    expect(baked.totals.bytes).toBe(manifest.files.reduce((s, f) => s + f.bytes, 0));
-    expect(baked.totals.files).toBe(manifest.files.length);
+    // The printed totals are the files': the full pages', and the far copies' apart.
+    const full = manifest.files.filter((f) => f.far === undefined);
+    expect(baked.totals.bytes).toBe(full.reduce((s, f) => s + f.bytes, 0));
+    expect(baked.totals.files).toBe(full.length);
+    expect([baked.totals.far.files, baked.totals.far.bytes]).toEqual([manifest.files.length - full.length, manifest.files.reduce((s, f) => s + (f.far === undefined ? 0 : f.bytes), 0)]);
     expect(baked.totals.names).toBe(Object.keys(manifest.pictures).length);
+  });
+
+  it("the districts (phase 4): every square of the plan is in exactly one; every file is in one of them or in common, a home with its lot's, a street's row cut at their lines; the start district is the start square's", () => {
+    const N = PLAN.size;
+    const cover = new Uint8Array(N * N);
+    for (const d of DISTRICTS) for (const [c0, r0, c1, r1] of d.squares) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cover[r * N + c]!++;
+    expect([...cover].filter((n) => n !== 1).length, "squares in no district, or in two").toBe(0);
+    const ids = DISTRICTS.map((d) => d.id);
+    expect(new Set(ids).size, "each district's id its own").toBe(ids.length);
+    // (East-west the plan wraps; off the north edge, where the Colosseum's ring runs, the edge's district.)
+    expect([districtAt(-1, 5), districtAt(N, 5), districtAt(20, N + 2)]).toEqual([districtAt(N - 1, 5), districtAt(0, 5), districtAt(20, N - 1)]);
+    expect([manifest.start, START_DISTRICT]).toEqual([districtAt(PLAN.start.c, PLAN.start.r), manifest.start]);
+    expect(manifest.files.filter((f) => ![...ids, COMMON].includes(f.district)).map((f) => f.name), "files in no district of the plan").toEqual([]);
+    const districtsOf = (group: string) => [...new Set(filesOf(manifest, "player").map((i) => manifest.files[i]!).filter((f) => f.group === group).map((f) => f.district))].sort();
+    for (const h of PLAN.lots.filter((l) => l.kind === "home" && districtsOf(`home:${l.id}`).length)) expect(districtsOf(`home:${h.id}`), `home:${h.id}`).toContain(districtAt(h.c0 + (h.w - 1) / 2, h.r0 + (h.d - 1) / 2));
+    expect(districtsOf("home:grex")).toEqual(["park-e"]);
+    expect(districtsOf("row:south-st:S").filter((d) => d !== COMMON)).toEqual(["south-c", "south-e", "south-w"]);
+    // (What stands all over town is common's: most hedges and sheds, the lamps. A run of hedge only one garden has is its district's.)
+    for (const g of ["props", "park"]) expect(districtsOf(g), g).toContain(COMMON);
+    // The printed lines a district: its files', and nothing left out.
+    const sums = Object.values(baked.totals.districts);
+    expect(Object.keys(baked.totals.districts)).toEqual([...ids, COMMON]);
+    expect([sums.reduce((s, d) => s + d.files, 0), sums.reduce((s, d) => s + d.bytes, 0), sums.reduce((s, d) => s + d.far.bytes, 0)]).toEqual([baked.totals.files, baked.totals.bytes, baked.totals.far.bytes]);
+  });
+
+  it("the far copies (phase 4): each page of a district's has one, none of common's; on it every picture at half size, each pixel the mean of the 2 x 2 of the picture's it covers (premultiplied), pixel for pixel", () => {
+    const farOf = new Map(manifest.files.flatMap((f, i) => (f.far === undefined ? [] : [[f.far, i] as const])));
+    manifest.files.forEach((f, i) => {
+      if (f.far !== undefined) expect([f.group, f.district, f.towns], `${f.name}: its file's group, district and towns`).toEqual([manifest.files[f.far]!.group, manifest.files[f.far]!.district, manifest.files[f.far]!.towns]);
+      else expect(farOf.has(i), `${f.name}: a far copy unless it's common's`).toBe(f.district !== COMMON);
+    });
+    expect(farOf.size).toBe(manifest.files.filter((f) => f.far !== undefined).length);
+    let checked = 0;
+    const bad: string[] = [];
+    for (const [name, [f, x, y, w, h, fx, fy]] of Object.entries(manifest.pictures)) {
+      expect(fx !== undefined, `${name}: a place on its file's far copy, if it has one`).toBe(farOf.has(f));
+      if (fx === undefined || fy === undefined) continue;
+      const pg = page(f);
+      const far = page(farOf.get(f)!);
+      let same = true;
+      for (let j = 0; same && j < halfOf(h); j++)
+        for (let i = 0; same && i < halfOf(w); i++) {
+          // (The mean of the premultiplied pixels: each color weighed by its alpha. Past an odd edge: clear.)
+          const sum = [0, 0, 0, 0];
+          for (let yy = 2 * j; yy < Math.min(h, 2 * j + 2); yy++)
+            for (let xx = 2 * i; xx < Math.min(w, 2 * i + 2); xx++) {
+              const o = ((y + yy) * pg.w + x + xx) * 4;
+              const a = pg.data[o + 3]!;
+              for (let k = 0; k < 3; k++) sum[k]! += pg.data[o + k]! * a;
+              sum[3]! += a;
+            }
+          const alpha = Math.round(sum[3]! / 4);
+          const want = alpha ? [Math.round(sum[0]! / sum[3]!), Math.round(sum[1]! / sum[3]!), Math.round(sum[2]! / sum[3]!), alpha] : [0, 0, 0, 0];
+          const o = ((fy + j) * far.w + fx + i) * 4;
+          same = want.every((v, k) => far.data[o + k] === v);
+        }
+      checked++;
+      if (!same && bad.length < 5) bad.push(name);
+    }
+    expect(bad, "pictures whose far copy isn't their 2 x 2 mean").toEqual([]);
+    expect(checked, "pictures with a far copy").toBeGreaterThan(1500);
+    // The far copies are a quarter of their pages' pixels (a little over: odd sides round up).
+    const fullPx = Object.values(baked.totals.districts).reduce((s, d) => s + (d.far.files ? d.pixels : 0), 0);
+    expect(baked.totals.far.pixels / fullPx).toBeGreaterThan(0.25);
+    expect(baked.totals.far.pixels / fullPx).toBeLessThan(0.27);
+    // What a town's first frame and far views need (manifest.ts `aheadOf`: what its loading card will wait for once the app loads by
+    // district): the start district's and common's pages, every other page's far copy in its place. Fewer pixels than every page.
+    for (const kind of TOWNS) {
+      const all = filesOf(manifest, kind);
+      const ahead = aheadOf(manifest, kind);
+      expect(ahead).toEqual(all.map((i) => ([manifest.start, COMMON].includes(manifest.files[i]!.district) ? i : farOf.get(i)!)).sort((a, b) => a - b));
+      expect(baked.totals.towns[kind].ahead.bytes).toBe(ahead.reduce((s, i) => s + manifest.files[i]!.bytes, 0));
+      expect(baked.totals.towns[kind].ahead.pixels).toBeLessThan(baked.totals.towns[kind].pixels * 0.6);
+    }
   });
 
   it("the manifest is named by its contents (phase 1b: the build hands the app that name), reads as the app reads one, and every file is named as the service worker keeps one", () => {
@@ -205,8 +293,10 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     expect(order.manifest, "order.json names it (a check's and a tool's way in)").toBe(baked.manifestName);
     expect(manifestFrom(JSON.parse(text)), "the app's own check of a manifest (town/manifest.ts)").toEqual(manifest);
     for (const name of [baked.manifestName, ...manifest.files.map((f) => f.name)]) expect(BAKED_NAME.test(name), name).toBe(true);
-    // A player's town's pages: what its loading screen fetches (its fourteen sidekicks' among them since phase 1c; none of an admin's own).
+    // A player's town's pages: what its loading screen fetches (its fourteen sidekicks' among them since phase 1c; none of an admin's
+    // own, and no far copy: until the app loads by district, it loads every page as before).
     const fetched = filesOf(manifest, "player").map((i) => manifest.files[i]!);
+    expect(fetched.filter((f) => f.far !== undefined)).toEqual([]);
     expect(fetched.length).toBeGreaterThan(20);
     expect(fetched.filter((f) => f.group.startsWith("sidekick:")).length).toBe(14);
     expect(fetched.filter((f) => !f.towns.includes("player"))).toEqual([]);

@@ -8,17 +8,18 @@ import { solidTop } from "./boxes.ts";
 import type { Cut } from "./kit/bake.ts";
 import { packCuts } from "./kit/draw.ts";
 import { paintSpec, type GlowPixels, type Pixels } from "./paint-jobs.ts";
-import { makeTownArt, townSheets, townWants } from "./pictures.ts";
+import { makeTownArt, townSheets, townWants, type Want } from "./pictures.ts";
 
 export { SHEET_ANIMS, sidekickFrame } from "./pictures.ts";
 export { packPictures } from "./keep-pictures.ts";
 export { ATLAS } from "./paint.ts";
+export { DISTRICTS, START_DISTRICT } from "./districts.ts";
 
 /** One town's pictures and what the renderer needs beside them. */
 export interface TownBake {
   /** Every picture the loading screen keeps, by name (pictures.ts `Want.name`; a roof's sheets `<roof>/<n>`), in the order it first keeps
-   * them: its group and its pixels. */
-  pictures: Map<string, { group: string; px: Pixels }>;
+   * them: its group, every district this town draws it in (pictures.ts `Want.at`) and its pixels. */
+  pictures: Map<string, { group: string; at: ReadonlySet<string>; px: Pixels }>;
   /** The loading screen's pictures in its own order (render.ts `pics.list`, the device's canvases), by name. A name comes twice where
    * the device paints one picture twice (two boxes of one art, each with a roof of its own). */
   order: string[];
@@ -47,9 +48,9 @@ export function bakeList(): TownBake {
   const glows: TownBake["glows"] = {};
   const anims: TownBake["anims"] = {};
   const tops: TownBake["tops"] = {};
-  const put = (name: string, group: string, px: Pixels) => {
+  const put = (name: string, w: Want, px: Pixels) => {
     const had = pictures.get(name);
-    if (!had) pictures.set(name, { group, px });
+    if (!had) pictures.set(name, { group: w.group, at: w.at, px });
     else if (!samePixels(had.px, px)) throw new Error(`town bake: two different pictures named "${name}"`);
     order.push(name);
   };
@@ -69,14 +70,14 @@ export function bakeList(): TownBake {
       for (const p of at)
         if (!seen.has(p.sheet)) {
           seen.add(p.sheet);
-          put(`${w.name}/${p.sheet}`, w.group, sheets[p.sheet]!);
+          put(`${w.name}/${p.sheet}`, w, sheets[p.sheet]!);
         }
     } else if (w.kind === "glow") {
       const g = out as GlowPixels;
       note(glows, "glows", w.name, g.pieces);
-      if (g.sheet) put(w.name, w.group, g.sheet);
+      if (g.sheet) put(w.name, w, g.sheet);
     } else {
-      put(w.name, w.group, out as Pixels);
+      put(w.name, w, out as Pixels);
       if (w.kind === "frame") note(anims, "animations", w.cache.ch.id, w.cache.ch.anims.idle!.frames.map((f) => f.ms));
     }
   }
