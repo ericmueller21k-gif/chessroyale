@@ -19,6 +19,7 @@
  * `pieces(style)`, `freeze()`, and for stills `lens(view)` and `place(pieces)`), and `?fast` makes the bots move at once and
  * the next game come quickly.
  */
+import { PLAYER_COUNTS } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Board } from "../components/Board.tsx";
 import { Avatar } from "../components/Items.tsx";
@@ -533,13 +534,16 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
           {card("w")}
           <div class="col-mid">
             <div class="col-turn">Turn {turnN}</div>
-            <div class="col-viewers" aria-label={`${viewers} viewers`}>
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" />
-                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              {viewersText(viewers)}
-            </div>
+            {/* (The crowd's size: hidden while PLAYER_COUNTS.show is off, Eric, Nov 29; the box keeps its size, Turn N in its middle.) */}
+            {PLAYER_COUNTS.show && (
+              <div class="col-viewers" aria-label={`${viewers} viewers`}>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+                  <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                {viewersText(viewers)}
+              </div>
+            )}
           </div>
           <ol class="col-moves" aria-label="Last moves">
             {[0, 1, 2, 3].map((k) => {
