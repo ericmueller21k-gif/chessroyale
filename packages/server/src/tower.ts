@@ -774,8 +774,10 @@ function lastResult(text: string | null) {
 }
 
 /** The account's part of "Download my data": its climbs (each one's floors met, never the seed or the deck still to deal), bests and unlocks. */
-export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; unlocked: unknown[] }> {
+export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; unlocked: unknown[]; farewellSeen: unknown[] }> {
   const rows = await sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? ORDER BY started_at, id`, userId);
+  // (`boss_unlocks` keeps both: the bosses unlocked, and each farewell seen as its `farewell:<boss>` row (seenFarewell), listed apart.)
+  const marks = await sql.all<{ boss: string; at: number }>("SELECT boss, at FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId);
   return {
     runs: rows.map((r) => ({
       kind: r.kind,
@@ -792,7 +794,8 @@ export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: u
       updated_at: r.updated_at,
     })),
     best: await sql.all("SELECT kind, floor, at FROM tower_best WHERE user_id = ? ORDER BY kind", userId),
-    unlocked: await sql.all("SELECT boss, at FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId),
+    unlocked: marks.filter((m) => !m.boss.startsWith(FAREWELL)),
+    farewellSeen: marks.filter((m) => m.boss.startsWith(FAREWELL)).map((m) => ({ boss: m.boss.slice(FAREWELL.length), at: m.at })),
   };
 }
 
