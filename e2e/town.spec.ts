@@ -226,6 +226,16 @@ test.describe("a deploy landed, the service worker in charge", () => {
     test.setTimeout(180_000);
     let loads = 0;
     page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
+    // (Music off, Nov 29: after its first frame the town fetches every theme in the background, about 44 MB a piece at a time (music.ts
+    // preloadMusic), each from the network through the worker in charge. Chromium lets a next worker that called skipWaiting() take over
+    // only once the old one has no reply still streaming to the page, so on a busy runner the next worker sat "installed" behind a theme
+    // on its way: the flaky poll below. This test is about a version's files across a deploy; the music isn't one of them.)
+    await page.addInitScript(() => localStorage.setItem("brc.music", "0"));
+    // (The page's requests still on their way, for the poll's failure: what the old worker may still be answering.)
+    const open = new Map<object, string>();
+    page.on("request", (r) => open.set(r, new URL(r.url()).pathname));
+    page.on("requestfinished", (r) => open.delete(r));
+    page.on("requestfailed", (r) => open.delete(r));
     await page.goto("/town");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     // (The worker is in charge once it has every file of this version: it takes over only after its precache.)
@@ -263,7 +273,7 @@ test.describe("a deploy landed, the service worker in charge", () => {
           const w = (s: ServiceWorker | null | undefined) => (s ? `${new URL(s.scriptURL).pathname}:${s.state}` : "none");
           return `the next worker's states ${JSON.stringify((window as any).__nextStates)}; now installing ${w(reg?.installing)}, waiting ${w(reg?.waiting)}, active ${w(reg?.active)}, in charge ${w(navigator.serviceWorker.controller)}`;
         });
-        throw new Error(`${e.message}\n${at}`);
+        throw new Error(`${e.message}\n${at}; the page's requests still on their way ${JSON.stringify([...open.values()])}`);
       });
     // Babur's challenge: his room's code and his intro's art, chunks of the tab's version, from its version's cache.
     const card = await tapInTown(page, "boss", "tiger", page.getByRole("dialog", { name: "Babur", exact: true }));
