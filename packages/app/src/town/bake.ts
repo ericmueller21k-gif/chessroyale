@@ -2,7 +2,7 @@
  * Chess Town's pictures painted from the list (pictures.ts), for the build's bake (scripts/bake-town.ts; Nov 28, the town's structure,
  * phase 1a: docs/decisions/2026-11-28-town-bake.md). Pure, no browser: the device's own painting code (paint-jobs.ts `paintSpec`, the
  * kit's `packCuts` for a roof's sheets), so a baked picture is the device's, pixel for pixel. The script runs this once a town (a
- * player's, an admin's: admin-town.ts), packs the pictures into each group's pages and writes the files and their manifest.
+ * player's, an admin's: admin-town.ts), packs the pictures into each district's pages and writes the files and their manifest.
  */
 import { solidTop } from "./boxes.ts";
 import type { Cut } from "./kit/bake.ts";
@@ -18,8 +18,8 @@ export { DISTRICTS, START_DISTRICT } from "./districts.ts";
 /** One town's pictures and what the renderer needs beside them. */
 export interface TownBake {
   /** Every picture the loading screen keeps, by name (pictures.ts `Want.name`; a roof's sheets `<roof>/<n>`), in the order it first keeps
-   * them: its group, every district this town draws it in (pictures.ts `Want.at`) and its pixels. */
-  pictures: Map<string, { group: string; at: ReadonlySet<string>; px: Pixels }>;
+   * them: every district this town draws it in (pictures.ts `Want.at`) and its pixels. */
+  pictures: Map<string, { at: ReadonlySet<string>; px: Pixels }>;
   /** The loading screen's pictures in its own order (render.ts `pics.list`, the device's canvases), by name. A name comes twice where
    * the device paints one picture twice (two boxes of one art, each with a roof of its own). */
   order: string[];
@@ -50,7 +50,7 @@ export function bakeList(): TownBake {
   const tops: TownBake["tops"] = {};
   const put = (name: string, w: Want, px: Pixels) => {
     const had = pictures.get(name);
-    if (!had) pictures.set(name, { group: w.group, at: w.at, px });
+    if (!had) pictures.set(name, { at: w.at, px });
     else if (!samePixels(had.px, px)) throw new Error(`town bake: two different pictures named "${name}"`);
     order.push(name);
   };

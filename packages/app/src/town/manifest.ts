@@ -15,12 +15,12 @@ export type TownKind = (typeof TOWNS)[number];
 export interface TownFile {
   /** Its name under /town-pictures/: its group, its district (and the one town that draws it, if only one does), then its contents' hash. */
   name: string;
-  /** `home:<id>`, `row:<street>:<facing>`, `park`, `colosseum`, `props`, `sidekick:<sheet>` (a sidekick's frames, each a picture),
-   * `shared` (what more than one district draws, of any of the others but a sidekick's: `COMMON`'s), or `far` (a far copy). */
+  /** `full` (a district's page: every picture only it draws), `far` (its far copy); of `COMMON`: `shared` (what more than one
+   * district draws) or `sidekick:<sheet>` (a sidekick's frames, each a picture). */
   group: string;
   /** The piece of the plan its pictures stand in (street-plan.json `districts`, town/districts.ts), or `COMMON`. */
   district: string;
-  /** A far copy: its district's pictures (of every group, for these towns) again at half size, for where they're drawn small or
+  /** A far copy: its district's pictures (for these towns) again at half size, for where they're drawn small or
    * their full pages aren't in. `COMMON` has none. */
   far?: true;
   /** The towns that draw something on it. */
@@ -30,7 +30,7 @@ export interface TownFile {
   bytes: number;
 }
 export interface TownManifest {
-  /** 4 since phase 4 (Nov 29): files by district, each district (but `COMMON`) with half-size far copies. (3, phase 3: a roof is one painting a
+  /** 4 since phase 4 (Nov 29): files by district, a full page each, and each (but `COMMON`) with a half-size far copy. (3, phase 3: a roof is one painting a
    * box's art, a piece a face; no picture comes a step darker. 2, phase 1c: the sidekicks' frames are pictures,
    * `sidekick:<sheet>:<animation>#<frame>`, not sheets listed apart.) */
   v: 4;

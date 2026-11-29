@@ -90,7 +90,7 @@ export type Backend = "2d" | "webgl";
 export const ATLAS = { page: 2048, pad: 2, big: 1024 } as const;
 
 /**
- * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a group's page, as wide and
+ * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a district's page, as wide and
  * tall as its pictures reach). Its decoded pixels, its size, and each picture on it
  * (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a place).
  */

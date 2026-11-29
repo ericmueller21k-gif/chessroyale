@@ -9,17 +9,17 @@
  * towns share most of theirs: a name with two different pictures stops the bake.
  *
  * Output (`out`, by default the app's public folder, so the build serves it at /town-pictures/; not committed: .gitignore):
- * - pages: PNGs named by their group, their district and their pixels' hash. Pictures are packed by group (a home with its frames,
- *   boss and glow; a street's row; the park; the Colosseum; the props), as the WebGL atlas packs (town/paint.ts ATLAS), a file a page. A
- *   group's pictures only one town draws (an admins-first home; the fronts that fill its lot in a player's town) are files of their own
- *   (`.admin`, `.player`), so no device fetches what it never draws. Pictures with the same pixels are stored once.
+ * - pages: PNGs named by their group, their district and their pixels' hash, packed as the WebGL atlas packs (town/paint.ts ATLAS), a
+ *   file a page. Pictures only one town draws (an admins-first home; the fronts that fill its lot in a player's town) are files of
+ *   their own (`.admin`, `.player`), so no device fetches what it never draws. Pictures with the same pixels are stored once.
  * - districts (phase 4, job B: docs/ideas/town-districts.md): a picture is filed under the one district of the plan it's drawn in
- *   (town/districts.ts; a street's row is so cut at the district lines), or under `common` if more than one draws it (the props, the
- *   lamps, a building that stands in two: together one group there, `shared`) and for the sidekicks, who walk everywhere. So a
- *   district's files and `common`'s are everything it draws.
+ *   (town/districts.ts), every picture of a district on one page (`full.<district>`: until Nov 29 a page a home, a street's row,
+ *   the park…, 66 files a player's town; each file is a request and a decode under the loading card, about 10 ms on the slowed
+ *   phone). So adding a building changes its district's file and no other. Under `common` if more than one district draws it (the
+ *   lamps, most hedges, a building that stands in two: one page, `shared`) and for the sidekicks, who walk everywhere (a page each).
+ *   A district's files and `common`'s are everything it draws.
  * - far copies: each district's pictures again at half size (`halve`), packed as the full ones are: one file a district and its
- *   towns (`far.<district>`), not one a group, since a far copy is small and each file more is a request and a decode more under the
- *   loading card (measured Nov 29: about 10 ms a file on the slowed phone). None for `common`, whose full pages a device always holds.
+ *   towns (`far.<district>`). None for `common`, whose full pages a device always holds.
  * - the sidekicks' frames (phase 1c): each sheet (packages/app/src/town/sidekicks/<name>.png, made by scripts/bake-sidekicks.ts) cut
  *   into its frames, each a picture of its own with the atlas's clear pixels round it (`sidekick:<name>:<animation>#<frame>`), a
  *   file a sidekick. As a sheet a frame has 0 to 2 clear pixels at its edge, so a smoothed draw would read its neighbor.
@@ -74,9 +74,11 @@ export interface BakeResult {
   ms: { load: number; paint: number; pack: number; write: number; total: number };
 }
 
-/** The group of every picture more than one district draws (`COMMON`'s, beside the sidekicks' own groups). */
+/** A file's group (`TownFile.group`). A district's full page: all its pictures. */
+export const FULL = "full";
+/** Every picture more than one district draws (`COMMON`'s, beside a page a sidekick). */
 export const SHARED = "shared";
-/** A far copy's group: its district's pictures of every group, at half size. */
+/** A far copy: its district's pictures at half size. */
 export const FAR = "far";
 
 /** Some files' count, their pictures' pixels and their bytes. */
@@ -190,10 +192,10 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
   }
   const tPaint = performance.now() - t0 - tLoad;
 
-  // Every picture by name, across the towns: a name means one picture (its pixels' hash), in the group the first town to draw it gives,
-  // drawn in every district either town draws it in.
+  // Every picture by name, across the towns: a name means one picture (its pixels' hash), drawn in every district either town draws it in.
   interface Pic {
-    group: string;
+    /** A sidekick's frame: its sheet's name. */
+    sheet?: string;
     at: Set<string>;
     px: Px;
     hash: string;
@@ -204,7 +206,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     for (const [name, p] of tb.pictures) {
       const hash = hashOf(`${p.px.w}x${p.px.h}:`, p.px.data);
       const had = byName.get(name);
-      if (!had) byName.set(name, { group: p.group, at: new Set(p.at), px: p.px, hash, towns: new Set([TOWNS[ti]!]) });
+      if (!had) byName.set(name, { at: new Set(p.at), px: p.px, hash, towns: new Set([TOWNS[ti]!]) });
       else if (had.hash !== hash) throw new Error(`town bake: "${name}" is one picture in a ${[...had.towns][0]}'s town and another in an ${TOWNS[ti]}'s`);
       else {
         had.towns.add(TOWNS[ti]!);
@@ -228,7 +230,7 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
         const data = new Uint8ClampedArray(sheet.w * sheet.h * 4);
         for (let y = 0; y < sheet.h; y++) data.set(img.data.subarray(((row * sheet.h + y) * img.w + col * sheet.w) * 4, ((row * sheet.h + y) * img.w + (col + 1) * sheet.w) * 4), y * sheet.w * 4);
         const px = { w: sheet.w, h: sheet.h, data };
-        frames!.set(frameName(id, a, col), { group: `sidekick:${id}`, at: new Set([COMMON]), px, hash: hashOf(`${px.w}x${px.h}:`, px.data), towns: new Set() });
+        frames!.set(frameName(id, a, col), { sheet: id, at: new Set([COMMON]), px, hash: hashOf(`${px.w}x${px.h}:`, px.data), towns: new Set() });
       }),
     );
     return frames;
@@ -252,12 +254,12 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     return all as Bake.TownBake[K];
   };
 
-  // Pictures with the same pixels are stored once (a third of the roofs' sheets and a row's sides are another's): in the first one's
-  // group, for every town that draws any of them, in the one district that draws them (`COMMON` if more than one does). Then a file
-  // a page: each (district, group, its towns)'s pictures packed as the atlas packs.
+  // Pictures with the same pixels are stored once (a third of the roofs' sheets and a row's sides are another's): for every town that
+  // draws any of them, in the one district that draws them (`COMMON` if more than one does). Then a file a page: each (district,
+  // group, its towns)'s pictures packed as the atlas packs. A district's are one group, `FULL`.
   interface Stored {
     px: Px;
-    group: string;
+    sheet?: string;
     at: Set<string>;
     towns: Set<TownKind>;
     place: [file: number, x: number, y: number];
@@ -267,15 +269,14 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
   const stored = new Map<string, Stored>();
   for (const p of byName.values()) {
     const s = stored.get(p.hash);
-    if (!s) stored.set(p.hash, { px: p.px, group: p.group, at: new Set(p.at), towns: new Set(p.towns), place: [0, 0, 0], far: null });
+    if (!s) stored.set(p.hash, { px: p.px, sheet: p.sheet, at: new Set(p.at), towns: new Set(p.towns), place: [0, 0, 0], far: null });
     else {
       for (const t of p.towns) s.towns.add(t);
       for (const d of p.at) s.at.add(d);
     }
   }
   const districtOf = (s: Stored) => (s.at.size === 1 ? [...s.at][0]! : COMMON);
-  // (What several districts draw is a few pictures of many groups: one group, `SHARED`, not a small file of each.)
-  const groupOf = (s: Stored) => (districtOf(s) === COMMON && !s.group.startsWith("sidekick:") ? SHARED : s.group);
+  const groupOf = (s: Stored) => (s.sheet ? `sidekick:${s.sheet}` : districtOf(s) === COMMON ? SHARED : FULL);
   const sets = new Map<string, Stored[]>();
   for (const s of stored.values()) {
     const key = `${districtOf(s)}|${groupOf(s)}|${TOWNS.filter((t) => s.towns.has(t)).join(",")}`;
@@ -323,18 +324,12 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     const { at, pages } = pack(list.map((s) => [s.px.w, s.px.h] as const));
     pages.forEach((size, pg) => writePage(list.map((s) => s.px), at, pg, size, { group, district, towns: fileTowns }, only, (i, x, y) => (list[i]!.place = [files.length, x, y])));
   }
-  // The far copies, after every full file (so the full ones' indexes are the first): each district's pictures of every group, halved,
-  // a file a (district, its towns)'s page.
+  // The far copies, after every full file (so the full ones' indexes are the first): each district's full page's pictures, halved.
   const fullFiles = files.length;
-  const farSets = new Map<string, Stored[]>();
-  for (const s of stored.values()) {
-    if (districtOf(s) === COMMON) continue;
-    const key = `${districtOf(s)}|${TOWNS.filter((t) => s.towns.has(t)).join(",")}`;
-    farSets.set(key, [...(farSets.get(key) ?? []), s]);
-  }
-  for (const key of [...farSets.keys()].sort()) {
-    const list = farSets.get(key)!;
-    const [district, ts] = key.split("|") as [string, string];
+  for (const key of [...sets.keys()].sort()) {
+    const list = sets.get(key)!;
+    const [district, , ts] = key.split("|") as [string, string, string];
+    if (district === COMMON) continue;
     const fileTowns = ts.split(",") as TownKind[];
     const halves = list.map((s) => halve(s.px));
     const { at, pages } = pack(halves.map((h) => [h.w, h.h] as const));

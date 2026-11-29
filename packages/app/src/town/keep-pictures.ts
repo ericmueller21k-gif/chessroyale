@@ -1,6 +1,6 @@
 /**
  * Chess Town's pictures as pages (Nov 23; Nov 25: packed as the WebGL atlas packs, paint.ts `ATLAS`): how the build's baked files are
- * laid out (`packPictures`: scripts/bake-town.ts packs each group's pictures with it), and how the device holds them (baked.ts): each
+ * laid out (`packPictures`: scripts/bake-town.ts packs each district's pictures with it), and how the device holds them (baked.ts): each
  * file a decoded page handed to the painter whole (`Painter.adopt`), each picture a canvas standing in for it (`PageIO.standIn`), put
  * where its painting used to go (render.ts `plan`) and drawn by as before. A stand-in is empty until something asks for its pixels
  * (its 2D context: a tap's hit test, a statue's mask; a 2D context drawing from it: a chip's face, `cutBeforeDraw`; or the painter
