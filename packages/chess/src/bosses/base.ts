@@ -592,8 +592,12 @@ export interface BossStep {
    * left out: `apply` with `answer` (no ask: with none).
    */
   play?(b: Battle, engines: readonly EngineLike[], kind: string): Promise<unknown>;
-  /** Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). */
-  apply(b: Battle, answer: StepAnswer | null, kind: string): unknown;
+  /**
+   * Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). `only` (a timed
+   * step's verdict in solo): only this person is judged, no bots and no mean (the Rush's, Eric, Nov 8); a step that judges everyone
+   * still in leaves it out.
+   */
+  apply(b: Battle, answer: StepAnswer | null, kind: string, only?: string): unknown;
   /**
    * By the kind due (true: every kind of it; a list: those kinds; Alfil's fusion only, not his Slam or cast). `wholeTurn`: it can be
    * his whole turn (no move of his follows it; the kit fails a step that ends his turn without it). `passGuard`: the request's `pass`

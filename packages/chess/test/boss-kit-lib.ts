@@ -74,6 +74,7 @@ export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
   playStep: null,
   applyStep: null,
   startStep: null,
+  begunStep: null,
   dueStep: null,
   runStep: null,
   landStep: null,
