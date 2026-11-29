@@ -35,7 +35,7 @@ import { gameEnd, legalMoves, mateInOne, sideToMove, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { editedFen } from "./alfil.ts";
-import { PASS_WAIT, meterFull, other, passAnswer, passScores, powerRoll, topEach, unleashed, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side } from "./base.ts";
+import { PASS_WAIT, meterFull, other, passAnswer, passScores, pickOf, powerRoll, topEach, unleashed, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side, type StepPick } from "./base.ts";
 import { carrotsOf, carrotsOpen, plantCarrots, prizeFits, pullsOf, raceJudged, raceLeft, raceOn, racePulls, raceRanked, raceWeight, spinRoll, standingOn, type CarrotRace } from "./carrots.ts";
 import { gridKingAttacked, gridOf, type Grid } from "./grid.ts";
 import { extraMoveCandidates, extraMoveFrom, passTurn } from "./hollow.ts";
@@ -387,6 +387,47 @@ export function carrotView(c: CarrotPatch | null | undefined): CarrotView | null
 /** Chub & Chirp: Leapfrog (his pawns hop over the crowd's) and the Carrot Patch (once a battle: a race for five carrots, then his spin). */
 export const HOPPER: BossRules = {
   id: "hopper",
+  // (At the start of his turn: the Carrot Patch's cast (his whole turn, under the pass guard), else their hop or Pawn Bounce (then
+  // his move). As the crowd's turn begins: Double hop's second move, Turf's third hold.)
+  steps: [
+    {
+      kind: "carrots",
+      when: "hisTurn",
+      due: (b) => carrotBattle.due(b),
+      ask: () => ({}),
+      answer: async (engines, fen) => (await castAnswer(engines, fen)) ?? "",
+      play: (b, engines) => carrotBattle.play(b, engines),
+      apply: (b, answer) => carrotBattle.apply(b, pickOf(answer)),
+      wholeTurn: true,
+      passGuard: true,
+    },
+    {
+      kind: "hop",
+      when: "hisTurn",
+      due: (b) => hopperBattle.due(b),
+      ask: (b): StepPick | null => (hopperBattle.needsEngine(b) ? { candidates: hopperBattle.candidates(b) } : null),
+      answer: async (engines, fen, ask: StepPick) => (await hopFrom(engines, fen, ask.candidates))?.fen ?? "",
+      play: (b, engines) => hopperBattle.play(b, engines),
+      apply: (b, answer) => hopperBattle.apply(b, pickOf(answer)),
+      moment: (hop) => (hop ? hopperStepKind(hop as HopperStep) : null),
+      // (The hop moves a pawn of the side's, the Pawn Bounce one of the crowd's: a move every other boss's trackers follow. The hop-around moves nothing.)
+      moved: (hop) => {
+        const h = hop as HopperStep | null;
+        return h && "from" in h ? `${h.from}${h.to}` : null;
+      },
+    },
+    {
+      kind: "extra",
+      when: "crowdTurn",
+      due: (b) => hopperBattle.doubleDue(b),
+      ask: () => ({}),
+      answer: async (engines, fen) => (await doubleHopFrom(engines[0]!, fen)) ?? "",
+      play: (b, engines) => hopperBattle.playDouble(b, engines[0]!),
+      apply: (b, answer) => hopperBattle.applyDouble(b, pickOf(answer) || null),
+      moment: (played) => (played ? "doubleHop" : null),
+      extraMove: true,
+    },
+  ],
   // The Carrot Patch: the meter full as a turn begins, its warning ("RAGE!") that turn; the cast at the start of his
   // turn, after the crowd's move (carrotBattle.due). The test switch: warned as the first turn begins. The trigger
   // (`ultNext`, kept): at the start of his next turn, without the warning. Once a battle: the meter is off after it.

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BOSS_ROSTER, mulberry32, type BossState } from "@chessroyale/core";
-import { MatchRunner, applyMove, birdieTurnMs, bigboyTurnMs, boardEnd, bossShowMs, bossTurnHoldMs, bossTurnShowMs, chandyTurnMs, folioTurnMs, fullMoonMs, gingerTurnMs, keptEnPassant, landCheck, landedEarlyMs, legalMoves, popOffMs, sanLineToUci, sawyerTurnMs, START_FEN, strangerTurnMs, zebraTurnMs } from "../src/index.ts";
-import { KIT_FIRST_MOVE, KIT_OPENING, KNOWN_STEPS, PROMOTION_OPT_OUT, StockfishMoves, epKept, fakeEngine, kitBattles, kitBosses, kitSettings, newPromotions, positionProblems, quickSearches, runBattle, unknownSteps } from "./boss-kit-lib.ts";
+import { BOSS_ROSTER, mulberry32, type BossState, type PowerEvent } from "@chessroyale/core";
+import { MatchRunner, applyMove, type BossStep, type StepWhen, birdieTurnMs, bossRules, bigboyTurnMs, boardEnd, bossShowMs, bossTurnHoldMs, bossTurnShowMs, chandyTurnMs, folioTurnMs, fullMoonMs, gingerTurnMs, keptEnPassant, landCheck, landedEarlyMs, legalMoves, popOffMs, sanLineToUci, sawyerTurnMs, START_FEN, strangerTurnMs, zebraTurnMs } from "../src/index.ts";
+import { KIT_FIRST_MOVE, KIT_OPENING, PROMOTION_OPT_OUT, RUNNER_STEPS, StockfishMoves, epKept, fakeEngine, kitBattles, kitBosses, kitSettings, newPromotions, positionProblems, quickSearches, runBattle, unknownSteps, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
  * The shared boss test kit (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md): every boss in BOSS_ROSTER, hidden
@@ -38,10 +38,52 @@ describe("the boss kit: its own ground", () => {
     expect(ids).toContain("recluse");
   });
 
-  it("plays every kind of step the match runner has (a new one must be added to the driver, never skipped)", () => {
-    expect(unknownSteps(), `add these to KNOWN_STEPS and to runBattle in boss-kit-lib.ts (and the parity test's host): ${unknownSteps().join(", ")}`).toEqual([]);
-    expect(KNOWN_STEPS.length).toBeGreaterThan(0);
+  it("the match runner has no step of its own: each method that names one is its steps' own, the strike, or an alias of a boss's step", () => {
+    expect(unknownSteps(), `put these on their boss's sheet (BossRules.steps), where the kit plays them with no edit: ${unknownSteps().join(", ")}`).toEqual([]);
+    const kinds = new Set(kitBosses().flatMap((d) => bossRules({ id: d.id })?.steps?.map((x) => x.kind) ?? []));
+    for (const [name, kind] of Object.entries(RUNNER_STEPS)) if (kind) expect(kinds.has(kind), `${name}: no boss has a "${kind}" step`).toBe(true);
+    // (The ones that are no boss's step: the step API's own and the strike, exactly; a new hand-written `…Due` goes on a sheet.)
+    const own = Object.entries(RUNNER_STEPS).filter(([, kind]) => kind === null).map(([name]) => name);
+    expect(own.sort()).toEqual(["applyStep", "bossKillDue", "dueStep", "landStep", "nextStep", "ownStep", "playStep", "runStep", "startStep"]);
+    // (Every step on a sheet comes at a moment the driver plays: his turn, the crowd's turn, or the crowd's pick.)
+    for (const d of kitBosses()) for (const x of bossRules({ id: d.id })?.steps ?? []) expect(["hisTurn", "crowdTurn", "crowdPick"], `${d.id}'s ${x.kind}`).toContain(x.when);
   });
+
+  // (A step whose apply(null) never marks it done for the turn: the kit fails it, at his turn and at the crowd's, plain or timed. One that
+  // changes the match each time it plays (an event more) is a timed one's next round, until the cap. The review of #1081, should-fix 1.)
+  const stuck = (when: StepWhen, how: "plain" | "timed" | "rounds"): BossStep => ({
+    kind: "stuck",
+    when,
+    due: (b) => (b.state.boss?.crowdMoves ?? 0) >= 2,
+    apply: (b) => {
+      const boss = b.state.boss!;
+      if (how === "rounds") b.state = { ...b.state, boss: { ...boss, powers: { ...boss.powers!, events: [...boss.powers!.events, { kind: "stuck", turn: boss.powers!.turn } as unknown as PowerEvent] } } };
+      return null;
+    },
+    ...(how === "plain" ? {} : { timed: { inputs: "misses" as const, timeline: () => ({ total: 0 }), standIn: () => ({}) } }),
+  });
+  const cases = [
+    { when: "hisTurn", how: "plain", why: "offered again right after it played" },
+    { when: "crowdTurn", how: "plain", why: "offered again right after it played" },
+    { when: "crowdTurn", how: "timed", why: "offered again right after it played" },
+    { when: "hisTurn", how: "rounds", why: "still due after 12 steps in a row" },
+    { when: "crowdTurn", how: "rounds", why: "still due after 12 steps in a row" },
+  ] as const;
+  for (const t of cases) {
+    it(`a ${t.how} step at ${t.when === "hisTurn" ? "his turn" : "the crowd's turn"} that never clears fails the kit (${t.why})`, async () => {
+      const rules = bossRules({ id: "moo" })!;
+      const kept = rules.steps;
+      rules.steps = [stuck(t.when, t.how)];
+      try {
+        const k: KitBattle = { ...kitBattles(kitBosses().find((d) => d.id === "moo")!, 12)[0]!, strikes: [] };
+        const run = await runBattle(k, null);
+        expect(run.failures.filter((f) => f.includes("the stuck step never clears")).map((f) => f.slice(f.indexOf("the stuck step"))), run.failures.join("\n")).toEqual([`the stuck step never clears (${t.why}): its due must turn false once it has played, its apply(null) too`]);
+        expect(run.result).toBeNull();
+      } finally {
+        rules.steps = kept;
+      }
+    });
+  }
 
   it("the promotion opt-outs are only bosses on the roster, each with its sheet's reason", () => {
     for (const [id, why] of Object.entries(PROMOTION_OPT_OUT)) {

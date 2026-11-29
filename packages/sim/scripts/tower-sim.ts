@@ -27,7 +27,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { fileURLToPath } from "node:url";
 import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorStrength, mulberry32, newRun, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
-import { HumanUciEngine, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
+import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../src/maia-process.ts";
 
@@ -127,40 +127,23 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
       const result = r.finishBossBattle() as "crowd" | "boss" | "draw";
       return { result, moves: r.boss!.crowdMoves, how: howItEnded(end, r.boss!.crowdMoves, settings), fen: end };
     }
+    // (Every step (BossRules.steps): at the start of his turn one after another, then his move if they left it his; as the crowd's turn
+    // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
-      if (r.lightsOutDue()) (r.startLightsOut(), r.finishLightsOut({}));
-      if (r.bounceDue()) await r.playBounce(engines).catch(() => r.applyBounce(null));
-      for (let s = 0; s < 3 && r.alfilStep(); s++) await r.playAlfil(engines).catch(() => r.applyAlfil(null));
-      if (r.bossToMove() && r.carrotDue()) r.applyCarrots();
-      if (r.bossToMove() && r.repaintDue()) await r.playRepaint(engines).catch(() => r.applyRepaint(null));
-      if (r.bossToMove() && r.waterDue()) await r.playWater(engines).catch(() => r.applyWater(null));
-      if (r.bossToMove() && r.hopDue()) await r.playHop(engines).catch(() => r.applyHop(null));
-      if (r.bossToMove() && r.queenLockDue()) await r.playQueenLock(engines).catch(() => r.applyQueenLock(null));
+      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
       if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }
-    if (r.dodgeDue()) {
-      const d = r.boss!.powers!.chandy!.dodge!;
-      r.finishDodgeRound({ [r.alive()[0]!.id]: d.rounds[d.results.length]!.safe });
-      continue;
-    }
-    if (r.rushDue()) {
-      r.finishRush({});
-      continue;
-    }
-    if (r.extraMoveDue()) {
-      await r.playExtraMove(engines[0]);
-      continue;
-    }
-    if (r.funhouseDue()) {
-      await r.playFunhouse(engines[0]).catch(() => r.applyFunhouse(""));
+    if (r.nextStep()) {
+      await r.playStep(engines);
       continue;
     }
     r.deal();
     const at = fen();
     const allowed = r.crowdAllowed() ?? legalMoves(at);
     let move: string;
-    if (r.darkForcedDue()) move = await r.playDarkForced(engines[0]);
+    // (A step as the crowd picks (Hollow's dark): its pick is the crowd's move.)
+    if (r.nextStep("crowdPick")) move = (await r.playStep(engines, "crowdPick"))!.result as string;
     else if (CLIMBER === "stockfish") move = (await engine.topMovesAt(at, 1, CLIMBER_NODES, allowed))[0]?.move ?? allowed[0]!;
     else {
       const pick = CLIMBER === "maia-best" ? { temperature: 0.01, topP: 0.01, multipv: 1 } : opts;

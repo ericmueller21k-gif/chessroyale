@@ -549,6 +549,114 @@ export interface BossRules {
    * timing module (boss-timing.ts reads every boss's numbers as it loads, so a boss's file never imports it).
    */
   turnHoldMs?(view: HoldView, state: BossState | HoldView, t: typeof Timing): number;
+  /**
+   * The steps of his battle that aren't his move (Big Boy's bounce, Smudgy's Repaint, Chandy's queen lock, Lights out...), in the
+   * order they're tried: the runner offers the first one due (MatchRunner.nextStep), so no driver names a boss (the boss
+   * architecture's 2 a, Nov 29). Left out: none.
+   */
+  steps?: readonly BossStep[];
+}
+
+/**
+ * When a step comes (BossStep.when): `hisTurn`, at the start of his turn, him to move (the crowd has moved), before his move;
+ * `crowdTurn`, as the crowd's turn begins (after his move), before it's dealt; `crowdPick`, as the crowd picks (dealt): it picks the
+ * crowd's move (Hollow's dark).
+ */
+export type StepWhen = "hisTurn" | "crowdTurn" | "crowdPick";
+
+/** A step's answer: a device's pick (a position, a move, PASS_WAIT, a code; "": none), or a timed step's inputs (each person's, by player id). */
+export type StepAnswer = string | Readonly<Record<string, unknown>>;
+
+/**
+ * One step of a boss's battle that isn't his move (BossRules.steps). Each says when it comes, whether it's due, what the host's engines
+ * are asked, how a device answers, how the answer is checked and landed, whether it can be his whole turn (the pass guard), and what it
+ * shows. Every step has a fallback with no engine anywhere: `apply` with no answer (null), which is also what an old tab's answer gets.
+ */
+export interface BossStep {
+  /** Its name, as the drivers, the request and the screens call it ("bounce"); a step of several kinds names the one due (`due`). */
+  kind: string;
+  when: StepWhen;
+  /** Due now: true, or the kind due (Alfil's: "slam", "fuse" or "tusks"); false or null: not now. */
+  due(b: Battle): boolean | string | null;
+  /**
+   * What the host's engines are asked for it now (the candidates, the roll: worked out once and kept), or null: it needs no engine,
+   * and lands at once (`apply` with no answer). Left out: asks for nothing (a timed step: people answer it).
+   */
+  ask?(b: Battle, kind: string): unknown;
+  /** How a device answers the ask on its engines (the host's online; solo's and the sims' through `play`): `fen`, the position it's due in. */
+  answer?(engines: readonly EngineLike[], fen: string, ask: unknown, kind: string): Promise<string>;
+  /**
+   * This device's own answer and landing in one (solo, the sims), when it keeps more than the answer carries (the loss a bounce cost);
+   * left out: `apply` with `answer` (no ask: with none).
+   */
+  play?(b: Battle, engines: readonly EngineLike[], kind: string): Promise<unknown>;
+  /** Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). */
+  apply(b: Battle, answer: StepAnswer | null, kind: string): unknown;
+  /**
+   * By the kind due (true: every kind of it; a list: those kinds; Alfil's fusion only, not his Slam or cast). `wholeTurn`: it can be
+   * his whole turn (no move of his follows it; the kit fails a step that ends his turn without it). `passGuard`: the request's `pass`
+   * (lobby.ts PASS_KINDS: the host answers PASS_WAIT when passing would lose real material: it waits, and he moves; the kit ties the two).
+   */
+  wholeTurn?: StepKinds;
+  passGuard?: StepKinds;
+  /** The moment it plays as, from what came of it (its length: powerMomentMs); null or left out: none (a whole turn shows as his turn's show). */
+  moment?(result: unknown, kind: string): string | null;
+  /** The move of the side's it made on the board (the hop), from what came of it: every other boss's trackers follow it (several bosses). */
+  moved?(result: unknown): string | null;
+  /** It's his extra move (what came of it: the move, or null): several bosses, named and followed as a move of the side's, and the order goes on after him. */
+  extraMove?: boolean;
+  /** It comes after his own move, before the next boss's turn: several bosses, the focus stays on him for it (Hollow's extra move). */
+  holdsFocus?: boolean;
+  /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
+  timed?: TimedStep;
+}
+
+/** The step due now, as the runner offers it (MatchRunner.nextStep): its kind due, when it comes, and the step itself. */
+export interface DueStep {
+  kind: string;
+  when: StepWhen;
+  step: BossStep;
+}
+
+/** A step just played (MatchRunner.playStep, applyStep): the step due as it came, and what came of it (its apply's return; null: nothing). */
+export interface StepDone extends DueStep {
+  result: unknown;
+}
+
+/** A step's ask when it's a pick among positions (Big Boy's bounce, Alfil's steps, the hop, the Repaint): the candidates, the same on the server, the host and solo. */
+export interface StepPick {
+  candidates: string[];
+}
+
+/** Which kinds of a step a flag of it holds for (BossStep.wholeTurn, passGuard): true, every kind; a list, those kinds; left out, none. */
+export type StepKinds = boolean | readonly string[];
+
+/** A step's flag (StepKinds) for the kind due. */
+export const stepIs = (flag: StepKinds | undefined, kind: string): boolean => flag === true || (typeof flag === "object" && flag.includes(kind));
+
+/**
+ * The most steps a driver plays in a row at one moment (his turn's start, the crowd's turn's start) with nobody at the screen: the
+ * test kit, the parity test's solo and the sims. None of today's bosses has more than Alfil's three or the Dodge's three rounds; one
+ * still offered after that never clears, and the kit fails it (boss-kit-lib.ts runBattle).
+ */
+export const KIT_TURN_STEPS = 12;
+
+/** A step's answer as a device's pick (a position, a move, PASS_WAIT); anything else (none, a timed step's inputs): null. */
+export const pickOf = (answer: StepAnswer | null): string | null => (typeof answer === "string" ? answer : null);
+
+/** A timed step (BossStep.timed): its timeline, the input each person gives, and what a person who isn't at the screen gives. */
+export interface TimedStep {
+  /** Each person's input: the pieces they missed (a count), their placements (square to piece), the square they voted. */
+  inputs: "misses" | "placements" | "square";
+  /** Its beats (ms from its start; `ended`: when each round ended, for a step whose rounds end early), the same on the server and every screen. */
+  timeline(b: Battle, ended?: readonly (number | undefined)[]): { total: number };
+  /** It begins (the clocks stop): what it sets up (Lights out's rounds). Left out: it set itself up as it came. */
+  start?(b: Battle): unknown;
+  /**
+   * The inputs of each person still in with nobody at the screen (the sims, a played-out rest, the test kit): nothing for a step whose
+   * miss only gives him a move more (his extra move then plays), the right answer for one whose miss ends the battle (the Dodge).
+   */
+  standIn(b: Battle): Readonly<Record<string, unknown>>;
 }
 
 /** A boss's view as his turn's hold reads it (BossRules.turnHoldMs): the server's (NetBoss) or a screen's (its board the app's own). */
