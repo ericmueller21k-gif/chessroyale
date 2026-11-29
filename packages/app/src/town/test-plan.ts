@@ -1,4 +1,4 @@
-import { testParams } from "../test-switches.ts";
+import { townDoubleSwitch } from "../test-switches.ts";
 
 declare const __TOWN_TEST_PLAN__: string | undefined;
 /**
@@ -11,4 +11,4 @@ export const TEST_MANIFEST: string | null = typeof __TOWN_TEST_PLAN__ === "strin
  * what a town twice the size costs a frame and a load. Read once, as the town's code first loads (as admin-town.ts is), so the world is
  * fixed while you're in it. The build's bake swaps this module for the town it is baking (scripts/bake-town.ts).
  */
-export const TOWN_DOUBLED: boolean = !!TEST_MANIFEST && testParams().has("towndouble");
+export const TOWN_DOUBLED: boolean = !!TEST_MANIFEST && townDoubleSwitch();

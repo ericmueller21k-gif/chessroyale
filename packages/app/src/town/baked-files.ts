@@ -69,20 +69,22 @@ export function bakedFile(name: string, o: FileAsk = {}): Promise<Blob> {
     });
 }
 
-let manifest: TownManifest | null = null;
+const manifests = new Map<string, TownManifest>();
 /**
  * This build's manifest, fetched and read once a page (null: none, or it couldn't be read; asked again next time then). The dev
- * server's is read fresh each time the town loads: the one its latest bake's order.json names.
+ * server's is read fresh each time the town loads: the one its latest bake's order.json names. `named`: another bake's manifest of this
+ * build (the test plan's, town/test-plan.ts), by its name.
  */
-export async function bakedManifest(o: FileAsk = {}): Promise<TownManifest | null> {
-  if (!TOWN_MANIFEST) return null;
-  if (manifest) return manifest;
+export async function bakedManifest(o: FileAsk = {}, named: string | null = TOWN_MANIFEST): Promise<TownManifest | null> {
+  if (!named) return null;
+  const had = manifests.get(named);
+  if (had) return had;
   try {
-    const dev = TOWN_MANIFEST === NAMED_BY;
-    const name = dev ? String(((await (await fetch(`/${TOWN_PICTURES_DIR}/${NAMED_BY}`, { cache: "no-store", signal: o.signal })).json()) as { manifest?: unknown }).manifest) : TOWN_MANIFEST;
+    const dev = named === NAMED_BY;
+    const name = dev ? String(((await (await fetch(`/${TOWN_PICTURES_DIR}/${NAMED_BY}`, { cache: "no-store", signal: o.signal })).json()) as { manifest?: unknown }).manifest) : named;
     if (!BAKED_NAME.test(name)) return null;
     const m = manifestFrom(JSON.parse(await (await bakedFile(name, o)).text()));
-    if (!dev) manifest = m;
+    if (!dev && m) manifests.set(named, m);
     return m;
   } catch {
     return null;
