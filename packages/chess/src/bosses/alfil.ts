@@ -536,6 +536,8 @@ export function airborneView(p: Pick<BossPowerState, "airborne" | "slam" | "turn
 /** Alfil: Tusks (his pawns fuse into elephants) and the Mammoth Slam (the crowd's pieces up for three turns). */
 export const ALFIL: BossRules = {
   id: "alfil",
+  // (What plays while he thinks, his thinking waiting for it: his pieces come down early after your move. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.landedEarlyMs(state),
   ultimateOnHisTurn: true,
   // The Mammoth Slam: the meter full as a turn begins, its warning ("RAGE!") that turn; it comes at the start of his
   // turn, after the crowd's move (slamDue). The test switch: warned as the second turn begins. The trigger (`ultNext`,

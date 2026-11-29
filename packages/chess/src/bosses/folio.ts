@@ -312,6 +312,8 @@ const ULT_MOMENTS = new Set(["warn", "creaseWarn", "crease", "creaseEnd"]);
  */
 export const FOLIO: BossRules = {
   id: "folio",
+  // (What plays while he thinks, his thinking waiting for it: its fold and Revision as your move lands. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.folioTurnMs(state),
   // (The test trigger waits for its move: the line comes with it.)
   triggerAtHisTurn: true,
   wearOff(next, t) {

@@ -146,6 +146,8 @@ const scrambleMax = (s: Pick<BossPowerSettings, "maxUltimates"> = BOSS_POWERS): 
 
 export const DASH: BossRules = {
   id: "dash",
+  // (What plays while he thinks, his thinking waiting for it: his pop-off or "Hang on". BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state) => popOffMs(state),
   noTimeLoss: true,
   // At most maxUltimates.dash Time Scrambles a battle (Eric, Nov 6: "about twice a game"): then his meter stays empty, dimmed.
   get ultimateMax() {

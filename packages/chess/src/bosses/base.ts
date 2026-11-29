@@ -27,7 +27,8 @@ import {
 import type { BoardState } from "../boards.ts";
 import type { HeldKind, LayerMarks } from "../board-layer.ts";
 import type { Opening } from "../openings.ts";
-import type { NetBossPowers } from "../protocol.ts";
+import type { NetBoss, NetBossPowers } from "../protocol.ts";
+import type * as Timing from "../boss-timing.ts";
 import { pieceAt } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
@@ -541,7 +542,17 @@ export interface BossRules {
   };
   /** What the screens get of its own state, on top of every boss's (protocol.ts, NetBossPowers). */
   view?(p: BossPowerState): Partial<NetBossPowers>;
+  /**
+   * What plays while he thinks, at the start of his turn (Moo's Full Moon, Birdie's train, Alfil's early landing...): the ms his
+   * thinking lasts at least for it; 0 or left out: nothing. Summed over every boss in one place, bossTurnHoldMs (boss-timing.ts), which
+   * solo and the server both ask. `view`: his view; `state`: his state as the server keeps it (solo hands the view again); `t`: the
+   * timing module (boss-timing.ts reads every boss's numbers as it loads, so a boss's file never imports it).
+   */
+  turnHoldMs?(view: HoldView, state: BossState | HoldView, t: typeof Timing): number;
 }
+
+/** A boss's view as his turn's hold reads it (BossRules.turnHoldMs): the server's (NetBoss) or a screen's (its board the app's own). */
+export type HoldView = Omit<NetBoss, "board"> & { board: Pick<NetBoss["board"], "fen" | "history" | "bases" | "captures"> };
 
 /**
  * What a boss's turn must work out besides its move (BossRules.asks; Wrangler's): his long pulls to choose from (his

@@ -474,6 +474,8 @@ export function bounceResult(before: string, crowd: Side, seed: number, at: numb
 /** Big Boy: his tower of toy blocks (and its scattered blocks), and the Big Bounce at the start of his turn. */
 export const BIGBOY: BossRules = {
   id: "bigboy",
+  // (What plays while he thinks, his thinking waiting for it: his tower your move knocked over. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.bigboyTurnMs(state),
   ultimateOnHisTurn: true,
   // The scattered blocks go as the crowd's move on their last turn (`until`) is played (afterCrowdMove; here only if that
   // never ran). One a piece of his now stands on (his only move, the limit lifted) is gone, as the crowd's case.
