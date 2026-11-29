@@ -1231,7 +1231,7 @@ export function App() {
         detail: (now) => {
           const s = q.state;
           const delay = s.kind === "searching" && s.delayUntil ? s.delayUntil - now : 0;
-          return [delay > 0 ? `Delayed queue · ${clockShown(delay)}` : few(now) ? "Few players online" : "Ranked · near your level"];
+          return [delay > 0 ? `Delayed queue · ${clockShown(delay)}` : few(now) ? "Expanding search" : "Ranked · near your level"];
         },
         few,
         back: duelBackToStage,

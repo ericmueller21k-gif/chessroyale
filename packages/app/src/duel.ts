@@ -815,9 +815,9 @@ export class DuelQueue {
   state: DuelQueueState;
   /** Your hidden rating, rounded (the first answer's): the bot game's strength. */
   botRating: number | null = null;
-  /** "Keep waiting" was picked: no more "Few players online right now" for this search. */
+  /** "Keep waiting" was picked: no more "Expanding the search" for this search. */
   keepWaiting = false;
-  /** When "Few players online right now" is due (RANKED_1V1.fewPlayersSeconds after the search began; `?fewAfter=`). */
+  /** When "Expanding the search" is due (RANKED_1V1.fewPlayersSeconds after the search began; `?fewAfter=`). */
   readonly fewAt: number;
   private ticket: string | null;
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */

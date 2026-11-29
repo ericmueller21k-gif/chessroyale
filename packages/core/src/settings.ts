@@ -3878,7 +3878,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Few players online right now" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
