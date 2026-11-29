@@ -1389,7 +1389,8 @@ walk uploads nothing).
 **The music is no step (Nov 14; [decision](../decisions/2026-11-14-town-load-fast.md)):** until Nov 14 every boss theme was fetched from the
 bar's start beside the painting, and "Loading music…" waited up to 3 s more once the town was built (Nov 12, [decision](../decisions/2026-11-12-music-mono-preload.md));
 at 44 MB (stereo 192 kbps) Eric found the town "taking forever". Now `preloadMusic` starts `MUSIC.townPreloadAfterMs` (2 s) after the first
-frame, in the background, one piece at a time at low priority; a theme not in yet is fetched as its battle or room needs it. The service worker
+frame, in the background, one piece at a time at low priority, and fetches only the town's own (its theme and solos): a boss's theme is
+fetched as you challenge him (Eric, Nov 29, [decision](../decisions/2026-11-29-music-on-challenge.md)). The service worker
 keeps the music in a cache of its own across deploys (`brc-music`, `MUSIC_HASHES` in `sw-template.js`). Music or Sound off: nothing fetched.
 Test: `e2e/town-street.spec.ts` ("the town's first frame doesn't wait for the music": every piece held unanswered, the first frame drawn, then
 one piece at a time).

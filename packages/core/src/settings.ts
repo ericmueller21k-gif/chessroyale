@@ -5987,9 +5987,9 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * - `startDelayS`: from asking to the first note (s), so the intro and the loop are scheduled together.
  * - `splashHoldMs`: a challenge from the town starts the theme as the boss's full-screen splash starts (Eric, Nov 11); a theme not
  *   ready by then holds the splash's covering frame up to this much longer, then the battle goes on and the music joins when ready.
- * - `townPreloadAfterMs`: every theme is fetched (not decoded) in the background this long after the town's first frame, one piece
- *   at a time (Eric, Nov 12: "why not just add all of the songs to the town"; Nov 14: never while the town loads: "christ it's taking
- *   forever"). A theme not in yet is fetched as its battle or room needs it.
+ * - `townPreloadAfterMs`: the town's own music (its theme and solos) is fetched (not decoded) in the background this long after the
+ *   town's first frame, one piece at a time (Nov 14: never while the town loads: "christ it's taking forever"). A boss's theme is
+ *   fetched as you challenge him (Eric, Nov 29: "the moment you hit like challenge on a boss... it should start the download").
  * - `handoffMs`, `handoffWaitMs`: a new audio context (sound.ts rebuilds one after the window was away, or the device changed) takes
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
