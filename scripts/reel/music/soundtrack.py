@@ -63,7 +63,7 @@ add("Places", "tower", "The battle tower", "The tower's theme", "🗼", theme("t
 for key, title, icon in (("gingerbread", "Ginger", "🍪"), ("clown", "Boingo the Clown", "🤡"), ("grex", "Jefferson", "🦖"), ("hollow", "Hollow", "🌑"), ("bigboy", "Big Boy", "🍭"),
                          ("sawyer", "Sawyer", "🪚"), ("pig", "Wrangler", "🤠"), ("alfil", "Alfil", "🦣"), ("hopper", "Chub & Chirp", "🐇"), ("smudgy", "Smudgy", "🦎"),
                          ("moo", "Moo & Moon", "🐄"), ("gardener", "Puddles", "🦛"), ("tiger", "Babur", "🐯"), ("folio", "Folio", "📜"), ("timber", "Timber", "🦫"),
-                         ("dash", "Dash", "🐆"), ("zebra", "Don Dough", "🦓"), ("chandy", "Chandy", "🦎"), ("birdie", "Birdie", "🕊️")):
+                         ("dash", "Dash", "🐆"), ("zebra", "Don Dough", "🦓"), ("chandy", "Chandy", "🦎"), ("birdie", "Birdie", "🕊️"), ("stranger", "The Stranger", "⚔️")):
     add("Bosses", key, title, "Boss theme", icon, theme(key))
 add("Bosses", "birdie-ult", "Birdie's ult: the crossing", "Plays once when his ult fires, then his theme from the top", "🚂", theme("birdie-ult", passes=0.11, tail=4.0))
 add("The Hidden Boss", "recluse-house", "His room", "His room, and the fight with the child", "📕", theme("recluse-house"))

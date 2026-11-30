@@ -779,6 +779,13 @@ solos, the tower, nineteen bosses, Birdie's ult, the Hidden Boss's three pieces)
 (a list to tap, with a player) and sent as a zip of numbered, tagged MP3s. It is a snapshot: when a theme is added or
 changed, run it again, republish the page and send the zip again.
 
+**Plain MP3s instead (Nov 30).** Eric: "It's like impossible for me to get this soundtrack on my phone the zip file
+won't unzip, the artifact glitches out, how can I just get the mp3s and listen with my phone screen off". Sent in the
+chat as files, no zip and no page: one MP3 of every song back to back (61 minutes, 128 kbps, 59 MB, a chapter a song)
+and the 28 songs as numbered, tagged MP3s. Rebuilt from main's music folder that day, so the Stranger's theme (the
+choir version) is in it: `soundtrack.py` has his line. For his phone, a web page's audio stops when the screen locks
+and a zip is one step too many: send files a music player can open.
+
 ## The two-minute themes made longer: Hollow first (Nov 26); not liked, taken out
 
 Eric: "we've got a handful of songs that are like 2 minutes and 5 seconds ... then we started making them around like
