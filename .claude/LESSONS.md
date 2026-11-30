@@ -502,3 +502,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
   test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test
   about the bots themselves is the only one that leaves them free.
+
+- **A scene's end is a state, not a stop** (Nov 30: the Stranger back on his mark beside floor 11's bosses): ending something drops it
+  from the scene; don't reuse a "stop, start again later" path for it. A recorder that skips frames where the thing "isn't running"
+  can't see it come back: record every frame after the end too.

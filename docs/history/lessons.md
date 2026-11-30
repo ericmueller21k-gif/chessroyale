@@ -1279,3 +1279,12 @@ screencast delivers none while a text box's line ends.
 **The fix:** the layers wait for their scene (`sceneOf`'s `ahead`); the banner whole before his leap; his hop from his own figure's
 measured box; the sheets kept through a redraw (`keepStranger`); the shade one element on the page; the spec records every frame from the
 battle's first. docs/decisions/2026-11-27-stranger-polish.md.
+
+## The Stranger beside floor 11's bosses (Nov 30, 2026)
+
+Eric's phone, floor 11: the Stranger stood on the boss's mark between the gingerbread man and the giraffe, though he wasn't in the battle.
+His farewell (Nov 29) had played there, pending from an unlock made before it shipped. At its end the code stopped its page watch, and
+that stop also set his clock back to its start (right for a hidden page, wrong for an ending), so the scene drew him on his mark again,
+on through the walk-in. The spec's recorder kept only frames where his clock ran, so the frames after his end, where he stood again,
+were never looked at. **The fix:** ended, he's dropped from the room; never drawn once a walk-in has begun; the floor room's ways out
+wait while he talks; the spec records every frame after the notice. docs/decisions/2026-11-30-stranger-farewell-floor.md.
