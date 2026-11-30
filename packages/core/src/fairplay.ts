@@ -468,3 +468,26 @@ export function newAccountPool(
   const hits = first.slice(0, pool.newGames).filter((m) => m.counts && atBanBar(m, lv)).length;
   return hits >= pool.newHits ? `new account: ${hits} of its first ${Math.min(first.length, pool.newGames)} matches at the one-match ban bar` : null;
 }
+
+export type FairRelease = Widen<typeof FAIRPLAY.release>;
+
+/**
+ * "Looks human now: Release?" (Eric, Nov 29; FAIRPLAY.release): a pooled player's matches since they went in (`inPool`, any order). The
+ * newest `matches` with `score.minCounted` counted moves or more each are all at strength `maxPerf` or under and evidence `maxEvidence`
+ * or under, and none of `inPool` is at the one-match ban bar. Never on a second pooling (`poolings` 2 or more): a person decides from
+ * the whole history. Only ever a suggestion for a person: nothing releases anyone by itself.
+ */
+export function looksHuman(
+  inPool: readonly LevelInput[],
+  poolings: number,
+  r: FairRelease = FAIRPLAY.release,
+  lv: Levels = FAIRPLAY.levels,
+  minCounted: number = FAIRPLAY.score.minCounted,
+): boolean {
+  if (poolings >= 2 || inPool.some((m) => atBanBar(m, lv))) return false;
+  const newest = inPool
+    .filter((m) => m.counted >= minCounted)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, r.matches);
+  return newest.length >= r.matches && newest.every((m) => m.perf !== null && m.perf <= r.maxPerf && (m.evidence ?? 0) <= r.maxEvidence);
+}

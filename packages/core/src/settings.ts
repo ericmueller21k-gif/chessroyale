@@ -5372,6 +5372,58 @@ export const FAIRPLAY = {
     /** The pool's JSON download: players per file (each file's full case: about 10 queries a player, under D1's 1,000 a request). */
     exportPage: 50,
   },
+  /**
+   * The way out of the engine pool (Eric, Nov 29; docs/decisions/2026-11-30-boss-results-guard.md). Never automatic: a person's Release.
+   * "Looks human now: Release?" (the review page's pool tab and the morning digest): the newest `matches` pooled matches with
+   * `score.minCounted` counted moves or more each all at strength `maxPerf` or under (200 under the one-match bar's `levels.banOnePerf`,
+   * 800 under `levels.poolStrength`) and evidence `maxEvidence` or under, and none since pooling at the one-match bar. Never for a player
+   * pooled a second time: a person decides from the whole history. After a Release, a closer watch for `watchDays`: each match is kept
+   * and deep-checked at once, in full (fairplay-deep.ts), so one at the one-match bar pools them again within the schedule's next run.
+   */
+  release: {
+    matches: 10,
+    maxPerf: 2200,
+    maxEvidence: 4,
+    watchDays: 30,
+  },
+  /**
+   * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we
+   * don't flag a single game"; docs/decisions/2026-11-30-boss-results-guard.md). Solo boss battles and Battle Tower floors are played on
+   * the device, so nobody judges their moves: the server weighs their results instead. Every boss battle is recorded (server
+   * fairplay-bosses.ts) and the schedule weighs a player's against their online strength (core boss-guard.ts). A flag is a line on the
+   * review page and in the morning digest, and keeps them off the tower's leaderboards: never a ban, never the pool. Loose at first:
+   * only the extreme (reports/boss-guard.md, false flags per 1,000 honest players at every strength).
+   */
+  bosses: {
+    /** The battles weighed: those of the last `windowDays` (after a person's clearing), at most `windowBattles`, the newest first. */
+    windowDays: 30,
+    windowBattles: 300,
+    /**
+     * An honest player's chance to win a battle: Elo's expected score for their strength plus `edge` (the God King's help, learning the
+     * powers, Maia's human slips) against the boss's level, held between `minChance` and `maxChance` (no battle is sure either way: the
+     * tower sim's bots lost 1 floor in 4 to bosses 1,000 below them).
+     */
+    edge: 400,
+    minChance: 0.02,
+    maxChance: 0.97,
+    /** No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong. */
+    unknownStrength: 1500,
+    duelGames: 5,
+    /** A flag: at least `minWins` wins whose chance for an honest player of their strength was 1 in 10^`tailBar` or less. */
+    minWins: 5,
+    tailBar: 6,
+    /**
+     * Too fast: a win in `quickMoves` of your own moves or fewer is quick, and at most `quickShare` of an honest player's wins are (the
+     * tower sim's bots: 19% of their 477 wins). `quickMin` such wins at 1 in 10^`tailBar` or less flag too.
+     */
+    quickMoves: 15,
+    quickShare: 0.25,
+    quickMin: 3,
+    /** Battles are kept this many days (a flagged player's while flagged). */
+    keepDays: 90,
+    /** Players the schedule weighs a run (those with battles it hasn't read yet). */
+    perRun: 50,
+  },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
     reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,
