@@ -77,9 +77,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   why, the evidence, how they do there (hints: in-pool engine play first; "crushed" only from 1 v 1 against the pool; a strength drop), Release,
   a JSON download (50 players a file, no emails). **Out** (Nov 30): only a person's Release; the tab and the digest ask "Looks human now: Release?" once the newest 10 pooled
   matches average 2,200 or less, none at the bar (`FAIRPLAY.release`; never on a second pooling); for 30 days after, every match is deep-checked at once (`RELEASE_WATCH`).
-- **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle (Boss alone, tower floors, online raids with who
-  hosted him and whether a second device checked) is a `fairplay_bosses` row; the schedule weighs wins against online strength and flags only the extreme (the
-  `bosses` tab, a player's page with "Weigh now" and Clear, the digest, `NOT_BOSS_FLAGGED`). Never a ban or the pool (`reports/boss-guard.md`).
+- **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
+  him, checked or why not; shown, never weighed: a party's result isn't one player's); the schedule weighs Boss alone and tower wins against online strength and flags only
+  the extreme (the `bosses` tab, a player's page with "Weigh now" and Clear, the digest, `NOT_BOSS_FLAGGED`). Never a ban or the pool (`reports/boss-guard.md`).
 - **Each banned account keeps its own identity rows** (`fairplay_identities` is keyed by identity and account), so
   clearing one forgets only its own: another ban with the same email still catches new accounts, banned owners
   first. For an account cleared by a person or the reviewer (its latest "cleared" line in the log), `banCheck`

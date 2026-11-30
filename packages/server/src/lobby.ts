@@ -2375,9 +2375,10 @@ export class LobbyCore {
     const c = this.r.bossCheck;
     if (!c || c.server || c.reask || this.r.phase !== "boss" || !this.r.bossKey) return;
     const ids = Object.keys(c.answers);
-    // (No seed (nobody to check it): two devices' answers would differ honestly. The first stands, as the host's alone.)
+    // (No seed (nobody to check it): two devices' answers would differ honestly. The first stands, as the host's alone. Its reason
+    // says which, for fair play's record of the battle (fairplay-bosses.ts): a party's, no device with Maia loaded, or nobody else.)
     if (!c.draw && ids.length) {
-      this.unvouch("the boss's move with no second device to check it");
+      this.unvouch(this.r.party ? "a party's battle: no second device to check the boss" : c.maia ? "no second device with Maia loaded to check the boss's move" : "the boss's move with no second device to check it");
       const one = c.answers[ids[0]!]!;
       return this.playBoss(one.move, one.extras);
     }
@@ -2406,7 +2407,7 @@ export class LobbyCore {
       this.sendBossRequest(next, true);
       return this.setTimer("bossTimeout", this.io.now() + this.checkMs());
     }
-    this.unvouch("the boss's move with no second device to check it");
+    this.unvouch("the checker didn't answer: the boss's move with no second device to check it");
     const one = c.answers[ids[0]!]!;
     this.playBoss(one.move, one.extras);
   }
