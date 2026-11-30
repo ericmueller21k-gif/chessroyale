@@ -1,6 +1,6 @@
 /**
  * The boss sim repeats itself: one short raid run twice at once (its timings left out: patch.noTimes), the two runs' rows
- * compared byte for byte. Exits 1 if they differ. About a minute.
+ * compared byte for byte (but for each run's tag). Exits 1 if they differ. About a minute.
  *
  *   npm run sim:repeat [-- <boss,ids> <games> <seed> <strikes>]     (default: smudgy 1 7 4)
  */
@@ -19,7 +19,8 @@ const runOnce = (tag: string) =>
     child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`run ${tag} exited ${code}`))));
   });
 await Promise.all(tags.map(runOnce));
-const [a, b] = tags.map((t) => readFileSync(file(t), "utf8"));
+// (Each run's rows name its own tag: that one difference taken out.)
+const [a, b] = tags.map((t) => readFileSync(file(t), "utf8").replaceAll(`"tag":"${t}"`, '"tag":""'));
 tags.forEach((t) => rmSync(file(t), { force: true }));
 if (a === b && a) console.log(`identical: raid ${bosses} ${games} ${seed} ${strikes}, ${a.split("\n").filter(Boolean).length} rows`);
 else {
