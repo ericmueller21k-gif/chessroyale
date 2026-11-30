@@ -520,6 +520,12 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     rejoin("p2");
     L.core.message("p3", { t: "speed", nps: 800_000 });
     expect([...tells("p2"), ...tells("p3")]).toEqual([]);
+    // SF1 (the delta review of #1087): nor the host's own brain, re-sent to a host back after a reload or a new one.
+    const brains = () => ["p1", "p2", "p3"].flatMap((id) => L.take(id, "bossBrain"));
+    brains();
+    rejoin("p1");
+    rejoin("p2");
+    expect(brains()).toEqual([]);
   });
 
   it("S1 (the review of #1087): nor in a beaten boss's fall before the results (the Hidden Boss in a raid, no phase 2 after)", () => {

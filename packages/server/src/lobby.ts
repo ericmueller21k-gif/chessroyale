@@ -1751,7 +1751,8 @@ export class LobbyCore {
       else this.sendBossRequest(host);
     }
     // (A new host, or the host back after a reload: the battle's brain, so it loads Maia now.)
-    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results") this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
+    // (Not once his moves are over: his fall into phase 2 and phase 2 would load Maia again for nothing; the delta review of #1087, SF1.)
+    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && !this.bossMovesOver()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
   }
 
   /**
