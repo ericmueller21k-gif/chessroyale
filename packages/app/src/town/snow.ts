@@ -31,10 +31,13 @@ export function snowOn(asked: string | null, now: Date, w: { readonly from: stri
  */
 export class Snowfall {
   private n = 0;
-  private x = new Float32Array(0);
-  private y = new Float32Array(0);
-  private d = new Float32Array(0);
-  private ph = new Float32Array(0);
+  // (Each flake's place as a share of the box, 0 to 1, for all `flakesMax` of them, made once: a resize changes only how many are
+  // drawn and how big the box is, never where a flake is, so a window resized and back draws the same flakes. Nov 30: a held frame's
+  // tag read before and after a pixel-ratio round trip differed by the flakes scattered again.)
+  private x: Float32Array;
+  private y: Float32Array;
+  private d: Float32Array;
+  private ph: Float32Array;
   private W = 0;
   private H = 0;
   private t = 0;
@@ -42,6 +45,20 @@ export class Snowfall {
   private lastHeading: number | null = null;
   /** Flakes drawn in the last frame (the tests' hook). */
   drawn = 0;
+
+  constructor() {
+    const max = TOWN_FEEL.snow.flakesMax;
+    this.x = new Float32Array(max);
+    this.y = new Float32Array(max);
+    this.d = new Float32Array(max);
+    this.ph = new Float32Array(max);
+    for (let i = 0; i < max; i++) {
+      this.x[i] = this.rnd();
+      this.y[i] = this.rnd();
+      this.d[i] = 0.35 + 0.65 * this.rnd();
+      this.ph[i] = this.rnd() * Math.PI * 2;
+    }
+  }
 
   private rnd(): number {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -51,26 +68,15 @@ export class Snowfall {
   /** Sized to the box (CSS pixels): as many flakes as its area calls for, at most `TOWN_FEEL.snow.flakesMax`. */
   resize(W: number, H: number): void {
     const f = TOWN_FEEL.snow;
-    const n = Math.max(0, Math.min(f.flakesMax, Math.round((W * H) / f.flakeArea)));
-    if (n === this.n && W === this.W && H === this.H) return;
+    this.n = Math.max(0, Math.min(f.flakesMax, Math.round((W * H) / f.flakeArea)));
     this.W = W;
     this.H = H;
-    this.n = n;
-    this.x = new Float32Array(n);
-    this.y = new Float32Array(n);
-    this.d = new Float32Array(n);
-    this.ph = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      this.x[i] = this.rnd() * W;
-      this.y[i] = this.rnd() * H;
-      this.d[i] = 0.35 + 0.65 * this.rnd();
-      this.ph[i] = this.rnd() * Math.PI * 2;
-    }
   }
 
   /** One frame: moves each flake by `dt` seconds (and the camera's turn to `heading`), then draws it. */
   draw(ctx: Ctx, dt: number, heading: number): void {
     const { W, H, n } = this;
+    if (W <= 0 || H <= 0) return;
     const f = TOWN_FEEL.snow;
     const s = Math.min(0.1, Math.max(0, dt));
     this.t += s;
@@ -83,16 +89,16 @@ export class Snowfall {
     const pad = 4;
     for (let i = 0; i < n; i++) {
       const d = this.d[i]!;
-      let x = this.x[i]! + (f.wind + Math.sin(this.t * f.swayHz * Math.PI * 2 + this.ph[i]!) * f.sway) * d * s - slide * d;
-      let y = this.y[i]! + (f.fallMin + (f.fallMax - f.fallMin) * d) * s;
+      let x = this.x[i]! * W + (f.wind + Math.sin(this.t * f.swayHz * Math.PI * 2 + this.ph[i]!) * f.sway) * d * s - slide * d;
+      let y = this.y[i]! * H + (f.fallMin + (f.fallMax - f.fallMin) * d) * s;
       if (y > H + pad) {
         y = -pad;
         x = this.rnd() * W;
       }
       if (x > W + pad) x -= W + 2 * pad;
       else if (x < -pad) x += W + 2 * pad;
-      this.x[i] = x;
-      this.y[i] = y;
+      this.x[i] = x / W;
+      this.y[i] = y / H;
       const sz = f.sizeMin + (f.sizeMax - f.sizeMin) * d;
       const a = f.alphaMin + (f.alphaMax - f.alphaMin) * d;
       // (Soft: a faint plus a pixel wider each way, the flake's core over it.)
