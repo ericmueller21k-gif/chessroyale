@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, LEAVES, MODE_RANKS, RANKED_1V1, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, LEAVES, MODE_RANKS, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -301,9 +301,12 @@ describe("the entrants, from the lobby's own record", () => {
       ["p1", 1, false, "PASS1"],
       ["p2", 60, false, "PASS1"],
       ["p3", 0, false, null],
-      ["p4", 40, true, null],
-      ["p6", 30, true, null],
+      ["p4", 40.5, true, null],
+      ["p6", 30.5, true, null],
     ]);
+    // (A stayer cut at the leaver's own place, at a later cut: ahead of the one who quit, never equal. The review of #1111, S2.)
+    const stayer = { ...e[1]!, id: "p7", party: null, place: 40 };
+    expect(crowdPairScore(stayer, e[3]!)).toBe(1);
     expect(e[0]!.perMoveAt).toEqual(players[0]!.perMoveAt);
     expect(e[3]!.perMoveAt).toEqual([]);
     expect(e[0]!.record).toEqual({ rating: 1600, rd: 90, games: 0, wins: 0, ladder: null, peak: null, lastAt: T0 });

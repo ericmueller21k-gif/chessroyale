@@ -83,7 +83,9 @@ export function crowdEntrantsOf(rec: Pick<LobbyRecord, "modes" | "left" | "runne
     const left = rec.left?.find((l) => l.id === id);
     if (left?.how === "early") continue;
     if (left?.result && LEFT_MID_MATCH.has(left.how)) {
-      out.push({ id, record, party, place: left.result.placement, perMoveAt: [], left: true });
+      // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
+      // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
+      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
       continue;
     }
     const p = players.get(id);

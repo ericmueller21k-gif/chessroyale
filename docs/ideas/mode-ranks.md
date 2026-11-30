@@ -120,7 +120,8 @@ last among 1900s cost âˆ’1; once ratings settled they sat close and cost about â
   50 v 50 (RD 344: at its spread one match says little; 1784 before PR 1b) and 1789 in Squads (RD 196).
 - **Seeding** (anti-smurf; on 1 v 1's scale, which is the mode's own since PR 1b, so a settled player starts near even): 50 v 50 from the account's move-quality Rating (`users.rating`, clamped 800-2400), else the 1 v 1
   rating, else 1500; Squads from the 50 v 50 rating, else the 1 v 1 rating, else the Rating, else 1500. RD 350.
-- **Leaving** (Nov 9's rules, as 1 v 1): before move 1 a dodge (`dodgeRp`, a mark, no hidden-rating change); after it a leave (the
+- **Leaving** (Nov 9's rules, as 1 v 1; **50 v 50 as built differs**, PR 3's decision 4: leaving before move 1 records nothing, a bot
+  takes the seat; and its marks aren't read for lockouts yet): before move 1 a dodge (`dodgeRp`, a mark, no hidden-rating change); after it a leave (the
   last place still open as the result; in Squads, the worst place the squad could still finish, `worstPlacement`, while the
   teammates keep the squad's; then `leaveRp` and a mark); nothing once you're cut or your squad is out. 50 v 50's away
   removal is a leave. The marks go in `ranked_conduct` with mode `crowd` or `squads`.
@@ -138,7 +139,8 @@ last among 1900s cost âˆ’1; once ratings settled they sat close and cost about â
 - **`results`** gains `rp INTEGER` (the points that match moved; null: none, in placements or held) for the profile's Recent rows.
 - **One write:** the rank update rides in the results row's own keyed batch. It reads the player's own `ranked_modes` row fresh,
   works the update from it with `crowdRankOf` / `squadsRankOf` (that player only, their row swapped into the join snapshot; the
-  opponents and teammates from the snapshot), and writes guarded on that `games` (compare-and-set, as
+  opponents and teammates from the snapshot), and writes guarded on that `games` (as built, PR 3's decision 3: on `games`, `ladder`
+  and `last_match`) (compare-and-set, as
   `recordDuel`); on a miss it re-reads and recomputes, a few tries. So a retry can't count a match twice, and two of a player's
   matches ending close together both count, in either order (a leave from match A, then match B ending first, no longer lets
   A's leave go uncharged). `now` is the match's end time (its results row's), never the retry's, and `lastAt` never moves back.

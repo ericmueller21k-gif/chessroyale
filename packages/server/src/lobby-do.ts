@@ -961,8 +961,11 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched).
   const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
   const me = entrants?.find((e) => e.id === p.playerId);
-  if (entrants && me) await recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held });
-  else await recordResult(c.sql, p.userId, row, p.at, { since });
+  // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
+  // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
+  // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
+  const ranked = entrants && me ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held }).then(() => true), false) : false;
+  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since });
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
   if (p.battle) {
     const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);

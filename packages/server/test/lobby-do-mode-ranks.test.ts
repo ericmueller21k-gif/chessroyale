@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CROWD_CUTS, RANKED_1V1, newModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, MATCH_SAVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
@@ -147,6 +147,27 @@ describe("writing a result with its rank", () => {
     await writeResult(F.c, F.rec, F.pending("p1", F.ann, 1));
     expect(await rankRow(F.sql, F.ann)).toEqual({ games: 1, wins: 1 });
     expect(await F.sql.all("SELECT COUNT(*) AS n FROM results")).toEqual([{ n: 2 }]);
+  });
+
+  it("a rank that can't be written, once the result is lenient: the result goes in alone (rp null), the rank unmoved; strict, it waits (the review of #1111, S1)", async () => {
+    const F = await finished();
+    // (Every read or write of the ranks fails: an error in the new path, on every try.)
+    const boom = (q: string) => q.includes("ranked_modes");
+    const broken: Sql = {
+      run: (q, ...a) => (boom(q) ? Promise.reject(new Error("boom")) : F.sql.run(q, ...a)),
+      first: (q, ...a) => (boom(q) ? Promise.reject(new Error("boom")) : F.sql.first(q, ...a)),
+      all: (q, ...a) => (boom(q) ? Promise.reject(new Error("boom")) : F.sql.all(q, ...a)),
+      batch: (st) => (st.some((x) => boom(x.sql)) ? Promise.reject(new Error("boom")) : F.sql.batch(st)),
+    };
+    const c = { ...F.c, sql: broken };
+    // Strict (a first try): it throws, to be tried again; nothing written.
+    await expect(writeResult(c, F.rec, F.pending("p1", F.ann, 1))).rejects.toThrow("boom");
+    expect(await F.sql.all("SELECT placement FROM results WHERE user_id = ?", F.ann)).toEqual([]);
+    // Lenient (failing past MATCH_SAVE.strictMinutes): the result alone.
+    const late = { ...F.pending("p1", F.ann, 1), failedAt: Date.now() - (MATCH_SAVE.strictMinutes + 1) * 60_000 };
+    await writeResult(c, F.rec, late);
+    expect(await F.sql.all("SELECT placement, rp FROM results WHERE user_id = ?", F.ann)).toEqual([{ placement: 1, rp: null }]);
+    expect(await rankRow(F.sql, F.ann)).toBeNull();
   });
 
   it("no rank: while it's off, in a match resting on one device's word, for a seat whose record wasn't read; the result as ever", async () => {

@@ -328,7 +328,11 @@ the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
   `PAUSE_LEAVE_PENALTIES`). 1 v 1's lockouts and window read 1 v 1's marks only (`marksOf`). Leaving before move 1 records nothing,
-  as before. The bot that takes a leaver's seat plays at their 50 v 50 rating (`leaverBotSkill`), not `LEAVING.botSkill`.
+  as before. The bot that takes a leaver's seat plays at their 50 v 50 rating (`leaverBotSkill`), not `LEAVING.botSkill`. A leaver is
+  placed half a place behind their result (`crowdEntrantsOf`), so anyone who stayed and was cut at that place later is ahead of them.
+  **50 v 50 has no lockout or escalation yet:** its marks are kept but nothing reads them (a follow-up before ranked 50 v 50 goes live).
+- **A rank that can't be written:** once its result has been failing past `MATCH_SAVE.strictMinutes`, the result row goes in alone
+  (`rp` null, the rank unmoved; counted as `lobby.modeRankFailed`), so a player never loses a result to the rank.
 - **Fair play's hold:** a held player's rank doesn't move; their result goes in with `rp` null; everyone else's counts.
 - **Shown (for PR 5):** `GET /api/ladder?mode=50v50` (the 1 v 1 ladder's page from `ranked_modes_board`; its top tiers per mode;
   404 while off), the public profile's `crowdRank` (rank, matches, 1st places, peak) and each recent row's `rp`, and
