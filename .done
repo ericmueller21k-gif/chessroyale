@@ -1,1 +1,0 @@
-Done: claude/fairplay-appeal-seen, the review's fixes (S1 guard + R3 test, N1 bossMoves clears strength, N2 overturn in setCase's batch + failed-batch test, N3/N4 words, escaped literal); typecheck, 214 unit tests and e2e/fairplay.spec.ts (6 passed, 1 skipped) green here; PR body in .pr-body.md.
