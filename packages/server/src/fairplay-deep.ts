@@ -15,7 +15,7 @@
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY, matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
-import { relevel, type CaseMailer } from "./fairplay.ts";
+import { RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 
 /** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs). */
 export const ENGINE_MOVES_MAX = 8;
@@ -119,7 +119,8 @@ interface QueueRow {
 
 /**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
- * flagged match or an open case), cases in review first and the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
+ * flagged match or an open case), cases in review and players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) first and at
+ * any hour, the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
@@ -129,17 +130,20 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
   const quiet = opts.all || offPeak(now);
-  const rows = await sql.all<QueueRow & { status: string | null }>(
-    `SELECT m.id, m.user_id, m.played_at, m.moves, c.status FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
-     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1)
-     ORDER BY CASE c.status WHEN 'review' THEN 0 WHEN 'watch' THEN 1 WHEN 'pool' THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+  // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.)
+  const watched = `(c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")})`;
+  const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
+    `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
+     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1)
+     ORDER BY CASE WHEN c.status = 'review' OR ${watched} THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+    now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
   for (const row of rows) {
-    if (!quiet && row.status !== "review") continue;
+    if (!quiet && row.status !== "review" && !row.watched) continue;
     if (searches >= perRun) break;
     let moves: FairMove[];
     try {
@@ -152,8 +156,9 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     let changed = false;
     // (Outside a review or a ban, as far as a ban could need and no further: the day's budget goes round more players. The review of
     // #610, m4. A banned case is checked in full, as a review's: a person's ban and its appeal rest on every counted move (delta m4-a). So
-    // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1).)
-    const cap = row.status === "review" || row.status === "banned" || row.status === "pool" ? Infinity : FAIRPLAY.levels.banMatchChecked;
+    // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1). And a
+    // released one's on the closer watch: the one-match ban bar needs levels.banOneDeepChecked moves checked, more than the cap.)
+    const cap = row.status === "review" || row.status === "banned" || row.status === "pool" || row.watched ? Infinity : FAIRPLAY.levels.banMatchChecked;
     let checked = moves.filter((m) => m.deep && skipReason(m) === null).length;
     let capped = false;
     for (const m of moves) {
