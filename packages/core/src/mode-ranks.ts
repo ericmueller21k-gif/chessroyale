@@ -1,8 +1,6 @@
 import { MODE_RANKS, RANKED_1V1, botSkillForRating } from "./settings.ts";
 import {
   GLICKO_Q,
-  expectedScore,
-  glickoG,
   ladderRating,
   placeLadder,
   rankView,
@@ -16,8 +14,9 @@ import {
  * The mode ranks' math (pure; the server alone decides ranks): 50 v 50 ("crowd") and Squads each keep a rank of their own on
  * 1 v 1's tiers, ladder and hidden-rating scale. A match is one Glicko-1 rating period against the field: every real player
  * outside your party (50 v 50), or every other squad with a real player in it (Squads). Your result against each is placement
- * and engine score (50 v 50) or placement alone (Squads); the expected result is Glicko-1's from the two hidden ratings, so a
- * strong lobby costs little to finish low in. Every number is in MODE_RANKS (settings.ts); the design: docs/ideas/mode-ranks.md.
+ * and engine score (50 v 50) or placement alone (Squads); the expected result is Glicko-1's from the two hidden ratings, with the
+ * gap read as the mode's luck says (modeExpected), so a strong lobby costs little to finish low in. Every number is in MODE_RANKS
+ * (settings.ts); the design: docs/ideas/mode-ranks.md.
  */
 
 export type RankMode = keyof typeof MODE_RANKS;
@@ -85,26 +84,41 @@ export interface FieldOpponent {
   score: number;
 }
 
+/** Glicko-1's g(RD) at the scale q (q: ln 10 ÷ (400 × spread)). */
+const gAt = (q: number, rd: number) => 1 / Math.sqrt(1 + (3 * q * q * rd * rd) / (Math.PI * Math.PI));
+
+/**
+ * Your expected score against one opponent in a mode (0-1): Glicko-1's, with the rating gap read `spread` (MODE_RANKS) times smaller.
+ * A 50 v 50 or a Squads bracket carries more luck than a 1 v 1 game, so the same gap is a smaller edge; read as 1 v 1 reads it, the
+ * hidden ratings bunched toward the start (true 900-2100 within 1425-1563 in 50 v 50: reports/mode-ranks.md) and every tier, seed
+ * and bot curve read them on the wrong scale. Read this way, they settle on 1 v 1's scale. Spread 1: 1 v 1's expectedScore.
+ */
+export function modeExpected(me: HiddenRating, opp: HiddenRating, spread: number): number {
+  const q = GLICKO_Q / spread;
+  return 1 / (1 + Math.exp(-q * gAt(q, opp.rd) * (me.rating - opp.rating)));
+}
+
 /**
  * Glicko-1's update with a whole field as one rating period, each opponent weighted min(1, fullField / n): a match is worth about
  * `fullField` games however many play. `as` is the rating the expected results are worked from (a squad's strength for its
  * members; yourself otherwise); the deviation and the change are yours. `share` (Squads: squadShare) scales the match's weight:
- * a member whose squad's result says more about their teammates moves less and grows surer less. The deviation never drops below
- * minRd.
+ * a member whose squad's result says more about their teammates moves less and grows surer less. `spread`: the mode's (modeExpected),
+ * so a match says as little as its luck allows and the steps fit. The deviation never drops below minRd.
  */
-export function fieldUpdate(me: HiddenRating, field: readonly FieldOpponent[], fullField: number, s: RankSettings = RANKED_1V1, as: HiddenRating = me, share = 1): HiddenRating {
+export function fieldUpdate(me: HiddenRating, field: readonly FieldOpponent[], fullField: number, s: RankSettings = RANKED_1V1, as: HiddenRating = me, share = 1, spread = 1): HiddenRating {
   if (field.length === 0) return me;
   const w = Math.min(1, fullField / field.length) * share;
+  const q = GLICKO_Q / spread;
   let info = 0;
   let sum = 0;
   for (const o of field) {
-    const gj = glickoG(o.rating.rd);
-    const e = expectedScore(as, o.rating);
-    info += w * GLICKO_Q * GLICKO_Q * gj * gj * e * (1 - e);
+    const gj = gAt(q, o.rating.rd);
+    const e = modeExpected(as, o.rating, spread);
+    info += w * q * q * gj * gj * e * (1 - e);
     sum += w * gj * (o.score - e);
   }
   const precision = 1 / (me.rd * me.rd) + info;
-  return { rating: me.rating + (GLICKO_Q / precision) * sum, rd: Math.max(s.rating.minRd, Math.sqrt(1 / precision)) };
+  return { rating: me.rating + (q / precision) * sum, rd: Math.max(s.rating.minRd, Math.sqrt(1 / precision)) };
 }
 
 /** How a match ended for one player, for the RP's rules. */
@@ -173,9 +187,9 @@ export function modeMatch(
   const s = opts.s ?? modeRankSettings(mode, m);
   const mine = modeRatingNow(me, now, s);
   const as = opts.as ?? mine;
-  const hidden = fieldUpdate(mine, field, m.fullField, s, as, finish.share ?? 1);
+  const hidden = fieldUpdate(mine, field, m.fullField, s, as, finish.share ?? 1, m.spread);
   const result = field.reduce((t, o) => t + o.score, 0) / field.length;
-  const expected = field.reduce((t, o) => t + expectedScore(as, o.rating), 0) / field.length;
+  const expected = field.reduce((t, o) => t + modeExpected(as, o.rating, m.spread), 0) / field.length;
   const games = me.games + 1;
   let ladder = me.ladder;
   let points: number | null = null;
@@ -349,21 +363,34 @@ export function squadShare(rd: number, squad: Pick<SquadEntrant, "people">, now:
 
 type SquadPerson = SquadEntrant["people"][number];
 
+/**
+ * Your squad's result against another (Squads: placement alone): ahead 1, behind 0, and an equal place your expected result against
+ * them. Four squads share 5th-8th and two 3rd-4th without having played each other, so an equal place says nothing about which is
+ * better; counted as ½, it gave a squad that loses every round a floor of about 0.21 against everyone, so weak squads' ratings floated
+ * up (a true 1200 squad settled near 1327) and a squad of mostly fill bots, playing at its people's rating, carried that 3 or 4 times
+ * over (a true 1800 alone with three bots settled near 1626, a full squad 1746: PR 1b, reports/mode-ranks.md). Among equals, still ½.
+ */
+export function squadPairScore(place: number, own: HiddenRating, theirPlace: number, theirs: HiddenRating, m: Pick<ModeRankRules, "spread"> = MODE_RANKS.squads): number {
+  return place < theirPlace ? 1 : place > theirPlace ? 0 : modeExpected(own, theirs, m.spread);
+}
+
 /** One person's Squads change: their squad `mine` (as listed in `squads`), every squad's strength by id. */
 function squadMemberRank(p: SquadPerson, mine: SquadEntrant, squads: readonly SquadEntrant[], strength: ReadonlyMap<string, HiddenRating>, now: number, m: SquadRankRules, s: RankSettings): ModeDone | null {
   const place = p.place ?? mine.place;
+  const own = strength.get(mine.id)!;
   const field = squads
     .filter((o) => o.id !== mine.id && o.people.length > 0)
-    .map((o) => ({ rating: strength.get(o.id)!, score: place < o.place ? 1 : place > o.place ? 0 : 0.5 }));
+    .map((o) => ({ rating: strength.get(o.id)!, score: squadPairScore(place, own, o.place, strength.get(o.id)!, m) }));
   const finish = { first: place === 1, share: squadShare(modeRatingNow(p.record, now, s).rd, mine, now, s, m.shareSoften) };
-  return modeMatch(p.record, field, finish, now, "squads", { m, s, as: strength.get(mine.id)! });
+  return modeMatch(p.record, field, finish, now, "squads", { m, s, as: own });
 }
 
 const squadStrengths = (squads: readonly SquadEntrant[], now: number, s: RankSettings) => new Map(squads.map((q) => [q.id, squadStrength(q, now, s)]));
 
 /**
  * A finished Squads lobby's rank changes, one per real player who had another real squad to compare with. Each squad is measured
- * against every other squad with a real player in it, by place alone (ahead 1, equal ½, behind 0: every member the same result);
+ * against every other squad with a real player in it, by place alone (squadPairScore: ahead 1, behind 0, an equal place as expected;
+ * every member the same result);
  * the expected results come from the squads' strengths (people only), the change is each member's own, scaled by their share (so
  * teammates' RP can differ a little: squadShare).
  */

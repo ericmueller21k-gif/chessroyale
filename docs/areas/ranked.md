@@ -242,8 +242,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   teammates' RP differ only a little); 50 v 50's last place (among the real players who stayed) never gains RP; a loss's catch-up
   scales with the loss; `crowdRankOf`/`squadsRankOf` give one player's change ([the fix round](../decisions/2026-11-29-mode-ranks-fixes.md)).
   **Measured** (PR 2, Nov 30: `packages/sim/scripts/mode-ranks-sim.ts` → [reports/mode-ranks.md](../../reports/mode-ranks.md)): Eric's
-  lobby cases hold, throwing never pays, few real players work; 50 v 50's hidden ratings compress to the mode's luck so its tiers
-  bunch (no setting spreads them yet), and a solo Squads player settles low (Risks 2). 50 v 50's `fullField` 3 → 2.
+  lobby cases hold, throwing never pays, few real players work; 50 v 50's `fullField` 3 → 2. **PR 1b** (Nov 30,
+  [the note](../decisions/2026-11-30-mode-ranks-pr1b.md)): each mode's expected score reads a rating gap `spread` times smaller
+  (`modeExpected`; 50 v 50 9, Squads 1.05), so its hidden rating settles on 1 v 1's scale (it had bunched: 76% in Paragon) and the
+  tiers, seeds and bot curve read it unchanged; Squads' equal place counts as expected, not ½ (`squadPairScore`), so solo and duo
+  squads settle where full ones do. `spread` is the one setting per mode to retune after launch (its comment says how).
 - **The emblems** (Eric's set, approved Oct 28: a chess piece in a cut-gem badge; d5 plain, d4 studs, d3 wings, d2 a
   crest, d1 a gem crown and a wide glow; Pearlescent and Transcendent 2 s loops):
   - **The drawing** is `packages/app/src/characters/rank-set.ts` (as drawn on `claude/boss-art`, a8d5aa57; only its
@@ -325,7 +328,7 @@ entry says the same.
 | What | Where |
 | --- | --- |
 | The vote's rule, Glicko-1, the ladder, rank points, placements, pairing (pure); coins: `packages/core/src/play-coins.ts` (`PLAY_COINS`) | `packages/core/src/ranked.ts`; numbers `RANKED_1V1` |
-| The mode ranks' math (50 v 50, Squads: the field's Glicko-1, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS` |
+| The mode ranks' math (50 v 50, Squads: the field's Glicko-1 at each mode's spread, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS` |
 | The game's rules and the protocol (pure, shared with the app) | `packages/chess/src/duel/` (`@chessroyale/chess/duel`) |
 | The game's room (pure) and object | `packages/server/src/duel-room.ts`, `duel-do.ts` (binding `DUELS`, migration v6) |
 | Ranks and games in D1; the schema, a guest's merge, the profile's read | `packages/server/src/ranked.ts`, `ranked-schema.ts` |

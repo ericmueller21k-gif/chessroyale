@@ -5,6 +5,7 @@
  * reportWinner, placements). Writes reports/mode-ranks.md.
  *
  *   npx tsx packages/sim/scripts/mode-ranks-sim.ts [out=reports/mode-ranks.md] [crowd.placeWeight=0.6 squads.shareSoften=100 ...]
+ *     [wider.spread=2.5]
  *
  * The 50 v 50 model: each seat gives away `mu(truth) × X` points a move, X heavy-tailed with mean 1 (a blunder 12% of moves, its size
  * exponential), so a move's loss has an sd of about 6-7 as the rework's bots did (notes/designs/crowd-rework.md). Two readings of how
@@ -12,14 +13,16 @@
  * log terms: the rework's "wider" reading, which put the rank correlation of strength and place at 0.5-0.8). The cuts are CROWD_CUTS
  * with CROWD_REWORK's carry; the cut take the places just below everyone still in, the better first; the last two are placed by
  * the game's result (half the games decided, mostly by luck) or their score. Squads: a squad's strength is its seats' mean (a fill
- * bot's strength: botRatingForSkill(squadFillBotSkill), as the lobby will play it), each bracket match won with Glicko's expected
- * score at those strengths.
+ * bot's strength: botRatingForSkill(squadFillBotSkill) unrounded, as the lobby will play it), each bracket match won with Glicko's expected
+ * score at those strengths. Each 50 v 50 reading runs at its own `spread` (MODE_RANKS): `bots` at the setting, `wider` at WIDER_SPREAD
+ * (what it would be set to if real players showed that much strength; `wider.spread=` overrides it), so each shows the rules tuned.
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating } from "@chessroyale/core";
+import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating } from "@chessroyale/core";
 import { drawBracket, placements, reportWinner } from "@chessroyale/chess/squads";
 import {
+  crowdRankOf,
   crowdRanks,
   modePoints,
   modeRankSettings,
@@ -45,6 +48,8 @@ for (const a of args) {
   const m = /^(crowd|squads)\.(\w+)=([\d.]+)$/.exec(a);
   if (m) (RULES[m[1] as RankMode] as Record<string, number>)[m[2]!] = Number(m[3]);
 }
+/** `wider`'s spread: 1 ÷ the slope its true strengths settle at with spread 1 (this script's settle line; PR 1b's run A). */
+const WIDER_SPREAD = Number(args.find((a) => a.startsWith("wider.spread="))?.split("=")[1] ?? 2.5);
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2027, 0, 1);
@@ -100,6 +105,8 @@ const settled = (rating: number, mode: RankMode, now: number, rd = 60): ModeReco
 
 type Reading = "bots" | "wider";
 const READINGS: Reading[] = ["bots", "wider"];
+/** The 50 v 50 rules a reading runs at: the setting, with `wider` at its own spread. */
+const rulesFor = (reading: Reading): ModeRankRules => (reading === "bots" ? RULES.crowd : { ...RULES.crowd, spread: WIDER_SPREAD });
 const SLOPE: Record<Reading, number> = { bots: Math.log(2.3 / 1.2) / 1200, wider: (4 * Math.log(2.3 / 1.2)) / 1200 };
 /** Points given away a move, on average, at a strength. */
 const mu = (truth: number, reading: Reading) => 1.66 * Math.exp(-SLOPE[reading] * (truth - 1300));
@@ -190,10 +197,15 @@ interface SquadSeat {
 /** A squad: its people (1-4) and, for the rest of its 4 seats, ranked fill bots at its people's level. */
 type Squad = { id: string; people: SquadSeat[] };
 
-/** A squad's true strength as it plays: its people's truths and its fill bots', each bot at botRatingForSkill(squadFillBotSkill). */
+/**
+ * A squad's true strength as it plays: its people's truths and its fill bots', each bot at the rating its temperature plays like
+ * (squadFillBotSkill through the bot curve, not rounded to the named bots' 100 step: rounded, a solo at 1449 got bots at 1400 and
+ * could settle there, a staircase the game doesn't have).
+ */
+const BOT_CURVE = { ...BOT_LOBBY, ratings: { ...BOT_LOBBY.ratings, step: 1 } };
 function squadTruth(q: Squad, now: number): number {
   const bots = 4 - q.people.length;
-  const botTruth = bots > 0 ? botRatingForSkill(squadFillBotSkill(entrantOf(q, 0), now, S.squads)!) : 0;
+  const botTruth = bots > 0 ? botRatingForSkill(squadFillBotSkill(entrantOf(q, 0), now, S.squads)!, BOT_CURVE) : 0;
   return (q.people.reduce((t, p) => t + p.truth, 0) + bots * botTruth) / 4;
 }
 const entrantOf = (q: Squad, place: number): SquadEntrant => ({ id: q.id, place, people: q.people.map((p) => ({ id: p.id, record: p.record })) });
@@ -230,7 +242,7 @@ function population(n: number, mode: RankMode, seeded: boolean, tag: string, sd 
     const truth = clamp(1500 + sd * gauss(), 600, 2700);
     // Seeded: 60% have another rating to seed from (a noisy read of their strength, as ranked-1v1-sim's), the rest start at 1500.
     const known = seeded && rng() < 0.6 ? truth + SEED_SD * gauss() : null;
-    return { id: `${tag}${i}`, truth, rec: newModeRecord(mode, mode === "crowd" ? { account: known } : { crowd: known }), hidden: [], ladder: [], rp: [] };
+    return { id: `${tag}${i}`, truth, rec: newModeRecord(mode, mode === "crowd" ? { account: known } : { duel: known }), hidden: [], ladder: [], rp: [] };
   });
 }
 function apply(p: Player, done: { next: ModeRecord; change: { points: number | null } } | undefined) {
@@ -252,7 +264,7 @@ function crowdSeason(players: Player[], rounds: number, real: number, reading: R
       const mine = order.slice(at, at + real);
       const seats: Seat[] = mine.map((p) => ({ id: p.id, truth: p.truth, record: p.rec, party: null }));
       for (let b = seats.length; b < 100; b++) seats.push({ id: `bot${b}`, truth: botTruth(), record: null, party: null });
-      const out = crowdRanks(playCrowd(seats, reading), now, RULES.crowd);
+      const out = crowdRanks(playCrowd(seats, reading), now, rulesFor(reading));
       for (const p of mine) apply(p, out.get(p.id));
     }
   }
@@ -295,7 +307,7 @@ say(
   `\`npx tsx packages/sim/scripts/mode-ranks-sim.ts${overrides.length ? " " + overrides.join(" ") : ""}\`. Synthetic players with a known true strength play 50 v 50s and`,
   "Squads through PR 1's own functions (core `mode-ranks.ts`). The match models and their two 50 v 50 readings (`bots`: strength shows",
   "as little as the rework's bots; `wider`: 4 times as much) are in the script's header. Rules: " +
-    `crowd ${JSON.stringify(RULES.crowd)}; squads ${JSON.stringify(RULES.squads)}.`,
+    `crowd ${JSON.stringify(RULES.crowd)} (\`wider\` at spread ${WIDER_SPREAD}); squads ${JSON.stringify(RULES.squads)}.`,
   "",
 );
 
@@ -307,7 +319,10 @@ const shares: number[] = [];
 say("## 1. Convergence from 1500", "", `${PLAYERS} players (true strength 1500 ± 350), everyone from 1500 (RD 350), ${MATCHES} counted matches each: whole lobbies of real players.`, "Hidden rating (median) and tier of the median ladder after 10, 30 and 100 matches; \"within 100\": the median match at which the hidden rating first comes within 100 of true, and the share within 100 at 100.", "");
 const convRows: (string | number)[][] = [];
 const corr: string[] = [];
-/** Where each true strength settles (the median hidden rating at MATCHES, by band), per 50 v 50 reading: for section 3's settled lobbies. */
+/**
+ * Where each true strength settles, per 50 v 50 reading (the median hidden rating by band of a field seeded at its true strength,
+ * after MATCHES: settledField below): for section 3's settled lobbies and section 8's field.
+ */
 const settleAt: Record<Reading, [number, number][]> = { bots: [], wider: [] };
 const settleOf = (reading: Reading, truth: number) => {
   const pts = settleAt[reading];
@@ -328,7 +343,6 @@ for (const [mode, reading] of [["crowd", "bots"], ["crowd", "wider"], ["squads",
         const ps = players.filter((p) => inBand(p, b));
         const at = (k: number) => ps.map((p) => p.hidden[Math.min(k, p.hidden.length) - 1] ?? p.rec.rating);
         const lad = (k: number) => tierOf(pct(ps.map((p) => p.ladder[Math.min(k, p.ladder.length) - 1] ?? 0), 0.5), mode);
-        if (reading) settleAt[reading].push([b, pct(at(MATCHES), 0.5)]);
         const first = ps.map((p) => {
           const k = p.hidden.findIndex((h) => Math.abs(h - p.truth) <= 100);
           return k < 0 ? Infinity : k + 1;
@@ -358,13 +372,37 @@ table(["Mode", ...TIERS, "Flag"], Object.entries(spread).map(([name, c]) => {
 }));
 say("");
 
+// The settled field: 600 players seeded at their true strength (a Rating that reads it exactly), MATCHES matches, per reading.
+const BAND_FIT = (p: Player) => p.truth >= 900 && p.truth <= 2100;
+/** Least squares slope of ys on xs. */
+const slope = (xs: number[], ys: number[]) => {
+  const mx = mean(xs);
+  const my = mean(ys);
+  return xs.reduce((t, x, i) => t + (x - mx) * (ys[i]! - my), 0) / xs.reduce((t, x) => t + (x - mx) ** 2, 0);
+};
+const settledField: Record<Reading, Player[]> = { bots: [], wider: [] };
+const settleLines: string[] = [];
+for (const reading of READINGS) {
+  const players = population(600, "crowd", false, `s${reading}`).map((p) => ({ ...p, rec: newModeRecord("crowd", { account: p.truth }) }));
+  crowdSeason(players, MATCHES, 100, reading);
+  settledField[reading] = players;
+  for (const b of BANDS) settleAt[reading].push([b, pct(players.filter((p) => inBand(p, b)).map((p) => p.rec.rating), 0.5)]);
+  const fit = players.filter(BAND_FIT);
+  const k = slope(fit.map((p) => p.truth), fit.map((p) => p.rec.rating));
+  const at = rulesFor(reading).spread;
+  settleLines.push(`\`${reading}\` (spread ${at}): true 900-2100 settle at ${settleAt[reading].map(([, h]) => f0(h)).join(" / ")}; slope ${f2(k)}, so the spread that makes it 1 is ${f1(at / k)}`);
+}
+
 // 3. Eric's three lobby cases.
 say(
   "## 3. Eric's lobby cases",
   "",
   "One player among 99 real players, all sure (RD 60, each rank at its rating), 1500 matches each: RP a match (mean, 10th-90th), the share",
   "that lose RP, the worst. **As seeded:** every hidden rating at its true strength (the season's start, seeded from the account's",
-  "Rating). **As settled:** every hidden rating where that strength settles in section 1 (shown), which is what the field converges to.",
+  "Rating). **As settled:** every hidden rating where that strength settles (shown): a field of 600 seeded at its true strength, after",
+  `${MATCHES} matches, which is what the field converges to. Where they settle (the median by band, true 900 / 1200 / 1500 / 1800 / 2100):`,
+  "",
+  ...settleLines.map((l) => `- ${l}.`),
   "",
 );
 const caseRows: (string | number)[][] = [];
@@ -378,7 +416,7 @@ for (const reading of READINGS) {
       for (let k = 0; k < 1500; k++) {
         const seats: Seat[] = [{ id: "me", truth: me, record: settled(rMe, "crowd", now), party: null }];
         for (let i = 1; i < 100; i++) seats.push({ id: `o${i}`, truth: others, record: settled(rOthers, "crowd", now), party: null });
-        rps.push(crowdRanks(playCrowd(seats, reading), now, RULES.crowd).get("me")!.change.points!);
+        rps.push(crowdRankOf("me", seats[0]!.record!, playCrowd(seats, reading), now, rulesFor(reading))!.change.points!);
       }
       if (asSettled) row.push(`${f0(rMe)} v ${f0(rOthers)}`);
       row.push(sgn(mean(rps)), `${sgn(pct(rps, 0.1))} to ${sgn(pct(rps, 0.9))}`, pc(rps.filter((x) => x < 0).length / rps.length), sgn(rps.reduce((a, b) => Math.min(a, b), Infinity)));
@@ -407,7 +445,7 @@ for (const reading of READINGS) {
           seats.push({ id: `o${i}`, truth: t, record: settled(t, "crowd", now), party: null });
         }
         const entrants = playCrowd(seats, reading);
-        const out = crowdRanks(entrants, now, RULES.crowd);
+        const out = crowdRanks(entrants, now, rulesFor(reading));
         friend.push(out.get("m0")!.change.points!);
         place.push(entrants[0]!.place);
         for (let i = 1; i < size; i++) thrower.push(out.get(`m${i}`)!.change.points!);
@@ -433,14 +471,15 @@ table(["Real players a lobby", "Counted matches (of 30000)", "Rank corr. hidden 
 say("");
 
 // 6. Bot-heavy Squads.
-say("## 6. Bot-heavy Squads: where a player settles", "", "A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 1000 matches; settled = the mean hidden rating over matches 501-1000 (each person's).", "");
+say("## 6. Bot-heavy Squads: where a player settles", "", "A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 4000 matches; settled = the mean hidden rating over matches 1001-4000 (each person's: a solo's wanders most, since three quarters of its squad play at its own rating, so 1000 matches left it about ±35).", "");
 const botRows: (string | number)[][] = [];
-for (const truth of [1500, 1800, 2600]) {
+const fullAt = new Map<number, number>();
+for (const truth of [1200, 1500, 1800, 2600]) {
   for (const realSquads of [7, 1]) {
     const row: string[] = [String(truth), realSquads === 7 ? "7 real squads" : "1 real, 6 bot squads"];
     for (const people of [1, 2, 4]) {
       const me: Player[] = Array.from({ length: people }, (_, i) => ({ id: `me${i}`, truth, rec: newModeRecord("squads"), hidden: [], ladder: [], rp: [] }));
-      for (let k = 0; k < 1000; k++) {
+      for (let k = 0; k < 4000; k++) {
         const now = T0 + (k * DAY) / 3;
         const squads: (Squad & { botTruth?: number })[] = [{ id: "me", people: me.map((p) => ({ id: p.id, truth: p.truth, record: p.rec })) }];
         for (let q = 1; q < 8; q++) {
@@ -454,13 +493,15 @@ for (const truth of [1500, 1800, 2600]) {
         const out = squadsRanks(playSquads(squads, now), now, RULES.squads);
         for (const p of me) apply(p, out.get(p.id));
       }
-      row.push(f0(mean(me.flatMap((p) => p.hidden.slice(500)))));
+      row.push(f0(mean(me.flatMap((p) => p.hidden.slice(1000)))));
+      if (people === 4 && realSquads === 7) fullAt.set(truth, mean(me.flatMap((p) => p.hidden.slice(1000))));
     }
     botRows.push(row);
   }
 }
 table(["True", "Field", "Solo (1 + 3 bots)", "Duo (2 + 2 bots)", "Full squad"], botRows);
-say("");
+const squadsSlope = (fullAt.get(1800)! - fullAt.get(1200)!) / 600;
+say("", `- Full squads' settle slope (1200 to 1800, 7 real squads): ${f2(squadsSlope)} at spread ${RULES.squads.spread}, so the spread that makes it 1 is ${f2(RULES.squads.spread / squadsSlope)}.`, "");
 
 // 7. Rounding at small shares.
 say("## 7. Rounding at small shares (Squads)", "", `The shares the seeded Squads run saw (${shares.length} member-matches): min ${f2(shares.reduce((a, b) => Math.min(a, b), 1))}, 1st pct ${f2(pct(shares, 0.01))}, 10th ${f2(pct(shares, 0.1))}, median ${f2(pct(shares, 0.5))}; under 1: ${pc(shares.filter((x) => x < 1).length / shares.length)}, under 0.5: ${pc(shares.filter((x) => x < 0.5).length / shares.length)}.`, "RP by place (modePoints) for a settled member among 8 equal settled squads (E 0.5, rank at the rating), and the RP a lobby makes or destroys on average (1 × 1st + 1 × 2nd + 2 × 3rd + 4 × 5th, over 8: 0 is symmetric).", "");
@@ -474,6 +515,45 @@ for (const share of [0.1, 0.13, 0.15, 0.2, 0.25, 0.3, 0.5, 0.75, 1]) {
   roundRows.push([f2(share), ...rp.map(sgn), f2((rp[0]! + rp[1]! + 2 * rp[2]! + 4 * rp[3]!) / 8)]);
 }
 table(["Share", "1st", "2nd", "3rd-4th", "5th-8th", "Mean a member"], roundRows);
+say("");
+
+// 8. The seed.
+say(
+  "## 8. The seed: a settled player's first 10 ranked matches",
+  "",
+  "A player settled elsewhere (an account Rating that reads their true strength) starts 50 v 50 at the season's start, seeded from it,",
+  "among 99 real players drawn from section 3's settled field (each where it settled). 100 tries: where the 3 placements put them (the",
+  "median try's tier), the RP a match over their first 10 ranked matches (the mean over tries, and the 10th-90th of a try's mean), and how far the hidden",
+  "rating moved over the 13 matches.",
+  "",
+);
+const seedRows: (string | number)[][] = [];
+for (const reading of READINGS) {
+  for (const truth of [1100, 1900]) {
+    const rpMeans: number[] = [];
+    const moved: number[] = [];
+    const placed: number[] = [];
+    let seed = 0;
+    for (let k = 0; k < 100; k++) {
+      let me = newModeRecord("crowd", { account: truth });
+      seed = me.rating;
+      const rps: number[] = [];
+      for (let g = 0; g < 13; g++) {
+        const now = T0 + (g * DAY) / 3;
+        const others = shuffle([...settledField[reading]]).slice(0, 99);
+        const seats: Seat[] = [{ id: "me", truth, record: me, party: null }, ...others.map((p) => ({ id: p.id, truth: p.truth, record: { ...p.rec, lastAt: now }, party: null }))];
+        const done = crowdRankOf("me", me, playCrowd(seats, reading), now, rulesFor(reading))!;
+        me = done.next;
+        if (done.change.placed) placed.push(me.ladder!);
+        if (done.change.points !== null) rps.push(done.change.points);
+      }
+      rpMeans.push(mean(rps));
+      moved.push(me.rating - seed);
+    }
+    seedRows.push([reading, truth, f0(seed), f0(settleOf(reading, truth)), tierOf(pct(placed, 0.5), "crowd"), sgn(mean(rpMeans)), `${sgn(pct(rpMeans, 0.1))} to ${sgn(pct(rpMeans, 0.9))}`, sgn(mean(moved))]);
+  }
+}
+table(["Reading", "True (and Rating)", "Seeded at", "Settles at", "Placed", "RP a match, first 10", "10th-90th", "Hidden moved over 13"], seedRows);
 say("", `(${((Date.now() - t0) / 1000).toFixed(0)} s.)`);
 
 writeFileSync(OUT.startsWith("/") ? OUT : root + OUT, lines.join("\n") + "\n");
