@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, type FairMove } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmail, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmail, publicProfile, recordResult, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { APPEALS_LIFTED } from "../src/fairplay-schema.ts";
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
 import { handleAdmin, isAdmin } from "../src/admin.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
@@ -210,6 +211,95 @@ describe("appeals", () => {
     await decideAppeal(sql, id2, "overturned", "admin:e", "Thanks for the video: you're cleared.", 7000, mail);
     expect((await caseOf(sql, p.id))?.status).toBe("cleared");
     expect(sent[1]).toMatchObject({ kind: "lifted" });
+  });
+
+  // A person's decision that lifts a ban decides its open appeal with it (the review of #1090, P1): its three failing cases.
+  it("a person's Clear, Watch or Review of a ban decides its open appeal, in one batch with it: a new ban can be appealed (P1)", async () => {
+    for (const [decision, status] of [["clear", "cleared"], ["watch", "watch"], ["review", "review"]] as const) {
+      const { sql } = memoryDb();
+      await ensureSchema(sql);
+      const p = await player(sql, "Pat");
+      await decide(sql, p.id, "ban", "admin:e", "engine moves", 2000);
+      expect(await appeal(sql, p.id, "I didn't cheat, I'm a FIDE master.", 3000)).toEqual({ ok: true });
+      // (A batch that fails changes neither: the ban and its appeal stand, for the person to try again.)
+      const down: Sql = { ...sql, batch: () => Promise.reject(new Error("D1_ERROR: a blip")) };
+      await expect(decide(down, p.id, decision, "admin:e", "a strong honest player", 3500)).rejects.toThrow(/D1_ERROR/);
+      expect(await fairStatus(sql, p.id)).toMatchObject({ banned: true, appeal: { status: "open" } });
+      const notice = decision === "clear" ? "Sorry: your games were your own." : undefined;
+      expect(await decide(sql, p.id, decision, "admin:e", "a strong honest player", 4000, { notice })).toEqual({ ok: true, status });
+      // (The reply is the player's note, or the plain line: the person's reason is a case note, kept from the player's download.)
+      expect(await fairStatus(sql, p.id)).toEqual({ banned: false, appeal: { status: "overturned", at: 3000, reply: notice ?? APPEAL_LIFTED } });
+      expect(await sql.first("SELECT decided_at, decided_by FROM fairplay_appeals")).toEqual({ decided_at: 4000, decided_by: "admin:e" });
+      expect(await sql.all("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? AND at = 4000 ORDER BY id", p.id)).toEqual([
+        { action: "appeal overturned", by: "admin:e", reason: "a strong honest player" },
+        { action: status, by: "admin:e", reason: "a strong honest player" },
+      ]);
+      // Banned again: the new ban can be appealed (before, "Your appeal is already with us").
+      await decide(sql, p.id, "ban", "admin:e", "engine moves again", 5000);
+      expect(await appeal(sql, p.id, "Please look again at my new games.", 6000)).toEqual({ ok: true });
+      expect((await fairStatus(sql, p.id)).appeal).toMatchObject({ status: "open", at: 6000 });
+    }
+  });
+
+  it("a cleared player's evidence goes at its keep date once a person lifted the ban (P1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const p = await player(sql, "Pat");
+    await sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves) VALUES (?, 'ABCDE', 'crowd', 1500, 12, 2400, 5, 'ban', '{}', '[]')", p.id);
+    await decide(sql, p.id, "ban", "admin:e", "engine moves", 2000);
+    await appeal(sql, p.id, "I didn't cheat, I'm a FIDE master.", 3000);
+    await decide(sql, p.id, "clear", "admin:e", "a strong honest player", 4000);
+    const keep = (await sql.first<{ keep_until: number }>("SELECT keep_until FROM fairplay_matches"))!.keep_until;
+    expect(keep).toBe(2000 + FAIRPLAY.evidenceDays * DAY);
+    await purgeEvidence(sql, keep - 1, true);
+    expect(await sql.first("SELECT moves FROM fairplay_matches")).toEqual({ moves: "[]" });
+    // (Before, the appeal left open kept them while it waited, past the date: the policy's "an appeal of a ban is waiting".)
+    await purgeEvidence(sql, keep + 1, true);
+    expect(await sql.first("SELECT moves, keep_until FROM fairplay_matches")).toEqual({ moves: null, keep_until: null });
+  });
+
+  it("an old appeal can't lift a new ban, or email \"lifted\" twice (P1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const p = await player(sql, "Pat");
+    const { sent, mail } = mailbox();
+    await decide(sql, p.id, "ban", "admin:e", "engine moves", 2000, { mail });
+    await appeal(sql, p.id, "I didn't cheat, I'm a FIDE master.", 3000);
+    const old = (await sql.first<{ id: number }>("SELECT id FROM fairplay_appeals"))!.id;
+    await decide(sql, p.id, "clear", "admin:e", "a strong honest player", 4000, { mail });
+    await decide(sql, p.id, "ban", "admin:e", "engine moves again, a new match", 5000, { mail });
+    expect(await decideAppeal(sql, old, "overturned", "admin:e", "Thanks for the video: you're cleared.", 6000, mail)).toEqual({ ok: false, message: "no open appeal with that id" });
+    expect(await caseOf(sql, p.id)).toMatchObject({ status: "banned", reason: "engine moves again, a new match" });
+    expect(sent.map((m) => m.kind)).toEqual(["banned", "lifted", "banned"]);
+  });
+
+  it("appeals left open past their ban's lifting before Nov 30 are decided as the lifting decided them, once (APPEALS_LIFTED)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    expect(schemaParts.AFTER_COLUMNS).toEqual(expect.arrayContaining(APPEALS_LIFTED));
+    // Cleared, cleared then banned again, and still banned: each appealed, the first two lifted the old way (the appeal left open).
+    const [cleared, again, still] = [await player(sql, "Cy"), await player(sql, "Al"), await player(sql, "Sue")];
+    for (const p of [cleared, again, still]) {
+      await decide(sql, p.id, "ban", "admin:e", "engine moves", 2000);
+      await appeal(sql, p.id, "I didn't cheat, I'm a FIDE master.", 3000);
+    }
+    for (const p of [cleared, again]) await decide(sql, p.id, "clear", "admin:one", "a strong honest player", 4000);
+    await sql.run("UPDATE fairplay_appeals SET status = 'open', decided_at = NULL, decided_by = NULL, reply = NULL");
+    await sql.run("DELETE FROM fairplay_log WHERE action = 'appeal overturned'");
+    await decide(sql, again.id, "ban", "admin:two", "engine moves again", 5000);
+    for (let run = 0; run < 2; run++) for (const q of APPEALS_LIFTED) await sql.run(q);
+    const appeals = await sql.all<{ user_id: string }>("SELECT user_id, status, decided_at, decided_by, reply FROM fairplay_appeals ORDER BY id");
+    expect(appeals).toEqual([
+      { user_id: cleared.id, status: "overturned", decided_at: 4000, decided_by: "admin:one", reply: APPEAL_LIFTED },
+      { user_id: again.id, status: "overturned", decided_at: 4000, decided_by: "admin:one", reply: APPEAL_LIFTED },
+      { user_id: still.id, status: "open", decided_at: null, decided_by: null, reply: null },
+    ]);
+    expect(await sql.all("SELECT user_id, at, by FROM fairplay_log WHERE action = 'appeal overturned' ORDER BY id")).toEqual([
+      { user_id: cleared.id, at: 4000, by: "admin:one" },
+      { user_id: again.id, at: 4000, by: "admin:one" },
+    ]);
+    // (The new ban can be appealed; the one still banned waits for a person.)
+    expect(await appeal(sql, again.id, "Please look again at my new games.", 6000)).toEqual({ ok: true });
   });
 });
 
