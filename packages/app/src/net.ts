@@ -1152,7 +1152,8 @@ export class NetMatch implements GameView {
   /**
    * The lobby's plan for the battle (on the Maia brain): start loading Maia, once, if this device may run it at all
    * (an admin, or everyone once forPlayers is on). A device that may not plays Stockfish's move, as before. `check` (drawn to
-   * check the boss's moves, BOSS_CHECK): a phone loads it only if its files are saved here already (no download for this). `request`:
+   * check the boss's moves, BOSS_CHECK): a phone loads it only if its files are saved here already (no download for this), but
+   * a tablet whose speed check reached BOSS_CHECK.tabletNps loads it as a computer does. `request`:
    * a boss request's brain, which has no share: the bossBrain message's plan stays (the admins' line keeps its share; N5).
    */
   private useBrain(plan: NetBossBrain, check = false, request = false) {
