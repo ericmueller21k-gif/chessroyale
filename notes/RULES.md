@@ -246,3 +246,6 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **Helpers on our API credits are Opus only, never Fable** (Eric, Nov 30: "We don't use Fable in the API, just Opus"). This replaces "Fable finishes town work at high" for any helper the director starts.
 
 - **GitHub through `gh api` only (Nov 30):** the built-in GitHub MCP server is retired. PRs: `gh api -X POST repos/ericmueller21k-gif/chessroyale/pulls -f head=<b> -f base=main -F title=@file -F body=@file -F draft=true`; ready: `gh api -X POST .../pulls/<n>/ccr/ready_for_review`; merge: `gh api -X PUT .../pulls/<n>/merge -f merge_method=merge -f sha=<head>`; CI: `.../commits/<sha>/check-runs`. Texts always in files (`-F`), never quoted on the command line. GraphQL and `gh pr` porcelain fail.
+
+- **Legal calls are ours (Eric, Nov 30):** decide policies, terms, privacy and consumer law here, with reasoning; never "a lawyer's call". Eric gives only facts, sign-ups, filings, money. (CLAUDE.md, docs/decisions/2026-11-30-legal-calls.md)
+- **Never `git stash` in a worktree:** the stash list is shared by every worktree of the repo, so a `stash pop` with nothing stashed pops another branch's old stash (Nov 30). Commit or check `git status` first.
