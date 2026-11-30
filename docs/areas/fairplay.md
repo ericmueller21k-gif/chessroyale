@@ -38,7 +38,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
 - **A case** is one player's file. Its status: **watch** (recorded only), **review** (a person or the automated
   reviewer decides; meanwhile their online results are held off ranking and `eligibleForRanked` says no), **pool** (below), **banned**
-  (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; their sign-in identities are kept
+  (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; any lifting of a ban decides its open
+  appeal with it, overturned, in one batch (`setCase`; its reply the person's note for the player, the appeal's reply or "A person lifted the ban on your account."; an old appeal a guest brought in, its ban lifted before, is overturned alone); their sign-in identities are kept
   hashed so a new account with them is banned too, and a device they played from puts new accounts in review), **cleared** (held
   results count again), **closed** (a watch with nothing new for `FAIRPLAY.evidenceDays`).
 - **A ban means you can't sign in** (Eric, Nov 13; [2026-11-13-ban-blocks-sign-in.md](../decisions/2026-11-13-ban-blocks-sign-in.md)):
@@ -76,11 +77,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   leave them out (`NOT_POOLED`), evidence kept and deep-checked in full. The review page's `pool` tab (grouped queries, never one a player):
   why, the evidence, how they do there (hints: in-pool engine play first; "crushed" only from 1 v 1 against the pool; a strength drop), Release,
   a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
-  checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (an old appeal overturned too: `setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
+  checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
-  tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. About 5 queries a player, up to 252 a run beside the deep re-check;
+  tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. A weigh marks its rows read only with its verdict (one batch
+  with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check;
   at most 50 players a run (`perRun`), so about 4,800 a day: past that, each player is weighed less than daily. Old battles go every run, whatever a weigh does.
 - **Each banned account keeps its own identity rows** (`fairplay_identities` is keyed by identity and account), so
   clearing one forgets only its own: another ban with the same email still catches new accounts, banned owners
@@ -91,8 +93,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   catches it. A watch closing on its own doesn't count as a clearing. An account never cleared counts every row
   ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
 - **A guest's file follows it** when it signs in to an existing account, in the sign-in's one batch
-  (`fairPlayMoves`, `fairplay-schema.ts`): its reports (made and about it), log, judged matches, appeals and device
-  markers become the account's; its log lines are marked "guest …". A guest's open appeal goes if the account has
+  (`fairPlayMoves`, `fairplay-schema.ts`): its reports (made and about it), log, judged matches, appeals, device
+  markers and boss battles (unread, their strength cleared, so they're weighed afresh) become the account's; its log lines are marked "guest …". A guest's open appeal goes if the account has
   one open. Its case does too if it's open or a ban and stricter than the account's (a cleared or closed one stays
   behind), with what opening it does (evidence kept, holds, a ban's identities). A guest's decision never becomes the
   account's (unless it's a ban). Signing in never sheds a case.

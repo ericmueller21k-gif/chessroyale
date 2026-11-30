@@ -22,8 +22,9 @@
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
 import { BANNED_LINE, FAIRPLAY, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict } from "@chessroyale/core";
-import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, type Sql, type User } from "./accounts.ts";
+import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
@@ -69,7 +70,7 @@ export async function eligibleForRanked(sql: Sql, userId: string): Promise<boole
   return !c || (c.status !== "review" && c.status !== "banned");
 }
 
-export { NOT_POOLED } from "./fairplay-schema.ts";
+export { APPEAL_LIFTED, NOT_POOLED } from "./fairplay-schema.ts";
 
 /** Whether any of these accounts is in the engine pool (a Squads party queues in the pool when one of its members is). */
 export async function anyPooled(sql: Sql, userIds: readonly string[]): Promise<boolean> {
@@ -88,12 +89,18 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
  * review or a ban holds their online results from the last FAIRPLAY.holdBackDays (the matches that put them there);
  * clearing releases everything held. `by`: "detection", "reports", "admin:<email>", "reviewer".
  *
- * Out of the engine pool any way but a ban (only ever a person's: decide's Release, Clear, Watch or Review, or an old appeal overturned):
+ * Out of the engine pool any way but a ban (only ever a person's: decide's Release, Clear, Watch or Review):
  * logged as a release ("released from the engine pool: …"), so the closer watch starts (RELEASE_WATCH; the review of #1088, S5, and its
  * delta review, N-d), and a decision even as a Watch, so the matches that pooled them, weighed by it, don't pool them again (the delta
  * review's pre-existing case: a Watch kept `decided_at`, and the next match put them back in review on the pooled evidence).
+ *
+ * A ban lifted (only ever a person's: decide's Clear, Watch or Review of a banned case, or decideAppeal's overturning) decides its open
+ * appeal with it, overturned, in one batch with the case: the log line `appeal overturned` with the decision's reason, the reply
+ * `notice` (the person's note for the player, or the appeal's reply; only a Clear's note and an appeal's reply are emailed) or
+ * APPEAL_LIFTED. So the evidence goes at its keep date, and an old appeal can't lift a new ban or email "lifted" twice (the review of
+ * #1090, P1; appeals come by email since Nov 13, so only the old form's rows have one).
  */
-export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number): Promise<void> {
+export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number, notice?: string | null): Promise<void> {
   // (Residents, residents.ts: detection, reports and evasion never open or move a case for one; a person still can.)
   if (AUTOMATIC.has(by) && (await isResident(sql, userId))) return void console.log(`fair play: ${by} left resident ${userId} alone (${status}: ${reason})`);
   const before = await caseOf(sql, userId);
@@ -102,7 +109,7 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   // (A watch by anyone else isn't a decision: it keeps looking with the evidence it has, docs/fairplay-reviewer.md.)
   const decided = by !== "detection" && by !== "reports" && (status !== "watch" || out);
   if (before) {
-    await sql.run(
+    const update = stmt(
       `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,
       status,
       reason,
@@ -110,6 +117,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       ...(decided ? [now, by] : []),
       userId,
     );
+    if (before.status === "banned" && status !== "banned") await sql.batch([...closeAppeals(userId, by, reason, notice || APPEAL_LIFTED, now), update]);
+    else await sql.run(update.sql, ...update.params);
   } else {
     await sql.run(
       "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -155,6 +164,20 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     // (A ban lifted, or a review or a pool decided: an account deleted while in review or pooled kept its identities, account-data.ts.)
     await sql.run("DELETE FROM fairplay_identities WHERE user_id = ?", userId);
   }
+}
+
+/** The statements that decide a player's open appeal as their ban is lifted (setCase): its log line first, while it's still open. */
+function closeAppeals(userId: string, by: string, reason: string, reply: string, now: number): Stmt[] {
+  return [
+    stmt(
+      "INSERT INTO fairplay_log (user_id, at, action, by, reason) SELECT ?1, ?2, 'appeal overturned', ?3, ?4 WHERE EXISTS (SELECT 1 FROM fairplay_appeals WHERE user_id = ?1 AND status = 'open')",
+      userId,
+      now,
+      by,
+      reason,
+    ),
+    stmt("UPDATE fairplay_appeals SET status = 'overturned', decided_at = ?2, decided_by = ?3, reply = ?4 WHERE user_id = ?1 AND status = 'open'", userId, now, by, reply),
+  ];
 }
 
 // ---------------- Bans: identities, devices, the check ----------------
@@ -394,8 +417,9 @@ export async function decide(
         return { ok: false, status: 409, message: "a reported chat line is for a person to read" };
     }
   }
-  await setCase(sql, userId, status, by, typed, now);
   const notice = typeof opts.notice === "string" && opts.notice.trim() ? opts.notice.trim().slice(0, 1000) : null;
+  // (A ban lifted: its open appeal is decided with it, the note, if any, its reply: setCase.)
+  await setCase(sql, userId, status, by, typed, now, notice);
   if (user && opts.mail && (status === "banned" || (status === "cleared" && (before?.status === "review" || before?.status === "banned")))) {
     await opts.mail(user, status === "banned" ? "banned" : before?.status === "banned" ? "lifted" : "cleared", notice).catch((e: unknown) => console.log(`fair play email to ${userId}: ${String(e)}`));
   }
@@ -403,8 +427,8 @@ export async function decide(
 }
 
 /**
- * An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. (An appeal left open
- * past a clearing, the case pooled since: overturning it takes them out of the pool, and setCase starts the closer watch.)
+ * An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. (Open only while its
+ * ban stands, as any lifting decides it, setCase; but for an old appeal a guest brought in, overturned without touching the case.)
  */
 export async function decideAppeal(
   sql: Sql,
@@ -420,10 +444,19 @@ export async function decideAppeal(
   if (outcome !== "upheld" && outcome !== "overturned") return { ok: false, message: "outcome must be upheld or overturned" };
   const text = typeof reply === "string" ? reply.trim().slice(0, 2000) : "";
   if (text.length < 5) return { ok: false, message: "a reply to the player is required" };
-  await sql.run("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id);
-  await logCase(sql, a.user_id, `appeal ${outcome}`, by, text, now);
+  if (outcome === "overturned" && (await caseOf(sql, a.user_id))?.status === "banned") {
+    // The ban lifted: setCase decides the appeal in its batch with the case, the reply its notice, so a failure changes neither (the
+    // review of this fix, N2: decided first, a failed lifting left the appeal overturned and the ban standing).
+    await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now, text);
+  } else {
+    // Upheld; or overturned with its ban lifted some other way (an old appeal a guest brought in when it signed in): the appeal alone,
+    // the case as it is.
+    await sql.batch([
+      stmt("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id),
+      stmt("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, ?, ?, ?)", a.user_id, now, `appeal ${outcome}`, by, text),
+    ]);
+  }
   const u = await getUser(sql, a.user_id);
-  if (outcome === "overturned") await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now);
   if (u && mail) await mail(u, outcome === "overturned" ? "lifted" : "upheld", text).catch(() => undefined);
   return { ok: true };
 }

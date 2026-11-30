@@ -105,6 +105,9 @@ const DAY = 86_400_000;
 /** SQL: the account in `column` isn't in the engine pool (public leaderboards and percentiles leave pooled accounts out). */
 export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status = 'pool')`;
 
+/** An open appeal's reply when a person lifts its ban with no note for the player (fairplay.ts setCase). */
+export const APPEAL_LIFTED = "A person lifted the ban on your account.";
+
 /** A case's status as a strength, in SQL, to keep the stricter of two: banned, the engine pool, review, watch, then the rest. */
 const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN 'pool' THEN 3 WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END`;
 

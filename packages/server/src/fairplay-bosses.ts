@@ -303,23 +303,36 @@ const WAITING_ROWS = 1000;
  * One player's turn in the check (the schedule's, or a person's "Weigh their boss results now" on the review page): their strength
  * filled in on the battles not read yet, then their verdict; flagged, the flag raised or brought up to date. "new": flagged now; "kept":
  * already flagged (its numbers updated); "none": nothing to flag (or a resident).
+ *
+ * The rows are marked read only with the verdict written, in one batch with the flag (the review of #1090, N1: marked first, a weigh that
+ * failed after it lost its verdict until the player's next battle), and only those waiting when the weigh began (a battle recorded during
+ * it waits for the next run). The verdict is the same: unread rows hold no strength (a guest's merged battles lose theirs: bossMoves), and
+ * it weighs the strength now, which is what the mark writes on those rows.
  */
 export async function weighPlayer(sql: Sql, userId: string, now: number, resident?: boolean): Promise<"new" | "kept" | "none"> {
+  const last = (await sql.first<{ id: number | null }>("SELECT MAX(id) AS id FROM fairplay_bosses WHERE user_id = ? AND seen IS NULL", userId))?.id ?? null;
   const s = await onlineStrength(sql, userId);
-  await sql.run("UPDATE fairplay_bosses SET seen = 1, strength = ?, solid = ?, duel = ? WHERE user_id = ? AND seen IS NULL", s.strength, s.solid ? 1 : 0, s.duel, userId);
-  if (resident ?? (await sql.first<{ resident: number | null }>("SELECT resident FROM users WHERE id = ?", userId))?.resident === 1) return "none";
-  const f = await bossFlagOf(sql, userId);
-  const { verdict } = await weighBosses(sql, userId, now, { flag: f, strength: s });
-  if (!verdict.flag) return "none";
-  await sql.run(
-    `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?1, 'flagged', ?2, ?3, ?4, ?4)
+  const read: Stmt[] =
+    last === null
+      ? []
+      : [{ sql: "UPDATE fairplay_bosses SET seen = 1, strength = ?, solid = ?, duel = ? WHERE user_id = ? AND seen IS NULL AND id <= ?", params: [s.strength, s.solid ? 1 : 0, s.duel, userId, last] }];
+  // (A resident: read, never flagged.)
+  const res = resident ?? (await sql.first<{ resident: number | null }>("SELECT resident FROM users WHERE id = ?", userId))?.resident === 1;
+  const f = res ? null : await bossFlagOf(sql, userId);
+  const verdict = res ? null : (await weighBosses(sql, userId, now, { flag: f, strength: s })).verdict;
+  if (!verdict?.flag) {
+    if (read.length) await sql.batch(read);
+    return "none";
+  }
+  await sql.batch([
+    {
+      sql: `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?1, 'flagged', ?2, ?3, ?4, ?4)
      ON CONFLICT (user_id) DO UPDATE SET status = 'flagged', reasons = excluded.reasons, numbers = excluded.numbers, updated_at = excluded.updated_at,
        flagged_at = CASE WHEN fairplay_boss_flags.status = 'flagged' THEN fairplay_boss_flags.flagged_at ELSE excluded.flagged_at END`,
-    userId,
-    JSON.stringify(verdict.reasons),
-    JSON.stringify(verdict.numbers),
-    now,
-  );
+      params: [userId, JSON.stringify(verdict.reasons), JSON.stringify(verdict.numbers), now],
+    },
+    ...read,
+  ]);
   if (f?.status === "flagged") return "kept";
   console.log(`boss results guard: flagged ${userId} (${verdict.reasons[0]})`);
   return "new";
@@ -356,7 +369,8 @@ export async function bossFlagList(sql: Sql, limit = 200): Promise<(BossFlag & {
 /** The statements that move a guest's battles and flag to the account it signs in to (fairplay-schema.ts fairPlayMoves runs them). */
 export function bossMoves(from: string, to: string): Stmt[] {
   return [
-    { sql: "UPDATE OR IGNORE fairplay_bosses SET user_id = ?1, seen = NULL WHERE user_id = ?2", params: [to, from] },
+    // (Unread and with no strength, so they're weighed afresh against the account's own: the review of this fix, N1.)
+    { sql: "UPDATE OR IGNORE fairplay_bosses SET user_id = ?1, seen = NULL, strength = NULL, solid = NULL, duel = NULL WHERE user_id = ?2", params: [to, from] },
     { sql: "DELETE FROM fairplay_bosses WHERE user_id = ?", params: [from] },
     // (Another player's online battle the guest's device hosted: the account's now, as the guest goes.)
     { sql: "UPDATE fairplay_bosses SET host = ?1 WHERE host = ?2", params: [to, from] },

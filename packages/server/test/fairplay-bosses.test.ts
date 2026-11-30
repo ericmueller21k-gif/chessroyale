@@ -4,7 +4,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql,
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { fairPlayDigest, handleAdmin, poolPlayers, poolRelease } from "../src/admin.ts";
-import { appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, setCase } from "../src/fairplay.ts";
+import { APPEAL_LIFTED, appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { NOT_BOSS_FLAGGED, bossBattleStmt, bossFlagOf, bossGuardRun, clearBossFlag, recordBossBattle, weighBosses, type BossRecord } from "../src/fairplay-bosses.ts";
 import { onlineBossBattle } from "../src/lobby-do.ts";
@@ -237,6 +237,47 @@ describe("the schedule's check", () => {
     quiet.mockRestore();
   });
 
+  it("a weigh whose flag write fails leaves the battles unread: the next healthy run weighs them again and flags them (N1)", async () => {
+    const { sql, player, battles } = await world();
+    const weak = await player("Weak");
+    // (A solid 1,200 player wins floors 51 to 75: improbable.)
+    await judgedAt(sql, weak.id, 1200, FAIRPLAY.bosses.solidMatches);
+    await floorsWon(sql, weak.id, 51, 25);
+    // (The flag's write fails once, a D1 blip, alone or in its batch: a batch that fails is undone, as D1's.)
+    let blips = 1;
+    const flagWrite = (q: string) => q.includes("INSERT INTO fairplay_boss_flags") && blips-- > 0;
+    const blip: Sql = {
+      ...sql,
+      run: async (q: string, ...p: unknown[]) => (flagWrite(q) ? Promise.reject(new Error("D1_ERROR: a blip")) : sql.run(q, ...p)),
+      batch: async (st) => sql.batch(st.map((x) => (flagWrite(x.sql) ? { ...x, sql: "INSERT INTO fairplay_no_such_table VALUES (1)" } : x))),
+    };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await bossGuardRun(blip, T0 + DAY)).toEqual({ players: 1, flagged: 0, failed: 1 });
+    expect(await bossFlagOf(sql, weak.id)).toBeNull();
+    expect(new Set((await battles(weak.id)).map((b) => b.seen))).toEqual(new Set([null]));
+    // The next healthy run weighs them again, and flags them.
+    expect(await bossGuardRun(sql, T0 + DAY + 1)).toEqual({ players: 1, flagged: 1 });
+    expect(await bossFlagOf(sql, weak.id)).toMatchObject({ status: "flagged", numbers: { battles: 25 } });
+    expect(new Set((await battles(weak.id)).map((b) => b.seen))).toEqual(new Set([1]));
+    // (A battle recorded during a weigh, after its battles were read: it waits, unread, for the next run.)
+    await floorsWon(sql, weak.id, 76, 1, T0 + 2 * DAY);
+    let during = true;
+    const busy: Sql = {
+      ...sql,
+      all: async <T,>(q: string, ...p: unknown[]) => {
+        const rows = await sql.all<T>(q, ...p);
+        if (during && q.includes("FROM fairplay_bosses WHERE user_id = ? AND at >")) (during = false), await floorsWon(sql, weak.id, 77, 1, T0 + 2 * DAY + 1000);
+        return rows;
+      },
+    };
+    expect(await bossGuardRun(busy, T0 + 2 * DAY + 2000)).toEqual({ players: 1, flagged: 0 });
+    expect((await battles(weak.id)).slice(-2).map((b) => [b.floor, b.seen])).toEqual([[76, 1], [77, null]]);
+    expect(await bossGuardRun(sql, T0 + 2 * DAY + 3000)).toEqual({ players: 1, flagged: 0 });
+    expect((await battles(weak.id)).at(-1)).toMatchObject({ floor: 77, seen: 1 });
+    expect(await bossFlagOf(sql, weak.id)).toMatchObject({ status: "flagged", numbers: { battles: 27 } });
+    quiet.mockRestore();
+  });
+
   it("a person's clearing: the battles weighed stay weighed; new ones raise it again; residents are never flagged", async () => {
     const { sql, player } = await world();
     const cy = await player("Cy");
@@ -275,7 +316,8 @@ describe("the schedule's check", () => {
     const signed = await signInWithIdentity(sql, g.user, "email", "old@example.com", {}, T0 + DAY);
     expect(signed.id).toBe(old.id);
     expect(await battles(old.id)).toHaveLength(24);
-    expect((await battles(old.id)).every((b) => b.seen === null)).toBe(true);
+    // (Unread and with no strength: weighed afresh against the account's own, not the guest's, N1.)
+    expect((await battles(old.id)).every((b) => b.seen === null && b.strength === null && b.solid === null && b.duel === null)).toBe(true);
     expect(await bossFlagOf(sql, old.id)).toMatchObject({ status: "flagged" });
     expect(await bossFlagOf(sql, g.user.id)).toBeNull();
     const host = async () => (await sql.first<{ host: string | null }>("SELECT host FROM fairplay_bosses WHERE battle = 'lobby:HOSTD:1'"))!.host;
@@ -390,18 +432,21 @@ describe("the way out of the engine pool", () => {
     expect((await poolRelease(sql, 1)).count).toBe(2);
   });
 
-  it("an old appeal overturned on a case pooled since is a release too, and starts the closer watch (N-d)", async () => {
+  it("a person's Clear decides the open appeal: an old appeal can't take a case pooled since out of the pool, or email it \"lifted\" (P1)", async () => {
     const { sql, player } = await world();
     const ada = await player("Ada");
+    const sent: string[] = [];
+    const mail: CaseMailer = async (_u, kind) => void sent.push(kind);
     await setCase(sql, ada.id, "banned", "admin:eric@example.com", "engine moves", T0);
     await appeal(sql, ada.id, "I never used an engine, please look again.", T0 + 1000);
-    const open = (await latestAppeal(sql, ada.id))!;
-    // (Cleared by a person with the appeal still open, then pooled by detection; then the old appeal is overturned.)
-    await decide(sql, ada.id, "clear", "admin:eric@example.com", "a second look: they're a strong player", T0 + DAY);
+    const old = (await latestAppeal(sql, ada.id))!;
+    // (Cleared by a person: the appeal is decided with it. Then pooled by detection; the old appeal can't be overturned now.)
+    await decide(sql, ada.id, "clear", "admin:eric@example.com", "a second look: they're a strong player", T0 + DAY, { mail });
+    expect(await latestAppeal(sql, ada.id)).toMatchObject({ id: old.id, status: "overturned", decided_at: T0 + DAY, decided_by: "admin:eric@example.com", reply: APPEAL_LIFTED });
     await setCase(sql, ada.id, "pool", "detection", "level ban: one match", T0 + 2 * DAY);
-    expect(await decideAppeal(sql, open.id, "overturned", "admin:eric@example.com", "you're right, sorry", T0 + 3 * DAY)).toEqual({ ok: true });
-    expect(await caseOf(sql, ada.id)).toMatchObject({ status: "cleared", reason: "released from the engine pool: appeal overturned: you're right, sorry", decided_at: T0 + 3 * DAY });
-    expect(await onReleaseWatch(sql, ada.id, T0 + 4 * DAY, await caseOf(sql, ada.id))).toBe(true);
+    expect(await decideAppeal(sql, old.id, "overturned", "admin:eric@example.com", "you're right, sorry", T0 + 3 * DAY, mail)).toEqual({ ok: false, message: "no open appeal with that id" });
+    expect(await caseOf(sql, ada.id)).toMatchObject({ status: "pool", reason: "level ban: one match" });
+    expect(sent).toEqual(["lifted"]);
   });
 
   it("a person's Watch on a pooled case: the matches that pooled them were weighed by it, and don't put them back (the pre-existing case)", async () => {
