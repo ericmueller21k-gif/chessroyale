@@ -326,6 +326,8 @@ export function arrowBlink(t: number, still: boolean, out: { a: number; nudge: n
   return out;
 }
 
+/** Under the floor room's ways out while his farewell plays (greyed until he's gone: Nov 30). */
+export const BYE_WAIT = "The Stranger has something to say first.";
 /** The elevator's card in the floor room: up to the next floor once a floor's won; shut otherwise (greyed, nothing hidden). */
 export function upWords(mode: FloorMode, floor: number): { word: string; on: boolean; note: string | null } {
   if (mode === "won") return { word: `Up to floor ${floor + 1}`, on: true, note: null };
