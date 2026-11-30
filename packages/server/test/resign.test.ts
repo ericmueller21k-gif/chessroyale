@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, leaverBotSkill, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
 import { legalMoves, lightsOutTimeline, sanLineToUci, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { LEFT_MATCH, LobbyCore, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
@@ -116,6 +116,25 @@ function crowd(n: number, extra: Partial<Settings> = {}) {
 }
 
 describe("resigning online: Crowd 50 v 50 and raids", () => {
+  it("a ranked 50 v 50 (mode ranks, Nov 9): the bot in a leaver's seat plays at their 50 v 50 rating, as read when they sat down, kept once; never a practice seat's", () => {
+    const L = crowd(3);
+    L.core.keepModeSeat("p2", { rating: 2100, rd: 80, lastAt: null });
+    L.core.keepModeSeat("p2", { rating: 900, rd: 80, lastAt: null });
+    expect(L.core.record.modes).toEqual({ p2: { rating: 2100, rd: 80, lastAt: null } });
+    L.core.message("p2", { t: "resign" });
+    const bot = L.runner().state.players.find((p) => p.id.startsWith("rb"))!;
+    expect(bot.skill).toBe(leaverBotSkill(2100));
+    expect(bot.skill).not.toBe(LEAVING.botSkill);
+    // A seat with no record read (not a ranked 50 v 50, or a read that failed): the usual bot.
+    L.core.message("p3", { t: "resign" });
+    expect(L.runner().state.players.filter((p) => p.id.startsWith("rb")).map((p) => p.skill)).toEqual([leaverBotSkill(2100), LEAVING.botSkill]);
+    // A practice seat's record is never kept (a tester's power-ups).
+    const P = setup({ ...modeSettings("crowd", { augments: false }) });
+    P.core.connect(undefined, "T", "phone", true, 1500, undefined, "user-t");
+    P.core.keepModeSeat("p1", { rating: 2100, rd: 80, lastAt: null });
+    expect(P.core.record.modes).toBeUndefined();
+  });
+
   it("mid-match: a loss in the last place still open, a bot takes the seat (the same team, its score), the others play on; told how, and let go", () => {
     const L = crowd(2);
     const seat = L.runner().state.players.find((p) => p.id === "p2")!;

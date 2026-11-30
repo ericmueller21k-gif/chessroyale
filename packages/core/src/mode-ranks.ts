@@ -1,6 +1,8 @@
+import type { PerMoveWindow } from "./match.ts";
 import { MODE_RANKS, RANKED_1V1, botSkillForRating } from "./settings.ts";
 import {
   GLICKO_Q,
+  type RankView,
   ladderRating,
   placeLadder,
   rankView,
@@ -221,39 +223,45 @@ export interface CrowdEntrant {
   /** The match's place (1 is best; equal places allowed). */
   place: number;
   /**
-   * The judge's points lost a move (the results' perMove: lower is better) as it stood at each cut they were in for (CROWD_CUTS'
-   * order: index k over moves 1 to cut k's `after`), then, if still in at the end, over the whole match. So two players compare over
-   * the moves both played: the entry at the shorter list's last index. A null entry or an empty list: no score.
+   * The judge's points lost a move (the results' perMove: lower is better) and their counted moves, as they stood at each cut they
+   * were in for, then, if still in at the end, over the whole match (`after` null): the runner's PlayerState.perMoveAt. Each keyed by
+   * its cut's move, so two players compare over the moves both played (the window of the earlier one's last cut), and a missing
+   * window means no score, never a shifted one. A window with a null score, or none: no score.
    */
-  perMoveAt: readonly (number | null)[];
-  /** Their counted moves. */
-  moves: number;
+  perMoveAt: readonly PerMoveWindow[];
   /** Left or was removed (resign, away): their result is the place part only. */
   left: boolean;
 }
 
 const EPS = 1e-9;
 
-/** Two players' points a move over the moves both played (the shorter list's last entry for each); null: none to compare. */
-function sharedPerMove(a: CrowdEntrant, b: CrowdEntrant): [number, number] | null {
-  const k = Math.min(a.perMoveAt.length, b.perMoveAt.length) - 1;
-  const x = a.perMoveAt[k];
-  const y = b.perMoveAt[k];
-  return k >= 0 && typeof x === "number" && typeof y === "number" ? [x, y] : null;
+/**
+ * Two players' windows over the moves both played (sharedWindow: the earlier one's last cut; both in at the end, the whole match);
+ * null: none to compare (either has no such window).
+ */
+function sharedWindow(a: CrowdEntrant, b: CrowdEntrant): [PerMoveWindow, PerMoveWindow] | null {
+  const ka = a.perMoveAt.at(-1)?.after;
+  const kb = b.perMoveAt.at(-1)?.after;
+  if (ka === undefined || kb === undefined) return null;
+  const key = ka === null ? kb : kb === null ? ka : Math.min(ka, kb);
+  const x = a.perMoveAt.find((w) => w.after === key);
+  const y = b.perMoveAt.find((w) => w.after === key);
+  return x && y ? [x, y] : null;
 }
 
 /**
  * Your result against one opponent in a 50 v 50 (0-1; theirs against you is 1 minus it): placeWeight × the place part (ahead 1,
  * equal ½, behind 0) + the rest × the score part: your points a move against theirs over the moves both played (lower by more
  * than scoreBand 1, within it ½, higher 0), so a player cut early is judged on the same stretch of the game as one who went on.
- * The score part is the place part when either left, has no score, or played fewer than scoreMinMoves counted moves.
+ * The score part is the place part when either left, or either has no score or fewer than scoreMinMoves counted moves in that
+ * window.
  */
 export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankRules = MODE_RANKS.crowd): number {
   const place = me.place < opp.place ? 1 : me.place > opp.place ? 0 : 0.5;
   let score = place;
-  const both = !me.left && !opp.left && me.moves >= m.scoreMinMoves && opp.moves >= m.scoreMinMoves ? sharedPerMove(me, opp) : null;
-  if (both) {
-    const d = both[1] - both[0];
+  const [mine, theirs] = (me.left || opp.left ? null : sharedWindow(me, opp)) ?? [];
+  if (mine?.perMove != null && theirs?.perMove != null && mine.moves >= m.scoreMinMoves && theirs.moves >= m.scoreMinMoves) {
+    const d = theirs.perMove - mine.perMove;
     score = d > m.scoreBand + EPS ? 1 : d < -m.scoreBand - EPS ? 0 : 0.5;
   }
   return m.placeWeight * place + (1 - m.placeWeight) * score;
@@ -420,6 +428,34 @@ export function squadsRankOf(id: string, fresh: ModeRecord, squads: readonly Squ
   const all = squads.map((q) => (q === mine ? swapped : q));
   const s = modeRankSettings("squads", m);
   return squadMemberRank(swapped.people.find((p) => p.id === id)!, swapped, all, squadStrengths(all, now, s), now, m, s);
+}
+
+// ---------------- What the server answers (PR 3: 50 v 50) ----------------
+
+/** A mode's name in the API (`GET /api/ladder?mode=50v50`) for each stored mode (ranked_modes.mode). */
+export const MODE_API_NAMES: Record<RankMode, "50v50" | "squads"> = { crowd: "50v50", squads: "squads" };
+
+/** A profile's entry for one mode (the public profile's `crowdRank`): the rank, counted matches, 1st places and the peak. */
+export interface ModeSummary {
+  rank: RankView;
+  games: number;
+  /** 1st places (the podium's winner; a squad's 1st). */
+  wins: number;
+  /** The highest rank reached (null before placements are done). */
+  peak: RankView | null;
+}
+
+/**
+ * Your 50 v 50 match's rank for its results screen (`GET /api/xp?game=CODE`'s `rank`, beside the XP, once the room has written your
+ * result): whether the match moved your rank (false: no other real player to compare with, a match that wasn't ranked, or your
+ * results held by fair play), the rank points it moved (with a leave's fee; null in placements and when it didn't count), and your
+ * rank as it stands now ("Gold II – 45", "Placement 2/3").
+ */
+export interface ModeRankResult {
+  mode: "50v50";
+  counted: boolean;
+  rp: number | null;
+  rank: RankView;
 }
 
 // ---------------- Leavers ----------------

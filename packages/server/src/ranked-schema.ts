@@ -229,11 +229,12 @@ export function rankedMoves(from: string, to: string): Stmt[] {
     // (Marks for leaving early go with the player, as their games do: each one's place in the last-20 window rebased from the
     // guest's ranked games onto the account's, so it's as many games back as it was, never newer than now. Before the guest's
     // rank row goes: both counts are read here.)
+    // (1 v 1's marks only: a mode's are moved by mode-ranks-schema.ts modeMoves, before this, against that mode's matches.)
     stmt(
       `UPDATE OR IGNORE ranked_conduct SET user_id = ?1,
          games = MAX(0, MIN(games - COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?2), 0) + COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0),
            COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0)))
-       WHERE user_id = ?2`,
+       WHERE user_id = ?2 AND mode = '1v1'`,
       to,
       from,
     ),
@@ -246,10 +247,14 @@ export function rankedMoves(from: string, to: string): Stmt[] {
 
 // ---------------- Leaving early (ranked's leave rules, L1; the writes are ranked.ts's) ----------------
 
-/** A player's latest marks, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen). */
+/**
+ * A player's latest 1 v 1 marks, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen). A
+ * mode's marks (50 v 50's leaves, mode "crowd", since Nov 30) count its own matches, not 1 v 1's games, and bring no lockout of 1 v 1's:
+ * left out here (docs/decisions/2026-11-30-mode-ranks-pr3.md).
+ */
 export async function marksOf(sql: Sql, userId: string): Promise<(LeaveMark & { rp: number })[]> {
   const rows = await sql.all<{ kind: string; at: number; games: number; rp: number }>(
-    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? ORDER BY at DESC, rowid DESC LIMIT 60",
+    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? AND mode = '1v1' ORDER BY at DESC, rowid DESC LIMIT 60",
     userId,
   );
   return rows.map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));

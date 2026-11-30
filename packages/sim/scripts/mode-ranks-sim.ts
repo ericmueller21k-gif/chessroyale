@@ -19,7 +19,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating } from "@chessroyale/core";
+import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating, type PerMoveWindow } from "@chessroyale/core";
 import { drawBracket, placements, reportWinner } from "@chessroyale/chess/squads";
 import {
   crowdRankOf,
@@ -141,8 +141,7 @@ function playCrowd(seats: Seat[], reading: Reading): CrowdEntrant[] {
   const sum = new Float64Array(n);
   const score = new Float64Array(n);
   const alive = new Array<boolean>(n).fill(true);
-  const perMoveAt: number[][] = seats.map(() => []);
-  const moves = new Array<number>(n).fill(0);
+  const perMoveAt: PerMoveWindow[][] = seats.map(() => []);
   const place = new Array<number>(n).fill(0);
   let move = 0;
   for (const cut of CROWD_CUTS) {
@@ -161,8 +160,7 @@ function playCrowd(seats: Seat[], reading: Reading): CrowdEntrant[] {
     }
     for (let i = 0; i < n; i++) {
       if (!alive[i]) continue;
-      perMoveAt[i]!.push(sum[i]! / cut.after);
-      moves[i] = cut.after;
+      perMoveAt[i]!.push({ after: cut.after, perMove: sum[i]! / cut.after, moves: cut.after });
     }
     const after = alive.filter(Boolean).length - out.length;
     out.sort((a, b) => score[a]! - score[b]!).forEach((i, k) => {
@@ -174,8 +172,7 @@ function playCrowd(seats: Seat[], reading: Reading): CrowdEntrant[] {
   const last = seats.map((_, i) => i).filter((i) => alive[i]);
   for (; move < MOVE_LIMIT; move++) for (const i of last) sum[i] = sum[i]! + moveLoss(m[i]!);
   for (const i of last) {
-    perMoveAt[i]!.push(sum[i]! / MOVE_LIMIT);
-    moves[i] = MOVE_LIMIT;
+    perMoveAt[i]!.push({ after: null, perMove: sum[i]! / MOVE_LIMIT, moves: MOVE_LIMIT });
   }
   if (last.length === 2) {
     const [a, b] = last as [number, number];
@@ -184,7 +181,7 @@ function playCrowd(seats: Seat[], reading: Reading): CrowdEntrant[] {
     place[aWins ? a : b] = 1;
     place[aWins ? b : a] = 2;
   } else last.forEach((i, k) => (place[i] = k + 1));
-  return seats.map((s, i) => ({ id: s.id, record: s.record, party: s.party, place: place[i]!, perMoveAt: perMoveAt[i]!, moves: moves[i]!, left: false }));
+  return seats.map((s, i) => ({ id: s.id, record: s.record, party: s.party, place: place[i]!, perMoveAt: perMoveAt[i]!, left: false }));
 }
 
 // ---------------- Squads: the match model ----------------

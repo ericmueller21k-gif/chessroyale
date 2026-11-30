@@ -79,7 +79,34 @@ export interface PlayerState {
   /** Crowd 50 v 50 (CrowdScoring): strong moves in a row now, and the streak bonus earned over the match. */
   streak?: number;
   streakPoints?: number;
+  /**
+   * The 50 v 50 rework, a person's seat only (bots never count for a rank): their points a move and counted moves as they stood at
+   * each cut they were in for, then at the game's end if still in (perMoveWindow; the mode ranks' score part: mode-ranks.ts
+   * crowdPairScore). Each keyed by its cut's move (`after`; null: the end), so a missing one never shifts the others.
+   */
+  perMoveAt?: PerMoveWindow[];
 }
+
+/**
+ * One stretch of a person's 50 v 50 for the mode ranks: their counted points given away a move (matchLoss, 2 decimals as the
+ * results show it; null: no move yet) and their counted moves, over moves 1 to `after` (a cut's move, CROWD_CUTS), or over the whole
+ * match (`after` null: in at the end).
+ */
+export interface PerMoveWindow {
+  after: number | null;
+  perMove: number | null;
+  moves: number;
+}
+
+/** A person's window as their match stands now (PerMoveWindow), keyed `after`. */
+export function perMoveWindow(p: Pick<PlayerState, "lossesByStage" | "misses" | "countedLossSum" | "rawLossSum">, after: number | null, settings: Settings = DEFAULT_SETTINGS): PerMoveWindow {
+  const ml = matchLoss(p, settings);
+  return { after, perMove: Number.isFinite(ml) ? Math.round(ml * 100) / 100 : null, moves: p.lossesByStage.reduce((s, l) => s + l.length, 0) + (p.misses ?? 0) };
+}
+
+/** A person's windows with one more (bots: none). */
+const withWindow = (p: PlayerState, after: number | null, settings: Settings): Pick<PlayerState, "perMoveAt"> =>
+  p.isBot ? {} : { perMoveAt: [...(p.perMoveAt ?? []), perMoveWindow(p, after, settings)] };
 
 export type Side = "w" | "b";
 
@@ -667,11 +694,15 @@ export function endStage(
   // Placements for this stage's knockouts: they take the last places, best of them first (the last-ranked gets the worst).
   const outRanked = ranked.filter((p) => out.has(p.id));
   const placement = new Map(outRanked.map((p, i) => [p.id, ranked.length - outRanked.length + i + 1]));
+  // (The 50 v 50 rework: everyone in at this cut, cut or not, keeps their window as it stands, for the mode ranks.)
+  const cut = settings.crowdCuts?.[state.stage];
+  const window = (p: PlayerState) => (cut ? withWindow(p, cut.after, settings) : {});
   const players = state.players.map((p) => {
     if (!p.alive) return p;
-    if (out.has(p.id)) return { ...p, alive: false, outInStage: state.stage, placement: placement.get(p.id)! };
+    if (out.has(p.id)) return { ...p, alive: false, outInStage: state.stage, placement: placement.get(p.id)!, ...window(p) };
     return {
       ...p,
+      ...window(p),
       stageScore: settings.scoresBetweenStages === "reset" ? 0 : settings.crowdCarry === undefined ? p.stageScore : round2(p.stageScore * settings.crowdCarry),
       stageThinkMs: 0,
       stageRounds: 0,
@@ -956,9 +987,12 @@ export function finishGame(state: MatchState, rng: Rng, winner: Side | null, set
       coin.get(a.id)! - coin.get(b.id)!,
   );
   const place = new Map(ranked.map((p, i) => [p.id, i + 1]));
+  // (Everyone in at the end keeps their whole match's window, for the mode ranks: perMoveAt.)
   return {
     ...state,
-    players: state.players.map((p) => (p.alive ? { ...p, alive: false, placement: place.get(p.id)!, outInStage: place.get(p.id) === 1 ? null : state.stage } : p)),
+    players: state.players.map((p) =>
+      p.alive ? { ...p, alive: false, placement: place.get(p.id)!, outInStage: place.get(p.id) === 1 ? null : state.stage, ...withWindow(p, null, settings) } : p,
+    ),
   };
 }
 

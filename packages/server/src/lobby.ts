@@ -6,7 +6,7 @@ import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, packParties, type FairMove } from "@chessroyale/core";
+import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties, type FairMove } from "@chessroyale/core";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
@@ -335,6 +335,16 @@ export interface LiveMatchBoard {
   ply: number;
 }
 
+/**
+ * A person's 50 v 50 record as the lobby keeps it for the mode ranks (LobbyRecord.modes; mode-ranks.ts modeSeatOf): what the other
+ * players' expected results need, as read when they took their seat.
+ */
+export interface ModeSeat {
+  rating: number;
+  rd: number;
+  lastAt: number | null;
+}
+
 export interface LobbyRecord {
   code: string;
   createdAt: number;
@@ -405,6 +415,12 @@ export interface LobbyRecord {
   };
   /** Signed-in players' account ids (by player id), so results go on their profiles. */
   accounts?: Record<string, string>;
+  /**
+   * The mode ranks (PR 3, Nov 30; mode-ranks.ts): in a public 50 v 50 while they're recorded, each person's 50 v 50 record as read when
+   * they took their seat (by player id; never a practice seat's, never an app's word): the other players' ratings as this match saw
+   * them, and the level a bot plays at in their seat if they leave (giveSeat).
+   */
+  modes?: Record<string, ModeSeat>;
   /**
    * A Battle Tower party's floor's ends for its members' copies, waiting to be written (lobby-do.ts writeTowerEnds; server tower.ts
    * partyFloorWrite), one a member; `failedAt`: its first failed try (a crate's grant stops holding it up MATCH_SAVE.strictMinutes on).
@@ -1366,6 +1382,8 @@ export class LobbyCore {
       const { [playerId]: _gone, ...rest } = this.r.accounts;
       this.r.accounts = rest;
     }
+    // (Their 50 v 50 record as read: read again if they come back, to a new seat.)
+    if (this.r.modes?.[playerId]) delete this.r.modes[playerId];
     if (this.r.hostId === playerId) this.r.hostId = this.pickHost(playerId);
     // A 50 v 50 party's member who leaves before the fill is out of its group: a friend left alone plays as a single (ranked,
     // no party line), and the seat in the group is open again for a return with the pass (held while its hold lasts).
@@ -1431,9 +1449,13 @@ export class LobbyCore {
     return !runner.alive().some((q) => q.id !== id && (!teams || q.colour === p.colour));
   }
 
-  /** A bot takes this seat from now on (a new id, and a bot's name nobody in the match has). */
+  /**
+   * A bot takes this seat from now on (a new id, and a bot's name nobody in the match has). A person whose 50 v 50 record the lobby read
+   * (a ranked 50 v 50: LobbyRecord.modes) leaves a bot at their level (Eric, Nov 9: core leaverBotSkill), not LEAVING.botSkill.
+   */
   private giveSeat(id: string) {
-    const bot = this.freshBot();
+    const seat = this.r.modes?.[id];
+    const bot = { ...this.freshBot(), ...(seat ? { skill: leaverBotSkill(seat.rating) } : {}) };
     this.runner!.handOver(id, bot);
     this.r.bots.push(bot);
   }
@@ -4592,6 +4614,16 @@ export class LobbyCore {
    */
   private partied(id: string): boolean {
     return !CROWD_PARTY.ranked && Object.values(this.r.crowdParties ?? {}).some((p) => p.ids.length >= 2 && p.ids.includes(id));
+  }
+
+  /**
+   * The mode ranks (PR 3): a person's 50 v 50 record as the Durable Object read it when they took their seat (lobby-do.ts; only in a
+   * public 50 v 50 while the ranks are recorded). Kept once, from their first seat; never a practice seat's (a tester's power-ups).
+   */
+  keepModeSeat(playerId: string, seat: ModeSeat | null): void {
+    const h = this.human(playerId);
+    if (!seat || !h || h.practice || this.r.modes?.[playerId]) return;
+    (this.r.modes ??= {})[playerId] = seat;
   }
 
   ranked(): boolean {
