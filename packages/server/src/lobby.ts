@@ -20,6 +20,7 @@ import {
   bossThinkMs,
   fireShows,
   bossTurnHoldMs,
+  turnHoldKey,
   dodgeSeen,
   dodgeOver,
   popOffMs,
@@ -469,6 +470,8 @@ export interface LobbyRecord {
   birdieAt?: { turn: number; at: number };
   /** When Dash's pop-off or "Hang on" hold began (his thinking's start, server time), for that battle and crowd turn (DashView popOff.since). */
   popOffAt?: { key: string; at: number };
+  /** When his turn's first thinking began (a step's or his move's, server time), for that turn (turnHoldKey): his turn holds once from it. */
+  holdAt?: { key: string; at: number };
   bossIntroDone?: boolean;
   /**
    * The boss's brain for this battle, decided as it begins (bossBrainFor; BOSS_BRAIN): Maia (with its rating, and the
@@ -2517,16 +2520,21 @@ export class LobbyCore {
   /**
    * The soonest the boss's thinking may end (undefined: as soon as the host answers). You just took his queen: your
    * banner plays first (queenSlain: in the thinking straight after your move only, so Big Boy's bounce waits for it and
-   * his move after the bounce doesn't). Grex's fire has just burnt something: that plays first too.
+   * his move after the bounce doesn't). Grex's fire has just burnt something: that plays first too. His turn holds once (Nov 30): from
+   * its first thinking (holdAt), so his move after a step waits only what's left of it, as solo.
    */
   private thinkMinAt(): number | undefined {
     const view = this.runner!.bossView()!;
     const b = this.runner!.state.boss;
-    const burnt = fireShows(b);
+    const key = turnHoldKey(view);
+    const later = this.r.holdAt?.key === key;
+    if (!later) this.r.holdAt = { key, at: this.io.now() };
+    const since = this.io.now() - this.r.holdAt!.at;
+    const burnt = !later && fireShows(b);
     // (Alfil's pieces came down early after your move: their landing plays first too; so does Moo's Full Moon, his
     // transformation at the start of his turn, Ginger's Super Freeze and Sawyer's Saw Swap; the Stranger's block, a piece of his just taken.)
-    // (Every boss's own hold, summed in one place: bossTurnHoldMs, as solo asks it.)
-    const own = bossTurnHoldMs(view, b);
+    // (Every boss's own hold, summed in one place: bossTurnHoldMs, as solo asks it; a later thinking of the turn, what's left of it.)
+    const own = bossTurnHoldMs(view, b, since);
     // (Birdie's moments begin with this thinking: when, kept for every message of it, so a device rejoining carries them on. A second
     // thinking of the same turn, if any, keeps the first's.)
     const turn = view.powers?.turn ?? -1;

@@ -563,8 +563,6 @@ export const ALFIL: BossRules = {
       // (The fusion alone is his whole turn and waits under the pass guard; the Slam and the cast are followed by his move.)
       wholeTurn: ["fuse"],
       passGuard: ["fuse"],
-      // (His pieces coming down early after your move play first in his thinking over it: his own hold.)
-      thinkHold: "own",
       moment: (done) => (done && done !== "fuse" ? (done as AlfilStep) : null),
     },
   ],

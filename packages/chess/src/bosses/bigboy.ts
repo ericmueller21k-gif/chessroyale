@@ -484,8 +484,6 @@ export const BIGBOY: BossRules = {
       answer: async (engines, fen, ask: StepPick) => (await bounceFrom(engines, fen, ask.candidates))?.fen ?? "",
       play: (b, engines) => bigboyBattle.playBounce(b, engines),
       apply: (b, answer) => bigboyBattle.applyBounce(b, pickOf(answer)),
-      // (Your move's moments play out first in his thinking over it, your topple of his tower among them.)
-      thinkHold: "holds",
       moment: () => "bounce",
     },
   ],
