@@ -92,7 +92,9 @@ async function battle(ids: string[], test: string) {
   for (const [k, t] of turns.entries()) {
     // (A turn worth a line: a step in it, or a thinking longer than the plain one.)
     if (t.lands.length < 2 && !t.lands.some((l) => l.what !== "move" || l.think > 1250)) continue;
-    lines.push(`${ids.join("+")} ?power=${test} turn ${k}: ${t.lands.map((l) => `${l.what} think ${s(l.think)} lands ${s(l.at)}`).join(" | ")}`);
+    // (A step with nothing to ask the host lands with no request: any landing before the last is a step.)
+    const what = (l: Turn["lands"][number], i: number) => (l.what === "move" && i < t.lands.length - 1 ? "step" : l.what);
+    lines.push(`${ids.join("+")} ?power=${test} turn ${k}: ${t.lands.map((l, i) => `${what(l, i)} think ${s(l.think)} lands ${s(l.at)}`).join(" | ")}`);
   }
 }
 
