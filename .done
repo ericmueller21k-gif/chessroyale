@@ -1,0 +1,4 @@
+town-snow done.
+Branch claude/town-snow; PR body in .pr-body.md.
+Stills: branch stills/town-snow (8 looks phone+computer, before/after pair); local copies in stills/ (untracked).
+CI runs on pull_request only, so it has not run yet: locally, typecheck passes, app+core unit tests pass (3745), the new e2e snow check passes (phone+desktop), and @perf busy town with snow on is within noise.
