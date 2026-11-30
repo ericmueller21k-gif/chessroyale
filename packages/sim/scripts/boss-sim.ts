@@ -77,9 +77,9 @@
  *
  * Results go to reports/boss-sim/*.jsonl; `summary` writes reports/boss-calibration.md.
  */
-import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type Rng, type Settings } from "@chessroyale/core";
+import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
+import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type HopperStep, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 
 /** A hopper row's Turf, finished: his and your squares as the battle ended. */
@@ -758,10 +758,11 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               // (No lift to weigh: no ask.)
               const scored = await slamScores(engines, fen, (runner.stepAsk() as StepPick | null)?.candidates ?? []);
               const pick = scored ? pickSlam(scored.before, scored.outs) : null;
-              const lifted = runner.applyAlfil(pick?.fen ?? null, pick?.loss ?? null, "slam");
+              // (Landed as the host's answer is (applyStep): the loss logged is the pick's, the one the sim weighed.)
+              const lifted = runner.applyStep(pick?.fen ?? null, "slam", "hisTurn")?.result;
               const p = runner.boss!.powers!;
               if (lifted) ults.push({ kind: "slam", turn: at });
-              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? p.slam!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
+              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? pick!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
             },
             tusks: (at) => alfilCast("tusks", at),
             fuse: (at) => alfilCast("fuse", at),
@@ -769,7 +770,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               // (The Carrot Patch's cast: his whole turn, unless the pass guard has it wait: then his turn goes on.)
               const before = runner.boards.get(runner.state.boards[0]!)!.fen;
               const spots = carrotSpots(passTurn(before)!, runner.boss!.crowdSide);
-              runner.applyCarrots(await castAnswer(engines, before));
+              runner.applyStep(await castAnswer(engines, before), "carrots", "hisTurn");
               const c = runner.boss!.powers!.carrots;
               if (!c) return void carrots.waits.push(at);
               const spot = (sq: string) => spots.find((x) => x.square === sq)!;
@@ -785,7 +786,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               const scores = (await passScores(engines, fen, candidates, BOSS_POWERS.repaintNodes)) ?? [];
               const gains = scores.map((x) => Math.round(x.gain * 100) / 100).sort((a, b) => a - b);
               const pick = repaintPick(scores, ask.any);
-              const done = runner.applyRepaint(pick?.fen ?? null, pick?.gain ?? null);
+              const done = runner.applyStep(pick?.fen ?? null, "repaint", "hisTurn")?.result as RepaintResult | null;
               if (!done) return void smudgy.waits.push({ at, of: candidates.length, gains });
               smudgy.repaints.push({ at, of: candidates.length, gain: pick!.gain, pawn: done.pawn, piece: done.piece, gains });
               ults.push({ kind: "repaint", turn: at });
@@ -798,10 +799,10 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               const tw = Date.now();
               const { answer, pick } = await waterAnswer(engines, fen, ask, step.any);
               const ms = Date.now() - tw;
-              const done = runner.applyWater(answer, pick?.gain ?? null);
+              const done = runner.applyStep(answer, "water", "hisTurn")?.result as WaterResult | null;
               const tally = (ks: readonly string[]) => ks.reduce<Record<string, number>>((t, k) => ((t[k] = (t[k] ?? 0) + 1), t), {});
               if (!done) return void garden.waits.push({ at, seeds: ask.kinds.length, gain: pick?.gain ?? null, answer: answer === PASS_WAIT ? "wait" : answer || "none" });
-              garden.waterings.push({ at, seeds: done.seeds, rolled: tally(done.rolled), placed: tally(done.growth.map((x) => x.kind)), dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))), gain: done.gain, looks: pick?.looks ?? 0, ms, own: done.growth.filter((x) => x.own).length, jackpot: !!done.jackpot });
+              garden.waterings.push({ at, seeds: done.seeds, rolled: tally(done.rolled), placed: tally(done.growth.map((x) => x.kind)), dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))), gain: pick?.gain ?? null, looks: pick?.looks ?? 0, ms, own: done.growth.filter((x) => x.own).length, jackpot: !!done.jackpot });
               garden.plants += done.growth.filter((x) => x.kind === "plant").length;
               ults.push({ kind: "water", turn: at });
             },
@@ -810,7 +811,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               // (One pawn alone, or a Pawn Bounce: nothing to weigh, no ask.)
               const candidates = (runner.stepAsk() as StepPick | null)?.candidates ?? [];
               const pick = candidates.length > 1 ? await hopFrom(engines, fen, candidates) : null;
-              const h = runner.applyHop(pick?.fen ?? null)!;
+              const h = runner.applyStep(pick?.fen ?? null, "hop", "hisTurn")!.result as HopperStep;
               // (Their Pawn Bounce comes first when due: one a turn. Not a hop.)
               if (isHop(h)) hopper.hops.push({ at: h.at, from: h.from, over: h.over, to: h.to, of: candidates.length });
               if (hopperStepKind(h) === "turfHop") turf.hopArounds++;
@@ -827,7 +828,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             // (His fusion spends his whole turn: the pass guard may have it wait, logged with what it would have cost.)
             const answer = step === "fuse" ? passAnswer(pick) : (pick?.fen ?? null);
             if (answer === PASS_WAIT) alfil.waits.push({ at, gain: pick!.gain });
-            runner.applyAlfil(answer, null, step);
+            runner.applyStep(answer, step, "hisTurn");
             const f = runner.boss!.powers!.fusion;
             if (step === "fuse" && answer !== PASS_WAIT) f?.to ? alfil.fused++ : alfil.nowhere++;
             if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);

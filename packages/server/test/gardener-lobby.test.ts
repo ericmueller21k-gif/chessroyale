@@ -99,7 +99,7 @@ function untilWater(L: ReturnType<typeof gardener>) {
 function untilDue(L: ReturnType<typeof gardener>) {
   for (let i = 0; i < 6; i++) {
     if (L.runner().bossToMove()) {
-      if (L.runner().waterDue()) return;
+      if (L.runner().nextStep()?.kind === "water") return;
       const req = L.asked()!;
       L.answer((req.allowed ?? legalMoves(req.fen))[0]!);
       continue;

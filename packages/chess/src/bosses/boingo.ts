@@ -377,7 +377,7 @@ function leavesQueen(fen: string, m: MoveScore): boolean {
   return target?.type === "q" && target.color === mover;
 }
 
-/** His part in the match runner (MatchRunner's funhouseDue, playFunhouse and applyFunhouse). */
+/** His part in the match runner (his sheet's funhouse step: MatchRunner's nextStep, playStep and applyStep). */
 export const boingoBattle = {
   /** The boss plays the crowd's move this turn (its funhouse's first), before the crowd picks. */
   funhouseDue(b: Battle): boolean {

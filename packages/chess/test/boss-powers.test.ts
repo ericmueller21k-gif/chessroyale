@@ -38,6 +38,7 @@ import {
   heldBy,
   limitCrowd,
 } from "../src/index.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -540,7 +541,7 @@ describe("Boingo's powers", () => {
     const seen: { turn: number; angle: number; kinds: string[]; ultAt: number | null; rage: number | null }[] = [];
     const forced: { turn: number; move: string }[] = [];
     for (let i = 0; i < 40 && seen.length < 17 && !runner.stageComplete(); i++) {
-      if (runner.funhouseDue()) {
+      if (dueKind(runner) === "funhouse") {
         // Before it: the board still the right way up on screen, and nobody's move.
         expect(runner.bossView()!.powers!.angle).toBe(0);
         expect(runner.bossToMove()).toBe(false);
@@ -548,7 +549,7 @@ describe("Boingo's powers", () => {
         const ply = runner.boards.get(0)!.history.length;
         const scored = runner.state.players[0]!.finalLosses.length;
         const allowed = runner.crowdAllowed() ?? legalMoves(runner.boards.get(0)!.fen);
-        const m = await runner.playFunhouse();
+        const m = await playDue(runner, "funhouse");
         forced.push({ turn: moves + 1, move: m });
         expect(allowed).toContain(m);
         // On the board as the crowd's move, unscored; its moment now; the boss to reply.
@@ -566,7 +567,7 @@ describe("Boingo's powers", () => {
         expect(pick).toBeLessThan(4096);
         expect(funhousePlayed(runner.boss!, m, "x").powers!.events.at(-1)!.pick).toBe(pick);
         expect(v.angle).toBe(180);
-        expect(runner.funhouseDue()).toBe(false);
+        expect(dueKind(runner)).toBeNull();
         expect(runner.bossToMove()).toBe(true);
         await runner.playBoss();
         continue;
@@ -619,10 +620,10 @@ describe("Boingo's powers", () => {
         if (f) funhouses.add(f.turn);
         continue;
       }
-      if (runner.funhouseDue()) {
+      if (dueKind(runner) === "funhouse") {
         forced.push(runner.boss!.crowdMoves + 1);
-        await runner.playFunhouse();
-        expect(runner.funhouseDue()).toBe(false);
+        await playDue(runner, "funhouse");
+        expect(dueKind(runner)).toBeNull();
         continue;
       }
       runner.deal();

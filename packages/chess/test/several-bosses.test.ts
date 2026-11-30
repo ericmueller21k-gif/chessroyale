@@ -4,6 +4,7 @@ import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
+import { dueKind, landDue } from "./steps-lib.ts";
 
 /**
  * Several bosses on one side (Battle Tower PR 6; docs/decisions/2026-11-18-several-bosses.md): the deal, the turn order, the
@@ -35,8 +36,8 @@ describe("several bosses: Chub & Chirp's Pawn Bounce (review of #883)", () => {
     expect(r.boss!.id).toBe("hopper");
     // (A lock of Chandy's on your pushed pawn, as his capture would teach it.)
     r.state = { ...r.state, bosses: r.state.bosses!.map((o) => (o.id === "chandy" ? { ...o, powers: { ...o.powers!, chandy: { ...o.powers!.chandy!, locks: [{ square: "e4", piece: "p", at: 0 }] } } } : o)) };
-    expect(r.hopDue()).toBe(true);
-    expect(r.applyHop(null)).toEqual({ at: 1, from: "e4", to: "e3" });
+    expect(dueKind(r)).toBe("hop");
+    expect(landDue(r, "hop", null)).toEqual({ at: 1, from: "e4", to: "e3" });
     const board = r.boards.get(0)!;
     expect(pieceAt(board.fen, "e3")).toEqual({ color: "w", type: "p" });
     expect(sideBoss(r, "chandy").powers!.chandy!.locks.map((l) => l.square)).toEqual(["e3"]);
@@ -438,11 +439,11 @@ describe("several bosses: an ultimate that can't wait (BossRules.ultimateNow; Ch
       r.deal();
       await r.score(new Map([["h0", { move: "h5f7", thinkMs: 1000 }]]));
       const alone = order.length === 1;
-      expect(r.dodgeDue()).toBe(alone);
+      expect(dueKind(r) === "dodge").toBe(alone);
       expect(r.stageComplete()).toBe(!alone);
-      while (r.dodgeDue()) {
+      while (dueKind(r) === "dodge") {
         const d = r.boss!.powers!.chandy!.dodge!;
-        r.finishDodgeRound({ h0: d.rounds[d.results.length]!.safe });
+        landDue(r, "dodge", { h0: d.rounds[d.results.length]!.safe });
       }
       expect(r.stageComplete()).toBe(true);
       expect(r.finishBossBattle()).toBe("crowd");

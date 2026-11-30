@@ -203,7 +203,7 @@ export const DASH: BossRules = {
     // His clock multi-hit: every 4 or 5 of his moves, always with a line (never dropped for another of his moves this turn).
     if (clockHitOn(t.seed, t.turn, t.s.dashClockFit, t.test)) t.events.push({ kind: "clockFit", turn: t.turn, count: t.s.dashClockFit.smacks });
     // His Scramble Rush, once a battle, warned a turn ahead as an ultimate is (Eric, Nov 6: RAGE!, "Next turn: Scramble Rush",
-    // his line); as the next crowd turn begins it comes, the crowd's turn waiting for it (the runner's rushDue), the board as it is.
+    // his line); as the next crowd turn begins it comes, the crowd's turn waiting for it (his sheet's Rush step, the runner's nextStep), the board as it is.
     // (Never while the crowd is in check: he couldn't move again then, as the crowd's turn can't pass, so the verdict and his
     // extra move could disagree. It waits, still warned, for the next crowd turn out of check; Nov 8.)
     if (rushWarned(d) && t.turn > d.rushWarn!) {
