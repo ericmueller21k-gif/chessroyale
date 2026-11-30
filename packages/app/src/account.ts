@@ -928,6 +928,8 @@ export interface SoloRealFacts {
   team: "w" | "b" | null;
   bossId: string | null;
   bossElo: number | null;
+  /** How strong the boss plays (Boss alone's Maia, else his rating): fair play's boss results guard weighs a left game's loss with it. */
+  bossLevel?: number | null;
 }
 
 /**

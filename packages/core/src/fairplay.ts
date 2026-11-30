@@ -469,17 +469,21 @@ export function newAccountPool(
   return hits >= pool.newHits ? `new account: ${hits} of its first ${Math.min(first.length, pool.newGames)} matches at the one-match ban bar` : null;
 }
 
-export type FairRelease = Widen<typeof FAIRPLAY.release>;
+export type FairRelease = { [K in keyof typeof FAIRPLAY.release]: (typeof FAIRPLAY.release)[K] extends number ? number : { [J in keyof (typeof FAIRPLAY.release)[K]]: number } };
+
+/** A pooled match as "Release?" reads it: its summary's numbers, the deep re-check's very best and top 3 picks, and whether it's done. */
+export type ReleaseInput = LevelInput & Partial<Pick<FairSummary, "deepExact" | "deepTop3">> & { deepDone?: boolean };
 
 /**
  * "Looks human now: Release?" (Eric, Nov 29; FAIRPLAY.release): a pooled player's matches since they went in (`inPool`, any order). The
- * newest `matches` with `score.minCounted` counted moves or more each average a strength of `maxPerf` or under and an evidence of
- * `maxEvidence` or under (averages, as sustained strength's: one match's strength is noisy), and none of `inPool` is at the one-match ban
- * bar. Never on a second pooling (`poolings` 2 or more): a person decides from the whole history. Only ever a suggestion for a person:
- * nothing releases anyone by itself.
+ * newest `matches` with `score.minCounted` counted moves or more each, every one deep-checked (all its counted moves: the review of #1088,
+ * N2), average a strength of `maxPerf` or under and an evidence of `maxEvidence` or under (averages, as sustained strength's: one match's
+ * strength is noisy), with no more of the deep re-check's top 3 (`top3`) and no more engine-like picks (`like`) than honest players that
+ * strong show; and none of `inPool` is at the one-match ban bar. Never on a second pooling (`poolings` 2 or more): a person decides from
+ * the whole history. Only ever a suggestion for a person: nothing releases anyone by itself.
  */
 export function looksHuman(
-  inPool: readonly LevelInput[],
+  inPool: readonly ReleaseInput[],
   poolings: number,
   r: FairRelease = FAIRPLAY.release,
   lv: Levels = FAIRPLAY.levels,
@@ -490,7 +494,14 @@ export function looksHuman(
     .filter((m) => m.counted >= minCounted)
     .sort((a, b) => b.at - a.at)
     .slice(0, r.matches);
-  if (newest.length < r.matches || newest.some((m) => m.perf === null)) return false;
-  const avg = (f: (m: LevelInput) => number) => newest.reduce((t, m) => t + f(m), 0) / newest.length;
-  return avg((m) => m.perf!) <= r.maxPerf && avg((m) => m.evidence ?? 0) <= r.maxEvidence;
+  if (newest.length < r.matches || newest.some((m) => m.perf === null || !m.deepDone || m.deepExact === undefined || m.deepTop3 === undefined)) return false;
+  const sum = (f: (m: ReleaseInput) => number) => newest.reduce((t, m) => t + f(m), 0);
+  const perf = sum((m) => m.perf!) / newest.length;
+  const evidence = sum((m) => m.evidence ?? 0) / newest.length;
+  const checked = sum((m) => m.deepChecked ?? 0);
+  if (perf > r.maxPerf || evidence > r.maxEvidence || !checked) return false;
+  const exact = sum((m) => m.deepExact!) / checked;
+  const top3 = sum((m) => m.deepTop3!) / checked;
+  const honest = (l: { at2000: number; per100: number }) => l.at2000 + (l.per100 * (perf - 2000)) / 100;
+  return top3 <= honest(r.top3) + r.top3.over && exact + r.like.top3 * top3 + r.like.evidence * evidence <= honest(r.like) + r.like.over;
 }

@@ -343,7 +343,8 @@ export type CaseMailer = (user: User, kind: "banned" | "cleared" | "lifted" | "u
  * note for the player (`notice`, in the email). A ban, or clearing someone who was in review or banned, emails them.
  * The automated reviewer never bans and never decides appeals: it reviews, watches and clears, and can't change a banned case, a pooled
  * one or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
- * told); the reason may be left out.
+ * told); the reason may be left out. Any person's decision that takes a case out of the pool but a ban (Release, Clear, Watch, Review) is
+ * logged as a release ("released from the engine pool: …"), so it starts the closer watch (RELEASE_WATCH; the review of #1088, S5).
  */
 export async function decide(
   sql: Sql,
@@ -358,12 +359,14 @@ export async function decide(
   if (!status) return { ok: false, status: 400, message: "decision must be ban, clear, watch, review or release" };
   const release = decision === "release";
   const typed = typeof reason === "string" ? reason.trim().slice(0, 2000) : "";
-  const why = release ? `released from the engine pool${typed ? `: ${typed}` : ""}` : typed;
-  if (why.length < 5) return { ok: false, status: 400, message: "a written reason is required" };
+  if (!release && typed.length < 5) return { ok: false, status: 400, message: "a written reason is required" };
   // (A deleted account's ban outlives it: its case can still be decided, a ban lifted, with no one to email.)
   const user = await getUser(sql, userId);
   const before = await caseOf(sql, userId);
   if (!user && !before) return { ok: false, status: 404, message: "no such player" };
+  // (Out of the pool by a person, any way but a ban: logged as a release, so the closer watch starts. The reviewer never decides one.)
+  const out = release || (before?.status === "pool" && status !== "pool" && status !== "banned");
+  const why = out ? `${RELEASED}${typed ? `: ${typed}` : ""}` : typed;
   if (release && before?.status !== "pool") return { ok: false, status: 409, message: "this player isn't in the engine pool" };
   if (by === "reviewer") {
     // (A ban is a person's, always: the ban bar's evidence still comes from the judges' numbers, which devices send, so a leaked token
@@ -609,6 +612,9 @@ export async function recordFairPlay(
   return { summary, verdict, acted: pooled ? "pool" : acted };
 }
 
+/** How a person's decision that takes a case out of the engine pool starts its log line (decide; RELEASE_WATCH reads it). */
+const RELEASED = "released from the engine pool";
+
 /**
  * The closer watch after a Release (Eric, Nov 29: "what if they turn them back on?"; FAIRPLAY.release.watchDays), in SQL for the account
  * in `user`, the cutoff (now less watchDays) its parameter `at`: a person's Release within it (the log's line), the case not pooled or
@@ -616,7 +622,7 @@ export async function recordFairPlay(
  * one-match ban bar pools them again within the schedule's next run (playerLevel's one-match path, as anyone's).
  */
 export const RELEASE_WATCH = (user: string, at: string) =>
-  `EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = ${user} AND l.action = 'cleared' AND l.reason LIKE 'released from the engine pool%' AND l.at > ${at})`;
+  `EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = ${user} AND l.action IN ('cleared', 'watch', 'review') AND l.reason LIKE '${RELEASED}%' AND l.at > ${at})`;
 
 /** Whether `userId` is on the closer watch after a Release now (RELEASE_WATCH; `c`: their case, read already). */
 export async function onReleaseWatch(sql: Sql, userId: string, now: number, c: Case | null): Promise<boolean> {

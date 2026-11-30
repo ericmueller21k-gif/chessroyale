@@ -186,6 +186,8 @@ const soloWatch = (m: SoloMatch): SoloGameWatch => ({
       team: m.standings().find((s) => s.isYou)?.team ?? null,
       bossId: boss?.id ?? null,
       bossElo: raid && boss ? (boss.tier ?? boss.elo) : null,
+      // (As the result's bossLevel: a game left after the mark is its loss for fair play's boss results guard, server xp.ts.)
+      bossLevel: raid && boss ? bossRatingShown(boss.elo, m.settings) : null,
     };
   },
 });

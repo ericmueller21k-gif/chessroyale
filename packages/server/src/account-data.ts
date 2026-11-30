@@ -138,7 +138,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "xp",
     tables: ["solo_games", "series_crates"],
     export: async (sql, u) => ({
-      soloGame: await sql.first("SELECT started_at, test_minutes, real_at, mode, players, team, boss_id, boss_elo FROM solo_games WHERE user_id = ?", u.id),
+      soloGame: await sql.first("SELECT started_at, test_minutes, real_at, mode, players, team, boss_id, boss_elo, boss_level FROM solo_games WHERE user_id = ?", u.id),
       seriesCrates: await all(sql, "SELECT crate, n FROM series_crates WHERE user_id = ? ORDER BY crate", u.id),
     }),
     // (The series crates go with the ledger's store, below.)

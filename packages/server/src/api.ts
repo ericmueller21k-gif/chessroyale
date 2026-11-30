@@ -193,6 +193,8 @@ export const dayOf = (at: number) => Math.floor(at / 86_400_000) * 86_400_000 + 
 let liveCache: { at: number; body: LiveCounts } | null = null;
 let prunedAt = 0;
 const LIVE_CACHE_MS = 3_000;
+/** A boss result with no game id is written once per what it says in this long (and the span after): api.ts /api/results. */
+const UNTIMED_MS = 600_000;
 
 /** Handles /api/me, /api/results, /api/live, /api/profile/* and /api/auth/*; returns null for other paths. */
 export async function handleAccountApi(request: Request, env: AccountEnv, fetcher: typeof fetch = fetch, waitUntil?: WaitUntil): Promise<Response | null> {
@@ -935,17 +937,23 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     await recordResult(sql, current.id, { ...result, online: false, mode: b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic", playMs: timed ? ms : null, moves, xp } as MatchResult, now, soloGame ? { soloGame } : undefined);
     // (Fair play's boss results guard (fairplay-bosses.ts): a solo boss battle, Boss alone (you alone) or a Solo raid (bots beside you,
     // recorded and never weighed). A tower floor's is the tower's routes' (tower.ts), never this post's. All the device's word but its
-    // time, the server's clock (none for a game never timed or sent again). A test game, never.)
+    // time, the server's clock (none for a game never timed or sent again). A test game, never. Keyed by its game; one with no game id
+    // by what it says and its 10 minutes, so the same post sent again then or in the 10 minutes after writes nothing (#1088, N6).)
     if (b.mode === "boss" && b.tower !== true && b.test !== true && !tested) {
+      const outcome = outcomeOf(typeof b.teamWon === "boolean" ? b.teamWon : null);
+      const level = bossLevelOf(b.bossLevel);
+      const said = `${typeof b.bossId === "string" && bossDef(b.bossId) ? b.bossId : "-"}:${level ?? "-"}:${outcome}:${moves ?? "-"}:${b.players}`;
+      const untimed = (k: number) => `solo:untimed:${said}:${Math.floor(now / UNTIMED_MS) - k}`;
       await recordBossBattle(
         sql,
         current.id,
         {
           kind: b.players === 1 ? "alone" : "raid",
-          battle: `solo:${soloGame ?? `untimed:${now}`}`,
+          battle: soloGame ? `solo:${soloGame}` : untimed(0),
+          ...(soloGame ? {} : { unless: untimed(1) }),
           boss: typeof b.bossId === "string" ? b.bossId : null,
-          level: bossLevelOf(b.bossLevel),
-          outcome: outcomeOf(typeof b.teamWon === "boolean" ? b.teamWon : null),
+          level,
+          outcome,
           moves,
           ms: timed && b.resent !== true ? timed.ms : null,
         },
