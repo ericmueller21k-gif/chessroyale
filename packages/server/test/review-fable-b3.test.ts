@@ -418,6 +418,57 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     expect(next.reqs.map((x) => x.id).sort()).toEqual(["p1", "p4"]);
   });
 
+  it("Tablets (Eric, Nov 30): one whose speed check reaches BOSS_CHECK.tabletNps is told to load Maia to check, as a computer; a slow tablet and a fast phone without Maia saved never", () => {
+    const L = raid({ server: true });
+    join(L, "Host", "computer");
+    join(L, "FastTab", "phone");
+    join(L, "SlowTab", "phone");
+    join(L, "Phone", "phone");
+    ready(L, ["p1"], true);
+    L.core.message("p2", { t: "speed", nps: BOSS_CHECK.tabletNps, tablet: true });
+    L.core.message("p3", { t: "speed", nps: BOSS_CHECK.tabletNps - 1, tablet: true });
+    L.core.message("p4", { t: "speed", nps: 2_000_000 });
+    L.core.message("p1", { t: "maiaReady" });
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    expect(L.core.record.bossBrain?.brain).toMatch(/^maia/);
+    // (Two to draw, BOSS_CHECK.loaders; only the fast tablet may be.)
+    expect(L.core.record.bossLoaders).toEqual(["p2"]);
+    expect(L.take("p2", "bossBrain")).toEqual([expect.objectContaining({ check: true })]);
+    for (const id of ["p3", "p4"]) expect(L.take(id, "bossBrain")).toEqual([]);
+    // Its Maia loads: it checks his moves with the host.
+    L.core.message("p2", { t: "maiaReady" });
+    const { reqs } = nextBossTurn(L, ["p1", "p2", "p3", "p4"]);
+    expect(reqs.map((x) => x.id).sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("Tablets (Eric, Nov 30): a fast tablet hosts before a phone; a slow one doesn't; a computer first", () => {
+    const L = raid();
+    join(L, "Host", "phone");
+    join(L, "Phone", "phone");
+    join(L, "SlowTab", "phone");
+    join(L, "FastTab", "phone");
+    join(L, "Laptop", "computer");
+    L.core.message("p2", { t: "speed", nps: 2_000_000 });
+    L.core.message("p3", { t: "speed", nps: BOSS_CHECK.tabletNps - 1, tablet: true });
+    L.core.message("p4", { t: "speed", nps: BOSS_CHECK.tabletNps, tablet: true });
+    L.core.message("p5", { t: "speed", nps: 300_000 });
+    expect(L.core.record.hostId).toBe("p1");
+    // (The host gone: a computer first, then the fast tablet, then the first phone, the slow tablet among them.)
+    L.core.disconnect("p1");
+    expect(L.core.record.hostId).toBe("p5");
+    L.core.disconnect("p5");
+    expect(L.core.record.hostId).toBe("p4");
+    L.core.disconnect("p4");
+    expect(L.core.record.hostId).toBe("p2");
+    // (A speed report without `tablet` (a seat taken back on a phone) is a phone again.)
+    const tab = L.core.record.humans.find((h) => h.id === "p4")!;
+    L.core.connect(tab.token, tab.name, "phone", false, 1500, undefined, undefined, null, null, false, {}, true);
+    L.core.message("p4", { t: "speed", nps: BOSS_CHECK.tabletNps });
+    L.core.disconnect("p2");
+    expect(L.core.record.hostId).toBe("p3");
+  });
+
   it("E1: a speed check in after his battle began (joined just before the start) is told to load Maia then, and checks his first move; a phone without it, never", () => {
     const L = raid({ server: true });
     join(L, "Host", "computer");
