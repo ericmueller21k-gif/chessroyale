@@ -410,9 +410,13 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       expect(out.held).toBe(held);
       // (Restored: the game's position never changed.)
       expect(fenOf(r)).toBe(fen);
-      expect(dueKind(r)).toBeNull();
-      // (Judged once: a second answer changes nothing.)
-      expect(landDue(r, "rush", { h0: placesFor(r, 6) }).held).toBe(held);
+      // (The Rush is first on his sheet: any step due now is another, his extra move.)
+      expect(dueKind(r)).not.toBe("rush");
+      // (Judged once: a second answer is dropped, and changes nothing.)
+      const judged = r.boss!.powers!.dash!.rush;
+      expect(r.applyStep({ h0: placesFor(r, 6) }, "rush")).toBeNull();
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      expect(judged!.extra === undefined).toBe(held);
       expect(dueKind(r) === "extra").toBe(!held);
       if (!held) {
         const move = await playDue(r, "extra", [fakeEngine()]);

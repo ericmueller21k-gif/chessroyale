@@ -115,7 +115,8 @@ async function movesOf(seed: number, side: "w" | "b", test: string, opening: typ
   for (let i = 0; i < 400 && !r.isOver() && !r.stageComplete(); i++) {
     look();
     if (r.bossToMove()) {
-      if (dueKind(r) === "queenlock") await playDue(r, "queenlock", engines).catch(() => landDue(r, "queenlock", null));
+      // (An engine failing: playStep lands its fallback, as solo.)
+      if (dueKind(r) === "queenlock") await playDue(r, "queenlock", engines);
       if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }
@@ -195,7 +196,7 @@ describe("the locks (L1-L6)", () => {
         continue;
       }
       // (The queen lock his first upgrade may unlock: his whole turn, as the game plays it.)
-      if (dueKind(r) === "queenlock") await playDue(r, "queenlock").catch(() => landDue(r, "queenlock", null));
+      if (dueKind(r) === "queenlock") await playDue(r, "queenlock");
       if (!r.bossToMove()) continue;
       const before = fenOf(r);
       // (The upgrades before his move: the Lock-on Shot's shatter of its locked piece, at the start of his turn, is one too (Nov 24).)

@@ -472,8 +472,9 @@ describe("Hollow's Lights out", () => {
       expect([p.stageRounds, p.finalLosses.length, p.misses ?? 0, p.bankMs]).toEqual([b.stageRounds, b.finalLosses.length, b.misses ?? 0, b.bankMs]);
     }
     expect(r.boss!.crowdMoves).toBe(crowdMoves);
-    // Once.
-    expect(landDue(r, "lightsout", { h0: 6 })).toEqual(missed);
+    // Once: a second verdict is dropped (no longer due), the first one kept.
+    expect(r.applyStep({ h0: 6 }, "lightsout")).toBeNull();
+    expect(r.boss!.powers!.lightsOut!.missed).toEqual(missed);
     expect(r.player("h0").stageScore).toBe(before.get("h0")!.stageScore - 2 * BOSS_POWERS.lightsOutMiss);
     // A person with nothing found (no taps at all) missed every piece.
     const q = raid({ patch: { bossPowerTest: "lightsout" } });
@@ -669,7 +670,7 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
     expect(r.boss!.crowdMoves).toBe(crowdMoves);
     expect(r.state.players.map((p) => p.stageScore)).toEqual(scores);
     expect(dueKind(r)).toBeNull();
-    expect(landDue(r, "extra", legalMoves(after.fen)[0]!)).toBeNull();
+    expect(r.applyStep(legalMoves(after.fen)[0]!, "extra")).toBeNull();
     // The crowd's turn goes on as usual, and the game after it.
     r.deal();
     await r.score(new Map([["h0", { move: legalMoves(after.fen).sort()[0]!, thinkMs: 1000 }]]));

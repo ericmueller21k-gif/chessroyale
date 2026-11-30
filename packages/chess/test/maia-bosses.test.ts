@@ -95,8 +95,9 @@ describe("every boss on the Maia path", () => {
         // qualifies on this test's engine: his trigger once, mid-battle, and his showdowns spent after it. Chub & Chirp's
         // Carrot Patch, once a battle: after twenty moves, as this test's crowd doesn't race and his fifth carrot would
         // end the battle before Maia had played enough. Moo's Full Moon, the engine's moves for five of his: once, after
-        // twenty moves, or the trigger pulled every turn keeps him at full strength all battle.)
-        const at = id === "pig" ? 6 : id === "hopper" || id === "moo" ? 20 : null;
+        // twenty moves, or the trigger pulled every turn keeps him at full strength all battle. The hippo gardener's watering,
+        // his whole turn: once, after twenty moves, or the trigger pulled every turn has him water every turn and never move.)
+        const at = id === "pig" ? 6 : id === "hopper" || id === "moo" || id === "gardener" ? 20 : null;
         if (at === null || r.boss!.crowdMoves === at) r.triggerUltimate();
         if (id === "pig" && r.boss!.powers!.ults) r.boss!.powers!.ults = BOSS_POWERS.showdownMax;
         if (r.bossToMove()) {

@@ -299,7 +299,7 @@ describe("Leapfrog in a battle", () => {
     expect(p.events.at(-1)).toEqual({ kind: "hop", turn: p.turn, square: "e3", squares: ["e5", "e4", "e3"] });
     // One a turn: none again before his move; he still moves.
     expect(dueKind(r)).toBeNull();
-    expect(landDue(r, "hop", null)).toBeNull();
+    expect(r.applyStep(null, "hop")).toBeNull();
     expect(r.bossToMove()).toBe(true);
     // (Even when others could still hop: after one of four, three still could, and none comes before his move.)
     const four = from(FOUR);
@@ -307,7 +307,7 @@ describe("Leapfrog in a battle", () => {
     expect(fromOf(landDue(four, "hop", null))).toBe("a5");
     expect(hopOptions(fenOf(four), B).options.map((o) => o.from)).toEqual(["d5", "e5", "h5"]);
     expect(dueKind(four)).toBeNull();
-    expect(landDue(four, "hop", null)).toBeNull();
+    expect(four.applyStep(null, "hop")).toBeNull();
     expect(four.boss!.powers!.hops).toBe(1);
     const move = await r.playBoss();
     expect(legalMoves(board.fen)).toContain(move);
@@ -476,7 +476,7 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     expect(p.events.at(-1)).toEqual({ kind: "pawnBounce", turn: p.turn, square: "e3", squares: ["e4", "e3"] });
     // One a turn: nothing more before his move; he still moves, from the bounced position.
     expect(dueKind(r)).toBeNull();
-    expect(landDue(r, "hop", null)).toBeNull();
+    expect(r.applyStep(null, "hop")).toBeNull();
     const move = await r.playBoss();
     expect(legalMoves(board.fen)).toContain(move);
     // The boss view carries it (optional: older apps ignore it), as JSON; your turn after it doesn't count for fair play.
@@ -501,7 +501,8 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     expect(dueKind(r)).toBeNull();
     await r.playBoss();
     await crowd(r, "a2a4");
-    expect(dueKind(r)).toBeNull();
+    // (The cast is first on his sheet: not due, the bounce comes.)
+    expect(dueKind(r)).not.toBe("carrots");
     expect(dueKind(r)).toBe("hop");
     expect(landDue(r, "hop", null)).toEqual({ at: 2, from: "a4", to: "a3" });
   });

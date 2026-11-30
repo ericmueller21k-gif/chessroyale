@@ -156,8 +156,10 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     await crowd(r, "d2d4");
     expect(r.bossToMove()).toBe(true);
     expect(dueKind(r)).toBe("carrots");
-    // (The cast is his whole turn: no hop before it.)
-    expect(dueKind(r)).toBeNull();
+    // (The cast is his whole turn: no hop before it (his sheet's order), nor after it.)
+    expect(landDue(r, "carrots", null)).not.toBeNull();
+    expect(r.bossToMove()).toBe(false);
+    expect(r.boss!.powers!.hop ?? null).toBeNull();
     // Without the switch, nothing comes before the meter fills (no warning on the first turns).
     const plain = raid();
     expect(plain.boss!.powers!.warnAt).toBeUndefined();
@@ -186,7 +188,8 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     for (let t = 0; t < 6 && !r.stageComplete(); t++) {
       await crowd(r);
       if (r.stageComplete()) break;
-      expect(dueKind(r)).toBeNull();
+      // (The cast is first on his sheet: any step due now is another.)
+      expect(dueKind(r)).not.toBe("carrots");
       if (dueKind(r) === "hop") await playDue(r, "hop");
       if (r.bossToMove()) await r.playBoss();
       expect(rageOf(r.boss)).toBeNull();
@@ -232,7 +235,7 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     await crowd(r, "a1a8");
     expect(r.bossToMove()).toBe(true);
     expect(dueKind(r)).toBeNull();
-    expect(landDue(r, "carrots", null)).toBeNull();
+    expect(r.applyStep(null, "carrots")).toBeNull();
     await r.playBoss();
     expect(r.boss!.powers!.warnAt).toBe(1);
     expect(r.boss!.powers!.carrots).toBeUndefined();
