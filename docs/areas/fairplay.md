@@ -39,7 +39,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **A case** is one player's file. Its status: **watch** (recorded only), **review** (a person or the automated
   reviewer decides; meanwhile their online results are held off ranking and `eligibleForRanked` says no), **pool** (below), **banned**
   (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; any lifting of a ban decides its open
-  appeal with it, overturned, in one batch (`setCase`; its reply the player's note or "A person lifted the ban on your account."); their sign-in identities are kept
+  appeal with it, overturned, in one batch (`setCase`; its reply the person's note for the player, the appeal's reply or "A person lifted the ban on your account."; an old appeal a guest brought in, its ban lifted before, is overturned alone); their sign-in identities are kept
   hashed so a new account with them is banned too, and a device they played from puts new accounts in review), **cleared** (held
   results count again), **closed** (a watch with nothing new for `FAIRPLAY.evidenceDays`).
 - **A ban means you can't sign in** (Eric, Nov 13; [2026-11-13-ban-blocks-sign-in.md](../decisions/2026-11-13-ban-blocks-sign-in.md)):
@@ -93,8 +93,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   catches it. A watch closing on its own doesn't count as a clearing. An account never cleared counts every row
   ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
 - **A guest's file follows it** when it signs in to an existing account, in the sign-in's one batch
-  (`fairPlayMoves`, `fairplay-schema.ts`): its reports (made and about it), log, judged matches, appeals and device
-  markers become the account's; its log lines are marked "guest …". A guest's open appeal goes if the account has
+  (`fairPlayMoves`, `fairplay-schema.ts`): its reports (made and about it), log, judged matches, appeals, device
+  markers and boss battles (unread, their strength cleared, so they're weighed afresh) become the account's; its log lines are marked "guest …". A guest's open appeal goes if the account has
   one open. Its case does too if it's open or a ban and stricter than the account's (a cleared or closed one stays
   behind), with what opening it does (evidence kept, holds, a ban's identities). A guest's decision never becomes the
   account's (unless it's a ban). Signing in never sheds a case.

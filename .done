@@ -1,6 +1,1 @@
-Done: claude/fairplay-appeal-seen (on top of #1090's branch, claude/fairplay-guard-followups).
-- P1: a lifted ban decides its open appeal in setCase (one batch with the case), plus a one-off repair of old rows (APPEALS_LIFTED).
-- N1: weighPlayer marks rows read in one batch with the flag, only rows waiting when it began.
-- Tests: the review's three P1 cases, the repair, N1; the N-d test rewritten (its case can't happen now). Each fails on #1090's code.
-- Passed here: typecheck; 207 fair-play, server and schema unit tests; e2e/fairplay.spec.ts (6 passed, 1 skipped by design).
-- PR body: .pr-body.md (34 lines). Lane: full (full-e2e, an independent review). CI hasn't run: there's no PR yet.
+Done: claude/fairplay-appeal-seen, the review's fixes (S1 guard + R3 test, N1 bossMoves clears strength, N2 overturn in setCase's batch + failed-batch test, N3/N4 words, escaped literal); typecheck, 214 unit tests and e2e/fairplay.spec.ts (6 passed, 1 skipped) green here; PR body in .pr-body.md.
