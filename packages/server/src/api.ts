@@ -3,6 +3,7 @@ import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
 import { cachedUserId, firstSighting, forgetToken, inboxOf, markSeen, rememberInbox } from "./presence.ts";
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
+import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
 import { NAME_NOT_ALLOWED, NAME_RESERVED, isBlockedText, isReservedName } from "./text-filter.ts";
 import { chatNoticeSeen } from "./chat-mod.ts";
@@ -891,7 +892,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await request.json().catch(() => null)) as
-      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown })
+      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown })
       | null;
     if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
     const timed = await endSoloGame(sql, current.id, b.game, now);
@@ -926,12 +927,31 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           console.log(`xp for a solo game: ${String(e)}`);
           return null;
         });
-    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, ...result } = b;
+    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, bossLevel: _bossLevel, ...result } = b;
     // (`playMs`: the server's time, as XP counted it (a test server's ?xpgame minutes included); none for a game it never timed. The
     // Welcome Crate counts a solo game only with WELCOME_GIFT.soloMinSeconds of it and XP.minMoves moves: Nov 10.)
     // (Once per game (SOLO_ABANDON, Nov 22): a game already recorded, as left after its minMoves-th move or by an earlier post, writes nothing.)
     const soloGame = soloGameKey(b.game);
     await recordResult(sql, current.id, { ...result, online: false, mode: b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic", playMs: timed ? ms : null, moves, xp } as MatchResult, now, soloGame ? { soloGame } : undefined);
+    // (Fair play's boss results guard (fairplay-bosses.ts): a solo boss battle, Boss alone (you alone) or a Solo raid (bots beside you,
+    // recorded and never weighed). A tower floor's is the tower's routes' (tower.ts), never this post's. All the device's word but its
+    // time, the server's clock (none for a game never timed or sent again). A test game, never.)
+    if (b.mode === "boss" && b.tower !== true && b.test !== true && !tested) {
+      await recordBossBattle(
+        sql,
+        current.id,
+        {
+          kind: b.players === 1 ? "alone" : "raid",
+          battle: `solo:${soloGame ?? `untimed:${now}`}`,
+          boss: typeof b.bossId === "string" ? b.bossId : null,
+          level: bossLevelOf(b.bossLevel),
+          outcome: outcomeOf(typeof b.teamWon === "boolean" ? b.teamWon : null),
+          moves,
+          ms: timed && b.resent !== true ? timed.ms : null,
+        },
+        now,
+      );
+    }
     // (A finished game: maybe the Welcome Crate, once ever. The app's next /api/me shows it.)
     await grantWelcomeCrate(sql, current.id, now).catch(() => false);
     return json({ ok: true, xp });

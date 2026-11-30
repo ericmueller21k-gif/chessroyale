@@ -1,10 +1,11 @@
 /**
  * Fair play's tables in D1 (made with the rest of the schema in accounts.ts; see fairplay.ts for what they hold), and
  * the statements that move a guest's file to the account it signs in to. Nothing from the server's own files at run
- * time, so accounts.ts can include it without a cycle.
+ * time but fairplay-bosses.ts (which has none of its own), so accounts.ts can include it without a cycle.
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import type { Stmt } from "./accounts.ts";
+import { bossMoves } from "./fairplay-bosses.ts";
 
 // A banned (or deleted in review) account's sign-in identities (hashed: a normalized email, a Google id), so a new
 // account made with the same one is banned too (or goes to review). Each owner has its own row, so clearing one
@@ -118,7 +119,8 @@ const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN '
  *     case doesn't move;
  *   - the guest's log joins the account's with each action marked "guest …" ("guest cleared"): readable as the
  *     guest's, and never the account's own clearing (banCheck's line);
- *   - the guest's judged matches, appeals, device markers and reports (made and about it) become the account's; a
+ *   - the guest's judged matches, appeals, device markers, boss battles (weighed again) and boss flag (unless the account has its own)
+ *     and reports (made and about it) become the account's; a
  *     report between the two goes (it's the same person), and so does the guest's open appeal when the account has one
  *     open (one at a time: the account's case is the one kept);
  *   - then what setCase does as a case opens: a guest's open case keeps the account's evidence the full time and queues
@@ -173,5 +175,7 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
     ...identities.map(([kind, hash]) =>
       s(`INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE ${hasCase("?1", "'banned'")}`, to, kind, hash, now),
     ),
+    // The boss results guard's battles and flag (fairplay-bosses.ts): the account's, to weigh again with its own.
+    ...bossMoves(from, to),
   ];
 }
