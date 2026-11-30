@@ -46,7 +46,7 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
-import type { ModeSummary, RankedLeaves } from "@chessroyale/core";
+import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
@@ -975,8 +975,11 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     mode === "boss" && bossId === HIDDEN_ROOM.boss && (teamWon === 1 || (typeof r.formsBeaten === "number" && Number.isFinite(r.formsBeaten)))
       ? recluseFormsBeaten(teamWon === 1, r.formsBeaten ?? 0)
       : null;
-  // (A mode rank's points only with an online lobby's result, whose rank part the server wrote: never a solo result's.)
+  // (A mode rank's points only with an online lobby's result, whose rank part the server wrote: never a solo result's. A rank part that
+  // can't ride with its result (no lobby code, or one that fails the code's test, or no `since`) is refused, never dropped: dropped, its
+  // rank write and the row's guard would go, and each try would insert another result row. #1111's review, N1.)
   const part = r.online && lobby !== null && since !== null ? rank : undefined;
+  if (rank && !part) throw new Error(`recordResult: a rank part needs an online result keyed by its lobby (${String(r.lobby)})`);
   await sql.batch([
     ...(part?.pre ?? []),
     stmt(
@@ -1197,6 +1200,8 @@ export interface PublicProfile {
    * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on).
    */
   crowdRank: ModeSummary | null;
+  /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */
+  squadsRank: ModeSummary | null;
   crowd: CrowdStats;
   boss: RaidStats;
   /** The rating after each of the last 30 rated matches, oldest first. */
@@ -1222,7 +1227,7 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked: boolean | null;
-    /** A 50 v 50's rank points (null: none moved, or the mode ranks aren't shown: `crowdRank` null). */
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown: its `crowdRank` / `squadsRank` null). */
     rp: number | null;
   }[];
 }
@@ -1285,10 +1290,11 @@ export function raidStats(rows: ResultRow[]): RaidStats {
 
 /**
  * Anyone's profile by account id (null if there's no such account). `admins`: who's an admin (admin.ts), so an admin's
- * look has the admin copies they wear (the email is read only for that, never answered). `modeRanks`: 50 v 50's rank is recorded
- * here now (mode-ranks.ts modeRanksOn): its entry and its rank points shown.
+ * look has the admin copies they wear (the email is read only for that, never answered). `modeRanks`: which mode ranks are recorded
+ * here now (mode-ranks.ts modeRanksOn, by mode; true: every one): their entries and their rank points shown.
  */
-export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean } = {}): Promise<PublicProfile | null> {
+export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
+  const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
     "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ?",
     userId,
@@ -1331,7 +1337,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     topPercent: banned ? null : top,
     banned,
     ranked1v1: banned ? null : await rankedSummary(sql, u.id, admins),
-    crowdRank: banned || !modeRanks ? null : await modeSummary(sql, u.id, "crowd", now),
+    crowdRank: banned || !shown("crowd") ? null : await modeSummary(sql, u.id, "crowd", now),
+    squadsRank: banned || !shown("squads") ? null : await modeSummary(sql, u.id, "squads", now),
     level: levelOf(await xpOf(sql, u.id)),
     crowd: crowdStats(rows.filter((r) => r.mode === "crowd")),
     boss: raidStats(raids),
@@ -1356,7 +1363,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       formsBeaten: r.forms_beaten ?? null,
       playedAt: r.played_at,
       ranked: r.ranked === null ? null : r.ranked === 1,
-      rp: !banned && modeRanks ? (r.rp ?? null) : null,
+      rp: !banned && shown(r.mode) ? (r.rp ?? null) : null,
     })),
   };
 }

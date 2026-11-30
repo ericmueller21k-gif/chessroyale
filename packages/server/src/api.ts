@@ -26,7 +26,7 @@ import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { answerBand, buyStatus, heldTap } from "./purchases.ts";
-import { XP, AGE_GATE, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
+import { XP, AGE_GATE, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -349,7 +349,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/profile/ID: anyone's public profile (what any player can see; nothing private).
   const pm = path.match(/^\/api\/profile\/([A-Za-z0-9_-]{1,64})$/);
   if (pm && request.method === "GET") {
-    const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: modeRanksOn(env, "crowd", now) });
+    const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } });
     if (!p) return json({ message: "No such player." }, 404);
     // Hiding when you're online hides when you played too: others get each recent match's day, not its time (you get
     // yours exact: "See your result" finds a match by it). The session from this instance's cache, usually no D1 read.
@@ -849,9 +849,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ lost: await forfeitSoloGame(sql, current.id, b?.game, b?.real ? soloRealOf(b.real) : null, now) });
   }
   if (path === "/api/xp" && request.method === "GET") {
-    // (And a 50 v 50's rank beside it, once the room has written the result: mode-ranks.ts gameRankOf; only while it's recorded.)
+    // (And a 50 v 50's or Squads' rank beside it, once the room has written the result: mode-ranks.ts gameRankOf; only while that
+    // mode's rank is recorded.)
     const game = url.searchParams.get("game");
-    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), modeRanksOn(env, "crowd", now) ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now) : null]);
+    const on = (mode: RankMode) => modeRanksOn(env, mode, now);
+    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
     return json({ xp, ...(rank ? { rank } : {}) });
   }
   if (path === "/api/xp/test" && request.method === "POST") {
