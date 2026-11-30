@@ -330,6 +330,34 @@ export const TOWN_FEEL = {
   skyCheckMs: 60_000,
   /** The chat text is white once night's weight reaches this, dark ink before it (sky.ts `skyTone`; Eric, Oct 28). */
   chatNightAt: 0.5,
+  /**
+   * Snow (snow.ts; on by settings.ts `SNOW` or `?snow=1`). `ground`: how far each ground's colors go toward `groundColor` (the board's
+   * streets and the paving less, trodden; the grass and the gardens most). `cover`: how far a roof's texels and a hedge's top go toward
+   * `color` (the shader's `u_snow`; its darkest texels, the ink edge, kept), and `cap` the tops of things (a prop's texels
+   * with clear above them, `capTexels` deep). The look of the hour is the sky's tint over it all. The snowfall: one flake a `flakeArea`
+   * CSS pixels of the box, at most `flakesMax`; none with reduced motion. Each falls `fallMin` to `fallMax` px/s by its depth, sways
+   * `sway` px/s at `swayHz`, drifts `wind` px/s, `sizeMin` to `sizeMax` px, `alphaMin` to `alphaMax`; `turnSlide` as `streetTurnClouds`.
+   */
+  snow: {
+    ground: { board: 0.5, home: 0.7, paving: 0.62, grass: 0.88, garden: 0.88 },
+    groundColor: [236, 242, 248],
+    color: [244, 248, 252],
+    cover: 0.86,
+    cap: 0.92,
+    capTexels: 2,
+    flakeArea: 4200,
+    flakesMax: 100,
+    fallMin: 16,
+    fallMax: 42,
+    sway: 12,
+    swayHz: 0.25,
+    wind: 5,
+    sizeMin: 1.4,
+    sizeMax: 3,
+    alphaMin: 0.5,
+    alphaMax: 0.95,
+    turnSlide: 0.5,
+  },
   /** The sun or the moon (where it stands across the box is each look's `sunX`): its radius (a fraction of the box's smaller side)... */
   sunSize: 0.085,
   /** ...how far below the horizon its middle sits (a fraction of its radius: it rests low, partly behind the world)... */
