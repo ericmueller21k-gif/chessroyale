@@ -1,0 +1,1 @@
+Done: fair play guard follow-ups (SF1, N-a, N-b, N-c, N-d, N-g, the Watch case). PR body in .pr-body.md. Local: typecheck; core+server 2,227 tests, app+sim 3,254; e2e fairplay.spec.ts (7 passed, 1 skipped by design) + the xp mark test; boss guard sim re-run (paired).
