@@ -21,7 +21,7 @@ Follow-up to #1107. Boss lane, `god-king`. Nothing a player sees changes.
 
 **Proof**
 - `npm run typecheck`: clean.
-- packages/chess and packages/server unit tests, `KIT_PAIR_SHARE` unset, once: see the report.
+- packages/chess and packages/server unit tests, `KIT_PAIR_SHARE` unset, once: 183 files, 3,518 passed (2 skipped, as on main), the kit, the side kit and parity included.
 - `boss-steps-trace.ts` before (main) and after: identical (`cmp`, 9,675 lines).
 - Without `asBossOf`, all four floor-of-two cases fail, so it is load-bearing.
 
