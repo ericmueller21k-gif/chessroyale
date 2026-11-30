@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
-import { localSql, openBossRaid, submitMove, tapInTown, test } from "./helpers.ts";
+import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
 /**
@@ -212,9 +212,13 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       const mine = pick.squares.filter((sq) => chess.get(sq as any)?.color === "w" && chess.get(sq as any)?.type !== "k");
       const legal = chess.moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), from: m.from, to: m.to, piece: m.piece }));
       const ok = legal.filter((m) => !t.allowed || t.allowed.includes(m.uci));
-      const move = mine.length ? ok.find((m) => !pick.squares.includes(m.from) && !pick.squares.includes(m.to)) : ok.find((m) => pick.squares.includes(m.to) && m.piece !== "k");
+      // (The test's choice first through the shared picker: never a move that lets him mate at once while another doesn't, which ended
+      // the battle mid-test. docs/decisions/2026-11-30-pickmove-sweep.md)
+      const wanted = (m: { from: string; to: string; piece: string }) => (mine.length ? !pick.squares.includes(m.from) && !pick.squares.includes(m.to) : pick.squares.includes(m.to) && m.piece !== "k");
+      const picked = pickMove(t.fen, { allowed: ok.map((m) => m.uci), prefer: wanted });
+      const move = ok.find((m) => m.uci === picked && wanted(m));
       const target = mine[0] ?? move?.to;
-      await submitMove(page, (move ?? ok[0])!.uci, t.fen);
+      await submitMove(page, picked, t.fen);
       const after = await turnIn(page, 90_000);
       const sc = await page.evaluate(() => (window as any).match.boss.powers.stranger?.scorch ?? null);
       expect(sc?.at).toBe(pick.turn);

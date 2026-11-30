@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOSS_BANNER, BANNER_PLUS_MS } from "@chessroyale/core";
-import { asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { asAdmin, pickMove, test, bossAloneFromHome } from "./helpers.ts";
 import { phase, play, quietMove, yourMove } from "./boss-battle.ts";
 
 /**
@@ -147,10 +147,20 @@ test("QUEEN DOWN!: up its length as the boss takes your queen, your turn after i
       c.move({ from: m.from, to: m.to });
       return c.attackers(m.to, m.color === "w" ? "b" : "w").map((sq) => c.get(sq)?.type);
     };
-    const hang = legal.find((m) => m.piece === "q" && !m.captured && his(m).some((t) => t && t !== "q" && t !== "k"));
-    const out = legal.find((m) => m.piece === "q" && !m.captured) ?? legal.find((m) => ["e2e4", "e7e5"].includes(m.from + m.to)) ?? legal.find((m) => !m.captured)!;
-    const m = hang ?? out;
-    await play(page, m.from + m.to, { timeout: 60_000 });
+    // (The shared picker, tier by tier: a hang first, then your queen out, then the king's pawn, then any quiet move; never one that lets
+    // him mate at once while another doesn't: a mate before he takes the queen ends the test. docs/decisions/2026-11-30-pickmove-sweep.md)
+    const lans = legal.map((m) => m.lan);
+    const tiers: ((m: Move) => boolean)[] = [
+      (m) => m.piece === "q" && !m.captured && his(m).some((t) => t && t !== "q" && t !== "k"),
+      (m) => m.piece === "q" && !m.captured,
+      (m) => ["e2e4", "e7e5"].includes(m.lan),
+    ];
+    const tier = (t: (m: Move) => boolean) => {
+      const p = pickMove(fen, { allowed: lans, prefer: t });
+      return t(legal.find((m) => m.lan === p)!) ? p : null;
+    };
+    const m = tiers.map(tier).find((x) => x) ?? pickMove(fen, { allowed: lans });
+    await play(page, m, { timeout: 60_000 });
   }
   await check(page, "QUEEN DOWN! (Big Boy takes it) → your turn");
 });

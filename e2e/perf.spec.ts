@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, giveItems, test, bossAloneFromHome, wearItem } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, pickMove, test, bossAloneFromHome, wearItem } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
@@ -71,8 +71,8 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     });
     const legal = new Chess(fen).moves({ verbose: true });
     const ok = legal.filter((m) => !allowed || allowed.includes(m.from + m.to + (m.promotion ?? "")));
-    const m = ok.find((m) => !m.captured && m.piece !== "k") ?? ok[0]!;
-    await page.evaluate((uci) => (window as any).match.submit(uci), m.from + m.to + (m.promotion ?? ""));
+    // (pickMove: never a move that lets him mate at once while another doesn't. docs/decisions/2026-11-30-pickmove-sweep.md)
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: ok.map((m) => m.lan), prefer: (m) => m.piece !== "k" }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
 
@@ -160,7 +160,7 @@ test("Grex's fire on a slow phone: a barrage of tiles late in a long game stays 
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? "")).filter((m) => !allowed || allowed.includes(m));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal, prefer: (m) => m.lan === legal[0] }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
     if (i === 1) {
       await page.locator(".pm-rex").waitFor({ timeout: 30_000 });
@@ -262,7 +262,7 @@ test("Big Boy on a slow phone: his snack, his toy block and the whole Big Bounce
   const move = async () => {
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   // The intro: his card, then his snack (the first time he waddles, eats, and his frames show).
@@ -302,7 +302,7 @@ test("Big Boy's tower on a slow phone: a block dropping on (the 9th), its wobble
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed, tower } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null, tower: ((window as any).match.boss?.powers?.tower?.square ?? null) as string | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && m.to !== tower && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await move();
@@ -339,7 +339,7 @@ test("Sawyer on a slow phone: the split, the board saw and his first saw cut sta
   const move = async () => {
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await page.locator(".boss-intro").waitFor({ timeout: 30_000 });
@@ -379,7 +379,7 @@ test("Chandy on a slow phone: his beam's cover, Dodge's scope-in (the blur under
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   // (Admins first: his battle from the Boss raid screen's Boss alone, as e2e/chandy.spec.ts.)
@@ -854,7 +854,7 @@ test("Moo & Moon's Full Moon cinematic on a slow phone: the hop, the field, the 
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await move();
