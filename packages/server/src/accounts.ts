@@ -43,7 +43,7 @@ import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
-import { APPEALS_LIFTED, FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
+import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { RankedLeaves } from "@chessroyale/core";
@@ -362,9 +362,6 @@ const AFTER_COLUMNS = [
   // their online results; only those, so it's cheap each time the schema changes
   // (docs/decisions/2026-10-16-server-side-rating.md).
   `UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id IN (SELECT user_id FROM results WHERE online = 0 AND ranked IS NULL AND rating IS NOT NULL)`,
-  // (Appeals left open past their ban's lifting, from before Nov 30: decided as the lifting decided them, at each schema change and
-  // a no-op once done. fairplay-schema.ts.)
-  ...APPEALS_LIFTED,
 ];
 
 /**

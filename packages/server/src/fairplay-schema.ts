@@ -108,31 +108,6 @@ export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id 
 /** An open appeal's reply when a person lifts its ban with no note for the player (fairplay.ts setCase). */
 export const APPEAL_LIFTED = "A person lifted the ban on your account.";
 
-/** The first log line after an appeal that lifted its ban (any status but a ban: only ever a person's), its `col`, in SQL. */
-const LIFT = (col: string) =>
-  `(SELECT l.${col} FROM fairplay_log l WHERE l.user_id = fairplay_appeals.user_id AND l.at >= fairplay_appeals.at
-     AND l.action IN ('cleared', 'watch', 'review', 'pool', 'closed') ORDER BY l.at, l.id LIMIT 1)`;
-
-/**
- * An open appeal whose ban was lifted and isn't standing: the case isn't banned now, or a ban followed the lifting (the review of this
- * fix, S1: a guest's appeal merged into an account keeps its own time, and the account's lines after it aren't that ban's).
- */
-const LIFTED = `status = 'open' AND ${LIFT("at")} IS NOT NULL
-   AND (COALESCE((SELECT c.status FROM fairplay_cases c WHERE c.user_id = fairplay_appeals.user_id), '') != 'banned'
-     OR EXISTS (SELECT 1 FROM fairplay_log b WHERE b.user_id = fairplay_appeals.user_id AND b.action = 'banned' AND b.at >= ${LIFT("at")}))`;
-
-/**
- * Appeals left open past their ban's lifting, from before setCase decided them with it (the review of #1090, P1): decided now as the
- * lifting decided them, overturned, logged at its time with its person. It runs at each schema change, with the statements after the
- * columns (accounts.ts), and changes nothing the second time: the log line goes first, while the appeal is still open.
- */
-export const APPEALS_LIFTED = [
-  `INSERT INTO fairplay_log (user_id, at, action, by, reason)
-   SELECT user_id, ${LIFT("at")}, 'appeal overturned', ${LIFT("by")}, 'the ban was lifted with the appeal open' FROM fairplay_appeals WHERE ${LIFTED}`,
-  `UPDATE fairplay_appeals SET status = 'overturned', decided_at = ${LIFT("at")}, decided_by = ${LIFT("by")}, reply = '${APPEAL_LIFTED.replace(/'/g, "''")}'
-   WHERE ${LIFTED}`,
-];
-
 /** A case's status as a strength, in SQL, to keep the stricter of two: banned, the engine pool, review, watch, then the rest. */
 const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN 'pool' THEN 3 WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END`;
 
