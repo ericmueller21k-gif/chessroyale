@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { BOSS_BRAIN, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, isPlayable, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, legalMoves, pullOptions, sanLineToUci, type BrainNote, type EngineLike, type HumanAnswer, type HumanEngineLike, type Opening } from "../src/index.ts";
+import { KIT_TURN_STEPS, MatchRunner, legalMoves, pullOptions, sanLineToUci, type BrainNote, type EngineLike, type HumanAnswer, type HumanEngineLike, type Opening } from "../src/index.ts";
 
 /**
  * Every boss on the Maia path (DECISIONS.md, "Every boss on Maia", Oct 12): each playable boss is played through a long
@@ -100,30 +100,11 @@ describe("every boss on the Maia path", () => {
         if (at === null || r.boss!.crowdMoves === at) r.triggerUltimate();
         if (id === "pig" && r.boss!.powers!.ults) r.boss!.powers!.ults = BOSS_POWERS.showdownMax;
         if (r.bossToMove()) {
-          if (r.lightsOutDue()) {
-            r.startLightsOut();
-            r.finishLightsOut({});
-          }
-          if (r.bounceDue()) {
-            expect(await asksDuring(() => r.playBounce())).toBe(0);
-            played.special++;
-          }
-          // (Alfil's steps before his move: the engine's picks, Maia not asked.)
-          for (let s = r.alfilStep(); s; s = r.alfilStep()) {
-            expect(await asksDuring(() => r.playAlfil())).toBe(0);
-            played.special++;
-          }
-          // (Chub & Chirp's Carrot Patch: the cast is his whole turn, its pass guard the engine's, Maia not asked; when the
-          // guard has it wait, his turn goes on.)
-          if (r.carrotDue()) {
-            expect(await asksDuring(() => r.playCarrots())).toBe(0);
-            played.special++;
-            if (!r.bossToMove()) continue;
-          }
-          // (Chub & Chirp's hop before his move: the engine's pick, Maia not asked.)
-          if (r.hopDue()) {
-            expect(await asksDuring(() => r.playHop())).toBe(0);
-            played.special++;
+          // (His turn's steps, his sheet's in its order (Lights out, a bounce, Alfil's, the Carrot Patch's cast, a hop...): the engine's
+          // picks, Maia not asked. A step that's his whole turn (the fusion, the cast) ends it: then no move of his.)
+          for (let s = 0, step = r.nextStep("hisTurn"); step && s < KIT_TURN_STEPS; s++, step = r.nextStep("hisTurn")) {
+            expect(await asksDuring(() => r.playStep(undefined, "hisTurn"))).toBe(0);
+            if (step.kind !== "lightsout") played.special++;
           }
           // (His fusion is his move: then his turn is over.)
           if (!r.bossToMove()) continue;
@@ -168,13 +149,9 @@ describe("every boss on the Maia path", () => {
           }
           continue;
         }
-        if (r.extraMoveDue()) {
-          expect(await asksDuring(() => r.playExtraMove())).toBe(0);
-          played.special++;
-          continue;
-        }
-        if (r.funhouseDue()) {
-          expect(await asksDuring(() => r.playFunhouse())).toBe(0);
+        // (A step as the crowd's turn begins (his extra move, the funhouse...): the engine's pick, Maia not asked.)
+        if (r.nextStep()) {
+          expect(await asksDuring(() => r.playStep())).toBe(0);
           played.special++;
           continue;
         }
