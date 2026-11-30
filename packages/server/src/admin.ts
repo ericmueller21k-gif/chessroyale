@@ -9,10 +9,10 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type FairMove, type FairSummary, type LevelInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
-import { bossBattles, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
+import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
@@ -222,12 +222,25 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
   );
   // Each one's latest 200 fair-play matches, their numbers only (the summary's, read here: no moves, no whole summaries).
   const num = (k: string) => `CASE WHEN json_valid(m.summary) THEN json_extract(m.summary, '$.${k}') END AS ${k}`;
-  const matches = await sql.all<{ user_id: string; played_at: number; in_pool: number; perf: number | null; counted: number | null; deepChecked: number | null; deepMatch: number | null; evidence: number | null }>(
+  // (With the deep re-check's very best and top 3 picks, and whether it's done: "Release?" reads them, core looksHuman.)
+  const matches = await sql.all<{
+    user_id: string;
+    played_at: number;
+    in_pool: number;
+    deep_done: number | null;
+    perf: number | null;
+    counted: number | null;
+    deepChecked: number | null;
+    deepMatch: number | null;
+    deepExact: number | null;
+    deepTop3: number | null;
+    evidence: number | null;
+  }>(
     `${who}, k AS (
-       SELECT m.user_id, m.played_at, m.played_at > p.since AS in_pool, m.perf, ${["counted", "deepChecked", "deepMatch", "evidence"].map(num).join(", ")},
+       SELECT m.user_id, m.played_at, m.played_at > p.since AS in_pool, m.deep_done, m.perf, ${["counted", "deepChecked", "deepMatch", "deepExact", "deepTop3", "evidence"].map(num).join(", ")},
          ROW_NUMBER() OVER (PARTITION BY m.user_id ORDER BY m.played_at DESC, m.id DESC) AS nth
        FROM fairplay_matches m JOIN p ON p.user_id = m.user_id
-     ) SELECT user_id, played_at, in_pool, perf, counted, deepChecked, deepMatch, evidence FROM k WHERE nth <= 200`,
+     ) SELECT user_id, played_at, in_pool, deep_done, perf, counted, deepChecked, deepMatch, deepExact, deepTop3, evidence FROM k WHERE nth <= 200`,
     ...whoArgs,
   );
   // How many times each went in (the log's "pool" lines, a guest's merged in too).
@@ -272,7 +285,7 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
   });
   const rowOf = new Map(rows.map((r) => [r.userId, r]));
   const perfs = new Map<string, number[]>();
-  const inPoolOf = new Map<string, LevelInput[]>();
+  const inPoolOf = new Map<string, ReleaseInput[]>();
   for (const m of matches) {
     const r = rowOf.get(m.user_id);
     if (!r) continue;
@@ -289,7 +302,8 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
       continue;
     }
     const i = r.inPool;
-    inPoolOf.set(m.user_id, [...(inPoolOf.get(m.user_id) ?? []), { ...one, at: m.played_at }]);
+    const deep = { deepDone: m.deep_done === 1, ...(m.deepExact === null ? {} : { deepExact: m.deepExact }), ...(m.deepTop3 === null ? {} : { deepTop3: m.deepTop3 }) };
+    inPoolOf.set(m.user_id, [...(inPoolOf.get(m.user_id) ?? []), { ...one, ...deep, at: m.played_at }]);
     i.matches++;
     if (bar) i.atBar++;
     i.deepMatch += one.deepMatch;
@@ -303,6 +317,24 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
 }
 
 /**
+ * Every pooled player in pages of `size` (poolPlayers in id order, six queries a page): how many there are and who looks human now
+ * ("Release?"), however big the pool. The digest and the pool tab read it, so the quiet ones past the tab's latest 200 are never left
+ * out (the review of #1088, N1).
+ */
+export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[] }> {
+  const suggest: string[] = [];
+  let count = 0;
+  let after = "";
+  for (;;) {
+    const page = await poolPlayers(sql, { limit: size, after });
+    count += page.length;
+    suggest.push(...page.filter((p) => p.release === "suggest").map((p) => p.userId));
+    if (page.length < size) return { count, suggest };
+    after = page.at(-1)!.userId;
+  }
+}
+
+/**
  * The morning digest's fair-play line (alerts.ts): the boss results guard's flags (new in the last 24 hours listed) and the pooled players
  * who look human now ("Release?": a person's to decide on their page, never automatic), each a link to their page on the review page.
  * Only ids and our own words: nothing a player wrote.
@@ -310,14 +342,16 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
 export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const origin = new URL(ALERTS.opsPage).origin;
   const page = (id: string) => `<${origin}/admin/fairplay/case/${id}>`;
-  const some = (ids: string[]) => `${ids.slice(0, 5).map(page).join(" ")}${ids.length > 5 ? ` and ${ids.length - 5} more` : ""}`;
-  const flags = await bossFlagList(sql);
-  const fresh = flags.filter((f) => f.flagged_at >= now - DAY).map((f) => f.user_id);
-  const pool = await poolPlayers(sql);
-  const human = pool.filter((p) => p.release === "suggest").map((p) => p.userId);
+  const some = (ids: string[], n = ids.length) => `${ids.slice(0, 5).map(page).join(" ")}${n > 5 ? ` and ${n - 5} more` : ""}`;
+  const flags = await bossFlagCounts(sql, now - DAY);
+  const fresh = (
+    await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_boss_flags WHERE status = 'flagged' AND flagged_at >= ? ORDER BY flagged_at DESC LIMIT 5", now - DAY)
+  ).map((r) => r.user_id);
+  const pool = await poolRelease(sql);
+  const human = pool.suggest;
   return [
-    `**Fair play:** boss results flagged: ${flags.length}${fresh.length ? ` (${fresh.length} new: ${some(fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.length}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
+    `Engine pool: ${pool.count}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
   ].join(" ");
 }
 
@@ -638,7 +672,7 @@ export async function handleAdmin(
   if (url.pathname === "/admin/fairplay") {
     const status = url.searchParams.get("status") ?? "open";
     // (The pool tab: its own list, its queries grouped over every pooled player; no other tab reads the pool. The #618 review, M4.)
-    const pool = status === "pool" ? { rows: await poolPlayers(sql), ids: await poolIds(sql) } : null;
+    const pool = status === "pool" ? { rows: await poolPlayers(sql), ids: await poolIds(sql), suggest: (await poolRelease(sql)).suggest } : null;
     // (The boss results guard's tab: its flags, fairplay-bosses.ts.)
     const bosses = status === BOSS_TAB ? await bossFlagList(sql) : null;
     const cases = pool || bosses ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
@@ -713,7 +747,7 @@ export const RELEASE_LINES = {
   twice: "Pooled twice: a person decides from the whole history.",
 } as const;
 
-function poolSection({ rows: pool, ids }: { rows: PoolRow[]; ids: string[] }): string {
+function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: string[]; suggest?: string[] }): string {
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   const row = (p: PoolRow) => {
     const i = p.inPool;
@@ -728,6 +762,7 @@ function poolSection({ rows: pool, ids }: { rows: PoolRow[]; ids: string[] }): s
   const files = ids.length ? Array.from({ length: Math.ceil(ids.length / size) }, (_, f) => `<a href="/admin/fairplay/pool.json${f ? `?after=${encodeURIComponent(ids[f * size - 1]!)}` : ""}">${f * size + 1}–${Math.min(ids.length, (f + 1) * size)}</a>`).join(" · ") : "";
   return `<h2>Engine pool (${ids.length})</h2>
 <p class="muted">Detection's ban level on two matches or more (one opens a review), or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other or bots, in every queue, and see nothing different. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
+${suggest.length ? `<p><b class="cleared">${esc(RELEASE_LINES.suggest)}</b> ${suggest.length}: ${suggest.map((id) => `<a href="/admin/fairplay/case/${esc(id)}">${esc(id.slice(0, 8))}</a>`).join(" · ")}</p>` : ""}
 <div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
 ${pool.length ? pool.map(row).join("") : `<tr><td colspan="8" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
 }
@@ -735,14 +770,14 @@ ${pool.length ? pool.map(row).join("") : `<tr><td colspan="8" class="muted">Nobo
 /** The review page's tab for the boss results guard's flags, and how many battles a player's page lists. */
 const BOSS_TAB = "bosses";
 const BOSS_PAGE_BATTLES = 40;
-const BOSS_ABOUT = `Solo boss battles and Battle Tower floors are played on the device, so nobody judges their moves: their results are weighed against the player's online strength instead (their judged matches, else their rating, or their 1 v 1 rating; none counts as ${FAIRPLAY.bosses.unknownStrength.toLocaleString("en-US")}). A flag needs ${FAIRPLAY.bosses.minWins} wins or more (or ${FAIRPLAY.bosses.quickMin} quick ones) that an honest player that strong would get about 1 in ${(10 ** FAIRPLAY.bosses.tailBar).toLocaleString("en-US")} times or less. It never bans or pools anyone: it's for a person to look at, and it keeps them off the tower's leaderboards while it stands. Online battles are listed (who hosted the boss, whether a second device checked him) and never weighed: their result is the crowd's or the party's.`;
+const BOSS_ABOUT = `Solo boss battles and Battle Tower floors are played on the device, so nobody judges their moves: their results are weighed against the player's online strength instead (their judged matches, else their rating, or their 1 v 1 rating; none, or one from fewer than ${FAIRPLAY.bosses.solidMatches} matches, counts as at least ${FAIRPLAY.bosses.unknownStrength.toLocaleString("en-US")}). A flag needs ${FAIRPLAY.bosses.minWins} wins or more (or ${FAIRPLAY.bosses.quickMin} quick ones against bosses they'd probably lose) that an honest player that strong would get about 1 in ${(10 ** FAIRPLAY.bosses.tailBar).toLocaleString("en-US")} times or less. It never bans or pools anyone: it's for a person to look at, and it keeps them off the tower's leaderboards while it stands. Online battles are listed (who hosted the boss, whether a second device checked him) and never weighed: their result is the crowd's or the party's.`;
 
 /** The boss results guard's flags (fairplay-bosses.ts): who, since when, why and the numbers. */
 function bossSection(flags: (BossFlag & { name: string | null })[]): string {
   const row = (f: BossFlag & { name: string | null }) => {
     const n = f.numbers;
     return `<tr><td><a href="/admin/fairplay/case/${esc(f.user_id)}">${esc(f.name ?? DELETED_NAME)}</a></td><td>${when(f.flagged_at)}</td><td class="wrap">${f.reasons.map(esc).join("<br>")}</td>
-<td>${n ? `${n.strength.toLocaleString("en-US")}${n.unknown ? " (none online)" : ""}` : "–"}</td><td>${n ? `${n.wins} of ${n.battles}` : "–"}</td><td>${when(f.updated_at)}</td></tr>`;
+<td>${n ? `${n.strength.toLocaleString("en-US")}${n.unknown ? " (none online)" : n.thin ? " (few matches online)" : ""}` : "–"}</td><td>${n ? `${n.wins} of ${n.battles}` : "–"}</td><td>${when(f.updated_at)}</td></tr>`;
   };
   return `<h2>Boss results (${flags.length} flagged)</h2><p class="muted">${esc(BOSS_ABOUT)}</p>
 <div class="card scroll"><table><tr><th>Player</th><th>Flagged</th><th>Why</th><th>Strength</th><th>Won</th><th>Updated</th></tr>
@@ -756,7 +791,7 @@ function bossBattleRow(b: BossBattleRow): string {
   const time = b.ms === null ? "–" : `${Math.round(b.ms / 1000)} s`;
   const checked = b.checked === null ? "–" : b.checked ? "checked" : `<span class="review">unchecked</span>${b.why ? `: ${esc(b.why)}` : ""}`;
   return `<tr><td>${when(b.at)}</td><td>${esc(where)}</td><td>${esc(b.boss ?? "")}</td><td>${b.level ?? "–"}</td><td>${b.floor ?? ""}</td><td class="${b.outcome === "won" ? "hard" : ""}">${esc(b.outcome)}</td><td>${b.moves ?? "–"}</td><td>${time}</td>
-<td>${b.host ? `<a href="/admin/fairplay/case/${esc(b.host)}">${esc(b.host.slice(0, 8))}</a>` : ""}</td><td class="wrap">${checked}</td><td>${b.strength ?? "–"}${b.duel ? ` · 1 v 1 ${b.duel}` : ""}</td></tr>`;
+<td>${b.host ? `<a href="/admin/fairplay/case/${esc(b.host)}">${esc(b.host.slice(0, 8))}</a>` : ""}</td><td class="wrap">${checked}</td><td>${b.strength ?? "–"}${b.strength !== null && b.solid === 0 ? " (few matches)" : ""}${b.duel ? ` · 1 v 1 ${b.duel}` : ""}</td></tr>`;
 }
 
 /** A player's boss results on their page: the flag (and its Clear) and their latest battles. */
@@ -779,7 +814,7 @@ function listPage(
   log: { user_id: string; at: number; action: string; by: string; reason: string | null; name: string | null }[],
   status: string,
   by: string,
-  pool: { rows: PoolRow[]; ids: string[] } | null = null,
+  pool: { rows: PoolRow[]; ids: string[]; suggest?: string[] } | null = null,
   bosses: (BossFlag & { name: string | null })[] | null = null,
 ): string {
   const tabs = [...LISTS, BOSS_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");

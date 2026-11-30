@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, atBanBar, bossCounts, bossVerdict, floorBossCount, floorStrength, honestWinChance, looksHuman, oneIn, tailLog10, type BossBattle, type LevelInput } from "../src/index.ts";
+import { FAIRPLAY, atBanBar, bossCounts, bossVerdict, floorBossCount, floorStrength, guardStrength, honestWinChance, looksHuman, oneIn, tailLog10, type BossBattle, type ReleaseInput } from "../src/index.ts";
 
 /**
  * The boss results guard (Eric, Nov 29; FAIRPLAY.bosses; docs/decisions/2026-11-30-boss-results-guard.md) and the way out of the engine
@@ -86,9 +86,41 @@ describe("the verdict", () => {
     const v = bossVerdict(battles, 900);
     expect(v.numbers.tail).toBeGreaterThan(-s.tailBar);
     expect(v.flag).toBe(true);
-    expect(v.reasons[0]).toMatch(/^6 wins in 15 moves or fewer with online strength 900: 1 in /);
+    expect(v.reasons[0]).toMatch(/^6 wins in 15 moves or fewer against bosses they'd probably lose, with online strength 900: 1 in /);
     // (The same wins in 40 moves each: not quick, nothing.)
     expect(bossVerdict(battles.map((b) => ({ ...b, moves: 40 })), 900).flag).toBe(false);
+  });
+
+  it("quick wins count only against bosses an honest player that strong would probably lose (the review of #1088, S2)", () => {
+    // (A 2,400 player beating Maia 1500 to 2500 quickly 40 times in 60: an honest chance of a win at least quickBelow each, so none counts.)
+    const easy = Array.from({ length: 60 }, (_, i): BossBattle => ({ kind: "alone", at: i, level: 1500 + 250 * (i % 5), outcome: i % 3 ? "won" : "lost", moves: i % 3 ? 12 : 50 }));
+    expect(easy.every((b) => honestWinChance(2400, b.level!) >= s.quickBelow)).toBe(true);
+    const v = bossVerdict(easy, 2400);
+    expect(v.numbers.quick).toBe(0);
+    expect(v.flag).toBe(false);
+    // (For a 900 player every one of these bosses but the 1,500s is a probable loss: those quick wins count, 32 of the 40.)
+    expect(bossVerdict(easy, 900).numbers.quick).toBe(easy.filter((b) => b.outcome === "won" && honestWinChance(900, b.level!) < s.quickBelow).length);
+    expect(bossVerdict(easy, 900).numbers.quick).toBe(32);
+  });
+
+  it("a thin online strength (fewer than solidMatches judged matches, no 1 v 1 rating) is never weighed under unknownStrength (S3)", () => {
+    expect(guardStrength([])).toEqual({ strength: s.unknownStrength, unknown: true, thin: false });
+    expect(guardStrength([{ strength: 1200, solid: false }])).toEqual({ strength: s.unknownStrength, unknown: false, thin: true });
+    expect(guardStrength([{ strength: 1200, solid: true }])).toEqual({ strength: 1200, unknown: false, thin: false });
+    expect(guardStrength([{ strength: 2100, solid: false }])).toEqual({ strength: 2100, unknown: false, thin: false });
+    // (The most generous known; one solid switches the stand-in off: a solid 1,200 is what they are, whatever thin reading is beside it.)
+    expect(guardStrength([{ strength: 1200, solid: false }, { strength: 1900, solid: true }])).toMatchObject({ strength: 1900, thin: false });
+    expect(guardStrength([{ strength: 1100, solid: false }, { strength: 1200, solid: true }])).toMatchObject({ strength: 1200, thin: false });
+    expect(guardStrength([{ strength: 1500, solid: false }, { strength: 1200, solid: true }])).toMatchObject({ strength: 1500, thin: false });
+    // Stockfish's floors 51 to 75 won in a row: improbable for a solid 1,400, not for a thin one (counted as 1,800).
+    const climb = Array.from({ length: 25 }, (_, i) => floor(51 + i, 1750 + 31 * i));
+    expect(bossVerdict(climb, [{ strength: 1400, solid: true }]).flag).toBe(true);
+    const thin = bossVerdict(climb, [{ strength: 1400, solid: false }]);
+    expect(thin.flag).toBe(false);
+    expect(thin.numbers).toMatchObject({ strength: s.unknownStrength, thin: true, unknown: false });
+    // (Floors 76 to 99 too: flagged, and the reason says the strength was thin.)
+    const top = Array.from({ length: 24 }, (_, i) => floor(76 + i, floorStrength(76 + i, floorBossCount(76 + i)).rating));
+    expect(bossVerdict(top, [{ strength: 1400, solid: false }]).reasons[0]).toContain("with an online strength from few matches (counted as 1,800)");
   });
 
   it("online battles never flag, hosted unchecked or not", () => {
@@ -98,11 +130,33 @@ describe("the verdict", () => {
 });
 
 describe("looks human now: Release?", () => {
-  const m = (i: number, perf: number | null, over: Partial<LevelInput> = {}): LevelInput => ({ score: 1, perf, counted: 12, evidence: 1, deepChecked: 0, deepMatch: 0, at: i * DAY, ...over });
+  // (An honest-looking match: 12 counted moves, all deep-checked; the engine's very best on 3, its top 3 on 8; evidence -10.)
+  const m = (i: number, perf: number | null, over: Partial<ReleaseInput> = {}): ReleaseInput => ({
+    score: 1,
+    perf,
+    counted: 12,
+    evidence: -10,
+    deepChecked: 12,
+    deepMatch: 5,
+    deepExact: 3,
+    deepTop3: 8,
+    deepDone: true,
+    at: i * DAY,
+    ...over,
+  });
   const human = Array.from({ length: FAIRPLAY.release.matches }, (_, i) => m(i + 1, 1700 + 20 * i));
 
   it("the newest 10 pooled matches clearly human, none at the bar: suggested", () => {
     expect(looksHuman(human, 1)).toBe(true);
+  });
+
+  it("only once the newest 10 are deep-checked (N2); never if they're more engine-like than honest players that strong (S6)", () => {
+    expect(looksHuman([...human.slice(1), m(20, 1800, { deepDone: false })], 1)).toBe(false);
+    expect(looksHuman([...human.slice(1), m(20, 1800, { deepExact: undefined })], 1)).toBe(false);
+    // (The engine on a third of the moves: its very best on 7 of 12, only 8 in its top 3: more engine-like than an honest 1,800.)
+    expect(looksHuman(human.map((x) => ({ ...x, deepExact: 7, evidence: -7 })), 1)).toBe(false);
+    // (Its 2nd or 3rd choice every move: never its very best, always its top 3.)
+    expect(looksHuman(human.map((x) => ({ ...x, deepExact: 0, deepTop3: 12 })), 1)).toBe(false);
   });
 
   it("their average, not each one: a strong match among them is fine; fewer than 10 counted, an average too strong or too engine-like: not yet", () => {

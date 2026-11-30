@@ -88,15 +88,15 @@ export interface KnownStrength {
 }
 
 /**
- * The strength the guard weighs a player at: the most generous one known, a thin one counted as at least `unknownStrength` (one bad
- * online match, or a lone rating, can sit far under a strong player's real strength). `unknown`: none known; `thin`: the best known
- * was thin and under `unknownStrength`, so `unknownStrength` stands in for it.
+ * The strength the guard weighs a player at: the most generous one known. With none solid, never under `unknownStrength` (one bad online
+ * match, or a lone rating, can sit far under a strong player's real strength); with one solid, as known (a solid low strength is what
+ * they are). `unknown`: none known; `thin`: none solid and the best under `unknownStrength`, so `unknownStrength` stands in for it.
  */
 export function guardStrength(known: readonly KnownStrength[], s: Pick<BossGuardSettings, "unknownStrength"> = FAIRPLAY.bosses): { strength: number; unknown: boolean; thin: boolean } {
   if (!known.length) return { strength: s.unknownStrength, unknown: true, thin: false };
-  const at = (k: KnownStrength) => (k.solid ? k.strength : Math.max(k.strength, s.unknownStrength));
-  const best = known.reduce((a, b) => (at(b) > at(a) || (at(b) === at(a) && b.solid && !a.solid) ? b : a));
-  return { strength: Math.round(at(best)), unknown: false, thin: !best.solid && best.strength < s.unknownStrength };
+  const best = Math.round(Math.max(...known.map((k) => k.strength)));
+  if (known.some((k) => k.solid) || best >= s.unknownStrength) return { strength: best, unknown: false, thin: false };
+  return { strength: s.unknownStrength, unknown: false, thin: true };
 }
 
 /** What the guard says about a player's battles: whether to flag, the reasons (one line each) and the numbers behind them. */
