@@ -6,8 +6,7 @@ Mode ranks PR 1b: fixes the math before PR 3 stores anything. Based on #1102 (PR
   seeds and bot curve stay unchanged. It's one setting per mode, retuned from data after launch (settings.ts says how).
 - **Squads' equal place counts as the expected result** (`squadPairScore`), not ½: the cause of bot-filled squads settling low.
 - Not the ladder mapping the brief suggested: it would multiply each match's step by 9 (placements anywhere from Wood to Radiant).
-- Sim: a settled field and its slopes, section 8 (the seed), a 1200 Squads probe at 4000 matches, fill bots unrounded.
-- Decision: `docs/decisions/2026-11-30-mode-ranks-pr1b.md`. Report: `reports/mode-ranks.md` ("PR 1b"). Design doc and area page updated.
+- Sim: settled field and slopes, section 8 (seed), Squads probe at 4000 matches. Note `docs/decisions/2026-11-30-mode-ranks-pr1b.md`.
 
 **Player-visible:** none yet (nothing recorded until PR 3).
 
@@ -33,9 +32,7 @@ not −1. Settled lobbies already cost this before; the off-scale seed hid it.
 - Loss catch-up, last place never gains, last among those who stayed, ties for last: now at spread 1 (the edge cases need a
   decisive gap). Same assertions; one added at the real spread (800 among 2300s).
 - New (each fails on PR 2's code): spread in the expected score; tiers settle at true strength; seed near even; equal place as
-  expected; a weak squad's 5th place never pays; solo / duo settle within 40 of full.
-
-Checks: typecheck; core unit tests (509) pass.
+  expected; a weak squad's 5th place never pays; solo / duo settle within 40 of full. Typecheck and core's 509 tests pass.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
