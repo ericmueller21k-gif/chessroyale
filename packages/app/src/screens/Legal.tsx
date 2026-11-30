@@ -91,7 +91,7 @@ function Privacy() {
     <>
       <h2>Who we are</h2>
       <p>
-        HunChess is run by <Blank>name of the person or company</Blank>, <Blank>postal address</Blank>, who decides how your data is
+        HunChess is run by HunChess LLC, an Illinois limited liability company, <Blank>postal address</Blank>, who decides how your data is
         used (the "controller" under EU and UK law). Questions about your data: <Mail />.
       </p>
 
@@ -555,7 +555,7 @@ function Terms() {
     <>
       <h2>The basics</h2>
       <p>
-        These terms are between you and <Blank>name of the person or company</Blank> ("we"), who run HunChess. By playing, you agree to them. If you
+        These terms are between you and HunChess LLC ("we"), who run HunChess. By playing, you agree to them. If you
         don't, please don't play. How we handle your data is in the <a href="/privacy">privacy policy</a>.
       </p>
 
