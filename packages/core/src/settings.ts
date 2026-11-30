@@ -4002,13 +4002,18 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  * - `lossCatchUp`: on a loss, a catch-up that would deepen it (the rank above the hidden rating) counts min(1, lossCatchUp ×
  *   (expected − result)) of itself, so a near-expected finish costs little (a full loss among equals, 0.5 below: all of it).
  * - `placements`: counted matches before a rank shows (1 v 1 has 5); then placed from the hidden rating, at most Radiant 5 0.
+ * - `spread`: how much luckier the mode is than a 1 v 1 game. Its expected score reads a rating gap `spread` times smaller (a gap of
+ *   600 in 50 v 50 is the edge 60 is in 1 v 1, at 10), so the hidden rating stays on 1 v 1's scale, and the tiers, seeds and bot
+ *   curve read it as they read 1 v 1's. Set to 1 ÷ the slope at which true strength settles without it (reports/mode-ranks.md:
+ *   true 900-2100 settled within 1448-1561 in 50 v 50, 76% in Paragon); after launch, from the slope of settled mode ratings on
+ *   the same players' 1 v 1 ratings (1 when it's right).
  * - `shareSoften` (Squads): a member's share of the squad's result is min(1, (their deviation² + shareSoften²) ÷ (the squad's mean
  *   deviation² + shareSoften²)): a settled player with brand-new teammates still moves little (about 0.13 of a match with three),
  *   with teammates a little less sure (about 9 days away, deviation 80) almost fully (0.87). So teammates' RP can differ a little.
  */
 export const MODE_RANKS = {
-  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3 },
-  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100 },
+  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 1 },
+  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1 },
 };
 
 /**

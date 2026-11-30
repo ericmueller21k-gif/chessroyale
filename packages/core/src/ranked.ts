@@ -58,8 +58,8 @@ export interface HiddenRating {
 
 const Q = Math.LN10 / 400;
 const g = (rd: number) => 1 / Math.sqrt(1 + (3 * Q * Q * rd * rd) / (Math.PI * Math.PI));
-/** Glicko-1's q and g(RD), for the mode ranks' update against a whole field (mode-ranks.ts). */
-export { Q as GLICKO_Q, g as glickoG };
+/** Glicko-1's q, for the mode ranks' scale (mode-ranks.ts: each mode's is q ÷ its spread). */
+export { Q as GLICKO_Q };
 
 /** The expected score of `me` against `opp` (0-1), as Glicko-1 has it (the opponent's uncertainty flattens it). */
 export function expectedScore(me: HiddenRating, opp: HiddenRating): number {
