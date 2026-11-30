@@ -108,7 +108,7 @@ const CROWDS: Record<string, { skills: number[]; random: number }> = {
 async function run(kind: string, offsets: number[], games: number, seed: number, stumble: boolean, snack = false, split = false) {
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
   const engine = await createNodeEngine({ nodes: CROWD_NODES, hashMb: 16 });
-  const boss = await createNodeEngine({ nodes: settings.bossNodes, hashMb: 16 });
+  const boss = await createNodeEngine({ nodes: settings.bossNodes, hashMb: 16 }, undefined, stockfishClock(seed, 0));
   const rng = mulberry32(seed);
   const { skills, random } = CROWDS[kind]!;
   const pickSettings = { ...settings, botRandomMoveChance: random };
@@ -272,7 +272,15 @@ const ULT_EVENTS = new Set(["blizzard", "candle", "boardsaw", "crease", "scrambl
  * from a source of its own so the games stay paired across settings). Rows go to reports/boss-sim/raid-<tag>.jsonl.
  */
 /** A raid run's tuning patch (see the top of this file). */
+/**
+ * The pinned clock (ms, never 0) of a sim's Stockfish for this seed and game: Stockfish seeds UCI_LimitStrength's move draw from
+ * its clock, so a real one made every run differ (Nov 30: docs/decisions/2026-11-30-boss-sim-repeatable.md).
+ */
+const stockfishClock = (seed: number, game: number) => ((seed * 7919 + game) * 2654435761) % 2 ** 31 + 1;
+
 interface RaidPatch {
+  /** Wall-clock timings (`ms`, `secs`) written as 0: rows that compare byte for byte run to run (npm run sim:repeat). */
+  noTimes?: boolean;
   powers?: Record<string, unknown>;
   offset?: Record<string, number>;
   counter?: number;
@@ -464,10 +472,14 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
   if (patch.best) (BOSS_POWERS.chandy as { dodgeBotHit: number }).dodgeBotHit = 1;
   for (const [id, offset] of Object.entries(patch.offset ?? {})) (BOSS_ROSTER.find((d) => d.id === id) as { offset: number }).offset = offset;
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
-  const engines = [await createNodeEngine({ nodes: RAID_NODES, hashMb: 16 })];
+  // (Repeatable: each game gets its own Stockfish, its clock pinned by the seed and the game (stockfishClock), so a run
+  // repeats exactly and a game is the same picked up alone (patch.skip) as in the whole run.)
+  let engines: EngineLike[] = [];
   mkdirSync(root + "reports/boss-sim", { recursive: true });
   for (const bossId of bosses) {
     for (let g = patch.skip ?? 0; g < games; g++) {
+      engines.forEach((e) => e.close());
+      engines = [await createNodeEngine({ nodes: RAID_NODES, hashMb: 16 }, undefined, stockfishClock(seed, g))];
       const rng = mulberry32(seed * 7919 + g);
       const strikeRng = mulberry32(seed * 104729 + g);
       const strikeTurns = new Set<number>();
@@ -1093,8 +1105,10 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         : null;
       if (zs) for (const g of zs.gilds) ults.push({ kind: "goldPlate", turn: g.at });
       const row = { boss: bossId, tag, seed, game: g, strikes: struck, tier: b.tier, elo: b.elo, result: result ?? b.result ?? null, moves: b.crowdMoves, ults: ults.length, ultTurns: ults.map((u) => u.turn), kinds: [...new Set(ults.map((u) => u.kind))], secs: Math.round((Date.now() - t0) / 1000), ...(bossId === "alfil" ? { alfil } : {}), ...(bossId === "hopper" ? { hopper, carrots, turf: turfEnd(b, turf) } : {}), ...(bossId === "bigboy" ? { bigboy } : {}), ...(bossId === "grex" ? { grex: { ...grex, hitsToBurn: BOSS_POWERS.candleHitsToBurn } } : {}), ...(bossId === "smudgy" ? { camo: camoRow, ...smudgy } : {}), ...(bossId === "moo" ? { moo } : {}), ...(bossId === "gingerbread" ? { superFreeze: { used: b.powers?.superFreeze?.used ?? 0, last: b.powers?.superFreeze?.hit ? { after: b.powers.superFreeze.hit.at, squares: b.powers.superFreeze.hit.squares.length, held: b.powers.superFreeze.hit.held?.length ?? null } : null } } : {}), ...(bossId === "gardener" ? { garden } : {}), ...(bossId === "tiger" ? { tiger: { ...tiger, placed: b.powers?.balloon?.placed ?? 0 } } : {}), ...(bossId === "folio" ? { folio: folioRow } : {}), ...(bossId === "timber" ? { timber: { ...timber, scraps: b.powers?.workshop?.n ?? 0, pickSec } } : {}), ...(bossId === "dash" ? { dash: { ...dash, slapSeen: undefined } } : {}), ...(bossId === "zebra" ? { zebra: zebraRow } : {}), ...(bossId === "birdie" ? { birdie } : {}), ...(bossId === "stranger" ? { stranger } : {}), ...(bossId === "chandy" ? { chandy: { ...chandy, fifthAt: chandy.upgrades[BOSS_POWERS.chandy.upgradesMax - 1] ?? null, unlocked: b.powers?.chandy?.unlocked ?? [] } } : {}), ...(bossId === "hollow" ? { alone: !!patch.alone, bulbs: !!patch.alone && patch.bulbs !== false, difficulty: patch.difficulty ?? 0, darkMiss: patch.darkMiss ?? 0, hollow } : {}) };
-      appendFileSync(root + `reports/boss-sim/raid-${tag}.jsonl`, JSON.stringify(row) + "\n");
-      console.log(JSON.stringify(row));
+      // (patch.noTimes: the wall-clock timings (`ms`, `secs`) as 0, so two runs' rows compare byte for byte: npm run sim:repeat.)
+      const line = JSON.stringify(row, patch.noTimes ? (k, v: unknown) => (k === "ms" || k === "secs" ? 0 : v) : undefined);
+      appendFileSync(root + `reports/boss-sim/raid-${tag}.jsonl`, line + "\n");
+      console.log(line);
     }
   }
   engines.forEach((e) => e.close());
