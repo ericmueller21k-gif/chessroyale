@@ -1245,7 +1245,8 @@ A boss's screen file fills in a `BossUi` (`components/PowerParts.tsx`): its mome
 - A boss's other powers by their test switches (`KIT_EXTRA_TESTS` in `boss-kit-lib.ts`: Ginger's `superfreeze`) get a battle of
   their own in the kit, switched on early.
 - `packages/server/test/boss-kit-parity.test.ts`: the same battle solo and online (the lobby, a host answering as the
-  app's does): the same positions, power events and result.
+  app's does): the same positions, power events and result, and each boss request's step the one his runner has due (`stepCheck`).
+  A PR plays 1 in 4 of its battles, rotated by its number; main plays every one (Nov 30, docs/decisions/2026-11-30-migration-checks.md).
 - `e2e/boss-smoke.spec.ts` (once he's playable): his tile, a battle through the test switches, his passive and his
   ultimate (the admins' trigger), no page errors, on a phone.
 
