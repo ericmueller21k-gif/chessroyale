@@ -185,12 +185,12 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(rp(100, 1200, 1900, 1)).toBeLessThanOrEqual(3);
   });
 
-  it("fewer real players, smaller moves: one other is a third of a full field", () => {
+  it("fewer real players, smaller moves: one other is half a full field", () => {
     const s = crowdS;
     const ladder = Math.round((1500 - s.baseRating) / s.ratingPerPoint);
     expect(ladderRating(ladder, s)).toBeCloseTo(1500, 0);
     expect(modePoints(1, 0.5, 3, 1500, ladder, { first: false }, crowd, s)).toBe(20);
-    expect(modePoints(1, 0.5, 1, 1500, ladder, { first: false }, crowd, s)).toBe(7);
+    expect(modePoints(1, 0.5, 1, 1500, ladder, { first: false }, crowd, s)).toBe(10);
     expect(Math.abs(rp(2, 1500, 1500, 2))).toBeLessThan(Math.abs(rp(4, 1500, 1500, 4)));
   });
 
