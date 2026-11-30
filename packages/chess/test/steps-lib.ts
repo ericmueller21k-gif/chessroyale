@@ -63,3 +63,9 @@ function resultOf<K extends StepKind>(done: StepDone | null, kind: K): StepResul
  * the review of #1107): `hopperBattle.due(battleOf(r))`, `dashBattle.finishRush(battleOf(r), …)`.
  */
 export const battleOf = (r: MatchRunner): Parameters<typeof hopperBattle.due>[0] => (r as unknown as { battle: Parameters<typeof hopperBattle.due>[0] }).battle;
+
+/**
+ * `fn` with boss `i` of the side (the order dealt) in focus for a moment, then the focus back as it was (the runner's asBoss): a check
+ * on a boss's own rule (battleOf) when another boss is in focus, as the runner asks it (Hollow's dark's move on a floor of two).
+ */
+export const asBossOf = <T>(r: MatchRunner, i: number, fn: () => T): T => (r as unknown as { asBoss(i: number, fn: () => T): T }).asBoss(i, fn);
