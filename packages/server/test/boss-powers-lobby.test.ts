@@ -302,27 +302,35 @@ describe("boss powers online", () => {
     expect(L.last("p1", "bossRequest")!.step).toBeUndefined();
   });
 
+  /**
+   * Boingo's funhouse asked of P1 (the computer, its host), beside P2, a computer whose tab is old (no hello `steps`: pickHost's first
+   * choice by device), and P3, a phone that answers steps; every inbox emptied after it.
+   */
+  const funhouseBeside = (steps: boolean[]) => {
+    const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "clown", bossPowerTest: "funhouse" });
+    const ids = steps.map((_, i) => `p${i + 1}`);
+    steps.forEach((ok, i) => L.core.connect(undefined, `P${i + 1}`, i === 2 ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, ok));
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    L.advance(60_000);
+    crowdMove(L, ids);
+    hostBoss(L);
+    L.advance(L.last("p1", "boss")!.until - L.now + 10);
+    crowdMove(L, ids);
+    hostBoss(L);
+    L.advance(L.last("p1", "boss")!.until - L.now + 10);
+    const f = L.last("p1", "bossRequest")!;
+    expect(f.step?.kind).toBe("funhouse");
+    expect(L.last("p2", "bossRequest")).toBeUndefined();
+    for (const id of ids) L.inbox.set(id, []);
+    return { L, f };
+  };
+
   it("the host gone mid-funhouse beside a tab left open across a deploy (no hello `steps`): the request goes at once to a device that answers steps, never to the old tab, which misses nothing (the review's S2)", () => {
-    // (P1, the computer, hosts; P2 a computer whose tab is old (pickHost's first choice by device); P3 a phone that answers steps.)
     const battle = (steps: boolean[]) => {
-      const L = setup({ ...RAID_SETTINGS, raidOpening: true, lastStandFrom: 999, bossId: "clown", bossPowerTest: "funhouse" });
-      const ids = steps.map((_, i) => `p${i + 1}`);
-      steps.forEach((ok, i) => L.core.connect(undefined, `P${i + 1}`, i === 2 ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, ok));
-      L.core.message("p1", { t: "start" });
-      L.advance(1000);
-      L.advance(60_000);
-      crowdMove(L, ids);
-      hostBoss(L);
-      L.advance(L.last("p1", "boss")!.until - L.now + 10);
-      crowdMove(L, ids);
-      hostBoss(L);
-      L.advance(L.last("p1", "boss")!.until - L.now + 10);
-      const f = L.last("p1", "bossRequest")!;
-      expect(f.step?.kind).toBe("funhouse");
-      expect(L.last("p2", "bossRequest")).toBeUndefined();
-      for (const id of ids) L.inbox.set(id, []);
-      L.core.disconnect("p1");
-      return { L, f };
+      const b = funhouseBeside(steps);
+      b.L.core.disconnect("p1");
+      return b;
     };
     const { L, f } = battle([true, false, true]);
     // The phone hosts now, asked the same funhouse at once; the old tab is sent nothing and isn't counted as asked.
@@ -347,6 +355,28 @@ describe("boss powers online", () => {
     expect(((g.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(g.fen))).toContain(fun.boss.powers!.funhouse!.move);
     expect(M.last("p2", "bossRequest")).toBeUndefined();
     expect(M.core.save().bossMisses?.p2).toBeUndefined();
+  });
+
+  it("the host's seat taken over mid-funhouse by a tab left open across a deploy: another device that answers steps hosts at once, and the seat that can no longer answer misses nothing (the delta review's d1)", () => {
+    // (P1's old tab takes over its seat, no disconnect first, as one seat per account does: the host is chosen again at once.)
+    const { L, f } = funhouseBeside([true, false, true]);
+    L.core.connect(L.core.save().humans[0]!.token, undefined);
+    expect(L.core.save().hostId).toBe("p3");
+    expect(L.last("p3", "bossRequest")).toMatchObject({ key: f.key, step: f.step });
+    expect(L.last("p1", "bossRequest")).toBeUndefined();
+    expect(L.last("p2", "bossRequest")).toBeUndefined();
+    L.core.message("p3", { t: "bossMove", key: f.key, move: ((f.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(f.fen))[0]! });
+    expect(L.last("p1", "boss")!.boss.powers!.funhouse!.move).toBe(((f.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(f.fen))[0]);
+    expect(L.core.save().bossMisses?.p1).toBeUndefined();
+    // (Nobody else answers steps: the old tab keeps its seat's hosting, is sent nothing, and at the timeout misses nothing; the random
+    // fallback plays. Before: one miss for P1, which was asked while it could answer.)
+    const { L: M, f: g } = funhouseBeside([true, false]);
+    M.core.connect(M.core.save().humans[0]!.token, undefined);
+    expect(M.core.save().hostId).toBe("p1");
+    expect(M.last("p1", "bossRequest")).toBeUndefined();
+    M.advance(16_000);
+    expect((g.step!.ask as { allowed: string[] | null }).allowed ?? legalMoves(g.fen)).toContain(M.last("p2", "boss")!.boss.powers!.funhouse!.move);
+    expect(M.core.save().bossMisses?.p1).toBeUndefined();
   });
 
   it("a random boss avoids the one most of the lobby met last; only playable bosses are met", () => {

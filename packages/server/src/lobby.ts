@@ -1220,9 +1220,10 @@ export class LobbyCore {
       if (resident) existing.resident = true;
       else delete existing.resident;
       delete existing.maiaReady;
-      // (No host here: chosen now, as hostNow chooses (this device, as a rule; never an old tab while a step is asked: the review's S2);
+      // (No host here, or one that can't answer what's asked now (its seat taken over by a tab left open across a deploy, mid-step):
+      // chosen now, as hostNow chooses (this device, as a rule; never an old tab while a step is asked: the review's S2; the delta's d1);
       // nobody can: as it was.)
-      if (!this.r.hostId || !this.human(this.r.hostId)?.connected) this.r.hostId = this.hostNow() ?? this.r.hostId;
+      if (!this.r.hostId || !this.human(this.r.hostId)?.connected || !this.canAnswer(this.r.hostId)) this.r.hostId = this.hostNow() ?? this.r.hostId;
       // (A real person back while a resident hosts: the host is chosen again now, so the work in flight goes to the person's device
       // below, and the resident's late answer isn't heard: scores and bossMove come from the host alone. The review's m1.)
       else if (!existing.resident && this.human(this.r.hostId)?.resident) {
@@ -2418,10 +2419,13 @@ export class LobbyCore {
     return BOSS_CHECK.waitMs + bossTimeoutMs(this.bossAsks()) - BOSS_TIMEOUT_MS + hoopsMs(this.runner);
   }
 
-  /** Each device asked that didn't answer missed it (once a move), but not one asked less than BOSS_CHECK.waitMs ago (D3). */
+  /**
+   * Each device asked that didn't answer missed it (once a move), but not one asked less than BOSS_CHECK.waitMs ago (D3), nor one that
+   * can't answer what's asked now (canAnswer: an old tab back in its seat mid-step, which the server no longer sends to; the delta's d1).
+   */
   private bossMissedAll(c: NonNullable<LobbyRecord["bossCheck"]>) {
     const now = this.io.now();
-    for (const id of c.asked) if (!c.answers[id] && !c.missed?.includes(id) && now - (c.at?.[id] ?? 0) >= BOSS_CHECK.waitMs) this.bossMissed(id);
+    for (const id of c.asked) if (this.canAnswer(id) && !c.answers[id] && !c.missed?.includes(id) && now - (c.at?.[id] ?? 0) >= BOSS_CHECK.waitMs) this.bossMissed(id);
   }
 
   /** A device asked for a checked boss move missed its window: replaced as checker next move; BOSS_CHECK.missStrikes misses, a strike. */

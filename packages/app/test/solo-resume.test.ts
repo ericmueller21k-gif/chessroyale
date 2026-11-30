@@ -708,9 +708,9 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     const boss = st.boss!;
     (m.runner as unknown as { state: typeof st }).state = { ...st, boss: { ...boss, powers: { ...boss.powers!, strand: { out: 3 }, forced: { turn: boss.crowdMoves + 1, at: 3 } } } };
     expect(m.runner.darkForcedDue()).toBe(true);
-    const self = m as unknown as { darkNote: unknown; darkForcedTurn: () => Promise<void> };
+    const self = m as unknown as { darkNote: unknown; pickTurn: () => Promise<void> };
     self.darkNote = { move: "e2e4", at: Date.now(), tries: 3, out: true, bulbs: 3, forced: true };
-    void self.darkForcedTurn();
+    void self.pickTurn();
     const k = loadKeptSolo()!;
     expect(k.kept.pending).toBeUndefined();
     m.dispose();
