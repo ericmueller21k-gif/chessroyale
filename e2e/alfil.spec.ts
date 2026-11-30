@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { fusionOptions } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, test, bossAloneFromHome, watchFor } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, pickMove, test, bossAloneFromHome, watchFor } from "./helpers.ts";
 import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./boss-battle.ts";
 
 /**
@@ -319,7 +319,11 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
       await play(page, (await engineMove(page, { ...going(queenAttacked), wait: false }).catch(noneKept)) ?? (await engineMove(page, { ...going(), wait: false })));
       continue;
     }
-    const hang = legal.find((m) => m.piece === "q" && !m.captured && hangs(s.fen, m));
+    // (The hang through the shared picker: never one that lets him mate at once, which ends the battle before his take; none safe, the
+    // engine's move. docs/decisions/2026-11-30-pickmove-sweep.md)
+    const isHang = (m: (typeof legal)[number]) => m.piece === "q" && !m.captured && hangs(s.fen, m);
+    const picked = legal.length ? pickMove(s.fen, { allowed: legal.map((m) => m.lan), prefer: isHang }) : null;
+    const hang = legal.find((m) => m.lan === picked && isHang(m));
     await play(page, hang ? hang.from + hang.to : await engineMove(page, going()));
   }
   const order = await page.evaluate(() => (window as any).__banners as string[]);
