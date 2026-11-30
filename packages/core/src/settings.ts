@@ -3375,9 +3375,14 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *     most 0.76.
  *   - `missStrikes`: a checker that misses its window is replaced next move; this many misses in a battle are a strike.
  *   - `loaders`: on the Maia brain, how many devices are told to load Maia to check his moves as the battle begins (drawn at random:
- *     computers, and phones whose Maia is already saved; no phone downloads it for this), at a time: a speed check that comes in later
+ *     computers, tablets that reach `tabletNps`, and phones whose Maia is already saved; no phone downloads it for this), at a time: a speed check that comes in later
  *     (a device that joined just before the start) tops them up while fewer than this told are still connected; one more each move
  *     while none is ready. None once his moves are over (his fall, the Hidden Boss's phase 2, the results).
+ *   - `tabletSide`, `tabletNps`: a touchscreen (`pointer: coarse`, a "phone" at hello) whose screen's short side is at least
+ *     `tabletSide` CSS px (a tablet: an iPad mini's is 744, a big phone's about 430) and whose speed check reaches `tabletNps` nodes a
+ *     second checks his Maia moves and hosts like a computer (Eric, Nov 30: "a lot of people play with ... tablets"). The bar sits
+ *     well above a phone's (about 350,000; reports/many-judges.md), so a slow tablet stays a phone and never downloads Maia to check
+ *     or misses the check's window. Its own word on its speed report (`tablet`); the protocol's `device` stays "phone".
  *   - `eloDrawScale`: Stockfish at a strength with a seed (eloDraw) draws with T = the mean loss a move at that Elo (RATING_CURVE)
  *     times this factor, by Elo (straight between the points, held past the ends), so it gives away what UCI_LimitStrength does
  *     through the same guard: reports/elo-draw.md (two 200-position runs pooled; the delta reviews' D5 and N4).
@@ -3388,6 +3393,8 @@ export const BOSS_CHECK = {
   throwLoss: 0.8,
   missStrikes: 2,
   loaders: 2,
+  tabletSide: 700,
+  tabletNps: 600_000,
   eloDrawScale: [
     [1600, 1.25],
     [2200, 1.25],

@@ -752,9 +752,10 @@ export type ClientMessage =
   | { t: "chatPrefs"; off?: boolean; muted?: string[]; /** Chat is on for typed lines here (its opt-in; the server checks the account and the age gate). */ typed?: boolean }
   /**
    * Many judges: this device's engine speed (nodes per second), from its speed check on joining. `maiaSaved`: Maia's files are saved
-   * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders).
+   * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders). `tablet`: a touchscreen
+   * with a tablet-size screen (BOSS_CHECK.tabletSide): fast enough (tabletNps), it checks his Maia moves and hosts like a computer.
    */
-  | { t: "speed"; nps: number; maiaSaved?: true }
+  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
   /** Many judges, deep checks: this device's re-check of the job's close calls (sent after its "judged"). */

@@ -214,6 +214,8 @@ export interface Human {
   maiaReady?: true;
   /** Maia's files are saved on it (its speed report): a phone may then be told to load Maia to check his moves (BOSS_CHECK.loaders). */
   maiaSaved?: true;
+  /** A touchscreen with a tablet-size screen (its speed report): fast enough, it checks and hosts like a computer (`computerLike`). */
+  tablet?: true;
   /**
    * A resident's seat (users.resident, as the Durable Object found on its hello; residents.ts): the host rule passes over it while a
    * real person is connected (pickHost), and a lobby of residents alone never asks the engine server (residentsOnly).
@@ -1150,8 +1152,19 @@ export class LobbyCore {
     // (Trusted people first, then trusted residents, then anyone: with no resident here, as ever, the trusted, else anyone.)
     const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident), here];
     const candidates = tiers.find((t) => t.length) ?? [];
-    const computer = candidates.find((h) => h.device === "computer");
+    // (Computers first, then tablets fast enough (computerLike), then phones.)
+    const computer = candidates.find((h) => h.device === "computer") ?? candidates.find((h) => this.computerLike(h.id));
     return (computer ?? candidates[0])?.id ?? null;
+  }
+
+  /**
+   * A computer, or a tablet whose speed check reached BOSS_CHECK.tabletNps (a touchscreen says "phone" at hello; its speed report
+   * says `tablet`): it hosts before a phone and may be told to load Maia to check his moves (moreLoaders). Eric, Nov 30.
+   */
+  private computerLike(id: string): boolean {
+    const h = this.human(id);
+    if (h?.device === "computer") return true;
+    return !!h?.tablet && (this.r.judges?.devices[id]?.nps ?? 0) >= BOSS_CHECK.tabletNps;
   }
 
   /**
@@ -1878,7 +1891,7 @@ export class LobbyCore {
       case "chatPrefs":
         return this.chatPrefs(playerId, msg.off, msg.muted, msg.typed);
       case "speed":
-        return this.speed(playerId, msg.nps, msg.maiaSaved === true);
+        return this.speed(playerId, msg.nps, msg.maiaSaved === true, msg.tablet === true);
       case "maiaReady": {
         // (Its Maia is loaded: it may check the boss's Maia moves, and as the host play them, BOSS_CHECK. `off`: it failed since, N1.)
         const h = this.human(playerId);
@@ -2275,13 +2288,14 @@ export class LobbyCore {
 
   /**
    * On the Maia brain: `n` more devices told to load Maia to check his moves (BOSS_CHECK.loaders), drawn at random among those that
-   * may check and weren't told yet: computers, and phones whose Maia is saved already (no phone downloads it for this; E1).
+   * may check and weren't told yet: computers and tablets fast enough (computerLike), and phones whose Maia is saved already (no phone
+   * downloads it for this; E1).
    */
   private moreLoaders(host: string, n: number) {
     const brain = this.r.bossBrain;
     if (!brain || brain.brain === "stockfish") return;
     const told = (this.r.bossLoaders ??= []);
-    const pool = this.bossCheckers(host, [host], false).filter((d) => !told.includes(d.id) && !this.human(d.id)?.maiaReady && (d.kind === "computer" || !!this.human(d.id)?.maiaSaved));
+    const pool = this.bossCheckers(host, [host], false).filter((d) => !told.includes(d.id) && !this.human(d.id)?.maiaReady && (this.computerLike(d.id) || !!this.human(d.id)?.maiaSaved));
     for (let i = 0; i < n && pool.length; i++) {
       const [d] = pool.splice(Math.floor(this.jrng() * pool.length), 1);
       told.push(d!.id);
@@ -3635,10 +3649,13 @@ export class LobbyCore {
   }
 
   /** A device's speed check (nodes per second). */
-  private speed(playerId: string, nps: unknown, maiaSaved = false) {
+  private speed(playerId: string, nps: unknown, maiaSaved = false, tablet = false) {
     const h = this.human(playerId);
     if (!h || typeof nps !== "number" || !Number.isFinite(nps) || nps <= 0) return;
     if (maiaSaved) h.maiaSaved = true;
+    // (Its own word with each speed report, so a seat taken back on another device is what that device says.)
+    if (tablet) h.tablet = true;
+    else delete h.tablet;
     const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0 });
     d.nps = Math.round(Math.max(10_000, Math.min(this.jcfg.maxNps ?? JUDGES.maxNps, nps)));
     // (On the Maia brain, a speed check in after his battle began (a device that joined just before the start) missed the start's

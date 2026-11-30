@@ -88,6 +88,7 @@ import { RoundProgress } from "./progress.ts";
 import { moveRecordFrom, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
+import { fastTablet, thisTablet } from "./device-class.ts";
 import { resetKingSpeech } from "./godKing.ts";
 import { resetBeats } from "./components/boss-figure.ts";
 import { noteRejoin } from "./characters/moo-state.ts";
@@ -978,7 +979,7 @@ export class NetMatch implements GameView {
         return void this.hostPhase2(m.id, m.fen, m.elo, m.nodes, m.moveMs);
       case "bossBrain":
         // The battle is on the Maia brain and this device plays the boss (Maia loads during the intro), or (`check`) it was drawn
-        // to check his moves (BOSS_CHECK): a computer loads it, a phone only if its files are saved here already.
+        // to check his moves (BOSS_CHECK): a computer or a fast tablet loads it, a phone only if its files are saved here already.
         return void this.useBrain(m.brain, !!m.check);
       case "chat":
         return this.chat.onLine(m.line);
@@ -1151,7 +1152,8 @@ export class NetMatch implements GameView {
   /**
    * The lobby's plan for the battle (on the Maia brain): start loading Maia, once, if this device may run it at all
    * (an admin, or everyone once forPlayers is on). A device that may not plays Stockfish's move, as before. `check` (drawn to
-   * check the boss's moves, BOSS_CHECK): a phone loads it only if its files are saved here already (no download for this). `request`:
+   * check the boss's moves, BOSS_CHECK): a phone loads it only if its files are saved here already (no download for this), but
+   * a tablet whose speed check reached BOSS_CHECK.tabletNps loads it as a computer does. `request`:
    * a boss request's brain, which has no share: the bossBrain message's plan stays (the admins' line keeps its share; N5).
    */
   private useBrain(plan: NetBossBrain, check = false, request = false) {
@@ -1159,8 +1161,17 @@ export class NetMatch implements GameView {
     if (request) this.bossPlan ??= plan;
     else this.bossPlan = plan;
     if (this.maia) return;
-    if (check && deviceKind() === "phone") return void maiaSaved().then((saved) => saved && !this.maia && this.loadMaia());
+    // (A tablet whose speed check reached the bar checks like a computer: BOSS_CHECK.tabletNps.)
+    if (check && deviceKind() === "phone") return void Promise.all([maiaSaved(), this.fastTablet()]).then(([saved, fast]) => (saved || fast) && !this.maia && this.loadMaia());
     this.loadMaia();
+  }
+
+  /** This device is a tablet whose speed check reached BOSS_CHECK.tabletNps (fastTablet): it checks his Maia moves like a computer. */
+  private fastTablet(): Promise<boolean> {
+    if (!thisTablet()) return Promise.resolve(false);
+    return engineSpeed()
+      .then((nps) => fastTablet(true, nps))
+      .catch(() => false);
   }
 
   /**
@@ -1232,8 +1243,9 @@ export class NetMatch implements GameView {
     try {
       await this.engines();
       const nps = await engineSpeed();
-      // (Maia's files saved here already: a phone may be drawn to check the boss's Maia moves, BOSS_CHECK.)
-      this.send({ t: "speed", nps, ...(maiaAllowed() && (await maiaSaved()) ? { maiaSaved: true as const } : {}) });
+      // (Maia's files saved here already: a phone may be drawn to check the boss's Maia moves, BOSS_CHECK. A tablet: fast enough, it
+      // checks and hosts like a computer, BOSS_CHECK.tabletNps.)
+      this.send({ t: "speed", nps, ...(maiaAllowed() && (await maiaSaved()) ? { maiaSaved: true as const } : {}), ...(thisTablet() ? { tablet: true as const } : {}) });
     } catch {
       // No engine here: this device doesn't judge.
     }

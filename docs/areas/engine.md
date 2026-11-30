@@ -54,7 +54,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
   both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; strikes bench a
   device. Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
-  prefers a connected computer over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
+  prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or two judges' dispute
   had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
@@ -154,8 +154,10 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     bridge share: `bossRequest.share`); a throw (`throwLoss` 0.8; none on a battle drawn looser, `drawLooser`, when a Maia answer is one of the two: a tower floor's first; today an online floor is a party room with no checker, its host's move alone, unvouched) or a junk move: a strike; a missed window: replaced, `missStrikes`
     a strike, one more asked once; a new host: its whole window; none: unvouched; no verdict: the host's, unvouched. His powers' extras
     are always the host's: when another device's move plays, the host is asked for that move's (`allowed: [move]`), and the other's
-    only if it can't answer in time. Who loads Maia to check (`BOSS_CHECK.loaders`, 2): drawn as the battle begins among computers and
-    phones with its files saved (a fresh phone never downloads it for this), topped up when a speed check comes in later (a device that
+    only if it can't answer in time. Who loads Maia to check (`BOSS_CHECK.loaders`, 2): drawn as the battle begins among computers,
+    tablets whose speed check reaches `tabletNps` (600,000; a touchscreen with a short side of `tabletSide` 700 px or more, `tablet` on
+    its speed report: `computerLike`, which also hosts them before phones; 2026-11-30-tablets-check-maia.md) and phones with its files
+    saved (a fresh phone or slow tablet never downloads it for this), topped up when a speed check comes in later (a device that
     joined just before the start; Nov 30) while fewer than 2 told are still connected (the host aside), and one more each time his Maia
     move finds no checker. Nobody is told, by a speed check or a reload, once his moves are over (`bossMovesOver()`: his fall, phase 2, the results). `boss-check.test.ts`,
     `delta2-review-fable-b3.test.ts`, `review-fable-b3.test.ts`; online, `maia.spec.ts` (a computer checks).
