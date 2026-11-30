@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, type SplatMark } from "@chessroyale/core";
 import { applyMove, behindSquares, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
-import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, pickMove, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
 import { engineMove, phase, powers, submit, yourMove } from "./boss-battle.ts";
 
 /**
@@ -445,7 +445,12 @@ test("Boingo's pie (?power=pie): in your piece's face, two pies on the squares d
     const ok = (p.allowed ?? null) as string[] | null;
     const free = (m: string) => (!ok || ok.includes(m)) && !marked.has(m.slice(0, 2)) && !behind.has(m.slice(2, 4)) && !s.history.includes(m);
     const legal = new Chess(s.fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-    const move = plan.find((m) => legal.includes(m) && free(m)) ?? legal.find(free) ?? (ok ?? legal)[0]!;
+    // (The shared picker: the plan's next move first, but never one that lets him mate at once while another doesn't. The plan's
+    // idle a3, h3, a4, h4 guard nothing: after 1.e4 e5 2.Nc3 Bc5 3.a3 Qh4, 4.h3 let in Qxf2# and the battle ended before a freeze
+    // (main, Nov 30). docs/decisions/2026-11-30-flake-pie.md)
+    const planned = plan.find((m) => legal.includes(m) && free(m));
+    const frees = legal.filter(free);
+    const move = pickMove(s.fen, { allowed: frees.length ? frees : ok, prefer: (m) => m.lan === planned });
     last = { turn: p.turn, fen: s.fen, move, marks: (p.splats ?? []).map((m: SplatMark) => ({ ...m })) };
     await submitMove(page, move, s.fen);
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
