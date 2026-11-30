@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LOOKS, mixTint, skyOverride, skyWeights } from "../src/town/sky.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { centralDay, snowOn } from "../src/town/snow.ts";
+import { Snowfall, centralDay, snowOn } from "../src/town/snow.ts";
 
 /** The town square's sky by the time of day (src/town/sky.ts): which look shows when, and how they blend. */
 const at = (h: number, m = 0) => skyWeights(h * 60 + m);
@@ -86,5 +86,28 @@ describe("town snow switch", () => {
     expect(at("2026-12-15T12:00:00Z", "0")).toBe(false);
     expect(at("2026-12-15T12:00:00Z", "yes")).toBe(true);
     expect(at("2026-06-01T12:00:00Z", "yes")).toBe(false);
+  });
+});
+
+describe("town snowfall", () => {
+  // (Nov 30: a held frame read before and after a pixel-ratio round trip differed: a resize scattered the flakes again.)
+  it("a resize and back draws the same flakes: a resize never moves one, it only sets how many are drawn", () => {
+    const rects = (f: Snowfall) => {
+      const out: number[] = [];
+      const ctx = { fillStyle: "", globalAlpha: 1, fillRect: (x: number, y: number, w: number, h: number) => out.push(x, y, w, h) };
+      f.draw(ctx as never, 0, 0);
+      return out;
+    };
+    const f = new Snowfall();
+    f.resize(390, 664);
+    f.draw({ fillStyle: "", globalAlpha: 1, fillRect: () => {} } as never, 0.05, 0);
+    const before = rects(f);
+    expect(f.drawn).toBe(Math.round((390 * 664) / TOWN_FEEL.snow.flakeArea));
+    f.resize(366, 664);
+    expect(f.drawn).toBeGreaterThan(0);
+    rects(f);
+    expect(f.drawn).toBeLessThan(before.length / 12);
+    f.resize(390, 664);
+    expect(rects(f)).toEqual(before);
   });
 });
