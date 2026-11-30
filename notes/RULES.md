@@ -244,3 +244,5 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   to go more than high." Fable finishes the whole town rebuild (phase 4 included); Opus does the reviews (and review-fix rounds).
 
 - **Helpers on our API credits are Opus only, never Fable** (Eric, Nov 30: "We don't use Fable in the API, just Opus"). This replaces "Fable finishes town work at high" for any helper the director starts.
+
+- **GitHub through `gh api` only (Nov 30):** the built-in GitHub MCP server is retired. PRs: `gh api -X POST repos/ericmueller21k-gif/chessroyale/pulls -f head=<b> -f base=main -F title=@file -F body=@file -F draft=true`; ready: `gh api -X POST .../pulls/<n>/ccr/ready_for_review`; merge: `gh api -X PUT .../pulls/<n>/merge -f merge_method=merge -f sha=<head>`; CI: `.../commits/<sha>/check-runs`. Texts always in files (`-F`), never quoted on the command line. GraphQL and `gh pr` porcelain fail.
