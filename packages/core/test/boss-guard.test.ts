@@ -66,28 +66,30 @@ describe("the verdict", () => {
   });
 
   it("a new account with no online games clearing high floors: weighed as unknownStrength", () => {
-    const climb = Array.from({ length: 20 }, (_, i) => floor(60 + i, 2029 + 31 * i));
+    const climb = Array.from({ length: 24 }, (_, i) => floor(76 + i, floorStrength(76 + i, floorBossCount(76 + i)).rating));
     const v = bossVerdict(climb, "me", null);
     expect(v.flag).toBe(true);
     expect(v.numbers.unknown).toBe(true);
-    expect(v.reasons[0]).toContain("no online strength (counted as 1,500)");
+    expect(v.reasons[0]).toContain("no online strength (counted as 1,800)");
+    // (Floors 60 to 79 won in a row with no online strength: not yet.)
+    expect(bossVerdict(Array.from({ length: 20 }, (_, i) => floor(60 + i, floorStrength(60 + i, floorBossCount(60 + i)).rating)), "me", null).flag).toBe(false);
   });
 
-  it("Boss alone: Very hard (Maia 2500) beaten 6 times in 8 by a 1,300 player flags; 3 times in 8 doesn't", () => {
+  it("Boss alone: Very hard (Maia 2500) beaten 8 times in 10 by a 1,000 player flags; 4 times in 10 doesn't", () => {
     const alone = (i: number, won: boolean): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: won ? "won" : "lost", moves: 45 });
-    expect(bossVerdict(Array.from({ length: 8 }, (_, i) => alone(i, i < 6)), "me", 1300).flag).toBe(true);
-    expect(bossVerdict(Array.from({ length: 8 }, (_, i) => alone(i, i < 3)), "me", 1300).flag).toBe(false);
+    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 8)), "me", 1000).flag).toBe(true);
+    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 4)), "me", 1000).flag).toBe(false);
   });
 
   it("wins too fast: quick wins against strong bosses flag even where the win count alone wouldn't", () => {
-    // (Very hard (Maia 2500) beaten 5 times in 12 by a 1,500 player, each in 12 moves.)
-    const battles = Array.from({ length: 12 }, (_, i): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: i < 5 ? "won" : "lost", moves: i < 5 ? 12 : 50 }));
-    const v = bossVerdict(battles, "me", 1500);
+    // (Very hard (Maia 2500) beaten 6 times in 12 by a 900 player, each in 12 moves.)
+    const battles = Array.from({ length: 12 }, (_, i): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: i < 6 ? "won" : "lost", moves: i < 6 ? 12 : 50 }));
+    const v = bossVerdict(battles, "me", 900);
     expect(v.numbers.tail).toBeGreaterThan(-s.tailBar);
     expect(v.flag).toBe(true);
-    expect(v.reasons[0]).toMatch(/^5 wins in 15 moves or fewer with online strength 1,500: 1 in /);
+    expect(v.reasons[0]).toMatch(/^6 wins in 15 moves or fewer with online strength 900: 1 in /);
     // (The same wins in 40 moves each: not quick, nothing.)
-    expect(bossVerdict(battles.map((b) => ({ ...b, moves: 40 })), "me", 1500).flag).toBe(false);
+    expect(bossVerdict(battles.map((b) => ({ ...b, moves: 40 })), "me", 900).flag).toBe(false);
   });
 
   it("an online raid's result counts only on their own unchecked device", () => {
@@ -106,12 +108,13 @@ describe("looks human now: Release?", () => {
     expect(looksHuman(human, 1)).toBe(true);
   });
 
-  it("fewer than 10 counted matches, a strong one, a high evidence or a short one in place of one: not yet", () => {
+  it("their average, not each one: a strong match among them is fine; fewer than 10 counted, an average too strong or too engine-like: not yet", () => {
+    expect(looksHuman([...human.slice(1), m(20, 2500)], 1)).toBe(true);
     expect(looksHuman(human.slice(1), 1)).toBe(false);
-    expect(looksHuman([...human.slice(1), m(20, 2300)], 1)).toBe(false);
-    expect(looksHuman([...human.slice(1), m(20, 1800, { evidence: 6 })], 1)).toBe(false);
     expect(looksHuman([...human.slice(1), m(20, 1800, { counted: 4 })], 1)).toBe(false);
     expect(looksHuman([...human.slice(1), m(20, null)], 1)).toBe(false);
+    expect(looksHuman(human.map((x) => ({ ...x, perf: 2250 })), 1)).toBe(false);
+    expect(looksHuman(human.map((x) => ({ ...x, evidence: 5 })), 1)).toBe(false);
   });
 
   it("any pooled match at the one-match bar, or a second pooling: never", () => {

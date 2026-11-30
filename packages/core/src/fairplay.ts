@@ -473,9 +473,10 @@ export type FairRelease = Widen<typeof FAIRPLAY.release>;
 
 /**
  * "Looks human now: Release?" (Eric, Nov 29; FAIRPLAY.release): a pooled player's matches since they went in (`inPool`, any order). The
- * newest `matches` with `score.minCounted` counted moves or more each are all at strength `maxPerf` or under and evidence `maxEvidence`
- * or under, and none of `inPool` is at the one-match ban bar. Never on a second pooling (`poolings` 2 or more): a person decides from
- * the whole history. Only ever a suggestion for a person: nothing releases anyone by itself.
+ * newest `matches` with `score.minCounted` counted moves or more each average a strength of `maxPerf` or under and an evidence of
+ * `maxEvidence` or under (averages, as sustained strength's: one match's strength is noisy), and none of `inPool` is at the one-match ban
+ * bar. Never on a second pooling (`poolings` 2 or more): a person decides from the whole history. Only ever a suggestion for a person:
+ * nothing releases anyone by itself.
  */
 export function looksHuman(
   inPool: readonly LevelInput[],
@@ -489,5 +490,7 @@ export function looksHuman(
     .filter((m) => m.counted >= minCounted)
     .sort((a, b) => b.at - a.at)
     .slice(0, r.matches);
-  return newest.length >= r.matches && newest.every((m) => m.perf !== null && m.perf <= r.maxPerf && (m.evidence ?? 0) <= r.maxEvidence);
+  if (newest.length < r.matches || newest.some((m) => m.perf === null)) return false;
+  const avg = (f: (m: LevelInput) => number) => newest.reduce((t, m) => t + f(m), 0) / newest.length;
+  return avg((m) => m.perf!) <= r.maxPerf && avg((m) => m.evidence ?? 0) <= r.maxEvidence;
 }

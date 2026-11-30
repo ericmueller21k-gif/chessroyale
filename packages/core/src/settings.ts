@@ -5375,8 +5375,9 @@ export const FAIRPLAY = {
   /**
    * The way out of the engine pool (Eric, Nov 29; docs/decisions/2026-11-30-boss-results-guard.md). Never automatic: a person's Release.
    * "Looks human now: Release?" (the review page's pool tab and the morning digest): the newest `matches` pooled matches with
-   * `score.minCounted` counted moves or more each all at strength `maxPerf` or under (200 under the one-match bar's `levels.banOnePerf`,
-   * 800 under `levels.poolStrength`) and evidence `maxEvidence` or under, and none since pooling at the one-match bar. Never for a player
+   * `score.minCounted` counted moves or more each averaging a strength of `maxPerf` or under (200 under the one-match bar's
+   * `levels.banOnePerf`, 800 under `levels.poolStrength`) and an evidence of `maxEvidence` or under, and none since pooling at the
+   * one-match bar. Never for a player
    * pooled a second time: a person decides from the whole history. After a Release, a closer watch for `watchDays`: each match is kept
    * and deep-checked at once, in full (fairplay-deep.ts), so one at the one-match bar pools them again within the schedule's next run.
    */
@@ -5401,17 +5402,18 @@ export const FAIRPLAY = {
     /**
      * An honest player's chance to win a battle: Elo's expected score for their strength plus `edge` (the God King's help, learning the
      * powers, Maia's human slips) against the boss's level, held between `minChance` and `maxChance` (no battle is sure either way: the
-     * tower sim's bots lost 1 floor in 4 to bosses 1,000 below them).
+     * tower sim's bots lost 1 floor in 4 to bosses 1,000 below them). Generous on purpose (the simulation: 400 flagged 50 to 80 honest
+     * players per 1,000 whose own edge was up to 600; 700 flags 0 to 2.5).
      */
-    edge: 400,
-    minChance: 0.02,
+    edge: 700,
+    minChance: 0.05,
     maxChance: 0.97,
-    /** No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong. */
-    unknownStrength: 1500,
+    /** No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong (a strong club player). */
+    unknownStrength: 1800,
     duelGames: 5,
     /** A flag: at least `minWins` wins whose chance for an honest player of their strength was 1 in 10^`tailBar` or less. */
     minWins: 5,
-    tailBar: 6,
+    tailBar: 8,
     /**
      * Too fast: a win in `quickMoves` of your own moves or fewer is quick, and at most `quickShare` of an honest player's wins are (the
      * tower sim's bots: 19% of their 477 wins). `quickMin` such wins at 1 in 10^`tailBar` or less flag too.
