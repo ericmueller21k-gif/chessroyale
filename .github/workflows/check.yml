@@ -84,10 +84,10 @@ jobs:
       # number so any four PRs in a row play them all; every push to main plays every pair.)
       KIT_PAIR_SHARE: ${{ github.event_name == 'pull_request' && '4' || '' }}
       KIT_PAIR_ROTATE: ${{ github.event.pull_request.number || 0 }}
+      # (Nov 30, docs/decisions/2026-11-30-migration-checks.md: the four layer twins retired, their migrations done.)
       HALF1: >-
         packages/chess/test/boss-kit-side.test.ts packages/chess/test/several-bosses.test.ts
-        packages/chess/test/boss-kit.test.ts packages/chess/test/square-layer-twin.test.ts
-        packages/chess/test/edge-layer-twin.test.ts packages/chess/test/held-layer-twin.test.ts
+        packages/chess/test/boss-kit.test.ts
       # (Nov 30, Eric's OK: the boss architecture's two parity files, off the unit job, the long pole then; half 2 runs them. The
       # unit job's --exclude lists the same two.)
       PARITY: >-
