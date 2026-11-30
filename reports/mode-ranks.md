@@ -2,38 +2,55 @@
 
 `npx tsx packages/sim/scripts/mode-ranks-sim.ts`. Synthetic players with a known true strength play 50 v 50s and
 Squads through PR 1's own functions (core `mode-ranks.ts`). The match models and their two 50 v 50 readings (`bots`: strength shows
-as little as the rework's bots; `wider`: 4 times as much) are in the script's header. Rules: crowd {"placeWeight":0.7,"scoreBand":0.1,"scoreMinMoves":6,"fullField":2,"perMatch":20,"lossCatchUp":2,"placements":3}; squads {"placeWeight":1,"scoreBand":0.1,"scoreMinMoves":6,"fullField":2,"perMatch":20,"lossCatchUp":2,"placements":3,"shareSoften":100}.
+as little as the rework's bots; `wider`: 4 times as much) are in the script's header. Rules: crowd {"placeWeight":0.7,"scoreBand":0.1,"scoreMinMoves":6,"fullField":2,"perMatch":20,"lossCatchUp":2,"placements":3,"spread":9} (`wider` at spread 2.5); squads {"placeWeight":1,"scoreBand":0.1,"scoreMinMoves":6,"fullField":2,"perMatch":20,"lossCatchUp":2,"placements":3,"shareSoften":100,"spread":1.05}.
 
-## What it says (written by hand from the run below)
+## PR 1b: each mode's spread, Squads' equal places (written by hand from the run below)
 
-- **50 v 50's hidden ratings compress to the mode's luck, and the tiers bunch.** True 900-2100 settles at 1448-1561 (`bots`) or
-  1296-1737 (`wider`); seeded, 76% land in Paragon (`bots`), 88% in Gold or Paragon (`wider`). Not a weight: `placeWeight` 0.7, 0.4
-  and 0 give the same numbers (the cuts are by score, so place and score part carry one signal). It's the match: one 50 v 50 says
-  little about who is better. Two consequences for PR 1 / the director, not this PR: (a) no MODE_RANKS setting spreads the tiers
-  (`modeRankSettings` takes only placements and points from it; Risks 3's "one settings edit per mode" needs a per-mode ladder scale
-  or spread added first); (b) a seed on 1 v 1's scale (the account's Rating) sits off the settle point, so at the season's start a
-  strong player loses 5-16 RP a match until it drifts (section 3, as seeded). Once settled, every lobby case averages −1 to +2.
-- **Eric's cases hold:** among 100 super-strong players a 1200 never loses more than 1 as seeded (settled, the ratings sit close,
-  so it plays as a lobby of equals); among equals about ±17 (10th-90th).
-- **Throwing never pays:** the friend gains 0 to +1 RP a match, each thrower loses 14-15.
-- **Few real players:** alone with bots, no match counts; with one other, half a match's RP; the ranking is as good with 5 real
-  players as with 100 (rank correlation 0.62-0.72).
-- **Squads converges slowly but right** (rank correlation 0.90 at 100; a true 2100 at 1826, still climbing): strangers share each
-  result four ways. `fullField` 3 or 4 sped it a little (1853 / 1879) without better ranking (0.90 / 0.89): left at 2.
-- **Risks 2 confirmed, larger than modeled:** a true 1800 settles at about 1655 solo, 1679 as a duo, 1745 as a full squad (the
-  review's model: 1743 / 1766 / 1783); a 2600 solo at 2335. Settle points don't move with any weight (a solo's share is 1): PR 4's call.
-- **Rounding at small shares is symmetric enough:** a lobby of equals makes or destroys −0.25 to +0.38 RP a member-match at every
-  share from 0.10 to 1 (the sim's shares ran 0.73-1). No change.
+PR 2's run found 50 v 50's tiers bunched, seeds off the mode's scale and bot-filled squads settling low. Two changes
+([the note](../docs/decisions/2026-11-30-mode-ranks-pr1b.md)):
 
-**The one change: 50 v 50's `fullField` 3 → 2** (the hidden rating's step; RP of a full field unchanged).
+- **Each mode's expected score reads a rating gap `spread` times smaller** (`modeExpected`; 50 v 50 9, Squads 1.05). At spread 1 true
+  strength settled at slope 0.11 in 50 v 50 (`bots`), 0.40 (`wider`, run at its own 2.5 here) and 0.70 for full squads. Now each
+  settles on 1 v 1's scale, so the tiers, seeds and bot curve read it unchanged.
+- **Squads' equal place counts as the expected result** (`squadPairScore`), not ½. ½ gave a squad that loses every round a floor of
+  0.21, and a solo's bots (at its rating) carried it 3-4 times over. With ½ kept, a spread of 1.4 sent a solo 1800 to 2368.
 
-| (`npx tsx packages/sim/scripts/mode-ranks-sim.ts crowd.fullField=3` → this run) | Before | After |
+Before: PR 2's code through this same script (`crowd.spread=1 squads.spread=1 wider.spread=1`, the same random draws).
+
+| | Before | After |
 | --- | --- | --- |
-| Rank correlation, hidden vs true, after 100 (`bots` / `wider`) | 0.63 / 0.95 | 0.71 / 0.96 |
-| The same, 10 / 100 real players a lobby (section 5) | 0.65 / 0.60 | 0.72 / 0.68 |
-| RP a match with one other real player (mean moved) | 6.5 | 9.8 |
-| Hidden rating, last among 99 equals | −28 | −19 |
-| Eric's cases (section 3), RP mean | each row | within 1 of before |
+| 50 v 50's tiers, `bots` (section 2: Wood / Silver / Gold / Paragon / Illustrious / Sublime / Radiant) | 0 / 0 / 24 / 76 / 0 / 0 / 0%, bunched | 6 / 13 / 26 / 30 / 18 / 6 / 1% |
+| The same, `wider` | 0 / 3 / 42 / 46 / 8 / 1 / 0%, bunched | 5 / 17 / 27 / 26 / 16 / 7 / 2% |
+| Where true 900 / 1500 / 2100 settle, `bots` (section 3) | 1425 / 1492 / 1563 | 943 / 1505 / 2058 |
+| Rank correlation, hidden vs true, after 100 from 1500 (`bots` / `wider` / Squads) | 0.71 / 0.96 / 0.90 | 0.86 / 0.98 / 0.89 |
+| The seed (section 8, `bots`, 1100 / 1900): placed in | Gold / Paragon | Silver / Illustrious |
+| The same: RP a match, first 10 ranked; hidden moved over 13 | +1 / 0; +356 / −361 | +1 / 0; +20 / −8 |
+| Eric's cases as seeded (section 3, `bots`): 1200 among 1900s, RP mean and worst | +16, −1 | +1, −16 |
+| The same: 1900 among 1200s | −15, −41 | 0, −25 |
+| Squads, true 1800 (section 6, 7 real squads): solo / duo / full | 1626 / 1709 / 1746 | 1780 / 1807 / 1796 |
+| Squads, true 1200: solo / duo / full | 1394 / 1360 / 1327 | 1212 / 1224 / 1211 |
+| Full squads' settle slope | 0.70 | 0.98 |
+| Throwing (section 4): the friend's RP a match; each thrower's | 0 to +1; −14 to −15 | 0 to +1; −14 to −15 |
+| A settled hidden rating's step, last among 99 equals | −19 | −2 |
+
+- **The seed's first 10 RP were near even before too:** three placements at RD 350 dragged a seed about 360 to the compressed
+  settle point (so the strong were placed Paragon). PR 2's −5 to −16 a match was section 3's "as seeded" lobby, everyone sure at
+  their strength; that lobby now plays as the settled one.
+- **Eric's cases:** throwing still never pays. A 1200 among 1900s is still expected to beat 39% of them, so last costs −16 (among
+  equals −20). The as-seeded −1 came from the off-scale seed; settled lobbies cost −16 before too.
+- **Slower from scratch:** one 50 v 50 says little, so an unseeded true 2100 is at 1887 after 100 matches (it stopped at 1561
+  before). 60% start from a seed.
+- **Squads' noise:** section 6's solo at 1500 (1465) is one probe's luck. The unit test's model over 6 seeds gives a solo
+  1471-1537 (mean 1500) against a full squad's 1501. A 2600 solo settles near 2515: its bots stop at 2400, where the bot curve ends
+  (PR 4 could count capped bots in the squad's strength).
+
+## What it says (PR 2's reading, still true)
+
+- **Throwing never pays.** The friend gains 0 to +1 RP a match; each thrower loses 14-15.
+- **Few real players:** alone with bots, no match counts. With one other real player, half a match's RP. Rank correlation is
+  0.60 with 2 real players and 0.80-0.85 with 5 to 100.
+- **Rounding at small shares is symmetric enough** (section 7).
+- **PR 2's one change:** 50 v 50's `fullField` 3 → 2, the hidden rating's step (rank correlation 0.63 → 0.71 then).
 
 ## 1. Convergence from 1500
 
@@ -42,25 +59,25 @@ Hidden rating (median) and tier of the median ladder after 10, 30 and 100 matche
 
 | Mode | True | Hidden @10 / 30 / 100 | Tier @10 / 30 / 100 | Within 100 (match) | Within 100 @100 |
 | --- | --- | --- | --- | --- | --- |
-| 50 v 50 (bots) | 900 | 1436 / 1444 / 1448 | Gold / Gold / Gold | never | 0% |
-| 50 v 50 (bots) | 1200 | 1467 / 1469 / 1470 | Gold / Gold / Gold | never | 0% |
-| 50 v 50 (bots) | 1500 | 1505 / 1504 / 1499 | Paragon / Paragon / Paragon | 2 | 89% |
-| 50 v 50 (bots) | 1800 | 1542 / 1537 / 1534 | Paragon / Paragon / Paragon | never | 0% |
-| 50 v 50 (bots) | 2100 | 1559 / 1567 / 1561 | Paragon / Paragon / Paragon | never | 0% |
-| 50 v 50 (wider) | 900 | 1303 / 1297 / 1296 | Gold / Gold / Gold | never | 0% |
-| 50 v 50 (wider) | 1200 | 1395 / 1385 / 1389 | Gold / Gold / Gold | 9 | 7% |
-| 50 v 50 (wider) | 1500 | 1492 / 1496 / 1496 | Gold / Paragon / Paragon | 2 | 96% |
-| 50 v 50 (wider) | 1800 | 1620 / 1617 / 1619 | Paragon / Paragon / Paragon | 92 | 3% |
-| 50 v 50 (wider) | 2100 | 1726 / 1740 / 1737 | Illustrious / Illustrious / Illustrious | never | 0% |
-| Squads | 900 | 1325 / 1272 / 1206 | Gold / Gold / Silver | never | 0% |
-| Squads | 1200 | 1416 / 1389 / 1344 | Gold / Gold / Gold | 43 | 31% |
-| Squads | 1500 | 1503 / 1497 / 1492 | Paragon / Paragon / Paragon | 2 | 73% |
-| Squads | 1800 | 1602 / 1626 / 1653 | Paragon / Paragon / Paragon | 40 | 33% |
-| Squads | 2100 | 1688 / 1736 / 1826 | Paragon / Paragon / Illustrious | never | 4% |
+| 50 v 50 (bots) | 900 | 1404 / 1289 / 1162 | Gold / Gold / Silver | never | 9% |
+| 50 v 50 (bots) | 1200 | 1447 / 1372 / 1312 | Gold / Gold / Gold | 29 | 45% |
+| 50 v 50 (bots) | 1500 | 1505 / 1506 / 1488 | Paragon / Paragon / Paragon | 1 | 54% |
+| 50 v 50 (bots) | 1800 | 1567 / 1632 / 1707 | Paragon / Paragon / Paragon | 32 | 48% |
+| 50 v 50 (bots) | 2100 | 1589 / 1730 / 1887 | Paragon / Paragon / Illustrious | never | 21% |
+| 50 v 50 (wider) | 900 | 1172 / 1077 / 1031 | Gold / Silver / Silver | 35 | 53% |
+| 50 v 50 (wider) | 1200 | 1321 / 1260 / 1243 | Gold / Gold / Gold | 6 | 87% |
+| 50 v 50 (wider) | 1500 | 1484 / 1491 / 1490 | Gold / Paragon / Paragon | 1 | 94% |
+| 50 v 50 (wider) | 1800 | 1707 / 1745 / 1773 | Paragon / Paragon / Illustrious | 6 | 91% |
+| 50 v 50 (wider) | 2100 | 1866 / 1984 / 2041 | Illustrious / Illustrious / Sublime | 24 | 96% |
+| Squads | 900 | 1304 / 1226 / 1150 | Gold / Gold / Silver | never | 9% |
+| Squads | 1200 | 1409 / 1382 / 1332 | Gold / Gold / Gold | 23 | 45% |
+| Squads | 1500 | 1502 / 1499 / 1498 | Paragon / Paragon / Paragon | 3 | 62% |
+| Squads | 1800 | 1605 / 1635 / 1689 | Paragon / Paragon / Paragon | 30 | 49% |
+| Squads | 2100 | 1705 / 1776 / 1887 | Paragon / Paragon / Illustrious | never | 19% |
 
-- 50 v 50 (bots): rank correlation of hidden and true 0.71 after 100.
-- 50 v 50 (wider): rank correlation of hidden and true 0.96 after 100.
-- Squads: rank correlation of hidden and true 0.90 after 100.
+- 50 v 50 (bots): rank correlation of hidden and true 0.86 after 100.
+- 50 v 50 (wider): rank correlation of hidden and true 0.98 after 100.
+- Squads: rank correlation of hidden and true 0.89 after 100.
 
 ## 2. Tier spread over a seeded field
 
@@ -68,26 +85,30 @@ The same 2000 players, seeded as the design says (60% from a noisy other rating,
 
 | Mode | Wood | Silver | Gold | Paragon | Illustrious | Sublime | Radiant | Pearlescent | Transcendent | Flag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 50 v 50 (bots) | 0% | 0% | 24% | 76% | 0% | 0% | 0% | 0% | 0% | **bunched** |
-| 50 v 50 (wider) | 0% | 3% | 42% | 46% | 8% | 1% | 0% | 0% | 0% | **bunched** |
-| Squads | 2% | 13% | 34% | 31% | 15% | 3% | 1% | 0% | 0% | ok |
+| 50 v 50 (bots) | 6% | 13% | 26% | 30% | 18% | 6% | 1% | 0% | 0% | ok |
+| 50 v 50 (wider) | 5% | 17% | 27% | 26% | 16% | 7% | 2% | 0% | 0% | ok |
+| Squads | 6% | 14% | 28% | 27% | 17% | 6% | 1% | 0% | 1% | ok |
 
 ## 3. Eric's lobby cases
 
 One player among 99 real players, all sure (RD 60, each rank at its rating), 1500 matches each: RP a match (mean, 10th-90th), the share
 that lose RP, the worst. **As seeded:** every hidden rating at its true strength (the season's start, seeded from the account's
-Rating). **As settled:** every hidden rating where that strength settles in section 1 (shown), which is what the field converges to.
+Rating). **As settled:** every hidden rating where that strength settles (shown): a field of 600 seeded at its true strength, after
+100 matches, which is what the field converges to. Where they settle (the median by band, true 900 / 1200 / 1500 / 1800 / 2100):
+
+- `bots` (spread 9): true 900-2100 settle at 943 / 1224 / 1505 / 1776 / 2058; slope 0.94, so the spread that makes it 1 is 9.6.
+- `wider` (spread 2.5): true 900-2100 settle at 999 / 1238 / 1482 / 1772 / 2096; slope 0.97, so the spread that makes it 1 is 2.6.
 
 | Reading | True strengths | Seeded: RP mean | 10th-90th | Lose RP | Worst | Settled at | Settled: RP mean | 10th-90th | Lose RP | Worst |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| bots | 1500 among equals (1500) | 0 | -17 to +16 | 51% | -21 | 1499 v 1499 | +1 | -16 to +17 | 46% | -21 |
-| bots | 1200 among "100 super strong players" (1900) | +17 | 0 to +36 | 5% | -1 | 1470 v 1543 | +1 | -16 to +20 | 52% | -17 |
-| bots | 1400 in a strong lobby (1700) | +13 | -4 to +31 | 19% | -6 | 1489 v 1522 | +0 | -16 to +18 | 51% | -19 |
-| bots | 1900 in a weak lobby (1200) | -16 | -32 to -2 | 96% | -41 | 1543 v 1470 | -1 | -17 to +14 | 49% | -25 |
-| wider | 1500 among equals (1500) | 0 | -17 to +16 | 51% | -21 | 1496 v 1496 | +0 | -16 to +17 | 48% | -21 |
-| wider | 1200 among "100 super strong players" (1900) | +8 | -1 to +29 | 34% | -1 | 1389 v 1658 | +2 | -7 to +22 | 62% | -7 |
-| wider | 1400 in a strong lobby (1700) | +9 | -6 to +28 | 37% | -6 | 1461 v 1578 | +1 | -14 to +20 | 55% | -14 |
-| wider | 1900 in a weak lobby (1200) | -5 | -13 to 0 | 81% | -36 | 1658 v 1389 | +1 | -6 to +7 | 30% | -29 |
+| bots | 1500 among equals (1500) | +1 | -16 to +17 | 46% | -20 | 1505 v 1505 | 0 | -16 to +16 | 49% | -20 |
+| bots | 1200 among "100 super strong players" (1900) | +1 | -15 to +19 | 51% | -16 | 1224 v 1870 | 0 | -15 to +19 | 54% | -16 |
+| bots | 1400 in a strong lobby (1700) | +0 | -16 to +18 | 50% | -18 | 1411 v 1686 | +1 | -16 to +17 | 47% | -18 |
+| bots | 1900 in a weak lobby (1200) | +0 | -16 to +13 | 44% | -25 | 1870 v 1224 | 0 | -16 to +13 | 45% | -24 |
+| wider | 1500 among equals (1500) | +0 | -17 to +17 | 48% | -20 | 1482 v 1482 | +0 | -17 to +16 | 46% | -20 |
+| wider | 1200 among "100 super strong players" (1900) | +2 | -7 to +22 | 61% | -7 | 1238 v 1880 | +1 | -7 to +20 | 65% | -7 |
+| wider | 1400 in a strong lobby (1700) | +0 | -13 to +19 | 54% | -14 | 1400 v 1675 | 0 | -14 to +19 | 57% | -14 |
+| wider | 1900 in a weak lobby (1200) | +1 | -6 to +6 | 33% | -29 | 1880 v 1238 | +2 | -6 to +7 | 27% | -24 |
 
 ## 4. A party throwing for a friend
 
@@ -95,14 +116,14 @@ Rating). **As settled:** every hidden rating where that strength settles in sect
 
 | Reading | Party | Teammates | Friend's RP a match | Friend's median place | Each teammate's RP a match |
 | --- | --- | --- | --- | --- | --- |
-| bots | 4 | honest | +1 | 49 | +0 |
+| bots | 4 | honest | +0 | 50 | 0 |
 | bots | 4 | throw | +0 | 48 | -14 |
-| bots | 8 | honest | +0 | 50 | +0 |
-| bots | 8 | throw | +1 | 46 | -14 |
-| wider | 4 | honest | 0 | 50 | 0 |
-| wider | 4 | throw | +0 | 50 | -15 |
-| wider | 8 | honest | 0 | 53 | 0 |
-| wider | 8 | throw | +0 | 47 | -15 |
+| bots | 8 | honest | +0 | 49 | 0 |
+| bots | 8 | throw | +1 | 44 | -14 |
+| wider | 4 | honest | 0 | 52 | +0 |
+| wider | 4 | throw | +0 | 49 | -14 |
+| wider | 8 | honest | +0 | 51 | 0 |
+| wider | 8 | throw | +1 | 46 | -15 |
 
 ## 5. Few real players
 
@@ -110,29 +131,33 @@ Rating). **As settled:** every hidden rating where that strength settles in sect
 
 | Real players a lobby | Counted matches (of 30000) | Rank corr. hidden vs true | Median miss @100 | Mean RP moved | 90th pct |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 0 | – | 250 | – | – |
-| 2 | 30000 | 0.62 | 232 | 9.8 | 15 |
-| 5 | 30000 | 0.62 | 227 | 12.6 | 23 |
-| 10 | 30000 | 0.72 | 224 | 11.3 | 21 |
-| 25 | 30000 | 0.69 | 207 | 10.6 | 20 |
-| 100 | 30000 | 0.68 | 217 | 10.4 | 19 |
+| 1 | 0 | – | 256 | – | – |
+| 2 | 30000 | 0.60 | 167 | 10.2 | 13 |
+| 5 | 30000 | 0.81 | 150 | 12.8 | 24 |
+| 10 | 30000 | 0.80 | 131 | 11.6 | 22 |
+| 25 | 30000 | 0.82 | 140 | 10.9 | 21 |
+| 100 | 30000 | 0.85 | 116 | 10.6 | 20 |
 
 ## 6. Bot-heavy Squads: where a player settles
 
-A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 1000 matches; settled = the mean hidden rating over matches 501-1000 (each person's).
+A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 4000 matches; settled = the mean hidden rating over matches 1001-4000 (each person's: a solo's wanders most, since three quarters of its squad play at its own rating, so 1000 matches left it about ±35).
 
 | True | Field | Solo (1 + 3 bots) | Duo (2 + 2 bots) | Full squad |
 | --- | --- | --- | --- | --- |
-| 1500 | 7 real squads | 1490 | 1467 | 1509 |
-| 1500 | 1 real, 6 bot squads | 1466 | 1488 | 1528 |
-| 1800 | 7 real squads | 1655 | 1679 | 1745 |
-| 1800 | 1 real, 6 bot squads | 1802 | 1768 | 1758 |
-| 2600 | 7 real squads | 2335 | 2486 | 2449 |
-| 2600 | 1 real, 6 bot squads | 2329 | 2547 | 2580 |
+| 1200 | 7 real squads | 1212 | 1224 | 1211 |
+| 1200 | 1 real, 6 bot squads | 1250 | 1261 | 1220 |
+| 1500 | 7 real squads | 1465 | 1503 | 1504 |
+| 1500 | 1 real, 6 bot squads | 1514 | 1478 | 1504 |
+| 1800 | 7 real squads | 1780 | 1807 | 1796 |
+| 1800 | 1 real, 6 bot squads | 1752 | 1803 | 1799 |
+| 2600 | 7 real squads | 2515 | 2583 | 2636 |
+| 2600 | 1 real, 6 bot squads | 2542 | 2564 | 2636 |
+
+- Full squads' settle slope (1200 to 1800, 7 real squads): 0.98 at spread 1.05, so the spread that makes it 1 is 1.08.
 
 ## 7. Rounding at small shares (Squads)
 
-The shares the seeded Squads run saw (198400 member-matches): min 0.73, 1st pct 0.96, 10th 0.99, median 1.00; under 1: 27%, under 0.5: 0%.
+The shares the seeded Squads run saw (198400 member-matches): min 0.73, 1st pct 0.96, 10th 0.99, median 1.00; under 1: 41%, under 0.5: 0%.
 RP by place (modePoints) for a settled member among 8 equal settled squads (E 0.5, rank at the rating), and the RP a lobby makes or destroys on average (1 × 1st + 1 × 2nd + 2 × 3rd + 4 × 5th, over 8: 0 is symmetric).
 
 | Share | 1st | 2nd | 3rd-4th | 5th-8th | Mean a member |
@@ -147,4 +172,18 @@ RP by place (modePoints) for a settled member among 8 equal settled squads (E 0.
 | 0.75 | +15 | +11 | +4 | -9 | -0.25 |
 | 1.00 | +20 | +14 | +6 | -11 | 0.25 |
 
-(81 s.)
+## 8. The seed: a settled player's first 10 ranked matches
+
+A player settled elsewhere (an account Rating that reads their true strength) starts 50 v 50 at the season's start, seeded from it,
+among 99 real players drawn from section 3's settled field (each where it settled). 100 tries: where the 3 placements put them (the
+median try's tier), the RP a match over their first 10 ranked matches (the mean over tries, and the 10th-90th of a try's mean), and how far the hidden
+rating moved over the 13 matches.
+
+| Reading | True (and Rating) | Seeded at | Settles at | Placed | RP a match, first 10 | 10th-90th | Hidden moved over 13 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| bots | 1100 | 1100 | 1130 | Silver | +1 | -4 to +8 | +20 |
+| bots | 1900 | 1900 | 1870 | Illustrious | +0 | -5 to +7 | -8 |
+| wider | 1100 | 1100 | 1158 | Silver | +1 | -4 to +9 | +30 |
+| wider | 1900 | 1900 | 1880 | Illustrious | +1 | -5 to +7 | -5 |
+
+(54 s.)

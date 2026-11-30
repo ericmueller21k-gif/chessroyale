@@ -21,7 +21,8 @@ players... you should not lose a lot"); Squads' RP "entirely on your placement".
 | The profile card's 1v1 / 50 v 50 / Squads menu (two of its entries empty today) | `app/src/public-profile.ts` (`RANKED_MODES`) |
 
 Every mode's settings are `RANKED_1V1` with its own placements and points (core `modeRankSettings(mode)`), so `rankView`,
-`placeLadder` and `pointsFor` take them unchanged and every mode's hidden rating is on one scale.
+`placeLadder` and `pointsFor` take them unchanged, and every mode's hidden rating is on one scale: each mode's expected score reads a
+rating gap `spread` times smaller (PR 1b; c), so its luckier results settle on 1 v 1's scale instead of bunching.
 
 ## 2. How a match becomes RP
 
@@ -54,13 +55,18 @@ Every mode's settings are `RANKED_1V1` with its own placements and points (core 
 - **A leaver** gets the place part only (no credit for a good score before leaving): the last place still open, as today.
 
 **Squads: placement only** (Eric). Your squad's place of 8 (1, 2, 3 = 3rd-4th, 5 = 5th-8th) against each other counted squad's: 1
-ahead, ½ equal, 0 behind. Every member gets the same result; their RP can differ a little, by their share (c).
+ahead, 0 behind, and an equal place your expected result against them (`squadPairScore`, PR 1b: four squads share 5th-8th without
+meeting, so ½ gave a squad that loses every round a floor of 0.21; among equals it's still ½). Every member gets the same result;
+their RP can differ a little, by their share (c).
 
 ### c. The expected result (E): "judged against the lobby's average"
 
-`E` against each opponent is Glicko-1's expected score from the two hidden ratings (the opponent's uncertainty flattening it), and
-your match's `E` is its average over the field: your expected share of the lobby. In a lobby of 100 super strong players a weaker
-player's `E` is small, so finishing low costs little and finishing high pays a lot.
+`E` against each opponent is Glicko-1's expected score from the two hidden ratings (the opponent's uncertainty flattening it), with
+the gap read `spread` times smaller (`modeExpected`; `MODE_RANKS`: 50 v 50 9, Squads 1.05; PR 1b), and your match's `E` is its
+average over the field: your expected share of the lobby. A match carries more luck than a 1 v 1 game: read as 1 v 1 reads a gap, true
+900-2100 settled within 1425-1563 in 50 v 50 and its tiers bunched (76% in Paragon). In a lobby of 100 super strong players a weaker
+player's `E` is smaller (a 1200 among 1900s: 0.39, the share 50 v 50's luck gives it), so finishing low costs less than among equals
+and finishing high pays more.
 
 - **A squad's strength** is the mean hidden rating of its **people** (`squadStrength`). Bots never count: ranked Squads' fill bots
   play at that mean (`squadFillBotSkill`, through the bot curve as a leaver's bot), so the squad plays at the level its people's
@@ -77,7 +83,7 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
 
 ### d. The hidden rating and the RP
 
-- **Hidden rating:** Glicko-1 with the match as one rating period against the field, each pair weighted `w = min(1, fullField / n)`
+- **Hidden rating:** Glicko-1 at the mode's spread with the match as one rating period against the field, each pair weighted `w = min(1, fullField / n)`
   (`n` opponents; `fullField` 2 in both (50 v 50's was 3 until PR 2's sim, Nov 30): a whole match is worth about that many 1 v 1 games,
   however many play).
 - **RP:** `(2 × perMatch × (S − E) + the catch-up) × min(1, n / fullField) × your share`, `S` and `E` the field's averages. On a
@@ -88,29 +94,31 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
   **50 v 50's last place** (the worst place among the real players who didn't leave, `crowdLastPlace`: a bot cut below or a
   leaver below doesn't lift you off it; ties all count) **never gains RP** (Eric's rule; the hidden rating may still rise).
 
-| A 50 v 50 of 100 real players, all settled (worked out by PR 1's code, place alone) | E | Finish | RP | Hidden rating |
+| A 50 v 50 of 100 real players, all settled (worked out by PR 1b's code, place alone) | E | Finish | RP | Hidden rating |
 | --- | --- | --- | --- | --- |
 | You 1500 among 1500s | 0.50 | 50th | 0 | 0 |
-| You 1500 among 1500s | 0.50 | last | −21 | −19 |
-| You 1500 among 1500s | 0.50 | 1st | +21 | +19 |
-| You 1400 among 1700s (a strong lobby) | 0.15 | last | −6 | −6 |
-| You 1400 among 1700s | 0.15 | 10th | +32 | +30 |
-| You 1200 among 1900s (Eric's "super strong" lobby) | 0.02 | last | −1 | −1 |
-| The same, your rank 400 above your hidden rating (worth 1600) | 0.02 | last | −1 | −1 |
-| The same, an equal points a move (place and score) | 0.02 | last | 0 | +5 |
-| You 1900 among 1200s | 0.98 | 10th | −3 | −3 |
-| You 1900 among 1200s | 0.98 | 1st | +1 | +1 |
-| You 1500 and one other real player (1500), you 2nd | 0.50 | last | −10 | −10 |
+| You 1500 among 1500s | 0.50 | last | −20 | −2 |
+| You 1500 among 1500s | 0.50 | 1st | +20 | +2 |
+| You 1400 among 1700s (a strong lobby) | 0.45 | last | −18 | −2 |
+| You 1400 among 1700s | 0.45 | 10th | +18 | +2 |
+| You 1200 among 1900s (Eric's "super strong" lobby) | 0.39 | last | −16 | −2 |
+| The same, your rank 400 above your hidden rating (worth 1600) | 0.39 | last | −23 | −2 |
+| The same, an equal points a move (place and score) | 0.39 | last | −10 | −1 |
+| You 1900 among 1200s | 0.61 | 10th | +12 | +1 |
+| You 1900 among 1200s | 0.61 | 1st | +16 | +2 |
+| You 1500 and one other real player (1500), you 2nd | 0.50 | last | −10 | −1 |
 
 (The RP include the catch-up, which moves a rank toward its hidden rating by at most 10; the engine score adds to or takes from the
-place part by up to 30% of each pair. Before the fix round the rank-above row was −11 and the equal-score row +6.)
+place part by up to 30% of each pair. A settled hidden rating moves about ±2 a match at 50 v 50's spread, since one match says
+little; the rank moves by RP as before. Before PR 1b, read as 1 v 1 reads a gap, the strong-lobby rows' E were 0.15 and 0.02 and
+last among 1900s cost −1; once ratings settled they sat close and cost about −16 anyway (reports/mode-ranks.md, section 3).)
 
 ### e. Placements, seeding, leavers, holds
 
 - **Placements:** 3 counted matches per mode (each compares you with many players; 1 v 1 has 5), then placed from the hidden rating,
-  at most Radiant 5 0. "Placement N/3" until then. Thin ones before launch: 3 wins against one settled 1500 place a player at 1784
-  (RD 190); PR 2's spread check looks at it.
-- **Seeding** (anti-smurf): 50 v 50 from the account's move-quality Rating (`users.rating`, clamped 800-2400), else the 1 v 1
+  at most Radiant 5 0. "Placement N/3" until then. Thin ones before launch: 3 wins against one settled 1500 place a player at 1613 in
+  50 v 50 (RD 344: at its spread one match says little; 1784 before PR 1b) and 1789 in Squads (RD 196).
+- **Seeding** (anti-smurf; on 1 v 1's scale, which is the mode's own since PR 1b, so a settled player starts near even): 50 v 50 from the account's move-quality Rating (`users.rating`, clamped 800-2400), else the 1 v 1
   rating, else 1500; Squads from the 50 v 50 rating, else the 1 v 1 rating, else the Rating, else 1500. RD 350.
 - **Leaving** (Nov 9's rules, as 1 v 1): before move 1 a dodge (`dodgeRp`, a mark, no hidden-rating change); after it a leave (the
   last place still open as the result; in Squads, the worst place the squad could still finish, `worstPlacement`, while the
@@ -153,6 +161,7 @@ place part by up to 30% of each pair. Before the fix round the rank-above row wa
 | --- | --- | --- |
 | 1 | **The math** (this branch): core `mode-ranks.ts` (pair results, the field's Glicko-1, RP, a squad's strength, placements, seeding, the leaver bot's skill), `MODE_RANKS` in settings.ts, unit tests. No stored data, no screens | ranked, targeted, xhigh |
 | 2 | **Measure:** `packages/sim/scripts/mode-ranks-sim.ts` → `reports/mode-ranks.md`: convergence from 1500, the tier spread, Eric's three lobby cases, a party throwing for a friend, few real players, bot-heavy Squads; the weights tuned in settings | ranked, targeted, high |
+| 1b | **Fix the math before it's stored** (PR 2's findings): each mode's `spread` in its expected score, Squads' equal places counted as expected, the sim's settled field and seed section | ranked, targeted, xhigh |
 | 3 | **50 v 50 recorded:** the table and column, the join snapshot, the fresh-row write, leaves, the leaver bot at its level, each player's `perMove` kept at every cut (the runner), a `PAUSE_MODE_RANKS` kill switch, account data and privacy, the results message's optional `rank`, `/api/ladder?mode=50v50`, the profile API | ranked, **full lane**, xhigh |
 | 4 | **Squads recorded:** the same through `squads-do.ts` (its `ranked: false` goes), a squad's strength from the join snapshot, ranked fill bots at `squadFillBotSkill`, `?mode=squads` | ranked + director, **full lane**, xhigh |
 | 5 | **Screens:** the podium's and Squads' rank line, the profile card's entries, home's line, the ladder's mode pick, the FAQ | hub + director, targeted, high |
@@ -168,9 +177,11 @@ stray entry shifts a window without a sign.
 through the bot curve (`botSkillForRating`), so a party of one's three bots follow its own rating: whatever flattens results
 (Squads' tied places: a squad 100 above seven equals scores about 0.62 against Glicko's 0.64) counts about 3× in where it settles,
 and slowly (the review's model: a true 1800 settles near 1743 alone, 1766 as a duo, 1783 as a full squad; a curve 50 too strong
-settles a true 1500 near 1600; a true 2600 alone near 2456, its bots capped at 2400). PR 2's sim reports solo and duo squads
-against full ones. (3) Few real players pre-launch: the weights keep moves small, and the
-first season's tiers may bunch (one settings edit per mode). (4) About 100 more row updates a 50 v 50, inside writes already made.
+settles a true 1500 near 1600; a true 2600 alone near 2456, its bots capped at 2400). PR 2's sim measured 1626 / 1709 / 1746. PR 1b
+found the cause: an equal place counted ½ gave a squad that loses every round a floor of 0.21. Counted as expected, with Squads'
+spread 1.05, it measures 1780 / 1807 / 1796; a 2600 alone still settles near 2515, its bots capped at 2400. (3) Few real players
+pre-launch: the weights keep moves small. If real players show more (or less) strength than today's bots, a mode's tiers spread too
+wide (or bunch): one settings edit per mode, its `spread` (PR 1b). (4) About 100 more row updates a 50 v 50, inside writes already made.
 
 ## 6. Calls made (Eric can reverse any)
 
@@ -182,3 +193,6 @@ first season's tiers may bunch (one settings edit per mode). (4) About 100 more 
 6. The fix round (Nov 29; `docs/decisions/2026-11-29-mode-ranks-fixes.md`): a squad's strength from its people only, its fill bots
    at their mean, each member's share (softened by k = 100 in the delta round); the loss catch-up scaled; 50 v 50's last place
    (among the real players who stayed) never gains RP; points a move over the moves both played.
+7. PR 1b (Nov 30; `docs/decisions/2026-11-30-mode-ranks-pr1b.md`): each mode's expected score reads a gap `spread` times smaller
+   (50 v 50 9, Squads 1.05), not a ladder mapping, so the hidden rating settles on 1 v 1's scale; Squads' equal place counts as
+   the expected result, not ½.

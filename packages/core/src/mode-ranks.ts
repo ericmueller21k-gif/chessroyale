@@ -90,7 +90,7 @@ const gAt = (q: number, rd: number) => 1 / Math.sqrt(1 + (3 * q * q * rd * rd) /
 /**
  * Your expected score against one opponent in a mode (0-1): Glicko-1's, with the rating gap read `spread` (MODE_RANKS) times smaller.
  * A 50 v 50 or a Squads bracket carries more luck than a 1 v 1 game, so the same gap is a smaller edge; read as 1 v 1 reads it, the
- * hidden ratings bunched toward the start (true 900-2100 within 1448-1561 in 50 v 50: reports/mode-ranks.md) and every tier, seed
+ * hidden ratings bunched toward the start (true 900-2100 within 1425-1563 in 50 v 50: reports/mode-ranks.md) and every tier, seed
  * and bot curve read them on the wrong scale. Read this way, they settle on 1 v 1's scale. Spread 1: 1 v 1's expectedScore.
  */
 export function modeExpected(me: HiddenRating, opp: HiddenRating, spread: number): number {
@@ -367,8 +367,8 @@ type SquadPerson = SquadEntrant["people"][number];
  * Your squad's result against another (Squads: placement alone): ahead 1, behind 0, and an equal place your expected result against
  * them. Four squads share 5th-8th and two 3rd-4th without having played each other, so an equal place says nothing about which is
  * better; counted as ½, it gave a squad that loses every round a floor of about 0.21 against everyone, so weak squads' ratings floated
- * up (a true 1200 squad settled near 1324) and a squad of mostly fill bots, playing at its people's rating, carried that 3 or 4 times
- * over (a true 1800 alone with three bots settled near 1667, a full squad 1755: PR 1b, reports/mode-ranks.md). Among equals, still ½.
+ * up (a true 1200 squad settled near 1327) and a squad of mostly fill bots, playing at its people's rating, carried that 3 or 4 times
+ * over (a true 1800 alone with three bots settled near 1626, a full squad 1746: PR 1b, reports/mode-ranks.md). Among equals, still ½.
  */
 export function squadPairScore(place: number, own: HiddenRating, theirPlace: number, theirs: HiddenRating, m: Pick<ModeRankRules, "spread"> = MODE_RANKS.squads): number {
   return place < theirPlace ? 1 : place > theirPlace ? 0 : modeExpected(own, theirs, m.spread);

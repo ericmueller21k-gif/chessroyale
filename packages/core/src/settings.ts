@@ -4002,18 +4002,19 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  * - `lossCatchUp`: on a loss, a catch-up that would deepen it (the rank above the hidden rating) counts min(1, lossCatchUp ×
  *   (expected − result)) of itself, so a near-expected finish costs little (a full loss among equals, 0.5 below: all of it).
  * - `placements`: counted matches before a rank shows (1 v 1 has 5); then placed from the hidden rating, at most Radiant 5 0.
- * - `spread`: how much luckier the mode is than a 1 v 1 game. Its expected score reads a rating gap `spread` times smaller (a gap of
- *   600 in 50 v 50 is the edge 60 is in 1 v 1, at 10), so the hidden rating stays on 1 v 1's scale, and the tiers, seeds and bot
- *   curve read it as they read 1 v 1's. Set to 1 ÷ the slope at which true strength settles without it (reports/mode-ranks.md:
- *   true 900-2100 settled within 1448-1561 in 50 v 50, 76% in Paragon); after launch, from the slope of settled mode ratings on
- *   the same players' 1 v 1 ratings (1 when it's right).
+ * - `spread` (PR 1b, Nov 30): how much luckier the mode is than a 1 v 1 game. Its expected score reads a rating gap `spread` times
+ *   smaller (in 50 v 50 a gap of 900 is the edge 100 is in 1 v 1), so the hidden rating settles on 1 v 1's scale and the tiers,
+ *   seeds and bot curve read it as they read 1 v 1's. Without it 50 v 50's true 900-2100 settled within 1425-1563 (76% in Paragon).
+ *   Set to 1 ÷ the slope at which true strength settles at spread 1 (reports/mode-ranks.md: 50 v 50 0.11 with today's bot-like
+ *   players, so 9; 0.40 if real players show 4 times the gap, so 2.5; Squads 0.94 once its equal places count as expected, so
+ *   1.05); after launch, 1 ÷ the slope of players' settled mode ratings on their 1 v 1 ratings, times the spread they settled at.
  * - `shareSoften` (Squads): a member's share of the squad's result is min(1, (their deviation² + shareSoften²) ÷ (the squad's mean
  *   deviation² + shareSoften²)): a settled player with brand-new teammates still moves little (about 0.13 of a match with three),
  *   with teammates a little less sure (about 9 days away, deviation 80) almost fully (0.87). So teammates' RP can differ a little.
  */
 export const MODE_RANKS = {
   crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 9 },
-  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1 },
+  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1.05 },
 };
 
 /**

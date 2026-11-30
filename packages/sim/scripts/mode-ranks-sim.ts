@@ -13,13 +13,13 @@
  * log terms: the rework's "wider" reading, which put the rank correlation of strength and place at 0.5-0.8). The cuts are CROWD_CUTS
  * with CROWD_REWORK's carry; the cut take the places just below everyone still in, the better first; the last two are placed by
  * the game's result (half the games decided, mostly by luck) or their score. Squads: a squad's strength is its seats' mean (a fill
- * bot's strength: botRatingForSkill(squadFillBotSkill), as the lobby will play it), each bracket match won with Glicko's expected
+ * bot's strength: botRatingForSkill(squadFillBotSkill) unrounded, as the lobby will play it), each bracket match won with Glicko's expected
  * score at those strengths. Each 50 v 50 reading runs at its own `spread` (MODE_RANKS): `bots` at the setting, `wider` at WIDER_SPREAD
  * (what it would be set to if real players showed that much strength; `wider.spread=` overrides it), so each shows the rules tuned.
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating } from "@chessroyale/core";
+import { BOT_LOBBY, CROWD_CUTS, CROWD_REWORK, MODE_RANKS, botRatingForSkill, expectedScore, ladderRating, mulberry32, placeLadder, rankView, type HiddenRating } from "@chessroyale/core";
 import { drawBracket, placements, reportWinner } from "@chessroyale/chess/squads";
 import {
   crowdRankOf,
@@ -197,10 +197,15 @@ interface SquadSeat {
 /** A squad: its people (1-4) and, for the rest of its 4 seats, ranked fill bots at its people's level. */
 type Squad = { id: string; people: SquadSeat[] };
 
-/** A squad's true strength as it plays: its people's truths and its fill bots', each bot at botRatingForSkill(squadFillBotSkill). */
+/**
+ * A squad's true strength as it plays: its people's truths and its fill bots', each bot at the rating its temperature plays like
+ * (squadFillBotSkill through the bot curve, not rounded to the named bots' 100 step: rounded, a solo at 1449 got bots at 1400 and
+ * could settle there, a staircase the game doesn't have).
+ */
+const BOT_CURVE = { ...BOT_LOBBY, ratings: { ...BOT_LOBBY.ratings, step: 1 } };
 function squadTruth(q: Squad, now: number): number {
   const bots = 4 - q.people.length;
-  const botTruth = bots > 0 ? botRatingForSkill(squadFillBotSkill(entrantOf(q, 0), now, S.squads)!) : 0;
+  const botTruth = bots > 0 ? botRatingForSkill(squadFillBotSkill(entrantOf(q, 0), now, S.squads)!, BOT_CURVE) : 0;
   return (q.people.reduce((t, p) => t + p.truth, 0) + bots * botTruth) / 4;
 }
 const entrantOf = (q: Squad, place: number): SquadEntrant => ({ id: q.id, place, people: q.people.map((p) => ({ id: p.id, record: p.record })) });
@@ -466,7 +471,7 @@ table(["Real players a lobby", "Counted matches (of 30000)", "Rank corr. hidden 
 say("");
 
 // 6. Bot-heavy Squads.
-say("## 6. Bot-heavy Squads: where a player settles", "", "A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 1000 matches; settled = the mean hidden rating over matches 501-1000 (each person's).", "");
+say("## 6. Bot-heavy Squads: where a player settles", "", "A probe squad from 1500 (RD 350): one person and three fill bots (solo), two (duo) or four (full), all at the same true strength, against 7 squads of four settled real players (1500 ± 300; a fresh field each match) or, pre-launch, 1 such squad and 6 bot squads (1150 ± 250, unrated). 4000 matches; settled = the mean hidden rating over matches 1001-4000 (each person's: a solo's wanders most, since three quarters of its squad play at its own rating, so 1000 matches left it about ±35).", "");
 const botRows: (string | number)[][] = [];
 const fullAt = new Map<number, number>();
 for (const truth of [1200, 1500, 1800, 2600]) {
@@ -474,7 +479,7 @@ for (const truth of [1200, 1500, 1800, 2600]) {
     const row: string[] = [String(truth), realSquads === 7 ? "7 real squads" : "1 real, 6 bot squads"];
     for (const people of [1, 2, 4]) {
       const me: Player[] = Array.from({ length: people }, (_, i) => ({ id: `me${i}`, truth, rec: newModeRecord("squads"), hidden: [], ladder: [], rp: [] }));
-      for (let k = 0; k < 1000; k++) {
+      for (let k = 0; k < 4000; k++) {
         const now = T0 + (k * DAY) / 3;
         const squads: (Squad & { botTruth?: number })[] = [{ id: "me", people: me.map((p) => ({ id: p.id, truth: p.truth, record: p.rec })) }];
         for (let q = 1; q < 8; q++) {
@@ -488,8 +493,8 @@ for (const truth of [1200, 1500, 1800, 2600]) {
         const out = squadsRanks(playSquads(squads, now), now, RULES.squads);
         for (const p of me) apply(p, out.get(p.id));
       }
-      row.push(f0(mean(me.flatMap((p) => p.hidden.slice(500)))));
-      if (people === 4 && realSquads === 7) fullAt.set(truth, mean(me.flatMap((p) => p.hidden.slice(500))));
+      row.push(f0(mean(me.flatMap((p) => p.hidden.slice(1000)))));
+      if (people === 4 && realSquads === 7) fullAt.set(truth, mean(me.flatMap((p) => p.hidden.slice(1000))));
     }
     botRows.push(row);
   }
