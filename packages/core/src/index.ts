@@ -30,3 +30,4 @@ export * from "./pawn-color.ts";
 export * from "./xp.ts";
 export * from "./play-coins.ts";
 export * from "./quests.ts";
+export * from "./mode-ranks.ts";

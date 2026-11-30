@@ -25,6 +25,7 @@ import { grantXp, type XpGame } from "./xp.ts";
 import { phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
+import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -115,6 +116,24 @@ export class Lobby extends DurableObject<Env> {
     const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
     const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
     return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1 };
+  }
+
+  /**
+   * A person's 50 v 50 record for the mode ranks (mode-ranks.ts modeRecordOf), as they take their seat: only in a public 50 v 50 while
+   * the ranks are recorded (crowdRankedLobby, modeRanksOn), and only on their first seat in it (their account has none kept yet).
+   */
+  private async modeSeatOf(userId: string): Promise<ModeSeat | null> {
+    const rec = this.record;
+    if (!rec || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
+    if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
+    try {
+      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
+      return read ? modeSeatOf(read.record) : null;
+    } catch (e) {
+      console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
+      countCall("lobby.modeSeatFailed");
+      return null;
+    }
   }
 
   private core(code: string): LobbyCore {
@@ -239,7 +258,17 @@ export class Lobby extends DurableObject<Env> {
       const sql = d1Sql(this.env.DB);
       await ensureSchema(sql, this.env.DB);
       const env = await withSecrets(this.env);
-      const how: SaveContext = { sql, mode: this.mode(), mail: caseMailer(env), signedInOnly: signInRequired(env), paused: isPaused(this.env, "rewards"), off: pausedBosses(this.env), testSwitches: this.env.TEST_SWITCHES === "1" };
+      const how: SaveContext = {
+        sql,
+        mode: this.mode(),
+        mail: caseMailer(env),
+        signedInOnly: signInRequired(env),
+        paused: isPaused(this.env, "rewards"),
+        off: pausedBosses(this.env),
+        testSwitches: this.env.TEST_SWITCHES === "1",
+        modeRanks: modeRanksOn(this.env, "crowd"),
+        penalties: !isPaused(this.env, "leave-penalties"),
+      };
       // A Battle Tower party's floor's ends, first (writeTowerEnds).
       const tower = await writeTowerEnds(how, rec);
       written += tower.written;
@@ -645,6 +674,9 @@ export class Lobby extends DurableObject<Env> {
     }
     // Who's joining (their name, icon, chat packs, stored rating and any chat ban), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
+    // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
+    // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
+    const modeSeat = joining && attached?.userId ? await this.modeSeatOf(attached.userId) : null;
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
@@ -691,6 +723,7 @@ export class Lobby extends DurableObject<Env> {
         return;
       }
       ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      core.keepModeSeat(result.playerId, modeSeat);
       core.chatTyping(result.playerId, { may: !!attached?.typer && !!joining?.chatOn, young: !!attached?.young });
       if (joining) {
         if (joining.owned) core.chatOwned(result.playerId, joining.owned);
@@ -844,6 +877,10 @@ export interface SaveContext {
   off: ReturnType<typeof pausedBosses>;
   /** TEST_SWITCHES is "1" here: the tower's pool meets a boss of his own floors as an admin would (core towerPool's `unfinished`). */
   testSwitches?: boolean;
+  /** The 50 v 50 rank is recorded now (mode-ranks.ts modeRanksOn: MODE_RANKS_LIVE or a test server, and not PAUSE_MODE_RANKS). */
+  modeRanks?: boolean;
+  /** Ranked's leave rules apply (not PAUSE_LEAVE_PENALTIES): a ranked 50 v 50 leaver's fee and mark. */
+  penalties?: boolean;
 }
 
 /**
@@ -918,7 +955,13 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     grantXp(c.sql, p.userId, { ...lobbyXpGame(rec, p.result, p.userId, p.span, c.mode, p.opponents, c.signedInOnly, p.at), paused: c.paused, ...(p.crowdTop ? { coin: { crowdTop: true } } : {}) }),
     null,
   );
-  await recordResult(c.sql, p.userId, { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp }, p.at, { since });
+  const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
+  // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
+  // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched).
+  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
+  const me = entrants?.find((e) => e.id === p.playerId);
+  if (entrants && me) await recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held });
+  else await recordResult(c.sql, p.userId, row, p.at, { since });
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
   if (p.battle) {
     const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);

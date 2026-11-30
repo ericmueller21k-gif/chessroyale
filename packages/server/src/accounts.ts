@@ -48,6 +48,7 @@ import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
@@ -216,6 +217,8 @@ const SCHEMA = [
   ...CHAT_MOD_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
+  // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).
+  ...MODE_RANKS_SCHEMA,
   // XP (Nov 9): the solo game the server is timing for each account (xp.ts).
   ...XP_SCHEMA,
   // Quests (Nov 9, phase 3): each account's quests, each game that moved one, and the day last dealt (quests.ts).
@@ -326,6 +329,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "users", column: "age_ok_at", type: "INTEGER" },
   // Ranked 1 v 1's columns added after its table first shipped (to a test server).
   ...RANKED_COLUMNS,
+  // The mode ranks' (Nov 30, 2026): the rank points each 50 v 50 result moved.
+  ...MODE_RANKS_COLUMNS,
   // The chat's opt-in (Nov 7, 2026: typed chat, off by default): 1 once the player turned chat on (after its one-time notice); NULL off.
   // Only a signed-in account's; a guest's is on its device. docs/decisions/2026-11-07-typed-chat-column.md.
   { table: "users", column: "chat_on", type: "INTEGER" },
@@ -767,6 +772,8 @@ async function signIn(
         ...tokenMoves(current.id, owner.id),
         // (The balances themselves, with their ledger legs: ledger.ts.)
         ...mergeMoves(current.id, owner.id, now),
+        // (The mode ranks, Nov 30: before rankedMoves, whose last step deletes the guest's marks left over.)
+        ...modeMoves(current.id, owner.id),
         ...rankedMoves(current.id, owner.id),
         // (Quests, Nov 9: the guest's go; the account keeps its own. What they paid is in the balances moved above.)
         ...questDeletes(current.id),
@@ -937,7 +944,18 @@ export const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[
  * `once.soloGame` (a solo result: its game's id, the device's word): written only if this account has no result of that game yet,
  * its own or the loss recorded when it was left (xp.ts abandonStatements, SOLO_ABANDON), and kept on the row for the next.
  */
-export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }): Promise<void> {
+/**
+ * A mode rank's part of an online result's batch (mode-ranks.ts recordCrowdResult; never from an app): `pre` runs first (the rank's
+ * guarded write, a leave's mark), `guard` is one more condition on the result row (it goes in only with the rank's write), and `rp` the
+ * rank points the match moved (null: none).
+ */
+export interface ResultRankPart {
+  pre: Stmt[];
+  guard?: Stmt;
+  rp: number | null;
+}
+
+export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart): Promise<void> {
   const rating = typeof r.rating === "number" && Number.isFinite(r.rating) ? Math.round(r.rating) : null;
   const cuts = count(r.cuts);
   const strikes = count(r.strikes);
@@ -957,14 +975,18 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     mode === "boss" && bossId === HIDDEN_ROOM.boss && (teamWon === 1 || (typeof r.formsBeaten === "number" && Number.isFinite(r.formsBeaten)))
       ? recluseFormsBeaten(teamWon === 1, r.formsBeaten ?? 0)
       : null;
+  // (A mode rank's points only with an online lobby's result, whose rank part the server wrote: never a solo result's.)
+  const part = r.online && lobby !== null && since !== null ? rank : undefined;
   await sql.batch([
+    ...(part?.pre ?? []),
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
-       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}`,
+       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
+       ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
       userId,
       mode,
       r.online ? 1 : 0,
@@ -997,10 +1019,12 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       ...xpColumns(r.xp),
       soloGame,
       formsBeaten,
+      part?.rp ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),
       ...(soloGame !== null ? [userId, soloGame] : []),
+      ...(part?.guard?.params ?? []),
     ),
     // Only a ranked match moves your ranking (and not while fair play holds your results).
     ...(rated ? [stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId)] : []),
