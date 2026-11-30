@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, SOLO_ABANDON, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, LOCKER_SAVE, SOLO_ABANDON, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -95,6 +95,11 @@ export interface AccountState {
    * offers Resume or Forfeit (components/GameInProgress.tsx). Null: none, another account's, stale, played in another tab, or answered.
    */
   soloKept: KeptSolo | null;
+  /**
+   * The locker's look being saved (Nov 30, Eric: "make the tap immediate then maybe a quick 'updating loadout'"): "saving" while a
+   * pick is on its way (it shows at once: lookWanted), "failed" for a while after one wasn't saved (the old look back), else null.
+   */
+  lookSave?: "saving" | "failed" | null;
 }
 
 /**
@@ -128,8 +133,25 @@ const listeners = new Set<() => void>();
  * showed off for good (main ec5b415, global-chat.spec.ts, Nov 27).
  */
 let chatWanted: { user: string; on: boolean } | null = null;
+/**
+ * The locker's picks still being saved (equipLockerItem), by slot (null: taken off), else null. As chatWanted: they show at once and
+ * any locker answer meanwhile keeps them (an earlier tap's save, a crate opened), so a tap never flicks back; `base` is the last locker
+ * the server answered, put back if a save fails.
+ */
+let lookWanted: { user: string; picks: Partial<Record<ItemSlot, string | null>>; base: Locker } | null = null;
+/** Lockers made here with the picks on (not the server's: a profile passed on as it is shows one), so `set` never takes one for an answer. */
+const picked = new WeakSet<Locker>();
+const showPicks = (w: NonNullable<typeof lookWanted>) => {
+  const l = withPicks(w.base, w.picks);
+  picked.add(l);
+  return l;
+};
 const set = (patch: Partial<AccountState>) => {
   if (patch.profile && chatWanted && patch.profile.user?.id === chatWanted.user) patch = { ...patch, profile: { ...patch.profile, chatOn: chatWanted.on } };
+  if (patch.profile?.locker && lookWanted && patch.profile.user?.id === lookWanted.user && !picked.has(patch.profile.locker)) {
+    lookWanted.base = patch.profile.locker;
+    patch = { ...patch, profile: { ...patch.profile, locker: showPicks(lookWanted) } };
+  }
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
@@ -771,10 +793,69 @@ export async function pickBossCrate(crate: string): Promise<string> {
 }
 
 /** Wears a crate item in its slot (null empties the slot). */
-export async function equipLockerItem(slot: ItemSlot, item: string | null): Promise<void> {
-  if (!state.profile) return;
-  const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot, item }) });
-  set({ profile: { ...state.profile, locker } });
+/**
+ * A locker with picks applied (equipLockerItem's, shown before the server answers): each slot worn with that item of yours (its look
+ * as the server would give it) or emptied. A pick of an item no longer there (deleted meanwhile) is left out.
+ */
+export function withPicks(locker: Locker, picks: Partial<Record<ItemSlot, string | null>>): Locker {
+  const equipped = { ...locker.equipped };
+  const look: ItemLook = { ...locker.look };
+  for (const [slot, id] of Object.entries(picks) as [ItemSlot, string | null][]) {
+    if (id === null) {
+      delete equipped[slot];
+      delete look[slot];
+      continue;
+    }
+    const it = locker.items.find((i) => i.id === id);
+    if (!it) continue;
+    equipped[slot] = it.id;
+    look[slot] = { def: it.def, color: it.color, blemish: it.blemish, seed: it.seed, ...(it.color2 ? { color2: it.color2 } : {}) };
+  }
+  return { ...locker, equipped, look };
+}
+
+/** Picks not sent yet (the last tap per slot), the save under way, and the timer that clears a failure's line. */
+let lookUnsent: Partial<Record<ItemSlot, string | null>> = {};
+let lookSaving: Promise<void> | null = null;
+let lookFailClear: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Wears an item you own in its slot, or (null) empties it. It shows at once (Nov 30, Eric: "I'd rather the tap is immediate"), with
+ * `lookSave` "saving" until the server has it. The saves go one at a time, so a second tap while one is saving wins (two at once could
+ * reach the database in either order); a failed save puts back the look the server last answered, `lookSave` "failed" for
+ * LOCKER_SAVE.failNoteMs. The promise settles with the whole run of saves it joined (rejected if one failed).
+ */
+export function equipLockerItem(slot: ItemSlot, item: string | null): Promise<void> {
+  const p = state.profile;
+  if (!p?.locker) return Promise.resolve();
+  if (!lookWanted || lookWanted.user !== p.user.id) lookWanted = { user: p.user.id, picks: {}, base: p.locker };
+  lookWanted.picks = { ...lookWanted.picks, [slot]: item };
+  lookUnsent = { ...lookUnsent, [slot]: item };
+  clearTimeout(lookFailClear);
+  set({ profile: { ...p, locker: showPicks(lookWanted) }, lookSave: "saving" });
+  return (lookSaving ??= saveLook(p.user.id).finally(() => (lookSaving = null)));
+}
+
+async function saveLook(user: string): Promise<void> {
+  try {
+    for (let next = Object.keys(lookUnsent)[0] as ItemSlot | undefined; next; next = Object.keys(lookUnsent)[0] as ItemSlot | undefined) {
+      const item = lookUnsent[next]!;
+      delete lookUnsent[next];
+      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }) });
+      // (Saved: this slot's pick stands as the server's, unless it was tapped again meanwhile.)
+      if (lookWanted && !(next in lookUnsent)) delete lookWanted.picks[next];
+      if (state.profile?.user.id === user) set({ profile: { ...state.profile, locker } });
+    }
+    lookWanted = null;
+    set({ lookSave: null });
+  } catch (e) {
+    const base = lookWanted?.base;
+    lookWanted = null;
+    lookUnsent = {};
+    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base }, lookSave: "failed" });
+    lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+    throw e;
+  }
 }
 
 /** Deletes crate items you own, for good. */

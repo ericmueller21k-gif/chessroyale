@@ -58,7 +58,7 @@ type Props = {
   /** A phone's bar's Quests, Shop & crates and Friends (Nov 22): each opens over the town (App.tsx's town layer). */
   pages?: TownPages;
 };
-type Screen = FunctionComponent<Props & { framed: boolean }>;
+type Screen = FunctionComponent<Props & { framed: boolean; covered: boolean }>;
 
 /**
  * A computer: 1024 px wide or more with a mouse. The town sits in the front door's frame there (Eric, Oct 29), in the center
@@ -132,7 +132,7 @@ export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; laye
     void pauseEngines(new Promise<void>((go) => (open = go)));
     return () => open();
   }, []);
-  const screen = Town ? <Town {...props} framed={framed} /> : <div class="screen" />;
+  const screen = Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
   return framed ? (
     // (`layer`: a side menu page over the town's middle column, the town under it as it was: App.tsx townLayer, Nov 22.)
     <FrontFrame page="town" nav={nav} layer={layer}>

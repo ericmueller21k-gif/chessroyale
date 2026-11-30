@@ -6741,6 +6741,14 @@ export const frameClass = (tier: string) => (ITEM_FRAMES[tier] ? ` frame-${ITEM_
  * drawing is made once a session and kept (memory only); the locker draws the cells in view before its first paint and fills the rest in
  * a slice a frame after it; home warms the drawings of what you own in its idle time, so the locker opens with them ready.
  */
+/**
+ * The locker's save of a pick (Nov 30; account.ts equipLockerItem): a tap shows at once, "Updating your look…" until it's saved. A
+ * failed save puts the old look back and says so for this long (ms).
+ */
+export const LOCKER_SAVE = {
+  failNoteMs: 5000,
+} as const;
+
 export const LOCKER_ART = {
   /** Drawings kept at most (an admin owns about 80 items; each one is about 10 kB of text). */
   keep: 400,
