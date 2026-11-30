@@ -1,0 +1,3 @@
+tablets-check-maia: done. Branch claude/tablets-check-maia; PR title and body in .pr-body.md.
+Typecheck green. Local: review-fable-b3, boss-check, delta(2)-review-fable-b3, device-trust, judges, lobby, boss-powers-lobby,
+app device-class: 196 tests pass. No e2e added (CI Chromium ~480k nps is under the 600k bar; see .pr-body.md). CI runs once the PR opens.
