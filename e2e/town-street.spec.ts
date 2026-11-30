@@ -4,6 +4,8 @@ import { RECLUSE_MUSIC, TOWN_BAKED_FALLBACK, TOWN_PICTURES } from "@chessroyale/
 import { asAdmin, leaveQueue, pickMode, tapInTown, test, townHeld, townTap } from "./helpers.ts";
 import type { TownManifest } from "../packages/app/src/town/manifest.ts";
 import { ALL_HOMES } from "../packages/app/src/town/world.ts";
+import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
+import { snowOn } from "../packages/app/src/town/snow.ts";
 import { unpng } from "../scripts/png.ts";
 
 /**
@@ -142,6 +144,30 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${STILLS}/1-park-${test.info().project.name}.png` });
   }
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
+test("snow (Nov 30, Eric: \"a snow version… toggleable\"): off unless SNOW's window holds today, \"?snow=0\" off; \"?snow=1\" puts it on: the shader's snow color set and the flakes falling, at night too; with reduced motion the cover without the snowfall", async ({ page }) => {
+  const errors = watchErrors(page);
+  type Snow = { on: boolean; color: number[] | null; flakes: number };
+  const snow = () => page.evaluate(() => (window as unknown as { __townPaint: () => { snow: Snow } }).__townPaint().snow);
+  const open = async (q: string) => {
+    await page.goto(`/town?${q}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  };
+  // (Off by default: shipped with SNOW's window empty; whatever the window says today, as snow.ts reads it.)
+  await open("sky=day");
+  const byDate = snowOn(null, new Date());
+  expect((await snow()).on, "the window decides without ?snow").toBe(byDate);
+  await open("sky=day&snow=0");
+  expect(await snow()).toEqual({ on: false, color: null, flakes: 0 });
+  await open("sky=night&snow=1");
+  expect((await snow()).color).toEqual([...TOWN_FEEL.snow.color]);
+  await expect.poll(async () => (await snow()).flakes, { message: "the flakes drawn" }).toBeGreaterThan(20);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open("sky=day&snow=1");
+  await page.waitForTimeout(500);
+  expect(await snow()).toEqual({ on: true, color: [...TOWN_FEEL.snow.color], flakes: 0 });
   expect(errors, "no page or console errors").toEqual([]);
 });
 
