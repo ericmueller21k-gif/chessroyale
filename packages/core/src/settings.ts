@@ -4012,7 +4012,7 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  *   with teammates a little less sure (about 9 days away, deviation 80) almost fully (0.87). So teammates' RP can differ a little.
  */
 export const MODE_RANKS = {
-  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 1 },
+  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 9 },
   squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1 },
 };
 

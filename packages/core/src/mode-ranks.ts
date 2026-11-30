@@ -363,21 +363,34 @@ export function squadShare(rd: number, squad: Pick<SquadEntrant, "people">, now:
 
 type SquadPerson = SquadEntrant["people"][number];
 
+/**
+ * Your squad's result against another (Squads: placement alone): ahead 1, behind 0, and an equal place your expected result against
+ * them. Four squads share 5th-8th and two 3rd-4th without having played each other, so an equal place says nothing about which is
+ * better; counted as ½, it gave a squad that loses every round a floor of about 0.21 against everyone, so weak squads' ratings floated
+ * up (a true 1200 squad settled near 1324) and a squad of mostly fill bots, playing at its people's rating, carried that 3 or 4 times
+ * over (a true 1800 alone with three bots settled near 1667, a full squad 1755: PR 1b, reports/mode-ranks.md). Among equals, still ½.
+ */
+export function squadPairScore(place: number, own: HiddenRating, theirPlace: number, theirs: HiddenRating, m: Pick<ModeRankRules, "spread"> = MODE_RANKS.squads): number {
+  return place < theirPlace ? 1 : place > theirPlace ? 0 : modeExpected(own, theirs, m.spread);
+}
+
 /** One person's Squads change: their squad `mine` (as listed in `squads`), every squad's strength by id. */
 function squadMemberRank(p: SquadPerson, mine: SquadEntrant, squads: readonly SquadEntrant[], strength: ReadonlyMap<string, HiddenRating>, now: number, m: SquadRankRules, s: RankSettings): ModeDone | null {
   const place = p.place ?? mine.place;
+  const own = strength.get(mine.id)!;
   const field = squads
     .filter((o) => o.id !== mine.id && o.people.length > 0)
-    .map((o) => ({ rating: strength.get(o.id)!, score: place < o.place ? 1 : place > o.place ? 0 : 0.5 }));
+    .map((o) => ({ rating: strength.get(o.id)!, score: squadPairScore(place, own, o.place, strength.get(o.id)!, m) }));
   const finish = { first: place === 1, share: squadShare(modeRatingNow(p.record, now, s).rd, mine, now, s, m.shareSoften) };
-  return modeMatch(p.record, field, finish, now, "squads", { m, s, as: strength.get(mine.id)! });
+  return modeMatch(p.record, field, finish, now, "squads", { m, s, as: own });
 }
 
 const squadStrengths = (squads: readonly SquadEntrant[], now: number, s: RankSettings) => new Map(squads.map((q) => [q.id, squadStrength(q, now, s)]));
 
 /**
  * A finished Squads lobby's rank changes, one per real player who had another real squad to compare with. Each squad is measured
- * against every other squad with a real player in it, by place alone (ahead 1, equal ½, behind 0: every member the same result);
+ * against every other squad with a real player in it, by place alone (squadPairScore: ahead 1, behind 0, an equal place as expected;
+ * every member the same result);
  * the expected results come from the squads' strengths (people only), the change is each member's own, scaled by their share (so
  * teammates' RP can differ a little: squadShare).
  */

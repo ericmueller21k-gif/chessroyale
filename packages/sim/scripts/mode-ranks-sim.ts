@@ -5,7 +5,7 @@
  * reportWinner, placements). Writes reports/mode-ranks.md.
  *
  *   npx tsx packages/sim/scripts/mode-ranks-sim.ts [out=reports/mode-ranks.md] [crowd.placeWeight=0.6 squads.shareSoften=100 ...]
- *     [wider.spread=2.7]
+ *     [wider.spread=2.5]
  *
  * The 50 v 50 model: each seat gives away `mu(truth) × X` points a move, X heavy-tailed with mean 1 (a blunder 12% of moves, its size
  * exponential), so a move's loss has an sd of about 6-7 as the rework's bots did (notes/designs/crowd-rework.md). Two readings of how
@@ -49,7 +49,7 @@ for (const a of args) {
   if (m) (RULES[m[1] as RankMode] as Record<string, number>)[m[2]!] = Number(m[3]);
 }
 /** `wider`'s spread: 1 ÷ the slope its true strengths settle at with spread 1 (this script's settle line; PR 1b's run A). */
-const WIDER_SPREAD = Number(args.find((a) => a.startsWith("wider.spread="))?.split("=")[1] ?? 2.7);
+const WIDER_SPREAD = Number(args.find((a) => a.startsWith("wider.spread="))?.split("=")[1] ?? 2.5);
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2027, 0, 1);
