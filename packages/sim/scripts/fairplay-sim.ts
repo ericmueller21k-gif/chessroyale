@@ -23,6 +23,8 @@ import {
   CROWD_STAGE_ROUNDS,
   FAIRPLAY,
   RATING_CURVE,
+  atBanBar,
+  looksHuman,
   honestChance,
   matchSignals,
   moveEvidence,
@@ -409,6 +411,51 @@ const quant = (xs: number[], q: number) => {
 };
 
 const t0 = Date.now();
+
+// FAIRPLAY_RELEASE=1 (the way out of the engine pool, Nov 30; FAIRPLAY.release; core looksHuman): each kind through MATCHES matches (10
+// or more), every one deep-checked in full as a pooled player's are; how many the review page and the digest would ask "Looks human
+// now: Release?" about (their newest matches), and how many have a match at the one-match ban bar among them (a released player on the
+// closer watch is pooled again by one). Writes reports/fairplay-release.md and stops.
+if (process.env.FAIRPLAY_RELEASE) {
+  const st: Settings = { signals: FAIRPLAY.signals, score: FAIRPLAY.score, levels: FAIRPLAY.levels, queueScore: FAIRPLAY.deep.queueScore, near: FAIRPLAY.deep.nearBestLoss };
+  const rows = [
+    "# The way out of the engine pool: the simulation",
+    "",
+    `\`FAIRPLAY_RELEASE=1 npx tsx packages/sim/scripts/fairplay-sim.ts ${PLAYERS} ${MATCHES}\` (fairplay-sim.ts's players and bank). Each player's ${MATCHES} matches, every one deep-checked in full (as a pooled player's are). "Release?": the review page and the digest would suggest it (\`FAIRPLAY.release\`: the newest ${FAIRPLAY.release.matches} with ${FAIRPLAY.score.minCounted}+ counted moves, each deep-checked, at strength ${FAIRPLAY.release.maxPerf} or under and evidence ${FAIRPLAY.release.maxEvidence} or under, no more top-3 picks and no more engine-like ones than honest players that strong (\`top3\`, \`like\`), none at the one-match bar). "At the bar": one match or more at the one-match ban bar, which pools a released player again at once.`,
+    "",
+    "| Who | Players | Release? (per 1,000) | At the bar within the matches (per 1,000) | Released, then pooled again within 1 / 2 / 5 matches | Matches with 8+ counted moves (median) |",
+    "| --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const kind of [...CHEATERS, ...HONEST.filter((k) => k.elo >= 1800), ...(maiaData ? MAIA : [])]) {
+    const subs = run([kind], Math.round(PLAYERS / 4));
+    let human = 0;
+    let bar = 0;
+    const again = [0, 0, 0];
+    const enough: number[] = [];
+    for (const sub of subs) {
+      // (Each match measured against the strength before it, as the server does; every one deep-checked, as the pool's and the closer
+      // watch's are. Released before the first: the level from these matches only, so the first that reaches the ban level pools again.)
+      // (The reference strength from the 10 matches before, as the server reads it: the review of #1088, N7.)
+      const ms: (FairSummary & { at: number; deepDone: boolean })[] = [];
+      let pooledAt = 0;
+      sub.movesByMatch.forEach((raw, m) => {
+        const ref = referenceStrength(ms.slice(-10).map((x) => x.perf), null);
+        ms.push({ ...matchSignals(deepCheck(raw, st), ref, st.signals, st.score, st.near), at: (m + 1) * 3_600_000, deepDone: true });
+        if (!pooledAt && playerLevel(ms, (m + 1) * 3_600_000 + 1, st.levels).level === "ban") pooledAt = m + 1;
+      });
+      if (looksHuman(ms, 1)) human++;
+      if (ms.some((m) => atBanBar(m))) bar++;
+      [1, 2, 5].forEach((k, i) => pooledAt && pooledAt <= k && again[i]!++);
+      enough.push(ms.filter((m) => m.counted >= FAIRPLAY.score.minCounted).length);
+    }
+    rows.push(`| ${kind.name} | ${subs.length} | ${per1000(human / subs.length)} | ${per1000(bar / subs.length)} | ${again.map((n) => pct(n / subs.length)).join(" / ")} | ${quant(enough, 0.5)} |`);
+  }
+  const text = rows.join("\n") + "\n";
+  writeFileSync(root + "reports/fairplay-release.md", text);
+  console.log(text);
+  process.exit(0);
+}
+
 const honest = run(HONEST, PLAYERS);
 const cheaters = run(CHEATERS, Math.round(PLAYERS / 4));
 const cheatersSame = run(CHEATERS, Math.round(PLAYERS / 8), true, true);

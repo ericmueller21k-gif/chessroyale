@@ -217,7 +217,7 @@ function Privacy() {
             the XP it gave you and what for, or why it gave none, the coins it gave you (and what for, with your coins from games that day so
             far, or why it gave none), and the crates and keys it gave you (the daily reward, your levels' and your quests'). The crates you hold by series (and how many of them came as a bonus), and the boss crates you have to pick. When a game you play on your device began
             (our server times it), and once you've made {SOLO_ABANDON.minMoves} moves in it, when, with its mode, the number of players, your team and
-            the boss, so leaving it counts as a loss. Your quests: which ones you have, when each was given and finished, which games moved each one, and the
+            the boss (and how strong he plays), so leaving it counts as a loss. Your quests: which ones you have, when each was given and finished, which games moved each one, and the
             day a reroll gave it.
           </p>
         }
@@ -296,14 +296,19 @@ function Privacy() {
             <li>If we look into your account: its status, each decision and why, and any appeal you send with our reply.</li>
             <li>A random device marker (a cookie), with the accounts that played online from that device.</li>
             <li>If you're banned: a hash of your email address or Google id, so a new account made with it is banned too.</li>
+            <li>
+              Every boss battle you play (a boss alone, a solo raid, each Battle Tower floor, an online boss battle): which boss, how
+              strong he played, the floor, whether you won, how many moves you made and how long it took. For an online one, also who
+              hosted the boss and whether a second device checked his moves. With them, your online strength at the time.
+            </li>
           </ul>
         }
-        why="to keep online matches fair. A report never bans anyone by itself, and borderline cases go to a person."
+        why="to keep online matches fair, and solo boss battles and the Battle Tower too: wins far beyond your online strength are flagged for a person to look at. A report or a flag never bans anyone by itself, and borderline cases go to a person. While a boss flag stands, you're left off the Battle Tower's leaderboards."
         kept={
           <>
             judged moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
-            and longer only while a review of your account is open. The rest until you delete your account, unless fair play has
-            acted on it (below).
+            and longer only while a review of your account is open. Boss battles for {FAIRPLAY.bosses.keepDays} days, and longer only
+            while a boss flag stands. The rest until you delete your account, unless fair play has acted on it (below).
           </>
         }
       />

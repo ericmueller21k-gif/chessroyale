@@ -336,7 +336,7 @@ test('"No XP: you resigned before move 10.": resigning at once, no test switch o
 test("a turn you called the God King to play is one of your moves in the result the server counts (Eric, Nov 21)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   // (Eric's floor, won by mate on move 12 with 3 calls, said "No XP: the game ended before move 10": the calls weren't counted.)
-  const sent: { moves?: unknown }[] = [];
+  const sent: { moves?: unknown; mode?: unknown; players?: unknown; bossLevel?: unknown }[] = [];
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/results" && sent.push(r.postDataJSON())));
   // (?win=1: from a mate in one, Qxf7; the God King plays the judge's best, the mate. A test switch: the game itself is a test game.)
   await page.goto("/?debug&pace=quick&win=1&boss=gingerbread");
@@ -349,6 +349,14 @@ test("a turn you called the God King to play is one of your moves in the result 
   // Your one move was the God King's, and it's yours: 1 (it was 0).
   await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(1);
   expect(sent[0]!.moves).toBe(1);
+  // (Fair play's boss results guard weighs a Boss alone result only with the boss's strength and you alone: the post carries both, the
+  // level as he played, Boss alone's Maia (the review of #1088, S7).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(sent[0]).toMatchObject({ mode: "boss", players: 1, bossLevel: level });
 });
 
 test("each other \"No XP\" line, in the same box and size (the server's answer faked): ended early, left, a guest, banned, the daily solo limit", async ({ page }) => {

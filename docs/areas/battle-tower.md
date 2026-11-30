@@ -120,7 +120,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   kind: the higher floor stays (the account's on a tie), the other is abandoned; bests: the higher. **Download** (store `tower`:
   each climb's floors met and last result, never the seed, deck or a floor's id; bests) and **deleting** (every row):
   `account-data.ts`; the privacy policy's "The Battle Tower".
-- A solo best is the device's word (as Boss alone's): it stays off any leaderboard and out of anything that pays.
+- A solo best is the device's word (as Boss alone's): it stays off any leaderboard and out of anything that pays. Every floor's result is fair play's too (`fairplay_bosses`: the boss results guard, [fairplay.md](fairplay.md)); a tower leaderboard, when one is built, leaves its flagged players out (`NOT_BOSS_FLAGGED`).
 - Calls made: [2026-11-19-tower-saving.md](../decisions/2026-11-19-tower-saving.md).
 
 ## Lives (built, Nov 20)

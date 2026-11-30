@@ -22,6 +22,7 @@ export * from "./admin-copies.ts";
 export * from "./profile.ts";
 export * from "./bot-looks.ts";
 export * from "./fairplay.ts";
+export * from "./boss-guard.ts";
 export * from "./friends.ts";
 export * from "./pauses.ts";
 export * from "./age-gate.ts";
