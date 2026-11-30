@@ -1,4 +1,4 @@
-# Snow in the town (branch `claude/town-snow`). Fable, high. Light-to-targeted lane: the drawing changes, so frames on a phone and @perf.
+# Snow in the town (branch `claude/town-snow`). Opus, high. Light-to-targeted lane: the drawing changes, so frames on a phone and @perf.
 
 high: the town's drawing on every phone; a slip costs frame rate or looks wrong in one of the sky's looks.
 
