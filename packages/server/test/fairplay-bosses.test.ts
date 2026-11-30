@@ -204,6 +204,39 @@ describe("the schedule's check", () => {
     expect(await plan("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", "x")).toContain("fairplay_bosses_host");
   });
 
+  it("one player's weigh that throws is skipped and counted: the players after them are weighed and the purge still runs (N-a)", async () => {
+    const { sql, player, battles } = await world();
+    const bad = await player("Bad");
+    const weak = await player("Weak");
+    const old = await player("Old");
+    // (Bad's battle waits longest, so every run takes them first; Old's is past keepDays; Weak's climb is improbable for a solid 1,200.)
+    await floorsWon(sql, bad.id, 1, 1, T0 - 2 * DAY);
+    await floorsWon(sql, old.id, 1, 1, T0 - (FAIRPLAY.bosses.keepDays + 10) * DAY);
+    await judgedAt(sql, weak.id, 1200, FAIRPLAY.bosses.solidMatches);
+    await floorsWon(sql, weak.id, 51, 25);
+    // (Bad's online strength can't be read, every run: their weigh throws.)
+    const broken: Sql = {
+      ...sql,
+      first: async (q: string, ...p: unknown[]) => {
+        if (q.includes("ranked_1v1") && p.includes(bad.id)) throw new Error("D1_ERROR: the database went away");
+        return sql.first(q, ...p);
+      },
+    };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await bossGuardRun(broken, T0 + DAY)).toEqual({ players: 3, flagged: 1, failed: 1 });
+    expect(quiet).toHaveBeenCalledWith(expect.stringContaining(`weighing ${bad.id} failed: Error: D1_ERROR`));
+    expect(await bossFlagOf(sql, weak.id)).toMatchObject({ status: "flagged" });
+    expect(await battles(old.id)).toHaveLength(0);
+    // (Bad's battle waits, unread, for a run that can weigh it; a new player behind them is still weighed meanwhile.)
+    expect((await battles(bad.id)).map((b) => b.seen)).toEqual([null]);
+    const next = await player("Next");
+    await floorsWon(sql, next.id, 1, 1, T0 + DAY);
+    expect(await bossGuardRun(broken, T0 + DAY + 1)).toEqual({ players: 2, flagged: 0, failed: 1 });
+    expect((await battles(next.id)).map((b) => b.seen)).toEqual([1]);
+    expect(await bossGuardRun(sql, T0 + DAY + 2)).toEqual({ players: 1, flagged: 0 });
+    quiet.mockRestore();
+  });
+
   it("a person's clearing: the battles weighed stay weighed; new ones raise it again; residents are never flagged", async () => {
     const { sql, player } = await world();
     const cy = await player("Cy");

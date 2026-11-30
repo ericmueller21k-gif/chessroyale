@@ -151,7 +151,11 @@ export default {
         // Fair play's boss results guard (fairplay-bosses.ts): players with boss battles it hasn't weighed yet, flagged when their wins are
         // improbable for their online strength (never a ban, never the pool); then old battles go.
         await bossGuardRun(sql, Date.now())
-          .then((r) => r.flagged && console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`))
+          .then((r) => {
+            if (r.flagged) console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`);
+            // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
+            if (r.failed) failed("boss-guard")(new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`));
+          })
           .catch(failed("boss-guard"));
         const env = await withSecrets(rawEnv);
         // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
