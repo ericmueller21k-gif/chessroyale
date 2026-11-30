@@ -15,3 +15,5 @@ PR 2's sim found 50 v 50's tiers bunched (76% Paragon), seeds off the mode's sca
 
 **For Eric:** 50 v 50 is luck-heavy, so a 1200 is still expected to beat 39% of 1900s. Last among them now costs −16 (among
 equals −20), not −1. That was already true once ratings settled; the seed no longer hides it.
+
+Eric's OK, Nov 30, 2026: "All good to go".

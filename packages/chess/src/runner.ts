@@ -195,7 +195,7 @@ import {
   stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
-import type { BossPowerSettings, LightsOutTest } from "@chessroyale/core";
+import type { BossPowerSettings } from "@chessroyale/core";
 import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -517,27 +517,6 @@ export class MatchRunner {
   /** Hollow's dark: a move attempt that touches a dark square, sent unchecked (see hollowBattle.darkTry). */
   darkTry(playerId: string, move: string): DarkTryResult {
     return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.darkTry(this.battle, playerId, move));
-  }
-
-  // (The dark's three old methods: kept only for the guard test of Hollow's bulbs, as his Lights out's three below ("Hollow's six").)
-
-  /** Hollow in Boss alone: the dark is to play your move this turn (a 3rd or 7th bulb out), not yet picked. */
-  darkForcedDue(): boolean {
-    // (The dark's owner on the side, by his own step's due: a crowd-pick step of another boss's never hides it.)
-    const o = this.sideOwner("dark");
-    return o >= 0 && !this.bossToMove() && !!this.state.boss?.powers && this.asBoss(o, () => !!this.stepOf("dark")?.due(this.battle));
-  }
-
-  /** The dark's move for you (a bad one: darkForcedMoveFrom), from this device's engine: the turn's only move from now. */
-  async playDarkForced(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    return ((await this.playStep([engine], "crowdPick"))?.result as string | undefined) ?? this.applyDarkForced("");
-  }
-
-  /** Sets the dark's move for you (an engine's answer; see hollowBattle.applyDarkForced). */
-  applyDarkForced(move: string): string {
-    // (Set already, or none to set: the dark's own answer, his rules asked as ever.)
-    const o = this.sideOwner("dark");
-    return ((this.applyStep(move, "dark", "crowdPick")?.result as string | undefined) ?? (o < 0 ? move : this.asBoss(o, () => this.stepOf("dark")!.apply(this.battle, move, "dark")))) as string;
   }
 
   /** The battle was Hollow's by his last bulb (Boss alone): for the result screen (the results' `blackout`). */
@@ -1844,50 +1823,6 @@ export class MatchRunner {
     if (moved) this.followOthers(moved, fen);
     if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
     return { kind: due.kind, when: due.step.when, step: due.step, boss, result };
-  }
-
-  // (Hollow's six old methods, kept only for the guard test of his bulbs and darkness (hollow-bulbs.test.ts: docs/rules/eric.md, "Solo
-  // against Hollow", needs Eric's OK to change): no driver and no other test calls them; every other caller is on the step API
-  // (nextStep, playStep, applyStep, startStep; Nov 30, docs/decisions/2026-11-30-boss-aliases.md). They skip his sheet's order, asBoss,
-  // stepDone and the due check; once Eric OKs moving that file onto the step API, they and the four helpers below go.)
-
-  /** The step of this kind in the sheet of the boss in focus (Hollow's kept methods). */
-  private stepOf(kind: string): BossStep | null {
-    return bossRules(this.state.boss)?.steps?.find((s) => s.kind === kind) ?? null;
-  }
-
-  /** The step of this kind is due now (whatever comes before it in his sheet): Hollow's kept methods. */
-  private stepDueNow(kind: string): boolean {
-    return !!this.ownStep(kind);
-  }
-
-  /** The step of this kind of the boss in focus, when it's due now (whatever comes before it in his sheet), with the kind due. */
-  private ownStep(kind: string): { step: BossStep; kind: string; owner: number } | null {
-    const step = this.stepOf(kind);
-    const due = this.state.boss?.powers && step ? step.due(this.battle) : null;
-    return step && due ? { step, kind: typeof due === "string" ? due : step.kind, owner: this.state.focus ?? 0 } : null;
-  }
-
-  /** The place on the side of the boss whose sheet has a step of this kind (one boss: 0); -1: none. */
-  private sideOwner(kind: string): number {
-    const k = this.sideBosses().findIndex((b) => !!bossRules(b)?.steps?.some((x) => x.kind === kind));
-    return k < 0 ? -1 : this.several() ? ((this.state.focus ?? 0) + k) % this.state.bosses!.length : 0;
-  }
-
-  /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
-  lightsOutDue(): boolean {
-    return this.stepDueNow("lightsout");
-  }
-
-  /** Lights out begins (the clocks stopped): its rounds (see hollowBattle.startLightsOut). */
-  startLightsOut(): LightsOutTest {
-    const start = this.stepOf("lightsout")?.timed?.start;
-    return start ? (start(this.battle) as LightsOutTest) : { at: this.state.boss?.crowdMoves ?? 0, rounds: [] };
-  }
-
-  /** Lights out is over: each player's misses cost them (see hollowBattle.finishLightsOut). Returns what each missed. */
-  finishLightsOut(missed: Readonly<Record<string, number>>): Record<string, number> {
-    return (this.stepOf("lightsout")?.apply(this.battle, missed, "lightsout") ?? {}) as Record<string, number>;
   }
 
   /** Lights out's crowd count so far (see hollowBattle.lightsTally). */

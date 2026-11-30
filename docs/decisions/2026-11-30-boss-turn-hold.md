@@ -9,3 +9,5 @@ The director's call from job C (#1086 review, S1 and S2): one rule in `bossTurnH
 - `thinkHold` and `stepHoldMs` are gone. Shows (a step's moment, banners, the Last Stand) are untouched; alone, his move's thinking
   still counts from your move.
 - Eric sees one floor's before and after first (`stills/boss-turn-hold`).
+
+Eric's OK, Nov 30, 2026: "All good to go".
