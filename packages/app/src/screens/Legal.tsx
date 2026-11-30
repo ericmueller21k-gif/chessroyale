@@ -33,7 +33,7 @@ function Draft() {
       <h3>To decide before it's final</h3>
       <ol>
         <li>
-          <strong>Who runs HunChess:</strong> you or a company, and a postal address (a P.O. box or mail service is fine) (Eric).
+          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box (Eric).
         </li>
         <li>
           <strong>The contact address:</strong> {CONTACT}, one address for everything (Eric, Oct 17). It has to reach a real
@@ -46,11 +46,11 @@ function Draft() {
           16), and the UK's, is a lawyer's call.
         </li>
         <li>
-          <strong>Governing law:</strong> your state, and courts or arbitration for disputes (Eric; arbitration is a lawyer's call).
+          <strong>Governing law:</strong> Illinois, and its state or federal courts, no arbitration (decided Nov 30).
         </li>
         <li>
-          <strong>A DMCA agent:</strong> registered with the US Copyright Office ($6, renewed every 3 years), its details on the
-          copyright page (Eric).
+          <strong>A DMCA agent:</strong> HunChess LLC, Attn: Copyright Agent; still its postal address and phone, and its registration
+          with the US Copyright Office ($6, renewed every 3 years) (Eric).
         </li>
         <li>
           <strong>Real-money purchases:</strong> none today. If coins, crates or items are ever sold, the terms need refund and
@@ -454,7 +454,8 @@ function Privacy() {
       </ul>
       <p>
         We share data only when the law requires it. We never sell it or share it for advertising. For EU and UK players, your data
-        goes to the United States under <Blank>the safeguards a lawyer names</Blank>.
+        goes to the United States under the European Commission's Standard Contractual Clauses (with the UK's addendum to them for UK
+        players).
       </p>
 
       <h2>Children</h2>
@@ -664,7 +665,7 @@ function Terms() {
       <h2>No warranty, limited liability</h2>
       <p>
         HunChess is provided as it is, without warranties. As far as the law allows, we aren't liable for indirect losses, for lost
-        stats or items, or for what other players do, and our total liability is limited to <Blank>amount</Blank>. Nothing here takes
+        stats or items, or for what other players do, and our total liability is limited to the greater of $100 or what you paid us in the 12 months before the claim. Nothing here takes
         away rights you have as a consumer where you live.
       </p>
 
@@ -679,7 +680,7 @@ function Terms() {
 
       <h2>Governing law</h2>
       <p>
-        The law of <Blank>state</Blank> governs these terms, and disputes go to <Blank>its courts, or arbitration</Blank>,
+        The law of Illinois governs these terms, and disputes go to the state or federal courts in Illinois,
         except where your own consumer law says otherwise.
       </p>
 
@@ -701,7 +702,7 @@ function Copyright() {
 
       <h2>Our designated agent</h2>
       <p>
-        <Blank>name</Blank>, <Blank>postal address</Blank>, <Blank>email</Blank>, <Blank>phone</Blank>. Registered with the US Copyright
+        HunChess LLC, Attn: Copyright Agent, <Blank>postal address</Blank>, <Mail />, <Blank>phone</Blank>. Registered with the US Copyright
         Office: <Blank>registration number</Blank>.
       </p>
 
