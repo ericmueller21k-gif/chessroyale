@@ -4,7 +4,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql,
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { fairPlayDigest, handleAdmin, poolPlayers, poolRelease } from "../src/admin.ts";
-import { caseOf, decide, onReleaseWatch, recordFairPlay, setCase } from "../src/fairplay.ts";
+import { appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, setCase } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { NOT_BOSS_FLAGGED, bossBattleStmt, bossFlagOf, bossGuardRun, clearBossFlag, recordBossBattle, weighBosses, type BossRecord } from "../src/fairplay-bosses.ts";
 import { onlineBossBattle } from "../src/lobby-do.ts";
@@ -388,6 +388,42 @@ describe("the way out of the engine pool", () => {
     await setCase(sql, wat.id, "pool", "detection", "again", T0 + 5 * DAY);
     await setCase(sql, rev.id, "pool", "detection", "again", T0 + 5 * DAY);
     expect((await poolRelease(sql, 1)).count).toBe(2);
+  });
+
+  it("an old appeal overturned on a case pooled since is a release too, and starts the closer watch (N-d)", async () => {
+    const { sql, player } = await world();
+    const ada = await player("Ada");
+    await setCase(sql, ada.id, "banned", "admin:eric@example.com", "engine moves", T0);
+    await appeal(sql, ada.id, "I never used an engine, please look again.", T0 + 1000);
+    const open = (await latestAppeal(sql, ada.id))!;
+    // (Cleared by a person with the appeal still open, then pooled by detection; then the old appeal is overturned.)
+    await decide(sql, ada.id, "clear", "admin:eric@example.com", "a second look: they're a strong player", T0 + DAY);
+    await setCase(sql, ada.id, "pool", "detection", "level ban: one match", T0 + 2 * DAY);
+    expect(await decideAppeal(sql, open.id, "overturned", "admin:eric@example.com", "you're right, sorry", T0 + 3 * DAY)).toEqual({ ok: true });
+    expect(await caseOf(sql, ada.id)).toMatchObject({ status: "cleared", reason: "released from the engine pool: appeal overturned: you're right, sorry", decided_at: T0 + 3 * DAY });
+    expect(await onReleaseWatch(sql, ada.id, T0 + 4 * DAY, await caseOf(sql, ada.id))).toBe(true);
+  });
+
+  it("a person's Watch on a pooled case: the matches that pooled them were weighed by it, and don't put them back (the pre-existing case)", async () => {
+    const { sql, player } = await world();
+    const wes = await player("Wes");
+    // Three engine matches, the engine server agreeing on every move: pooled.
+    const search: DeepSearch = async (_fen, moves) => moves.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
+    const peak = Date.UTC(2026, 11, 2, 18);
+    for (let i = 0; i < 3; i++) await recordFairPlay(sql, wes.id, { lobby: `ENGI${"BCD"[i]}`, mode: "crowd", moves: judged(true, false) }, T0 + i * 60_000);
+    await deepCheckRun(sql, search, peak, { perRun: 500 });
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "pool" });
+    // A person watches instead: a decision (its date set), logged as a release, so the closer watch starts.
+    await decide(sql, wes.id, "watch", "admin:eric@example.com", "keep an eye on them", T0 + DAY);
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "watch", decided_at: T0 + DAY, decided_by: "admin:eric@example.com" });
+    expect(await onReleaseWatch(sql, wes.id, T0 + 2 * DAY, await caseOf(sql, wes.id))).toBe(true);
+    // One honest match after it: still a watch (before, the pooled matches still counted and put them back in review).
+    await recordFairPlay(sql, wes.id, { lobby: "HONES", mode: "crowd", moves: judged(false, false) }, T0 + 2 * DAY);
+    await deepCheckRun(sql, search, peak + DAY, { perRun: 500 });
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "watch" });
+    // (A watch by detection or the reviewer is still no decision: the evidence it watches keeps counting.)
+    await setCase(sql, wes.id, "watch", "detection", "a score above watch", T0 + 3 * DAY);
+    expect((await caseOf(sql, wes.id))!.decided_at).toBe(T0 + DAY);
   });
 
   it("after a Release, a closer watch: each match kept and deep-checked at once, in full; one at the one-match bar pools them again", async () => {

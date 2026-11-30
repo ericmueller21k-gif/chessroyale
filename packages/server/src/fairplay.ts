@@ -87,12 +87,20 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
  * Sets a case's status (opening it if there's none), logs it, and holds or releases the player's results: entering
  * review or a ban holds their online results from the last FAIRPLAY.holdBackDays (the matches that put them there);
  * clearing releases everything held. `by`: "detection", "reports", "admin:<email>", "reviewer".
+ *
+ * Out of the engine pool any way but a ban (only ever a person's: decide's Release, Clear, Watch or Review, or an old appeal overturned):
+ * logged as a release ("released from the engine pool: …"), so the closer watch starts (RELEASE_WATCH; the review of #1088, S5, and its
+ * delta review, N-d), and a decision even as a Watch, so the matches that pooled them, weighed by it, don't pool them again (the delta
+ * review's pre-existing case: a Watch kept `decided_at`, and the next match put them back in review on the pooled evidence).
  */
 export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number): Promise<void> {
   // (Residents, residents.ts: detection, reports and evasion never open or move a case for one; a person still can.)
   if (AUTOMATIC.has(by) && (await isResident(sql, userId))) return void console.log(`fair play: ${by} left resident ${userId} alone (${status}: ${reason})`);
   const before = await caseOf(sql, userId);
-  const decided = by !== "detection" && by !== "reports" && status !== "watch";
+  const out = before?.status === "pool" && status !== "pool" && status !== "banned";
+  if (out) reason = reason.startsWith(RELEASED) ? reason : reason ? `${RELEASED}: ${reason}` : RELEASED;
+  // (A watch by anyone else isn't a decision: it keeps looking with the evidence it has, docs/fairplay-reviewer.md.)
+  const decided = by !== "detection" && by !== "reports" && (status !== "watch" || out);
   if (before) {
     await sql.run(
       `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,
@@ -344,7 +352,7 @@ export type CaseMailer = (user: User, kind: "banned" | "cleared" | "lifted" | "u
  * The automated reviewer never bans and never decides appeals: it reviews, watches and clears, and can't change a banned case, a pooled
  * one or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
  * told); the reason may be left out. Any person's decision that takes a case out of the pool but a ban (Release, Clear, Watch, Review) is
- * logged as a release ("released from the engine pool: …"), so it starts the closer watch (RELEASE_WATCH; the review of #1088, S5).
+ * logged as a release ("released from the engine pool: …"), so it starts the closer watch (setCase; RELEASE_WATCH).
  */
 export async function decide(
   sql: Sql,
@@ -364,9 +372,7 @@ export async function decide(
   const user = await getUser(sql, userId);
   const before = await caseOf(sql, userId);
   if (!user && !before) return { ok: false, status: 404, message: "no such player" };
-  // (Out of the pool by a person, any way but a ban: logged as a release, so the closer watch starts. The reviewer never decides one.)
-  const out = release || (before?.status === "pool" && status !== "pool" && status !== "banned");
-  const why = out ? `${RELEASED}${typed ? `: ${typed}` : ""}` : typed;
+  // (Out of the pool by a person, any way but a ban: setCase logs it as a release. The reviewer never decides one.)
   if (release && before?.status !== "pool") return { ok: false, status: 409, message: "this player isn't in the engine pool" };
   if (by === "reviewer") {
     // (A ban is a person's, always: the ban bar's evidence still comes from the judges' numbers, which devices send, so a leaked token
@@ -388,7 +394,7 @@ export async function decide(
         return { ok: false, status: 409, message: "a reported chat line is for a person to read" };
     }
   }
-  await setCase(sql, userId, status, by, why, now);
+  await setCase(sql, userId, status, by, typed, now);
   const notice = typeof opts.notice === "string" && opts.notice.trim() ? opts.notice.trim().slice(0, 1000) : null;
   if (user && opts.mail && (status === "banned" || (status === "cleared" && (before?.status === "review" || before?.status === "banned")))) {
     await opts.mail(user, status === "banned" ? "banned" : before?.status === "banned" ? "lifted" : "cleared", notice).catch((e: unknown) => console.log(`fair play email to ${userId}: ${String(e)}`));
@@ -396,7 +402,10 @@ export async function decide(
   return { ok: true, status };
 }
 
-/** An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. */
+/**
+ * An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. (An appeal left open
+ * past a clearing, the case pooled since: overturning it takes them out of the pool, and setCase starts the closer watch.)
+ */
 export async function decideAppeal(
   sql: Sql,
   id: number,
