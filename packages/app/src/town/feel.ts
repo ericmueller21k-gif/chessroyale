@@ -339,7 +339,7 @@ export const TOWN_FEEL = {
    * `sway` px/s at `swayHz`, drifts `wind` px/s, `sizeMin` to `sizeMax` px, `alphaMin` to `alphaMax`; `turnSlide` as `streetTurnClouds`.
    */
   snow: {
-    ground: { board: 0.5, home: 0.7, paving: 0.55, grass: 0.95, garden: 0.95 },
+    ground: { board: 0.6, home: 0.7, paving: 0.55, grass: 0.95, garden: 0.95 },
     groundColor: [236, 242, 248],
     color: [244, 248, 252],
     cover: 0.86,

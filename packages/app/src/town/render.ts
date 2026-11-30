@@ -2183,7 +2183,11 @@ export class Renderer {
       ctx.globalAlpha = alpha;
       ctx.imageSmoothingEnabled = px < 1.5;
       if (s > 0.02) this.blitSoft(img, x0, y0, W, H, s, 0.88 * s);
-      else ctx.drawImage(img, x0, y0, W, H);
+      else {
+        ctx.snow = this.capsOf(b);
+        ctx.drawImage(img, x0, y0, W, H);
+        ctx.snow = 0;
+      }
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) this.writeSign(it.i, x0 + sign.x * px, y0 + sign.y * px, sign.w * px, sign.h * px, ta);
       ctx.restore();
@@ -2191,7 +2195,7 @@ export class Renderer {
       if (glow) this.lightUp(glow, x0, y0, px, alpha * (1 - 0.88 * s), now, phase);
       this.box(it, k, x0, y0, x0 + W, y0 + H, x0 + W / 2, fy, y0);
     } else {
-      this.drawWall(w, img, ch, alpha, glow, false, now, phase);
+      this.drawWall(w, img, ch, alpha, glow, false, now, phase, this.capsOf(b));
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) {
         this.wallAffine(w, ch, sign.x, sign.x + sign.w, false);
@@ -2208,6 +2212,14 @@ export class Renderer {
       nm.a = alpha;
       nm.k = k;
     }
+  }
+
+  /**
+   * (Snow) A box's walls with snow on their tops (2), or none (0): the town's walls and the Colosseum's ring and portal, whose tops are
+   * their walls' own (a building's are under its roof, which takes the snow).
+   */
+  private capsOf(b: BoxInst): 0 | 2 {
+    return this.snowOn && (b.kind === "wall" || b.kind === "ring" || b.kind === "portal") ? 2 : 0;
   }
 
   /** A shed or a square of hedge: its sides, its roof (a hedge's top) and its front, together. */
@@ -2242,7 +2254,7 @@ export class Renderer {
     const alpha = this.partAlpha(w.dx, w.dz);
     if (alpha <= 0.004) return;
     const glow = this.lightK > 0.01 ? this.wallGlowOf(side.ch, side.lights) : null;
-    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k);
+    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k, this.capsOf(b));
     const bb = this.bb;
     this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
   }
@@ -2304,11 +2316,13 @@ export class Renderer {
   private readonly bb = new Float64Array(4);
 
   /** A wall in its strips (its shade over each), cutting what it covers out of the lights behind; its own lights. */
-  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number): void {
+  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number, snow: 0 | 2 = 0): void {
     const n = w.strips;
     const pw = ch.w;
     // (Its light: the picture as it is, or one ramp step darker, a side turned from the light: kit/bake.ts `rampOf`, in the shader.)
     this.ctx.step = w.step;
+    // (Snow on its tops: the town's walls and the Colosseum's, `capsOf`.)
+    this.ctx.snow = snow;
     const bb = this.bb;
     bb[0] = bb[1] = Infinity;
     bb[2] = bb[3] = -Infinity;
@@ -2335,6 +2349,7 @@ export class Renderer {
       }
     }
     this.ctx.step = 0;
+    this.ctx.snow = 0;
     this.untransform();
     if (glow && this.lightK * alpha > 0.004) {
       const fl = this.flicker(now, phase);
