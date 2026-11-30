@@ -6054,7 +6054,8 @@ export const TOWN_MUSIC: {
  * by the date in Central time ("YYYY-MM-DD" each); either empty: off for everyone. `/town?snow=1` or `?snow=0` forces it either way
  * (for Eric and the tests). To turn it on for 60 days, set both dates, e.g. `{ from: "2026-12-01", until: "2027-01-29" }`.
  */
-export const SNOW: { readonly from: string; readonly until: string } = { from: "", until: "" };
+// (Eric, Nov 30: on now, for about 90 days.)
+export const SNOW: { readonly from: string; readonly until: string } = { from: "2026-11-30", until: "2027-02-27" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
