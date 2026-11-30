@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Nov 30 08:27Z: #1098 heavier snow merged (7736523), live; videos (day, night, phone) sent to Eric; main's full run on it pending. Waiting on Eric: more or less snow; the asks list (Q1, H2, branch deletes, scrollHeight row).
 - Nov 30 08:30Z: heavier snow PR #1098 (claude/snow-heavier, 41c243c4), light lane, CI running; after the deploy record live video (scratchpad snowvid/rec.cjs, day and night) for Eric.
 - Nov 30 08:00Z: #1097, #1094, #1095, #1096 merged; main a8dd9a7d green (full run), live. Next: heavier snow (settings + video for Eric).
 - Nov 30 (late): #1093 merged (ec156807); main red on one flake (votes.spec:54 desktop, the pops at 1.6 s, run 46366917672). Fix forward: #1097 (claude/votes-pop-slack, e90391d7): the all-in check reads from 2.5 s. Next: merge #1097, then #1094 + #1095 + #1096 together on one run. Scratchpad worktrees pruned (disk was full).
