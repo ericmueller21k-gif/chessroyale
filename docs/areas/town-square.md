@@ -223,6 +223,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the far ground) is gone (it ghosted the far squares; deleted Nov 13 with the 2D town). The sun and moon sit low over the horizon and shift only a little as you walk round the world.
 - **`?sky=dawn|day|dusk|night`** on `/town` holds one look whatever the clock says (for Eric and the tests; nothing else
   reads it).
+- **Snow** (Nov 30, `town/snow.ts`; [decision](../decisions/2026-11-30-town-snow.md)): on while `SNOW` in settings.ts holds today (Central time;
+  empty: off, as shipped) or with `/town?snow=1` (`?snow=0` forces it off). The ground's colors go toward snow (`TOWN_FEEL.snow.ground`), and
+  the shader's `u_snow` whitens what's drawn with `Ctx.snow`: roof faces and hedge tops all over, a prop's, a town wall's or the Colosseum's tops
+  (a texel with clear above, `capTexels` deep). Up to 100 flakes (`flakeArea`), solid squares under the tint; none with reduced motion. Never in
+  a room. Hook: `__townPaint().snow`. Tests: `town-sky.test.ts` (the switch), `e2e/town-street.spec.ts` ("snow").
 - **The clouds** are pixel art like the homes (`cloudPixel`): puffs on flat-ish bottoms, each puff shaded as a ball lit
   from the top left, a few sizes and some wisps, spread across the sky with gaps, never on the horizon. Each cloud is
   drawn once per look into a small canvas; a frame only places them (a slow drift and a little parallax).
