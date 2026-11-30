@@ -78,11 +78,12 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
 ### d. The hidden rating and the RP
 
 - **Hidden rating:** Glicko-1 with the match as one rating period against the field, each pair weighted `w = min(1, fullField / n)`
-  (`n` opponents; `fullField` 3 in 50 v 50, 2 in Squads: a whole match is worth about that many 1 v 1 games, however many play).
+  (`n` opponents; `fullField` 2 in both (50 v 50's was 3 until PR 2's sim, Nov 30): a whole match is worth about that many 1 v 1 games,
+  however many play).
 - **RP:** `(2 × perMatch × (S − E) + the catch-up) × min(1, n / fullField) × your share`, `S` and `E` the field's averages. On a
   loss, a catch-up that would deepen it (the rank above the hidden rating) counts `min(1, lossCatchUp × (E − S))` of itself
   (`lossCatchUp` 2): a near-expected finish in a strong lobby costs little whatever the rank, a full loss among equals takes all of
-  it. `perMatch` 20: about ±20 for a typical match with a full field, as a 1 v 1 game; one other real player, a third of that.
+  it. `perMatch` 20: about ±20 for a typical match with a full field, as a 1 v 1 game; one other real player, half of that.
   Finishing above `E` never takes RP, below never gives it; a 1st place never loses RP (the hidden rating can still drop), and
   **50 v 50's last place** (the worst place among the real players who didn't leave, `crowdLastPlace`: a bot cut below or a
   leaver below doesn't lift you off it; ties all count) **never gains RP** (Eric's rule; the hidden rating may still rise).
@@ -90,16 +91,16 @@ player's `E` is small, so finishing low costs little and finishing high pays a l
 | A 50 v 50 of 100 real players, all settled (worked out by PR 1's code, place alone) | E | Finish | RP | Hidden rating |
 | --- | --- | --- | --- | --- |
 | You 1500 among 1500s | 0.50 | 50th | 0 | 0 |
-| You 1500 among 1500s | 0.50 | last | −21 | −28 |
-| You 1500 among 1500s | 0.50 | 1st | +21 | +28 |
-| You 1400 among 1700s (a strong lobby) | 0.15 | last | −6 | −9 |
-| You 1400 among 1700s | 0.15 | 10th | +32 | +44 |
+| You 1500 among 1500s | 0.50 | last | −21 | −19 |
+| You 1500 among 1500s | 0.50 | 1st | +21 | +19 |
+| You 1400 among 1700s (a strong lobby) | 0.15 | last | −6 | −6 |
+| You 1400 among 1700s | 0.15 | 10th | +32 | +30 |
 | You 1200 among 1900s (Eric's "super strong" lobby) | 0.02 | last | −1 | −1 |
 | The same, your rank 400 above your hidden rating (worth 1600) | 0.02 | last | −1 | −1 |
-| The same, an equal points a move (place and score) | 0.02 | last | 0 | +8 |
-| You 1900 among 1200s | 0.98 | 10th | −3 | −4 |
+| The same, an equal points a move (place and score) | 0.02 | last | 0 | +5 |
+| You 1900 among 1200s | 0.98 | 10th | −3 | −3 |
 | You 1900 among 1200s | 0.98 | 1st | +1 | +1 |
-| You 1500 and one other real player (1500), you 2nd | 0.50 | last | −7 | −10 |
+| You 1500 and one other real player (1500), you 2nd | 0.50 | last | −10 | −10 |
 
 (The RP include the catch-up, which moves a rank toward its hidden rating by at most 10; the engine score adds to or takes from the
 place part by up to 30% of each pair. Before the fix round the rank-above row was −11 and the equal-score row +6.)

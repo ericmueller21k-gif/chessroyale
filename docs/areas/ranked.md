@@ -241,6 +241,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   squad's strength is its people's mean (ranked fill bots play at it), each member's step scaled by their share (softened, so
   teammates' RP differ only a little); 50 v 50's last place (among the real players who stayed) never gains RP; a loss's catch-up
   scales with the loss; `crowdRankOf`/`squadsRankOf` give one player's change ([the fix round](../decisions/2026-11-29-mode-ranks-fixes.md)).
+  **Measured** (PR 2, Nov 30: `packages/sim/scripts/mode-ranks-sim.ts` → [reports/mode-ranks.md](../../reports/mode-ranks.md)): Eric's
+  lobby cases hold, throwing never pays, few real players work; 50 v 50's hidden ratings compress to the mode's luck so its tiers
+  bunch (no setting spreads them yet), and a solo Squads player settles low (Risks 2). 50 v 50's `fullField` 3 → 2.
 - **The emblems** (Eric's set, approved Oct 28: a chess piece in a cut-gem badge; d5 plain, d4 studs, d3 wings, d2 a
   crest, d1 a gem crown and a wide glow; Pearlescent and Transcendent 2 s loops):
   - **The drawing** is `packages/app/src/characters/rank-set.ts` (as drawn on `claude/boss-art`, a8d5aa57; only its

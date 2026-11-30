@@ -3995,7 +3995,9 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  *   both played (each one's as it stood at the earlier one's last cut).
  * - `scoreMinMoves`: either of a pair with fewer counted moves than this: the score part is the place part.
  * - `fullField`: a whole match is worth this many 1 v 1 games, however many play: each opponent's weight is min(1, fullField / n),
- *   and the RP is scaled by min(1, n / fullField) (one other real player in a 50 v 50: a third).
+ *   and the RP is scaled by min(1, n / fullField) (one other real player in a 50 v 50: half). 50 v 50's is 2 (was 3; Nov 30, the
+ *   sim): the smaller step keeps more of a match's luck out of the hidden rating (rank correlation with true strength 0.63 → 0.71,
+ *   reports/mode-ranks.md).
  * - `perMatch`: RP = 2 × perMatch × (your result − the expected) for a full field, as 1 v 1's perGame; the catch-up as 1 v 1's.
  * - `lossCatchUp`: on a loss, a catch-up that would deepen it (the rank above the hidden rating) counts min(1, lossCatchUp ×
  *   (expected − result)) of itself, so a near-expected finish costs little (a full loss among equals, 0.5 below: all of it).
@@ -4005,7 +4007,7 @@ export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
  *   with teammates a little less sure (about 9 days away, deviation 80) almost fully (0.87). So teammates' RP can differ a little.
  */
 export const MODE_RANKS = {
-  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 3, perMatch: 20, lossCatchUp: 2, placements: 3 },
+  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3 },
   squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100 },
 };
 
