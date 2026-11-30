@@ -388,6 +388,20 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   const byeFrames = async () => (await page.evaluate(() => (window as any).__bye)) as Bye[];
   await watchFarewell();
   await back.click();
+  // (Nov 30, Eric's floor 11: going up as he talked cut his farewell off, on to the next floor's room.) While he talks, the elevator's
+  // way up waits, greyed, why under it (nothing hidden).
+  await expect.poll(async () => (await byeFrames()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const lift = page.getByRole("dialog", { name: "Elevator", exact: true });
+  await expect(async () => {
+    if (await lift.isVisible()) return;
+    const xy = await page.evaluate(() => (window as any).__shopAt?.("pass", "top") ?? null);
+    const cv = xy && (await room.boundingBox());
+    expect(xy && cv, "the elevator on screen").toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(lift).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(lift.getByRole("button", { name: "Up to floor 11" })).toBeDisabled();
+  await expect(lift).toContainText("The Stranger has something to say first.");
   await expect.poll(async () => (await byeFrames()).some((f) => f.walking), { timeout: 40_000 }).toBe(true);
   const first = await byeFrames();
   expect([first[0]!.floor, first[0]!.mode, first[0]!.c, first[0]!.r], "floor 10's room, he on the boss's mark").toEqual([10, "won", 4.5, 2]);
@@ -468,11 +482,27 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await expect(notice.getByRole("button")).toHaveText(["▶ OK"]);
   if (process.env.STILLS) await page.screenshot({ path: `${process.env.STILLS}/notice-${test.info().project.name}.png` });
   await expect.poll(() => page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell), { timeout: 10_000 }).toEqual([]);
+  // (Nov 30, Eric's floor 11: once his farewell ended he stood on his mark again, on through the walk-in beside the floor's bosses.) From
+  // here every frame: never drawn again.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__after = [] as unknown[];
+    const end = performance.now() + 4000;
+    const look = () => {
+      const f = w.__towerFloor?.();
+      w.__after.push({ walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
+      if (performance.now() < end) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await notice.getByRole("button", { name: "OK" }).click();
   await expect(notice).toHaveCount(0);
   // (Floor 11's own walk-in once it's closed.)
   await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.t ?? null), { timeout: 10_000 }).not.toBeNull();
   await page.waitForTimeout(1500);
+  const after = (await page.evaluate(() => (window as any).__after)) as { walkIn: number | null; bye: number }[];
+  expect(after.filter((f) => f.walkIn !== null).length, "the walk-in watched").toBeGreaterThan(30);
+  expect(after.filter((f) => f.bye > 0).length, "him never drawn after his farewell, nor beside floor 11's bosses").toBe(0);
   await expect(notice).toHaveCount(0);
   const ten = await page.evaluate(async () => {
     const state = await (await fetch("/api/tower", { credentials: "same-origin" })).json();

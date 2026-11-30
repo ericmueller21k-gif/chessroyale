@@ -393,7 +393,8 @@ export function towerFloorFx(s: FloorScript): RoomFx {
           bosses[i]!.z = b.r;
           list.push(bosses[i]!);
         }
-      if (s.farewell && byeAt(now).a > 0) {
+      // (Never beside a floor's bosses: once its walk-in has begun (its times set), he isn't drawn.)
+      if (s.farewell && !s.times && byeAt(now).a > 0) {
         farewellFig.z = bye.r;
         list.push(farewellFig);
       } else if (s.farewell?.drawn) {

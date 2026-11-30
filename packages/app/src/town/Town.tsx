@@ -99,7 +99,7 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { enterPartyFloor, onPartyFloor, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
-import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
+import { BYE_WAIT, FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
@@ -381,11 +381,14 @@ export function TownScreen({
   const partyNext = useRef<PartyFloor | null>(null);
   /** His farewell's watch on the page showing (floorShown, tower-floor.ts whileShown): stopped with the floor room's timers. */
   const byeWatch = useRef<(() => void) | null>(null);
+  /** His farewell under way in the floor room: its ways out wait, greyed, until he's gone (Nov 30: going up as he talked cut it off). */
+  const [byeOn, setByeOn] = useState(false);
   const clearTowerTimers = () => {
     towerTimers.current.forEach((t) => clearTimeout(t));
     towerTimers.current = [];
     byeWatch.current?.();
     byeWatch.current = null;
+    setByeOn(false);
     // (His notice is the floor room's: it goes as the room changes, never over a party's walk-in into the next floor, the review of #1079.)
     closeUnlockNotice();
   };
@@ -721,10 +724,15 @@ export function TownScreen({
     // Only while the page shows (tower-floor.ts whileShown): hidden, it stops (no word to the server, no notice); shown again, from its start.
     const bye = s.farewell;
     if (bye) {
+      setByeOn(true);
       byeWatch.current = whileShown(document, () => {
         bye.t0 = performance.now();
         const end = window.setTimeout(() => {
           if (insideNow.current?.n !== n || floorS.current !== s || document.hidden) return;
+          // (Played to its end: he's gone from the room for good. Before Nov 30 stopping the watch here set his clock back to its start, so
+          // he stood on his mark again, on through a fight floor's walk-in beside its bosses: Eric's floor 11.)
+          delete s.farewell;
+          setByeOn(false);
           byeWatch.current?.();
           byeWatch.current = null;
           void towerApi.farewell("stranger");
@@ -1029,20 +1037,25 @@ export function TownScreen({
     if (!inTowerFloor) return to === "top" ? <button type="button" class="town-btn primary" onClick={atDoor(() => void goThrough("top"))}>Go up</button> : null;
     if (to === "front")
       return (
-        <button type="button" class="town-btn primary" onClick={atDoor(() => void goThrough("front"))}>
-          Down to the lobby
-        </button>
+        <>
+          <button type="button" class="town-btn primary" disabled={byeOn} onClick={atDoor(() => void goThrough("front"))}>
+            Down to the lobby
+          </button>
+          {byeOn && <p class="town-card-text">{BYE_WAIT}</p>}
+        </>
       );
     const s = floorS.current;
     // (In a party: its START is the way up, the leader's once everyone's READY: Nov 20.)
     if (towerParty() && s?.mode === "won") return <TowerPartyUp />;
     const w = upWords(s?.mode ?? "out", s?.floor ?? 1);
+    // (His farewell under way: the way up waits too, greyed, why under it.)
+    const note = byeOn && w.on ? BYE_WAIT : w.note;
     return (
       <>
-        <button type="button" class="town-btn primary" disabled={!w.on} onClick={atDoor(() => void goThrough("top"))}>
+        <button type="button" class="town-btn primary" disabled={!w.on || byeOn} onClick={atDoor(() => void goThrough("top"))}>
           {w.word}
         </button>
-        {w.note && <p class="town-card-text">{w.note}</p>}
+        {note && <p class="town-card-text">{note}</p>}
       </>
     );
   };
