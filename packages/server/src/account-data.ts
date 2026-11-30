@@ -293,7 +293,11 @@ export const ACCOUNT_STORES: AccountStore[] = [
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
     }),
     erase: (u, { now, keepFairPlay, identities }) => {
-      const gone = ["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id));
+      const gone = [
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
+        stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
+      ];
       if (!keepFairPlay) return [...gone, ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id))];
       // Banned, in review or pooled: the file outlives the account, with its identities as they are now (each in its own row;
       // a ban's are already there), so a new account made with one is caught (banCheck).
