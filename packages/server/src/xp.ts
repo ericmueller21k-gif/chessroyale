@@ -509,7 +509,7 @@ export function xpFromRow(r: { xp_before: number | null; xp_parts: string | null
 }
 
 /** How long a result screen may ask for its game's XP. */
-const ASK_WITHIN_MS = 2 * 3_600_000;
+export const ASK_WITHIN_MS = 2 * 3_600_000;
 
 /** Your XP from an online game (its lobby's code), as its result row keeps it: the result screen asks. Null: not written yet. */
 export async function gameXpOf(sql: Sql, userId: string, code: unknown, now: number): Promise<XpGrant | null> {

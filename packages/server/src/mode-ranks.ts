@@ -18,7 +18,7 @@
 import { LEAVES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode } from "@chessroyale/core";
 import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
-import type { LobbyRecord } from "./lobby.ts";
+import type { LobbyRecord, ModeSeat } from "./lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
 
 /**
@@ -55,13 +55,9 @@ export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Pr
   return { record: newModeRecord(mode, { account: row.account, duel: row.duel, crowd: row.crowd }), stored: false };
 }
 
-/** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
-export interface ModeSeat {
-  rating: number;
-  rd: number;
-  lastAt: number | null;
-}
+export type { ModeSeat };
 
+/** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
 export const modeSeatOf = (r: ModeRecord): ModeSeat => ({ rating: Math.round(r.rating * 100) / 100, rd: Math.round(r.rd * 100) / 100, lastAt: r.lastAt });
 
 /** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */

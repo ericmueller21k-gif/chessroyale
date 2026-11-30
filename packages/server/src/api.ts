@@ -15,7 +15,8 @@ import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcom
 import { requestId } from "./ledger.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
-import { SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
@@ -348,7 +349,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/profile/ID: anyone's public profile (what any player can see; nothing private).
   const pm = path.match(/^\/api\/profile\/([A-Za-z0-9_-]{1,64})$/);
   if (pm && request.method === "GET") {
-    const p = await publicProfile(sql, pm[1]!, now, admins);
+    const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: modeRanksOn(env, "crowd", now) });
     if (!p) return json({ message: "No such player." }, 404);
     // Hiding when you're online hides when you played too: others get each recent match's day, not its time (you get
     // yours exact: "See your result" finds a match by it). The session from this instance's cache, usually no D1 read.
@@ -847,7 +848,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await request.json().catch(() => null)) as { game?: unknown; real?: unknown } | null;
     return json({ lost: await forfeitSoloGame(sql, current.id, b?.game, b?.real ? soloRealOf(b.real) : null, now) });
   }
-  if (path === "/api/xp" && request.method === "GET") return json({ xp: await gameXpOf(sql, current.id, url.searchParams.get("game"), now) });
+  if (path === "/api/xp" && request.method === "GET") {
+    // (And a 50 v 50's rank beside it, once the room has written the result: mode-ranks.ts gameRankOf; only while it's recorded.)
+    const game = url.searchParams.get("game");
+    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), modeRanksOn(env, "crowd", now) ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now) : null]);
+    return json({ xp, ...(rank ? { rank } : {}) });
+  }
   if (path === "/api/xp/test" && request.method === "POST") {
     // (Only where TEST_SWITCHES is "1" (local, e2e, staging), never an admin's on production: a jump there would be owed real level
     // rewards, crates, keys and boss picks. Review of #574, M1, Nov 9.)

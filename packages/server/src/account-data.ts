@@ -30,6 +30,7 @@ import { DELETED_ID, identityHashes, stmt, type Sql, type Stmt, type User } from
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
+import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { eraseMoves, ledgerDownload } from "./ledger.ts";
 import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
@@ -60,9 +61,9 @@ const DAY = 86_400_000;
 
 /** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
 const RESULT_COLUMNS =
-  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten";
+  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
 /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten";
+const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
 
 export const ACCOUNT_STORES: AccountStore[] = [
   {
@@ -78,13 +79,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     export: (sql, u) => all(sql, `SELECT ${RESULT_COLUMNS} FROM results WHERE user_id = ? ORDER BY played_at, id`, u.id),
     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
-    // game's id) or the player (the rating).
+    // game's id) or the player (the rating, a 50 v 50's rank points).
     erase: (u) => [
       stmt(
         `INSERT INTO results (user_id, ${KEPT_RESULT})
          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten
+           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL
          FROM results WHERE user_id = ? ORDER BY random()`,
         DELETED_ID,
         u.id,
@@ -249,6 +250,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     tables: ["ranked_1v1", "ranked_1v1_games", "ranked_conduct"],
     export: (sql, u) => rankedDownload(sql, u.id),
     erase: (u) => rankedErase(u.id),
+  },
+  {
+    // The mode ranks (Nov 30: 50 v 50; mode-ranks.ts): each mode's hidden rating, record, ladder and peak, and its last counted match.
+    // Deleting: they go. (Their marks for leaving a match early are the ranked store's `leaves`, each with its mode; each result's
+    // rank points are on its row, and go with it.)
+    name: "modeRanks",
+    tables: ["ranked_modes"],
+    export: (sql, u) => modeRanksDownload(sql, u.id),
+    erase: (u) => modeRanksErase(u.id),
   },
   {
     // Error records and the feedback sheet's reports (problems.ts). A bug report carries the account (if signed in);

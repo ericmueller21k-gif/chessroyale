@@ -7,7 +7,6 @@ import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties, type FairMove } from "@chessroyale/core";
-import type { ModeSeat } from "./mode-ranks.ts";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
@@ -334,6 +333,16 @@ export interface LiveMatchBoard {
   lastMove: string | null;
   votes: [string, number][];
   ply: number;
+}
+
+/**
+ * A person's 50 v 50 record as the lobby keeps it for the mode ranks (LobbyRecord.modes; mode-ranks.ts modeSeatOf): what the other
+ * players' expected results need, as read when they took their seat.
+ */
+export interface ModeSeat {
+  rating: number;
+  rd: number;
+  lastAt: number | null;
 }
 
 export interface LobbyRecord {
