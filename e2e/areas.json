@@ -137,6 +137,7 @@
     "packages/chess/scripts/**",
     "packages/chess/data/sources/**",
     "packages/chess/src/node.ts",
+    "packages/chess/src/node-clock.cjs",
     "packages/server/src/test-accounts.ts",
     "packages/server/src/residents.ts",
     "packages/server/src/residents-host.ts",
