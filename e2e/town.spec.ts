@@ -65,7 +65,7 @@ const fingerprint = (p: Page) =>
 
 test("the town square at /town: the world is drawn and fills its box under the bar; a tap a few rows ahead walks you there; the zoom pair works; back goes home", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect(await colors(page), "the world is drawn, not blank").toBeGreaterThan(40);
@@ -186,7 +186,7 @@ test("a deploy landed while the page was open: the town square's files are gone,
   // back), and Playwright's framenavigated fires for a pushState too.)
   let loads = 0;
   page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   // (After the server's answer that a deploy landed: stale.ts asks /version.json first, Nov 25.)
   await expect.poll(() => loads, { message: "the page loaded again", timeout: 20_000 }).toBe(2);
   // (The second load fetches the town's chunk again, from the network now: a busy runner took over 5 s.)
@@ -205,7 +205,7 @@ test("a deploy landed and a challenge's room code is gone: the page loads again,
   let loads = 0;
   page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const card = await tapInTown(page, "boss", "tiger", page.getByRole("dialog", { name: "Babur", exact: true }));
   await card.getByRole("button", { name: "Challenge alone" }).click();
@@ -236,7 +236,7 @@ test.describe("a deploy landed, the service worker in charge", () => {
     page.on("request", (r) => open.set(r, new URL(r.url()).pathname));
     page.on("requestfinished", (r) => open.delete(r));
     page.on("requestfailed", (r) => open.delete(r));
-    await page.goto("/town");
+    await page.goto("/town?sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     // (The worker is in charge once it has every file of this version: it takes over only after its precache.)
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 60_000 }).toBe(true);
@@ -406,7 +406,7 @@ test("the lights at dusk and night: at ?sky=night a park lamp's glass and Babur'
 test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keeps you, Leave opens the Boss raid screen with that boss's tile picked", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => ((window as any).__soundLog = []));
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await toBabur(page, "sawyer", "Sawyer's Woodshed");
   let card = await openCard(page, "boss", "Sawyer", "sawyer");
@@ -440,7 +440,7 @@ test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keep
 
 test("a home you can go into (Babur's): its card is its name, then 'Go in' under it, both centered, nothing else (Eric, Nov 2: \"chop the Shop and Coming soon\"); a tap anywhere else closes it", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await toBabur(page);
   const card = await openCard(page, "home", "Babur's Circus");
@@ -473,7 +473,7 @@ test("a home you can go into (Babur's): its card is its name, then 'Go in' under
 
 test("the Colosseum: a tap on its gate walks you to the apron in front of it and opens its card ('Raids with people' greyed, 'Coming soon'); a tap elsewhere closes it", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // It stands just ahead of your start, in view from the first frame on a phone and a computer.
   const at = await page.evaluate(() => (window as unknown as { __townAt?: (k: string) => { x: number; y: number } | null }).__townAt?.("coliseum") ?? null);
@@ -525,7 +525,7 @@ for (const st of [
 ] as const) {
   test(`the ${st.id} statue: a tap on it walks you up to it, the camera glides in close on it and its quote shows word for word; a tap elsewhere glides back out to the zoom you had and clears it`, async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto("/town");
+    await page.goto("/town?sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     const live = page.locator(".town-sr");
     await expect(live).toHaveText("");
@@ -583,7 +583,7 @@ for (const st of [
 
 test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Ranked' (Nov 27: live) and 'Casual' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-sit", "0");
   // The park table nearest your start (the street town's, everyone's since Nov 13: table 7, square (19, 26), its stools (18, 26) and (20, 26)).
@@ -669,7 +669,7 @@ const seat = (p: Page, i: number, n: 1 | 2) => p.evaluate(([i, n]) => (window as
 
 test("the tables' boards (Eric, Oct 27): one bot sitting waits (a green ring under the free stool); two play (the pieces move, a clock over the board); a tap on a game offers 'Spectate', greyed, 'Coming soon', and you don't sit", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect((await tables(page)).every((s) => s === "still" || s.startsWith("waiting") || s === "playing")).toBe(true);
   // One bot on the west stool of the table on your left: it waits, the east stool free.
@@ -796,7 +796,7 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
 test("a bot sitting at a table: a tap on the table walks you to the free stool; its card's first button plays it ('Play <name> (bot) · <rating>', Ranked and Casual greyed under it); a reload or the back button from the game lands you back at the table", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?debug");
+  await page.goto("/town?debug&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await seat(page, 7, 1);
   await expect.poll(async () => (await tables(page))[7], { message: "a bot sits and waits", timeout: 15_000 }).toBe("waiting:1");
@@ -831,7 +831,7 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
   });
   await page.reload();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(page).toHaveURL(/\/town(\?debug)?$/);
+  await expect(page).toHaveURL(/\/town\?debug&sky=day$/);
   expect((await you(page)).join(",")).toBe("20,26");
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
   expect((await bots(page)).find((b) => b.name === sitter.name)).toMatchObject({ at: "18,26", table: 7 });
@@ -852,7 +852,7 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
 test("a sidekick: a tap and it waves, then stands while its card is open ('Glim (bot)', 'Hollow's sidekick', its rating, Play); Play: both seated, the game against it with its face on its strip; resign, back at the table", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?debug");
+  await page.goto("/town?debug&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // Glim, Hollow's critter (the top rung), comes to stand beside you, and every bot holds still.
   const i = BOTS.findIndex((b) => b.name === "Glim");
@@ -897,7 +897,7 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
 
 test("Hollow's card: one of his three lines (Eric's words), the next one each time it opens", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const lines = TOWN_LINES.hollow!;
   const at = async () => {
@@ -1066,7 +1066,7 @@ const fillTables = (p: Page, on: boolean) => p.evaluate((on) => (window as unkno
 test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a blue ring (no button), its name in bold white with '(bot)' gray, its line, its rating with bars and Play with crossed swords; a pawn's has an ivory ring, the same size and places", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // ---- A sidekick: Glim, Hollow's.
   let card = await openBotCard(page, "Glim");
@@ -1153,7 +1153,7 @@ test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a
 test("tables full: a bot's Play is greyed (not tappable) and reads 'Full'; the card, its words and its Play don't move or change size (sidekick and pawn)", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   for (const name of ["Glim", "Tempo Tess"]) {
     const card = await openBotCard(page, name);
@@ -1191,7 +1191,7 @@ test("tables full: a bot's Play is greyed (not tappable) and reads 'Full'; the c
 test("a long name or line shrinks its own words to fit its row (Eric, Oct 29), never below its floor, and never the card: every bot's name, line and rating fit", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   let card = await openBotCard(page, "Tempo Tess");
   // Every bot's words, measured in the card's own fonts against its rows: the size each would shrink to is at or above its floor.
@@ -1266,7 +1266,7 @@ test("the other cards on the same dark look: the boss's, the home's, the Colosse
   // (Five cards, each tapped once the view holds still: under a full shard's slow frames that can outlast 2 minutes, Nov 13.)
   test.setTimeout(180_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   /** The open card is dark with a gold border, white words, a gold primary button, greyed ones and "Coming soon" that read. */
   const onDark = async (what: string, texts: string[]) => {
@@ -1341,7 +1341,7 @@ test("a real player's card (a test player; no real players walk in the town yet)
   await other.evaluate(() => fetch("/api/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Cyrus" }) }));
   const uid = ((await (await other.request.get("/api/me")).json()) as { user: { id: string; name: string } }).user.id;
   expect(((await (await other.request.get("/api/me")).json()) as { user: { name: string } }).user.name).toBe("Cyrus");
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // The test player: a pawn with that account's id, a drawn icon and a rating, beside you.
   await page.evaluate(
@@ -1826,7 +1826,7 @@ test("a home's door (Eric, Nov 5): a tap on Folio's house walks you to the squar
 
 test("the arrow keys: holding ArrowUp walks you up and the up key lights while it's held; the on-screen down arrow walks you back; a release stops you", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await page.waitForTimeout(800); // (the first walk settles)
   const up = page.locator(".town-key-up");
