@@ -100,6 +100,7 @@
     "packages/app/src/solo.ts",
     "packages/app/src/boss-side.ts",
     "packages/app/src/net.ts",
+    "packages/app/src/device-class.ts",
     "packages/app/src/engine.ts",
     "packages/app/src/account.ts",
     "packages/app/src/site-gate.ts",
