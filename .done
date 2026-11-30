@@ -1,1 +1,0 @@
-town-spec-slowdown: fixed on claude/town-spec-speed (1a8219a9). Cause: bare /town tests drew the UTC clock sky; night runs 2-4x slower. PR body in .pr-body.md. Not run locally (no pinned browser); CI starts when the PR opens. solo.spec: one match-length test, not clock-related, left open.
