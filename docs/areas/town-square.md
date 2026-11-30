@@ -45,7 +45,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   over the town** (Nov 22, Eric: "you should be able to just click play with friends, daily quests, shop in crates, and profile without
   exiting out of Chesttown"; [decision](../decisions/2026-11-22-town-desktop-layers.md)): a page layer (`components/PageLayer.tsx`
   `inColumn`, App.tsx `townLayer`) over the town's middle column only, the town mounted under it as it was (your pawn, the chat, a party,
-  the server's presence), the side menu and the right column as they are and usable. The shop and your profile are their own screens in
+  the server's presence; since Nov 30 it draws no frames and doesn't re-dress your pawn while a layer covers it: `covered`, the `squeeze` pause), the side menu and the right column as they are and usable. The shop and your profile are their own screens in
   the page's 920 px column; Daily Quests and Play with friends are home's cards over the town dimmed. The open page's item is lit; another
   of the four switches the layer in place; Back, Escape, the back gesture (one history step of its own) and Chess Town close it; no key
   reaches the town under it (typing in the right column's chat goes on). What leaves from inside it (a lobby made or joined, Settings,

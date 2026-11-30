@@ -285,6 +285,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   wording; the ring and the box are the same in light and dark. Guard: `e2e/crate-banner.spec.ts`, "the gambling warning's red ring…".
 - **The locker** keeps each item you own (its color, blemish and seed) and what's equipped in each slot; it can
   delete items. God King effects from the shop are worn there too.
+- **A tap answers at once** (Nov 30; [2026-11-30-inventory-tap-instant.md](../decisions/2026-11-30-inventory-tap-instant.md); `equipLockerItem`
+  in `account.ts`, `LOCKER_SAVE`): the pick shows the same frame (Worn, the preview), "Updating your look…" at the preview's bottom left
+  (`.locker-saving`, its place always there) until saved; the saves go one at a time, so a second tap while one saves wins; a failed save puts
+  back the server's last look, "Not saved: your last look is back." Guards: `packages/app/test/locker-pick.test.ts`, `e2e/shop.spec.ts`
+  ("a locker tap shows its pick before the save answers…").
 - **Admins own one of every item** (`ADMIN_EMAILS`; Oct 31): every crate item and God King effect they don't really own,
   as an admin copy (`core/admin-copies.ts`: red, emerald second color, 100% purity, id `admin:<item>`), tagged "Admin" in
   the locker. Never stored: the server adds them in `lockerState` and `shopState`, accepts them in `equipLocker` and

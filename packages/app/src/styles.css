@@ -8753,7 +8753,9 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   left: 10px;
   right: 84px;
   bottom: 10px;
+  height: 18px;
   margin: 0;
+  line-height: 18px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
