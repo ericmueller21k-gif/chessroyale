@@ -36,12 +36,11 @@ export interface BossBattle {
 }
 
 /**
- * Whether a battle is the player's own to weigh: a solo battle or a floor played alone always; an online one only when the boss's moves
- * stood on their own device unchecked (they hosted him and no second device played him too), the one way a device's word decides it there.
- * Its level must be known.
+ * Whether a battle is the player's own to weigh: Boss alone or a tower floor played alone, with its level known. Online battles (a raid,
+ * a party, a tower party's floor) are recorded with who hosted the boss and whether a second device checked him, for a person to read,
+ * and never weighed: their result is the crowd's or the party's, never one player's (a weak host's strong party would flag the host).
  */
-export const bossCounts = (b: BossBattle, userId: string): boolean =>
-  b.level !== null && (b.kind === "alone" || b.kind === "tower" || (b.checked === 0 && b.host === userId));
+export const bossCounts = (b: BossBattle): boolean => b.level !== null && (b.kind === "alone" || b.kind === "tower");
 
 /** An honest player's chance to win against a boss at `level` (BossGuardSettings: Elo plus `edge`, within `minChance`..`maxChance`). */
 export function honestWinChance(strength: number, level: number, s: Pick<BossGuardSettings, "edge" | "minChance" | "maxChance"> = FAIRPLAY.bosses): number {
@@ -108,8 +107,8 @@ export interface BossVerdict {
  * `strength` (null: none, so `unknownStrength`). Flags at `minWins` or more wins whose chance for an honest player is 1 in 10^`tailBar`
  * or less, or `quickMin` or more quick wins at that chance.
  */
-export function bossVerdict(battles: readonly BossBattle[], userId: string, strength: number | null, s: BossGuardSettings = FAIRPLAY.bosses): BossVerdict {
-  const own = battles.filter((b) => bossCounts(b, userId)).sort((a, b) => a.at - b.at);
+export function bossVerdict(battles: readonly BossBattle[], strength: number | null, s: BossGuardSettings = FAIRPLAY.bosses): BossVerdict {
+  const own = battles.filter(bossCounts).sort((a, b) => a.at - b.at);
   const unknown = strength === null;
   const S = strength ?? s.unknownStrength;
   const ps = own.map((b) => honestWinChance(S, b.level!, s));

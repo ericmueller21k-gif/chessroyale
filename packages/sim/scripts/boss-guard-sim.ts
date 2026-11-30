@@ -120,7 +120,7 @@ function play(p: Player): Outcome {
     seen.push(...days[d]!);
     for (const b of days[d]!) if (b.kind === "tower" && b.outcome === "won") floorAt = Math.max(floorAt, b.floor ?? 0);
     if (!days[d]!.length) continue;
-    const v = bossVerdict(seen, "me", p.online, G);
+    const v = bossVerdict(seen, p.online, G);
     if (v.flag) return { flagged: true, floorAt, battlesAt: seen.length, rule: v.reasons[0]!.startsWith("won ") ? "wins" : "quick" };
   }
   return { flagged: false, floorAt, battlesAt: seen.length, rule: null };

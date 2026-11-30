@@ -19,7 +19,7 @@ import type { Sql, Stmt } from "./accounts.ts";
  *     the device's word.
  *   - An online raid, a Boss Battle party or a tower party's floor (lobby-do.ts writeResult): the room's moves and clock, the account
  *     hosting his moves at the end, and whether any of the match stood on one device's word (`checked` 0, `why`: the room's first reason).
- *     Weighed only when the player's own device played him unchecked.
+ *     Shown to a person, never weighed (core bossCounts: the result is the crowd's or the party's, not one player's).
  * The player's online strength (fair play's reference strength from their judged matches, else their rating; their 1 v 1 rating with
  * FAIRPLAY.bosses.duelGames games or more) is filled in by the schedule's first read of the row, within its 15 minutes: no read on the
  * result's own path.
@@ -207,7 +207,7 @@ export async function weighBosses(
   const battles = await bossBattles(sql, userId, since);
   const nowStrength = given.strength ?? (await onlineStrength(sql, userId));
   const known = [nowStrength.strength, nowStrength.duel, ...battles.flatMap((b) => [b.strength, b.duel])].filter((x): x is number => typeof x === "number");
-  return { verdict: bossVerdict(battles, userId, known.length ? Math.max(...known) : null), battles };
+  return { verdict: bossVerdict(battles, known.length ? Math.max(...known) : null), battles };
 }
 
 /**

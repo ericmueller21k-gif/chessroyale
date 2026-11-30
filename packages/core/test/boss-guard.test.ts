@@ -30,20 +30,19 @@ describe("an honest player's chance against a boss", () => {
 });
 
 describe("whose battles count", () => {
-  it("solo and tower floors always; online only when their own device played the boss unchecked; never without a level", () => {
+  it("Boss alone and tower floors played alone; never an online battle (the crowd's or the party's result); never without a level", () => {
     const at = 1;
-    expect(bossCounts({ kind: "alone", at, level: 1600, outcome: "won", moves: 30 }, "me")).toBe(true);
-    expect(bossCounts({ kind: "tower", at, level: 900, outcome: "lost", moves: 30 }, "me")).toBe(true);
-    expect(bossCounts({ kind: "raid", at, level: 2000, outcome: "won", moves: 30, checked: 1, host: "me" }, "me")).toBe(false);
-    expect(bossCounts({ kind: "party", at, level: 2000, outcome: "won", moves: 30, checked: 0, host: "friend" }, "me")).toBe(false);
-    expect(bossCounts({ kind: "party", at, level: 2000, outcome: "won", moves: 30, checked: 0, host: "me" }, "me")).toBe(true);
-    expect(bossCounts({ kind: "alone", at, level: null, outcome: "won", moves: 30 }, "me")).toBe(false);
+    expect(bossCounts({ kind: "alone", at, level: 1600, outcome: "won", moves: 30 })).toBe(true);
+    expect(bossCounts({ kind: "tower", at, level: 900, outcome: "lost", moves: 30 })).toBe(true);
+    expect(bossCounts({ kind: "raid", at, level: 2000, outcome: "won", moves: 30, checked: 0, host: "me" })).toBe(false);
+    expect(bossCounts({ kind: "party", at, level: 2000, outcome: "won", moves: 30, checked: 0, host: "me" })).toBe(false);
+    expect(bossCounts({ kind: "alone", at, level: null, outcome: "won", moves: 30 })).toBe(false);
   });
 });
 
 describe("the verdict", () => {
   it("never flags a single game, however strong the boss", () => {
-    const v = bossVerdict([floor(80, 2650)], "me", 1200);
+    const v = bossVerdict([floor(80, 2650)], 1200);
     expect(v.flag).toBe(false);
     expect(v.numbers.wins).toBe(1);
   });
@@ -51,52 +50,50 @@ describe("the verdict", () => {
   it("a climb to floor 50 (two lives spent) by a 1,500 player or stronger, or one with no online strength, isn't flagged: Maia's floors", () => {
     const climb = Array.from({ length: 50 }, (_, i) => floor(i + 1, floorStrength(i + 1, floorBossCount(i + 1)).rating, i === 17 || i === 33 ? "lost" : "won"));
     expect(climb.at(-1)!.level).toBe(1710);
-    for (const strength of [null, 1500, 2000, 2400]) expect(bossVerdict(climb, "me", strength).flag).toBe(false);
+    for (const strength of [null, 1500, 2000, 2400]) expect(bossVerdict(climb, strength).flag).toBe(false);
   });
 
   it("a perfect climb far above their strength: Stockfish's floors 51 to 75 won in a row by a 1,400 player", () => {
     const climb = Array.from({ length: 25 }, (_, i) => floor(51 + i, 1750 + 31 * i));
-    const v = bossVerdict(climb, "me", 1400);
+    const v = bossVerdict(climb, 1400);
     expect(v.flag).toBe(true);
     expect(v.reasons[0]).toMatch(/^won 25 of 25 boss battles with online strength 1,400; an honest player expects about [\d.]+: 1 in /);
     expect(v.reasons.at(-1)).toBe("strongest boss beaten 2,494; tower: floors won up to 75, 25 in a row without a loss");
     expect(v.numbers).toMatchObject({ battles: 25, wins: 25, topFloor: 75, floorRun: 25, unknown: false });
     // (The same climb by a player strong enough for it: nothing.)
-    expect(bossVerdict(climb, "me", 2500).flag).toBe(false);
+    expect(bossVerdict(climb, 2500).flag).toBe(false);
   });
 
   it("a new account with no online games clearing high floors: weighed as unknownStrength", () => {
     const climb = Array.from({ length: 24 }, (_, i) => floor(76 + i, floorStrength(76 + i, floorBossCount(76 + i)).rating));
-    const v = bossVerdict(climb, "me", null);
+    const v = bossVerdict(climb, null);
     expect(v.flag).toBe(true);
     expect(v.numbers.unknown).toBe(true);
     expect(v.reasons[0]).toContain("no online strength (counted as 1,800)");
     // (Floors 60 to 79 won in a row with no online strength: not yet.)
-    expect(bossVerdict(Array.from({ length: 20 }, (_, i) => floor(60 + i, floorStrength(60 + i, floorBossCount(60 + i)).rating)), "me", null).flag).toBe(false);
+    expect(bossVerdict(Array.from({ length: 20 }, (_, i) => floor(60 + i, floorStrength(60 + i, floorBossCount(60 + i)).rating)), null).flag).toBe(false);
   });
 
   it("Boss alone: Very hard (Maia 2500) beaten 8 times in 10 by a 1,000 player flags; 4 times in 10 doesn't", () => {
     const alone = (i: number, won: boolean): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: won ? "won" : "lost", moves: 45 });
-    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 8)), "me", 1000).flag).toBe(true);
-    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 4)), "me", 1000).flag).toBe(false);
+    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 8)), 1000).flag).toBe(true);
+    expect(bossVerdict(Array.from({ length: 10 }, (_, i) => alone(i, i < 4)), 1000).flag).toBe(false);
   });
 
   it("wins too fast: quick wins against strong bosses flag even where the win count alone wouldn't", () => {
     // (Very hard (Maia 2500) beaten 6 times in 12 by a 900 player, each in 12 moves.)
     const battles = Array.from({ length: 12 }, (_, i): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: i < 6 ? "won" : "lost", moves: i < 6 ? 12 : 50 }));
-    const v = bossVerdict(battles, "me", 900);
+    const v = bossVerdict(battles, 900);
     expect(v.numbers.tail).toBeGreaterThan(-s.tailBar);
     expect(v.flag).toBe(true);
     expect(v.reasons[0]).toMatch(/^6 wins in 15 moves or fewer with online strength 900: 1 in /);
     // (The same wins in 40 moves each: not quick, nothing.)
-    expect(bossVerdict(battles.map((b) => ({ ...b, moves: 40 })), "me", 900).flag).toBe(false);
+    expect(bossVerdict(battles.map((b) => ({ ...b, moves: 40 })), 900).flag).toBe(false);
   });
 
-  it("an online raid's result counts only on their own unchecked device", () => {
-    const raid = (host: string, checked: number): BossBattle[] => Array.from({ length: 10 }, (_, i) => ({ kind: "raid", at: i, level: 3000, outcome: "won", moves: 40, checked, host }));
-    expect(bossVerdict(raid("me", 1), "me", 1200).flag).toBe(false);
-    expect(bossVerdict(raid("other", 0), "me", 1200).flag).toBe(false);
-    expect(bossVerdict(raid("me", 0), "me", 1200).flag).toBe(true);
+  it("online battles never flag, hosted unchecked or not", () => {
+    const raid = Array.from({ length: 10 }, (_, i): BossBattle => ({ kind: "party", at: i, level: 3000, outcome: "won", moves: 40, checked: 0, host: "me" }));
+    expect(bossVerdict(raid, 1200).flag).toBe(false);
   });
 });
 
