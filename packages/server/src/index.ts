@@ -26,6 +26,7 @@ import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
+import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { REGION_HINT, queueName, regionOf } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
@@ -107,7 +108,7 @@ export default {
 
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), and fair play's deep re-check of flagged players' moves on the engine
+   * moderation's old decisions (chat-mod.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
    * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
@@ -147,6 +148,11 @@ export default {
             })
             .catch(failed("ledger"));
         }
+        // Fair play's boss results guard (fairplay-bosses.ts): players with boss battles it hasn't weighed yet, flagged when their wins are
+        // improbable for their online strength (never a ban, never the pool); then old battles go.
+        await bossGuardRun(sql, Date.now())
+          .then((r) => r.flagged && console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`))
+          .catch(failed("boss-guard"));
         const env = await withSecrets(rawEnv);
         // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
         await recountDeep(sql, Date.now(), { mail: caseMailer(env) }).catch(failed("fairplay-recount"));

@@ -143,6 +143,8 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   equipped: "user_id slot item_id",
   equipped_items: "user_id slot item_id",
   fairplay_appeals: "id user_id at text status decided_at decided_by reply",
+  fairplay_boss_flags: "user_id status reasons numbers flagged_at updated_at decided_at decided_by decided_why",
+  fairplay_bosses: "id user_id at kind battle boss level floor outcome moves ms host checked why strength solid duel seen",
   fairplay_budget: "day searches",
   fairplay_cases: "user_id status reason opened_at updated_at decided_at decided_by",
   fairplay_devices: "device user_id first_seen last_seen",
@@ -177,7 +179,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   series_crates: "user_id crate n",
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",
-  solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo",
+  solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo boss_level",
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:

@@ -172,8 +172,8 @@ export const towerApi = {
   state: () => ask<TowerState>("/api/tower"),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
-  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind) =>
-    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind) }),
+  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
+    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind) =>
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
@@ -450,7 +450,8 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     const free = a.ok && (a.body.stopped === "free" || (a.body.stopped === "between" && run?.floor === k.floor));
     return { ...base, status, run, best, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
-  const a = await towerApi.finish(k.fight, done, k.kind);
+  // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
+  const a = await towerApi.finish(k.fight, done, k.kind, k.moves);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
   if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {

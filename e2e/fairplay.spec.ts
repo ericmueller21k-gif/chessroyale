@@ -201,3 +201,36 @@ test("the engine pool (Nov 10): pooled accounts' PLAY seats them together, apart
   for (const p of [clean, a]) await expect(p.locator(".fd-count-n")).toHaveText("100", { timeout: 20_000 });
   expect(await code(a)).not.toBe(await code(clean));
 });
+
+test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {
+  await named(page, "Bossy");
+  await page.goto("/?debug");
+  const id = await myId(page);
+  // (A solid online strength of 1,200: a 1 v 1 rating with FAIRPLAY.bosses.duelGames games. With none, or a thin one, they'd be weighed
+  // as 1,800, an even chance against Very hard, and quick wins count only against bosses an honest player would probably lose.)
+  await localSql(page, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1200, 80, 5, 2, 3, 0)", id);
+  // Twelve Boss alone wins against Very hard (Maia 2500) in 10 moves each, as the app posts them, each game timed by the server.
+  for (let i = 0; i < 12; i++) {
+    const { game } = (await (await page.request.post("/api/xp/solo/start", { data: {} })).json()) as { game: string };
+    const res = await page.request.post("/api/results", { data: { mode: "boss", placement: 1, players: 1, teamWon: true, moves: 10, won: true, bossId: "gingerbread", bossLevel: 2500, game } });
+    expect(res.ok()).toBe(true);
+  }
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  await admin.goto(`/admin/fairplay/case/${id}`);
+  await expect(admin.getByRole("heading", { name: "Boss results" })).toBeVisible();
+  await expect(admin.locator("td", { hasText: /^Boss alone$/ })).toHaveCount(12);
+  await admin.getByRole("button", { name: "Weigh their boss results now" }).click();
+  await expect(admin.getByText("Weighed: flagged.")).toBeVisible();
+  await expect(admin.getByText(/12 wins in 15 moves or fewer against bosses they'd probably lose, with online strength 1,200: 1 in /)).toBeVisible();
+  await admin.goto("/admin/fairplay?status=bosses");
+  await expect(admin.getByRole("heading", { name: /^Boss results \(\d+ flagged\)$/ })).toBeVisible();
+  await expect(admin.locator(`a[href="/admin/fairplay/case/${id}"]`)).toBeVisible();
+  await admin.goto(`/admin/fairplay/case/${id}`);
+  await admin.getByPlaceholder("Reason (for the record; required)").fill("e2e: a strong newcomer");
+  await admin.getByRole("button", { name: "Clear the boss flag" }).click();
+  await expect(admin.getByText("Boss flag cleared.")).toBeVisible();
+  expect(await localSql(page, "SELECT status FROM fairplay_boss_flags WHERE user_id = ?", id)).toEqual([{ status: "cleared" }]);
+  expect(await localSql(page, "SELECT COUNT(*) AS n FROM fairplay_cases WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
+});

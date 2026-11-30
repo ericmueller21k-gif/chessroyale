@@ -138,7 +138,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "xp",
     tables: ["solo_games", "series_crates"],
     export: async (sql, u) => ({
-      soloGame: await sql.first("SELECT started_at, test_minutes, real_at, mode, players, team, boss_id, boss_elo FROM solo_games WHERE user_id = ?", u.id),
+      soloGame: await sql.first("SELECT started_at, test_minutes, real_at, mode, players, team, boss_id, boss_elo, boss_level FROM solo_games WHERE user_id = ?", u.id),
       seriesCrates: await all(sql, "SELECT crate, n FROM series_crates WHERE user_id = ? ORDER BY crate", u.id),
     }),
     // (The series crates go with the ledger's store, below.)
@@ -283,16 +283,21 @@ export const ACCOUNT_STORES: AccountStore[] = [
   },
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
-    // detection's own records (judged moves, scores, case notes, reports about them, device markers) are left out, as
-    // they'd show how cheating is found: a person answers a request for them (the privacy policy says so).
+    // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
+    // battles and flag) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
+    // says so). The boss results guard's go with the account whatever its case (fairplay-bosses.ts: never a ban or the pool's).
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
     }),
     erase: (u, { now, keepFairPlay, identities }) => {
-      const gone = [stmt("DELETE FROM fairplay_matches WHERE user_id = ?", u.id), stmt("DELETE FROM fairplay_appeals WHERE user_id = ?", u.id)];
+      const gone = [
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
+        stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
+      ];
       if (!keepFairPlay) return [...gone, ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id))];
       // Banned, in review or pooled: the file outlives the account, with its identities as they are now (each in its own row;
       // a ban's are already there), so a new account made with one is caught (banCheck).

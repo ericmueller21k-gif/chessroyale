@@ -1,5 +1,6 @@
-import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 
 /**
@@ -502,7 +503,7 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
  * after (soloBest).
  */
-export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
+export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight) || !isOutcome(body.outcome)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const outcome = body.outcome;
   const kind = opts.kind ?? "solo";
@@ -528,6 +529,7 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   );
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, kind, outcome, floor, before.floors[floor - 1] ?? [], now);
+  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
   return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(await soloNow(sql, userId, opts.pool, kind)) } };
 }
 
@@ -539,6 +541,23 @@ async function bestAfter(sql: Sql, userId: string, kind: TowerKind, outcome: Flo
   const won = outcome === "won";
   const writes = [...(kind === "solo" ? [soloBest(userId)] : won ? [aloneBest(userId, floor, now)] : []), ...(won ? unlockStmts(userId, floor, bosses, now) : [])];
   if (writes.length) await sql.batch(writes);
+}
+
+/**
+ * A floor played on the device, for fair play's boss results guard (fairplay-bosses.ts): the server's floor, bosses, level (the floor's
+ * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word.
+ */
+function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number): BossRecord {
+  return {
+    kind: "tower",
+    battle: `tower:${fight.id}`,
+    boss: bosses.join(",") || null,
+    level: floorStrength(floor, bosses.length || floorBossCount(floor)).rating,
+    floor,
+    outcome: outcome === "drawn" ? "drew" : outcome,
+    moves: typeof moves === "number" && Number.isInteger(moves) && moves >= 0 ? moves : null,
+    ms: Math.max(0, now - fight.startedAt),
+  };
 }
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
@@ -600,6 +619,8 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
     row.fight,
   );
   if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
+  // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
+  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
   return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open } };
 }

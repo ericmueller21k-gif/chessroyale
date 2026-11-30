@@ -5374,6 +5374,79 @@ export const FAIRPLAY = {
     /** The pool's JSON download: players per file (each file's full case: about 10 queries a player, under D1's 1,000 a request). */
     exportPage: 50,
   },
+  /**
+   * The way out of the engine pool (Eric, Nov 29; docs/decisions/2026-11-30-boss-results-guard.md). Never automatic: a person's Release.
+   * "Looks human now: Release?" (the review page's pool tab and the morning digest): the newest `matches` pooled matches with
+   * `score.minCounted` counted moves or more each averaging a strength of `maxPerf` or under (200 under the one-match bar's
+   * `levels.banOnePerf`, 800 under `levels.poolStrength`) and an evidence of `maxEvidence` or under, and none since pooling at the
+   * one-match bar. Never for a player
+   * pooled a second time: a person decides from the whole history. After a Release, a closer watch for `watchDays`: each match is kept
+   * and deep-checked at once, in full (fairplay-deep.ts), so one at the one-match bar pools them again within the schedule's next run.
+   * Each of the `matches` deep-checked by then (all their counted moves), and no more engine-like than honest players that strong (the
+   * review of #1088, S6: throttled cheaters, the engine on 20 to 40% of moves or its 2nd and 3rd choices, had looked human on averages):
+   *   - `top3`: their picks in the deep re-check's top 3 (of those it checked) at most `over` above honest players', whose share is
+   *     `at2000` at a strength of 2,000 and `per100` more each 100 stronger;
+   *   - `like`: their picks that were its very best, less `top3` times those in its top 3, plus `evidence` times their average
+   *     evidence, at most `over` above honest players' (`at2000`, `per100`). The near-best share alone can't tell a throttled engine
+   *     from an honest player that strong (a throttled one's very best moves come with as few top-3 picks as a weaker player's).
+   *   Honest players' lines: the honest and Maia people of `FAIRPLAY_RELEASE=1 fairplay-sim.ts` (reports/fairplay-release.md); `over`:
+   *   about 1 honest player in 5 over each.
+   */
+  release: {
+    matches: 10,
+    maxPerf: 2200,
+    maxEvidence: 4,
+    watchDays: 30,
+    top3: { at2000: 0.705, per100: 0.0169, over: 0.12 },
+    like: { top3: -1.5, evidence: 0.04, at2000: -1.055, per100: 0.0202, over: 0.07 },
+  },
+  /**
+   * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we
+   * don't flag a single game"; docs/decisions/2026-11-30-boss-results-guard.md). Solo boss battles and Battle Tower floors are played on
+   * the device, so nobody judges their moves: the server weighs their results instead. Every boss battle is recorded (server
+   * fairplay-bosses.ts) and the schedule weighs a player's against their online strength (core boss-guard.ts). A flag is a line on the
+   * review page and in the morning digest, and keeps them off the tower's leaderboards: never a ban, never the pool. Loose at first:
+   * only the extreme (reports/boss-guard.md, false flags per 1,000 honest players at every strength).
+   */
+  bosses: {
+    /** The battles weighed: those of the last `windowDays` (after a person's clearing), at most `windowBattles`, the newest first. */
+    windowDays: 30,
+    windowBattles: 300,
+    /**
+     * An honest player's chance to win a battle: Elo's expected score for their strength plus `edge` (the God King's help, learning the
+     * powers, Maia's human slips) against the boss's level, held between `minChance` and `maxChance` (no battle is sure either way: the
+     * tower sim's bots lost 1 floor in 4 to bosses 1,000 below them). Generous on purpose (the simulation: 400 flagged 50 to 80 honest
+     * players per 1,000 whose own edge was up to 600; 700 flags 0 to 2.5).
+     */
+    edge: 700,
+    minChance: 0.05,
+    maxChance: 0.97,
+    /**
+     * No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong (a strong club
+     * player). A thin one (resting on fewer than `solidMatches` judged matches, and no 1 v 1 rating with `duelGames` games) is never
+     * weighed under it either: one bad online match mustn't make a strong player's boss wins look improbable (the review of #1088, S3).
+     */
+    unknownStrength: 1800,
+    duelGames: 5,
+    solidMatches: 5,
+    /** A flag: at least `minWins` wins whose chance for an honest player of their strength was 1 in 10^`tailBar` or less. */
+    minWins: 5,
+    tailBar: 8,
+    /**
+     * Too fast: a win in `quickMoves` of your own moves or fewer is quick, and at most `quickShare` of an honest player's wins are (the
+     * tower sim's bots: 19% of their 477 wins). Only battles an honest player that strong would probably lose count (their chance under
+     * `quickBelow`): against weaker bosses quick wins may well grow common as the gap grows (the review of #1088, S2). `quickMin` such
+     * wins at 1 in 10^`tailBar` or less flag too.
+     */
+    quickMoves: 15,
+    quickShare: 0.25,
+    quickBelow: 0.5,
+    quickMin: 3,
+    /** Battles are kept this many days (a flagged player's while flagged). */
+    keepDays: 90,
+    /** Players the schedule weighs a run (those with battles it hasn't read yet). */
+    perRun: 50,
+  },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
     reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,

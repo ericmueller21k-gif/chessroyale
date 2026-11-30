@@ -6,8 +6,8 @@
  *     Objects' errors, at least ALERTS.page.minErrors in 15 minutes and timesNormal × that hour's normal, two checks in a row;
  *     or D1 not answering twice, ALERTS.d1RetryMs apart. One page per problem: "still happening" at most once an hour while it
  *     lasts, "recovered" (no ping) once it's under the line two checks in a row.
- *   - **DIGEST** (no ping): once a day in the Central morning, the last 24 hours from the health view, new kinds of error and the
- *     pages.
+ *   - **DIGEST** (no ping): once a day in the Central morning, the last 24 hours from the health view, new kinds of error, the
+ *     pages, and fair play's line (admin.ts fairPlayDigest: boss results flagged, pooled players who look human now).
  * Its state (each signal's last count, streaks, what's paging, the day's digest) is one JSON row in D1's `meta` ("alerts"). D1's
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
  * Text players can write (error messages, report notes) goes only inside a code block, and no post can ping anyone but the page's.
@@ -15,6 +15,7 @@
 import { ALERTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
+import { fairPlayDigest } from "./admin.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -295,7 +296,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
   const since = hourOf(now - DAY);
   const fallback = TOWN_GL_FALLBACK.kind;
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
-  const [before, newKinds] = await Promise.all([
+  const [before, newKinds, fair] = await Promise.all([
     safe(sql.first<{ n: number | null }>("SELECT SUM(count) AS n FROM ops_errors WHERE hour >= ? AND hour < ? AND kind != ?", since - DAY, since, fallback), null),
     // (New: not seen in the week before the last 24 hours.)
     safe(
@@ -310,6 +311,8 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
       ),
       [],
     ),
+    // (Fair play's: the boss results guard's flags and the pooled players who look human now, admin.ts.)
+    safe(fairPlayDigest(sql, now), null),
   ]);
   const pages = state.log.filter((l) => now - l.at < DAY);
   const counts = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
@@ -324,6 +327,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     `**Errors:** ${h.errors.day} (the 24 hours before: ${before?.n ?? 0}), ${h.errors.kinds} kinds; ${newKinds.length ? `${newKinds.length === 5 ? "5 or more" : newKinds.length} new` : "no new"} kinds. **Durable Objects:** ${counts(h.durableObjects.byEntry)}.`,
     `**Players' reports:** ${r.bug ?? 0} bugs, ${r.feedback ?? 0} feedback, ${r.idea ?? 0} ideas.`,
     `**Live now:** ${h.live ? `${h.live.online} online, ${h.live.players} in lobbies` : "no answer from the live hub"}. **D1:** ${h.d1.ok ? `ok (${h.d1.ms} ms)` : "failing"}. **Deployed:** ${plain(h.deploy.version, 20)}.`,
+    ...(fair ? [fair] : []),
     `**Engine server:** ${h.engine.on ? "on" : "off"}, ${h.engine.searches} of ${h.engine.cap} searches today${h.engine.lastFail && now - h.engine.lastFail.at < DAY ? `, last failure ${clock(h.engine.lastFail.at)}` : ""}${h.engine.recluse.noResults || h.engine.recluse.noResultsYesterday ? `; the Hidden Boss's fights with no result (UTC days): yesterday ${h.engine.recluse.noResultsYesterday}, today so far ${h.engine.recluse.noResults}` : ""}. **Fair play's re-checks:** ${h.fairplay.searches} of ${h.fairplay.cap}.`,
     `<${ALERTS.opsPage}>`,
   ];

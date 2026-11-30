@@ -5,6 +5,7 @@ import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobb
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
+import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
 import type { Env } from "./index.ts";
@@ -918,6 +919,11 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     null,
   );
   await recordResult(c.sql, p.userId, { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp }, p.at, { since });
+  // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
+  if (p.battle) {
+    const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);
+    await soft("bossBattle", c.sql.run(b.sql, ...b.params), undefined);
+  }
   // The Welcome Crate (Nov 6): a finished game may earn it, once ever (welcome.ts; an abandoned one isn't counted).
   await soft("welcome", grantWelcomeCrate(c.sql, p.userId, p.at), []);
   // Boss tokens: a boss battle counts once it reached 10 of their own moves or 5 minutes (this room's count and clock), win or lose;
@@ -926,6 +932,30 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     const op = opKeys.onlineDrop(rec.code, rec.startedAt ?? rec.createdAt);
     await soft("bossToken", countBossBattle(c.sql, p.userId, p.at, { battle: rec.code, op, off: c.off, signedInOnly: c.signedInOnly }), undefined);
   }
+}
+
+/**
+ * An online boss battle (a raid, a Boss Battle party, a tower party's floor) for fair play's boss results guard (fairplay-bosses.ts): the
+ * boss's strength as his moves were played (the battle's brain, else his tier), the room's count of the player's moves and its clock, the
+ * account hosting his moves at the end, and whether anything in the match stood on one device's word (LobbyRecord.unvouched, its first
+ * reason; a phase 2 of the player's boards on one device's word too): then his moves weren't all checked by a second device.
+ */
+export function onlineBossBattle(rec: LobbyRecord, p: PendingResult): BossRecord {
+  const floor = typeof rec.overrides?.towerFloor === "number" ? rec.overrides.towerFloor : null;
+  const why = rec.unvouched ?? (phase2Unvouched(rec, p.playerId) ? "phase 2's moves stood on one device's word" : null);
+  return {
+    kind: floor ? "party" : "raid",
+    battle: `lobby:${rec.code}:${rec.startedAt ?? rec.createdAt}`,
+    boss: p.result.bossId ?? null,
+    level: rec.bossBrain?.rating ?? p.result.bossElo ?? null,
+    floor,
+    outcome: outcomeOf(p.result.teamWon),
+    moves: p.battle?.moves ?? p.span.moves,
+    ms: p.battle?.ms ?? p.span.ms,
+    host: rec.hostId ? (rec.accounts?.[rec.hostId] ?? null) : null,
+    checked: !why,
+    why,
+  };
 }
 
 /** The cutscene's hold for a test server (CUTSCENE_HOLD_MS, only with TEST_SWITCHES on): 1 s to 120 s, else the setting's own. */
