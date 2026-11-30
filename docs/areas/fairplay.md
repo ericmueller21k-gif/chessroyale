@@ -75,11 +75,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   lobbies turn away the other side's newcomers ("This match has already started."); results not held, their profile as ever, public rankings
   leave them out (`NOT_POOLED`), evidence kept and deep-checked in full. The review page's `pool` tab (grouped queries, never one a player):
   why, the evidence, how they do there (hints: in-pool engine play first; "crushed" only from 1 v 1 against the pool; a strength drop), Release,
-  a JSON download (50 players a file, no emails). **Out** (Nov 30): only a person's Release; the tab and the digest ask "Looks human now: Release?" once the newest 10 pooled
-  matches average 2,200 or less, none at the bar (`FAIRPLAY.release`; never on a second pooling); for 30 days after, every match is deep-checked at once (`RELEASE_WATCH`).
+  a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
+  checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban starts 30 days of checks at once (`RELEASE_WATCH`).
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
-  him, checked or why not; shown, never weighed: a party's result isn't one player's); the schedule weighs Boss alone and tower wins against online strength and flags only
-  the extreme (the `bosses` tab, a player's page with "Weigh now" and Clear, the digest, `NOT_BOSS_FLAGGED`). Never a ban or the pool (`reports/boss-guard.md`).
+  him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
+  online strength (one from under 5 judged matches counts as at least 1,800; quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
+  tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. About 5 queries a player, up to 252 a run beside the deep re-check.
 - **Each banned account keeps its own identity rows** (`fairplay_identities` is keyed by identity and account), so
   clearing one forgets only its own: another ban with the same email still catches new accounts, banned owners
   first. For an account cleared by a person or the reviewer (its latest "cleared" line in the log), `banCheck`

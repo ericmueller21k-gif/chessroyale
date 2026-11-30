@@ -217,7 +217,7 @@ function Privacy() {
             the XP it gave you and what for, or why it gave none, the coins it gave you (and what for, with your coins from games that day so
             far, or why it gave none), and the crates and keys it gave you (the daily reward, your levels' and your quests'). The crates you hold by series (and how many of them came as a bonus), and the boss crates you have to pick. When a game you play on your device began
             (our server times it), and once you've made {SOLO_ABANDON.minMoves} moves in it, when, with its mode, the number of players, your team and
-            the boss, so leaving it counts as a loss. Your quests: which ones you have, when each was given and finished, which games moved each one, and the
+            the boss (and how strong he plays), so leaving it counts as a loss. Your quests: which ones you have, when each was given and finished, which games moved each one, and the
             day a reroll gave it.
           </p>
         }
