@@ -181,24 +181,26 @@ function Privacy() {
         }
       />
       <Item
-        title="50 v 50 (ranked)"
+        title="50 v 50 and Squads (ranked)"
         what={
           <>
             <p>
-              Your 50 v 50 rank, kept apart from your 1 v 1 rank: your tier, division and rank points (or how many placement matches
-              you've played), the highest you've reached, how many matches counted and how many you won, when your last counted match
-              ended and which it was, and a hidden rating of how well you play 50 v 50 (a number and how sure it is) that decides your
-              rank points and the other players' in your matches. Each 50 v 50 result keeps the rank points it moved.
+              Your 50 v 50 rank and your Squads rank, each kept apart from the other and from your 1 v 1 rank: your tier, division and
+              rank points (or how many placement matches you've played), the highest you've reached, how many matches counted and how
+              many you won, when your last counted match ended and which it was, and a hidden rating of how well you play that mode (a
+              number and how sure it is) that decides your rank points and the other players' in your matches (in Squads, your squad's
+              too, and how strong its bots play). Each 50 v 50 and Squads result keeps the rank points it moved.
             </p>
             <p>
-              Leaving a ranked 50 v 50 mid-match: which match, when, the rank points it cost, and how many matches you'd played by then.
+              Leaving a ranked 50 v 50 or Squads match mid-match: which match, when, the rank points it cost, and how many matches of
+              that mode you'd played by then.
             </p>
           </>
         }
-        why="your rank (on your profile and the 50 v 50 ladder, for anyone: your rank, your highest, your matches and wins, and each recent match's rank points; never the hidden rating), the other players' rank points in your matches, and the rank points for leaving a match early."
+        why="your ranks (on your profile and each mode's ladder, for anyone: your rank, your highest, your matches and wins, and each recent match's rank points; never the hidden rating), the other players' rank points in your matches, and the rank points for leaving a match early."
         kept={
           <>
-            your rank with your account. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your rank and
+            your ranks with your account. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your ranks and
             those go, and your results stay without their rank points (above).
           </>
         }
@@ -378,9 +380,9 @@ function Privacy() {
       <p>
         Your profile: your name, your icon (the drawing you made, shown blurred behind your pawn), the items you wear, your default
         pawn color, when you joined, "Online now" or when you were last seen (unless you hide it in Settings), your rating, rank and "Top %", your 1 v 1
-        rank, record, best rank and win streak, your last five 1 v 1 games (who you played and the rank points each moved), your 50 v 50 rank,
-        matches, wins and best rank, your stats and last 10 matches (only their day while you hide when you're online; a 50 v 50's with the
-        rank points it moved), and "Banned" if you are.
+        rank, record, best rank and win streak, your last five 1 v 1 games (who you played and the rank points each moved), your 50 v 50 and
+        Squads ranks, matches, wins and best ranks, your stats and last 10 matches (only their day while you hide when you're online; a 50 v
+        50's or a Squads match's with the rank points it moved), and "Banned" if you are.
         Your friends also see whether you're online or in a match, unless you hide it. Nobody
         sees who you've blocked. Never your email or how you sign in. In matches and chat,
         players see your name, icon, look and rating, and your picks.
@@ -507,7 +509,7 @@ function Privacy() {
         <li>
           <strong>Deleted:</strong> your account (name, icon, email or Google id, when you joined and were last seen), every
           sign-in session (you're signed out on every device), your sign-in code's record, your items, coins, crates, crate keys and
-          shop items, your boss tokens and their records, your Battle Tower climbs and best floors, your quick-chat picks, your 1 v 1 and 50 v 50 ranks, reports you made and reports about you, moderators' decisions about your chat, fair
+          shop items, your boss tokens and their records, your Battle Tower climbs and best floors, your quick-chat picks, your 1 v 1, 50 v 50 and Squads ranks, reports you made and reports about you, moderators' decisions about your chat, fair
           play's records about you, your friends, requests, blocks and invites (from the other players' lists too), your lines
           in the global chat and any of your town square messages still there, the bug reports you sent, and your account id on
           error records.

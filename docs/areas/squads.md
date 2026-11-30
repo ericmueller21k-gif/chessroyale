@@ -368,7 +368,13 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   Someone who disconnects or leaves drops out; back, their screen says again what it shows. Viewing stays free: anyone
   may watch any board once they've moved (ROADMAP.md keeps the question of limiting a teammate's board open for
   players).
-- **Placements and rewards** (unranked). When the bracket decides a squad's placement, each person on it gets a results
+- **The Squads rank** (mode ranks PR 4, Nov 30; off for players, recorded on a test server: [ranked.md](ranked.md), "Mode ranks").
+  In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
+  with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
+  (`seatBotSkill`). Each reward carries its time (`at`) and its person's rank in its own batch; a reward whose place can't be compared
+  yet (another squad with people still able to finish level with it) waits in the queue for the rest of its round. A leave once the
+  bracket is drawn: the worst place the squad could still finish, a fee and a mark (mode "squads"); the teammates keep the squad's.
+- **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
   since Nov 9, each opened with a crate key) if still playing their seat. **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its

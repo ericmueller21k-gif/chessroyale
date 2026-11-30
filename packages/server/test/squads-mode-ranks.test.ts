@@ -353,13 +353,16 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect(w.change.opponents).toBe(1);
     expect(MODE_RANKS.squads.fullField).toBe(2);
     expect((await results(sql, ann.user))[0]!.rp).toBe(w.change.points);
-    // Nobody else real at all: the result alone, no rank row, not a placement match.
+    // Counted: its row is ranked (the profile's "Ranked").
+    expect(await sql.all("SELECT ranked FROM results WHERE user_id = ?", ann.user)).toEqual([{ ranked: 1 }]);
+    // Nobody else real at all: the result alone (not ranked: "Casual"), no rank row, not a placement match.
     const { sql: sql2, people: alone } = await world([{ id: "solo", squad: 0 }]);
     const r2 = lobby(alone, DONE, { phase: "results" });
     r2.rewardQueue = [reward(alone[0]!, 1, T0)];
     await writeRewardQueue(sql2, r2, true, false, ON);
     expect(await row(sql2, alone[0]!.user)).toBeNull();
     expect(await results(sql2, alone[0]!.user)).toMatchObject([{ placement: 1, rp: null }]);
+    expect(await sql2.all("SELECT ranked FROM results")).toEqual([{ ranked: 0 }]);
   });
 
   it("a leaver: the worst place the squad could still finish, LEAVES.leaveRp more and a mark (mode squads); the teammates keep the squad's", async () => {
@@ -416,7 +419,7 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     const plain = async (rec: SquadsRecord, ranks = ON, p: Person = ann) => {
       rec.rewardQueue = [reward(p, p === ann ? 1 : 3, T0)];
       await writeRewardQueue(sql, rec, true, false, ranks);
-      const out = { row: await row(sql, p.user), results: await results(sql, p.user) };
+      const out = { row: await row(sql, p.user), results: await results(sql, p.user), ranked: await sql.all("SELECT ranked FROM results WHERE user_id = ?", p.user) };
       await sql.run("DELETE FROM results");
       return out;
     };
@@ -430,6 +433,7 @@ describe("the Squads write: the rank in the reward's own batch", () => {
       const out = await plain(rec, ranks);
       expect(out.row).toEqual(before);
       expect(out.results).toMatchObject([{ placement: 1, rp: null }]);
+      expect(out.ranked).toEqual([{ ranked: 0 }]);
     }
     // Bo's squad on its own devices' word: his rank doesn't move, and Ann has nobody to compare with.
     const lone = lobby(people, DONE, { phase: "results", unvouched: { 2: "one" } });

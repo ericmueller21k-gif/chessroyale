@@ -1077,11 +1077,13 @@ export async function writeReward(sql: Sql, code: string, created: number, r: Sq
     // The Squads rank (PR 4; mode-ranks.ts): it moves in the result row's own batch, from the person's own row read fresh, everyone else
     // from the lobby's record (squadsRankOf). A rank that still can't be written once lenient: logged and counted, and the result row
     // goes in alone (rp null), so the person keeps their placement, as a 50 v 50 result's (lobby-do.ts writeResult).
+    // (Its row is `ranked` (the profile's "Ranked", not "Casual") when it counted: another squad with a person was there to compare with.)
     const userId = r.userId;
+    const counts = !!rank && rank.entrants.some((q) => q.id !== String(r.squadId) && q.people.length > 0);
     const ranked = rank
       ? await (async () => {
           const held = !(await eligibleForRanked(sql, userId));
-          await recordModeResult(sql, userId, "squads", { ...result, held }, at, created, {
+          await recordModeResult(sql, userId, "squads", { ...result, ranked: counts, held }, at, created, {
             rankOf: (fresh) => squadsRankOfPlayer(r.playerId, fresh, rank.entrants, at),
             leave: rank.leave,
             penalties: rank.penalties,
