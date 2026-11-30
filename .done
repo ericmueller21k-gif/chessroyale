@@ -1,0 +1,5 @@
+fairplay-boss-guard: done (branch claude/fairplay-boss-guard). PR title and body: .pr-body.md (full lane: full-e2e label, independent review).
+Proven locally: npm run typecheck; vitest server + core + app (371 files, 5,467 tests); e2e/fairplay.spec.ts phone + computer (6 passed, 1 phone-only skip).
+Sims: reports/boss-guard.md (boss-guard-sim.ts), reports/fairplay-release.md (fairplay-sim.ts FAIRPLAY_RELEASE=1).
+For Eric to decide later: honest strong players with no online games are the guard's flags (2400: 61, 2800: 353 per 1,000 who climb past ~floor 70); raise FAIRPLAY.bosses.unknownStrength to flag fewer.
+Note: CI doesn't run on a branch without a PR, so nothing ran on GitHub yet.
