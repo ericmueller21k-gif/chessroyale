@@ -621,7 +621,7 @@ function bounceList(b: Battle): BounceCandidate[] {
   return list;
 }
 
-/** His part in the match runner (the runner's bounceDue, bounceCandidates, playBounce and applyBounce hand it over). */
+/** His part in the match runner (his sheet's bounce step: the runner's nextStep, playStep and applyStep hand it over). */
 export const bigboyBattle = {
   /** The Big Bounce is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
   bounceDue(b: Battle): boolean {

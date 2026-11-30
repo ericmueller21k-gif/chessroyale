@@ -57,7 +57,8 @@ import {
   type NetBoss,
   type Opening,
 } from "../src/index.ts";
-import { dueKind, landDue, playDue } from "./steps-lib.ts";
+import { hopperBattle } from "../src/bosses/hopper.ts";
+import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Chub & Chirp's ultimate, the Carrot Patch (Eric's sheet, Oct 18; docs/decisions/2026-10-18-carrot-patch.md): the cast
@@ -156,10 +157,11 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     await crowd(r, "d2d4");
     expect(r.bossToMove()).toBe(true);
     expect(dueKind(r)).toBe("carrots");
-    // (The cast is his whole turn: no hop before it (his sheet's order), nor after it.)
+    // (The cast is his whole turn: no hop before it, by the hop's own rule as well as his sheet's order, nor after it.)
+    expect(hopperBattle.due(battleOf(r))).toBe(false);
     expect(landDue(r, "carrots", null)).not.toBeNull();
     expect(r.bossToMove()).toBe(false);
-    expect(r.boss!.powers!.hop ?? null).toBeNull();
+    expect(dueKind(r)).toBeNull();
     // Without the switch, nothing comes before the meter fills (no warning on the first turns).
     const plain = raid();
     expect(plain.boss!.powers!.warnAt).toBeUndefined();

@@ -7,6 +7,7 @@
 import { expect } from "vitest";
 import type { BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, WaterResult } from "@chessroyale/core";
 import type { AlfilStep, EngineLike, HopperStep, MatchRunner, StepAnswer, StepDone, StepWhen } from "../src/index.ts";
+import type { hopperBattle } from "../src/bosses/hopper.ts";
 
 /** What each step's landing returns (its sheet's `apply`), by the kind due. */
 export interface StepResults {
@@ -56,3 +57,9 @@ function resultOf<K extends StepKind>(done: StepDone | null, kind: K): StepResul
   expect(done?.kind, "the step due").toBe(kind);
   return done!.result as StepResults[K];
 }
+
+/**
+ * The runner's battle, for a check on a boss's own rule below the runner's due check (a late or second answer a lobby could relay;
+ * the review of #1107): `hopperBattle.due(battleOf(r))`, `dashBattle.finishRush(battleOf(r), …)`.
+ */
+export const battleOf = (r: MatchRunner): Parameters<typeof hopperBattle.due>[0] => (r as unknown as { battle: Parameters<typeof hopperBattle.due>[0] }).battle;

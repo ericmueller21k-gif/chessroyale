@@ -43,7 +43,8 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
-import { dueKind, landDue, playDue, startLightsOut } from "./steps-lib.ts";
+import { hollowBattle } from "../src/bosses/hollow.ts";
+import { battleOf, dueKind, landDue, playDue, startLightsOut } from "./steps-lib.ts";
 
 /**
  * Hollow, the Darkness boss: the dark (a square covered after his first move and every 3rd after it, for 10 crowd
@@ -474,6 +475,8 @@ describe("Hollow's Lights out", () => {
     expect(r.boss!.crowdMoves).toBe(crowdMoves);
     // Once: a second verdict is dropped (no longer due), the first one kept.
     expect(r.applyStep({ h0: 6 }, "lightsout")).toBeNull();
+    // (And by his own rule, below the runner's due check: a second verdict hands back the first, charging nothing.)
+    expect(hollowBattle.finishLightsOut(battleOf(r), { h0: 6 })).toEqual(missed);
     expect(r.boss!.powers!.lightsOut!.missed).toEqual(missed);
     expect(r.player("h0").stageScore).toBe(before.get("h0")!.stageScore - 2 * BOSS_POWERS.lightsOutMiss);
     // A person with nothing found (no taps at all) missed every piece.

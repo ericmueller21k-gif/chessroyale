@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, DASH_HANG_ON, DASH_STALL, DASH_TAP, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
 import { DASH_ANIM, DASH_FX, MatchRunner, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
-import { dueKind, landDue, playDue } from "./steps-lib.ts";
+import { dashBattle } from "../src/bosses/dash.ts";
+import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md): Clock Slap (each capture of his steals time from your clock: the bank,
@@ -415,6 +416,9 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       // (Judged once: a second answer is dropped, and changes nothing.)
       const judged = r.boss!.powers!.dash!.rush;
       expect(r.applyStep({ h0: placesFor(r, 6) }, "rush")).toBeNull();
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      // (And by his own rule, below the runner's due check: a late or second count hands back the first verdict, changing nothing.)
+      expect(dashBattle.finishRush(battleOf(r), { h0: placesFor(r, 6) }).held).toBe(held);
       expect(r.boss!.powers!.dash!.rush).toEqual(judged);
       expect(judged!.extra === undefined).toBe(held);
       expect(dueKind(r) === "extra").toBe(!held);
