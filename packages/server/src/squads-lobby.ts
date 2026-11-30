@@ -471,6 +471,16 @@ export function squadsClosing(r: SquadsRecord, connected: boolean, life = LOBBY_
   return { at: r.activeAt + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
 }
 
+/**
+ * The level a bot plays a seat at: a bot's own; a person's whose Squads record a ranked lobby read (SquadsRecord.modes), at that person's
+ * level (Eric, Nov 9: a leaver's seat "a bot at their level"; core leaverBotSkill), whether they left or missed three in a row; anyone
+ * else's, replacementBotSkill (botSkillOf).
+ */
+export function seatBotSkill(p: SquadPlayer, modes: SquadsRecord["modes"], s: SquadsSettings = SQUADS): number {
+  const seat = p.isBot ? undefined : modes?.[p.id];
+  return seat ? leaverBotSkill(seat.rating) : botSkillOf(p, s);
+}
+
 /** Whether these parties (their sizes) can all be placed in one lobby's squads (formSquads keeps parties whole). */
 export function partiesFit(sizes: readonly number[], s: SquadsSettings = SQUADS): boolean {
   if (sizes.some((n) => n < 1 || n > s.partyMax)) return false;
@@ -1621,7 +1631,7 @@ export class SquadsCore {
         }
       }
     }
-    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? this.seatSkill(p) : this.s.replacementBotSkill, this.s);
+    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? seatBotSkill(p, this.r.modes, this.s) : this.s.replacementBotSkill, this.s);
     const cands = candidatesFrom(top, this.s);
     const rng = squadsRng(m.seed, m.key, m.turn, m.half, board, "bot", bot);
     const partner = d.partner ? (half.inputs.choices[d.partner] ?? null) : null;
@@ -1900,16 +1910,6 @@ export class SquadsCore {
     });
     const skill = squadFillBotSkill({ people }, now);
     return skill === null ? sq : { ...sq, players: sq.players.map((p) => (p.isBot ? { ...p, skill } : p)) };
-  }
-
-  /**
-   * The level a bot plays a seat at: a bot's own; a person's whose Squads record a ranked lobby read, at that person's level (Eric, Nov 9:
-   * a leaver's seat "a bot at their level"; core leaverBotSkill), whether they left or missed three in a row; anyone else's,
-   * replacementBotSkill.
-   */
-  private seatSkill(p: SquadPlayer): number {
-    const seat = p.isBot ? undefined : this.r.modes?.[p.id];
-    return seat ? leaverBotSkill(seat.rating) : botSkillOf(p, this.s);
   }
 
   /** Squads whose placement the bracket has just decided: rewards for their people (once each). */
