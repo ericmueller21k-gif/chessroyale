@@ -1,6 +1,6 @@
 import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type UciEngine } from "@chessroyale/chess";
-import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, stepHoldMs, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
+import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
@@ -1073,17 +1073,20 @@ export class SoloMatch implements GameView {
 
   /**
    * A step of his battle that isn't timed (a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the queen lock, his
-   * extra move, the funhouse...): he gets ready (thinking: your queen banner first, if your move took his queen, and what its sheet says
-   * it waits for, stepHoldMs: every boss's hold for the bounce, Alfil's own landing for his) while this device's engines answer it
+   * extra move, the funhouse...): he gets ready (thinking: your queen banner first, if your move took his queen; at his turn's start,
+   * his turn's hold, once: turnThinkMs, as online) while this device's engines answer it
    * (playStep; no engine answer: its fallback, as online), then it plays out (nobody's clock runs) for as long as it shows (stepShowMs:
    * its moment, or his turn's show when it was his whole turn, your turn's moments before your clock starts), then the battle goes on:
    * his next step or his move, or your turn. One that's the crowd's move (the funhouse, BossStep.crowdMove) has no thinking: nobody sees
-   * him think over it. One as your turn begins that came to nothing (his extra move skipped) goes straight on to your turn.
+   * him think over it. One as your turn begins that came to nothing (his extra move skipped) goes straight on to your turn. `kept`:
+   * resumed in its thinking (Birdie's moments at his turn's start: KeptGame.moment), on from the time kept.
    */
-  private async stepTurn(due: DueStep) {
+  private async stepTurn(due: DueStep, kept?: KeptGame["moment"]) {
+    const hisTurn = due.when === "hisTurn" && !due.step.crowdMove;
+    const held = hisTurn ? this.turnThinkMs(kept) : 0;
     const snap = this.bossSnapshot();
     if (!due.step.crowdMove) this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const think = due.step.crowdMove ? 0 : bossThinkMs(snap, false, stepHoldMs(snap, due.step.thinkHold, due.boss));
+    const think = due.step.crowdMove ? 0 : hisTurn ? held : bossThinkMs(snap);
     const play = this.runner.playStep(this.engines, due.when);
     const [done] = think ? await Promise.all([play, new Promise((r) => setTimeout(r, think))]) : [await play];
     if (this.stopped) return;
@@ -1470,6 +1473,34 @@ export class SoloMatch implements GameView {
    * kept with the game while he thinks (`moment`) and shown in his view (BirdieView.turnAt), so a reload carries them on (as online).
    */
   private birdieAt: { turn: number; at: number } | null = null;
+  /** When his turn's first thinking began (a step's or his move's), for that turn (turnHoldKey): his turn holds once from it. */
+  private holdAt: { key: string; at: number } | null = null;
+
+  /**
+   * His thinking at his turn's start (a step's or his move's): how long it lasts at least (ms). His turn holds once (Nov 30, as the
+   * server's thinkMinAt): its first thinking anchors it (Birdie's moments from there: birdieAt; `kept`, resumed that far into it) and
+   * waits for every hold (bossTurnHoldMs, Grex's burn, your queen banner: bossThinkMs); a later one of the same turn (his move after a
+   * bounce, a hop, Alfil's cast) waits only what's left of it. `move`: his move's (alone, with nothing to show, it has been thinking since
+   * your move went in: scoring your move counts toward it).
+   */
+  private turnThinkMs(kept?: KeptGame["moment"], move = false): number {
+    const v0 = this.runner.bossView()!;
+    const key = turnHoldKey(v0);
+    const later = this.holdAt?.key === key;
+    if (!later) {
+      const birdieMs = birdieTurnMs(v0);
+      const into = birdieMs ? Math.max(0, Math.min(birdieMs, kept?.ms ?? 0)) : 0;
+      this.holdAt = { key, at: Date.now() - into };
+      this.birdieAt = birdieMs ? { turn: v0.powers?.turn ?? -1, at: this.holdAt.at } : null;
+    }
+    const since = Date.now() - this.holdAt!.at;
+    const snap = this.bossSnapshot();
+    // (Grex's fire has just burnt something, or Alfil's pieces came down early, or Moo's Full Moon came, or Folio folded a piece or
+    // wrote its Revision: it plays out before the boss's move, or his step's.)
+    const burnt = !later && fireShows(snap);
+    const landed = bossTurnHoldMs(snap, snap, later ? since : 0);
+    return bossThinkMs(snap, burnt, landed) - (move && this.alone && !burnt && !landed ? Date.now() - this.movedAt : 0) - (later ? 0 : since);
+  }
   private withBirdieAt(boss: BossView): BossView {
     const at = this.birdieAt;
     const bd = boss.powers?.birdie;
@@ -1484,18 +1515,9 @@ export class SoloMatch implements GameView {
    */
   private async bossTurn(kept?: KeptGame["moment"]) {
     this.begun = true;
-    const v0 = this.runner.bossView();
-    const birdieMs = v0 ? birdieTurnMs(v0) : 0;
-    const into = birdieMs ? Math.max(0, Math.min(birdieMs, kept?.ms ?? 0)) : 0;
-    this.birdieAt = birdieMs ? { turn: v0!.powers?.turn ?? -1, at: Date.now() - into } : null;
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    // (Alone, it has been "thinking" since your move went in: scoring your move counts toward it.)
-    // (Grex's fire has just burnt something, or Alfil's pieces came down early, or Moo's Full Moon came, or Folio folded a
-    // piece or wrote its Revision: it plays out before the boss's move.)
-    const burnt = fireShows(snap);
-    const landed = bossTurnHoldMs(snap);
-    const minThink = bossThinkMs(snap, burnt, landed) - (this.alone && !burnt && !landed ? Date.now() - this.movedAt : 0) - into;
+    // (His turn's hold, once: turnThinkMs.)
+    const minThink = this.turnThinkMs(kept, true);
+    this.set({ kind: "boss", boss: this.bossSnapshot(), until: 0, thinking: true });
     const thinkEnd = Date.now() + Math.max(0, minThink);
     // (Chandy's first capture: once the thinking's moments are done, the crosshair locks onto the piece he's about to take, then his
     // move shows; as the server holds the host's move.)
@@ -1841,7 +1863,7 @@ export class SoloMatch implements GameView {
       const begun = this.runner.begunStep();
       const due = begun ?? this.runner.nextStep();
       if (due?.step.timed) return this.timedTurn(due, begun ? (r?.moment ?? { ms: 0 }) : due.step.timed.start ? undefined : r?.moment);
-      if (due) return void this.stepTurn(due);
+      if (due) return void this.stepTurn(due, r?.moment);
       if (this.runner.bossToMove()) return void this.bossTurn(r?.moment);
     } else if (this.runner.isFinal()) return void this.finalTurn();
     this.begun = true;
