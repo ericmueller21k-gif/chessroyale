@@ -117,8 +117,8 @@ const RESULT_IN = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ?
  * (it then names this match as its last_match); a leave's mark, only with that write; their result row (recordResult, keyed by the
  * lobby since `since`), only with that write, carrying the rank points it moved. A try whose rank didn't go in (another match of theirs
  * landed in between) wrote nothing: read again, worked out again, `tries` times. Held, or nobody to compare with: their result alone
- * (and a leave's mark, rp 0, only with it). Returns the change written (null: none, or the result was in already), so a try after one
- * whose answer was lost writes nothing more.
+ * (and a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
+ * call after one whose answer was lost finds the result in and writes nothing more.
  */
 export async function recordCrowdResult(sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> {
   const key = matchKey(r.lobby, at);
