@@ -1401,7 +1401,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
 export function LockerPanel({ onShop }: { onShop?: () => void }) {
-  const { profile } = useAccount();
+  const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
   const [peek, openPeek] = usePeek();
@@ -1426,6 +1426,10 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
         <span class="locker-avatar">
           <Avatar look={locker.look} side={sideOfPawn(pawn)} ride outlined live />
         </span>
+        {/* A pick shows at once; this line says it's being saved (Nov 30). Its place is always there, empty when idle: nothing shifts. */}
+        <p class={`locker-saving small${lookSave === "failed" ? " failed" : ""}`} role="status">
+          {lookSave === "saving" ? "Updating your look…" : lookSave === "failed" ? "Not saved: your last look is back." : ""}
+        </p>
         <div class="locker-pawn-pick" role="group" aria-label="Your default pawn color">
           {PAWN_COLORS.map((c) => (
             <button
@@ -1469,7 +1473,8 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                   label={`${itemName(it)}${covered ? ", hidden by your outfit" : ""}, ${hc ? `HunChess gold and black, not tradeable` : `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%`}${s.items.length > 1 ? `, ${s.items.length} of them` : ""}. ${admin ? "Admin copy." : "Hold to delete."}`}
                   onTap={() => {
                     play("menuSelect");
-                    void equipLockerItem(d.slot, worn ? null : it.id);
+                    // (Shown at once; a failed save puts the last look back and the line says so: account.ts.)
+                    equipLockerItem(d.slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
                     admin

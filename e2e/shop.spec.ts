@@ -2059,6 +2059,74 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
 });
 
 /**
+ * A locker tap answers at once (Nov 30, Eric: "when you tap an item in inventory it lags because it's loading, I'd rather the tap is
+ * immediate"): with the save held, the tile says Worn, the preview wears it and "Updating your look…" shows in its fixed place (there
+ * all along, empty when idle: nothing shifts); let go, the line clears. A second tap while one is saving wins (stored too: after a
+ * reload). A failed save puts the old look back and says so. docs/decisions/2026-11-30-inventory-tap-instant.md.
+ */
+test("a locker tap shows its pick before the save answers, with \"Updating your look…\"; the last tap wins; a failed save puts the old look back", { tag: "@phone-only" }, async ({ page }) => {
+  await asSignedIn(page, "tapnow");
+  await page.goto("/shop");
+  await giveItems(page, [
+    { def: "beanie", color: "red" },
+    { def: "candy-cane", color: "red" },
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
+  const worn = page.locator(".locker-avatar svg.avatar-items > g > g");
+  const line = page.locator(".locker-saving");
+  await expect(line).toHaveText("");
+  const place = await line.boundingBox();
+  expect(place, "the line's place is there while idle").not.toBeNull();
+  // Held: the pick shows before the save answers.
+  let release = () => {};
+  const held = new Promise<void>((go) => (release = go));
+  await page.route("**/api/locker/equip", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await tile("Beanie").locator(".locker-item").click();
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(worn).toHaveCount(1);
+  await expect(line).toHaveText("Updating your look…");
+  expect(await line.boundingBox()).toEqual(place);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/locker-updating-${test.info().project.name}.png` });
+  release();
+  await expect(line).toHaveText("");
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  // The last tap wins: on, then off again while the first is saving; both saves go, the second last.
+  let release2 = () => {};
+  const held2 = new Promise<void>((go) => (release2 = go));
+  await page.unroute("**/api/locker/equip");
+  await page.route("**/api/locker/equip", async (route) => {
+    await held2;
+    await route.continue();
+  });
+  await tile("Candy Cane").locator(".locker-item").click();
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveText("Worn");
+  await tile("Candy Cane").locator(".locker-item").click();
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  await expect(line).toHaveText("Updating your look…");
+  release2();
+  await expect(line).toHaveText("");
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  await expect(worn).toHaveCount(1);
+  await page.unroute("**/api/locker/equip");
+  await page.reload();
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  // A failed save: the old look back, and the line says so.
+  await page.route("**/api/locker/equip", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Something went wrong." }) }));
+  await tile("Beanie").locator(".locker-item").click();
+  await expect(line).toHaveText("Not saved: your last look is back.");
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(worn).toHaveCount(1);
+  expect(await line.boundingBox()).toEqual(place);
+});
+
+/**
  * A crate page (Nov 27, Eric): "▶ Open" sits under the crate, the width of its box; a tap on the crate asks first ("Open this
  * crate?": Cancel or Escape closes it, nothing opens; Open starts the opening as the button does); "Colors and purity" opens by
  * default, and once a player closes it, it stays closed through a reload. Last in the file: its crates and item stay off the other tests' counts.

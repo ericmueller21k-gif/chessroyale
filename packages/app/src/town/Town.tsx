@@ -205,6 +205,7 @@ export function TownScreen({
   seat = null,
   stand = null,
   framed = false,
+  covered = false,
   onAway,
   onSignIn,
   tower = null,
@@ -253,6 +254,12 @@ export function TownScreen({
   /** Back from a boss's challenge: where you stood as you challenged it (you start there, facing the same way). */
   stand?: Stand | null;
   framed?: boolean;
+  /**
+   * A page is over the town (App.tsx's town layer: the shop, your profile…; Nov 30): it can't be seen, so it draws no frames meanwhile, as
+   * squeezed. (Measured Nov 30 on a phone at 4× slower: its frames under the shop took about 95% of the main thread, and a locker tap's
+   * answer waited 430 to 760 ms to be drawn; held, 50 to 130.)
+   */
+  covered?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -305,8 +312,9 @@ export function TownScreen({
     };
   }, []);
   const narrowNow = useRef(false);
-  narrowNow.current = narrow;
-  useEffect(() => ctl.current?.squeeze(narrow), [narrow]);
+  // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
+  narrowNow.current = narrow || covered;
+  useEffect(() => ctl.current?.squeeze(narrow || covered), [narrow, covered]);
   /** The step it's on, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading?"): `LOAD_STEPS`. */
   const [loadStep, setLoadStep] = useState<LoadStep>("pictures");
   useLayoutEffect(() => {
@@ -1924,9 +1932,16 @@ function startTown(
   // (pawn-color.ts); plain meanwhile. On your ride if you wear one (Oct 31): its frames with you on them composed once (rides.ts),
   // the last ones kept until they're ready.
   let youLook: string | null = null;
+  /**
+   * (Nov 27) The window squeezed too narrow on a computer: no frames under "Make the window wider" (TownScreen's `narrow`). Nov 30: or a
+   * page over the town (`covered`). Your pawn isn't dressed again meanwhile either (`dress`): it's done as the town shows again.
+   */
+  let squeezed = false;
   /** The town has drawn its first frame (the canvas's `data-ready`); declared before `dress`, which reads it. */
   let ready = false;
   const dress = () => {
+    // (Unseen under a page, Nov 30: dressed as the town shows again, `squeeze`. A locker tap's pick then isn't held up by your pictures.)
+    if (squeezed) return;
     const { on, color, side, key, wear } = yourLook();
     if (key === youLook) return;
     youLook = key;
@@ -2107,8 +2122,6 @@ function startTown(
   let loading = painter.kind === "webgl";
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
-  /** (Nov 27) The window squeezed too narrow on a computer: no frames under "Make the window wider" (TownScreen's `narrow`). */
-  let squeezed = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
   let goingIn = -1;
   /** That walk is the town chat's "Go to the tower" (set with `goingIn`, so a walk elsewhere calls it off with it). */
@@ -3626,14 +3639,17 @@ function startTown(
     /** A challenge started inside a home (Don Dough's): you come back to where you stand in the town now, at its door. */
     standHere: () => void (challengeStand = standOf(town.you.walker)),
     endChallenge,
-    /** (Nov 27) The window too narrow on a computer: the frames stop (`on`), or go on. */
+    /** (Nov 27) The window too narrow on a computer, or (Nov 30) a page over the town: the frames stop (`on`), or go on. */
     squeeze: (on: boolean) => {
       if (on === squeezed) return;
       squeezed = on;
       if (on) {
         finger.stop();
         halt();
-      } else run();
+      } else {
+        dress();
+        run();
+      }
     },
     /** Inside a shop the town waits (`away`: no frames); coming out, it goes on. */
     pause: () => {
