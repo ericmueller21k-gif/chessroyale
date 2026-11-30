@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOT_LOBBY, MODE_RANKS, RANKED_1V1, botRatingForSkill, botSkillForRating } from "../src/settings.ts";
+import { BOT_LOBBY, CROWD_CUTS, MODE_RANKS, RANKED_1V1, botRatingForSkill, botSkillForRating } from "../src/settings.ts";
+import type { PerMoveWindow } from "../src/match.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
 import { mulberry32 } from "../src/rng.ts";
 import {
@@ -48,16 +49,19 @@ const settled = (rating: number, ladderAt = rating): ModeRecord => ({
   lastAt: NOW,
 });
 
-const seat = (id: string, place: number, record: ModeRecord | null, more: Partial<CrowdEntrant> = {}): CrowdEntrant => ({
-  id,
-  record,
-  party: null,
-  place,
-  perMoveAt: [],
-  moves: 20,
-  left: false,
-  ...more,
-});
+/**
+ * A seat's details: `perMoveAt` its points a move as a plain list, one a cut it was in for (CROWD_CUTS' order), the last over the
+ * whole match unless `cut` (then it went out at that cut); every window `moves` counted moves (20 by default).
+ */
+type SeatMore = Omit<Partial<CrowdEntrant>, "perMoveAt"> & { perMoveAt?: readonly (number | null)[]; moves?: number; cut?: boolean };
+
+const windows = (values: readonly (number | null)[], moves: number, cut: boolean): PerMoveWindow[] =>
+  values.map((perMove, k) => ({ after: k < values.length - 1 || cut ? CROWD_CUTS[k]!.after : null, perMove, moves }));
+
+const seat = (id: string, place: number, record: ModeRecord | null, more: SeatMore = {}): CrowdEntrant => {
+  const { perMoveAt = [], moves = 20, cut = false, ...rest } = more;
+  return { id, record, party: null, place, left: false, ...rest, perMoveAt: windows(perMoveAt, moves, cut) };
+};
 
 /**
  * A 50 v 50 of `n` real players at `others`' rating, with `me` (at `mine`, its ladder at `ladderAt`) finishing at `myPlace`; places
@@ -123,36 +127,64 @@ describe("mode ranks: the field's Glicko-1", () => {
 });
 
 describe("mode ranks: 50 v 50's result against each opponent", () => {
-  const a = seat("a", 3, settled(1500), { perMoveAt: [1.0] });
-  const b = seat("b", 7, settled(1500), { perMoveAt: [1.5] });
+  const A: SeatMore = { perMoveAt: [1.0] };
+  const B: SeatMore = { perMoveAt: [1.5] };
+  const a = seat("a", 3, settled(1500), A);
+  const b = seat("b", 7, settled(1500), B);
+  /** `a` or `b` with something changed. */
+  const sa = (more: SeatMore = {}) => seat("a", 3, settled(1500), { ...A, ...more });
+  const sb = (more: SeatMore = {}) => seat("b", 7, settled(1500), { ...B, ...more });
 
   it("placement and engine score, 70 / 30", () => {
     expect(crowdPairScore(a, b)).toBeCloseTo(1, 9); // ahead and better
-    expect(crowdPairScore({ ...a, perMoveAt: [2] }, b)).toBeCloseTo(crowd.placeWeight, 9); // ahead, worse score
-    expect(crowdPairScore({ ...a, place: 7, perMoveAt: [1.45] }, b)).toBeCloseTo(0.5, 9); // equal place, score within the band
+    expect(crowdPairScore(sa({ perMoveAt: [2] }), b)).toBeCloseTo(crowd.placeWeight, 9); // ahead, worse score
+    expect(crowdPairScore(sa({ place: 7, perMoveAt: [1.45] }), b)).toBeCloseTo(0.5, 9); // equal place, score within the band
     expect(crowdPairScore(b, a)).toBeCloseTo(0, 9);
   });
 
   it("is always theirs' complement", () => {
-    const cases = [a, b, { ...a, perMoveAt: [1.55] }, { ...b, place: 3 }, { ...b, left: true }, { ...a, moves: 2 }, { ...a, perMoveAt: [] }, { ...b, perMoveAt: [0.8, 2.5] }, { ...a, perMoveAt: [null, 0.5] }];
+    const cases = [a, b, sa({ perMoveAt: [1.55] }), sb({ place: 3 }), sb({ left: true }), sa({ moves: 2 }), sa({ perMoveAt: [] }), sb({ perMoveAt: [0.8, 2.5] }), sa({ perMoveAt: [null, 0.5] }), sb({ perMoveAt: [0.9], cut: true })];
     for (const x of cases) for (const y of cases) if (x !== y) expect(crowdPairScore(x, y) + crowdPairScore(y, x)).toBeCloseTo(1, 9);
   });
 
   it("place only when either left, has no score or played too few moves", () => {
     for (const odd of [{ left: true }, { perMoveAt: [] }, { perMoveAt: [null] }, { moves: crowd.scoreMinMoves - 1 }]) {
-      expect(crowdPairScore({ ...b, perMoveAt: [0.1], ...odd }, a)).toBe(0); // behind, however good the score
-      expect(crowdPairScore(a, { ...b, perMoveAt: [0.1], ...odd })).toBe(1);
+      expect(crowdPairScore(sb({ perMoveAt: [0.1], ...odd }), a)).toBe(0); // behind, however good the score
+      expect(crowdPairScore(a, sb({ perMoveAt: [0.1], ...odd }))).toBe(1);
     }
   });
 
   it("a player cut early compares over the moves both played, not the other's whole match", () => {
     // Cut at the first cut with 1.2 a move; the one who went on gave 0.8 a move up to that cut, 1.6 over the whole match (the hard part after).
-    const cut = seat("cut", 60, settled(1500), { perMoveAt: [1.2], moves: 14 });
+    const cut = seat("cut", 60, settled(1500), { perMoveAt: [1.2], moves: 14, cut: true });
     const on = seat("on", 5, settled(1500), { perMoveAt: [0.8, 1.1, 1.6], moves: 40 });
     expect(crowdPairScore(cut, on)).toBe(0); // behind, and worse over moves 1-14 (the whole match would have said better)
     expect(crowdPairScore(on, cut)).toBe(1);
     // Both still in at the end: their whole matches.
-    expect(crowdPairScore({ ...on, place: 4 }, { ...on, id: "x", place: 3, perMoveAt: [2, 1.1, 1.3] })).toBe(0); // (at the first cut it would be 0.3)
+    expect(crowdPairScore(seat("on", 4, settled(1500), { perMoveAt: [0.8, 1.1, 1.6], moves: 40 }), seat("x", 3, settled(1500), { perMoveAt: [2, 1.1, 1.3], moves: 40 }))).toBe(0); // (at the first cut it would be 0.3)
+  });
+
+  it("windows are found by their cut's move: a missing one is no score, never a shifted one (the PR 3 notes)", () => {
+    // Cut at the second cut (move 18) with 0.9 a move by then. The other went on: 2 a move by move 18, 0.5 over the whole match.
+    const cut = seat("cut", 40, settled(1500), { perMoveAt: [1.0, 0.9], moves: 18, cut: true });
+    const w = (after: number | null, perMove: number): PerMoveWindow => ({ after, perMove, moves: 18 });
+    const on = (...perMoveAt: PerMoveWindow[]): CrowdEntrant => ({ ...seat("on", 5, settled(1500)), perMoveAt });
+    // Its move-14 window missing: by key, move 18's still compares (cut better there: 0.3); by position the whole match's 0.5 would.
+    expect(crowdPairScore(cut, on(w(18, 2), w(null, 0.5)))).toBeCloseTo(1 - crowd.placeWeight, 9);
+    // Its move-18 window missing: nothing over the same moves, so the place alone (by position, the whole match's 3 would be read).
+    expect(crowdPairScore(cut, on(w(14, 0.8), w(null, 3)))).toBe(0);
+    expect(crowdPairScore(on(w(14, 0.8), w(null, 3)), cut)).toBe(1);
+    // A player cut at cut k has k + 1 windows, keyed by the cuts' moves in order.
+    expect(cut.perMoveAt.map((x) => x.after)).toEqual([CROWD_CUTS[0]!.after, CROWD_CUTS[1]!.after]);
+  });
+
+  it("the move count is the pair's window's, not the whole match's (the PR 3 notes)", () => {
+    // Both played 40 counted moves in all, but one had only 4 counted by the first cut (moves missed count; these weren't played):
+    // over moves 1-14, too few to judge on, so the place alone.
+    const cut = seat("cut", 60, settled(1500), { perMoveAt: [0.2], moves: 4, cut: true });
+    const on = seat("on", 5, settled(1500), { perMoveAt: [3, 3], moves: 40 });
+    expect(crowdPairScore(cut, on)).toBe(0);
+    expect(crowdPairScore({ ...cut, perMoveAt: [{ ...cut.perMoveAt[0]!, moves: crowd.scoreMinMoves }] }, on)).toBeCloseTo(1 - crowd.placeWeight, 9); // enough: the score counts
   });
 
   it("the field: other real players outside your party; bots never", () => {
