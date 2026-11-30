@@ -6125,6 +6125,15 @@ export const TOWN_MUSIC: {
 } = { earlyChance: 0.33, earlyEntries: [141.395349, 111.627907], earlyFadeS: 1, firstPasses: 1, passesAfterSolo: [1, 2], order: ["a", "b"], aheadS: 120, decodeS: 30 };
 
 /**
+ * Snow in the town (Eric, Nov 30: "a snow version… toggle it for the next 60 days or something"; town/snow.ts): snow on the roofs,
+ * the ground and the tops of things, and a light snowfall, in every look of the sky. On from `from` to `until`, both days included,
+ * by the date in Central time ("YYYY-MM-DD" each); either empty: off for everyone. `/town?snow=1` or `?snow=0` forces it either way
+ * (for Eric and the tests). To turn it on for 60 days, set both dates, e.g. `{ from: "2026-12-01", until: "2027-01-29" }`.
+ */
+// (Eric, Nov 30: on now, for about 90 days.)
+export const SNOW: { readonly from: string; readonly until: string } = { from: "2026-11-30", until: "2027-02-27" };
+
+/**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
  * theme for each point of his fight, by its key in themes.json, switched mid-fight (music.ts, `switchPlan`).
  * - `child`: his room and the fight with the child. Not played yet (the child form isn't built): App.tsx's `recluseTheme` is the hook.

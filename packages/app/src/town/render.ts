@@ -29,6 +29,7 @@ import { HOUSE_TOWER_CHIP } from "./houses/tower.ts";
 import { CLOSE, QUOTE_INK, STATUE_W, quoteFace, statueArt, statueFrame, statueH, statueSteps } from "./houses/statues.ts";
 import { CAP, LEADING, layout, lineWidth, renderLines } from "./sign-font.ts";
 import { look, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
+import { Snowfall } from "./snow.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { art2d } from "./paint.ts";
@@ -130,7 +131,12 @@ interface GroundColors {
 }
 /** A square's color key: its step toward the sky, its ground (0 board, 1 board under a home, 2 paving, 3 grass, 4 garden), light or dark. */
 const sqKeyOf = (mix: number, ground: number, alt: number) => (mix * GROUNDS + ground) * 2 + alt;
-function groundColors(skyh: readonly number[]): GroundColors {
+/** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
+const snowOf = (on: boolean): readonly number[] => {
+  const g = TOWN_FEEL.snow.ground;
+  return on ? [g.board, g.home, g.paving, g.grass, g.garden] : [0, 0, 0, 0, 0];
+};
+function groundColors(skyh: readonly number[], snow: readonly number[] = snowOf(false)): GroundColors {
   const fill: string[] = [];
   const seam: string[] = [];
   for (let i = 0; i <= MIX_STEPS; i++)
@@ -138,6 +144,8 @@ function groundColors(skyh: readonly number[]): GroundColors {
       for (let alt = 0; alt < 2; alt++) {
         let base: readonly number[] = g === 2 ? (alt ? PAVE_DARK : PAVE_LIGHT) : g === 3 ? (alt ? GRASS_DARK : GRASS_LIGHT) : g === 4 ? (alt ? GARDEN_DARK : GARDEN_LIGHT) : alt ? SQ_DARK : SQ_LIGHT;
         if (g === 1) base = base.map((x) => x * 0.9); // a faint darker tint under a home (and the Colosseum)
+        // (Snow: toward its color, the light and dark squares a little apart still, so the board and the lawns' mowing read.)
+        if (snow[g]) base = mix(base, TOWN_FEEL.snow.groundColor, snow[g]!).map((x, j) => x - (alt ? 10 : 0) * (j === 2 ? 0.6 : 1));
         const t = i / MIX_STEPS;
         const f = mix(base, skyh, t);
         const k = sqKeyOf(i, g, alt);
@@ -1081,14 +1089,34 @@ export class Renderer {
     this.H = H;
     this.DPR = DPR;
     this.sky.resize(W, H, DPR);
+    this.snowfall?.resize(W, H);
     // (The labels' pictures are made at the device's pixel ratio, part of each one's stamp: at a new ratio each is asked for again as
     // it's drawn, the one it had drawn meanwhile.)
   }
 
+  /**
+   * Snow (Nov 30, snow.ts) on or off, for this visit: the ground's colors, the shader's snow (the roofs, the hedges' tops, the props'
+   * tops: `Ctx.snow`) and, unless `fall` is false (reduced motion), the snowfall.
+   */
+  setSnow(on: boolean, fall = true): void {
+    this.snowOn = on;
+    this.snowfall = on && fall ? new Snowfall() : null;
+    this.snowfall?.resize(this.W, this.H);
+    this.paint.snow?.(on ? TOWN_FEEL.snow.color : null);
+    this.colors = groundColors(mixRGB(this.skyW, (c) => c.sky[4]!), snowOf(on));
+  }
+  private snowOn = false;
+  private snowfall: Snowfall | null = null;
+  private skyW: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
+  /** (Tests) Snow now: on, the shader's color, the flakes drawn in the last frame. */
+  snowState(): { on: boolean; color: readonly number[] | null; flakes: number } {
+    return { on: this.snowOn, color: this.paint.snowColor ?? null, flakes: this.snowfall?.drawn ?? 0 };
+  }
   /** The sky's look changed (the clock, or `?sky=`): the sky, the horizon's colors and the world's tint follow. */
   setSky(w: SkyWeights): void {
     this.sky.setWeights(w);
-    this.colors = groundColors(mixRGB(w, (c) => c.sky[4]!));
+    this.skyW = w;
+    this.colors = groundColors(mixRGB(w, (c) => c.sky[4]!), snowOf(this.snowOn));
     const t = mixTint(w);
     this.tint = t[3] > 0.004 ? `rgba(${t[0] | 0},${t[1] | 0},${t[2] | 0},${t[3].toFixed(3)})` : null;
     this.mist = mixMist(w);
@@ -1172,6 +1200,8 @@ export class Renderer {
     const lit = this.beginLights();
     REC?.mark(P.lights);
     this.drawThings(now);
+    // The snowfall (snow.ts), over the world and under the hour's tint, so it takes the look of the hour as the snow on the ground does.
+    if (this.snowfall) this.snowfall.draw(ctx, dt, heading);
     // The light of the hour over the world and everything on it: one fill (none by day).
     if (this.tint) {
       ctx.fillStyle = this.tint;
@@ -2153,7 +2183,11 @@ export class Renderer {
       ctx.globalAlpha = alpha;
       ctx.imageSmoothingEnabled = px < 1.5;
       if (s > 0.02) this.blitSoft(img, x0, y0, W, H, s, 0.88 * s);
-      else ctx.drawImage(img, x0, y0, W, H);
+      else {
+        ctx.snow = this.capsOf(b);
+        ctx.drawImage(img, x0, y0, W, H);
+        ctx.snow = 0;
+      }
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) this.writeSign(it.i, x0 + sign.x * px, y0 + sign.y * px, sign.w * px, sign.h * px, ta);
       ctx.restore();
@@ -2161,7 +2195,7 @@ export class Renderer {
       if (glow) this.lightUp(glow, x0, y0, px, alpha * (1 - 0.88 * s), now, phase);
       this.box(it, k, x0, y0, x0 + W, y0 + H, x0 + W / 2, fy, y0);
     } else {
-      this.drawWall(w, img, ch, alpha, glow, false, now, phase);
+      this.drawWall(w, img, ch, alpha, glow, false, now, phase, this.capsOf(b));
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) {
         this.wallAffine(w, ch, sign.x, sign.x + sign.w, false);
@@ -2178,6 +2212,14 @@ export class Renderer {
       nm.a = alpha;
       nm.k = k;
     }
+  }
+
+  /**
+   * (Snow) A box's walls with snow on their tops (2), or none (0): the town's walls and the Colosseum's ring and portal, whose tops are
+   * their walls' own (a building's are under its roof, which takes the snow).
+   */
+  private capsOf(b: BoxInst): 0 | 2 {
+    return this.snowOn && (b.kind === "wall" || b.kind === "ring" || b.kind === "portal") ? 2 : 0;
   }
 
   /** A shed or a square of hedge: its sides, its roof (a hedge's top) and its front, together. */
@@ -2212,7 +2254,7 @@ export class Renderer {
     const alpha = this.partAlpha(w.dx, w.dz);
     if (alpha <= 0.004) return;
     const glow = this.lightK > 0.01 ? this.wallGlowOf(side.ch, side.lights) : null;
-    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k);
+    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k, this.capsOf(b));
     const bb = this.bb;
     this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
   }
@@ -2274,11 +2316,13 @@ export class Renderer {
   private readonly bb = new Float64Array(4);
 
   /** A wall in its strips (its shade over each), cutting what it covers out of the lights behind; its own lights. */
-  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number): void {
+  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number, snow: 0 | 2 = 0): void {
     const n = w.strips;
     const pw = ch.w;
     // (Its light: the picture as it is, or one ramp step darker, a side turned from the light: kit/bake.ts `rampOf`, in the shader.)
     this.ctx.step = w.step;
+    // (Snow on its tops: the town's walls and the Colosseum's, `capsOf`.)
+    this.ctx.snow = snow;
     const bb = this.bb;
     bb[0] = bb[1] = Infinity;
     bb[2] = bb[3] = -Infinity;
@@ -2305,6 +2349,7 @@ export class Renderer {
       }
     }
     this.ctx.step = 0;
+    this.ctx.snow = 0;
     this.untransform();
     if (glow && this.lightK * alpha > 0.004) {
       const fl = this.flicker(now, phase);
@@ -2331,6 +2376,7 @@ export class Renderer {
     const east = clamp((hq - q0 * 90 - 38) / 14, 0, 1);
     const q1 = (q0 + 1) % 4;
     const steps = this.roofSteps[b.i] ?? this.stepsOf(b);
+    if (this.snowOn) this.ctx.snow = 1;
     for (let o = 0; o < p.nOrder; o++) {
       const i = p.order[o]!;
       const fg = g.faces[i]!;
@@ -2364,6 +2410,7 @@ export class Renderer {
       }
     }
     this.ctx.step = 0;
+    this.ctx.snow = 0;
     this.untransform();
   }
   /**
@@ -2626,7 +2673,12 @@ export class Renderer {
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = px < 1.5;
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.88 * s);
-    else ctx.drawImage(img, x0, y0, w, h);
+    else {
+      // (Snow on its tops: a bench's, a lamp's, a tree's, a front's.)
+      if (this.snowOn) ctx.snow = 2;
+      ctx.drawImage(img, x0, y0, w, h);
+      ctx.snow = 0;
+    }
     ctx.globalAlpha = 1;
     this.cover(img, x0, y0, w, h, alpha);
     // A lamp, lit at dusk and night (fading and hazing in the far band as its picture does).
@@ -2647,7 +2699,9 @@ export class Renderer {
     if (yFace - yBack < 0.5) return;
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = true;
+    if (this.snowOn) ctx.snow = 1;
     ctx.drawImage(this.hedgeTops[v % 3]!.at(now, 0), x0, yBack, w, yFace - yBack + 0.5);
+    ctx.snow = 0;
     ctx.globalAlpha = 1;
   }
   /**
@@ -2671,7 +2725,9 @@ export class Renderer {
     // Its top: the tile's columns along the avenue (south to north), its rows across its depth.
     const top = this.hedgeTops[v % 3]!.at(now, 0);
     ctx.setTransform((DPR * (b.x - a.x)) / S, (DPR * (up(b) - up(a))) / S, (DPR * (c.x - a.x)) / S, (DPR * (up(c) - up(a))) / S, DPR * a.x, DPR * up(a));
+    if (this.snowOn) ctx.snow = 1;
     ctx.drawImage(top, 0, 0);
+    ctx.snow = 0;
     // Its side: the face's columns along the avenue, its rows down to the ground (a picture pixel k / 37 screen pixels).
     const k = (a.k + b.k) / 2;
     ctx.setTransform((DPR * (b.x - a.x)) / S, (DPR * (up(b) - up(a))) / S, 0, (DPR * k) / S, DPR * a.x, DPR * up(a));

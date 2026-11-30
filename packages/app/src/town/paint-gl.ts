@@ -38,6 +38,7 @@ import { TOWN_PICTURES, type TownGlFallback } from "@chessroyale/core";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
 import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
+import { TOWN_FEEL } from "./feel.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
 const VF = 12;
@@ -103,6 +104,30 @@ export const stepGlsl = (): string =>
     return `${i ? "else " : ""}if (st == ${t.bit}u) c.rgb = ${level} / 255.0;`;
   }).join("\n    ");
 
+/**
+ * (Nov 30, snow.ts) The shader's snow, on a texel `c` (premultiplied) of a picture drawn with `Ctx.snow` (its flag's bits 24 and 25),
+ * while `u_snow` is on: 1, all over by `TOWN_FEEL.snow.cover`; 2, by `cap` where any of the `capTexels` texels above it is clear (the
+ * tops of things). Toward the snow's color, a touch of the texel's own light kept so the pixel art still reads; its darkest texels
+ * (the ink edge, the gaps) kept as they are.
+ */
+const snowGlsl = (): string => {
+  const f = TOWN_FEEL.snow;
+  const above = Array.from({ length: f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
+  return `uint sn = (v_flags >> 24u) & 3u;
+    if (sn != 0u && u_snow.a > 0.0 && c.a > 0.5) {
+      float k = ${glsl(f.cover)};
+      if (sn == 2u) {
+        vec2 n = slot == ${OWN}u ? u_tsize : vec2(${PAGE}.0);
+        vec2 q = nearUv(slot, v_uv);
+        float clear = 1.0;
+        ${above}
+        k = clear < 0.5 ? ${glsl(f.cap)} : 0.0;
+      }
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)) / c.a;
+      c.rgb = mix(c.rgb, u_snow.rgb * (0.9 + 0.1 * l) * c.a, k * smoothstep(0.1, 0.25, l));
+    }`;
+};
+
 const VS = `#version 300 es
 in vec2 a_pos;
 in vec2 a_uv;
@@ -142,6 +167,8 @@ precision highp int;
 uniform highp sampler2DArray A;
 uniform sampler2D T;
 uniform vec2 u_tsize;
+// Snow (Nov 30, snow.ts): its color; a, 1 on, 0 off (the draws flagged for it as painted).
+uniform vec4 u_snow;
 in vec2 v_uv;
 in vec4 v_col;
 flat in uint v_flags;
@@ -182,6 +209,7 @@ void main() {
     // Its ramp step (stepLevel, above): a wall turned from the light, a roof's slope in shade or in the light.
     uint st = (v_flags >> 3u) & 3u;
     ${stepGlsl()}
+    ${snowGlsl()}
     c *= v_col;
   }
 #endif
@@ -222,6 +250,7 @@ interface Prog {
   uSize: WebGLUniformLocation | null;
   uFlip: WebGLUniformLocation | null;
   uTSize: WebGLUniformLocation | null;
+  uSnow: WebGLUniformLocation | null;
 }
 
 /** A GL texture: an atlas page (a layer of the atlas's array texture), a big picture's own, or a light layer's. */
@@ -641,6 +670,14 @@ class GLPainter implements Painter {
   drawCalls = 0;
   lost = false;
   private calls = 0;
+  /** (paint.ts `Painter.snow`) The shader's `u_snow`: the snow's color (0 to 1) and 1, or all 0 (off). */
+  private readonly snowU = new Float32Array(4);
+  snowColor: readonly number[] | null = null;
+  snow(rgb: readonly number[] | null): void {
+    this.snowColor = rgb ? [...rgb] : null;
+    for (let i = 0; i < 3; i++) this.snowU[i] = rgb ? rgb[i]! / 255 : 0;
+    this.snowU[3] = rgb ? 1 : 0;
+  }
   /**
    * (Tests) Pictures uploaded inside the last frame: none, ever (nothing in a frame's path uploads; `kept` does nothing inside one).
    * Counted all the same, so a test would see one. And atlas pages started again: none (kept for the tests that read it).
@@ -732,7 +769,7 @@ class GLPainter implements Painter {
       gl.useProgram(prog);
       gl.uniform1i(gl.getUniformLocation(prog, "A"), 0);
       gl.uniform1i(gl.getUniformLocation(prog, "T"), 1);
-      this.progs.push({ p: prog, uSize: gl.getUniformLocation(prog, "u_size"), uFlip: gl.getUniformLocation(prog, "u_flip"), uTSize: gl.getUniformLocation(prog, "u_tsize") });
+      this.progs.push({ p: prog, uSize: gl.getUniformLocation(prog, "u_size"), uFlip: gl.getUniformLocation(prog, "u_flip"), uTSize: gl.getUniformLocation(prog, "u_tsize"), uSnow: gl.getUniformLocation(prog, "u_snow") });
     }
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
@@ -1365,6 +1402,7 @@ class GLPainter implements Painter {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, st.big?.t ?? this.dummy);
     if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
+    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
     const bytes = st.n * VF * 4;
@@ -1635,6 +1673,8 @@ class GLCtx {
   filter = "none";
   /** (paint.ts `Ctx.step`) The ramp step pictures are drawn at: in the shader. */
   step: -1 | 0 | 1 = 0;
+  /** (paint.ts `Ctx.snow`) Snow on the pictures drawn now: 1 all over, 2 their tops (the shader's `snowGlsl`). */
+  snow: 0 | 1 | 2 = 0;
   /** The transform (a, b, c, d, e, f), the clip's rectangle (device pixels) when there is one, the stencil's level (the canvas's). */
   private readonly m = new Float64Array([1, 0, 0, 1, 0, 0]);
   private readonly clipR = new Float64Array(4);
@@ -2575,7 +2615,7 @@ class GLCtx {
     if (a <= 0 || !dw || !dh) return;
     const { tex, u0, v0, u1, v1 } = this.uvOf(e, sx, sy, sw, sh);
     const slot = this.P.slot(this.st, tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0) | (this.snow << 24);
     const c = this.white(a);
     const m = this.m;
     this.polyRoom(4);
@@ -2593,7 +2633,7 @@ class GLCtx {
     if (!e || a <= 0 || n < 3) return;
     const r = this.uvOf(e, 0, 0, 0, 0);
     const slot = this.P.slot(this.st, r.tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0) | (this.snow << 24);
     const c = this.white(a);
     const m = this.m;
     const { tw, th, k } = r;

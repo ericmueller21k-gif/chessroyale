@@ -63,6 +63,12 @@ export type Ctx = Pick<
    */
   step?: -1 | 0 | 1;
   /**
+   * (WebGL; Nov 30, snow.ts) Snow on the pictures drawn from now until it's set back to 0, in the shader toward the painter's snow color
+   * (`Painter.snow`; none while that's off): 1 all over (a roof's face, a hedge's top: its darkest texels, the ink edge, kept), 2 its
+   * tops (the texels with clear above them). Not part of `save` and `restore`; set around a single picture's draws, as `step`.
+   */
+  snow?: 0 | 1 | 2;
+  /**
    * (WebGL; phase 3) `img`'s pixels inside a convex polygon: its `n` corners (`pts`: x, y each, in the current transform's space), the
    * corner at (x, y) showing the picture's pixel (x + ox, y + oy). A roof's face cut along its diagonal, each half through its own
    * transform, from the face's one picture.
@@ -190,6 +196,12 @@ export interface Painter {
    * render.ts builds the path.
    */
   readonly quads?: (pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null) => void;
+  /**
+   * (WebGL; Nov 30) The color the shader takes the pictures drawn with `Ctx.snow` toward (0 to 255 each), or null: no snow (those
+   * draws as painted). `snowColor`: what it holds now (the tests' hook).
+   */
+  snow?(rgb: readonly number[] | null): void;
+  readonly snowColor?: readonly number[] | null;
   /** Draw calls in the last frame (WebGL: the GPU's; Canvas 2D: not counted, 0). */
   readonly drawCalls: number;
   /** Lost (WebGL's context): nothing is drawn until it's back. */
