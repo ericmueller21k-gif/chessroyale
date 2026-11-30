@@ -120,11 +120,12 @@ export class Lobby extends DurableObject<Env> {
 
   /**
    * A person's 50 v 50 record for the mode ranks (mode-ranks.ts modeRecordOf), as they take their seat: only in a public 50 v 50 while
-   * the ranks are recorded (crowdRankedLobby, modeRanksOn), and only on their first seat in it (their account has none kept yet).
+   * the ranks are recorded (crowdRankedLobby, modeRanksOn), before its match begins (a seat taken after is unranked: none are), and only
+   * on their first seat in it (their account has none kept yet).
    */
-  private async modeSeatOf(userId: string): Promise<ModeSeat | null> {
+  private async readModeSeat(userId: string): Promise<ModeSeat | null> {
     const rec = this.record;
-    if (!rec || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
+    if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
     if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
     try {
       const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
@@ -676,7 +677,7 @@ export class Lobby extends DurableObject<Env> {
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
-    const modeSeat = joining && attached?.userId ? await this.modeSeatOf(attached.userId) : null;
+    const modeSeat = joining && attached?.userId ? await this.readModeSeat(attached.userId) : null;
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;

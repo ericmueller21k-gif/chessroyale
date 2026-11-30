@@ -1382,6 +1382,8 @@ export class LobbyCore {
       const { [playerId]: _gone, ...rest } = this.r.accounts;
       this.r.accounts = rest;
     }
+    // (Their 50 v 50 record as read: read again if they come back, to a new seat.)
+    if (this.r.modes?.[playerId]) delete this.r.modes[playerId];
     if (this.r.hostId === playerId) this.r.hostId = this.pickHost(playerId);
     // A 50 v 50 party's member who leaves before the fill is out of its group: a friend left alone plays as a single (ranked,
     // no party line), and the seat in the group is open again for a return with the pass (held while its hold lasts).

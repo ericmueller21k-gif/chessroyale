@@ -302,6 +302,39 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
   dropped or the vote ends.
 
+## Mode ranks (50 v 50 recorded: PR 3, Nov 30)
+
+The design: [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md); the calls:
+[2026-11-30-mode-ranks-pr3.md](../decisions/2026-11-30-mode-ranks-pr3.md). The math is core's `mode-ranks.ts` (`MODE_RANKS`);
+the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and reads it. No screens yet (PR 5); Squads is PR 4.
+- **Gated:** recorded only while `modeRanksOn`: `MODE_RANKS_LIVE.crowd` (settings.ts; **off for players** until `engine` and
+  `fairplay` have looked at the judge's scores it rests on; the director turns it on), always on a test server (`TEST_SWITCHES`
+  "1": the e2e suite runs it), never while `PAUSE_MODE_RANKS` rests it (nothing read at a seat, moved, or shown on the ladder, a
+  profile or a result).
+- **Which matches:** a public 50 v 50 (`crowdRankedLobby`: matchmade, not a raid, a Boss Battle party's or a test switch's lobby),
+  not one resting on one device's word (`unvouched`). Each real player is measured against every other real player outside their
+  party (a matchmade party of 2 or more); bots never count; nobody to compare with: no change, not a placement match.
+- **The join snapshot:** as a person takes a seat (before the match begins), the lobby's object reads their 50 v 50 record
+  (`modeRecordOf`: their row, or one seeded from the account's Rating, else the 1 v 1 rating) into `LobbyRecord.modes` (rating,
+  deviation, when it last moved), once; never a practice seat's. A read that fails leaves that person unranked in that match.
+- **The per-cut windows:** core's `endStage` keeps each person's points a move and counted moves at each cut they're in for, keyed
+  by the cut's move (`PlayerState.perMoveAt`), and `finishGame` the whole match's for those in at the end. A pair compares over
+  the window of the earlier one's last cut, its own moves checked against `scoreMinMoves`; a missing window is no score.
+- **One write** (`recordCrowdResult`, called by `lobby-do.ts writeResult` for each result): the player's own row read fresh, the
+  change from core's `crowdRankOf` (everyone else from the snapshot, `crowdEntrantsOf` from the lobby's own record), and one batch:
+  the rank, only if the row's `games` and `ladder` are as read and the result isn't in yet (then `last_match` names this result);
+  a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
+  the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
+- **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
+  (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
+  `PAUSE_LEAVE_PENALTIES`). 1 v 1's lockouts and window read 1 v 1's marks only (`marksOf`). Leaving before move 1 records nothing,
+  as before. The bot that takes a leaver's seat plays at their 50 v 50 rating (`leaverBotSkill`), not `LEAVING.botSkill`.
+- **Fair play's hold:** a held player's rank doesn't move; their result goes in with `rp` null; everyone else's counts.
+- **Shown (for PR 5):** `GET /api/ladder?mode=50v50` (the 1 v 1 ladder's page from `ranked_modes_board`; its top tiers per mode;
+  404 while off), the public profile's `crowdRank` (rank, matches, 1st places, peak) and each recent row's `rp`, and
+  `GET /api/xp?game=CODE`'s `rank` (core `ModeRankResult`: the rank now, whether this match counted, its `rp`), beside the XP the
+  results screen already asks for.
+
 ## The protocol
 
 `packages/chess/src/duel/protocol.ts` (`DUEL_PROTOCOL` 1; an app on another answers `error` with `reload`, and it
@@ -320,6 +353,9 @@ by the clock (`voteAt`); everything else comes as a message.
 | `ranked_conduct` (user_id, match_id, at, mode, kind, games, rp, nonce; PK (user_id, match_id); indexes on (user_id, at) and at; Nov 9) | Each dodge and leave (ranked's leave rules): which game, when, the mode ("1v1"), which kind, the player's ranked games by then (the last-20 window), the rank points it cost, the recording that wrote it | `LEAVES.keepDays` (90), then the 15-minute cron (`purgeConduct`); deleted with the account; in the download (`leaves`: game, at, mode, kind, rp); a guest's move to the account on sign-in |
 | `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's engine check by side; the rank points it moved for each side (from Oct 28) | `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); on account deletion that player becomes "deleted" in it; the download has a player's games (opponent by name, not the check) |
 
+| `ranked_modes` (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match; PK (user_id, mode); partial index `ranked_modes_board` (mode, ladder DESC, user_id DESC) WHERE ladder IS NOT NULL; Nov 30) | A player's rank in one mode ("crowd": 50 v 50): the hidden rating, counted matches, 1st places, the ladder (null until placed), the peak, when and which match last moved it (`last_match`: lobby code and result time) | With the account; deleted with it; in the download (`modeRanks`); a guest's moves to an account without one in that mode on sign-in |
+| `results.rp` (Nov 30) | The rank points a 50 v 50 result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
+
 No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
 entry says the same.
 
@@ -328,7 +364,10 @@ entry says the same.
 | What | Where |
 | --- | --- |
 | The vote's rule, Glicko-1, the ladder, rank points, placements, pairing (pure); coins: `packages/core/src/play-coins.ts` (`PLAY_COINS`) | `packages/core/src/ranked.ts`; numbers `RANKED_1V1` |
-| The mode ranks' math (50 v 50, Squads: the field's Glicko-1 at each mode's spread, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS` |
+| The mode ranks' math (50 v 50, Squads: the field's Glicko-1 at each mode's spread, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS`, `MODE_RANKS_LIVE` |
+| The per-cut windows (each person's points a move at each cut, then at the end) | `packages/core/src/match.ts` (`perMoveWindow`, `endStage`, `finishGame`) |
+| 50 v 50 recorded: the gate, the join's read, the entrants, the one write, the results screen's answer | `packages/server/src/mode-ranks.ts`; called from `lobby-do.ts` (`readModeSeat`, `writeResult`), `lobby.ts` (`keepModeSeat`, `giveSeat`), `api.ts` |
+| The table and column, each mode's top tiers' place, the profile's read, download, delete, a guest's merge | `packages/server/src/mode-ranks-schema.ts`; the ladder's 50 v 50 source in `ladder.ts` |
 | The game's rules and the protocol (pure, shared with the app) | `packages/chess/src/duel/` (`@chessroyale/chess/duel`) |
 | The game's room (pure) and object | `packages/server/src/duel-room.ts`, `duel-do.ts` (binding `DUELS`, migration v6) |
 | Ranks and games in D1; the schema, a guest's merge, the profile's read | `packages/server/src/ranked.ts`, `ranked-schema.ts` |
@@ -353,6 +392,8 @@ entry says the same.
 floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving early: the fees, the dodge lockouts and their
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
+The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; off until the director's look), the
+kill switch `PAUSE_MODE_RANKS`.
 
 ## Tests and tools
 
@@ -429,6 +470,15 @@ decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick
   at 390 px, light and dark (GIFs), stills at 320, 360, 390 and 1280 px, "Expanding search" and the bot, and flags
   the stage moving or the page scrolling sideways.
 
+- Mode ranks (PR 3): `packages/core/test/mode-ranks.test.ts` (the pair's window by key, its own move count, a missing window),
+  `packages/chess/test/crowd.test.ts` (every person's windows at each cut and at the end), `packages/server/test/mode-ranks-store.test.ts`
+  (the migration and the board index's plans, the gate, the join's read and seed, one write: a retry never counts twice, two matches
+  close together in either order, `last_at` never back, a record that keeps changing; placements, the hold, nobody to compare with, a
+  deleted account; leaves, their fee and mark, placements, held, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
+  merge; the ladder, the profile, the results screen's answer), `lobby-do-mode-ranks.test.ts` (the read at a seat, once, off, paused,
+  private; `writeResult` with and without a rank), `resign.test.ts` (the leaver's bot at their level), `account-data.test.ts` and
+  `purchases.test.ts` (the columns pinned; the live schema's migration).
+
 ## Rules for this area
 
 - Ranks are worked out on the server from the game object's own record, never from anything an app sends; bots never
@@ -453,4 +503,4 @@ decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick
   each.
 - A new table (or column) goes in `ACCOUNT_STORES` or `NO_ACCOUNT_DATA` and the privacy policy in the same PR.
 - A fee is charged once: its write goes in the same batch as the row that proves it's this recording's (a nonce), never on its
-  own. The leave rules' standing (lockouts, the delayed queue) is worked out from the kept marks, never stored.
+  own. A mode rank moves only in its result row's batch, compare-and-set on the row as read (`recordCrowdResult`). The leave rules' standing (lockouts, the delayed queue) is worked out from the kept marks, never stored.

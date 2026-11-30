@@ -84,7 +84,8 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
   it("off for players until MODE_RANKS_LIVE; always on a test server; PAUSE_MODE_RANKS rests it everywhere", () => {
     expect(modeRanksOn({}, "crowd", T0)).toBe(false);
     expect(modeRanksOn({ ...TEST }, "crowd", T0)).toBe(true);
-    expect(modeRanksOn({ ...TEST, PAUSE_MODE_RANKS: "1" }, "crowd", T0)).toBe(false);
+    const paused: object = { ...TEST, PAUSE_MODE_RANKS: "1" };
+    expect(modeRanksOn(paused, "crowd", T0)).toBe(false);
   });
 
   it("only a public 50 v 50: matchmade, not a raid, not a Boss Battle party's, not a test switch's", () => {

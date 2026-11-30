@@ -86,6 +86,7 @@
     "packages/server/src/locker.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
+    "packages/server/src/mode-ranks.ts",
     "packages/server/src/ledger.ts",
     "packages/app/index.html",
     "packages/app/vite.config.ts",
