@@ -1,0 +1,6 @@
+maia-online-checker done (branch claude/maia-online-checker; PR body in .pr-body.md).
+The spec's cause: the test. Its checker was a fresh iPhone, and by E1 (Nov 10) a phone loads Maia to check only if saved. The checker is now a computer, and the spec reads its seeded Maia answer off the wire. @phone-only dropped, desktop skip kept.
+Also fixed a real gap it showed: a speed check that arrived after the Maia battle began missed the start's one draw of loaders. His first move then went unchecked and the match paid as solo. speed() in lobby.ts now tops the loaders up. New unit test in review-fable-b3.test.ts (fails without the fix).
+Proof: the spec 3/3 in a row locally (desktop, one worker) and 3/3 on two workers; typecheck clean; server unit tests 1703 passed.
+The PR runs every e2e spec (lobby.ts is a shared foundation). Lane: full, I think (fair play); the director decides.
+Not in scope, for the director: an online raid of phones only (none with Maia saved) has no Maia checker by E1's design, so his Maia moves go unchecked and the match pays as solo.
