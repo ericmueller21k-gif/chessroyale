@@ -153,7 +153,8 @@ export const DASH: BossRules = {
       kind: "rush",
       when: "crowdTurn",
       due: (b) => dashBattle.rushDue(b),
-      apply: (b, places) => dashBattle.finishRush(b, places && typeof places === "object" ? (places as Record<string, Record<string, unknown>>) : {}),
+      // (Solo: only your own put-back counts, no bots and no mean; Eric, Nov 8. Online, and nobody at the screen: everyone still in.)
+      apply: (b, places, _kind, only) => dashBattle.finishRush(b, places && typeof places === "object" ? (places as Record<string, Record<string, unknown>>) : {}, only),
       timed: { inputs: "placements", timeline: () => rushTimeline(), standIn: () => ({}) },
     },
     {

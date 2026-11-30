@@ -21,8 +21,8 @@ import { ZEBRA_FX } from "./bosses/zebra.ts";
 import { CHANDY_FIRE_AT, CHANDY_FX } from "./bosses/chandy.ts";
 import { BIRDIE_BEATS, BIRDIE_FX } from "./bosses/birdie.ts";
 import { STRANGER_FX } from "./bosses/stranger.ts";
-import { everyBossRules } from "./bosses/index.ts";
-import type { HoldView } from "./bosses/base.ts";
+import { bossRules, everyBossRules } from "./bosses/index.ts";
+import type { BossStep, HoldView } from "./bosses/base.ts";
 // (Itself, for the bosses' own holds: BossRules.turnHoldMs reads its numbers through this, bossTurnHoldMs.)
 import * as timing from "./boss-timing.ts";
 
@@ -472,6 +472,16 @@ export function bossTurnHoldMs(view: HoldView, state: BossState | HoldView = vie
   let ms = 0;
   for (const r of everyBossRules()) ms += r.turnHoldMs?.(view, state, timing) ?? 0;
   return ms;
+}
+
+/**
+ * What solo's thinking over a step of his that isn't timed waits for, besides your queen banner (bossThinkMs), by its sheet
+ * (BossStep.thinkHold): "holds", what plays at his turn's start (bossTurnHoldMs, every boss's hold; not Grex's burn); "own", its own
+ * boss's hold (`boss`, his id: his BossRules.turnHoldMs, Alfil's early landing); left out, nothing (0).
+ */
+export function stepHoldMs(view: HoldView, hold: BossStep["thinkHold"], boss: string): number {
+  if (hold === "holds") return bossTurnHoldMs(view);
+  return hold === "own" ? (bossRules({ id: boss })?.turnHoldMs?.(view, view, timing) ?? 0) : 0;
 }
 
 /**

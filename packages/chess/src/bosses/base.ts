@@ -592,8 +592,12 @@ export interface BossStep {
    * left out: `apply` with `answer` (no ask: with none).
    */
   play?(b: Battle, engines: readonly EngineLike[], kind: string): Promise<unknown>;
-  /** Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). */
-  apply(b: Battle, answer: StepAnswer | null, kind: string): unknown;
+  /**
+   * Checks an answer and lands it (null: the fallback with no engine); what came of it (null: nothing, e.g. it waits). `only` (a timed
+   * step's verdict in solo): only this person is judged, no bots and no mean (the Rush's, Eric, Nov 8); a step that judges everyone
+   * still in leaves it out.
+   */
+  apply(b: Battle, answer: StepAnswer | null, kind: string, only?: string): unknown;
   /**
    * By the kind due (true: every kind of it; a list: those kinds; Alfil's fusion only, not his Slam or cast). `wholeTurn`: it can be
    * his whole turn (no move of his follows it; the kit fails a step that ends his turn without it). `passGuard`: the request's `pass`
@@ -609,6 +613,13 @@ export interface BossStep {
   extraMove?: boolean;
   /** It comes after his own move, before the next boss's turn: several bosses, the focus stays on him for it (Hollow's extra move). */
   holdsFocus?: boolean;
+  /**
+   * What his thinking over it waits for in solo, besides his usual (bossThinkMs: your queen banner first): "holds", everything that
+   * plays at his turn's start (every boss's hold, bossTurnHoldMs; not Grex's burn: the bounce, so your topple of his tower shows
+   * first); "own", its own boss's hold (his BossRules.turnHoldMs: Alfil's early landing); left out, nothing more (stepHoldMs). Online,
+   * a step's thinking is the turn's (thinkMinAt: every hold and the burn).
+   */
+  thinkHold?: "holds" | "own";
   /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
   /**

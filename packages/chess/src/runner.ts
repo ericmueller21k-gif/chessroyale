@@ -1737,7 +1737,9 @@ export class MatchRunner {
   /**
    * Plays the step due now on this device's engines (solo, the sims, the test kit): a timed one with nobody at the screen (each
    * person's stand-in input, the bots' from the seed); any other by its own play, or its answer on these engines; the engines
-   * failing, or none: its fallback with no engine (`apply` with no answer). Null: none was due.
+   * failing, or none: its fallback with no engine (`apply` with no answer). Null: none was due. A timed step begun at a screen
+   * (startStep) is no longer due: its verdict lands with applyStep, the one way for every driver that starts one (solo, the lobby;
+   * begunStep finds it again after a reload); the kit and the sims start and judge it here in one call.
    */
   async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
     const due = this.dueStep(when);
@@ -1759,20 +1761,30 @@ export class MatchRunner {
 
   /**
    * Lands the step due now with an answer (the host's online, checked by the step; null: its fallback with no engine), or a timed
-   * step's verdict on everyone's inputs. `kind`: the one the answer was asked for: one not due now is dropped (a step of several kinds
-   * drops it itself: Alfil's). Null: none was due.
+   * step's verdict on everyone's inputs (one begun, startStep, too). `kind`: the one the answer was asked for: one not due now is
+   * dropped (a step of several kinds drops it itself: Alfil's). `only`: solo's verdict, only this person judged (BossStep.apply's).
+   * Null: none was due.
    */
-  applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen): StepDone | null {
+  applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen, only?: string): StepDone | null {
     // (A timed step begun, startStep, its verdict now: Lights out is no longer due from its start.)
-    const due = this.dueStep(when, true);
+    const due = this.dueStep(when, "verdict");
     if (!due || (kind !== undefined && kind !== due.kind && due.step.kind === due.kind)) return null;
-    return this.landStep(due, answer, kind ?? due.kind);
+    return this.landStep(due, answer, kind ?? due.kind, only);
   }
 
   /** Lands a step due now with an answer (applyStep's, and the old methods' for their own step), checked by the step. */
-  private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string): StepDone {
+  private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind)), fen);
+    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+  }
+
+  /**
+   * A timed step begun (startStep) whose verdict hasn't landed (applyStep), or null: a driver back mid-step (solo's kept game, after a
+   * reload) carries it on from the time kept, never starting it again. nextStep never offers it, nor playStep plays it.
+   */
+  begunStep(): DueStep | null {
+    const due = this.dueStep(undefined, "begun");
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
   }
 
   /** What the step due now asks of the host's engines (BossStep.ask: worked out once and kept), or null: it lands at once, or none is due. */
@@ -1798,8 +1810,11 @@ export class MatchRunner {
     return moment ? powerMomentMs([{ kind: moment as keyof typeof POWER_FX }]) : 0;
   }
 
-  /** The step due now and whose it is (`owner`: his place on the side, the order dealt; one boss: 0). */
-  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn", verdict = false): { step: BossStep; kind: string; owner: number; boss: string } | null {
+  /**
+   * The step due now and whose it is (`owner`: his place on the side, the order dealt; one boss: 0). `which`: "due", one due; "verdict",
+   * one due or a timed one begun, its verdict to come (applyStep); "begun", only a timed one begun (begunStep).
+   */
+  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn", which: "due" | "verdict" | "begun" = "due"): { step: BossStep; kind: string; owner: number; boss: string } | null {
     const b = this.state.boss;
     if (!b?.powers || (when === "hisTurn") !== this.bossToMove()) return null;
     const f = this.state.focus ?? 0;
@@ -1809,7 +1824,8 @@ export class MatchRunner {
       const hit = this.asBoss(i, () => {
         for (const step of bossRules(this.state.boss)?.steps ?? []) {
           if (step.when !== when) continue;
-          const due = step.due(this.battle) || (verdict && !!step.timed?.begun?.(this.battle));
+          const begun = which !== "due" && !!step.timed?.begun?.(this.battle);
+          const due = which === "begun" ? begun : step.due(this.battle) || begun;
           if (due) return { step, kind: typeof due === "string" ? due : step.kind, boss: this.state.boss!.id ?? "" };
         }
         return null;
@@ -1867,8 +1883,9 @@ export class MatchRunner {
     return own ? (this.landStep(own, answer, own.kind).result ?? null) : null;
   }
 
-  // (The old methods, each now the step's, kept until the lobby, the host and solo move onto the steps: jobs B and C. With no such
-  // step on the sheet of the boss in focus, each is a no-op: null, or nothing (no rounds, no misses, nothing moved).)
+  // (The old methods, each now the step's: no driver calls them since the lobby, the host and solo play the steps (jobs B and C, Nov 29),
+  // only the rules' own tests and boss-sim's measured steps, until those move onto the step API too. With no such step on the sheet of
+  // the boss in focus, each is a no-op: null, or nothing (no rounds, no misses, nothing moved).)
 
   /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
   lightsOutDue(): boolean {
@@ -1971,9 +1988,7 @@ export class MatchRunner {
    * (solo: you): only that player's put-back counts, no bots and no mean (Eric, Nov 8).
    */
   finishRush(places: Readonly<Record<string, Readonly<Record<string, unknown>>>>, only?: string): { correct: Record<string, number>; mean: number; held: boolean } {
-    // (Solo's `only`: the Rush's own verdict with one person counted; every other driver, the step's.)
-    if (only !== undefined) return dashBattle.finishRush(this.battle, places, only);
-    return (this.stepOf("rush")?.apply(this.battle, places, "rush") ?? { correct: {}, mean: 0, held: true }) as ReturnType<MatchRunner["finishRush"]>;
+    return (this.stepOf("rush")?.apply(this.battle, places, "rush", only) ?? { correct: {}, mean: 0, held: true }) as ReturnType<MatchRunner["finishRush"]>;
   }
 
   /** Chandy's Dodge is due: it came as this crowd turn began (or from your mate, the battle waiting), and the turn waits for it, round by round (chandyBattle.dodgeDue). */
@@ -2045,11 +2060,6 @@ export class MatchRunner {
   async playFunhouse(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
     const play = this.stepOf("funhouse")?.play;
     return play ? (play(this.battle, [engine], "funhouse") as Promise<string>) : "";
-  }
-
-  /** Plays the funhouse's move for the crowd (from the host's engine online; see boingoBattle.applyFunhouse). */
-  applyFunhouse(move: string): string {
-    return (this.stepOf("funhouse")?.apply(this.battle, move, "funhouse") ?? "") as string;
   }
 
   /** Big Boy's Big Bounce is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
