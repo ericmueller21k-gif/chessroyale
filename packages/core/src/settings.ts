@@ -5423,10 +5423,13 @@ export const FAIRPLAY = {
     maxChance: 0.97,
     /**
      * No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong (a strong club
-     * player). A thin one (resting on fewer than `solidMatches` judged matches, and no 1 v 1 rating with `duelGames` games) is never
-     * weighed under it either: one bad online match mustn't make a strong player's boss wins look improbable (the review of #1088, S3).
+     * player). A thin one (resting on fewer than `solidMatches` judged matches, and no 1 v 1 rating with `duelGames` games) is counted
+     * `thinMargin` above its reading, up to `unknownStrength` (a reading from 1 or 2 matches can be about 400 off): one bad online match
+     * mustn't make a strong player's boss wins look improbable (the review of #1088, S3), and a few online matches mustn't hide an
+     * engine on Very hard either (its delta review, SF1: weighed as 1,800, those cheaters were never flagged).
      */
     unknownStrength: 1800,
+    thinMargin: 400,
     duelGames: 5,
     solidMatches: 5,
     /** A flag: at least `minWins` wins whose chance for an honest player of their strength was 1 in 10^`tailBar` or less. */

@@ -103,9 +103,12 @@ describe("the verdict", () => {
     expect(bossVerdict(easy, 900).numbers.quick).toBe(32);
   });
 
-  it("a thin online strength (fewer than solidMatches judged matches, no 1 v 1 rating) is never weighed under unknownStrength (S3)", () => {
+  it("a thin online strength (fewer than solidMatches judged matches, no 1 v 1 rating) counts thinMargin above it, up to unknownStrength (S3, SF1)", () => {
     expect(guardStrength([])).toEqual({ strength: s.unknownStrength, unknown: true, thin: false });
-    expect(guardStrength([{ strength: 1200, solid: false }])).toEqual({ strength: s.unknownStrength, unknown: false, thin: true });
+    expect(s.thinMargin).toBe(400);
+    expect(guardStrength([{ strength: 1200, solid: false }])).toEqual({ strength: 1600, unknown: false, thin: true });
+    expect(guardStrength([{ strength: 900, solid: false }])).toEqual({ strength: 1300, unknown: false, thin: true });
+    expect(guardStrength([{ strength: 1500, solid: false }])).toEqual({ strength: s.unknownStrength, unknown: false, thin: true });
     expect(guardStrength([{ strength: 1200, solid: true }])).toEqual({ strength: 1200, unknown: false, thin: false });
     expect(guardStrength([{ strength: 2100, solid: false }])).toEqual({ strength: 2100, unknown: false, thin: false });
     // (The most generous known; one solid switches the stand-in off: a solid 1,200 is what they are, whatever thin reading is beside it.)
@@ -118,9 +121,17 @@ describe("the verdict", () => {
     const thin = bossVerdict(climb, [{ strength: 1400, solid: false }]);
     expect(thin.flag).toBe(false);
     expect(thin.numbers).toMatchObject({ strength: s.unknownStrength, thin: true, unknown: false });
-    // (Floors 76 to 99 too: flagged, and the reason says the strength was thin.)
+    // (Floors 76 to 99 too: flagged, and the reason says the strength was thin, and what it read.)
     const top = Array.from({ length: 24 }, (_, i) => floor(76 + i, floorStrength(76 + i, floorBossCount(76 + i)).rating));
-    expect(bossVerdict(top, [{ strength: 1400, solid: false }]).reasons[0]).toContain("with an online strength from few matches (counted as 1,800)");
+    expect(bossVerdict(top, [{ strength: 1400, solid: false }]).reasons[0]).toContain("with an online strength of 1,400 from few matches (counted as 1,800)");
+    // The delta review's failing case (SF1): two online matches at about 1,200, then an engine on Boss alone's Very hard, 19 wins in 20.
+    // Counted as 1,600 it's flagged; counted as 1,800 (no online strength, or the rule before), it wasn't.
+    const veryHard = Array.from({ length: 20 }, (_, i): BossBattle => ({ kind: "alone", at: i, level: 2500, outcome: i < 19 ? "won" : "lost", moves: 45 }));
+    const two = bossVerdict(veryHard, [{ strength: 1200, solid: false }]);
+    expect(two).toMatchObject({ flag: true, numbers: { strength: 1600, thin: true } });
+    expect(two.reasons[0]).toMatch(/^won 19 of 20 boss battles with an online strength of 1,200 from few matches \(counted as 1,600\)/);
+    expect(bossVerdict(veryHard, null).flag).toBe(false);
+    expect(bossVerdict(veryHard, [{ strength: 1200, solid: false }], { ...s, thinMargin: Infinity }).flag).toBe(false);
   });
 
   it("online battles never flag, hosted unchecked or not", () => {

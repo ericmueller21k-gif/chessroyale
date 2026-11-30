@@ -240,7 +240,7 @@ export async function bossBattles(sql: Sql, userId: string, after = 0, limit: nu
 
 /**
  * The guard's verdict on a player now: their battles in the window (after a person's clearing) against the most generous online
- * strength known for them (now, or as recorded with any of those battles; a thin one never under FAIRPLAY.bosses.unknownStrength).
+ * strength known for them (now, or as recorded with any of those battles; a thin one FAIRPLAY.bosses.thinMargin higher, up to unknownStrength).
  */
 export async function weighBosses(
   sql: Sql,
@@ -260,26 +260,40 @@ export async function weighBosses(
  * those waiting longest first: whose oldest unread battle is oldest, among the oldest `waitingRows`), their strength filled in on those
  * rows, then their verdict. Flagged: a new flag (or one cleared before is raised again by battles since
  * the clearing), or a flag's numbers brought up to date. Never unflags: a person clears. Residents are read and never flagged (fair play's
- * rule for them). Then battles past FAIRPLAY.bosses.keepDays go, a flagged player's kept. Returns how many it weighed and newly flagged.
+ * rule for them). Then, whatever happened before it, battles past FAIRPLAY.bosses.keepDays go, a flagged player's kept (the privacy
+ * policy's 90 days). One player's weigh that fails is logged and counted (`failed`, only when there's one), and the rest are still weighed
+ * (the delta review of #1088, N-a: one throw skipped the purge, and a player who always threw, taken first as the longest waiting, blocked
+ * every player behind them). Returns how many it weighed and newly flagged.
  */
-export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: number; flagged: number }> {
+export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: number; flagged: number; failed?: number }> {
   const b = FAIRPLAY.bosses;
-  // (The oldest unread rows by the waiting index, then their players by how long each has waited: a run always takes the longest waiting,
-  // so every player with battles is weighed within a few runs, however many there are. Before: the lowest ids, the same 50 every run.)
-  const who = await sql.all<{ user_id: string; resident: number | null }>(
-    `SELECT p.user_id, u.resident FROM (
-       SELECT user_id, MIN(id) AS first FROM (SELECT id, user_id FROM fairplay_bosses WHERE seen IS NULL ORDER BY id LIMIT ?) GROUP BY user_id ORDER BY first LIMIT ?
-     ) p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.first`,
-    WAITING_ROWS,
-    b.perRun,
-  );
-  let flagged = 0;
-  for (const { user_id: userId, resident } of who) if ((await weighPlayer(sql, userId, now, resident === 1)) === "new") flagged++;
-  await sql.run(
-    "DELETE FROM fairplay_bosses WHERE at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_boss_flags WHERE status = 'flagged')",
-    now - b.keepDays * 86_400_000,
-  );
-  return { players: who.length, flagged };
+  try {
+    // (The oldest unread rows by the waiting index, then their players by how long each has waited: a run always takes the longest waiting,
+    // so every player with battles is weighed within a few runs, however many there are. Before: the lowest ids, the same 50 every run.)
+    const who = await sql.all<{ user_id: string; resident: number | null }>(
+      `SELECT p.user_id, u.resident FROM (
+         SELECT user_id, MIN(id) AS first FROM (SELECT id, user_id FROM fairplay_bosses WHERE seen IS NULL ORDER BY id LIMIT ?) GROUP BY user_id ORDER BY first LIMIT ?
+       ) p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.first`,
+      WAITING_ROWS,
+      b.perRun,
+    );
+    let flagged = 0;
+    let failed = 0;
+    for (const { user_id: userId, resident } of who) {
+      try {
+        if ((await weighPlayer(sql, userId, now, resident === 1)) === "new") flagged++;
+      } catch (e) {
+        failed++;
+        console.error(`boss results guard: weighing ${userId} failed: ${String(e)}`);
+      }
+    }
+    return { players: who.length, flagged, ...(failed ? { failed } : {}) };
+  } finally {
+    await sql.run(
+      "DELETE FROM fairplay_bosses WHERE at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_boss_flags WHERE status = 'flagged')",
+      now - b.keepDays * 86_400_000,
+    );
+  }
 }
 
 /** How many of the oldest unread rows a run reads to find its players (a player's every unread row is read with them). */

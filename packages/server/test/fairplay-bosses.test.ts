@@ -4,7 +4,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql,
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { fairPlayDigest, handleAdmin, poolPlayers, poolRelease } from "../src/admin.ts";
-import { caseOf, decide, onReleaseWatch, recordFairPlay, setCase } from "../src/fairplay.ts";
+import { appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, setCase } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { NOT_BOSS_FLAGGED, bossBattleStmt, bossFlagOf, bossGuardRun, clearBossFlag, recordBossBattle, weighBosses, type BossRecord } from "../src/fairplay-bosses.ts";
 import { onlineBossBattle } from "../src/lobby-do.ts";
@@ -172,7 +172,7 @@ describe("the schedule's check", () => {
     expect((await sql.all<{ id: string }>(`SELECT id FROM users WHERE id IN (?, ?) AND ${NOT_BOSS_FLAGGED("id")} ORDER BY id`, weak.id, fine.id)).map((r) => r.id)).toEqual([fine.id]);
   });
 
-  it("a thin online strength (a lone rating, fewer than solidMatches judged matches) is weighed as at least unknownStrength (S3)", async () => {
+  it("a thin online strength (a lone rating, fewer than solidMatches judged matches) is weighed thinMargin above it, up to unknownStrength (S3, SF1)", async () => {
     const { sql, player, battles } = await world();
     const thin = await player("Thin");
     await sql.run("UPDATE users SET rating = 1200 WHERE id = ?", thin.id);
@@ -180,7 +180,7 @@ describe("the schedule's check", () => {
     await floorsWon(sql, thin.id, 51, 25);
     expect(await bossGuardRun(sql, T0 + DAY)).toEqual({ players: 1, flagged: 0 });
     expect((await battles(thin.id)).every((b) => b.strength === 1200 && b.solid === 0)).toBe(true);
-    expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict.numbers).toMatchObject({ strength: FAIRPLAY.bosses.unknownStrength, thin: true });
+    expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict.numbers).toMatchObject({ strength: 1200 + FAIRPLAY.bosses.thinMargin, thin: true });
     // (A 1 v 1 rating with duelGames games is solid: weighed at it.)
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1200, 80, ?, 2, 3, 0)", thin.id, FAIRPLAY.bosses.duelGames);
     expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict).toMatchObject({ flag: true, numbers: { strength: 1200, thin: false } });
@@ -202,6 +202,39 @@ describe("the schedule's check", () => {
     const plan = async (q: string, ...p: unknown[]) => JSON.stringify(await sql.all(`EXPLAIN QUERY PLAN ${q}`, ...p));
     expect(await plan("SELECT user_id, MIN(id) AS first FROM (SELECT id, user_id FROM fairplay_bosses WHERE seen IS NULL ORDER BY id LIMIT ?) GROUP BY user_id ORDER BY first LIMIT ?", 1000, 50)).toContain("fairplay_bosses_waiting");
     expect(await plan("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", "x")).toContain("fairplay_bosses_host");
+  });
+
+  it("one player's weigh that throws is skipped and counted: the players after them are weighed and the purge still runs (N-a)", async () => {
+    const { sql, player, battles } = await world();
+    const bad = await player("Bad");
+    const weak = await player("Weak");
+    const old = await player("Old");
+    // (Bad's battle waits longest, so every run takes them first; Old's is past keepDays; Weak's climb is improbable for a solid 1,200.)
+    await floorsWon(sql, bad.id, 1, 1, T0 - 2 * DAY);
+    await floorsWon(sql, old.id, 1, 1, T0 - (FAIRPLAY.bosses.keepDays + 10) * DAY);
+    await judgedAt(sql, weak.id, 1200, FAIRPLAY.bosses.solidMatches);
+    await floorsWon(sql, weak.id, 51, 25);
+    // (Bad's online strength can't be read, every run: their weigh throws.)
+    const broken: Sql = {
+      ...sql,
+      first: async (q: string, ...p: unknown[]) => {
+        if (q.includes("ranked_1v1") && p.includes(bad.id)) throw new Error("D1_ERROR: the database went away");
+        return sql.first(q, ...p);
+      },
+    };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await bossGuardRun(broken, T0 + DAY)).toEqual({ players: 3, flagged: 1, failed: 1 });
+    expect(quiet).toHaveBeenCalledWith(expect.stringContaining(`weighing ${bad.id} failed: Error: D1_ERROR`));
+    expect(await bossFlagOf(sql, weak.id)).toMatchObject({ status: "flagged" });
+    expect(await battles(old.id)).toHaveLength(0);
+    // (Bad's battle waits, unread, for a run that can weigh it; a new player behind them is still weighed meanwhile.)
+    expect((await battles(bad.id)).map((b) => b.seen)).toEqual([null]);
+    const next = await player("Next");
+    await floorsWon(sql, next.id, 1, 1, T0 + DAY);
+    expect(await bossGuardRun(broken, T0 + DAY + 1)).toEqual({ players: 2, flagged: 0, failed: 1 });
+    expect((await battles(next.id)).map((b) => b.seen)).toEqual([1]);
+    expect(await bossGuardRun(sql, T0 + DAY + 2)).toEqual({ players: 1, flagged: 0 });
+    quiet.mockRestore();
   });
 
   it("a person's clearing: the battles weighed stay weighed; new ones raise it again; residents are never flagged", async () => {
@@ -355,6 +388,42 @@ describe("the way out of the engine pool", () => {
     await setCase(sql, wat.id, "pool", "detection", "again", T0 + 5 * DAY);
     await setCase(sql, rev.id, "pool", "detection", "again", T0 + 5 * DAY);
     expect((await poolRelease(sql, 1)).count).toBe(2);
+  });
+
+  it("an old appeal overturned on a case pooled since is a release too, and starts the closer watch (N-d)", async () => {
+    const { sql, player } = await world();
+    const ada = await player("Ada");
+    await setCase(sql, ada.id, "banned", "admin:eric@example.com", "engine moves", T0);
+    await appeal(sql, ada.id, "I never used an engine, please look again.", T0 + 1000);
+    const open = (await latestAppeal(sql, ada.id))!;
+    // (Cleared by a person with the appeal still open, then pooled by detection; then the old appeal is overturned.)
+    await decide(sql, ada.id, "clear", "admin:eric@example.com", "a second look: they're a strong player", T0 + DAY);
+    await setCase(sql, ada.id, "pool", "detection", "level ban: one match", T0 + 2 * DAY);
+    expect(await decideAppeal(sql, open.id, "overturned", "admin:eric@example.com", "you're right, sorry", T0 + 3 * DAY)).toEqual({ ok: true });
+    expect(await caseOf(sql, ada.id)).toMatchObject({ status: "cleared", reason: "released from the engine pool: appeal overturned: you're right, sorry", decided_at: T0 + 3 * DAY });
+    expect(await onReleaseWatch(sql, ada.id, T0 + 4 * DAY, await caseOf(sql, ada.id))).toBe(true);
+  });
+
+  it("a person's Watch on a pooled case: the matches that pooled them were weighed by it, and don't put them back (the pre-existing case)", async () => {
+    const { sql, player } = await world();
+    const wes = await player("Wes");
+    // Three engine matches, the engine server agreeing on every move: pooled.
+    const search: DeepSearch = async (_fen, moves) => moves.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
+    const peak = Date.UTC(2026, 11, 2, 18);
+    for (let i = 0; i < 3; i++) await recordFairPlay(sql, wes.id, { lobby: `ENGI${"BCD"[i]}`, mode: "crowd", moves: judged(true, false) }, T0 + i * 60_000);
+    await deepCheckRun(sql, search, peak, { perRun: 500 });
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "pool" });
+    // A person watches instead: a decision (its date set), logged as a release, so the closer watch starts.
+    await decide(sql, wes.id, "watch", "admin:eric@example.com", "keep an eye on them", T0 + DAY);
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "watch", decided_at: T0 + DAY, decided_by: "admin:eric@example.com" });
+    expect(await onReleaseWatch(sql, wes.id, T0 + 2 * DAY, await caseOf(sql, wes.id))).toBe(true);
+    // One honest match after it: still a watch (before, the pooled matches still counted and put them back in review).
+    await recordFairPlay(sql, wes.id, { lobby: "HONES", mode: "crowd", moves: judged(false, false) }, T0 + 2 * DAY);
+    await deepCheckRun(sql, search, peak + DAY, { perRun: 500 });
+    expect(await caseOf(sql, wes.id)).toMatchObject({ status: "watch" });
+    // (A watch by detection or the reviewer is still no decision: the evidence it watches keeps counting.)
+    await setCase(sql, wes.id, "watch", "detection", "a score above watch", T0 + 3 * DAY);
+    expect((await caseOf(sql, wes.id))!.decided_at).toBe(T0 + DAY);
   });
 
   it("after a Release, a closer watch: each match kept and deep-checked at once, in full; one at the one-match bar pools them again", async () => {

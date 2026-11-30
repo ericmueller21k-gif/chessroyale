@@ -588,7 +588,14 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   await bossAloneNow(page, log);
   await playOwnMoves(page, 12);
   await expect.poll(() => marks.length, { timeout: 10_000 }).toBe(1);
-  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread" });
+  // (With the boss's level as he plays, Boss alone's Maia, as the result has it: a game left after the mark is its loss at that level for
+  // fair play's boss results guard; without it the loss would go unweighed (the delta review of #1088, N-b).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread", bossLevel: level });
   await yourTurn();
   const before = await position();
   // (The reload's account load slowed, and Resume tapped the moment the card shows, as a fast player would: Nov 23, main's run

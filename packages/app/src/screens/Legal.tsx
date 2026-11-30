@@ -297,9 +297,10 @@ function Privacy() {
             <li>A random device marker (a cookie), with the accounts that played online from that device.</li>
             <li>If you're banned: a hash of your email address or Google id, so a new account made with it is banned too.</li>
             <li>
-              Every boss battle you play (a boss alone, a solo raid, each Battle Tower floor, an online boss battle): which boss, how
-              strong he played, the floor, whether you won, how many moves you made and how long it took. For an online one, also who
-              hosted the boss and whether a second device checked his moves. With them, your online strength at the time.
+              Every boss battle you play (a boss alone, a solo raid, each Battle Tower floor, an online boss battle): when, which boss,
+              how strong he played, the floor, whether you won, how many moves you made and how long it took. For an online one, also
+              who hosted the boss and whether a second device checked his moves (and if not, why). With them, your online strength at
+              the time.
             </li>
           </ul>
         }

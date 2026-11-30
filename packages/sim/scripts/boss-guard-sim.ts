@@ -15,16 +15,19 @@
  * sim's 477 wins), less as the boss is stronger; a probe has it rise with the gap instead (19% at even odds to 60% at a 95% chance). Their
  * online strength, when they have one, is T measured with a 150-point error over 5 judged matches or more (solid); probes have it from 1
  * or 2 matches (a 400-point error, thin) or reading 300 low. The engine user: wins 97% of battles up to 3,000 (the tower sim's Stockfish
- * climber won 12 of 12), Elo's chance for 3,300 beyond; their online strength is as given, solid.
+ * climber won 12 of 12), Elo's chance for 3,300 beyond; their online strength is as given, solid (or thin, the last section's). A thin
+ * strength's rows weigh the same players both ways, as the rule before (counted as 1,800) and now (`thinMargin` above it, up to 1,800).
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, bossVerdict, floorBossCount, floorStrength, mulberry32, type BossBattle, type KnownStrength } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, bossVerdict, floorBossCount, floorStrength, mulberry32, type BossBattle, type BossGuardSettings, type KnownStrength } from "@chessroyale/core";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 /** BOSS_GUARD='edge=600,tailBar=8' tries other numbers (the report then says so and isn't written). */
 const OVER = Object.fromEntries((process.env.BOSS_GUARD ?? "").split(",").filter(Boolean).map((kv) => [kv.split("=")[0]!, Number(kv.split("=")[1])]));
-const G = { ...FAIRPLAY.bosses, ...OVER };
+const G: BossGuardSettings = { ...FAIRPLAY.bosses, ...OVER };
+/** The thin strength's rule before the delta review of #1088 (SF1): counted as `unknownStrength`, whatever it read. */
+const BEFORE: BossGuardSettings = { ...G, thinMargin: Infinity };
 const PLAYERS = Number(process.argv[2] ?? 1000);
 const rng = mulberry32(Number(process.argv[3] ?? 2026));
 const DAY = 86_400_000;
@@ -110,8 +113,8 @@ interface Outcome {
   rule: string | null;
 }
 
-/** 30 days of boss battles, the guard's verdict after each day over the window, as the schedule weighs them. */
-function play(p: Player): Outcome {
+/** 30 days of boss battles (each day's), drawn. */
+function draw(p: Player): BossBattle[][] {
   const days: BossBattle[][] = Array.from({ length: DAYS }, () => []);
   const add = (b: Omit<BossBattle, "at">) => {
     const d = Math.floor(rng() * DAYS);
@@ -139,17 +142,37 @@ function play(p: Player): Outcome {
       tower.push(b);
     }
   }
+  return days;
+}
+
+/** The guard's verdict after each day over the window, as the schedule weighs them (`g`: its settings). Draws nothing. */
+function weigh(days: BossBattle[][], online: KnownStrength[], g: BossGuardSettings = G): Outcome {
   const seen: BossBattle[] = [];
   let floorAt = 0;
   for (let d = 0; d < DAYS; d++) {
     seen.push(...days[d]!);
     for (const b of days[d]!) if (b.kind === "tower" && b.outcome === "won") floorAt = Math.max(floorAt, b.floor ?? 0);
     if (!days[d]!.length) continue;
-    const v = bossVerdict(seen, p.online, G);
+    const v = bossVerdict(seen, online, g);
     if (v.flag) return { flagged: true, floorAt, battlesAt: seen.length, rule: v.reasons[0]!.startsWith("won ") ? "wins" : "quick" };
   }
   return { flagged: false, floorAt, battlesAt: seen.length, rule: null };
 }
+
+/** 30 days of boss battles, weighed as the schedule does. */
+const play = (p: Player): Outcome => weigh(draw(p), p.online);
+/** The same 30 days weighed by the thin strength's rule before and now: flagged per 1,000, "before → now". */
+const paired = (make: () => Player): string => {
+  let before = 0;
+  let now = 0;
+  for (let i = 0; i < PLAYERS; i++) {
+    const p = make();
+    const days = draw(p);
+    if (weigh(days, p.online, BEFORE).flagged) before++;
+    if (weigh(days, p.online).flagged) now++;
+  }
+  return `${per1000(before, PLAYERS)} → ${per1000(now, PLAYERS)}`;
+};
 
 const STRENGTHS = [800, 1200, 1600, 2000, 2400, 2800];
 const lines: string[] = [];
@@ -159,7 +182,7 @@ const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math
 
 out("# The boss results guard: the simulation");
 out();
-out(`\`npx tsx packages/sim/scripts/boss-guard-sim.ts ${PLAYERS}\` (${PLAYERS.toLocaleString("en-US")} players a row). The guard as in ${Object.keys(OVER).length ? `settings.ts with ${process.env.BOSS_GUARD}` : "settings.ts"} (\`FAIRPLAY.bosses\`): edge ${G.edge}, chances ${G.minChance} to ${G.maxChance}, a flag at ${G.minWins}+ wins (or ${G.quickMin}+ quick ones against bosses an honest player that strong would probably lose: a chance under ${G.quickBelow}) at 1 in 10^${G.tailBar} or less, no online strength (or one from fewer than ${G.solidMatches} matches) counted as at least ${G.unknownStrength}. Each player: 30 days, weighed after each day. How the battles are drawn: the header of the script (an assumption: real players' results replace it once there are enough).`);
+out(`\`npx tsx packages/sim/scripts/boss-guard-sim.ts ${PLAYERS}\` (${PLAYERS.toLocaleString("en-US")} players a row). The guard as in ${Object.keys(OVER).length ? `settings.ts with ${process.env.BOSS_GUARD}` : "settings.ts"} (\`FAIRPLAY.bosses\`): edge ${G.edge}, chances ${G.minChance} to ${G.maxChance}, a flag at ${G.minWins}+ wins (or ${G.quickMin}+ quick ones against bosses an honest player that strong would probably lose: a chance under ${G.quickBelow}) at 1 in 10^${G.tailBar} or less, no online strength counted as ${G.unknownStrength} (one from fewer than ${G.solidMatches} matches as ${G.thinMargin} more than it reads, up to that). Each player: 30 days, weighed after each day. How the battles are drawn: the header of the script (an assumption: real players' results replace it once there are enough).`);
 out();
 
 const honestTable = (title: string, edge: () => number, styles: ("tower" | "alone" | "both")[]) => {
@@ -187,14 +210,15 @@ out();
 honestTable("Honest players much better against bosses than the guard allows (edge 800)", () => 800, ["both"]);
 
 // The review of #1088's probes: quick wins rising with the gap (S2), a thin or low online strength (S3).
-const probeTable = (title: string, note: string, rows: [string, (t: number) => Player][]) => {
+const probeTable = (title: string, note: string, rows: [string, (t: number) => Player][], both = false) => {
   out(`## ${title}`);
   out();
   out(note);
   out();
   out(`| Who | ${STRENGTHS.join(" | ")} |`);
   out(`| --- | ${STRENGTHS.map(() => "---").join(" | ")} |`);
-  for (const [name, make] of rows) out(`| ${name} | ${STRENGTHS.map((t) => per1000(Array.from({ length: PLAYERS }, () => play(make(t))).filter((r) => r.flagged).length, PLAYERS)).join(" | ")} |`);
+  for (const [name, make] of rows)
+    out(`| ${name} | ${STRENGTHS.map((t) => (both ? paired(() => make(t)) : per1000(Array.from({ length: PLAYERS }, () => play(make(t))).filter((r) => r.flagged).length, PLAYERS))).join(" | ")} |`);
   out();
 };
 probeTable(
@@ -207,12 +231,13 @@ probeTable(
 );
 probeTable(
   "A thin or low online strength (probes)",
-  `False flags per 1,000 honest players by true strength (boss edge 0 to 600, tower and Boss alone). A strength from fewer than ${G.solidMatches} judged matches (and no 1 v 1 rating with ${G.duelGames} games) is counted as at least ${G.unknownStrength.toLocaleString("en-US")} (the review of #1088, S3: before, from 1 or 2 matches flagged 7 to 62 per 1,000, reading 300 low 0 to 44).`,
+  `False flags per 1,000 honest players by true strength (boss edge 0 to 600, tower and Boss alone), the same players weighed both ways: "counted as ${G.unknownStrength.toLocaleString("en-US")} → now". A strength from fewer than ${G.solidMatches} judged matches (and no 1 v 1 rating with ${G.duelGames} games) is counted ${G.thinMargin} more than it reads, up to ${G.unknownStrength.toLocaleString("en-US")} (the delta review of #1088, SF1; before #1088's review, S3, it was weighed as read: from 1 or 2 matches flagged 7 to 62 per 1,000). A solid strength is weighed as read either way.`,
   [
     ["from 1 or 2 matches (a 400-point error)", (t) => honest(t, 600 * rng(), "thin", "both")],
     ["reading 300 low, from 5+ matches", (t) => honest(t, 600 * rng(), { bias: -300, solid: true }, "both")],
     ["reading 300 low, from fewer", (t) => honest(t, 600 * rng(), { bias: -300, solid: false }, "both")],
   ],
+  true,
 );
 
 out("## Engine users (a second monitor)");
@@ -233,7 +258,7 @@ const engineRow = (name: string, online: string, make: () => Player) => {
   out(`| ${name} | ${online} | ${((100 * fl.length) / PLAYERS).toFixed(0)}% | ${median(fl.map((r) => r.floorAt)) ?? "–"} | ${median(fl.map((r) => r.battlesAt)) ?? "–"} |`);
 };
 for (const [name, make] of cheaters) for (const online of [1200, 1600, 2000, null]) engineRow(name, String(online ?? "none"), () => make(online));
-engineRow("Engine on every battle", "1200 from 1 or 2 matches (counted as 1,800)", () => cheater(1200, 0, "both", false));
+engineRow("Engine on every battle", `1200 from 1 or 2 matches (counted as ${Math.min(G.unknownStrength, 1200 + G.thinMargin).toLocaleString("en-US")})`, () => cheater(1200, 0, "both", false));
 out();
 out("### The tower's gap: honest online, the engine only in the tower");
 out();
@@ -250,6 +275,21 @@ out();
 out(`The same edge (${G.edge}) is allowed on Stockfish's floors (51 to ${BATTLE_TOWER.floors}), where Maia's human slips don't help an honest climber: it gives an honest 2,400 a fair chance against the top floors, and so a cheater who is 2,400 online too. A smaller edge there waits for real climbs to measure it from.`);
 out();
 out("An engine user with a strong online strength (from engine play online too) is the online detection's (the judged matches, the engine pool), not this guard's: the guard weighs results against the strength they show.");
+out();
+
+// The delta review of #1088, SF1: cheaters whose online strength rests on 1 to 4 matches, weighed both ways on the same players.
+const THIN = [900, 1200, 1500];
+out("## A thin online strength: before → now (the same players)");
+out();
+out(`Flagged per 1,000 in 30 days, each player weighed both ways: counted as ${G.unknownStrength.toLocaleString("en-US")} (before) → ${G.thinMargin} more than the reading, up to ${G.unknownStrength.toLocaleString("en-US")} (now; the delta review of #1088, SF1). Engine users with an online strength from 1 or 2 matches (as read, ${THIN.join(" / ")}), and a keen honest player with one (quick wins rising with the gap: the hardest honest case).`);
+out();
+out(`| Who | ${THIN.map((t) => `Thin ${t}`).join(" | ")} |`);
+out(`| --- | ${THIN.map(() => "---").join(" | ")} |`);
+for (const [name, make] of cheaters) out(`| ${name} | ${THIN.map((o) => paired(() => ({ ...make(o), online: [{ strength: o, solid: false }] }))).join(" | ")} |`);
+out();
+out(`| Honest, from 1 or 2 matches (a 400-point error) | ${STRENGTHS.join(" | ")} |`);
+out(`| --- | ${STRENGTHS.map(() => "---").join(" | ")} |`);
+out(`| a keen player (60 Boss alone games, 10 climbs), quick wins rising | ${STRENGTHS.map((t) => paired(() => honest(t, 600 * rng(), "thin", "both", { rising: true, keen: true }))).join(" | ")} |`);
 
 console.log(lines.join("\n"));
 if (!Object.keys(OVER).length) {
