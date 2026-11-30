@@ -362,7 +362,8 @@ const AFTER_COLUMNS = [
   // their online results; only those, so it's cheap each time the schema changes
   // (docs/decisions/2026-10-16-server-side-rating.md).
   `UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id IN (SELECT user_id FROM results WHERE online = 0 AND ranked IS NULL AND rating IS NOT NULL)`,
-  // (Appeals left open past their ban's lifting, from before Nov 30: decided as the lifting decided them. fairplay-schema.ts.)
+  // (Appeals left open past their ban's lifting, from before Nov 30: decided as the lifting decided them, at each schema change and
+  // a no-op once done. fairplay-schema.ts.)
   ...APPEALS_LIFTED,
 ];
 

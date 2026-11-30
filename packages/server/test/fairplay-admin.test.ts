@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FAIRPLAY, type FairMove } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmail, publicProfile, recordResult, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
-import { APPEALS_LIFTED } from "../src/fairplay-schema.ts";
+import { APPEALS_LIFTED, fairPlayMoves } from "../src/fairplay-schema.ts";
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
 import { handleAdmin, isAdmin } from "../src/admin.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
@@ -208,8 +208,15 @@ describe("appeals", () => {
     // A second appeal, overturned: cleared.
     await appeal(sql, p.id, "Here's a video of me playing that match.", 6000);
     const id2 = (await sql.first<{ id: number }>("SELECT id FROM fairplay_appeals WHERE status = 'open'"))!.id;
-    await decideAppeal(sql, id2, "overturned", "admin:e", "Thanks for the video: you're cleared.", 7000, mail);
+    // (The appeal is decided in one batch with the case: a batch that fails leaves the appeal open and the ban standing, no email, N2.)
+    const down: Sql = { ...sql, batch: () => Promise.reject(new Error("D1_ERROR: a blip")) };
+    await expect(decideAppeal(down, id2, "overturned", "admin:e", "Thanks for the video: you're cleared.", 6500, mail)).rejects.toThrow(/D1_ERROR/);
+    expect(await fairStatus(sql, p.id)).toMatchObject({ banned: true, appeal: { status: "open" } });
+    expect(sent).toHaveLength(1);
+    expect(await decideAppeal(sql, id2, "overturned", "admin:e", "Thanks for the video: you're cleared.", 7000, mail)).toEqual({ ok: true });
     expect((await caseOf(sql, p.id))?.status).toBe("cleared");
+    expect(await fairStatus(sql, p.id)).toEqual({ banned: false, appeal: { status: "overturned", at: 6000, reply: "Thanks for the video: you're cleared." } });
+    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? AND at = 7000 ORDER BY id", p.id)).map((l) => l.action)).toEqual(["appeal overturned", "cleared"]);
     expect(sent[1]).toMatchObject({ kind: "lifted" });
   });
 
@@ -284,20 +291,41 @@ describe("appeals", () => {
       await appeal(sql, p.id, "I didn't cheat, I'm a FIDE master.", 3000);
     }
     for (const p of [cleared, again]) await decide(sql, p.id, "clear", "admin:one", "a strong honest player", 4000);
+    // (A guest banned, appealed and cleared the same way, then signed in to an account: its old appeal comes too, its lines as a guest's.)
+    const [ned, gil] = [await player(sql, "Ned"), (await createGuest(sql, 1000, "Gil")).user];
+    await decide(sql, gil.id, "ban", "admin:e", "engine moves", 2000);
+    await appeal(sql, gil.id, "I didn't cheat, I'm a FIDE master.", 3000);
+    await decide(sql, gil.id, "clear", "admin:one", "a strong honest player", 4000);
     await sql.run("UPDATE fairplay_appeals SET status = 'open', decided_at = NULL, decided_by = NULL, reply = NULL");
     await sql.run("DELETE FROM fairplay_log WHERE action = 'appeal overturned'");
+    await sql.batch(fairPlayMoves(gil.id, ned.id, 6000, []));
     await decide(sql, again.id, "ban", "admin:two", "engine moves again", 5000);
+    // (The review of this fix, R3: a banned guest's appeal, brought in to an account with a watch after it; the merge bans the account.)
+    const merged = await player(sql, "Mo");
+    const gus = (await createGuest(sql, 1000, "Gus")).user;
+    await decide(sql, gus.id, "ban", "admin:e", "engine moves", 2000);
+    await appeal(sql, gus.id, "I didn't cheat, I'm a FIDE master.", 3000);
+    await setCase(sql, merged.id, "watch", "detection", "a match scored 4", 5000);
+    await sql.batch(fairPlayMoves(gus.id, merged.id, 6000, []));
+    expect(await fairStatus(sql, merged.id)).toMatchObject({ banned: true, appeal: { status: "open", at: 3000 } });
     for (let run = 0; run < 2; run++) for (const q of APPEALS_LIFTED) await sql.run(q);
     const appeals = await sql.all<{ user_id: string }>("SELECT user_id, status, decided_at, decided_by, reply FROM fairplay_appeals ORDER BY id");
     expect(appeals).toEqual([
       { user_id: cleared.id, status: "overturned", decided_at: 4000, decided_by: "admin:one", reply: APPEAL_LIFTED },
       { user_id: again.id, status: "overturned", decided_at: 4000, decided_by: "admin:one", reply: APPEAL_LIFTED },
       { user_id: still.id, status: "open", decided_at: null, decided_by: null, reply: null },
+      { user_id: ned.id, status: "open", decided_at: null, decided_by: null, reply: null },
+      { user_id: merged.id, status: "open", decided_at: null, decided_by: null, reply: null },
     ]);
     expect(await sql.all("SELECT user_id, at, by FROM fairplay_log WHERE action = 'appeal overturned' ORDER BY id")).toEqual([
       { user_id: cleared.id, at: 4000, by: "admin:one" },
       { user_id: again.id, at: 4000, by: "admin:one" },
     ]);
+    // (The guest's, its ban lifted before it came: a person overturns it alone, and the account's case stays as it is, none.)
+    const old = (await sql.first<{ id: number }>("SELECT id FROM fairplay_appeals WHERE user_id = ?", ned.id))!.id;
+    expect(await decideAppeal(sql, old, "overturned", "admin:e", "Sorry: your games were your own.", 7000)).toEqual({ ok: true });
+    expect(await fairStatus(sql, ned.id)).toEqual({ banned: false, appeal: { status: "overturned", at: 3000, reply: "Sorry: your games were your own." } });
+    expect(await caseOf(sql, ned.id)).toBeNull();
     // (The new ban can be appealed; the one still banned waits for a person.)
     expect(await appeal(sql, again.id, "Please look again at my new games.", 6000)).toEqual({ ok: true });
   });

@@ -96,8 +96,9 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
  *
  * A ban lifted (only ever a person's: decide's Clear, Watch or Review of a banned case, or decideAppeal's overturning) decides its open
  * appeal with it, overturned, in one batch with the case: the log line `appeal overturned` with the decision's reason, the reply
- * `notice` (the player's note, the one emailed) or APPEAL_LIFTED. So a new ban can be appealed, the evidence goes on time, and an old
- * appeal can't lift a new ban or email "lifted" twice (the review of #1090, P1).
+ * `notice` (the person's note for the player, or the appeal's reply; only a Clear's note and an appeal's reply are emailed) or
+ * APPEAL_LIFTED. So the evidence goes at its keep date, and an old appeal can't lift a new ban or email "lifted" twice (the review of
+ * #1090, P1; appeals come by email since Nov 13, so only the old form's rows have one).
  */
 export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number, notice?: string | null): Promise<void> {
   // (Residents, residents.ts: detection, reports and evasion never open or move a case for one; a person still can.)
@@ -417,7 +418,7 @@ export async function decide(
     }
   }
   const notice = typeof opts.notice === "string" && opts.notice.trim() ? opts.notice.trim().slice(0, 1000) : null;
-  // (A ban lifted: its open appeal is decided with it, the note its reply: setCase.)
+  // (A ban lifted: its open appeal is decided with it, the note, if any, its reply: setCase.)
   await setCase(sql, userId, status, by, typed, now, notice);
   if (user && opts.mail && (status === "banned" || (status === "cleared" && (before?.status === "review" || before?.status === "banned")))) {
     await opts.mail(user, status === "banned" ? "banned" : before?.status === "banned" ? "lifted" : "cleared", notice).catch((e: unknown) => console.log(`fair play email to ${userId}: ${String(e)}`));
@@ -427,7 +428,7 @@ export async function decide(
 
 /**
  * An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. (Open only while its
- * ban stands: any lifting decides it, setCase.)
+ * ban stands, as any lifting decides it, setCase; but for an old appeal a guest brought in, overturned without touching the case.)
  */
 export async function decideAppeal(
   sql: Sql,
@@ -443,10 +444,19 @@ export async function decideAppeal(
   if (outcome !== "upheld" && outcome !== "overturned") return { ok: false, message: "outcome must be upheld or overturned" };
   const text = typeof reply === "string" ? reply.trim().slice(0, 2000) : "";
   if (text.length < 5) return { ok: false, message: "a reply to the player is required" };
-  await sql.run("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id);
-  await logCase(sql, a.user_id, `appeal ${outcome}`, by, text, now);
+  if (outcome === "overturned" && (await caseOf(sql, a.user_id))?.status === "banned") {
+    // The ban lifted: setCase decides the appeal in its batch with the case, the reply its notice, so a failure changes neither (the
+    // review of this fix, N2: decided first, a failed lifting left the appeal overturned and the ban standing).
+    await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now, text);
+  } else {
+    // Upheld; or overturned with its ban lifted some other way (an old appeal a guest brought in when it signed in): the appeal alone,
+    // the case as it is.
+    await sql.batch([
+      stmt("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id),
+      stmt("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, ?, ?, ?)", a.user_id, now, `appeal ${outcome}`, by, text),
+    ]);
+  }
   const u = await getUser(sql, a.user_id);
-  if (outcome === "overturned") await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now);
   if (u && mail) await mail(u, outcome === "overturned" ? "lifted" : "upheld", text).catch(() => undefined);
   return { ok: true };
 }

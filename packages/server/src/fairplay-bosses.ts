@@ -306,7 +306,8 @@ const WAITING_ROWS = 1000;
  *
  * The rows are marked read only with the verdict written, in one batch with the flag (the review of #1090, N1: marked first, a weigh that
  * failed after it lost its verdict until the player's next battle), and only those waiting when the weigh began (a battle recorded during
- * it waits for the next run). The verdict is the same: it weighs the strength now, which is what the mark writes on those rows.
+ * it waits for the next run). The verdict is the same: unread rows hold no strength (a guest's merged battles lose theirs: bossMoves), and
+ * it weighs the strength now, which is what the mark writes on those rows.
  */
 export async function weighPlayer(sql: Sql, userId: string, now: number, resident?: boolean): Promise<"new" | "kept" | "none"> {
   const last = (await sql.first<{ id: number | null }>("SELECT MAX(id) AS id FROM fairplay_bosses WHERE user_id = ? AND seen IS NULL", userId))?.id ?? null;
@@ -368,7 +369,8 @@ export async function bossFlagList(sql: Sql, limit = 200): Promise<(BossFlag & {
 /** The statements that move a guest's battles and flag to the account it signs in to (fairplay-schema.ts fairPlayMoves runs them). */
 export function bossMoves(from: string, to: string): Stmt[] {
   return [
-    { sql: "UPDATE OR IGNORE fairplay_bosses SET user_id = ?1, seen = NULL WHERE user_id = ?2", params: [to, from] },
+    // (Unread and with no strength, so they're weighed afresh against the account's own: the review of this fix, N1.)
+    { sql: "UPDATE OR IGNORE fairplay_bosses SET user_id = ?1, seen = NULL, strength = NULL, solid = NULL, duel = NULL WHERE user_id = ?2", params: [to, from] },
     { sql: "DELETE FROM fairplay_bosses WHERE user_id = ?", params: [from] },
     // (Another player's online battle the guest's device hosted: the account's now, as the guest goes.)
     { sql: "UPDATE fairplay_bosses SET host = ?1 WHERE host = ?2", params: [to, from] },

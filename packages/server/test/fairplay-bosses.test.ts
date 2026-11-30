@@ -316,7 +316,8 @@ describe("the schedule's check", () => {
     const signed = await signInWithIdentity(sql, g.user, "email", "old@example.com", {}, T0 + DAY);
     expect(signed.id).toBe(old.id);
     expect(await battles(old.id)).toHaveLength(24);
-    expect((await battles(old.id)).every((b) => b.seen === null)).toBe(true);
+    // (Unread and with no strength: weighed afresh against the account's own, not the guest's, N1.)
+    expect((await battles(old.id)).every((b) => b.seen === null && b.strength === null && b.solid === null && b.duel === null)).toBe(true);
     expect(await bossFlagOf(sql, old.id)).toMatchObject({ status: "flagged" });
     expect(await bossFlagOf(sql, g.user.id)).toBeNull();
     const host = async () => (await sql.first<{ host: string | null }>("SELECT host FROM fairplay_bosses WHERE battle = 'lobby:HOSTD:1'"))!.host;

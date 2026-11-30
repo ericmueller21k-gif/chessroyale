@@ -114,15 +114,23 @@ const LIFT = (col: string) =>
      AND l.action IN ('cleared', 'watch', 'review', 'pool', 'closed') ORDER BY l.at, l.id LIMIT 1)`;
 
 /**
+ * An open appeal whose ban was lifted and isn't standing: the case isn't banned now, or a ban followed the lifting (the review of this
+ * fix, S1: a guest's appeal merged into an account keeps its own time, and the account's lines after it aren't that ban's).
+ */
+const LIFTED = `status = 'open' AND ${LIFT("at")} IS NOT NULL
+   AND (COALESCE((SELECT c.status FROM fairplay_cases c WHERE c.user_id = fairplay_appeals.user_id), '') != 'banned'
+     OR EXISTS (SELECT 1 FROM fairplay_log b WHERE b.user_id = fairplay_appeals.user_id AND b.action = 'banned' AND b.at >= ${LIFT("at")}))`;
+
+/**
  * Appeals left open past their ban's lifting, from before setCase decided them with it (the review of #1090, P1): decided now as the
- * lifting decided them, overturned, logged at its time with its person. Once, with the statements after the columns (accounts.ts).
+ * lifting decided them, overturned, logged at its time with its person. It runs at each schema change, with the statements after the
+ * columns (accounts.ts), and changes nothing the second time: the log line goes first, while the appeal is still open.
  */
 export const APPEALS_LIFTED = [
   `INSERT INTO fairplay_log (user_id, at, action, by, reason)
-   SELECT user_id, ${LIFT("at")}, 'appeal overturned', ${LIFT("by")}, 'the ban was lifted with the appeal open' FROM fairplay_appeals
-   WHERE status = 'open' AND ${LIFT("at")} IS NOT NULL`,
-  `UPDATE fairplay_appeals SET status = 'overturned', decided_at = ${LIFT("at")}, decided_by = ${LIFT("by")}, reply = '${APPEAL_LIFTED}'
-   WHERE status = 'open' AND ${LIFT("at")} IS NOT NULL`,
+   SELECT user_id, ${LIFT("at")}, 'appeal overturned', ${LIFT("by")}, 'the ban was lifted with the appeal open' FROM fairplay_appeals WHERE ${LIFTED}`,
+  `UPDATE fairplay_appeals SET status = 'overturned', decided_at = ${LIFT("at")}, decided_by = ${LIFT("by")}, reply = '${APPEAL_LIFTED.replace(/'/g, "''")}'
+   WHERE ${LIFTED}`,
 ];
 
 /** A case's status as a strength, in SQL, to keep the stricter of two: banned, the engine pool, review, watch, then the rest. */
