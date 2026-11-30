@@ -1244,8 +1244,8 @@ export class LobbyCore {
       if (last) this.send(existing.id, last, false);
       this.resendHostWork();
       this.resendJudgeWork(existing.id);
-      // (Told to load Maia to check the boss's moves: told again, in case the reload lost it.)
-      if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && this.r.bossLoaders?.includes(existing.id) && existing.id !== this.r.hostId) this.io.send(existing.id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
+      // (Told to load Maia to check the boss's moves: told again, in case the reload lost it; not once his moves are over.)
+      if (this.r.bossBrain && this.r.bossIntroDone && !this.bossMovesOver() && this.r.bossLoaders?.includes(existing.id) && existing.id !== this.r.hostId) this.io.send(existing.id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
       // Matchmade, and its time came while nobody was here (nothing started it): start now (bots fill the rest unless Bots off).
       if ((!this.r.timer || this.r.party) && this.dueToStart()) this.startMatch();
       return { ok: true as const, playerId: existing.id };
@@ -1751,7 +1751,8 @@ export class LobbyCore {
       else this.sendBossRequest(host);
     }
     // (A new host, or the host back after a reload: the battle's brain, so it loads Maia now.)
-    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results") this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
+    // (Not once his moves are over: his fall into phase 2 and phase 2 would load Maia again for nothing; the delta review of #1087, SF1.)
+    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && !this.bossMovesOver()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
   }
 
   /**
@@ -2890,7 +2891,8 @@ export class LobbyCore {
         const host = this.hostNow();
         if (this.r.bossBrain && host) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
         // (Devices drawn to check his moves load it too: BOSS_CHECK.loaders. Once a battle: the Hidden Boss's adult form, after his
-        // child's, keeps the devices told at the child's intro, and more only as his moves need them (checkBoss).)
+        // child's, keeps the devices told at the child's intro; more only when a speed check comes in later while fewer than that
+        // are here (speed()), and as his moves need them (checkBoss).)
         if (host && !this.r.bossLoaders) this.moreLoaders(host, BOSS_CHECK.loaders);
         const until = this.io.now() + bossIntroTimeline(runner.boards.get(runner.state.boards[0]!)!.history.length, !!runner.boss.powers?.claimed, !!runner.boss.powers?.snack).total;
         this.broadcast({ ...this.bossMessage(until), intro: true } as Outgoing);
@@ -3638,6 +3640,26 @@ export class LobbyCore {
     if (maiaSaved) h.maiaSaved = true;
     const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0 });
     d.nps = Math.round(Math.max(10_000, Math.min(this.jcfg.maxNps ?? JUDGES.maxNps, nps)));
+    // (On the Maia brain, a speed check in after his battle began (a device that joined just before the start) missed the start's
+    // draw of loaders: drawn now while fewer than BOSS_CHECK.loaders of those told are still here to check (at a time: told devices
+    // gone, or one that hosts now, don't count), so his first moves can be checked, not unvouched. None once his moves are over.)
+    const told = this.r.bossLoaders;
+    const host = this.r.hostId;
+    if (!told || !host || this.bossMovesOver()) return;
+    const here = told.filter((id) => id !== host && !!this.human(id)?.connected).length;
+    if (here < BOSS_CHECK.loaders) this.moreLoaders(host, BOSS_CHECK.loaders - here);
+  }
+
+  /**
+   * His moves are over, so no device is told to load Maia to check them: from the Hidden Boss's fall into phase 2 (its record,
+   * `recluse2`, set as the fall begins) through phase 2 (the engine server's moves, never a device's), a battle ended for good (a
+   * boss beaten, his fall's hold; Birdie's train ride to his win) and the results. Not the Hidden Boss's child beaten: his adult
+   * form's moves follow, checked by the same devices.
+   */
+  private bossMovesOver(): boolean {
+    if (this.r.phase === "results" || this.r.recluse2 || this.r.winShown) return true;
+    const b = this.runner?.boss;
+    return !!b?.result && !(b.form === "child" && b.result === "crowd");
   }
 
   /** Who may send the Crowd bots' early picks this round: the host, or (many judges) a judge of the board. */
