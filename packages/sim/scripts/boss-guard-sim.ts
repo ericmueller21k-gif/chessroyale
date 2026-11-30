@@ -11,13 +11,15 @@
  * The honest model (an assumption, not the guard's own): a player of true strength T with a boss edge E (the God King, knowing the
  * powers) wins a battle against a boss at L with Elo's chance for T + E against L, held between 3% and 95% (the tower sim's bots, which
  * don't know the powers, lost about 1 floor in 4 to bosses far below them: reports/tower-sim.md). E is drawn per player (0 to 600 by
- * default; the guard assumes 400). A win is quick (15 moves or fewer) 19% of the time at even odds or better (the tower sim's 477 wins),
- * less as the boss is stronger. Their online strength, when they have one, is T measured with a 150-point error (a few judged matches).
- * The engine user: wins 97% of battles up to 3,000 (the tower sim's Stockfish climber won 12 of 12), Elo's chance for 3,300 beyond.
+ * default; the guard allows FAIRPLAY.bosses.edge). A win is quick (15 moves or fewer) 19% of the time at even odds or better (the tower
+ * sim's 477 wins), less as the boss is stronger; a probe has it rise with the gap instead (19% at even odds to 60% at a 95% chance). Their
+ * online strength, when they have one, is T measured with a 150-point error over 5 judged matches or more (solid); probes have it from 1
+ * or 2 matches (a 400-point error, thin) or reading 300 low. The engine user: wins 97% of battles up to 3,000 (the tower sim's Stockfish
+ * climber won 12 of 12), Elo's chance for 3,300 beyond; their online strength is as given, solid.
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, bossVerdict, floorBossCount, floorStrength, mulberry32, type BossBattle } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, bossVerdict, floorBossCount, floorStrength, mulberry32, type BossBattle, type KnownStrength } from "@chessroyale/core";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 /** BOSS_GUARD='edge=600,tailBar=8' tries other numbers (the report then says so and isn't written). */
@@ -35,25 +37,45 @@ const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rng() * xs.length)]!;
 interface Player {
   /** The chance this player wins against a boss at `level`. */
   win(level: number): number;
-  /** Their online strength as the server knows it (null: none). */
-  online: number | null;
+  /** Their online strength as the server knows it (empty: none). */
+  online: KnownStrength[];
+  /** A won battle's own moves, its honest chance `p`. */
+  moves(p: number): number;
   /** How they play: Boss alone battles over the 30 days, tower runs, and (engine users) whether the engine is on for this level. */
   alone: number;
   runs: number;
   difficulty(): number;
 }
 
-/** An honest player of true strength `t`, boss edge `edge`, with an online strength or not; `style` sets how much they play. */
-function honest(t: number, edge: number, known: boolean, style: "tower" | "alone" | "both"): Player {
+/** How an honest player's online strength reads: none, solid (5+ matches, a 150-point error), thin (1 or 2, 400), or solid but `bias` off. */
+type Reading = "none" | "solid" | "thin" | { bias: number; solid: boolean };
+/** Probes: quick wins rising with the gap (`rising`), a keen player's amount of play (`keen`: 60 Boss alone games and 10 climbs). */
+interface Probe {
+  rising?: boolean;
+  keen?: boolean;
+}
+
+/** An honest player of true strength `t`, boss edge `edge`, their online strength read as `known`; `style` sets how much they play. */
+function honest(t: number, edge: number, known: Reading | boolean, style: "tower" | "alone" | "both", probe: Probe = {}): Player {
   // (Boss alone: mostly the difficulty a step above them, sometimes the next, now and then Very hard.)
   const levels = BOSS_DIFFICULTY.map((d) => d.maia);
   const near = levels.reduce((a, b) => (Math.abs(b - (t + 300)) < Math.abs(a - (t + 300)) ? b : a));
   const up = levels[Math.min(levels.length - 1, levels.indexOf(near) + 1)]!;
+  const r: Reading = known === true ? "solid" : known === false ? "none" : known;
+  const online: KnownStrength[] =
+    r === "none"
+      ? []
+      : r === "solid"
+        ? [{ strength: Math.round(t + 150 * gauss()), solid: true }]
+        : r === "thin"
+          ? [{ strength: Math.round(t + 400 * gauss()), solid: false }]
+          : [{ strength: Math.round(t + r.bias + 150 * gauss()), solid: r.solid }];
   return {
     win: (l) => clamp(elo(t + edge, l), 0.03, 0.95),
-    online: known ? Math.round(t + 150 * gauss()) : null,
-    alone: style === "tower" ? 0 : 10 + Math.floor(rng() * 31),
-    runs: style === "alone" ? 0 : 2 + Math.floor(rng() * 5),
+    online,
+    moves: probe.rising ? risingMoves : winMoves,
+    alone: style === "tower" ? 0 : probe.keen ? 60 : 10 + Math.floor(rng() * 31),
+    runs: style === "alone" ? 0 : probe.keen ? 10 : 2 + Math.floor(rng() * 5),
     difficulty: () => {
       const r = rng();
       return r < 0.5 ? near : r < 0.8 ? up : levels.at(-1)!;
@@ -61,12 +83,13 @@ function honest(t: number, edge: number, known: boolean, style: "tower" | "alone
   };
 }
 
-/** An engine user (online strength `online`, null: none): the engine on for every battle, or only for bosses above `from`. */
-function cheater(online: number | null, from = 0, style: "tower" | "alone" | "both" = "both"): Player {
+/** An engine user (online strength `online`, null: none; `solid` unless from 1 or 2 matches): the engine on for every battle, or only for bosses above `from`. */
+function cheater(online: number | null, from = 0, style: "tower" | "alone" | "both" = "both", solid = true): Player {
   const own = online ?? 1300;
   return {
     win: (l) => (l >= from ? (l <= 3000 ? 0.97 : elo(3300, l)) : clamp(elo(own + 300, l), 0.03, 0.95)),
-    online,
+    online: online === null ? [] : [{ strength: online, solid }],
+    moves: winMoves,
     alone: style === "tower" ? 0 : 20,
     runs: style === "alone" ? 0 : 3,
     difficulty: () => BOSS_DIFFICULTY.at(-1)!.maia,
@@ -75,6 +98,8 @@ function cheater(online: number | null, from = 0, style: "tower" | "alone" | "bo
 
 /** A win's moves: quick (15 or fewer) 19% of the time at even odds or better, less as the boss is stronger (`p` its chance). */
 const winMoves = (p: number) => (rng() < 0.19 * Math.min(1, p / 0.5) ? 6 + Math.floor(rng() * 10) : 18 + Math.floor(rng() * 45));
+/** The probe's: quick wins rising with the gap, 19% at even odds to 60% at a 95% chance (the review of #1088, S2), as before below. */
+const risingMoves = (p: number) => (rng() < (p <= 0.5 ? 0.19 * (p / 0.5) : 0.19 + ((0.6 - 0.19) * (Math.min(p, 0.95) - 0.5)) / 0.45) ? 6 + Math.floor(rng() * 10) : 18 + Math.floor(rng() * 45));
 
 interface Outcome {
   flagged: boolean;
@@ -96,7 +121,7 @@ function play(p: Player): Outcome {
     const level = p.difficulty();
     const chance = p.win(level);
     const won = rng() < chance;
-    add({ kind: "alone", level, outcome: won ? "won" : "lost", moves: won ? winMoves(chance) : 20 + Math.floor(rng() * 50) });
+    add({ kind: "alone", level, outcome: won ? "won" : "lost", moves: won ? p.moves(chance) : 20 + Math.floor(rng() * 50) });
   }
   // (Tower runs: from floor 1, two lives (out at the third loss), up to the top. A run's floors go on consecutive days from its start.)
   const tower: BossBattle[] = [];
@@ -109,7 +134,7 @@ function play(p: Player): Outcome {
       const won = rng() < chance;
       if (!won) lost++;
       const d = Math.min(DAYS - 1, start + Math.floor(f / 15));
-      const b: BossBattle = { kind: "tower", at: d * DAY + 10_000 + f, level, floor: f, outcome: won ? "won" : "lost", moves: won ? winMoves(chance) : 30 };
+      const b: BossBattle = { kind: "tower", at: d * DAY + 10_000 + f, level, floor: f, outcome: won ? "won" : "lost", moves: won ? p.moves(chance) : 30 };
       days[d]!.push(b);
       tower.push(b);
     }
@@ -134,7 +159,7 @@ const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math
 
 out("# The boss results guard: the simulation");
 out();
-out(`\`npx tsx packages/sim/scripts/boss-guard-sim.ts ${PLAYERS}\` (${PLAYERS.toLocaleString("en-US")} players a row). The guard as in ${Object.keys(OVER).length ? `settings.ts with ${process.env.BOSS_GUARD}` : "settings.ts"} (\`FAIRPLAY.bosses\`): edge ${G.edge}, chances ${G.minChance} to ${G.maxChance}, a flag at ${G.minWins}+ wins (or ${G.quickMin}+ quick ones) at 1 in 10^${G.tailBar} or less, no online strength counted as ${G.unknownStrength}. Each player: 30 days, weighed after each day. How the battles are drawn: the header of the script (an assumption: real players' results replace it once there are enough).`);
+out(`\`npx tsx packages/sim/scripts/boss-guard-sim.ts ${PLAYERS}\` (${PLAYERS.toLocaleString("en-US")} players a row). The guard as in ${Object.keys(OVER).length ? `settings.ts with ${process.env.BOSS_GUARD}` : "settings.ts"} (\`FAIRPLAY.bosses\`): edge ${G.edge}, chances ${G.minChance} to ${G.maxChance}, a flag at ${G.minWins}+ wins (or ${G.quickMin}+ quick ones against bosses an honest player that strong would probably lose: a chance under ${G.quickBelow}) at 1 in 10^${G.tailBar} or less, no online strength (or one from fewer than ${G.solidMatches} matches) counted as at least ${G.unknownStrength}. Each player: 30 days, weighed after each day. How the battles are drawn: the header of the script (an assumption: real players' results replace it once there are enough).`);
 out();
 
 const honestTable = (title: string, edge: () => number, styles: ("tower" | "alone" | "both")[]) => {
@@ -151,15 +176,44 @@ const honestTable = (title: string, edge: () => number, styles: ("tower" | "alon
         const fl = runs.filter((r) => r.flagged).length;
         return `${per1000(fl, PLAYERS)} (${style === "alone" ? "–" : median(runs.map((r) => r.floorAt))})`;
       });
-      out(`| ${style === "both" ? "tower and Boss alone" : style === "tower" ? "the tower only" : "Boss alone only"} | ${known ? "known" : "none"} | ${cells.join(" | ")} |`);
+      out(`| ${style === "both" ? "tower and Boss alone" : style === "tower" ? "the tower only" : "Boss alone only"} | ${known ? "known (5+ matches)" : "none"} | ${cells.join(" | ")} |`);
     }
   out();
 };
 
-honestTable(`Honest players (boss edge 0 to 600, the guard assumes ${G.edge})`, () => 600 * rng(), ["both", "tower", "alone"]);
+honestTable(`Honest players (boss edge 0 to 600, the guard allows ${G.edge})`, () => 600 * rng(), ["both", "tower", "alone"]);
 out(`Without an online strength a player is weighed as ${G.unknownStrength.toLocaleString("en-US")} (Eric's \"a new account with no online games clearing high floors\"): the strong ones who never play online are the guard's false flags, a person's to clear on the review page.`);
 out();
-honestTable("Honest players much better against bosses than the guard assumes (edge 800)", () => 800, ["both"]);
+honestTable("Honest players much better against bosses than the guard allows (edge 800)", () => 800, ["both"]);
+
+// The review of #1088's probes: quick wins rising with the gap (S2), a thin or low online strength (S3).
+const probeTable = (title: string, note: string, rows: [string, (t: number) => Player][]) => {
+  out(`## ${title}`);
+  out();
+  out(note);
+  out();
+  out(`| Who | ${STRENGTHS.join(" | ")} |`);
+  out(`| --- | ${STRENGTHS.map(() => "---").join(" | ")} |`);
+  for (const [name, make] of rows) out(`| ${name} | ${STRENGTHS.map((t) => per1000(Array.from({ length: PLAYERS }, () => play(make(t))).filter((r) => r.flagged).length, PLAYERS)).join(" | ")} |`);
+  out();
+};
+probeTable(
+  "Quick wins more common as the gap grows (a probe)",
+  "False flags per 1,000 honest players by true strength (boss edge 0 to 600, online strength known from 5+ matches), if an honest win is quick 19% of the time at even odds rising to 60% at a 95% chance (the review of #1088, S2: no human climbs yet to say). Quick wins count only against bosses an honest player that strong would probably lose; counted against any boss, this probe flagged 50 to 980 per 1,000.",
+  [
+    ["tower and Boss alone", (t) => honest(t, 600 * rng(), "solid", "both", { rising: true })],
+    ["a keen player (60 Boss alone games, 10 climbs)", (t) => honest(t, 600 * rng(), "solid", "both", { rising: true, keen: true })],
+  ],
+);
+probeTable(
+  "A thin or low online strength (probes)",
+  `False flags per 1,000 honest players by true strength (boss edge 0 to 600, tower and Boss alone). A strength from fewer than ${G.solidMatches} judged matches (and no 1 v 1 rating with ${G.duelGames} games) is counted as at least ${G.unknownStrength.toLocaleString("en-US")} (the review of #1088, S3: before, from 1 or 2 matches flagged 7 to 62 per 1,000, reading 300 low 0 to 44).`,
+  [
+    ["from 1 or 2 matches (a 400-point error)", (t) => honest(t, 600 * rng(), "thin", "both")],
+    ["reading 300 low, from 5+ matches", (t) => honest(t, 600 * rng(), { bias: -300, solid: true }, "both")],
+    ["reading 300 low, from fewer", (t) => honest(t, 600 * rng(), { bias: -300, solid: false }, "both")],
+  ],
+);
 
 out("## Engine users (a second monitor)");
 out();
@@ -173,12 +227,27 @@ const cheaters: [string, (o: number | null) => Player][] = [
   ["Engine on, the tower only", (o) => cheater(o, 0, "tower")],
   ["Engine on, Boss alone only (Very hard, 20 battles)", (o) => cheater(o, 0, "alone")],
 ];
-for (const [name, make] of cheaters)
-  for (const online of [1200, 1600, 2000, null]) {
-    const runs = Array.from({ length: PLAYERS }, () => play(make(online)));
-    const fl = runs.filter((r) => r.flagged);
-    out(`| ${name} | ${online ?? "none"} | ${((100 * fl.length) / PLAYERS).toFixed(0)}% | ${median(fl.map((r) => r.floorAt)) ?? "–"} | ${median(fl.map((r) => r.battlesAt)) ?? "–"} |`);
-  }
+const engineRow = (name: string, online: string, make: () => Player) => {
+  const runs = Array.from({ length: PLAYERS }, () => play(make()));
+  const fl = runs.filter((r) => r.flagged);
+  out(`| ${name} | ${online} | ${((100 * fl.length) / PLAYERS).toFixed(0)}% | ${median(fl.map((r) => r.floorAt)) ?? "–"} | ${median(fl.map((r) => r.battlesAt)) ?? "–"} |`);
+};
+for (const [name, make] of cheaters) for (const online of [1200, 1600, 2000, null]) engineRow(name, String(online ?? "none"), () => make(online));
+engineRow("Engine on every battle", "1200 from 1 or 2 matches (counted as 1,800)", () => cheater(1200, 0, "both", false));
+out();
+out("### The tower's gap: honest online, the engine only in the tower");
+out();
+out("Three climbs in 30 days with the engine on, an honest online strength from 5+ matches: how many are flagged, how far the unflagged get (their median highest floor), and how many of them reach the top floor.");
+out();
+out("| Online strength | Flagged | Unflagged: median highest floor | Unflagged who won floor 99 (per 1,000 of them all) |");
+out("| --- | --- | --- | --- |");
+for (const online of [2000, 2200, 2400]) {
+  const runs = Array.from({ length: PLAYERS }, () => play(cheater(online, 0, "tower")));
+  const free = runs.filter((r) => !r.flagged);
+  out(`| ${online} | ${((100 * (PLAYERS - free.length)) / PLAYERS).toFixed(0)}% | ${median(free.map((r) => r.floorAt)) ?? "–"} | ${per1000(free.filter((r) => r.floorAt >= BATTLE_TOWER.floors).length, PLAYERS)} |`);
+}
+out();
+out(`The same edge (${G.edge}) is allowed on Stockfish's floors (51 to ${BATTLE_TOWER.floors}), where Maia's human slips don't help an honest climber: it gives an honest 2,400 a fair chance against the top floors, and so a cheater who is 2,400 online too. A smaller edge there waits for real climbs to measure it from.`);
 out();
 out("An engine user with a strong online strength (from engine play online too) is the online detection's (the judged matches, the engine pool), not this guard's: the guard weighs results against the strength they show.");
 

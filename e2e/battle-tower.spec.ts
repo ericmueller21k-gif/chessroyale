@@ -298,6 +298,9 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   await asSignedIn(page, "tower");
   let loads = 0;
   page.on("load", () => loads++);
+  // (The floor's finish as the app sends it: your moves on it, for fair play's boss results guard (the review of #1088, S7).)
+  const finishes: { moves?: unknown }[] = [];
+  page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/tower/floor/finish" && finishes.push(r.postDataJSON())));
   await intoTower(page);
   const clerk = await tapRoom(page, "keeper", "Clerk");
   await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
@@ -315,6 +318,8 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   const won = page.locator('[data-tower-result="won"]');
   await expect(page.getByTestId("es-line")).toHaveText("Floor 1 cleared!", { timeout: 120_000 });
   expect(await moves(page)).toBe(1);
+  await expect.poll(() => finishes.length, { timeout: 20_000 }).toBe(1);
+  expect(finishes[0]).toMatchObject({ outcome: "won", moves: 1 });
   await still(page, "back-to-the-battle-tower");
   // (Back in the town from a floor (Eric, Nov 22): its beats say so until one is answered, so the town's chat never says "entered the
   // town" for it (server town-here.ts `beat`, its unit test).)

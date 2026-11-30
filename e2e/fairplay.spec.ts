@@ -206,6 +206,9 @@ test("the boss results guard (Nov 30): Boss alone results the server records, we
   await named(page, "Bossy");
   await page.goto("/?debug");
   const id = await myId(page);
+  // (A solid online strength of 1,200: a 1 v 1 rating with FAIRPLAY.bosses.duelGames games. With none, or a thin one, they'd be weighed
+  // as 1,800, an even chance against Very hard, and quick wins count only against bosses an honest player would probably lose.)
+  await localSql(page, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1200, 80, 5, 2, 3, 0)", id);
   // Twelve Boss alone wins against Very hard (Maia 2500) in 10 moves each, as the app posts them, each game timed by the server.
   for (let i = 0; i < 12; i++) {
     const { game } = (await (await page.request.post("/api/xp/solo/start", { data: {} })).json()) as { game: string };
@@ -220,7 +223,7 @@ test("the boss results guard (Nov 30): Boss alone results the server records, we
   await expect(admin.locator("td", { hasText: /^Boss alone$/ })).toHaveCount(12);
   await admin.getByRole("button", { name: "Weigh their boss results now" }).click();
   await expect(admin.getByText("Weighed: flagged.")).toBeVisible();
-  await expect(admin.getByText(/12 wins in 15 moves or fewer with no online strength \(counted as 1,800\): 1 in /)).toBeVisible();
+  await expect(admin.getByText(/12 wins in 15 moves or fewer against bosses they'd probably lose, with online strength 1,200: 1 in /)).toBeVisible();
   await admin.goto("/admin/fairplay?status=bosses");
   await expect(admin.getByRole("heading", { name: /^Boss results \(\d+ flagged\)$/ })).toBeVisible();
   await expect(admin.locator(`a[href="/admin/fairplay/case/${id}"]`)).toBeVisible();
