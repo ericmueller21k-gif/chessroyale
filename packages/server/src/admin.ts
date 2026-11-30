@@ -12,7 +12,7 @@
 import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type FairMove, type FairSummary, type LevelInput } from "@chessroyale/core";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
-import { bossBattles, bossFlagList, bossFlagOf, clearBossFlag, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
+import { bossBattles, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
@@ -594,6 +594,10 @@ export async function handleAdmin(
       // The boss results guard's flag (fairplay-bosses.ts), a person's to clear: battles until now were weighed.
       const r = await clearBossFlag(sql, m[1]!, by, form.get("boss_reason"), now);
       note = r.ok ? "Boss flag cleared." : r.message;
+    } else if (action === "boss:weigh") {
+      // The schedule's check for this player now (fairplay-bosses.ts weighPlayer): their battles weighed, flagged if improbable.
+      const r = await weighPlayer(sql, m[1]!, now);
+      note = r === "new" ? "Weighed: flagged." : r === "kept" ? "Weighed: still flagged." : "Weighed: nothing to flag.";
     } else if (action === "deep") {
       // The deep re-check of this player's matches now, whatever the hour (within the day's budget).
       if (!deepSearch) note = "The engine server isn't available here.";
@@ -764,7 +768,8 @@ function bossCard(id: string, bosses: { flag: BossFlag | null; battles: BossBatt
       ? `<b class="review">Flagged</b> ${when(f.flagged_at)} (updated ${when(f.updated_at)})<br>${f.reasons.map(esc).join("<br>")}
 <form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="boss_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="boss:clear">Clear the boss flag</button></form>`
       : `<span class="cleared">Cleared</span> ${when(f.decided_at)} by ${esc(f.decided_by)}: ${esc(f.decided_why)} <span class="muted">(only battles since count)</span>`;
-  return `<h2>Boss results</h2><div class="card">${state}</div><p class="muted">${esc(BOSS_ABOUT)}</p>
+  const weigh = `<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><button name="action" value="boss:weigh">Weigh their boss results now</button></form>`;
+  return `<h2>Boss results</h2><div class="card">${state}</div>${weigh}<p class="muted">${esc(BOSS_ABOUT)} The schedule weighs new battles every 15 minutes; the button does it now.</p>
 ${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
 }
 

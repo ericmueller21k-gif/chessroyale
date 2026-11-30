@@ -44,7 +44,7 @@ async function world() {
 async function floorsWon(sql: Sql, userId: string, from: number, n: number, at = T0) {
   for (let i = 0; i < n; i++) {
     const f = from + i;
-    const r: BossRecord = { kind: "tower", battle: `tower:f${f}`, boss: null, level: floorStrength(f, floorBossCount(f)).rating, floor: f, outcome: "won", moves: 35, ms: 240_000 };
+    const r: BossRecord = { kind: "tower", battle: `tower:f${f}:${at}`, boss: null, level: floorStrength(f, floorBossCount(f)).rating, floor: f, outcome: "won", moves: 35, ms: 240_000 };
     await recordBossBattle(sql, userId, r, at + i * 60_000);
   }
 }
@@ -145,16 +145,16 @@ describe("the schedule's check", () => {
     const cy = await player("Cy");
     const res = await player("Res");
     await sql.run("UPDATE users SET resident = 1 WHERE id = ?", res.id);
-    await floorsWon(sql, cy.id, 60, 20);
-    await floorsWon(sql, res.id, 60, 20);
+    await floorsWon(sql, cy.id, 76, 24);
+    await floorsWon(sql, res.id, 76, 24);
     await bossGuardRun(sql, T0 + DAY);
     expect(await bossFlagOf(sql, res.id)).toBeNull();
     expect(await clearBossFlag(sql, cy.id, "admin:eric@example.com", "ok", T0 + DAY)).toEqual({ ok: false, message: "a written reason is required" });
     expect(await clearBossFlag(sql, cy.id, "admin:eric@example.com", "a strong player new to the site", T0 + DAY)).toEqual({ ok: true });
-    await floorsWon(sql, cy.id, 80, 1, T0 + DAY + 1000);
+    await floorsWon(sql, cy.id, 87, 1, T0 + DAY + 1000);
     await bossGuardRun(sql, T0 + DAY + 2000);
     expect(await bossFlagOf(sql, cy.id)).toMatchObject({ status: "cleared", decided_by: "admin:eric@example.com" });
-    await floorsWon(sql, cy.id, 81, 12, T0 + DAY + 3000);
+    await floorsWon(sql, cy.id, 88, 12, T0 + DAY + 3000);
     await bossGuardRun(sql, T0 + DAY + DAY / 2);
     expect(await bossFlagOf(sql, cy.id)).toMatchObject({ status: "flagged", flagged_at: T0 + DAY + DAY / 2, numbers: { battles: 13 } });
   });
@@ -164,18 +164,18 @@ describe("the schedule's check", () => {
     const old = await player("Old");
     const kept = await player("Kept");
     await floorsWon(sql, old.id, 1, 3);
-    await floorsWon(sql, kept.id, 60, 20);
+    await floorsWon(sql, kept.id, 76, 24);
     await bossGuardRun(sql, T0 + DAY);
     await bossGuardRun(sql, T0 + (FAIRPLAY.bosses.keepDays + 1) * DAY);
     expect(await battles(old.id)).toHaveLength(0);
-    expect(await battles(kept.id)).toHaveLength(20);
+    expect(await battles(kept.id)).toHaveLength(24);
     const g = await createGuest(sql, T0, "Player");
-    await floorsWon(sql, g.user.id, 60, 20);
+    await floorsWon(sql, g.user.id, 76, 24);
     await bossGuardRun(sql, T0 + DAY);
     expect(await bossFlagOf(sql, g.user.id)).toMatchObject({ status: "flagged" });
     const signed = await signInWithIdentity(sql, g.user, "email", "old@example.com", {}, T0 + DAY);
     expect(signed.id).toBe(old.id);
-    expect(await battles(old.id)).toHaveLength(20);
+    expect(await battles(old.id)).toHaveLength(24);
     expect((await battles(old.id)).every((b) => b.seen === null)).toBe(true);
     expect(await bossFlagOf(sql, old.id)).toMatchObject({ status: "flagged" });
     expect(await bossFlagOf(sql, g.user.id)).toBeNull();
@@ -190,14 +190,14 @@ describe("the review page and the digest", () => {
     const { sql, d1, player } = await world();
     const eric = await player("Eric");
     const dee = await player("Dee");
-    await floorsWon(sql, dee.id, 60, 20);
+    await floorsWon(sql, dee.id, 76, 24);
     await bossGuardRun(sql, T0 + DAY);
     const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
     const call = (path: string, init: RequestInit = {}) => handleAdmin(new Request(`https://hunchess.test${path}`, { ...init, headers: { cookie: eric.cookie, origin: "https://hunchess.test", ...(init.headers ?? {}) } }), env);
     const tab = await (await call("/admin/fairplay?status=bosses"))!.text();
     expect(tab).toContain("Boss results (1 flagged)");
     expect(tab).toContain(`<a href="/admin/fairplay/case/${dee.id}">Dee</a>`);
-    expect(tab).toContain("won 20 of 20 boss battles with no online strength (counted as 1,500)");
+    expect(tab).toContain("won 24 of 24 boss battles with no online strength (counted as 1,800)");
     const page = await (await call(`/admin/fairplay/case/${dee.id}`))!.text();
     expect(page).toContain("<h2>Boss results</h2>");
     expect(page).toContain('value="boss:clear">Clear the boss flag</button>');

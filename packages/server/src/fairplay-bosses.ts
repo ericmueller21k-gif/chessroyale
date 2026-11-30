@@ -223,33 +223,38 @@ export async function bossGuardRun(sql: Sql, now: number): Promise<{ players: nu
     b.perRun,
   );
   let flagged = 0;
-  for (const { user_id: userId, resident } of who) {
-    const s = await onlineStrength(sql, userId);
-    await sql.run("UPDATE fairplay_bosses SET seen = 1, strength = ?, duel = ? WHERE user_id = ? AND seen IS NULL", s.strength, s.duel, userId);
-    if (resident === 1) continue;
-    const f = await bossFlagOf(sql, userId);
-    const { verdict } = await weighBosses(sql, userId, now, { flag: f, strength: s });
-    if (!verdict.flag) continue;
-    const fresh = f?.status !== "flagged";
-    await sql.run(
-      `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?1, 'flagged', ?2, ?3, ?4, ?4)
-       ON CONFLICT (user_id) DO UPDATE SET status = 'flagged', reasons = excluded.reasons, numbers = excluded.numbers, updated_at = excluded.updated_at,
-         flagged_at = CASE WHEN fairplay_boss_flags.status = 'flagged' THEN fairplay_boss_flags.flagged_at ELSE excluded.flagged_at END`,
-      userId,
-      JSON.stringify(verdict.reasons),
-      JSON.stringify(verdict.numbers),
-      now,
-    );
-    if (fresh) {
-      flagged++;
-      console.log(`boss results guard: flagged ${userId} (${verdict.reasons[0]})`);
-    }
-  }
+  for (const { user_id: userId, resident } of who) if ((await weighPlayer(sql, userId, now, resident === 1)) === "new") flagged++;
   await sql.run(
     "DELETE FROM fairplay_bosses WHERE at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_boss_flags WHERE status = 'flagged')",
     now - b.keepDays * 86_400_000,
   );
   return { players: who.length, flagged };
+}
+
+/**
+ * One player's turn in the check (the schedule's, or a person's "Weigh their boss results now" on the review page): their strength
+ * filled in on the battles not read yet, then their verdict; flagged, the flag raised or brought up to date. "new": flagged now; "kept":
+ * already flagged (its numbers updated); "none": nothing to flag (or a resident).
+ */
+export async function weighPlayer(sql: Sql, userId: string, now: number, resident?: boolean): Promise<"new" | "kept" | "none"> {
+  const s = await onlineStrength(sql, userId);
+  await sql.run("UPDATE fairplay_bosses SET seen = 1, strength = ?, duel = ? WHERE user_id = ? AND seen IS NULL", s.strength, s.duel, userId);
+  if (resident ?? (await sql.first<{ resident: number | null }>("SELECT resident FROM users WHERE id = ?", userId))?.resident === 1) return "none";
+  const f = await bossFlagOf(sql, userId);
+  const { verdict } = await weighBosses(sql, userId, now, { flag: f, strength: s });
+  if (!verdict.flag) return "none";
+  await sql.run(
+    `INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?1, 'flagged', ?2, ?3, ?4, ?4)
+     ON CONFLICT (user_id) DO UPDATE SET status = 'flagged', reasons = excluded.reasons, numbers = excluded.numbers, updated_at = excluded.updated_at,
+       flagged_at = CASE WHEN fairplay_boss_flags.status = 'flagged' THEN fairplay_boss_flags.flagged_at ELSE excluded.flagged_at END`,
+    userId,
+    JSON.stringify(verdict.reasons),
+    JSON.stringify(verdict.numbers),
+    now,
+  );
+  if (f?.status === "flagged") return "kept";
+  console.log(`boss results guard: flagged ${userId} (${verdict.reasons[0]})`);
+  return "new";
 }
 
 /** A person clears a player's boss flag (`by`: "admin:<email>"), with a reason: battles until now were weighed. */
