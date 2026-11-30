@@ -2,7 +2,7 @@
  * The boss sim repeats itself: one short raid run twice at once (its timings left out: patch.noTimes), the two runs' rows
  * compared byte for byte (but for each run's tag). Exits 1 if they differ. About a minute.
  *
- *   npm run sim:repeat [-- <boss,ids> <games> <seed> <strikes>]     (default: smudgy 1 7 4)
+ *   npx tsx packages/sim/scripts/boss-sim-repeat.ts [<boss,ids> <games> <seed> <strikes>]     (default: smudgy 1 7 4)
  */
 import { spawn } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";

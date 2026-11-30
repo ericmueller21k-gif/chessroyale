@@ -327,7 +327,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - `boss-sim.ts` repeats itself given its seed (Nov 30): each game's Stockfish has its clock pinned by the seed and the game
   (`createNodeEngine`'s `clock`, `src/node-clock.cjs`), since Stockfish seeds its UCI_Elo draw from the clock. Before and
   after a boss change, the same seed gives the same numbers; `raid`'s patch `{"noTimes": true}` writes the wall-clock
-  timings as 0 so rows compare byte for byte. `npm run sim:repeat` runs a short raid twice and compares (about 40 s);
+  timings as 0 so rows compare byte for byte. `npx tsx packages/sim/scripts/boss-sim-repeat.ts` runs a short raid twice and compares (about 40 s);
   `packages/chess/test/node-clock.test.ts` guards the pin. Time-limited searches (the gardener's waterings, the tiger's
   hoops) repeat only while they finish within their limits, as they do at the sim's settings.
 
