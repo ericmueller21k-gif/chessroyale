@@ -156,7 +156,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     are always the host's: when another device's move plays, the host is asked for that move's (`allowed: [move]`), and the other's
     only if it can't answer in time. Who loads Maia to check (`BOSS_CHECK.loaders`, 2): drawn as the battle begins among computers and
     phones with its files saved (a fresh phone never downloads it for this), topped up when a speed check comes in later (a device that
-    joined just before the start; Nov 30), and one more each time his Maia move finds no checker. `boss-check.test.ts`,
+    joined just before the start; Nov 30) while fewer than 2 told are still connected (the host aside), and one more each time his Maia
+    move finds no checker. Nobody is told, by a speed check or a reload, once his moves are over (`bossMovesOver()`: his fall, phase 2, the results). `boss-check.test.ts`,
     `delta2-review-fable-b3.test.ts`, `review-fable-b3.test.ts`; online, `maia.spec.ts` (a computer checks).
   - **The landing guard** (Oct 17; docs/decisions/2026-10-17-alfil-sees-the-landing.md; Eric: "can we make the engine
     think, the turn before the pieces land, that they're there?"): on Alfil's move just before his Mammoth Slam's pieces
