@@ -198,15 +198,18 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
     box.classList.toggle("up", box.scrollTop > 2);
     if (stick.unseen !== unseen) setUnseen(stick.unseen);
   });
+  // (Both may run just after the town has gone: a scroll event already on its way, Nov 30's "reading 'scrollHeight'" error: no box, nothing to do.)
   const scrolled = () => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     stick.scrolled(box);
     box.classList.toggle("up", box.scrollTop > 2);
     if (stick.unseen !== unseen) setUnseen(stick.unseen);
     log.poke();
   };
   const toFoot = () => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     stick.toFoot();
     box.scrollTop = box.scrollHeight;
     setUnseen(0);
