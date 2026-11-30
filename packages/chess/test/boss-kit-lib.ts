@@ -64,11 +64,11 @@ import { nodeTransport } from "../src/node.ts";
 export const PROMOTION_OPT_OUT: Readonly<Record<string, string>> = {};
 
 /**
- * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep, begunStep and their helpers: null),
- * the boss's strike (bossKillDue, the match's own: null), and Hollow's two old methods still kept as aliases of a step on his sheet (its
- * kind): only the guard test of his bulbs calls them (hollow-bulbs.test.ts, docs/rules/eric.md), every other caller being on the step API
- * since Nov 30 (docs/decisions/2026-11-30-boss-aliases.md). A runner method that names a step and isn't listed here fails the
- * kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps), where the driver plays it with no edit.
+ * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep, begunStep and their helpers: null)
+ * and the boss's strike (bossKillDue, the match's own: null). No alias of a boss's step is left (its kind, here): every caller is on the
+ * step API since Nov 30 (docs/decisions/2026-11-30-boss-aliases.md; Hollow's last six, 2026-11-30-hollow-aliases.md). A runner method
+ * that names a step and isn't listed here fails the kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps),
+ * where the driver plays it with no edit.
  */
 export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
   nextStep: null,
@@ -79,10 +79,7 @@ export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
   dueStep: null,
   runStep: null,
   landStep: null,
-  ownStep: null,
   bossKillDue: null,
-  lightsOutDue: "lightsout",
-  darkForcedDue: "dark",
 };
 
 /** Runner methods that look like steps but aren't in RUNNER_STEPS. */

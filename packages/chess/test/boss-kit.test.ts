@@ -44,7 +44,7 @@ describe("the boss kit: its own ground", () => {
     for (const [name, kind] of Object.entries(RUNNER_STEPS)) if (kind) expect(kinds.has(kind), `${name}: no boss has a "${kind}" step`).toBe(true);
     // (The ones that are no boss's step: the step API's own and the strike, exactly; a new hand-written `…Due` goes on a sheet.)
     const own = Object.entries(RUNNER_STEPS).filter(([, kind]) => kind === null).map(([name]) => name);
-    expect(own.sort()).toEqual(["applyStep", "begunStep", "bossKillDue", "dueStep", "landStep", "nextStep", "ownStep", "playStep", "runStep", "startStep"]);
+    expect(own.sort()).toEqual(["applyStep", "begunStep", "bossKillDue", "dueStep", "landStep", "nextStep", "playStep", "runStep", "startStep"]);
     // (Every step on a sheet comes at a moment the driver plays: his turn, the crowd's turn, or the crowd's pick.)
     for (const d of kitBosses()) for (const x of bossRules({ id: d.id })?.steps ?? []) expect(["hisTurn", "crowdTurn", "crowdPick"], `${d.id}'s ${x.kind}`).toContain(x.when);
   });

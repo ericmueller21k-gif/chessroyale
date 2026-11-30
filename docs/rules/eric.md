@@ -261,6 +261,7 @@ How Eric likes design work run (Eric, Oct 29). These are habits, not hard rules;
     only alone; each wrong move one out, no points; the 3rd and 7th the dark's move; the 10th the loss; "a crowd keeps today's
     points"); `e2e/hollow.spec.ts`, "Hollow's dark, Boss alone: …" and "Hollow's bulbs (Boss alone): …", phone and computer, and
     "Hollow online: …" (no bulbs online, −5).
+  - Nov 30, 2026: the test now reaches his steps through the step API, its checks the same or stronger (Eric's OK: "All good to go").
   - Decision: [2026-11-05-hollow-bulbs.md](../decisions/2026-11-05-hollow-bulbs.md).
 - **His bigger darkness, everywhere he plays:** a few 2 × 2 blocks and, once a game, a 3 × 3 for 2 turns; what's in them is
   hidden ("if you don't know where say the bishop moves to in it, that's just your loss").
