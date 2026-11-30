@@ -1,7 +1,7 @@
 # His turn holds once: Battle Tower floor 3, Alfil + Birdie (solo, iPhone 13)
 
-The same turn on main (before) and on `claude/boss-turn-hold` (after): Birdie's train is coming (`?power=train`), and Alfil casts his
-tusks at the start of his turn, then moves. Each clip starts 1.5 s before your move lands.
+The same turn on main (before) and on `claude/boss-turn-hold` (after): Birdie's train is coming (`?power=train`), and Alfil plays a step of his
+at the start of his turn (his cast), then moves. Each clip starts 1.5 s before your move lands.
 
 - **Before** (`alfil-birdie-before.mp4`): Alfil's cast lands 1.2 s after your move, in the middle of Birdie's train; then he
   thinks 5.0 s more (the train's hold again) before his move: his move lands 9.2 s after yours.
