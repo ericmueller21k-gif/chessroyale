@@ -384,6 +384,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     once. Never a picker of its own: blind pawn pushes against a real engine lose by move 5 now and then, and the match ends early.
   - A shared fix replaces every copy, not only the one that failed (Nov 22: Smudgy's own picker, left out on Nov 20, walked into Qxf2#).
     A spec's `yourMove` fails at once when the battle has ended, naming its end (`smudgy.spec.ts`'s `ended`), never after a 90 s wait.
+  - A test that plays against a boss picks its moves with `pickMove`, its own choice as `prefer` (Nov 30, Boingo's pie: the plan's
+    4.h3?? let in Qxf2#; the sweep that routed the rest: `docs/decisions/2026-11-30-pickmove-sweep.md`).
   - A check on the boss select's stage figure waits for its paint (`figureDrawn`): it comes with the match's chunk, and a first tap can beat it.
 
 - **A battle a move longer or shorter than the test assumed** (Nov 23, the pipeline sweep's N5, `docs/decisions/2026-11-23-e2e-end-hook.md`):
