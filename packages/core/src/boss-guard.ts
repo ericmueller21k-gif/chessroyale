@@ -8,8 +8,8 @@
  * held between `minChance` and `maxChance`. Their wins are weighed together (the chance an honest player wins at least as many: the
  * Poisson binomial's upper tail), so no single game flags anyone ("we don't flag a single game"). A win in few moves is "quick"; against a
  * boss an honest player would probably lose (`quickBelow`), an honest win is quick at most `quickShare` of the time, and those quick wins
- * are weighed the same way ("wins too fast"). The strength is the most generous one known, never under `unknownStrength` unless it rests
- * on `solidMatches` judged matches or a 1 v 1 rating (guardStrength).
+ * are weighed the same way ("wins too fast"). The strength is the most generous one known; one that doesn't rest on `solidMatches` judged
+ * matches or a 1 v 1 rating counts `thinMargin` higher, up to `unknownStrength` (guardStrength).
  */
 import { FAIRPLAY } from "./settings.ts";
 
@@ -88,15 +88,16 @@ export interface KnownStrength {
 }
 
 /**
- * The strength the guard weighs a player at: the most generous one known. With none solid, never under `unknownStrength` (one bad online
- * match, or a lone rating, can sit far under a strong player's real strength); with one solid, as known (a solid low strength is what
- * they are). `unknown`: none known; `thin`: none solid and the best under `unknownStrength`, so `unknownStrength` stands in for it.
+ * The strength the guard weighs a player at: the most generous one known. With none solid, `thinMargin` above it, up to
+ * `unknownStrength` (one bad online match, or a lone rating, can sit far under a strong player's real strength; yet a reading of 1,200
+ * from two matches is no 1,800 player: the delta review of #1088, SF1); with one solid, as known (a solid low strength is what they are).
+ * `unknown`: none known; `thin`: none solid and the best under `unknownStrength`, so it's counted higher than it reads.
  */
-export function guardStrength(known: readonly KnownStrength[], s: Pick<BossGuardSettings, "unknownStrength"> = FAIRPLAY.bosses): { strength: number; unknown: boolean; thin: boolean } {
+export function guardStrength(known: readonly KnownStrength[], s: Pick<BossGuardSettings, "unknownStrength" | "thinMargin"> = FAIRPLAY.bosses): { strength: number; unknown: boolean; thin: boolean } {
   if (!known.length) return { strength: s.unknownStrength, unknown: true, thin: false };
   const best = Math.round(Math.max(...known.map((k) => k.strength)));
   if (known.some((k) => k.solid) || best >= s.unknownStrength) return { strength: best, unknown: false, thin: false };
-  return { strength: s.unknownStrength, unknown: false, thin: true };
+  return { strength: Math.min(s.unknownStrength, best + s.thinMargin), unknown: false, thin: true };
 }
 
 /** What the guard says about a player's battles: whether to flag, the reasons (one line each) and the numbers behind them. */
@@ -104,7 +105,7 @@ export interface BossVerdict {
   flag: boolean;
   reasons: string[];
   numbers: {
-    /** The strength weighed against (theirs, or `unknownStrength` when `unknown` or `thin`: guardStrength). */
+    /** The strength weighed against (theirs; `unknownStrength` when `unknown`; `thinMargin` above theirs, up to it, when `thin`: guardStrength). */
     strength: number;
     unknown: boolean;
     thin: boolean;
@@ -133,7 +134,8 @@ export interface BossVerdict {
  */
 export function bossVerdict(battles: readonly BossBattle[], strength: number | null | readonly KnownStrength[], s: BossGuardSettings = FAIRPLAY.bosses): BossVerdict {
   const own = battles.filter(bossCounts).sort((a, b) => a.at - b.at);
-  const at = guardStrength(typeof strength === "number" ? [{ strength, solid: true }] : (strength ?? []), s);
+  const known = typeof strength === "number" ? [{ strength, solid: true }] : (strength ?? []);
+  const at = guardStrength(known, s);
   const { unknown, thin } = at;
   const S = at.strength;
   const ps = own.map((b) => honestWinChance(S, b.level!, s));
@@ -166,7 +168,8 @@ export function bossVerdict(battles: readonly BossBattle[], strength: number | n
   const numbers = { strength: S, unknown, thin, battles: own.length, wins, expected, tail: r(tail), quick, quickTail: r(quickTail), topLevel, topFloor, floorRun };
   const reasons: string[] = [];
   const n = S.toLocaleString("en-US");
-  const who = unknown ? `no online strength (counted as ${n})` : thin ? `an online strength from few matches (counted as ${n})` : `online strength ${n}`;
+  const reading = thin ? Math.round(Math.max(...known.map((k) => k.strength))).toLocaleString("en-US") : "";
+  const who = unknown ? `no online strength (counted as ${n})` : thin ? `an online strength of ${reading} from few matches (counted as ${n})` : `online strength ${n}`;
   if (wins >= s.minWins && tail <= -s.tailBar)
     reasons.push(`won ${wins} of ${own.length} boss battles with ${who}; an honest player expects about ${expected}: ${oneIn(tail)}`);
   if (quick >= s.quickMin && quickTail <= -s.tailBar)

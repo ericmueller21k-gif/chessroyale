@@ -240,7 +240,7 @@ export async function bossBattles(sql: Sql, userId: string, after = 0, limit: nu
 
 /**
  * The guard's verdict on a player now: their battles in the window (after a person's clearing) against the most generous online
- * strength known for them (now, or as recorded with any of those battles; a thin one never under FAIRPLAY.bosses.unknownStrength).
+ * strength known for them (now, or as recorded with any of those battles; a thin one FAIRPLAY.bosses.thinMargin higher, up to unknownStrength).
  */
 export async function weighBosses(
   sql: Sql,

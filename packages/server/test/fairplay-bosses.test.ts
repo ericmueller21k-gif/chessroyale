@@ -172,7 +172,7 @@ describe("the schedule's check", () => {
     expect((await sql.all<{ id: string }>(`SELECT id FROM users WHERE id IN (?, ?) AND ${NOT_BOSS_FLAGGED("id")} ORDER BY id`, weak.id, fine.id)).map((r) => r.id)).toEqual([fine.id]);
   });
 
-  it("a thin online strength (a lone rating, fewer than solidMatches judged matches) is weighed as at least unknownStrength (S3)", async () => {
+  it("a thin online strength (a lone rating, fewer than solidMatches judged matches) is weighed thinMargin above it, up to unknownStrength (S3, SF1)", async () => {
     const { sql, player, battles } = await world();
     const thin = await player("Thin");
     await sql.run("UPDATE users SET rating = 1200 WHERE id = ?", thin.id);
@@ -180,7 +180,7 @@ describe("the schedule's check", () => {
     await floorsWon(sql, thin.id, 51, 25);
     expect(await bossGuardRun(sql, T0 + DAY)).toEqual({ players: 1, flagged: 0 });
     expect((await battles(thin.id)).every((b) => b.strength === 1200 && b.solid === 0)).toBe(true);
-    expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict.numbers).toMatchObject({ strength: FAIRPLAY.bosses.unknownStrength, thin: true });
+    expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict.numbers).toMatchObject({ strength: 1200 + FAIRPLAY.bosses.thinMargin, thin: true });
     // (A 1 v 1 rating with duelGames games is solid: weighed at it.)
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1200, 80, ?, 2, 3, 0)", thin.id, FAIRPLAY.bosses.duelGames);
     expect((await weighBosses(sql, thin.id, T0 + DAY)).verdict).toMatchObject({ flag: true, numbers: { strength: 1200, thin: false } });
