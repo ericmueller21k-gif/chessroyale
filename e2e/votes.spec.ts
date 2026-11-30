@@ -151,7 +151,7 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
   // The clock, the third vote (Eric, Oct 24: how it starts comes second; e2e/opening-vote.spec.ts): everyone back on
   // their spot (yours too), and the time controls left to right.
   await expect(page.getByRole("heading", { name: "How does it start?" })).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(VOTE_RESET.spreadMs + 500);
+  await page.waitForTimeout(VOTE_RESET.spreadMs + 1500);
   const reset = await page.evaluate(() => {
     const rec = (window as any).__voteReset;
     rec.on = false;
@@ -164,8 +164,10 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
   const since = (f: { t: number }) => f.t - t0;
   // Staggered: halfway through, a good share are still to come…
   expect(Math.max(...reset.frames.filter((f) => since(f) > 500 && since(f) < VOTE_RESET.spreadMs - 500).map((f) => f.hidden)), "pawns still to pop up halfway").toBeGreaterThan(15);
-  // …and all 100 in by about 1.5 s (a frame's slack).
-  const late = reset.frames.filter((f) => since(f) > VOTE_RESET.spreadMs + 100);
+  // …and all 100 in soon after 1.5 s, the pops' own end: a pawn that never pops still fails. (A second's slack: the pops are
+  // timed off the clock, but a loaded runner starts applying a CSS animation a few hundred ms after it's drawn. Main run
+  // 46366917672: 2 to 4 still fading at 1.6 s from the first frame, all in on the retry.)
+  const late = reset.frames.filter((f) => since(f) > VOTE_RESET.spreadMs + 1000);
   expect(late.length).toBeGreaterThan(5);
   expect(late.map((f) => `${f.n}/${f.hidden}`).filter((x) => x !== "100/0"), "frames after 1.5 s: pawns / still hidden").toEqual([]);
   // A tap on a zone, your pawn not picked up first, puts it there: your vote (Eric, Nov 2: "Tapping on an augment area puts your
