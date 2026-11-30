@@ -253,6 +253,21 @@ export const kitSettings = (b: Pick<KitBattle, "boss" | "test" | "maxMoves" | "b
 /** Every boss in the roster (hidden ones too), with powers. */
 export const kitBosses = (): BossDef[] => BOSS_ROSTER.filter((d) => d.powers);
 
+/**
+ * Pull requests play a share of the kit's long battle lists (Nov 27, docs/decisions/2026-11-27-kit-side-sample.md: boss-kit-side's
+ * pairs; Nov 30, docs/decisions/2026-11-30-migration-checks.md: the parity battles). With KIT_PAIR_SHARE=n (check.yml sets 4 on
+ * pull_request events) a PR plays the battles whose place in their list is KIT_PAIR_ROTATE (the PR number) mod n, so any n PRs in a
+ * row play every one; the rest show as skipped. Unset (every push to main, and by hand): every battle. Known breaks and seeds always play.
+ */
+const PAIR_SHARE = Math.max(1, Math.floor(Number(process.env.KIT_PAIR_SHARE || 1)));
+const PAIR_ROTATE = Math.floor(Number(process.env.KIT_PAIR_ROTATE || 0));
+
+/** Whether the battle at place i of its list plays in this run: every one unless KIT_PAIR_SHARE samples them. */
+export const pairInSample = (i: number, share = PAIR_SHARE, rotate = PAIR_ROTATE): boolean =>
+  share <= 1 || (((i - rotate) % share) + share) % share === 0;
+/** Whether this run samples (a pull request): a check over every battle of a list (each step kind seen) holds only when it doesn't. */
+export const sampling = (): boolean => PAIR_SHARE > 1;
+
 // ---------------- Several bosses on one side (boss-kit-side.test.ts) ----------------
 
 /** The tower's bosses: every one with powers but the Hidden Boss. */
