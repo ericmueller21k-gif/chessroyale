@@ -58,6 +58,9 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
   3. **Use our servers when they're truly needed:** too few capable devices, devices disagreeing, or a check that
      must be beyond any player's reach. Never skimp on the server when it's needed; never use it when a device would
      do.
+- **Legal calls are ours (Eric, Nov 30, a standing rule):** policies, terms, privacy and consumer law are decided here, with the reasoning
+  written down, never left as "a lawyer's call". Eric gives only what only he can: facts, sign-ups, filings and money.
+  `docs/decisions/2026-11-30-legal-calls.md`.
 - **Fix the cause, not add a checker (Eric, Nov 13, a standing rule).** Every step of the process (reviews, delta
   reviews, tests, sims, bug hunts) is itself reviewed: after each batch, the director looks at what each step actually
   caught. A step that keeps catching real problems stays. When the same kind of bug or issue keeps coming back, the

@@ -3,7 +3,7 @@ import { AGE_GATE, CHAT_MOD, ENGINE_SERVER, FAIRPLAY, FRIENDS, GLOBAL_CHAT, LOBB
 
 /**
  * The privacy policy (/privacy), terms of service (/terms) and copyright page (/copyright): drafts written from what
- * the code does, until Eric and a lawyer have reviewed them (DECISIONS.md, "Privacy policy and terms: drafts from the code"). Plain words, short
+ * the code does; the legal calls are ours (Eric, Nov 30: no lawyer needed; docs/decisions/2026-11-30-legal-calls.md). Plain words, short
  * sections. Numbers that live in settings.ts are read from there; the cookie lifetimes are the server's (api.ts,
  * accounts.ts). A PR that changes what the game stores changes these words too.
  */
@@ -21,13 +21,13 @@ const Blank = ({ children }: { children: ComponentChildren }) => <span class="le
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
-/** The draft notice and the decisions only Eric or a lawyer can make: the top of every legal page. */
+/** The draft notice and the details only Eric can give: the top of every legal page, until they're in. */
 function Draft() {
   return (
     <section class="legal-draft" aria-labelledby="legal-draft-title">
       <h2 id="legal-draft-title">DRAFT — not yet reviewed</h2>
       <p>
-        Written from what HunChess does today. It isn't final until Eric and a lawyer have reviewed it. Words in [brackets] are
+        Written from what HunChess does today. It's final once the details marked (Eric) below are in. Words in [brackets] are
         placeholders.
       </p>
       <h3>To decide before it's final</h3>
@@ -40,10 +40,9 @@ function Draft() {
           inbox before launch: Cloudflare Email Routing, with a catch-all so replies to login@ and fairplay@ arrive too (Eric).
         </li>
         <li>
-          <strong>Minimum age outside the US:</strong> 13 for an account is decided and built (Eric, Oct 16), asked as a neutral
-          birth month and year before an account is made (since Nov 12, not again at an account's later sign-ins); under 13, guest
-          play only. Whether some EU countries need a higher age (up to
-          16), and the UK's, is a lawyer's call.
+          <strong>Minimum age:</strong> 13 everywhere (decided Nov 30), asked as a neutral birth month and year before an account
+          is made; under 13, guest play only. The EU's higher ages (up to 16) are for data used on consent; ours is used to run the
+          game and keep it fair, never on consent.
         </li>
         <li>
           <strong>Governing law:</strong> Illinois, and its state or federal courts, no arbitration (decided Nov 30).
@@ -53,17 +52,17 @@ function Draft() {
           with the US Copyright Office ($6, renewed every 3 years) (Eric).
         </li>
         <li>
-          <strong>Real-money purchases:</strong> none today. If coins, crates or items are ever sold, the terms need refund and
-          consumer-law sections first, and paid crates need a legal check country by country, since some countries treat them as
-          gambling (Eric).
+          <strong>Real-money purchases:</strong> none today. The countries are decided (the payments design: the US and Canada first,
+          never Belgium); the refund and consumer-law sections come with the purchases themselves.
         </li>
         <li>
-          <strong>EU and UK players:</strong> the wording of the legal bases and the transfer to the US, whether to appoint EU and UK
-          representatives, and the UK Online Safety Act's short risk assessments (a lawyer).
+          <strong>EU and UK players:</strong> the legal bases are below ("Why we're allowed to"); transfers under the Standard
+          Contractual Clauses. No EU or UK representative and no UK Online Safety Act assessment while HunChess isn't offered or
+          marketed there (decided Nov 30; looked at again before it is).
         </li>
         <li>
-          <strong>How long fair-play records are kept:</strong> today with no end date while the account exists, and the record
-          of a ban or an open review, with its hashed email or Google id, even after the account is deleted (Eric, a lawyer).
+          <strong>How long fair-play records are kept:</strong> as each item below says; a ban's record, with its hashed email or
+          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30).
         </li>
       </ol>
     </section>
@@ -475,6 +474,14 @@ function Privacy() {
       </p>
       <p>
         If we learn we have personal information from a child under {AGE_GATE.minAge}, we delete it. Parents: email <Mail />.
+      </p>
+
+      <h2>Why we're allowed to</h2>
+      <p>
+        For EU and UK players, the legal bases: running the game you signed up for (your account, matches, results, items) is
+        needed to provide it; keeping matches fair, stopping cheating and ban dodging, and keeping the servers safe and working are
+        our legitimate interests, and they never override your rights; and we keep what the law requires. We use nothing on
+        consent: there are no ads, no ad tracking and no analytics.
       </p>
 
       <h2>Your rights</h2>
