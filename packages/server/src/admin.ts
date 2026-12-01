@@ -16,7 +16,7 @@ import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, w
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
-import { checkDuelGames, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence } from "./fairplay-duel.ts";
+import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
 
@@ -352,6 +352,7 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
     `Engine pool: ${pool.count}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
 

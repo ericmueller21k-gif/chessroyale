@@ -3,6 +3,8 @@ import {
   FAIRPLAY,
   duelCheat,
   duelExpected,
+  duelFastGame,
+  duelFastStrength,
   duelGameSignals,
   duelHonest,
   duelLevel,
@@ -84,9 +86,12 @@ describe("a game's signals and the strength they're measured against", () => {
 });
 
 describe("a player's 1 v 1 level", () => {
-  it("never from one game, nor fewer than minGames solid ones", () => {
-    expect(duelLevel([engineLike(0)], 1500, NOW).level).toBe("none");
-    expect(duelLevel([engineLike(0), engineLike(1)], 1500, NOW).level).toBe("none");
+  it("over the games: never fewer than minGames solid ones (one game, or two, flag only through the fast path)", () => {
+    // (The fast path out of the way: the games-over path alone.)
+    const slow = { ...d, fast: { ...d.fast, one: 999, two: 999 } } as typeof d;
+    expect(duelLevel([engineLike(0)], 1500, NOW, slow).level).toBe("none");
+    expect(duelLevel([engineLike(0), engineLike(1)], 1500, NOW, slow).level).toBe("none");
+    expect(duelLevel(Array.from({ length: 8 }, (_, k) => engineLike(k)), 1500, NOW, slow).level).toBe("review");
   });
 
   it("engine-like games add up to a review, with the reasons and numbers a person reads", () => {
@@ -137,6 +142,112 @@ describe("a player's 1 v 1 level", () => {
   });
 });
 
+/** A long game (`n` counted moves), each at the given loss, hard positions or not; a settled account at `rating` unless said. */
+const long = (k: number, n: number, loss: (i: number) => number, o: Partial<DuelGameInput> = {}, mv: Partial<DuelMove> = {}): DuelGameInput =>
+  game(k, [], { rd: 60, ...o, moves: Array.from({ length: n }, (_, i) => move(8 + 2 * i, loss(i), mv)) });
+/** An engine user's game: the best move every time, in hard positions. */
+const engineGame = (k: number, n = 26, o: Partial<DuelGameInput> = {}) => long(k, n, () => 0, { id: `E${k}`, ...o }, { gap: d.hardGap });
+/** A strong person's best game: 7 in 10 near the best, 2 good, 1 a small mistake. */
+const strongGame = (k: number, o: Partial<DuelGameInput> = {}) => long(k, 24, (i) => [0, 0, 0, 3, 0, 0, 8, 0, 3, 0][i % 10]!, { rating: 2400, ...o });
+
+describe("the fast path: one game, or two in a row (Eric, Dec 1: \"flagged in about 25 moves, not 10 games\")", () => {
+  it("one game whose agreed moves read as an engine's beyond the bar: a review at once, saying which game and why", () => {
+    const v = duelLevel([engineGame(0)], 1500, NOW);
+    expect(v.level).toBe("review");
+    expect(v.signals.fast).toMatchObject({ games: 1, counted: 26, bar: d.fast.one });
+    expect(v.signals.fast!.evidence).toBeGreaterThanOrEqual(d.fast.one);
+    expect(v.reasons[1]).toMatch(/^one game reads as an engine's: evidence [\d.]+ over 26 agreed counted moves \(the bar [\d.]+\), against an honest player of strength \d+ \(ended .* UTC\)$/);
+  });
+
+  it("a person's game of the same length doesn't cross", () => {
+    const v = duelLevel([long(0, 26, (i) => [0, 0, 4, 0, 12, 0, 2, 0, 25, 3][i % 10]!)], 1500, NOW);
+    expect(v.level).toBe("none");
+    expect(v.signals.fast!.evidence).toBeLessThan(d.fast.one / 2);
+  });
+
+  it("rating-relative: a strong player's best game doesn't cross, and the same game is weaker evidence the stronger the rating", () => {
+    expect(duelLevel([strongGame(0)], 2400, NOW).level).toBe("none");
+    const at = (rating: number, rd = 60) => duelFastGame(strongGame(0, { rating, rd })).evidence;
+    expect(at(2400)).toBeLessThan(at(1800));
+    expect(at(1800)).toBeLessThan(at(1200));
+    // (A new account's wide deviation: measured as a strong player, and never above strengthCap.)
+    expect(duelFastStrength({ rating: 1500, rd: 350 })).toBeGreaterThan(duelFastStrength({ rating: 1500, rd: 60 }));
+    expect(duelFastStrength({ rating: 4000, rd: 350 })).toBe(d.strengthCap);
+    expect(at(1500, 350)).toBeLessThan(at(1500, 60));
+  });
+
+  it("a short game never flags alone, nor do forced, only, book or decided moves count", () => {
+    expect(duelLevel([engineGame(0, d.fast.minCounted - 1)], 1500, NOW)).toMatchObject({ level: "none", signals: { fast: null } });
+    for (const o of [{ legal: 1 }, { gap: FAIRPLAY.signals.onlyGap }, { bestExp: 0.99 }, { recapture: true }]) {
+      const g = long(0, 30, () => 0, {}, o);
+      expect(duelFastGame(g).counted).toBe(0);
+      expect(duelLevel([g], 1500, NOW).level).toBe("none");
+    }
+  });
+
+  it("two in a row: each under the one-game bar, together over the two-game bar", () => {
+    // (A game of `best` engine moves and the rest good ones, its evidence under `one` but two of them over `two`.)
+    const mixed = (k: number, n: number, best: number) => long(k, n, (i) => (i < best ? 0 : 3), { id: `M${k}` }, { gap: d.hardGap });
+    let shape: [number, number] | null = null;
+    for (let n = d.fast.minCounted; n <= 40 && !shape; n++)
+      for (let b = 0; b <= n && !shape; b++) {
+        const e = duelFastGame(mixed(0, n, b)).evidence;
+        if (e < d.fast.one && 2 * e >= d.fast.two) shape = [n, b];
+      }
+    const g = (k: number) => mixed(k, shape![0], shape![1]);
+    expect(duelFastGame(g(0)).evidence).toBeLessThan(d.fast.one);
+    expect(2 * duelFastGame(g(0)).evidence).toBeGreaterThanOrEqual(d.fast.two);
+    expect(duelLevel([g(0)], 1500, NOW).level).toBe("none");
+    expect(duelLevel([g(0), g(1)], 1500, NOW)).toMatchObject({ level: "review", signals: { fast: { games: 2 } } });
+  });
+
+  it("moves one device sent alone never carry it: the game goes to the engine server first, the player to watch", () => {
+    const alone = engineGame(0);
+    const g = { ...alone, moves: alone.moves.map((m) => ({ ...m, alone: true })) };
+    const v = duelLevel([g], 1500, NOW);
+    expect(v).toMatchObject({ level: "watch", serverFirst: ["E0"] });
+    expect(v.reasons.join(" ")).toMatch(/1 game with moves one device sent alone or never scored, waiting for the engine server first/);
+    // (The same game once the server has checked it: a review.)
+    expect(duelLevel([alone], 1500, NOW).level).toBe("review");
+  });
+
+  it("plies nobody scored: a game whose scored part would cross with them goes to the engine server first", () => {
+    const part = engineGame(0, d.fast.minCounted - 2, { missing: 20 });
+    const v = duelLevel([part], 1500, NOW);
+    expect(v).toMatchObject({ level: "watch", serverFirst: ["E0"] });
+    expect(duelLevel([engineGame(0, d.fast.minCounted - 2)], 1500, NOW).level).toBe("none");
+  });
+});
+
+describe("moves one device sent alone, and disputes (the review of #1120, M1 and M2)", () => {
+  it("an opponent's numbers alone never put anyone in review: at most watch, each game's at most aloneCap, the games to the server first", () => {
+    const games = Array.from({ length: 10 }, (_, k) => {
+      const g = engineLike(k, { id: `A${k}`, rd: 60 });
+      return { ...g, moves: g.moves.map((m) => ({ ...m, alone: true })) };
+    });
+    const v = duelLevel(games, 1500, NOW);
+    expect(v.level).toBe("watch");
+    expect(v.signals.verified).toBe(0);
+    expect(v.signals.evidence).toBeLessThanOrEqual(d.aloneCap * 10);
+    expect(new Set(v.serverFirst)).toEqual(new Set(games.map((g) => g.id)));
+    for (const g of games) expect(duelGameSignals(g, 1800).evidence).toBeLessThanOrEqual(d.aloneCap);
+  });
+
+  it("one forged game beside honest agreed ones: no review", () => {
+    const forged = engineGame(9);
+    const games = [...Array.from({ length: 9 }, (_, k) => humanLike(k, { rd: 60 })), { ...forged, moves: forged.moves.map((m) => ({ ...m, alone: true })) }];
+    expect(duelLevel(games, 1500, NOW).level).not.toBe("review");
+  });
+
+  it("their own device disputed the other's numbers against disputeWatch different opponents: watch; against one opponent, nothing", () => {
+    const disputed = (k: number, oppId: string) => humanLike(k, { disputed: 3, oppId });
+    expect(duelLevel([disputed(0, "x"), disputed(1, "x"), humanLike(2)], 1500, NOW)).toMatchObject({ level: "none", signals: { disputes: 1 } });
+    const v = duelLevel([disputed(0, "x"), disputed(1, "y"), humanLike(2)], 1500, NOW);
+    expect(v).toMatchObject({ level: "watch", signals: { disputes: d.disputeWatch } });
+    expect(v.reasons.join(" ")).toMatch(/disputed the other device's numbers for their moves against 2 different opponents/);
+  });
+});
+
 describe("the engine server's order when its budget is short", () => {
   const c = (o: Partial<DuelServerCandidate>): DuelServerCandidate => ({ reported: false, won: false, rating: 1500, opp: 1500, games: 50, rise: 0, endedAt: 0, ...o });
   it("reported games, then upsets, then new or fast-rising accounts, then the rest; the newest first within each", () => {
@@ -148,5 +259,10 @@ describe("the engine server's order when its budget is short", () => {
     expect(duelServerTier(c({}))).toBe(3);
     const order = duelServerOrder([c({ endedAt: 5 }), c({ games: 1, endedAt: 1 }), c({ reported: true, endedAt: 2 }), c({ won: true, opp: 2000, endedAt: 3 }), c({ endedAt: 9 })]);
     expect(order.map((x) => x.endedAt)).toEqual([2, 3, 1, 9, 5]);
+  });
+
+  it("disputed games, a player at watch's and a verdict's asks are tier 0 too (urgent), after reported ones", () => {
+    expect(duelServerTier(c({ urgent: true }))).toBe(0);
+    expect(duelServerOrder([c({ urgent: true, endedAt: 9 }), c({ reported: true, endedAt: 1 }), c({ won: true, opp: 2000, endedAt: 10 })]).map((x) => x.endedAt)).toEqual([1, 9, 10]);
   });
 });

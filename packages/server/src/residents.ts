@@ -10,6 +10,9 @@
  *                                               an admin is answered without being signed in (their own browser stays theirs)
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
+ *   GET  /api/admin/residents/judge?limit=N  → fair play's 1 v 1: games against a person whose moves the program hasn't scored yet
+ *   POST /api/admin/residents/judge {game, reports} → the program's numbers for the person's moves, as the game's resident's
+ *                                               (fairplay-duel.ts residentsJudgeList, residentJudging)
  *
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names
@@ -24,6 +27,7 @@ import { isAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
+import { JUDGE_BODY_MAX, residentJudging, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
@@ -319,13 +323,22 @@ export async function handleResidents(
   opts: { now?: number; fetcher?: typeof fetch; access?: AccessCheck; rng?: Rng } = {},
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/admin/residents" && url.pathname !== "/api/admin/residents/beat") return null;
+  if (url.pathname !== "/api/admin/residents" && url.pathname !== "/api/admin/residents/beat" && url.pathname !== "/api/admin/residents/judge") return null;
   if (!env.DB) return notFound();
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = opts.now ?? Date.now();
   const who = await caller(request, env, sql, now, opts.access ?? ((r, e) => viaAccess(r, e, now, opts.fetcher)));
   if (!who) return notFound();
+  // (Fair play's 1 v 1 check of a game against a resident: the program scores the person's moves; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/judge")) {
+    if (request.method === "GET") return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentJudging(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
   const beat = url.pathname.endsWith("/beat");
   if (request.method === "GET" && !beat) return json(await residentsReport(sql, env, now));
   if (request.method !== "POST") return json({ message: beat ? "POST" : "GET or POST" }, 405);

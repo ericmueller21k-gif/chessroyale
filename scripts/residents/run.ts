@@ -38,6 +38,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
+import { judgeLoop, judgeStats } from "./judge.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
 import { profilesFor } from "./profiles.ts";
@@ -239,6 +240,8 @@ async function beat(last = false): Promise<void> {
     games: s.games,
     moves: s.moves,
     fallbackMoves: s.fallbackMoves,
+    // (Fair play's 1 v 1 check of games against people: judge.ts.)
+    judged: { games: judgeStats.games, plies: judgeStats.plies, msPerPly: judgeStats.plies ? Math.round(judgeStats.ms / judgeStats.plies) : null },
     sessions: s.sessions,
     errors: s.errors,
     maia: world.engine.ready(),
@@ -323,6 +326,9 @@ if (!(await world.engine.start())) fail("Maia didn't load: residents play Maia's
   if (!world.residentIds.size) fail("no resident could sign in.");
   if (failures.length) world.stats.errors["sign-in"] = failures.length;
 }
+
+// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop.
+void judgeLoop(admin, { stopping: () => stopping, error: (k) => world.stats.error(k), log, paused: (w) => world.paused(w) }).catch((e: unknown) => log(`judge stopped: ${String(e)}`));
 
 const scheduler = new Scheduler(profiles!, targetOnline);
 /** Sessions already begun (resident:start), so one that ended early (a rage-quit, a lockout) isn't begun again. */

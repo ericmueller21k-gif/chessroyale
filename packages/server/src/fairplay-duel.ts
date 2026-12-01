@@ -7,15 +7,21 @@
  *   - **Both players' devices**, once the game ends: each scores every position of the game after the book with the judge's search (the
  *     crowd's own job: chess duel/judge.ts) and posts its raw numbers (`acceptJudging`). A player's moves are taken from the other
  *     player's device, never their own; their own device's numbers check it (the browser engine is deterministic, so two honest answers
- *     are identical). A ply the two disagree on, or the other's device never scored, is left out of the signals and asks for the engine
- *     server.
+ *     are identical). A ply the two disagree on is evidence against the player (one device lied): it goes to the engine server first,
+ *     and disputes against `duel.disputeWatch` different opponents put them at watch. A ply the other's device never scored is left out
+ *     and asks for the engine server; one only the other's device scored (`alone`) counts toward a watch, never a review. Two accounts
+ *     on one device count as disputed (the review of #1120, M1, M2, S5).
+ *   - **Our residents' program**, in a game against a resident: it scores the person's moves with the same judge on the same engine
+ *     build (`residentsJudgeList` / `acceptJudging` through `/api/admin/residents/judge`): ours, so they count as agreed. The person's
+ *     device isn't asked. A game it hasn't scored waits `duel.residentWaitHours`, then the engine server (the review's M3).
  *   - **The engine server** (fair play's instance, fairplay-1), when the devices are missing or disagree, or the game is suspicious (the
  *     player at watch or more, reported, an upset, new or fast rising): every legal move in groups of at most 8, within the deep re-check's
  *     day budget (FAIRPLAY.deep.dailySearches) and at most FAIRPLAY.duel.server.daily of it a day, in core's order (duelServerOrder):
  *     reported games and players in review, upsets, new or fast-rising accounts, the rest. What the budget doesn't reach keeps the devices'
  *     numbers; a game waiting when it's purged (RANKED_1V1.gamesKeepDays) is never server-checked.
  * Each side's check is kept on the game's row (`checked`, compact: packDuelMove), the devices' raw numbers only until it settles
- * (`judged`). The player's level (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and
+ * (`judged`); a side waiting for the engine server has its tier on the row (`server_wait`: tier + 1, 0 not waiting). The player's
+ * level (core duelLevel, the fast path included) is worked out again after each check, kept for the review page (`fairplay_duel`), and
  * acted on as far as FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
 import { FAIRPLAY, duelLevel, duelServerOrder, duelServerTier, ratingForLoss, type DuelGameInput, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
@@ -23,7 +29,7 @@ import { START_FEN, applyMove, legalMoves, stockfishRefuses } from "@chessroyale
 import { duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { caseOf, isResident, raiseCase } from "./fairplay.ts";
+import { caseOf, isResident, logCase, raiseCase } from "./fairplay.ts";
 import { ENGINE_MOVES_MAX, dayBudget, giveBudget, moveGroups, searchPosition, takeBudget, type Budget, type DeepSearch } from "./fairplay-deep.ts";
 
 export { ENGINE_MOVES_MAX, moveGroups };
@@ -52,7 +58,10 @@ export interface DuelCounts {
 
 /**
  * A side's check as stored (`checked`, by side): who checked (`src`; missing: the engine server, a check from before Dec 1), whether it's
- * done, when, the moves (`m`, packed; before Dec 1 `moves`), the devices' counts, and why the engine server is wanted (`want`).
+ * done, when, the moves (`m`, packed; before Dec 1 `moves`), the devices' counts, and why the engine server is wanted (`want`) at which
+ * tier (`t`). `u`: the plies of `m` one device sent alone (unverified). `sd`: the two accounts share a device (every ply disputed). `p`:
+ * the engine server's moves so far, while its check isn't done (the devices' `m` stands until it is: the review's S1). `f`: the server's
+ * failed tries on it (`duel.server.failTries` and it stops waiting: S2).
  */
 interface Stored {
   src?: DuelSource;
@@ -62,10 +71,15 @@ interface Stored {
   moves?: DuelCheckedMove[];
   n?: DuelCounts;
   want?: string | null;
+  t?: number;
+  u?: number[];
+  sd?: 1;
+  p?: DuelPacked[];
+  f?: number;
 }
 type Checks = Partial<Record<Color, Stored>>;
 
-/** A game's check for one side, read: its moves in full. */
+/** A game's check for one side, read: its moves in full (`alone` on those one device sent alone). */
 export interface DuelCheck {
   src: DuelSource;
   moves: DuelMove[];
@@ -73,6 +87,10 @@ export interface DuelCheck {
   at: number;
   n: DuelCounts | null;
   want: string | null;
+  /** The two accounts share a device (every ply counted as disputed). */
+  sameDevice?: boolean;
+  /** The engine server's moves so far while its check isn't done (the devices' moves stand until it is). */
+  serverSoFar?: number;
 }
 
 const parseJson = <T>(s: string | null): T | null => {
@@ -86,10 +104,32 @@ const parseJson = <T>(s: string | null): T | null => {
 
 function readCheck(s: Stored | undefined, moves: readonly string[], times: readonly number[]): DuelCheck | null {
   if (!s) return null;
+  const alone = new Set(s.u ?? []);
   const list = s.m
-    ? s.m.map((p) => unpackDuelMove(p, moves, times)).filter((m): m is DuelMove => !!m)
+    ? s.m.map((p) => unpackDuelMove(p, moves, times)).filter((m): m is DuelMove => !!m).map((m) => (alone.has(m.ply) ? { ...m, alone: true } : m))
     : (s.moves ?? []).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
-  return { src: s.src ?? "server", moves: list, done: !!s.done, at: s.at, n: s.n ?? null, want: s.want ?? null };
+  return { src: s.src ?? "server", moves: list, done: !!s.done, at: s.at, n: s.n ?? null, want: s.want ?? null, sameDevice: !!s.sd, ...(s.p ? { serverSoFar: s.p.length } : {}) };
+}
+
+/** A side's check as core's duelLevel reads it (null: not done). */
+function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | "ended_at" | "pre">, c: Color, check: DuelCheck | null): DuelGameInput | null {
+  if (!check?.done) return null;
+  const pre = parseJson<Pre>(row.pre) ?? {};
+  const server = check.src === "server";
+  return {
+    id: row.id,
+    at: row.ended_at,
+    moves: check.moves,
+    source: check.src,
+    score: scoreOf(row.result, c),
+    rating: pre[c]?.r ?? null,
+    opp: pre[other(c)]?.r ?? null,
+    rd: pre[c]?.rd ?? null,
+    oppId: c === "w" ? row.black_id : row.white_id,
+    // (Disputes stay evidence after the server's check; a same-device pair's aren't one device's word against another's.)
+    disputed: check.sameDevice ? 0 : (check.n?.disputed ?? 0),
+    missing: server ? 0 : (check.n?.missing ?? 0),
+  };
 }
 
 /** What the reviewer reads first: moves checked, how many were near the engine's best, the average loss and the strength it shows. */
@@ -120,117 +160,214 @@ const scoreOf = (result: string, c: Color): number | null => (result === "1/2-1/
 
 // ---------------- The devices ----------------
 
-/** What the devices are asked to score once a ranked game ends (its outcome's `judge`): the game and the plies. */
+/** What a device is asked to score once a ranked game ends (its outcome's `judge`): the game and the plies. */
 export function judgeRequest(gameId: string, moves: readonly string[]): { game: string; plies: number[] } | null {
   const plies = duelJudgePlies(moves);
   return plies.length ? { game: gameId, plies } : null;
 }
 
+/** Which of a game's players are residents (users.resident), one read. */
+async function residentsOf(sql: Sql, ids: readonly string[]): Promise<Set<string>> {
+  const rows = await sql.all<{ id: string }>(`SELECT id FROM users WHERE resident = 1 AND id IN (${ids.map(() => "?").join(", ")})`, ...ids);
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * What each player's device is asked to score once a ranked game ends (duel-do.ts, the outcome's `judge`): between two people, both
+ * devices every ply. Against a resident, neither: our residents' program scores the person's moves (`residentsJudgeList`), and the
+ * person's own device has nothing to add. Between two residents nobody is checked: the game is marked settled at once.
+ */
+export async function judgeAsks(sql: Sql, game: { id: string; moves: readonly string[]; players: { w: string; b: string } }): Promise<{ w?: { game: string; plies: number[] }; b?: { game: string; plies: number[] } }> {
+  const req = judgeRequest(game.id, game.moves);
+  if (!req) return {};
+  const residents = await residentsOf(sql, [game.players.w, game.players.b]);
+  if (residents.size === 2) await sql.run("UPDATE ranked_1v1_games SET fair_at = ended_at WHERE id = ? AND fair_at IS NULL", game.id);
+  return residents.size ? {} : { w: req, b: req };
+}
+
 /** The most a device posts at once (POST /api/1v1/judge): its body's size and plies. */
 export const JUDGE_BODY_MAX = 600_000;
 
+type Judged = Partial<Record<Color, Record<string, DuelPacked>>>;
+
 /**
- * A device's numbers for some of a finished game's plies (POST /api/1v1/judge, `{ game, reports: { [ply]: JudgeReport } }`): only a
- * player in the game, only while it hasn't settled; each report worked out by the judge's own code (a report that doesn't hold together
- * is dropped), kept under the poster's side. Once both devices have every ply, the game settles at once (else the schedule settles it
- * `duel.settleMinutes` after it ended). Returns what it kept, or why not.
+ * Whether every number a game waits for is in: each person's plies from the other side (a person's device, or the residents' program for
+ * a resident), and, from a person, their own device's for their own plies (the check). A resident's side waits for nothing.
  */
-export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unknown, now: number): Promise<{ ok: true; kept: number; dropped: number; settled: boolean } | { ok: false; status: number; message: string }> {
+function allIn(judged: Judged, plies: readonly number[], resident: Record<Color, boolean>): boolean {
+  return (["w", "b"] as const).every((c) => {
+    if (resident[c]) return true;
+    const mine = plies.filter((p) => p % 2 === (c === "w" ? 0 : 1));
+    return mine.every((p) => judged[other(c)]?.[String(p)] && (resident[other(c)] || judged[c]?.[String(p)]));
+  });
+}
+
+/**
+ * A device's numbers for some of a finished game's plies (POST /api/1v1/judge, `{ game, reports: { [ply]: JudgeReport } }`; our residents'
+ * program through /api/admin/residents/judge as the game's resident): only a player in the game, only while it hasn't settled; each report
+ * worked out by the judge's own code (a report that doesn't hold together is dropped), kept under the poster's side. Once every number
+ * the game waits for is in, it settles at once (else the schedule settles it `duel.settleMinutes` after it ended, or
+ * `duel.residentWaitHours` for a resident's game). Answers only whether it has settled: never what was kept (the review's N2).
+ */
+export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unknown, now: number): Promise<{ ok: true; settled: boolean } | { ok: false; status: number; message: string }> {
   const b = body as { game?: unknown; reports?: unknown } | null;
   if (!b || typeof b.game !== "string" || !b.reports || typeof b.reports !== "object") return { ok: false, status: 400, message: "Bad request" };
   const row = await sql.first<GameRow & { fair_at: number | null; judged: string | null }>(`SELECT ${GAME_COLS}, fair_at, judged FROM ranked_1v1_games WHERE id = ?`, b.game);
   const side: Color | null = row?.white_id === user.id ? "w" : row?.black_id === user.id ? "b" : null;
   if (!row || !side) return { ok: false, status: 404, message: "Not found" };
   // (Settled already, or from before the checks: nothing more is taken.)
-  if (row.fair_at !== null || row.pre === null) return { ok: true, kept: 0, dropped: 0, settled: true };
+  if (row.fair_at !== null || row.pre === null) return { ok: true, settled: true };
   const moves = splitMoves(row);
-  const wanted = new Set(duelJudgePlies(moves));
+  const plies = duelJudgePlies(moves);
+  const wanted = new Set(plies);
   const fens = duelPositions(moves);
   const patch: Record<string, DuelPacked> = {};
-  let dropped = 0;
   for (const [key, report] of Object.entries(b.reports as Record<string, unknown>).slice(0, FAIRPLAY.duel.maxPlies)) {
     const ply = Number(key);
-    if (!Number.isInteger(ply) || !wanted.has(ply)) {
-      dropped++;
-      continue;
-    }
+    if (!Number.isInteger(ply) || !wanted.has(ply)) continue;
     let m: ReturnType<typeof duelMoveFromReport> = null;
     try {
       m = duelMoveFromReport(fens[ply]!, moves[ply]!, ply, moves[ply - 1] ?? null, report as JudgeReport);
     } catch {
       m = null;
     }
-    if (!m) {
-      dropped++;
-      continue;
-    }
-    patch[String(ply)] = packDuelMove(m);
+    if (m) patch[String(ply)] = packDuelMove(m);
   }
-  const kept = Object.keys(patch).length;
-  if (kept) await sql.run("UPDATE ranked_1v1_games SET judged = json_patch(COALESCE(judged, '{}'), ?) WHERE id = ? AND fair_at IS NULL", JSON.stringify({ [side]: patch }), row.id);
-  // Both devices have every ply: settled now.
+  if (Object.keys(patch).length) await sql.run("UPDATE ranked_1v1_games SET judged = json_patch(COALESCE(judged, '{}'), ?) WHERE id = ? AND fair_at IS NULL", JSON.stringify({ [side]: patch }), row.id);
+  // Every number it waits for is in: settled now.
   const now2 = await sql.first<{ judged: string | null; fair_at: number | null }>("SELECT judged, fair_at FROM ranked_1v1_games WHERE id = ?", row.id);
-  const judged = parseJson<Partial<Record<Color, Record<string, DuelPacked>>>>(now2?.judged ?? null) ?? {};
-  const all = [...wanted].every((p) => judged.w?.[String(p)] && judged.b?.[String(p)]);
-  const settled = now2?.fair_at === null && all ? await settleGame(sql, row.id, now) : false;
-  return { ok: true, kept, dropped, settled };
+  if (now2?.fair_at !== null) return { ok: true, settled: true };
+  const residents = await residentsOf(sql, [row.white_id, row.black_id]);
+  const all = allIn(parseJson<Judged>(now2.judged) ?? {}, plies, { w: residents.has(row.white_id), b: residents.has(row.black_id) });
+  return { ok: true, settled: all ? await settleGame(sql, row.id, now) : false };
+}
+
+/** The most games the residents' program is handed at once. */
+const RESIDENT_LIST_MAX = 20;
+
+/**
+ * The residents' program's list (GET /api/admin/residents/judge, residents.ts): games between a resident and a person not settled yet
+ * whose person's plies the resident's side hasn't scored, the oldest first: the game, its moves and the plies to score. It scores them
+ * with the judge's own job on the same engine build as the app's and posts the numbers back as the resident (`residentJudging`).
+ * Restart-safe: a game it never got to is still listed until it settles (`duel.residentWaitHours`, then the engine server).
+ */
+export async function residentsJudgeList(sql: Sql, limit = 5): Promise<{ games: { game: string; moves: string[]; plies: number[] }[] }> {
+  const rows = await sql.all<{ id: string; white_id: string; black_id: string; moves: string; judged: string | null; rw: number | null; rb: number | null }>(
+    `SELECT g.id, g.white_id, g.black_id, g.moves, g.judged, w.resident AS rw, b.resident AS rb FROM ranked_1v1_games g
+     JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id
+     WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND (w.resident = 1) != (b.resident = 1) ORDER BY g.ended_at LIMIT ?`,
+    Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit))),
+  );
+  const games: { game: string; moves: string[]; plies: number[] }[] = [];
+  for (const r of rows) {
+    const moves = splitMoves(r);
+    const person: Color = r.rw === 1 ? "b" : "w";
+    const mine = parseJson<Judged>(r.judged)?.[other(person)] ?? {};
+    const plies = duelJudgePlies(moves).filter((p) => p % 2 === (person === "w" ? 0 : 1) && !mine[String(p)]);
+    if (plies.length) games.push({ game: r.id, moves, plies });
+  }
+  return { games };
+}
+
+/** The residents' program's numbers for a game (POST /api/admin/residents/judge, `{ game, reports }`): taken as the game's resident's. */
+export async function residentJudging(sql: Sql, body: unknown, now: number): Promise<{ ok: true; settled: boolean } | { ok: false; status: number; message: string }> {
+  const game = (body as { game?: unknown } | null)?.game;
+  if (typeof game !== "string") return { ok: false, status: 400, message: "Bad request" };
+  const r = await sql.first<{ white_id: string; black_id: string; rw: number | null; rb: number | null }>(
+    "SELECT g.white_id, g.black_id, w.resident AS rw, b.resident AS rb FROM ranked_1v1_games g LEFT JOIN users w ON w.id = g.white_id LEFT JOIN users b ON b.id = g.black_id WHERE g.id = ?",
+    game,
+  );
+  // (Only a game between a resident and a person: the program never speaks for a person, nor checks a resident.)
+  if (!r || (r.rw === 1) === (r.rb === 1)) return { ok: false, status: 404, message: "Not found" };
+  return acceptJudging(sql, { id: r.rw === 1 ? r.white_id : r.black_id }, body, now);
+}
+
+/** Whether two accounts share a device marker (fairplay_devices): one person's two accounts can't check each other (the review's S5). */
+async function sameDevice(sql: Sql, a: string, b: string): Promise<boolean> {
+  return !!(await sql.first("SELECT 1 AS n FROM fairplay_devices x JOIN fairplay_devices y ON y.device = x.device WHERE x.user_id = ? AND y.user_id = ? LIMIT 1", a, b));
 }
 
 /**
- * A game's check from its devices' numbers, for each side: the other player's device's number for each of their plies, agreed or alone;
- * a ply both scored differently (disputed) or the other's never did (missing) is left out and asks for the engine server. Then each
- * player's level again, and whether the engine server is wanted for their side (core's tiers decide when). False if it had settled.
+ * A game's check from the numbers in, for each person: the other side's number for each of their plies (a person's device, or the
+ * residents' program: ours, so it counts as agreed), checked against their own device's. Agreed counts; one the other's device sent
+ * alone counts toward a watch only (`u`); a ply their own device disputed is evidence against them and goes to the engine server first;
+ * a ply never scored is left out and asks for the server. Two accounts sharing a device: every ply disputed. A resident's side isn't
+ * checked. Then each person's level again, and whether the engine server is wanted for their side, at which tier (core's tiers).
+ * False if it had settled.
  */
 export async function settleGame(sql: Sql, id: string, now: number): Promise<boolean> {
   const row = await sql.first<GameRow & { fair_at: number | null; judged: string | null }>(`SELECT ${GAME_COLS}, fair_at, judged FROM ranked_1v1_games WHERE id = ?`, id);
   if (!row || row.fair_at !== null) return false;
   const moves = splitMoves(row);
-  const judged = parseJson<Partial<Record<Color, Record<string, DuelPacked>>>>(row.judged) ?? {};
+  const judged = parseJson<Judged>(row.judged) ?? {};
   const checks = parseJson<Checks>(row.checked) ?? {};
   const plies = duelJudgePlies(moves);
-  for (const c of ["w", "b"] as const) {
+  const residents = await residentsOf(sql, [row.white_id, row.black_id]);
+  const resident = { w: residents.has(row.white_id), b: residents.has(row.black_id) };
+  const shared = !residents.size && (await sameDevice(sql, row.white_id, row.black_id));
+  const people = (["w", "b"] as const).filter((c) => !resident[c]);
+  for (const c of people) {
     // (A side the engine server checked already keeps its check.)
-    if (checks[c]?.src === "server" || checks[c]?.src === undefined && checks[c]) continue;
+    if (checks[c] && (checks[c]!.src ?? "server") === "server") continue;
     const mine = plies.filter((p) => p % 2 === (c === "w" ? 0 : 1));
     const n: DuelCounts = { agreed: 0, alone: 0, disputed: 0, missing: 0 };
     const m: DuelPacked[] = [];
+    const u: number[] = [];
     for (const p of mine) {
       const theirs = judged[other(c)]?.[String(p)];
       const own = judged[c]?.[String(p)];
-      if (!theirs) n.missing++;
-      else if (own && JSON.stringify(own) !== JSON.stringify(theirs)) n.disputed++;
+      if (!theirs && !(shared && own)) n.missing++;
+      else if (shared || (own && !resident[other(c)] && JSON.stringify(own) !== JSON.stringify(theirs))) n.disputed++;
       else {
-        n[own ? "agreed" : "alone"]++;
-        m.push(theirs);
+        const verified = !!own || resident[other(c)];
+        n[verified ? "agreed" : "alone"]++;
+        m.push(theirs!);
+        if (!verified) u.push(p);
       }
     }
-    checks[c] = { src: "devices", done: true, at: now, m, n, want: n.disputed ? "the devices disagreed" : n.missing ? "a device's numbers missing" : null };
+    const want = shared ? "the two accounts share a device" : n.disputed ? "the devices disagreed" : n.missing ? "a device's numbers missing" : null;
+    // (The engine server's moves so far and its failed tries, from a check a person started before it settled, carry on.)
+    const was = checks[c];
+    checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want, ...(u.length ? { u } : {}), ...(shared ? { sd: 1 as const } : {}), ...(was?.p ? { p: was.p } : {}), ...(was?.f ? { f: was.f } : {}) };
   }
   const stamped = await sql.first<{ id: string }>("UPDATE ranked_1v1_games SET checked = ?, judged = NULL, fair_at = ? WHERE id = ? AND fair_at IS NULL RETURNING id", JSON.stringify(checks), now, id);
   if (!stamped) return false;
-  // Each player's level again; then whether the engine server is wanted for their side.
-  for (const c of ["w", "b"] as const) {
+  // Each person's level again (it may ask for some of their games first); then whether the engine server is wanted for this side.
+  for (const c of people) {
     const uid = c === "w" ? row.white_id : row.black_id;
     const verdict = (await duelRelevel(sql, uid, now))?.verdict ?? null;
-    const why = checks[c]?.want ?? (await suspicious(sql, row, c, verdict, now));
-    if (why) await want(sql, id, c, why);
+    const s = checks[c]!;
+    // (A dispute, or one device for both: tier 0. The verdict's own asks were set by duelRelevel.)
+    await waitFor(sql, { ...row, checked: JSON.stringify(checks) }, c, s.want ?? null, !!s.sd || !!s.n?.disputed, verdict, now);
   }
   return true;
 }
 
-/** Why a side of a settled game is suspicious enough for the engine server, or null (its tier then says when). */
-async function suspicious(sql: Sql, row: GameRow, c: Color, verdict: DuelVerdict | null, now: number): Promise<string | null> {
+/**
+ * Puts a side in the engine server's queue at its tier (core duelServerTier: `urgent` a dispute, a shared device or a verdict's ask,
+ * and a player at watch or more, are tier 0) when there's a reason: `why`, else it's reported, urgent, an upset, a new or fast-rising
+ * account. Nothing for a resident's or a deleted player's side. Returns the tier, or null.
+ */
+async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, urgent: boolean, verdict: DuelVerdict | null, now: number): Promise<number | null> {
   const cand = await candidateOf(sql, row, c, now);
   if (!cand) return null;
-  if (cand.reported) return "reported, or the player is in review";
-  if (verdict && verdict.level !== "none") return `the player's 1 v 1 level: ${verdict.level}`;
+  const level = verdict && verdict.level !== "none" ? verdict.level : null;
+  cand.urgent = urgent || !!level;
   const tier = duelServerTier(cand);
-  return tier === 1 ? "an upset" : tier === 2 ? "a new or fast-rising account" : null;
+  const reason = why ?? (cand.reported ? "reported, or the player is in review" : level ? `the player's 1 v 1 level: ${level}` : tier === 1 ? "an upset" : tier === 2 ? "a new or fast-rising account" : null);
+  if (!reason) return null;
+  await want(sql, row.id, c, reason, tier);
+  return tier;
 }
 
-/** Marks a side as waiting for the engine server, and why. */
-async function want(sql: Sql, id: string, c: Color, why: string): Promise<void> {
-  await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.want', ?), server_wait = 1 WHERE id = ?`, why, id);
+/** Marks a side as waiting for the engine server, why and at which tier (the row's `server_wait` keeps the most urgent of its sides'). */
+async function want(sql: Sql, id: string, c: Color, why: string, tier: number): Promise<void> {
+  await sql.run(
+    `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2), server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END WHERE id = ?3`,
+    why,
+    tier,
+    id,
+  );
 }
 
 // ---------------- The engine server ----------------
@@ -252,19 +389,21 @@ export const duelBudget = (sql: Sql, now: number): Budget => ({
 /**
  * One side of a game on the engine server: each of the player's moves after the book against every legal move (groups of at most 8, the
  * played move's first), the searches within `maxSearches` and `budget`. A position whose groups can't all be searched waits for the next
- * try, whole; a side half checked carries on from where it stopped. Kept as the side's check (`src` "server", the devices' counts kept).
+ * try, whole; a side half checked carries on from where it stopped (`p`), the devices' moves standing until it's done (the review's S1).
+ * Done, it's the side's check (`src` "server", the devices' counts kept). `failed`: the server didn't answer (not a short budget).
  */
-async function serverCheckSide(sql: Sql, search: DeepSearch, row: GameRow, c: Color, now: number, maxSearches: number, budget: Budget): Promise<{ searches: number; done: boolean }> {
+async function serverCheckSide(sql: Sql, search: DeepSearch, row: GameRow, c: Color, now: number, maxSearches: number, budget: Budget): Promise<{ searches: number; done: boolean; failed: boolean }> {
   const all = parseJson<Checks>(row.checked) ?? {};
   const had = all[c];
-  if (had && (had.src ?? "server") === "server" && had.done) return { searches: 0, done: true };
+  if (had && (had.src ?? "server") === "server" && had.done) return { searches: 0, done: true, failed: false };
   const moves = splitMoves(row);
-  const prior = had?.src === "server" ? (had.m ?? []) : [];
+  const prior = had?.p ?? [];
   const done = new Set(prior.map((p) => p[0]));
   const out = [...prior];
   const mine = c === "w" ? 0 : 1;
   let searches = 0;
   let complete = true;
+  let failed = false;
   let fen = START_FEN;
   for (let ply = 0; ply < moves.length; ply++) {
     const move = moves[ply]!;
@@ -281,6 +420,7 @@ async function serverCheckSide(sql: Sql, search: DeepSearch, row: GameRow, c: Co
         searches += made;
         if (!scores) {
           complete = false;
+          failed = made > 0;
           break;
         }
         const m = duelMoveFromScores(fen, move, ply, moves[ply - 1] ?? null, scores);
@@ -289,10 +429,14 @@ async function serverCheckSide(sql: Sql, search: DeepSearch, row: GameRow, c: Co
     }
     fen = applyMove(fen, move);
   }
-  const check: Stored = { src: "server", done: complete, at: now, m: out.sort((a, b) => a[0] - b[0]), n: had?.n, want: complete ? null : (had?.want ?? "asked") };
+  const sorted = out.sort((a, b) => a[0] - b[0]);
+  // (Done: the server's moves are the check. Not yet: kept beside the devices' check, which stands; with none, an unfinished holder.)
+  const check: Stored = complete
+    ? { src: "server", done: true, at: now, m: sorted, ...(had?.n ? { n: had.n } : {}), ...(had?.sd ? { sd: 1 as const } : {}), want: null }
+    : { ...(had ?? { src: "devices", done: false, at: now, m: [] }), p: sorted, want: had?.want ?? "asked" };
   await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(COALESCE(checked, '{}'), '$.${c}', json(?)) WHERE id = ?`, JSON.stringify(check), row.id);
-  if (complete) await sql.run(`UPDATE ranked_1v1_games SET server_wait = CASE WHEN json_extract(checked, '$.${other(c)}.want') IS NULL THEN 0 ELSE 1 END WHERE id = ?`, row.id);
-  return { searches, done: complete };
+  if (complete) await sql.run(`UPDATE ranked_1v1_games SET server_wait = CASE WHEN json_extract(checked, '$.${other(c)}.want') IS NULL THEN 0 ELSE COALESCE(json_extract(checked, '$.${other(c)}.t'), 3) + 1 END WHERE id = ?`, row.id);
+  return { searches, done: complete, failed };
 }
 
 function legalOf(fen: string): string[] {
@@ -330,18 +474,23 @@ async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
   };
 }
 
-/** A side waiting for the engine server as core's order reads it (null: a resident's or a deleted player's). */
+/**
+ * A side waiting for the engine server as core's order reads it (null: a resident's or a deleted player's): urgent when its stored tier
+ * is 0 (a dispute, a shared device, a verdict's ask) or the player's case is at watch.
+ */
 async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?: Lookup): Promise<(Parameters<typeof duelServerTier>[0] & { userId: string }) | null> {
   const userId = c === "w" ? row.white_id : row.black_id;
   const l = look ?? (await lookup(sql, [row]));
   if (!l.resident.has(userId) || l.resident.get(userId)) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
-  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || l.status.get(userId) === "review";
+  const status = l.status.get(userId);
+  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review";
+  const urgent = (parseJson<Checks>(row.checked) ?? {})[c]?.t === 0 || status === "watch";
   const games = pre[c]?.g ?? null;
   const won = scoreOf(row.result, c) === 1;
   const rating = pre[c]?.r ?? null;
   const opp = pre[other(c)]?.r ?? null;
-  const cand = { userId, reported, won, rating, opp, games, rise: null as number | null, endedAt: row.ended_at };
+  const cand = { userId, reported, urgent, won, rating, opp, games, rise: null as number | null, endedAt: row.ended_at };
   // (The rise only when it could change the tier: one read a player, once a pass.)
   if (duelServerTier(cand) === 3) {
     if (!l.rise.has(userId)) l.rise.set(userId, await riseOf(sql, userId, now, l.rating.get(userId)));
@@ -364,23 +513,26 @@ async function riseOf(sql: Sql, userId: string, now: number, rating: number | un
 }
 
 /**
- * One scheduled run of the engine server's 1 v 1 checks: the sides waiting (the newest `limit` games), in core's order (duelServerOrder),
- * each checked until this run's `perRun` searches or the day's 1 v 1 budget run out; the player's level after each side done. Returns the
- * searches made and the sides done.
+ * One scheduled run of the engine server's 1 v 1 checks: the sides waiting (reported games and players in review, whatever their age,
+ * then the `limit` first by their stored tier, the newest first in each: the review's S3), in core's order (duelServerOrder), each checked
+ * until this run's `perRun` searches or the day's 1 v 1 budget run out; the player's level after each side done. A side the server
+ * fails on is passed over for the next (S2): counted against it only when another side got through that run (so a server that's down
+ * costs no side anything), and after `server.failTries` it stops waiting (the devices' numbers stand). Two failures end the run.
+ * Returns the searches made and the sides done.
  */
 export async function duelServerRun(sql: Sql, search: DeepSearch, now: number, opts: { perRun?: number; limit?: number } = {}): Promise<{ searches: number; sides: number }> {
   const perRun = opts.perRun ?? FAIRPLAY.duel.server.perRun;
   const limit = opts.limit ?? FAIRPLAY.duel.server.candidates;
-  // (The waiting games that are reported or of a player in review, whatever their age, then the newest: each pass reads a few.)
+  const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
   const first = await sql.all<GameRow>(
-    `SELECT ${GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ")} FROM ranked_1v1_games g WHERE g.server_wait = 1 AND (
+    `SELECT ${cols} FROM ranked_1v1_games g WHERE g.server_wait > 0 AND (
        EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status = 'review'))
+       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch')))
      ORDER BY g.ended_at DESC LIMIT ?`,
     limit,
   );
-  const newest = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait = 1 ORDER BY ended_at DESC LIMIT ?`, limit);
-  const rows = [...first, ...newest.filter((r) => !first.some((f) => f.id === r.id))];
+  const byTier = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait > 0 ORDER BY server_wait, ended_at DESC LIMIT ?`, limit);
+  const rows = [...first, ...byTier.filter((r) => !first.some((f) => f.id === r.id))];
   const look = await lookup(sql, rows);
   const cands: (NonNullable<Awaited<ReturnType<typeof candidateOf>>> & { row: GameRow; c: Color })[] = [];
   for (const row of rows) {
@@ -390,14 +542,15 @@ export async function duelServerRun(sql: Sql, search: DeepSearch, now: number, o
       const cand = await candidateOf(sql, row, c, now, look);
       if (cand) cands.push({ ...cand, row, c });
       // (A side nobody acts on: its wait ends.)
-      else await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want') WHERE id = ?`, row.id);
+      else await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want', '$.${c}.t') WHERE id = ?`, row.id);
     }
   }
   const budget = duelBudget(sql, now);
   let searches = 0;
   let sides = 0;
+  const failed: (typeof cands)[number][] = [];
   for (const cand of duelServerOrder(cands)) {
-    if (searches >= perRun) break;
+    if (searches >= perRun || failed.length >= 2) break;
     const fresh = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, cand.row.id);
     if (!fresh) continue;
     const r = await serverCheckSide(sql, search, fresh, cand.c, now, perRun - searches, budget);
@@ -405,26 +558,74 @@ export async function duelServerRun(sql: Sql, search: DeepSearch, now: number, o
     if (r.done) {
       sides++;
       await duelRelevel(sql, cand.userId, now);
-    } else break;
+    } else if (r.failed) failed.push(cand);
+    // (The run's searches or the day's budget spent.)
+    else break;
   }
+  // (Failures count only when the server answered someone else this run: a position it can't take, not a server that's down.)
+  if (sides)
+    for (const cand of failed) {
+      const f = ((parseJson<Checks>((await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", cand.row.id))?.checked ?? null) ?? {})[cand.c]?.f ?? 0) + 1;
+      if (f < FAIRPLAY.duel.server.failTries) await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${cand.c}.f', ?) WHERE id = ?`, f, cand.row.id);
+      else {
+        await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(json_remove(checked, '$.${cand.c}.want', '$.${cand.c}.t'), '$.${cand.c}.f', ?) WHERE id = ?`, f, cand.row.id);
+        console.log(`fair play 1 v 1: the engine server failed ${f} times on game ${cand.row.id} (${cand.c}); the devices' numbers stand`);
+      }
+    }
   // (Rows whose sides no longer want anything leave the queue.)
-  await sql.run("UPDATE ranked_1v1_games SET server_wait = 0 WHERE server_wait = 1 AND json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL");
+  await sql.run("UPDATE ranked_1v1_games SET server_wait = 0 WHERE server_wait > 0 AND json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL");
   return { searches, sides };
 }
 
+/** An Sql that counts its queries (a batch counts its statements), for a job with a query budget. */
+function counted(sql: Sql): { sql: Sql; used: () => number } {
+  let n = 0;
+  return {
+    sql: {
+      run: (q, ...p) => (n++, sql.run(q, ...p)),
+      first: (q, ...p) => (n++, sql.first(q, ...p)),
+      all: (q, ...p) => (n++, sql.all(q, ...p)),
+      batch: (st) => ((n += st.length), sql.batch(st)),
+    },
+    used: () => n,
+  };
+}
+
 /**
- * The schedule's 1 v 1 pass: games whose devices had `duel.settleMinutes` settle with what came (the oldest `duel.settlePerRun` a run:
- * most settle as their devices' last numbers come in), then, with an engine server, its checks in order. Games from before the checks
- * (no `pre`) are left as they were. A few hundred queries a run at most, beside the schedule's other jobs.
+ * The schedule's 1 v 1 pass: games between two residents marked settled; then games whose numbers had their time settle with what came
+ * (`duel.settleMinutes` after they ended, `duel.residentWaitHours` for a game against a resident), the oldest first, until the run has
+ * spent `duel.settleQueries` of D1's queries (the review's S4: most games settle as their last numbers come in, so the backlog is the
+ * games a device left early); then, with an engine server, its checks in order. Games from before the checks (no `pre`) are left as
+ * they were.
  */
-export async function duelRun(sql: Sql, search: DeepSearch | null, now: number, opts: { limit?: number } = {}): Promise<{ settled: number; searches: number; sides: number }> {
-  const due = await sql.all<{ id: string }>(
-    "SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? ORDER BY ended_at LIMIT ?",
-    now - FAIRPLAY.duel.settleMinutes * 60_000,
-    opts.limit ?? FAIRPLAY.duel.settlePerRun,
+export async function duelRun(sql: Sql, search: DeepSearch | null, now: number, opts: { queries?: number } = {}): Promise<{ settled: number; searches: number; sides: number }> {
+  const d = FAIRPLAY.duel;
+  await sql.run(
+    `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
+     AND white_id IN (SELECT id FROM users WHERE resident = 1) AND black_id IN (SELECT id FROM users WHERE resident = 1)`,
+    now,
+    now - d.settleMinutes * 60_000,
   );
+  const budget = opts.queries ?? d.settleQueries;
+  const c = counted(sql);
   let settled = 0;
-  for (const { id } of due) if (await settleGame(sql, id, now)) settled++;
+  const tried = new Set<string>();
+  while (c.used() < budget) {
+    const due = await c.sql.all<{ id: string }>(
+      `SELECT g.id FROM ranked_1v1_games g WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND g.ended_at < ?1
+       AND (g.ended_at < ?2 OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id IN (g.white_id, g.black_id) AND u.resident = 1))
+       ORDER BY g.ended_at LIMIT 20`,
+      now - d.settleMinutes * 60_000,
+      now - d.residentWaitHours * 3_600_000,
+    );
+    const next = due.filter((r) => !tried.has(r.id));
+    if (!next.length) break;
+    for (const { id } of next) {
+      if (c.used() >= budget) break;
+      tried.add(id);
+      if (await settleGame(c.sql, id, now)) settled++;
+    }
+  }
   const r = search ? await duelServerRun(sql, search, now) : { searches: 0, sides: 0 };
   return { settled, ...r };
 }
@@ -469,10 +670,10 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
   const out: DuelGameInput[] = [];
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
-    const check = readCheck((parseJson<Checks>(row.checked) ?? {})[c], splitMoves(row), splitTimes(row));
-    if (!check?.done || !check.moves.length) continue;
-    const pre = parseJson<Pre>(row.pre) ?? {};
-    out.push({ at: row.ended_at, moves: check.moves, source: check.src, score: scoreOf(row.result, c), rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null });
+    const input = inputOf(row, c, readCheck((parseJson<Checks>(row.checked) ?? {})[c], splitMoves(row), splitTimes(row)));
+    // (A game with no moves checked yet counts only for its disputes.)
+    if (!input || (!input.moves.length && !input.disputed)) continue;
+    out.push(input);
     if (out.length >= d.windowGames) break;
   }
   return out;
@@ -498,9 +699,26 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   const verdict = await duelVerdict(sql, userId, now);
   if (!verdict) return null;
   if (verdict.level === "none") {
-    await sql.run("DELETE FROM fairplay_duel WHERE user_id = ?", userId);
+    // (Back to none while their case still holds them, from a 1 v 1 flag: a note for a person, who can release them. The review's N3.)
+    const was = await sql.first<{ level: string }>("DELETE FROM fairplay_duel WHERE user_id = ? RETURNING level", userId);
+    const c = was ? await caseOf(sql, userId) : null;
+    if (c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
+      await logCase(sql, userId, "note", "detection", `1 v 1: their level is back to none (it was ${was!.level}: the engine server's checks, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
     return { verdict, acted: "none" };
   }
+  // (The games whose moves one device sent alone, or never scored, could carry more than the verified ones: the engine server first.
+  // Watch or more: every side of theirs already waiting goes to tier 0. The review's M2 and S3.)
+  for (const id of verdict.serverFirst) {
+    const row = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, id);
+    const c: Color | null = row?.white_id === userId ? "w" : row?.black_id === userId ? "b" : null;
+    const had = row && c ? (parseJson<Checks>(row.checked) ?? {})[c] : undefined;
+    if (row && c && had && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "a flag waits on moves one device sent alone, or never scored", 0);
+  }
+  for (const c of ["w", "b"] as const)
+    await sql.run(
+      `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.t', 0), server_wait = 1 WHERE ${c === "w" ? "white_id" : "black_id"} = ? AND server_wait > 1 AND json_extract(checked, '$.${c}.want') IS NOT NULL`,
+      userId,
+    );
   await sql.run(
     `INSERT INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, score = excluded.score, verdict = excluded.verdict, at = excluded.at`,
@@ -530,6 +748,27 @@ export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: str
     const v = parseJson<{ reasons: string[]; signals: DuelVerdict["signals"]; parts: DuelVerdict["parts"] }>(r.verdict);
     return { userId: r.user_id, name: r.name, level: r.level, score: r.score, at: r.at, status: r.status, reasons: v?.reasons ?? [], signals: v?.signals ?? null, parts: v?.parts ?? null };
   });
+}
+
+/**
+ * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged, games waiting to settle and the oldest's
+ * age, sides waiting for the engine server by tier. "⚠️" first when the oldest game waiting to settle is past `duel.alertHours` past its
+ * time (the schedule isn't keeping up, or the residents' program is down: detection is quietly stopping; the review's S4).
+ */
+export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
+  const d = FAIRPLAY.duel;
+  const flagged = await sql.all<{ level: string; n: number }>("SELECT level, COUNT(*) AS n FROM fairplay_duel GROUP BY level");
+  const settle = await sql.first<{ n: number; oldest: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL");
+  const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
+  const hours = (t: number | null) => (t === null ? 0 : Math.max(0, Math.round((now - t) / 3_600_000)));
+  // (Due: past the residents' wait, the longest a game may rightly wait to settle.)
+  const late = settle?.oldest != null && now - settle.oldest > (d.residentWaitHours + d.alertHours) * 3_600_000;
+  const n = (l: string) => flagged.find((f) => f.level === l)?.n ?? 0;
+  return [
+    `${late ? "⚠️ " : ""}**1 v 1:** review ${n("review")}, watch ${n("watch")};`,
+    `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(settle.oldest ?? null)} h)` : ""};`,
+    `the engine server: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"}.`,
+  ].join(" ");
 }
 
 // ---------------- The case page ----------------
@@ -568,8 +807,8 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
     const color: Color = r.white_id === userId ? "w" : "b";
     const check = readCheck((parseJson<Checks>(r.checked) ?? {})[color], splitMoves(r), splitTimes(r));
     const pre = parseJson<Pre>(r.pre) ?? {};
-    if (check?.done && check.moves.length)
-      inputs.push({ at: r.ended_at, moves: check.moves, source: check.src, score: scoreOf(r.result, color), rating: pre[color]?.r ?? null, opp: pre[other(color)]?.r ?? null });
+    const input = inputOf(r, color, check);
+    if (input && (input.moves.length || input.disputed)) inputs.push(input);
     return {
       id: r.id,
       color,

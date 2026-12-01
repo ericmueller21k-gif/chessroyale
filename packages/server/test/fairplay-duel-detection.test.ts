@@ -103,8 +103,8 @@ describe("both devices score a finished game", () => {
     const d = (await caseDetail(sql, ann.id))!;
     expect(d.duels[0]!.check).toMatchObject({ src: "devices", done: true });
     expect(d.duels[0]!.check!.moves[0]).toMatchObject({ ply: 8, move: moves[8], best: moves[8], rank: 1, loss: 0, thinkMs: 3000 });
-    // (Late answers change nothing.)
-    expect(await acceptJudging(sql, bob, { game: id, reports: r }, T0 + 3 * MIN)).toMatchObject({ ok: true, kept: 0, settled: true });
+    // (Late answers change nothing; the answer never says what was kept: the review of #1120, N2.)
+    expect(await acceptJudging(sql, bob, { game: id, reports: r }, T0 + 3 * MIN)).toEqual({ ok: true, settled: true });
   });
 
   it("a ply the devices disagree on is left out and asks for the engine server; a report that doesn't hold together is dropped", async () => {
@@ -114,7 +114,7 @@ describe("both devices score a finished game", () => {
     const honest = reports(moves, { w: human, b: human });
     // Ann's device says her ply 8 lost 30 points less than it did (a forged number for her own move), and sends one report that's nonsense.
     const forged = { ...honest, "8": report(duelPositions(moves)[8]!, moves[8]!, engine), "9": { top: [{ move: "zz", expected: 2 }], extra: [] } };
-    expect(await acceptJudging(sql, ann, { game: id, reports: forged }, T0 + MIN)).toMatchObject({ ok: true, dropped: 1 });
+    expect(await acceptJudging(sql, ann, { game: id, reports: forged }, T0 + MIN)).toEqual({ ok: true, settled: false });
     await acceptJudging(sql, bob, { game: id, reports: honest }, T0 + MIN);
     // (Ann's device never scored ply 9 for Bob, so it isn't complete until the schedule settles it.)
     expect((await row(sql, id))!.fair_at).toBeNull();
@@ -193,13 +193,15 @@ describe("a flag from the games, for a person", () => {
     await decide(sql, ann.id, "clear", "admin:someone", "a strong player; the games look human to me", T0 + 70 * MIN);
     expect(await duelFlagList(sql)).toEqual([]);
     expect((await caseDetail(sql, ann.id, { email: false, now: T0 + 71 * MIN }))!.duel).toMatchObject({ level: "none", signals: { games: 0 } });
-    // One more game like them: too few since the Clear to flag again.
+    // One more game like them: only it is read since the Clear (one game: the fast path's, nothing of the games before).
     const moves = line(29);
     const id = await play(moves, T0 + 80 * MIN);
     const r = reports(moves, { w: () => engine, b: human });
     await acceptJudging(sql, ann, { game: id, reports: r }, T0 + 81 * MIN);
     await acceptJudging(sql, bob, { game: id, reports: r }, T0 + 81 * MIN);
-    expect((await caseOf(sql, ann.id))?.status).toBe("cleared");
+    const after = (await caseDetail(sql, ann.id, { email: false, now: T0 + 82 * MIN }))!.duel!;
+    expect(after.signals.games).toBe(1);
+    expect(after.reasons.join(" ")).toMatch(/one game reads as an engine's/);
   });
 
   it("a resident is never acted on", async () => {

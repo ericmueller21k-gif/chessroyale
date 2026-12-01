@@ -236,9 +236,9 @@ export interface DuelFastGame {
   strength: number;
 }
 
-/** One game as the fast path reads it (duelFastStrength's strength). */
-export function duelFastGame(g: Pick<DuelGameInput, "moves" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
-  const strength = duelFastStrength(g, d);
+/** One game as the fast path reads it (duelFastStrength's strength, or `shown`, the strength their earlier games showed, when higher). */
+export function duelFastGame(g: Pick<DuelGameInput, "moves" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel, shown: number | null = null): DuelFastGame {
+  const strength = Math.round(Math.min(d.strengthCap, Math.max(duelFastStrength(g, d), shown ?? 0)));
   let evidence = 0;
   let counted = 0;
   let known = 0;
@@ -389,7 +389,10 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const scoreVerified = total(partsOf(ver.evidence, perfVerified));
   // The fast path: each game alone, and each two in a row (newest first), on verified moves; on every known move for the server's order.
   const f = d.fast;
-  const fg = recent.map((g) => duelFastGame(g, d));
+  // (Each game against the strength the player's earlier games here showed too, when it's higher: a strong player's best game is no
+  // surprise once they've shown it. Never later games': a game's read doesn't change as more come.)
+  const prior = recent.map((_, i) => (f.prior ? matchPerf(recent.slice(i + 1).flatMap((g) => countedLosses(g, true))) : null));
+  const fg = recent.map((g, i) => duelFastGame(g, d, prior[i]));
   type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; strength: number; at: number[] };
   let fast: Hit | null = null;
   let fastCross = false;
@@ -411,10 +414,12 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     }
     // (Would cross on every move known, or with what its unscored plies could add: the server checks it first.)
     const k1 = knownOf(i);
-    if (unverified(i) && k1.n >= f.minCounted && k1.ev >= f.one && one.evidence < f.one) pending.add(i);
+    const crossed1 = one.counted >= f.minCounted && one.evidence >= f.one;
+    if (unverified(i) && !crossed1 && k1.n >= f.minCounted && k1.ev >= f.one) pending.add(i);
     if (pair && (unverified(i) || unverified(i + 1))) {
       const k2 = knownOf(i + 1);
-      if (k1.n + k2.n >= f.minCounted && k1.ev + k2.ev >= f.two && one.evidence + pair.evidence < f.two) for (const j of [i, i + 1]) if (unverified(j)) pending.add(j);
+      const crossed2 = one.counted + pair.counted >= f.minCounted && one.evidence + pair.evidence >= f.two;
+      if (!crossed2 && k1.n + k2.n >= f.minCounted && k1.ev + k2.ev >= f.two) for (const j of [i, i + 1]) if (unverified(j)) pending.add(j);
     }
   }
   const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
@@ -500,7 +505,7 @@ export function duelServerTier(c: DuelServerCandidate, d: DuelSettings = FAIRPLA
   return 3;
 }
 
-/** Candidates in the engine server's order: tier first, then the newest game first. */
+/** Candidates in the engine server's order: tier first, reported games first within it (a person is waiting), then the newest game first. */
 export function duelServerOrder<T extends DuelServerCandidate>(cs: readonly T[], d: DuelSettings = FAIRPLAY.duel): T[] {
-  return [...cs].sort((a, b) => duelServerTier(a, d) - duelServerTier(b, d) || b.endedAt - a.endedAt);
+  return [...cs].sort((a, b) => duelServerTier(a, d) - duelServerTier(b, d) || Number(b.reported) - Number(a.reported) || b.endedAt - a.endedAt);
 }
