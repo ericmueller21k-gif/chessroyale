@@ -5659,11 +5659,15 @@ export const FAIRPLAY = {
    */
   duel: {
     /**
-     * The devices' numbers are waited for this long after a game ends; then the schedule settles it with what came, the oldest
-     * `settlePerRun` a run (about 25 queries a game; most games settle as their devices' last numbers come in).
+     * The devices' numbers are waited for this long after a game ends (a game against a resident: `residentWaitHours`, for its program's
+     * numbers); then the schedule settles it with what came, the oldest first, until a run has spent `settleQueries` of D1's queries
+     * (about 25 a game; most games settle as their devices' last numbers come in). The daily digest warns when the oldest game waiting
+     * to settle, or for the engine server at tier 0, is older than `alertHours` (the review of #1120, S4).
      */
     settleMinutes: 30,
-    settlePerRun: 10,
+    residentWaitHours: 24,
+    settleQueries: 400,
+    alertHours: 6,
     /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
     maxPlies: 160,
     /** A pick is "near the engine's best" within `deep.nearBestLoss`, "good" within this many points; else a mistake. */
@@ -5689,6 +5693,24 @@ export const FAIRPLAY = {
      * `at1500` there, `per100` more each 100 points. The simulation's (both on the engine's scale); to be refit from real cleared players.
      */
     expect: { at1500: 1765, per100: 39 },
+    /**
+     * Moves one device sent alone (the other player's, nothing to check them): at most this much evidence a game, toward a watch only (a
+     * review needs moves both devices agreed on, our residents' program scored or the engine server checked; the review of #1120, M2).
+     */
+    aloneCap: 6,
+    /**
+     * Their own device disputed the other device's numbers for their moves (two honest devices match exactly) in games against this many
+     * different opponents: a watch (the review of #1120, M1). Every disputed game goes to the engine server first.
+     */
+    disputeWatch: 2,
+    /**
+     * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
+     * evidence over its verified counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a review
+     * at once. Each game is measured against an honest player at the top of the rating the account had going in, its rating plus
+     * `rdTimes` deviations (a new account's deviation is wide: a strong newcomer is measured as a strong player). Set by the simulation
+     * so honest false flags stay where they were (reports/fairplay-duel.md, "The fast path").
+     */
+    fast: { one: 8, two: 12, minCounted: 12, rdTimes: 2 },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,
     windowGames: 10,
@@ -5717,9 +5739,11 @@ export const FAIRPLAY = {
      * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget
      * is short, in this order: reported games and players in review; upsets (a win over someone `upsetGap` or more above); new accounts
      * (fewer than `newGames` games before) or fast risers (`riseGap` or more over their last `riseGames`); the rest. `perRun` searches a
-     * run, from the `candidates` newest waiting games reported or of a player in review and the `candidates` newest of all.
+     * run, from the `candidates` waiting games reported or of a player in review and the `candidates` first by tier (kept on the game's
+     * row, `server_wait`: tier + 1), the newest first in each. A side whose search fails `failTries` times (while others' don't) stops
+     * waiting: the devices' numbers stand (the review of #1120, S2).
      */
-    server: { daily: 250, perRun: 40, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300 },
+    server: { daily: 250, perRun: 40, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
   },
 } as const;
 
