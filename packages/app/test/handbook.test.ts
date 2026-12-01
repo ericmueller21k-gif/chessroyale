@@ -23,11 +23,13 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
   });
 
-  it("Chess first is the director's text for Eric (Dec 1), about 200 words, and names no engine", () => {
+  it("Chess first is the director's text for Eric (Dec 1), about 250 words, and names no engine or signal", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
-    expect(words(t)).toBeLessThanOrEqual(240);
-    for (const claim of ["1 v 1 is just chess", "Team modes are real chess, played together", "Bosses: fun, balanced on purpose", "Tested hard", "Two engines, working together", "Protected in layers", "Never pay-to-win", "Every ban can be appealed"]) expect(t).toContain(claim);
+    expect(words(t)).toBeLessThanOrEqual(280);
+    for (const claim of ["1 v 1 is just chess", "Team modes are real chess, played together", "Bosses: fun, balanced on purpose", "Tested hard", "Two engines, working together", "Protected in layers", "Never pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't just come back with a new account"]) expect(t).toContain(claim);
+    // (Eric, Dec 1: never which signals, nor where the checks run.)
+    expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)
     expect(t.toLowerCase()).not.toContain("world class");
   });
@@ -48,6 +50,13 @@ describe("the Handbook's contents", () => {
       expect(t, s.id).not.toMatch(/—|isn't an? [^.]*: it's/);
       for (const b of s.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), `${s.id}: ${inlineText(it)}`).toBeLessThanOrEqual(60);
     }
+  });
+
+  it("a point can have sub-points (an indented \"- \"), kept under it", () => {
+    const [b] = parse("- **One.**\n  - a\n  - b\n- Two.");
+    expect(b!.kind === "list" && b!.items.map(inlineText)).toEqual(["One.", "Two."]);
+    expect(b!.kind === "list" && b!.subs?.[0]?.map(inlineText)).toEqual(["a", "b"]);
+    expect(plainText(parse("- One.\n  - a"))).toBe("- One.\n  - a");
   });
 
   it("leaves no markup or merge markers in the words", () => {

@@ -113,6 +113,15 @@ function BlockView({ b }: { b: Block }) {
       const items = b.items.map((it, i) => (
         <li key={i}>
           <Text parts={it} />
+          {b.subs?.[i] && (
+            <ul>
+              {b.subs[i]!.map((x, k) => (
+                <li key={k}>
+                  <Text parts={x} />
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ));
       return b.ordered ? <ol>{items}</ol> : <ul>{items}</ul>;

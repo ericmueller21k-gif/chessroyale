@@ -149,7 +149,13 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
 - **Bosses: fun, balanced on purpose.** Boss battles are where we play with the rules. Every power and every boss decision is tuned so good chess still wins.
 - **Tested hard.** Before a mode or boss ships, bots play it through: hundreds of thousands of simulated moves across every mode, so difficulty, balance and scoring hold up.
 - **Two engines, working together.** One plays the strongest chess. The other plays like a person. Bots and bosses feel human, never cheap.
-- **Protected in layers.** Moves are checked, cheating is looked for in more than one way, and a person reviews before anyone is banned. Every ban can be appealed.
+- **Protected in layers.**
+  - Every online move is checked by our servers. An illegal move never stands.
+  - Games are analyzed after they're played and compared with how real players at each level actually play.
+  - Play that doesn't look human is flagged automatically, and flagged games get a deep check by our engines.
+  - A real person reviews the case before anyone is banned.
+  - A banned player can't just come back with a new account.
+  - Every ban can be appealed.
 - **Never pay-to-win.** Everything you can earn or buy is cosmetic.
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).

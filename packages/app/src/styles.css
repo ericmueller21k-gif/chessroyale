@@ -12894,6 +12894,10 @@ a.fd-row-link {
   flex-direction: column;
   gap: 6px;
 }
+/* A point's sub-points (Chess first's "Protected in layers", Dec 1). */
+.faq-section li > ul {
+  margin-top: 6px;
+}
 .faq-section strong {
   color: var(--fd-text);
 }
