@@ -492,6 +492,7 @@ describe("the delta review of #1120: who a dispute is charged to, the server fin
     };
   };
 
+  // (Three games, a server pass over each side and a second victim: 5.3 s on a busy CI runner, over the 5 s default.)
   it("D1: two forgers dispute an honest player's moves: charged to all three until the server checks her sides, then only to the forgers", async () => {
     const { sql, ann, bob, play } = await setup();
     const cat = (await createGuest(sql, T0, "Cat")).user;
@@ -522,7 +523,7 @@ describe("the delta review of #1120: who a dispute is charged to, the server fin
     await acceptJudging(sql, bob, { game: id, reports: reports(moves, { w: () => engine, b: human }) }, T0 + 61 * MIN);
     await acceptJudging(sql, dan, { game: id, reports: reports(moves, { w: human, b: human }) }, T0 + 61 * MIN);
     expect((await caseOf(sql, bob.id))?.status).toBe("watch");
-  });
+  }, 30_000);
 
   it("D2: under steady load (a new tier-0 side every run) the server still finishes the sides it started, the oldest evidence first", async () => {
     const { sql, ann, bob, play } = await setup();
