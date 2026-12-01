@@ -245,10 +245,10 @@ function TowerFloorJump() {
 /**
  * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
  * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
- * friends, how to play (and the FAQ), help (the feedback sheet: bugs, feedback, ideas), installing, your sign-in, privacy
- * and terms; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
+ * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
+ * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
  */
-export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => void; onFaq?: (section?: string) => void; onAutoChess?: () => void }) {
+export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
   const { config, profile, failed } = useAccount();
   const [, rerender] = useState(0);
   useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
@@ -397,14 +397,12 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
 
       <FriendSettings />
 
-      {/* (How each mode works lives in one place, the FAQ: these open it.) */}
-      {onFaq && (
+      {/* (Everything lives in one place, the HunChess Handbook: how each mode works, fair play, the privacy policy and the terms.
+          Eric, Dec 1: "There's just way too much bloat in the settings.") */}
+      {onHandbook && (
         <section class="fd-section">
           <h2 class="fd-label">HOW TO PLAY</h2>
-          <button type="button" class="fd-row-link" onClick={() => onFaq("modes")}>
-            📖 How each mode works ›
-          </button>
-          <button type="button" class="fd-row-link" onClick={() => onFaq()}>
+          <button type="button" class="fd-row-link" onClick={onHandbook}>
             📖 HunChess Handbook ›
           </button>
           <button type="button" class="fd-row-link" onClick={() => { replayWalkthrough(); onBack(); }}>
@@ -462,19 +460,6 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
           <AccountData />
         </section>
       )}
-
-      <section class="fd-section">
-        <h2 class="fd-label">PRIVACY AND TERMS</h2>
-        <a class="fd-row-link" href="/privacy">
-          Privacy policy: what we keep about you, and why ›
-        </a>
-        <a class="fd-row-link" href="/terms">
-          Terms of service ›
-        </a>
-        <a class="fd-row-link" href="/copyright">
-          Copyright: report a name or icon that copies your work ›
-        </a>
-      </section>
 
       {profile?.admin && (
         <section class="fd-section">

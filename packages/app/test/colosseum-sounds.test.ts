@@ -56,7 +56,7 @@ describe("the Colosseum's sounds", () => {
     expect(existsSync(join(COL, "cheer.mp3"))).toBe(false);
     expect(read("src/sound.ts")).not.toMatch(/colosseumCheer|cheer\.mp3/);
     expect(read("src/colosseum/Colosseum.tsx")).not.toMatch(/colosseumCheer|COLOSSEUM_CHEER|warmFile/);
-    for (const f of ["src/faq/content.ts", "public/licenses/third-party.txt", "public/sounds/colosseum/CREDITS.md"]) expect(read(f), f).not.toMatch(/Quendel|CC BY 4\.0|free-crowd-cheering/);
+    for (const f of ["internal/faq-content.ts", "src/handbook/content.ts", "public/licenses/third-party.txt", "public/sounds/colosseum/CREDITS.md"]) expect(read(f), f).not.toMatch(/Quendel|CC BY 4\.0|free-crowd-cheering/);
     expect(read("public/sounds/colosseum/CREDITS.md")).toContain("Gladiator arena ambience, royalty free, supplied by Eric");
   });
 });

@@ -45,7 +45,7 @@ import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./componen
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
-import { leaveLegal, legalPageOf, type LegalPage } from "./screens/legal-page.ts";
+import { handbookPathOf, leaveLink } from "./handbook/route.ts";
 import { useMedia } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
@@ -74,7 +74,7 @@ import { game } from "./lazy-game.ts";
 import { dropPlace, setPlace, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
-// near), solo play with its runner and the boss rules, the FAQ, the legal pages and Auto chess (loaded on entry).
+// near), solo play with its runner and the boss rules, the Handbook and Auto chess (loaded on entry).
 const FinalScreen = game.screen("FinalScreen");
 const LobbyScreen = game.screen("LobbyScreen");
 const OpeningGrid = game.screen("OpeningGrid");
@@ -99,8 +99,7 @@ const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /** Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. */
 const solo = lazyGroup(() => import("./solo.ts"));
-const FaqScreen = lazyGroup(() => import("./screens/Faq.tsx")).screen("FaqScreen");
-const LegalScreen = lazyGroup(() => import("./screens/Legal.tsx")).screen("LegalScreen");
+const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen");
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen");
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
@@ -466,8 +465,16 @@ export function App() {
   const profileOpen = useProfileTarget();
   const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat">(() => (location.pathname === "/shop" ? "shop" : false));
   const [showSettings, setShowSettings] = useState(() => location.pathname === "/settings");
-  /** The FAQ ("How HunChess works"), opened from Settings; back goes to Settings. */
-  const [showFaq, setShowFaq] = useState(() => location.pathname === "/faq");
+  /**
+   * The HunChess Handbook (Eric, Dec 1: it replaced the FAQ and the legal pages), and where its Back goes: Settings, home (the
+   * wordmark's "Chess first ⓘ", the side menu) or, opened by its address (/handbook, /faq, /privacy, /terms, /copyright), the page before.
+   */
+  const [handbook, setHandbook] = useState<null | "home" | "settings" | "link">(() => (handbookPathOf(location.pathname) ? "link" : null));
+  /** Opens the Handbook, at a section if one's named (its address says which: the screen reads it). */
+  const openHandbook = (from: "home" | "settings", section?: string) => {
+    setHandbook(from);
+    history.replaceState(null, "", section ? `/handbook#hb-${section}` : "/handbook");
+  };
   /** Your friends list (/friends: screens/Friends.tsx). */
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
@@ -481,7 +488,6 @@ export function App() {
   const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || !!bossPartyLinkCode || takePlace("raid") === true);
   /** That screen is the full one (?mode=raid, the test link: every raid choice), not the Solo Boss Mode form (Eric, Oct 26). */
   const [raidFull, setRaidFull] = useState(raidInUrl);
-  const [legal, setLegal] = useState<LegalPage | null>(() => legalPageOf(location.pathname));
   /**
    * Auto chess, the demo (/autochess; client-only, no account needed). Home's card opens it (Eric, Oct 24; shelved on Oct
    * 19 until then), and Settings' Testing row does too.
@@ -1987,7 +1993,7 @@ export function App() {
     noteWhere({
       screen: screenOf(
         match,
-        squads ? `squads ${squads.lobby?.phase ?? "joining"}` : inLine ? "queue" : showSettings ? "settings" : showFaq ? "faq" : showShop || legal || (profileOpen ? "profile" : "home"),
+        squads ? `squads ${squads.lobby?.phase ?? "joining"}` : inLine ? "queue" : showSettings ? "settings" : handbook ? "handbook" : showShop || (profileOpen ? "profile" : "home"),
       ),
       mode: match ? `${match instanceof NetMatch ? "online" : "solo"} ${match.settings.raid ? "raid" : match.settings.mode}` : squads ? "online squads" : null,
       boss: match?.boss?.id ?? null,
@@ -2045,7 +2051,7 @@ export function App() {
     setTownStand(null);
     closeProfile();
     setShowSettings(false);
-    setShowFaq(false);
+    setHandbook(null);
     setShowShop(false);
     setShowFriends(false);
     setShowLadder(false);
@@ -2099,6 +2105,11 @@ export function App() {
       setShowFriends(true);
       history.replaceState(null, "", `/friends${location.search}${location.hash}`);
     },
+    // (The Handbook: Eric, Dec 1, "on the left menus that are always persistent there".)
+    handbook: (section?: string) => {
+      goHome();
+      openHandbook("home", section);
+    },
     // (The season ladder: Eric, Nov 25, "visible from the left panel on desktop"; a phone's way in is home's "LADDER ›".)
     ladder: () => {
       goHome();
@@ -2122,7 +2133,7 @@ export function App() {
       }
       setSideAsk({ exit: { ...e, go: () => { setSideNext({ page: k, from }); e.go(); } }, then: k });
     };
-    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder") };
+    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook") };
   };
   // The town's side menu (and its panel, and the global chat's sign-in): each page that leaves asks first. Chess Town itself doesn't.
   // Play with friends, Daily Quests, Shop & crates and Profile open over the town instead (townLayer; another of them switches it, Chess
@@ -2148,6 +2159,7 @@ export function App() {
     // their profile in the same layer, and its Back comes back to the list.)
     ladder: () => openTownLayer({ page: "ladder" }),
     settings: () => askLeave("Settings", nav.settings),
+    handbook: (section?: string) => askLeave("the Handbook", () => nav.handbook(section)),
     friendsList: () => askLeave("your friends", nav.friendsList),
     signIn: () => askLeave("Sign in", nav.signIn!),
   };
@@ -2605,19 +2617,17 @@ export function App() {
       </>
     );
   }
-  if (!match && legal) {
+  if (!match && handbook) {
+    const from = handbook;
     return (
-      <LegalScreen page={legal} onBack={() => leaveLegal(() => setLegal(null))} />
-    );
-  }
-  if (!match && showFaq) {
-    return (
-      <FrontFrame page="settings" nav={nav}>
-        <FaqScreen
+      <FrontFrame page="handbook" nav={nav}>
+        <HandbookScreen
+          backLabel={from === "settings" ? "Back to Settings" : "Back"}
           onBack={() => {
-            setShowFaq(false);
-            setShowSettings(true);
-            history.replaceState(null, "", "/settings");
+            if (from === "link") return leaveLink(() => setHandbook(null));
+            setHandbook(null);
+            if (from === "settings") setShowSettings(true);
+            history.replaceState(null, "", from === "settings" ? "/settings" : "/");
           }}
         />
       </FrontFrame>
@@ -2631,10 +2641,7 @@ export function App() {
             setShowSettings(false);
             if (location.pathname === "/settings") history.replaceState(null, "", "/");
           }}
-          onFaq={(section) => {
-            setShowFaq(true);
-            history.replaceState(null, "", section ? `/faq#faq-${section}` : "/faq");
-          }}
+          onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
             setShowSettings(false);
             setShowAutoChess(true);
@@ -2809,6 +2816,7 @@ export function App() {
         onProfile={() => openProfile({ you: true, name: account().profile?.user.name ?? "" })}
         onInventory={() => setShowShop("locker")}
         onSettings={() => setShowSettings(true)}
+        onChessFirst={() => openHandbook("home", "chess-first")}
         onShop={() => setShowShop("shop")}
         onLadder={nav.ladder}
       />

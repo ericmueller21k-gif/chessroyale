@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { account } from "../account.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { liveLineParts, useLive } from "../live.ts";
-import { DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
+import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
 import { GlobalChat } from "./GlobalChat.tsx";
 import { FriendsBadge, InviteToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
@@ -31,11 +31,13 @@ export interface FrontNav {
   friendsList: () => void;
   /** The season ladder (/ladder; Eric, Nov 25: "visible from the left panel on desktop"); over the town in the town, as the shop. */
   ladder: () => void;
+  /** The HunChess Handbook (Eric, Dec 1: "near the top", on the side menu; its "Chess first ⓘ" under the logo opens it at Chess first). */
+  handbook: (section?: string) => void;
   /** Sign in (the global chat's guests). */
   signIn?: () => void;
 }
 
-export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "lobby" | "friends" | "autochess" | "quests" | "ladder";
+export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "lobby" | "friends" | "autochess" | "quests" | "ladder" | "handbook";
 
 const Icon = ({ d, children }: { d?: string; children?: ComponentChildren }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -70,10 +72,20 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
   return (
     <nav class="fd-side" aria-label="Menu">
       <Logo onClick={nav.home} />
+      {/* (Under the logo on the front door's pages; a game screen's menu is icons beside the board.) */}
+      {!game && <ChessFirst onClick={() => nav.handbook("chess-first")} />}
       <div class="fd-menu">
         {/* (Main menu, the home screen (Eric, Nov 22: "instead of making it say play ... home"; then "We don't need to call it home ... Main menu?": it was Play, then briefly Home, which clashed with the results screen's own Home button).
             Not a walkthrough spot: the PLAY slide is home's PLAY button's.) */}
         <Item tip={tip} label="Main menu" on={page === "home" || page === "queue"} onClick={nav.home} icon={<Icon d="M7 4.5v15l12-7.5z" />} />
+        {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
+        <Item
+          tip={tip}
+          label="Handbook"
+          on={page === "handbook"}
+          onClick={() => nav.handbook()}
+          icon={<Icon d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />}
+        />
         <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
         <Item tip={tip} tour="boss-battle" label="Boss Battle" on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
         <Item

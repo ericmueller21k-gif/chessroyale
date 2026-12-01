@@ -1,11 +1,14 @@
 /**
- * The FAQ ("How HunChess works"), opened from Settings. Its words live here, one entry per section, in the small
- * Markdown-like format of `markdown.ts`; the screen (`screens/Faq.tsx`) draws them and builds the table of contents.
+ * THE FULL INTERNAL HANDBOOK (Eric, Dec 1: "we preserve the handbook text because it's actually very useful for our own future of this
+ * game... it should be not forward exposed at all"). The FAQ as it stood on Dec 1, every section and every number it reads from the
+ * settings, Mercenary and the engine details included. **Never shipped:** nothing in `src/` may import it (handbook.test.ts checks, and
+ * the built bundle has none of its words). `npm run handbook:internal` writes it to `docs/internal/handbook.md`. The players' Handbook
+ * is `src/handbook/content.ts`.
  *
  * Keeping it true:
  * - **Every number comes from the game's own settings** (the `FaqSources` below), never typed in, so a tuned setting
  *   changes the FAQ with it. A test builds the FAQ from changed settings and checks the words follow
- *   (`packages/app/test/faq.test.ts`).
+ *   (`packages/app/test/internal-handbook.test.ts`).
  * - **A rule that changes changes its words here too**, in the same PR (docs/areas/hub.md, "The FAQ"). Every playable
  *   boss needs its block in `BOSS_BLOCKS` (a test fails without one).
  * - **Only how the game works for a player.** Never how the app talks to the server (messages, routes, who computes
@@ -110,10 +113,10 @@ import {
   zoneControl,
 } from "@chessroyale/core";
 import { clockLabel, defaultClock, minutesName } from "@chessroyale/chess/squads";
-import { anchorsOf, parse, plainText, type Block } from "./markdown.ts";
-import { JUMP_NEXT_LABEL } from "../squads-view.ts";
-import { REFUSED } from "../refused.ts";
-import { averageWorth, oddsWords } from "../carrot-race.ts";
+import { anchorsOf, parse, plainText, type Block } from "../src/handbook/markdown.ts";
+import { JUMP_NEXT_LABEL } from "../src/squads-view.ts";
+import { REFUSED } from "../src/refused.ts";
+import { averageWorth, oddsWords } from "../src/carrot-race.ts";
 
 /** Everything the FAQ quotes. The defaults are the game's; tests pass changed ones. */
 export interface FaqSources {

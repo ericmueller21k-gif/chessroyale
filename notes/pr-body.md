@@ -26,6 +26,12 @@ Targeted. Ran: typecheck; all `packages/app` and `packages/server` unit tests (3
 - `piece-sounds.spec.ts`: "credited to PyChess (GPL-3.0), with the license served" → "credited as ours, and no PyChess credit or file is served"; picks use Classic deep / Classic soft double / Classic deep double instead of Ringing wood / Double knock / Big wood; counts 9, 9, 18 → 5, 4, 9.
 - `colosseum.spec.ts`: `jump()` logs `colosseumCheer:running` → logs no cheer and fetches no cheer file.
 
+## After merging main (#1118, the Handbook)
+- **The Handbook's credits line** is now: "**Music and chess sounds:** all original, made for HunChess. Every theme is written note by note, and every chess sound is built from scratch in code. No AI music generators, and nothing copied from anyone else's music." (`handbook.test.ts`: "No AI music or sound generators were used." → that line's two halves; its notice list no longer expects "PyChess", the tarball path, "Gregor Quendel", "CC BY 4.0".)
+- The internal handbook (`internal/faq-content.ts`, `docs/internal/handbook.md`) has the same credits as above; the two sound tests read the moved file; `piece-sounds.spec.ts`'s credit test reads `/handbook#hb-credits`.
+- Re-ran after the merge: typecheck; app + server unit tests (338 files, 5,038 passed); on phone `piece-sounds.spec.ts`, `sound.spec.ts`, `handbook.spec.ts` (10 passed).
+
 ## For the director
-- **Not done, waiting on #1118:** the Handbook `CREDITS` line and `handbook.test.ts` (drop "PyChess", the tarball path, "Gregor Quendel", "CC BY 4.0"; check "all original" and "No AI music or sound generators were used."). #1118 also carries the old credit in `packages/app/internal/faq-content.ts` and `docs/internal/handbook.md:767`, and moves the FAQ file my two tests read (`src/faq/content.ts`).
+- `npm run handbook:internal` rewrites four unrelated list lines of `docs/internal/handbook.md` on main (its committed copy is slightly stale); I changed only the two credit lines by hand.
 - `SOURCES.md` still says, as history, that the replaced knocks were PyChess's (only measured) and that Kenney's nine were removed.
+- CREDITS' "Everything else (pieces, sounds, …)" phrase is untouched, for the pieces PR.

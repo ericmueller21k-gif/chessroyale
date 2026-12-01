@@ -177,9 +177,9 @@ async function sheet() {
   }
 }
 
-/** The sheet's cells (the app's own table) and the picture's address in this build (from the FAQ's emblems). */
+/** The sheet's cells (the app's own table) and the picture's address in this build (from the Handbook's 1 v 1 emblems). */
 async function emblemRows(page: Page) {
-  await page.goto("/faq");
+  await page.goto("/handbook");
   const art = page.locator(".faq-emblems .re-art").first();
   await art.waitFor();
   const src = (await art.evaluate((e) => (e as HTMLElement).style.backgroundImage)).replace(/^url\("?|"?\)$/g, "");

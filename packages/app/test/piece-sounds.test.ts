@@ -215,7 +215,7 @@ describe("piece sounds: the classics are ours (Eric, Dec 1, 2026: \"Do letter A 
     for (const row of rows.values()) expect(row).toMatch(/\| Ours, no third-party rights \|$/);
     expect(existsSync(new URL("../public/sounds/pychess-sounds-source.tar.gz", import.meta.url))).toBe(false);
     expect(read("../public/licenses/third-party.txt")).not.toMatch(/pychess|piece sounds/i);
-    const faq = read("../src/faq/content.ts");
+    const faq = read("../internal/faq-content.ts");
     expect(faq).not.toMatch(/pychess/i);
     expect(faq).toContain("- **Classic piece sounds** and their variations: made by HunChess, in code, from nothing ([how each was made](/sounds/SOURCES.md)).");
     expect(read("../../../LICENSES.md")).toContain("Dec 1, 2026: no PyChess audio is left");

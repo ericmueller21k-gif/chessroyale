@@ -151,11 +151,11 @@ test("piece sounds: each Sound list is collapsed when Settings opens, a tap open
 });
 
 test("piece sounds: the classics and their variations are credited as ours, and no PyChess credit or file is served", async ({ page }) => {
-  // The credits are in the Handbook's last section (Eric, Nov 6). Ours since Dec 1 (Eric: "Do letter A over B.").
-  await page.goto("/faq#faq-credits");
-  const faq = page.locator("li", { hasText: "Classic piece sounds and their variations: made by HunChess, in code, from nothing" });
-  await expect(faq).toHaveCount(1);
-  await expect(faq.getByRole("link", { name: "how each was made" })).toHaveAttribute("href", "/sounds/SOURCES.md");
+  // The Handbook's credits say the chess sounds are all original and link the licenses file (Eric, Dec 1).
+  await page.goto("/handbook#hb-credits");
+  const credit = page.locator("section").filter({ has: page.locator("#hb-credits") });
+  await expect(credit).toContainText("Music and chess sounds: all original, made for HunChess.");
+  await expect(credit.getByRole("link", { name: "licenses", exact: true })).toHaveAttribute("href", "/licenses/third-party.txt");
   await expect(page.getByRole("link", { name: "PyChess" })).toHaveCount(0);
   const sources = await page.request.get("/sounds/SOURCES.md");
   expect(sources.ok()).toBe(true);
