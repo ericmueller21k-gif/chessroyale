@@ -23,4 +23,4 @@ Ranked 1 v 1 cheat detection (Eric, Dec 1: "1v1 is exactly where we need the big
 
 **Checks changed (old → new):** core `duel-fairplay.test.ts` rewritten for v2 (v1's per-move sum, other-games strength and `duelFastStrength` → the mixture, the anchor, priced moves; "alone moves / missing plies: watch" → none, S-a; the dispute reason's words); server `fairplay-duel-detection.test.ts`: M1's reason words, tests that expect a flag now price the sides first (the program's role), the digest line adds the pricing count; `account-data.test.ts` lists the new table and column; `handbook.test.ts` claims the new line (word cap unchanged); e2e `fairplay.spec.ts` the cheating test prices through the program, the tab's regex adds the level and p. New: D1, D2, S-b, S-c, the level and trail, prices, the look-back, the pricing cross-check. No guard test edited.
 
-**Ran:** typecheck; core, chess and server unit suites (1,877 + new); e2e `fairplay.spec.ts`'s two 1 v 1 tests (desktop, passing); the sim.
+**Ran:** typecheck; the core, chess, server and Handbook unit suites (4,143 passing); e2e `fairplay.spec.ts`'s two 1 v 1 tests (desktop, passing); the sim.
