@@ -5689,7 +5689,7 @@ export const FAIRPLAY = {
     /**
      * The same, against the engine server's check (src "server": the full network at `deep.nodes` over every legal move), which agrees
      * with a strong engine far more often than the devices' quicker search does: near its best about 86% of the time against the
-     * devices' 79%. Fitted on the simulation's engine users against an emulation of the server's search (packages/sim/data/
+     * devices' 76%. Fitted on the simulation's engine users against an emulation of the server's search (packages/sim/data/
      * fairplay-duel-deep.json.gz; reports/fairplay-duel.md). A game the server checked is read with these.
      */
     cheatServer: { best: [1.04, 0.29, 2.8], good: [3.79, -2.41, 2.62] } as { best: readonly number[]; good: readonly number[] },
@@ -5731,7 +5731,7 @@ export const FAIRPLAY = {
      * of them; `fast.minCounted` in all). Set on held-out people at 2400 to 2800 (reports/fairplay-duel.md, "Past Maia's range"):
      *   - `review` on the devices' check;
      *   - `server` when every game of the run was checked by the engine server: its full-depth search tells an engine's moves from a
-     *     strong person's far better than the devices' (held-out 2700: one game's evidence at most 12 against 18 on the devices');
+     *     strong person's far better than the devices' (a strong honest player's games read lower there, an engine user's higher);
      *   - `watch`, and at watch the newest `serverGames` of their games past the range go to the engine server first (tier 0, as their
      *     new games do), so a review follows from its check.
      */

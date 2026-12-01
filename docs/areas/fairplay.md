@@ -163,7 +163,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     range), decided with a settled deviation (`RANKED_1V1.rating.minRd`: about 2380, a new account seeded high from other modes too: N1),
     it's read at `levelMax` and marked (`hi`): measured against a weaker person than they are, only its own bars read the game (`above`:
     V2; Dec 1, top players). A server check's moves are priced again (its scored moves are its own) and read with the engine user's
-    chances against the server's search (`cheatServer`: near its best about 86% of the time, against the devices' 79%). Until a move
+    chances against the server's search (`cheatServer`: near its best about 86% of the time, against the devices' 76%). Until a move
     is priced it isn't read (as a ply nobody scored); the digest warns when a settled game waits `alertHours` for its prices.
   - **Settling** (`settleGame`: at once when every number it waits for is in, else by the schedule `settleMinutes` after the game,
     `residentWaitHours` against a resident): a person's moves come from the *other* side (a person's device, or the residents'
