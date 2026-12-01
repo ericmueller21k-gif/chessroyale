@@ -93,9 +93,9 @@ export interface DuelGameInput {
   /** Their rating `human.anchor.games` ranked games before this one (null: fewer games): the climb reads from it. */
   anchor?: number | null;
   /**
-   * The level they'd be read against is past Maia's range (duelAnchor: rating + 2 deviations past `human.levelMax`, nothing anchoring them
-   * lower), so the game is measured against a weaker person than they are: its moves count toward a watch only, never a review (the v2
-   * review's V2). Missing: worked out from the game's rating (duelGameAbove).
+   * The level they'd be read against is past Maia's range (duelAnchor: rating + 2 settled deviations past `human.levelMax`, nothing
+   * anchoring them lower), so the game is measured against a weaker person than they are: only one game's bars read it, a review from
+   * `fast.above` (the v2 review's V2; the delta review). Missing: worked out from the game's rating (duelGameAbove).
    */
   above?: boolean;
 }
@@ -382,8 +382,8 @@ export interface DuelGameSignals {
   finds: number;
   /**
    * The human-move check's evidence over the priced moves: all of them (a single device's adding at most `aloneCap`: a watch reads it),
-   * and the verified ones alone (a review reads only that; none in a game read past Maia's range, V2); the engine share it reads, and the
-   * level it's measured against.
+   * and the verified ones alone (a review over the games reads only that; none in a game read past Maia's range or anchored); the engine
+   * share it reads, and the level it's measured against.
    */
   evidence: number;
   verified: number;

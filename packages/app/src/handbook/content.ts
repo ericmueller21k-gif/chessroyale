@@ -151,7 +151,7 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
 - **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
 - **Fair play is protected in layers.**
   - Our servers check every online move, so an illegal move can never stand.
-  - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged automatically, and a person reviews each one.
+  - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
   - A real person reviews the case before anyone is banned.
   - A banned player can't come back with a new account.
   - Every ban can be appealed.

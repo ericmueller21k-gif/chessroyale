@@ -156,9 +156,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     were going in** (`L`, core `duelAnchor`): the lower of their rating now plus `human.anchor.rdTimes` deviations and their rating
     `human.anchor.games` games before (`A`, from fair play's own rating trail, `fairplay_duel_trail`) plus `human.anchor.growth`; a new
     account's is its rating's top (1500 ± 350: 2200). After a person's decision on their case, never below the top of their rating then
-    (their rating before their first game after it, plus 2 deviations: S2), so a cleared improver isn't read as who they were. Past
-    `human.levelMax` (the top of Maia's range; about 2380 for a settled account) it's read at `levelMax` and marked (`hi`): measured
-    against a weaker person than they are, the game counts toward a watch only (V2). A server check's moves are priced again (its scored moves are its own). Until a move
+    (their rating before their first game after it, plus 2 deviations: S2), so a cleared improver isn't read as who they were, nor above
+    the top of their rating now (N4: one who dropped since isn't read as the stronger player). Past `human.levelMax` (the top of Maia's
+    range), decided with a settled deviation (`RANKED_1V1.rating.minRd`: about 2380, a new account seeded high from other modes too: N1),
+    it's read at `levelMax` and marked (`hi`): measured against a weaker person than they are, only one game's bars read the game (V2). A server check's moves are priced again (its scored moves are its own). Until a move
     is priced it isn't read (as a ply nobody scored); the digest warns when a settled game waits `alertHours` for its prices.
   - **Settling** (`settleGame`: at once when every number it waits for is in, else by the schedule `settleMinutes` after the game,
     `residentWaitHours` against a resident): a person's moves come from the *other* side (a person's device, or the residents'
@@ -204,22 +205,27 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     own share, so switching the engine on only there is read in full. Three ways to a flag:
     - **Over the games:** the strongest run of the newest `minRun`+ games, their moves together. Points beside it: accuracy `accFrom`+
       above what their rating shows, results beyond their rating (z from `zFrom`), and a **climb** (`human.climb`): their rating past
-      `anchor.growth` above where it was `anchor.games` games before, beside `climb.evidence` or more. The climb's points count toward a
-      watch only (V1), and when the newest game is anchored below the top of their rating (the anchor already reads the climb) neither
-      the climb nor results add points (S5). **Watch** from `levels.watch` with `watchEvidence`; **review** from `levels.review` with
-      `evidenceMin` evidence (results and ratings never flag alone); never with fewer than `minGames` games of `minCounted`+ priced counted
-      moves.
+      `anchor.growth` above where it was `anchor.games` games before, beside `climb.evidence` or more. These points count toward a watch
+      only (V1 for the climb; the director's call, Dec 1, for accuracy and results: honest improvers and returning players win and play
+      above their rating too), and when the newest game is anchored below the top of their rating (the anchor already reads the climb)
+      neither the climb nor results add points (S5). **Watch** from `levels.watch` with `watchEvidence`; **review** from `levels.review`
+      of the evidence's points alone, with `evidenceMin` evidence; never with fewer than `minGames` games of `minCounted`+ priced counted
+      moves. A game anchored below the top of their rating counts toward a watch only (Dec 1: an honest improver's rating trails them,
+      and the anchor reads them lower still); a game past Maia's range never counts here.
     - **The fast path** (`fast`): one game's evidence over its agreed counted moves (`fast.minCounted` or more), `fast.one` or more,
-      or the newest two in a row `fast.two` or more: a review at once.
+      or the newest two in a row `fast.two` or more: a review at once. A game past Maia's range: a review from `fast.above` on its
+      agreed moves, a watch from `fast.one` (no honest 2400 or 2700 game in the sim reached `fast.above`). An anchored game: a watch from
+      `fast.one` (or `fast.two` over two in a row), never a review.
     - **The look-back** (`human.back`): at watch or review, their kept games before the window (at most `back.games`, since the case's
       last decision) are priced again against who they were before them (the oldest of them's level: `hbL`, `hb`), and what that adds
       over the same games against their own levels (the climb's own evidence) of `back.evidence` or more keeps a watch and goes on the
       case page, never a review on its own (V1: honest improvers crossed it more often than climbers did). A steady player's earlier games
       add nothing, however they play. Each side is asked once a decision, again only when that level moves `back.move` or more (S3).
-    A review reads only agreed moves (both devices, the residents' program, the engine server: `signals.verified`) of games within
-    Maia's range; every move a single device sent, and every game past it (`signals.above`), counts toward a watch. While a game of
-    theirs in the window waits for its prices (a new one, or one the engine server just checked), their level never falls: it stays
-    as it was until the prices come (S1). A game whose unverified or unscored moves would carry a flag the agreed ones don't yet (the fast
+    A review reads only agreed moves (both devices, the residents' program, the engine server: `signals.verified`); over the games,
+    only those of games within Maia's range and not anchored (`signals.above`, `signals.anchoredGames`). Every move a single device
+    sent counts toward a watch. While a game of theirs in the window waits for its prices (a new one, or one the engine server just
+    checked), their level never falls: it stays as it was until the prices come (S1). A side the program failed to price doesn't hold it
+    (the failure re-levels them at once), nor does a level kept before the case's last decision (N3). A game whose unverified or unscored moves would carry a flag the agreed ones don't yet (the fast
     path's bar crossed on every known move, or on what its missing plies could add; a watch or review read from them) is named in
     `serverFirst`: the player goes to watch and those games to the engine server at tier 0; once it confirms them, the flag follows.
     Clock use isn't scored (no premoves marked in 1 v 1, and no data shows it separates: the sim has no clock, and real games have no

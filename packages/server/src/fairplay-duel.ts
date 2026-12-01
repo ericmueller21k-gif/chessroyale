@@ -76,7 +76,7 @@ export interface DuelCounts {
 interface Stored {
   /**
    * The human-move check: the level the side is read against and their rating `human.anchor.games` games before (set as it settles);
-   * `hi`: that level is past Maia's range (the game counts toward a watch only: the v2 review's V2).
+   * `hi`: that level is past Maia's range, read with a settled deviation (only one game's bars read the game: the v2 review's V2, N1).
    */
   L?: number;
   A?: number | null;
@@ -209,7 +209,7 @@ function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | 
     missing: server ? 0 : (check.n?.missing ?? 0),
     level: mine?.L ?? null,
     anchor: mine?.A ?? null,
-    // (Past Maia's range: toward a watch only, V2. A side from before the level was kept: from its rating.)
+    // (Past Maia's range: one game's bars only, V2. A side from before the level was kept: from its rating.)
     ...(mine?.L !== undefined ? { above: mine.hi === 1 } : {}),
   };
 }
@@ -644,7 +644,8 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
     checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want, ...(u.length ? { u } : {}), ...(shared ? { sd: 1 as const } : {}), ...(Object.keys(dv).length ? { dv } : {}), ...(was?.p ? { p: was.p } : {}), ...(was?.f ? { f: was.f } : {}) };
   }
   // The human-move check's level for each person's side (who they were going in: their rating trail; never below the top of their rating
-  // at a person's last decision, S2; past Maia's range, a watch only, V2), and whether our residents' program has moves to price.
+  // at a person's last decision but never above their rating's top now, S2 and N4; past Maia's range, one game's bars only, V2), and
+  // whether our residents' program has moves to price.
   const pre = parseJson<Pre>(row.pre) ?? {};
   const trails: Partial<Record<Color, Trail>> = {};
   for (const c of people) {

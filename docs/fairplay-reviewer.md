@@ -102,7 +102,8 @@ devices agreed on, came from the other's device alone (`moves[].alone`: they cou
 missing; `check.sameDevice`: the two accounts share a device). A review rests only on agreed, residents' or server-checked moves:
 `signals.verified` is that evidence, `signals.evidence` everything. **The human-move check** (v2): every move is priced by Maia, a model
 of how people play at each level, at the level the player was going in (`signals.level`: the lower of their rating now and 50 games ago
-plus a margin for real improvement). The evidence is how much likelier their moves are from someone using an engine on a share of them
+plus a margin for real improvement; after a decision on their case, at least the top of their rating then, unless they've dropped
+below it since). The evidence is how much likelier their moves are from someone using an engine on a share of them
 (`signals.p`; at critical moments, where a person at that level usually goes wrong, `signals.pCrit`) than from that person;
 `signals.finds` counts moves near the engine's best that a person at that level almost never finds. Each game's `human` and each move's
 `person` (the chance a person at that level plays it), `crit` and `find` show where it comes from. Weigh the moves a person almost never
@@ -112,10 +113,14 @@ look-back** (`signals.back`): at watch, their earlier games are priced again aga
 adds over the same games at their own levels (a climb built on the engine; a steady player's is 0). It keeps a player at watch and
 never makes a review on its own, because honest players who improve quickly cross it too: weigh it beside the games themselves. A
 player who improved for real plays more like a stronger person in their recent games as well; a climb built on the engine shows the
-moves a person almost never finds. **Past Maia's range** (`signals.above`): a player rated near the top (their rating with two
-deviations past 2500) is measured against a weaker person than they are, so their games give a watch at most; look at the moves
-themselves, and a report still opens a review. `signals.anchored`: the level was held below their rating by where they were 50 games
-ago, so the climb and their results add no points (the anchor already reads the climb). **One game can be enough** (`signals.fast`: one game's evidence
+moves a person almost never finds. **Past Maia's range** (`signals.above`): a player rated about 2380 or more (their rating
+plus two settled deviations past 2500; a new account seeded high from other modes is read the same way, not by its wide new-account
+deviation) is measured against a weaker person than they are, so each of those games counts alone: one game of evidence 16 or more is a
+review, 11 or more a watch, and those games never add up over the window. Look at the moves themselves; a report still opens a review.
+`signals.anchoredGames`: games whose level was held below their rating by where they were 50 games before. They count toward a watch
+only, because an honest improver's or returning player's rating trails them and the anchor reads them lower still; when the newest is
+one (`signals.anchored`), the climb and their results add no points either. Accuracy and results never make a review on their own: a
+review rests on the moves' evidence alone, so weigh them beside the moves. **One game can be enough** (`signals.fast`: one game's evidence
 over `fast.one`, or two in a row over `fast.two`, against an honest player at the top of their rating going in): read that game's
 moves. **Disputes** (`signals.disputes`): in a game of theirs the two devices sent different numbers for the same moves (theirs or
 their opponent's); two honest devices match exactly, so one of the two devices lied, but a dispute alone doesn't say which. It's
