@@ -1,5 +1,5 @@
 /**
- * The judge: a chess piece in the board's own style (white with a black outline, cburnett-like) that's a gavel,
+ * The judge: a chess piece in the board's own style (white with a black outline) that's a gavel,
  * standing on a wooden sound block. `slam` swings the gavel down onto the block.
  */
 export function GavelPiece({ slam = false }: { slam?: boolean }) {

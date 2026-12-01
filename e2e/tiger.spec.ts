@@ -499,7 +499,7 @@ test("Babur's balloon on the board is as tall as a queen piece on its square: it
   await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=tiger&balloon=queen&stage=4");
   await bossAloneFromHome(page);
   await yourMove(page);
-  // A queen piece on the board, drawn: its art's own height (the cburnett queen's silhouette, by its alpha) on its square.
+  // A queen piece on the board, drawn: its art's own height (the queen's silhouette, by its alpha) on its square.
   const queenH = await page.evaluate(async () => {
     const piece = document.querySelector<HTMLElement>(".hb-board piece.queen.white");
     const url = piece && getComputedStyle(piece).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1];
@@ -676,7 +676,7 @@ async function pumpBalloonTop(page: Page): Promise<number> {
   });
 }
 
-/** The board's queen piece's drawn height (CSS px): the cburnett queen's art by its alpha, drawn 400 px tall for a fine measure. */
+/** The board's queen piece's drawn height (CSS px): the queen's art by its alpha, drawn 400 px tall for a fine measure. */
 async function queenPieceHeight(page: Page): Promise<number> {
   return page.evaluate(async () => {
     const piece = document.querySelector<HTMLElement>(".hb-board piece.queen.white");

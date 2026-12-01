@@ -15,7 +15,6 @@ Oct 12, 2026; update it in the same PR as anything that adds or removes a third-
 | Preact | 10.29.8 | MIT | main chunk | `/licenses/third-party.txt`, linked from Settings and the FAQ |
 | chess.js | 1.4.0 | BSD-2-Clause | main chunk (its license comment kept in it too) | `/licenses/third-party.txt` |
 | Vite's runtime helper (module preloading) | 5.4.21 | MIT | main chunk | `/licenses/third-party.txt` |
-| The cburnett pieces (Colin M.L. Burnett) | Commons, 2006 | BSD (3-clause), chosen from the author's GFDL / BSD / GPL | the CSS (inlined) | `/licenses/pieces.txt`, Settings and the FAQ; `packages/app/src/board/pieces/SOURCES.md` |
 
 Nothing else: the build's module list has no other package (`npm run build`; the audit script lists each module's
 package, version, license and size).
@@ -44,7 +43,8 @@ package, version, license and size).
   (`/engine/stockfish-source.tar.gz`). Both are linked from Settings, the FAQ and `/licenses/third-party.txt`. Still
   to watch: the Maia archive relies on CSSLab keeping its checkpoint revision public (else we host it).
 - Fixed in this audit: the cburnett pieces
-  re-sourced under BSD (they came in through chessground's GPL CSS); the fonts' copyright notices and license, and the
+  re-sourced under BSD (they came in through chessground's GPL CSS; since Dec 1, 2026 the pieces are our own, drawn for
+  HunChess: `packages/app/src/board/pieces/SOURCES.md`, no notice needed); the fonts' copyright notices and license, and the
   notices for Preact, chess.js and Vite's helper, now ship with the app (`/licenses/third-party.txt`) and are linked
   from Settings and the FAQ.
 - **Dec 1, 2026: no PyChess audio is left** (Eric, on our own knocks beside the old ones: "Do letter A over B. A is

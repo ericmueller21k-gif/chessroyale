@@ -1,6 +1,6 @@
 /*
- * The pieces: the cburnett set by Colin M.L. Burnett, under the BSD license (board/pieces/LICENSE.txt; where each file
- * comes from: board/pieces/SOURCES.md). Every <piece class="white pawn"> in the game: on the board (.hb), on everything
+ * The pieces: HunChess's own set, drawn for the game (board/pieces/SOURCES.md; every file is written by
+ * scripts/pieces/build.mjs). Every <piece class="white pawn"> in the game: on the board (.hb), on everything
  * drawn over it or elsewhere with pieces (marked .hb-pieces) and in the promotion picker. The build inlines each file,
  * so the pieces show on the board's first frame.
  */
@@ -25,22 +25,22 @@
   pointer-events: none;
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.pawn.white {
-  background-image: url("./pieces/cburnett/Chess_plt45.svg");
+  background-image: url("./pieces/hunchess/wp.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.pawn.black {
-  background-image: url("./pieces/cburnett/Chess_pdt45.svg");
+  background-image: url("./pieces/hunchess/bp.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.knight.white {
-  background-image: url("./pieces/cburnett/Chess_nlt45.svg");
+  background-image: url("./pieces/hunchess/wn.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.knight.black {
-  background-image: url("./pieces/cburnett/Chess_ndt45.svg");
+  background-image: url("./pieces/hunchess/bn.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.bishop.white {
-  background-image: url("./pieces/cburnett/Chess_blt45.svg");
+  background-image: url("./pieces/hunchess/wb.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.bishop.black {
-  background-image: url("./pieces/cburnett/Chess_bdt45.svg");
+  background-image: url("./pieces/hunchess/bb.svg");
 }
 /* Alfil's elephants (bishops in every way, drawn with their own art; board/pieces/SOURCES.md): a bishop the board marks
    as one (BoardProps.elephants), or a piece drawn over the board as one. */
@@ -51,25 +51,25 @@
   background-image: url("./pieces/alfil/elephant-black.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.rook.white {
-  background-image: url("./pieces/cburnett/Chess_rlt45.svg");
+  background-image: url("./pieces/hunchess/wr.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.rook.black {
-  background-image: url("./pieces/cburnett/Chess_rdt45.svg");
+  background-image: url("./pieces/hunchess/br.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.queen.white {
-  background-image: url("./pieces/cburnett/Chess_qlt45.svg");
+  background-image: url("./pieces/hunchess/wq.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.queen.black {
-  background-image: url("./pieces/cburnett/Chess_qdt45.svg");
+  background-image: url("./pieces/hunchess/bq.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.king.white {
-  background-image: url("./pieces/cburnett/Chess_klt45.svg");
+  background-image: url("./pieces/hunchess/wk.svg");
 }
 :is(.hb, .hb-pieces, .promo-piece) piece.king.black {
-  background-image: url("./pieces/cburnett/Chess_kdt45.svg");
+  background-image: url("./pieces/hunchess/bk.svg");
 }
 /* Don Dough's gold pieces (Gold Plate: board/pieces/SOURCES.md, "Don Dough's gold pieces"): a piece the board marks gold
-   (BoardProps.gold), or one drawn over the board as gold; the board's own pieces recolored, the same shapes. */
+   (BoardProps.gold), or one drawn over the board as gold; our pieces in gold, the same shapes. */
 :is(.hb, .hb-pieces) piece.queen.gold.white {
   background-image: url("./pieces/zebra/gold-ql.svg");
 }

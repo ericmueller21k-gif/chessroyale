@@ -378,13 +378,13 @@ export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): Hand
 
 /**
  * Credits and licenses (in the terms): three lines (Eric, Dec 1: "I'm so tired of all these giant paragraphs"). Every other required
- * notice (the pieces, FluidR3, the fonts, Preact and chess.js) is in
+ * notice (FluidR3, the fonts, Preact and chess.js) is in
  * /licenses/third-party.txt, the file the last line opens.
  */
 export const CREDITS = `
 - **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
 - **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
-- **Everything else** (pieces, sounds, fonts, libraries): [licenses](/licenses/third-party.txt)
+- **Everything else** (sounds, fonts, libraries): [licenses](/licenses/third-party.txt)
 - **Music and chess sounds:** all original, made for HunChess. Every theme is written note by note, and every chess sound is built from scratch in code. No AI music generators, and nothing copied from anyone else's music.
 `;
 
