@@ -129,7 +129,7 @@ function BoardColorsChoice() {
     <div class="ps-picker">
       <span class="fd-toggle-text">
         <strong>Board colors</strong>
-        <span>The dark squares, on every board you see. Only you see them: other players keep their own.</span>
+        <span>The color of the dark squares on every board. Only you see your choice.</span>
       </span>
       <div class="bcol-list" role="radiogroup" aria-label="Board colors">
         {BOARD_COLORS.map((id) => (
@@ -296,19 +296,19 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             setMuted(!on);
           }}
         >
-          Piece sounds, ticks, the reveal, and the queue's pops.
+          Every sound in the game.
         </Toggle>
         <Toggle title="Music" checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
-          {isMuted() ? "Off with the sound. Switch Sound on to hear it." : "Each boss's theme, through the battle."}
+          {isMuted() ? "Turn on Sound to hear the music." : "Each boss's theme during the battle."}
         </Toggle>
         <Toggle title="Vibration" checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
-          {greyed ?? "A light tick as you pick up a piece and as you move, and a buzz at a few boss moments."}
+          {greyed ?? "A light tick when you pick up and move a piece, and a buzz at some boss moments."}
         </Toggle>
         <SoundPicker title="Move sound" options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
-          What a piece makes as it lands, in every mode. Tap {"\u25B6\uFE0E"} to hear one.
+          The sound a piece makes as it lands. Tap {"\u25B6\uFE0E"} to hear one.
         </SoundPicker>
         <SoundPicker title="Capture sound" options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)}>
-          When a piece takes another. Pick any with any move sound.
+          The sound when a piece takes another.
         </SoundPicker>
         <SoundPicker
           title="Reveal sound"
@@ -320,7 +320,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           }}
           hear={(id) => previewReel(id as ReelVoice)}
         >
-          The roulette while the crowd's move is chosen, then three tones as it lands.
+          The sound while the crowd's move is being chosen.
         </SoundPicker>
       </section>
 
@@ -335,7 +335,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             setCrowdAnimations(on);
           }}
         >
-          Every pick shows on the board as a ghost piece on its square. Off: just the names over each picked square.
+          Each pick shows as a ghost piece on its square. When it's off, you see only names over the picked squares.
         </Toggle>
         <Toggle
           title="Motion trail"
@@ -346,7 +346,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             setCrowdTrail(on);
           }}
         >
-          Watch every pick fly from its piece to its square.
+          Each pick flies from its piece to its square.
         </Toggle>
         <Toggle
           title="Premoves"
@@ -356,12 +356,12 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             if (!on) clearAllPremoves();
           }}
         >
-          Move ahead while it's the other side's turn: your move plays the moment your turn comes. A phone holds one (a tap
-          cancels it); a computer lines up several (a right-click cancels them).
+          Make your move during the other side's turn, and it plays as soon as your turn comes. A phone holds one move (tap to
+          cancel it), and a computer can line up several (right-click to cancel).
         </Toggle>
         <Toggle title="Arrows and highlights" checked={boardMarksOn()} disabled={!mouse} onChange={setBoardMarksOn}>
-          With a mouse: right-drag for an arrow, right-click to color a square (hold Ctrl, Alt or Shift for other colors). A
-          left-click clears them. Only you see them.
+          With a mouse, right-drag to draw an arrow and right-click to color a square (hold Ctrl, Alt or Shift for other colors).
+          A left-click clears them, and only you see them.
         </Toggle>
       </section>
 
@@ -375,8 +375,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       <section class="fd-section">
         <h2 class="fd-label">CHAT</h2>
         <Toggle title="Chat" checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
-          Players' typed messages: the global chat on a computer. Off by default; we filter hate speech and slurs, and you can report
-          anyone by tapping their name. {account().profile?.user.signedIn ? "Kept with your account." : "Kept on this device."}
+          Messages other players type. We filter hate speech and slurs, and you can report anyone by tapping their name.
         </Toggle>
         {turnOn.notice}
       </section>
@@ -391,7 +390,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             setChatOff(!on);
           }}
         >
-          Preset lines and emoji in online matches (no typing): pick yours in your profile, under Quick chat and emoji. Off: no messages show, and you send none.
+          Preset lines and emoji in online matches. Pick yours in your profile, under Quick chat and emoji. When it's off, you don't see or send any.
         </Toggle>
       </section>
 

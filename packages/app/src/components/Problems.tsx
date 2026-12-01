@@ -41,8 +41,8 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, { 
 /** The feedback sheet's kinds, as its choice shows them; a bug comes with this device's diagnostics. */
 const KINDS: { id: ReportKind; emoji: string; label: string; placeholder: string; hint: string; thanks?: string }[] = [
   { id: "bug", emoji: "🐞", label: "Report a bug", placeholder: "What happened? (optional)", hint: "Sent with details of this screen and device, to help us fix it." },
-  { id: "feedback", emoji: "💬", label: "Feedback", placeholder: "What do you think?", hint: "Just your note: nothing else is sent.", thanks: "Thanks for your feedback!" },
-  { id: "idea", emoji: "💡", label: "Suggest an idea", placeholder: "What's your idea?", hint: "Just your note: nothing else is sent.", thanks: "Thanks for the idea!" },
+  { id: "feedback", emoji: "💬", label: "Feedback", placeholder: "What do you think?", hint: "Only your note is sent.", thanks: "Thanks for your feedback!" },
+  { id: "idea", emoji: "💡", label: "Suggest an idea", placeholder: "What's your idea?", hint: "Only your note is sent.", thanks: "Thanks for the idea!" },
 ];
 
 /** The feedback sheet: closed, or open on a kind; kept here so anything can open it (the match menu, Settings). */
@@ -125,7 +125,7 @@ export function ReportSheet() {
                 <textarea class="fp-appeal" rows={3} maxLength={500} aria-label={kind.placeholder} placeholder={kind.placeholder} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
               </>
             )}
-            <p class="fd-sub">{young ? "Sends details of this screen and device, to help us fix a bug. Nothing you type." : kind.hint}</p>
+            <p class="fd-sub">{young ? "Only details of this screen and device are sent, to help us fix bugs." : kind.hint}</p>
             {answer && (
               <p class="fd-sub rp-error" role="alert">
                 {answer.error}
