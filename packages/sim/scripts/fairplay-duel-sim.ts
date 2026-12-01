@@ -305,6 +305,7 @@ function humanMistake(p: Pos, level: number): number {
 // ---------------- Careers ----------------
 
 const HOUR = 3_600_000;
+const KEEP_PLAYED = !!process.env.DUEL_COMPOSITE;
 const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
 
 /** One game as played: the positions and moves (to price again at another level for the look-back). */
@@ -370,7 +371,8 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const r = rng();
     const score = r < e - draw / 2 ? 1 : r < e + draw / 2 ? 0.5 : 0;
     out.push({ id: `g${n}`, at: n * HOUR, moves, source: "devices", score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null, ...(missing ? { missing } : {}) });
-    played.push(pl);
+    // (Kept only for DUEL_COMPOSITE's diagnostics: the report's careers would need gigabytes for it.)
+    if (KEEP_PLAYED) played.push(pl);
     me = glickoUpdate(me, { rating: opp, rd: 80 }, score);
     ratings.push(me.rating);
   }

@@ -1,19 +1,18 @@
 # Ranked 1 v 1 detection v2: the human-move check (Dec 1, 2026)
 
 Eric (Dec 1): "flagged in about 25 moves, not 10 games"; "what if somebody ... slowly cheats up to 2,000?". Numbers:
-`reports/fairplay-duel.md`; settings `FAIRPLAY.duel.human`; how: [fairplay.md](../areas/fairplay.md).
+`reports/fairplay-duel.md`; how: [fairplay.md](../areas/fairplay.md).
 
-- **Each move against a person at their level:** Maia-3's chances, 30% blended with v1's fitted ones (unblended, held-out people were
-  flagged several times as often), as a mixture: an engine on a share of moves, critical moments with their own share. One move tells
-  3.9 times what v1's did.
-- **Priced on our residents' host:** phones can't run Maia beside the next game and a player's device can't price their own moves
-  ($0.08 per 1,000 games). Same build, same numbers to the last digit. Untested: Maia on Safari (a device path would allow ±0.0002), and
-  Stockfish on real phones (N-b: read the crowd lobby's phone disagreement logs before leaning on `disputeWatch`).
-- **The anchor:** the rating 50 games ago plus 150, not the lowest (a slump would anchor an honest player below themselves).
-- **The look-back** counts only what judging earlier games as who they were adds: steady players add nothing.
+- **The honest number is the held-out one:** Maia reads people drawn from Maia as 0 by construction. Held-out people
+  (Stockfish's limited strength) at a steady level: **10.7 per 1,000** reviewed within 30 games. Per 1,000 over
+  100 games: improving 1300 to 1800 in 50 games, 225; 1500 to 1800 in 100, 85. Returning 400 above their rating, 133; at 2400, 8.
+- **Bars:** fast path 11 for one game, 15 for two, set to that rate. Engine on every move, after game 1: 61% at 1200 to 25% at 2100,
+  new accounts 18%; 99% within 5. At 40% of moves, 51% within 30 games; 30%, almost never; critical moments only, 84% within 5. At 5
+  per 1,000 (12/16, games 20/22): after game 1, 53% to 15%.
+- **Each move against a person at their level:** Maia-3's chances blended 30% with v1's, as a mixture, priced on our residents' host.
+  Untested: Stockfish on real phones (N-b: read the crowd lobby's phone disagreement logs before leaning on `disputeWatch`).
+- **The anchor:** the rating 50 games ago plus 150; after a person's decision, never below their rating's top then.
+- **The look-back and the climb raise a watch only:** honest improvers crossed the look-back more often than climbers did.
+- **Past Maia's range** (rating plus 2 deviations past 2500): a watch only. Maia has no people there to set a raised bar on. The cost:
+  engine users settled past about 2380 are watched, never reviewed by detection; a report still opens a review.
 - **Clock:** no data separates it; shown on the case page.
-- **Bars:** people drawn from Maia: 0 per 1,000 over 30 games; held out 28; stress 0.8. Every-move users after game 1: 17% (2400)
-  to 74% (1200), new accounts 32%; 97-100% within 5. Critical moments only: 93% within 5. Slow climbers: 77% by game 100, at +417.
-  30% part-timers: 5% or fewer in 30 games. "Most after game 1", "30% within 5" and "climbers before +300" aren't met: not bought
-  with honest flags. Watch at 12 (at 8, half the held-out people sat at watch). Faster bars (8/12): 84 held-out flags per 1,000,
-  Eric's call.
