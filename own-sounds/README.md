@@ -1,10 +1,15 @@
-# Our own move and capture sounds (Dec 1, 2026): second try
+# Our own move and capture sounds (Dec 1, 2026): third try
 
 Eric, Dec 1: "try to make our own sounds... just two of the sounds, the move sound and the capture sound, and then pair it
 next to the current ones we have, and I'll see if it's acceptable."
 
 Eric on the first try: "ours sound like they're just like muted a bit... the other ones just sound crisper... there's no
-issue with the sound or like the style." **This second try fixes that**: the same knocks, with the crispness added.
+issue with the sound or like the style." The second try added the crispness.
+
+Eric on the second try: "I think the move is fine", but today's has "a slight little noise behind it that just makes it
+sound like a more authentic move... some texture"; "the second part of the capture sound is still really muted where
+theirs isn't"; and "the 1-2 sort of like beat doesn't seem to match... I wanted to match the exact rhythm."
+**This third try answers those three** (see "The third try" below).
 
 **To listen:** open `listen.html` (seven tap-to-play buttons), or play `compare.mp3` (about 5 seconds): today's move, ours
 A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
@@ -12,17 +17,45 @@ A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
 | File | What it is |
 | --- | --- |
 | `current-move.mp3`, `current-capture.mp3` | Today's defaults (PyChess, GPL-3.0), byte-for-byte copies. For comparison only. |
-| `ours-move-a.mp3` | **Crisp, like today's.** The knock with today's amount of snap in the highs. |
-| `ours-move-b.mp3` | **Crisper still.** The same knock, the snap 4 dB louder. |
-| `ours-capture-a.mp3` | **Crisp, like today's.** A bright click, a beat (153 ms), then the soft landing on the board. |
-| `ours-capture-b.mp3` | **Crisper still.** The same, the snap 4 dB louder. |
+| `ours-move-a.mp3` | **Closest match.** The crisp knock, plus a tiny re-touch 3 ms later and a faint rough ring behind it for 20 ms (the texture). |
+| `ours-move-b.mp3` | **More texture.** The same, the texture 4 dB louder. |
+| `ours-capture-a.mp3` | **Closest match.** Today's rhythm contact for contact, a clear (not muted) landing, and texture after each part. |
+| `ours-capture-b.mp3` | **Louder landing, more texture.** The same, the second part 3 dB louder and the texture 4 dB louder. |
 | `compare.mp3`, `listen.html` | The side-by-sides. They hold PyChess audio, so they are for listening only: never shipped. |
 | `make-sounds.py` | The script that made ours: `python3 own-sounds/make-sounds.py` (numpy and ffmpeg). `--all` also writes every candidate, the first try's among them. |
 
 No game code changed. The four `ours-` files are the same format and the same size in bytes as today's (mono, 44.1 kHz,
 96 kbit/s mp3; 1,298 and 3,806 bytes), so the one Eric likes can replace `move.mp3` or `capture.mp3` in a later PR.
 
-## Why the first try sounded muted, and the fix
+## The third try: texture, the landing, the rhythm
+
+Today's two sounds were measured again in 1 ms steps, by frequency band. Three things showed that ours lacked:
+
+- **Texture.** After the hit, today's move does not die away cleanly: its wood keeps ringing, roughly, about 25 dB
+  under the hit, for a further 20 ms, and the piece touches a second time 3 ms after the first. The capture does the
+  same for about 45 ms after each of its two parts. Ours now has both: a re-touch, and the same resonances kept faintly
+  ringing by a stream of tiny random touches, then let go.
+- **The muted landing.** At the capture's second part, today's 500 to 2,000 Hz is only about 6 dB under its low thump.
+  Ours was 20 dB under: a dull thud. The landing now has eleven resonances from 95 to 1,560 Hz, a quicker contact and
+  a little snap.
+- **The rhythm.** Today's capture is not two contacts but six: the click, a re-touch 6 ms later, the landing 151.5 ms
+  after the click, and three more touches 3, 11 and 17 ms after that. Ours had the click, the landing (3 ms late) and
+  one settle. Ours now has the same six at the same times.
+
+Loudness in 5 ms steps (dB), today's capture against ours A:
+
+| ms | 0 | 5 | 10 | 15 | 20 | 30 | 40 | ... | 155 | 160 | 165 | 170 | 175 | 185 | 195 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Today's | −17 | −15 | −23 | −31 | −37 | −41 | −42 | silence | −23 | −30 | −34 | −37 | −41 | −43 | −44 |
+| Ours A | −17 | −16 | −21 | −31 | −35 | −41 | −40 | silence | −23 | −25 | −30 | −33 | −37 | −42 | −46 |
+| Second try | −14 | −19 | −29 | −37 | −41 | −51 | −60 | silence | −25 | −25 | −30 | −38 | −43 | −49 | −58 |
+
+And the landing's 500 to 2,000 Hz at its loudest 5 ms: today's −30, ours A −29, the second try −45.
+
+Still different: ours A's landing holds a few dB louder than today's from 160 to 175 ms, and it has more body from 200
+to 500 Hz (25% of the energy against 11%).
+
+## Why the first try sounded muted, and the fix (the second try)
 
 The first try matched today's length, loudness and main resonances, and the table it was judged by rounded to whole
 percents of energy, which hid the cause: **the first try had almost nothing above 3 kHz.** Today's knocks carry only a
@@ -33,14 +66,12 @@ each sound's total:
 | --- | --- | --- | --- | --- | --- | --- |
 | Today's move | −24 | −33 | −39 | −39 | −46 | 17.4 dB |
 | First try (muted) | −31 | −49 | −67 | −69 | −75 | 15.1 dB |
-| **Ours move A** | −22 | −31 | −34 | −37 | −40 | 16.6 dB |
-| Ours move B | −19 | −27 | −29 | −34 | −36 | 16.5 dB |
+| **Ours move A** (third try) | −22 | −30 | −34 | −37 | −40 | 16.2 dB |
 | Today's capture | −8 | −11 | −17 | −29 | −38 | 23.3 dB |
 | First try (muted) | −9 | −14 | −31 | −48 | −57 | 25.0 dB |
-| **Ours capture A** | −10 | −10 | −14 | −26 | −31 | 26.1 dB |
-| Ours capture B | −10 | −10 | −10 | −23 | −28 | 25.7 dB |
+| **Ours capture A** (third try) | −10 | −10 | −14 | −27 | −32 | 25.3 dB |
 
-Three changes, all in the script:
+Three changes in the second try, all in the script:
 
 - **A snap at each contact:** a burst of hiss a millisecond or two long, shaped across 2.5 to 16 kHz, on top of the
   resonances. This is the crispness.
@@ -52,11 +83,13 @@ Three changes, all in the script:
 
 All in code, from nothing: no samples and no recordings. One contact is a very short push (a smooth bump under a
 millisecond long, plus a pinch of noise) that rings a handful of damped resonances (sines that die away, the high ones
-in about 2 ms, the low ones in about 10 ms), with the snap on top.
+in about 2 ms, the low ones in about 10 ms), with the snap on top and the texture behind.
 
-- **Move:** one contact through nine resonances between 225 and 1,200 Hz, most of the energy from 660 to 1,080 Hz.
-- **Capture:** a hard click (ten resonances up to 3.5 kHz, strongest around 1.9 to 2 kHz), then 153 ms later a quiet,
-  low landing (strongest at 335 Hz, 15 dB under the click), and 13 ms after that a still quieter settle.
+- **Move:** a contact through nine resonances between 225 and 1,200 Hz (most of the energy from 660 to 1,080 Hz), a
+  quieter re-touch 3 ms later, and 20 ms of texture.
+- **Capture:** a hard click (ten resonances up to 3.5 kHz, strongest around 1.9 to 2 kHz) and its re-touch, then
+  151.5 ms later the landing (strongest at 332 Hz, 14 dB under the click) and its three re-touches, with texture
+  after both parts.
 
 Today's files were **measured only**: length, loudness, attack, decay, the main resonances and how the energy splits
 across the spectrum. The targets are plain numbers in the script. None of PyChess's audio is in ours: nothing copied,
@@ -71,18 +104,18 @@ the peak to the peak. "Falls" is how long after its loudest point the sound is 1
 | file | ms | LUFS (400 ms block) | peak dBFS | attack ms | falls 10 / 20 / 30 dB after (ms) | centroid Hz | energy % in 0-200, 200-500, 500-1000, 1000-2000, 2000-4000, 4000-22050 Hz |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `current-move.mp3` | 42 | -31.3 | -3.9 | 0.7 | 4 / 7 / 19 | 837 | 1 / 3 / 68 / 27 / 0 / 0 |
-| `ours-move-a.mp3` | 42 | -31.3 | -4.8 | 0.8 | 3 / 7 / 12 | 858 | 0 / 6 / 65 / 28 / 1 / 0 |
-| `ours-move-b.mp3` | 42 | -31.3 | -4.9 | 0.9 | 3 / 7 / 12 | 876 | 0 / 6 / 65 / 27 / 2 / 0 |
+| `ours-move-a.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 11 / 21 | 839 | 0 / 7 / 66 / 26 / 1 / 0 |
+| `ours-move-b.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 12 / 23 | 843 | 0 / 7 / 65 / 27 / 1 / 0 |
 | `current-capture.mp3` | 239 | -29.4 | -5.6 | 1.0 | 4 / 12 / 28 | 1765 | 2 / 11 / 9 / 51 / 24 / 2 |
-| `ours-capture-a.mp3` | 239 | -29.4 | -2.7 | 1.3 | 4 / 9 / 19 | 1674 | 3 / 19 / 11 / 43 / 20 / 5 |
-| `ours-capture-b.mp3` | 239 | -29.2 | -3.0 | 1.3 | 4 / 8 / 18 | 1897 | 3 / 18 / 10 / 39 / 21 / 10 |
+| `ours-capture-a.mp3` | 239 | -29.4 | -3.2 | 1.3 | 4 / 14 / 30 | 1566 | 2 / 25 / 12 / 39 / 18 / 4 |
+| `ours-capture-b.mp3` | 239 | -29.4 | -3.8 | 1.3 | 4 / 16 / 41 | 1379 | 2 / 34 / 12 / 33 / 15 / 3 |
 
 Length and loudness match today's (42 and 239 ms; −31.3 and −29.4 LUFS), so neither would sound louder or quieter in
-the game. Still different: ours end a little sooner (30 dB down after 12 and 19 ms; today's 19 and 28 ms), and the
-capture has a bit more body from 200 to 500 Hz (19% against 11%).
+the game. With the texture, ours now die away as slowly as today's (30 dB down after 21 and 30 ms; today's 19 and 28).
 
 ## The picks
 
-**A for both**: it puts back what was missing, to today's level (a few dB over, on purpose, so it can't land muted
-again). B is there in case A is still not crisp enough. Both were chosen by measurement, not by ear: Eric's ear decides.
-The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and ours alike.
+**A for both**: the closest match to today's on every measure here. B turns up the one thing Eric asked for (texture;
+and for the capture, the landing too) in case A is still shy of it. Both were chosen by measurement, not by ear:
+Eric's ear decides. The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and
+ours alike.

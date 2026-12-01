@@ -59,9 +59,11 @@ def snap(shape, decay_ms, rng):
     return x / np.abs(x).max()
 
 
-def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160, crisp=None):
+def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160, crisp=None, rattle=None):
     """One contact: the push through each resonance. modes: (frequency Hz, decay ms, gain).
-    crisp: (level dB against the knock's peak, decay ms, shape) adds the snap of the contact on top."""
+    crisp: (level dB against the knock's peak, decay ms, shape) adds the snap of the contact on top.
+    rattle: (level dB against the knock's peak, hold ms) adds the texture behind it: the same wood kept faintly
+    ringing by a stream of tiny random touches for `hold` ms (a piece never lands perfectly still), then let go."""
     rng = np.random.default_rng(seed)
     n = int(length_ms / 1000 * SR)
     t = np.arange(n) / SR
@@ -75,6 +77,13 @@ def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160, cr
         level_db, decay_ms, shape = crisp
         hiss = snap(shape, decay_ms, rng)[:n]
         x[: len(hiss)] += hiss * 10 ** (level_db / 20)
+    if rattle is not None:
+        level_db, hold_ms = rattle
+        hold = int(hold_ms / 1000 * SR)
+        touches = rng.standard_normal(n)
+        touches[hold:] *= np.exp(-np.arange(n - hold) / (0.002 * SR))
+        r = highpass(np.convolve(touches, ring)[:n], floor_hz)
+        x += r / np.abs(r).max() * 10 ** (level_db / 20)
     return x / np.abs(x).max()  # peak 1, so the gains in place() are peak against peak
 
 
@@ -137,6 +146,41 @@ def capture(click=CLICK, land=LAND, gap_ms=153, land_db=-15, settle_db=-13, clic
     return place(total, *parts)
 
 
+# ---------- the third try (Eric, Dec 1: the move needs "some texture sound" behind it; the capture's second part is
+# "still really muted", and its 1-2 rhythm isn't today's) ----------
+# What measuring today's knocks at 1 ms steps showed, and what these add:
+#   - a piece doesn't land once: it touches again about 3 ms later (the move), 6 ms later (the capture's click) and
+#     three more times within 17 ms of landing (the capture's second part). Those re-touches are the rhythm.
+#   - after each contact the wood keeps faintly ringing, roughly, for 20 to 45 ms: the texture.
+#   - the landing is not dull: its 500 to 1,500 Hz is only about 6 dB under its low thump.
+LANDING = [(95, 10, 0.15), (166, 9, 0.50), (332, 8, 1.00), (480, 5, 0.30), (633, 4.5, 0.60), (760, 4, 0.45),
+           (831, 4, 0.45), (1005, 3, 0.20), (1150, 3, 0.18), (1390, 2.5, 0.15), (1560, 2.5, 0.10)]
+
+
+def move3(texture_db=0, lead_ms=3.9):
+    total = TARGET["move"]["ms"]
+    return place(total,
+                 (lead_ms, 0, knock(MOVE_WOOD, total, 0.5, 0.15, crisp=(-15, 1.5, MOVE_SNAP), rattle=(MOVE_RATTLE + texture_db, 19))),
+                 (lead_ms + 3, MOVE_RETOUCH, knock(scale(MOVE_WOOD, 1.03), 30, 0.5, 0.15, seed=2, crisp=(-17, 1.5, MOVE_SNAP))))
+
+
+def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5):
+    total = TARGET["capture"]["ms"]
+    at = lead_ms + gap_ms
+    land = lambda freq, seed, rattle=None: knock(scale(LANDING, freq, 0.6), 80, 0.6, 0.15, seed=seed, floor_hz=110,
+                                                 crisp=(-22, 1.5, MOVE_SNAP), rattle=rattle)
+    return place(total,
+                 (lead_ms, 0, knock(CLICK, 80, 0.25, 0.25, crisp=(-4, 2.0, CLICK_SNAP), rattle=(CLICK_RATTLE + texture_db, 40))),
+                 (lead_ms + 6, -10, knock(scale(CLICK, 0.97), 40, 0.3, 0.2, seed=5, crisp=(-6, 2.0, CLICK_SNAP))),
+                 (at, land_db, land(1.0, 3, (LAND_RATTLE + texture_db, 42))),
+                 (at + 3, land_db - 3, land(1.04, 4)),
+                 (at + 11, land_db - 9, land(0.97, 6)),
+                 (at + 17, land_db - 13, land(1.02, 7)))
+
+
+MOVE_RATTLE, MOVE_RETOUCH, CLICK_RATTLE, LAND_RATTLE = -23, -12, -28, -14
+
+
 def brighter(modes, above_hz, by):
     return [(f, d, g * (by if f >= above_hz else 1)) for f, d, g in modes]
 
@@ -144,21 +188,23 @@ def brighter(modes, above_hz, by):
 CANDIDATES = {
     # Moves.
     "move-first-try": lambda: move(),  # the first try: right shape, but nothing above 3 kHz ("muted")
-    "move-crisp-match": lambda: move(crisp_db=-15),  # the same knock with today's amount of snap
-    "move-crisp-more": lambda: move(crisp_db=-11),  # a little more snap than today's
+    "move-crisp": lambda: move(crisp_db=-15),  # the second try: the snap added ("fine", but no texture behind it)
+    "move-texture": lambda: move3(),  # the third try: a re-touch 3 ms later and the wood kept faintly ringing
+    "move-texture-more": lambda: move3(texture_db=4),  # the same, the texture 4 dB louder
     "move-round": lambda: move(scale(brighter(MOVE_WOOD, 900, 0.9), 0.94, 1.15), contact_ms=0.7, noise=0.08),  # a touch deeper and softer
     "move-settle": lambda: move(rebound_db=-20),  # the close one, plus the piece settling
     # Captures.
     "capture-first-try": lambda: capture(),  # the first try: today's shape, but little above 4 kHz
-    "capture-crisp-match": lambda: capture(crisp_db=-4),  # the same with today's amount of snap
-    "capture-crisp-more": lambda: capture(crisp_db=0),  # a little more snap than today's
+    "capture-crisp": lambda: capture(crisp_db=-4),  # the second try: crisp click, but a muted landing
+    "capture-match": lambda: capture3(),  # the third try: today's re-touches (the rhythm), a clear landing, texture
+    "capture-match-more": lambda: capture3(texture_db=4, land_db=-11),  # the same, landing 3 dB louder, more texture
     "capture-warm": lambda: capture(brighter(CLICK, 1400, 0.6), land_db=-13),  # less bite in the click
     "capture-tight": lambda: capture(gap_ms=120, land_db=-13),  # the landing sooner and a little louder
     "capture-quick": lambda: capture(gap_ms=55, land_db=-9, settle_db=None),  # two quick contacts, one gesture
 }
 # The two of each kept for Eric (picked from the numbers: see README.md).
-KEEP = {"ours-move-a": "move-crisp-match", "ours-move-b": "move-crisp-more",
-        "ours-capture-a": "capture-crisp-match", "ours-capture-b": "capture-crisp-more"}
+KEEP = {"ours-move-a": "move-texture", "ours-move-b": "move-texture-more",
+        "ours-capture-a": "capture-match", "ours-capture-b": "capture-match-more"}
 
 
 # ---------- measuring and leveling ----------
