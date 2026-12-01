@@ -2,7 +2,8 @@
  * Fair play's 1 v 1 human-move check (v2; server fairplay-duel.ts, docs/areas/fairplay.md "1 v 1"): every ranked game's moves priced with
  * Maia-3, a model of how people at each level play, at the level the server reads each side against (who they were going in). For each
  * ply the server sends the moves the judge scored near the engine's best and good; this program sums Maia's chances over each and adds
- * its chance of the move played, and posts them back. Ours, on our host, in its own Maia process (the same box and build the residents
+ * its chance of the move played, and posts them back (where the judge's top moves are all sound, Maia's likely others are scored first by
+ * the judge's own search: human-price.ts). Ours, on our host, in its own Maia process (the same box and build the residents
  * play with: one forward pass a position, about 80 ms; a game's side about 2 s): people's phones can't run Maia beside the next game, and
  * a player's own device can't price their own moves (docs/decisions/2026-12-01-duel-detection-v2.md).
  *
@@ -14,7 +15,7 @@
  * With nothing to price, the same loop runs the deep check on one side (Dec 1, simplified: deep-check.ts; GET and POST
  * /api/admin/residents/deep): the full network on its own Stockfish process, about 7 s a position on one core, 3 minutes a side.
  */
-import { FAIRPLAY } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
@@ -35,7 +36,7 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
 /** The pricing loop (`slot` of `slots`), on its own Maia process: until the program stops. */
 export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
   // (Both engines kept on one object: a closure sets them, and the loop closes them.)
-  const eng: { maia: HumanUciEngine | null; deep: UciEngine | null } = { maia: null, deep: null };
+  const eng: { maia: HumanUciEngine | null; deep: UciEngine | null; judge: UciEngine | null } = { maia: null, deep: null, judge: null };
   const tried = new Map<string, number>();
   const maiaReady = async (): Promise<HumanUciEngine> => {
     if (!eng.maia?.ready()) {
@@ -61,10 +62,12 @@ export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
         if (tried.has(key)) continue;
         tried.set(key, now);
         const m = await maiaReady();
+        // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
+        const judge = (eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }));
         const t = Date.now();
         let prices: Awaited<ReturnType<typeof priceSide>>;
         try {
-          prices = await priceSide(m, ask);
+          prices = await priceSide(m, ask, judge);
         } catch (e) {
           // (Maia couldn't price it: the server marks the side and lists it after everything else, so it never holds up the rest. The
           // v2 review's S4. A fresh Maia process for the next one.)
@@ -121,9 +124,12 @@ export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
       eng.maia = null;
       eng.deep?.close();
       eng.deep = null;
+      eng.judge?.close();
+      eng.judge = null;
     }
     if (!worked) await new Promise((r) => setTimeout(r, IDLE_MS));
   }
   eng.maia?.close();
   eng.deep?.close();
+  eng.judge?.close();
 }

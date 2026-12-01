@@ -37,8 +37,8 @@ export interface DuelMove {
   recapture?: boolean;
   thinkMs: number;
   /**
-   * The scored moves near the engine's best or good (missing: not known, a pick from before Dec 1). A ply of the devices' check whose
-   * judge's top `human.fullTop` moves are all sound is left out (the judge never scored the rest: Fable's point 7).
+   * The scored moves near the engine's best or good (missing: not known, a pick from before Dec 1). In a ply whose judge's top
+   * `human.fullTop` moves are all sound (duelFullTop), our residents' program scores Maia's likely moves the judge didn't before pricing.
    */
   sound?: number;
   /**
@@ -287,8 +287,8 @@ export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIR
 }
 
 /**
- * A ply of the devices' check the human-move check can't price (Fable's point 7): the judge's top `human.fullTop` moves are all near the
- * engine's best or good and the position has more, which the judge never scored (Maia's chance on them would read as a mistake's).
+ * A ply whose judge's top `human.fullTop` moves are all near the engine's best or good, in a position with more (Fable's point 7): the judge
+ * never scored the rest, so our residents' program scores Maia's likely ones itself before it prices the ply (`human.scoreChance`).
  */
 export const duelFullTop = (m: Pick<DuelMove, "sound" | "legal">, d: DuelSettings = FAIRPLAY.duel): boolean => (m.sound ?? 0) >= d.human.fullTop && m.legal > d.human.fullTop;
 
@@ -362,15 +362,14 @@ const countedMoves = (g: Pick<DuelGameInput, "moves">): DuelMove[] => g.moves.fi
 
 /**
  * A game's counted moves as the human-move check reads them (duelMoveRatio at the game's level): those Maia has priced (our residents'
- * program does within minutes; until then a move isn't read), less the devices' plies whose judge's top moves can't price them
- * (duelFullTop). The deep check scores Maia's own likely moves, so its plies are all read.
+ * program does within minutes; until then a move isn't read).
  */
 export function duelRatios(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): DuelRatio[] {
   const level = duelGameLevel(g, d);
   const above = duelGameAbove(g, d);
   const anchored = duelGameAnchored(g, d);
   return countedMoves(g)
-    .filter((m) => m.human && (g.deepRead || !duelFullTop(m, d)))
+    .filter((m) => m.human)
     .map((m) => ({ ...duelMoveRatio(m, level, d), above, anchored }));
 }
 
@@ -390,9 +389,8 @@ export interface DuelGameSignals {
   /** Moves checked, and those that count (duelSkip). */
   moves: number;
   counted: number;
-  /** Counted moves the human-move check reads (priced), and counted plies left out because the judge's top moves can't price them. */
+  /** Counted moves the human-move check reads (priced). */
   priced: number;
-  left: number;
   /** The engine rating over counted moves (core's matchPerf; null with none), and their average loss. */
   perf: number | null;
   avgLoss: number | null;
@@ -437,7 +435,6 @@ export function duelGameSignals(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel
     moves: g.moves.length,
     counted: counted.length,
     priced: rs.length,
-    left: g.deepRead ? 0 : counted.filter((m) => m.human && duelFullTop(m, d)).length,
     perf: matchPerf(losses),
     avgLoss: losses.length ? round2(losses.reduce((a, b) => a + b, 0) / losses.length) : null,
     ...out,
@@ -494,6 +491,16 @@ export function duelFastGame(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): 
 /** A bar past Maia's range for a run of `games` in a row: its start, and its step for each game past the first. */
 export const duelAboveBar = (b: { start: number; step: number }, games: number): number => round2(b.start + b.step * (games - 1));
 
+/**
+ * What a run past Maia's range allows for the player's strength (`above.drift`): `per100` a game for each 100 the top of their rating
+ * (rating plus `anchor.rdTimes` settled deviations) at the run's newest game is past `from`.
+ */
+export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd">, games: number, d: DuelSettings = FAIRPLAY.duel): number {
+  if (g.rating === null) return 0;
+  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
+  return round2((games * d.above.drift.per100 * Math.max(0, top - d.above.drift.from)) / 100);
+}
+
 export type DuelLevel = "none" | "watch" | "review";
 
 /** What a player's recent 1 v 1 games say: the level, its evidence, the reasons and the signals behind them (the review page shows them all). */
@@ -518,10 +525,9 @@ export interface DuelVerdict {
     p: number;
     pCrit: number;
     crit: number;
-    /** Counted moves near the engine's best a person at their level almost never finds (`human.findMax`), moves read, and plies left out (duelFullTop). */
+    /** Counted moves near the engine's best a person at their level almost never finds (`human.findMax`), and moves read. */
     finds: number;
     priced: number;
-    left: number;
     /** The level the newest game was measured against (who they were going in). */
     level: number | null;
     /** Facts for a person (never scored): strength over all counted moves of the window, and what their rating shows (`duelExpected`). */
@@ -647,7 +653,9 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
       if (rs.length < f.minCounted) continue;
       const m = duelMixture(rs);
       const all = deep && at.every((i) => read[i]!.deepRead);
-      const run: Run = { evidence: m.evidence, bar: duelAboveBar(all ? A.deep : A.review, k), watch: duelAboveBar(A.watch, k), games: k, counted: rs.length, deep: all, p: m.p, at };
+      // (Their strength allowed for: an honest player's evidence a game grows with how far past the level they are.)
+      const drift = duelAboveDrift(read[at[0]!]!, k, d);
+      const run: Run = { evidence: m.evidence, bar: round2(duelAboveBar(all ? A.deep : A.review, k) + drift), watch: round2(duelAboveBar(A.watch, k) + drift), games: k, counted: rs.length, deep: all, p: m.p, at };
       const cross = m.evidence >= run.bar;
       if (cross && !aboveReview) aboveRun = run;
       else if (!aboveReview && (!aboveRun || m.evidence - run.bar > aboveRun.evidence - aboveRun.bar)) aboveRun = run;
@@ -717,7 +725,6 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
           .filter((id): id is string => !!id)
           .slice(0, 1)
       : [];
-  const left = r.read.reduce((t, g) => t + (g.deepRead ? 0 : countedMoves(g).filter((m) => m.human && duelFullTop(m, d)).length), 0);
   const signals: DuelVerdict["signals"] = {
     games: recent.length,
     solid: r.solid,
@@ -730,7 +737,6 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     crit: r.run.all.crit,
     finds: flat.filter((x) => x.find).length,
     priced: flat.length,
-    left,
     level: recent.length ? duelGameLevel(recent[0]!, d) : null,
     perf,
     expected,

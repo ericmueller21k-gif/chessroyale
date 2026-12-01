@@ -479,6 +479,8 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect(ws).toMatchObject({ game: id, level: w.L, moves });
     expect(ws.plies).toHaveLength(w.m.length);
     for (const p of ws.plies) expect(p.near).toContain(moves[p.ply]);
+    // (A ply whose judge's top 8 are all sound carries the judge's best score, for our program to score Maia's other likely moves.)
+    for (const p of ws.plies) expect(p.best === undefined).toBe(p.near.length + p.good.length < FAIRPLAY.duel.human.fullTop);
     const trail = Array.from({ length: FAIRPLAY.duel.human.anchor.games }, () => [1200, 60]);
     await s.sql.run("UPDATE fairplay_duel_trail SET trail = ? WHERE user_id = ?", JSON.stringify(trail), s.ann.id);
     await s.sql.run("UPDATE ranked_1v1 SET rating = 2000, rd = 60 WHERE user_id = ?", s.ann.id);

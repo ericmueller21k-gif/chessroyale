@@ -5,6 +5,7 @@ import {
   duelAnchor,
   duelAnchorLevel,
   duelAboveBar,
+  duelAboveDrift,
   duelCheat,
   duelDeepOrder,
   duelDeepTier,
@@ -309,7 +310,7 @@ describe("a player's 1 v 1 level", () => {
 
 describe("past Maia's range: their own bars, a start and a step per game (Dec 1, simplified)", () => {
   const A = d.above;
-  const up = { above: true, rating: 2600, level: 2500 };
+  const up = { above: true, rating: 2450, level: 2500 };
   /** A game past the range whose evidence (over every priced move) falls in [lo, hi): the rare moves and the length searched. */
   const between = (lo: number, hi: number, k = 0, o: Partial<DuelGameInput> = {}): DuelGameInput => {
     for (let n = 8; n <= 36; n++)
@@ -365,6 +366,23 @@ describe("past Maia's range: their own bars, a start and a step per game (Dec 1,
     expect(duelGameSignals({ ...surplus(0), deepRead: true }).evidence).toBe(duelGameSignals(surplus(0)).evidence);
   });
 
+  it("each bar allows for their strength: per100 a game for each 100 the top of their rating is past drift.from (an honest player's evidence grows with it)", () => {
+    const dr = A.drift;
+    const top = (r: number) => r + d.human.anchor.rdTimes * 60;
+    expect(duelAboveDrift({ rating: dr.from - 2 * 60, rd: 60 }, 5)).toBe(0);
+    expect(duelAboveDrift({ rating: 2800, rd: 60 }, 5)).toBeCloseTo((5 * dr.per100 * (top(2800) - dr.from)) / 100, 2);
+    // (A wide deviation is read settled, as `above` is.)
+    expect(duelAboveDrift({ rating: 2800, rd: 300 }, 1)).toBe(duelAboveDrift({ rating: 2800, rd: RANKED_1V1.rating.minRd }, 1));
+    // The same game: a review for a player at 2450, none for one at 2900, whose honest evidence a game is higher.
+    let r = 1;
+    while (duelFastGame(mixGame(0, r, 24, up)).all < duelAboveBar(A.review, 1)) r++;
+    const g = mixGame(0, r, 24, up);
+    expect(duelLevel([g], 2450, NOW).level).toBe("review");
+    const strong = duelLevel([{ ...g, rating: 2900 }], 2900, NOW);
+    expect(strong.level).not.toBe("review");
+    expect(strong.signals.aboveRun!.bar).toBeCloseTo(duelAboveBar(A.review, 1) + duelAboveDrift({ rating: 2900, rd: 60 }, 1), 2);
+  });
+
   it("a new account seeded at 1900 isn't past it (N1): its game reviews at fast.one", () => {
     const seeded = engineGame(0, 24, { level: null, rating: 1900, rd: RANKED_1V1.rating.startRd });
     expect(duelLevel([seeded], 1900, NOW)).toMatchObject({ level: "review", signals: { above: 0 } });
@@ -373,7 +391,7 @@ describe("past Maia's range: their own bars, a start and a step per game (Dec 1,
 
 describe("the deep check's read beside the devices' (Dec 1, simplified; the #1126 review's S4, S5)", () => {
   const A = d.above;
-  const up = { above: true, rating: 2600, level: 2500 };
+  const up = { above: true, rating: 2450, level: 2500 };
 
   it("a game the deep check read is read twice, and the higher level stands: the devices' read still counts", () => {
     // The devices read an engine user's game past the range over the review bar; the deep check reads it lower: still a review.
@@ -412,17 +430,15 @@ describe("the deep check's read beside the devices' (Dec 1, simplified; the #112
   });
 });
 
-describe("unscored moves (Fable's point 7): a ply whose judge's top moves are all sound is left out", () => {
-  it("left out of the devices' read when the top 8 are all near the best or good and there are more legal moves; read when the deep check scored it", () => {
+describe("unscored moves (Fable's point 7): the plies whose judge's top moves are all sound", () => {
+  it("marked when the top 8 are all near the best or good and there are more legal moves (our program scores Maia's other moves there); read as any", () => {
     const full = { sound: d.human.fullTop, legal: 30 };
     expect(duelFullTop(full)).toBe(true);
     expect(duelFullTop({ sound: d.human.fullTop - 1, legal: 30 })).toBe(false);
     expect(duelFullTop({ sound: d.human.fullTop, legal: d.human.fullTop })).toBe(false);
     expect(duelFullTop({ legal: 30 })).toBe(false);
     const g = game(0, Array.from({ length: 24 }, () => 0), {}, { ...rare, ...full });
-    expect(duelGameSignals(g)).toMatchObject({ counted: 24, priced: 0, left: 24, evidence: 0 });
-    expect(duelLevel([g], 1500, NOW).level).toBe("none");
-    expect(duelGameSignals({ ...g, deepRead: true })).toMatchObject({ priced: 24, left: 0 });
+    expect(duelGameSignals(g)).toMatchObject({ counted: 24, priced: 24 });
   });
 });
 

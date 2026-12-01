@@ -36,6 +36,28 @@ describe("pricing a side", () => {
     expect(await priceSide(fake, ask)).toEqual({ "8": [0.7124, 0.2, 0.4124] });
   });
 
+  it("where the judge's top moves are all sound (the ask's `best`), Maia's likely moves it didn't score are scored by the judge first (Fable's point 7)", async () => {
+    const moves = line(1, 12);
+    const fake = {
+      candidates: async () => ({ best: "a", moves: [{ move: moves[8]!, p: 0.4 }, { move: "zz", p: 0.3 }, { move: "yy", p: 0.2 }, { move: "xx", p: 0.01 }], ms: 1 }),
+    } as unknown as HumanUciEngine;
+    const asked: string[][] = [];
+    // (The judge's numbers for them: "zz" half a point off the best, "yy" 4 points off: near the best, and good.)
+    const judge = {
+      scoreMoves: async (_fen: string, ms: readonly string[]) => {
+        asked.push([...ms]);
+        return ms.map((m) => ({ move: m, expected: m === "zz" ? 0.555 : m === "yy" ? 0.52 : 0.3 }));
+      },
+    };
+    const plies = [{ ply: 8, near: [moves[8]!], good: [] }];
+    // (Without `best`: unscored, so their chance reads as a mistake's.)
+    expect(await priceSide(fake, { game: "g", side: "w", moves, level: 1500, plies }, judge)).toEqual({ "8": [0.4, 0, 0.4] });
+    expect(asked).toEqual([]);
+    expect(await priceSide(fake, { game: "g", side: "w", moves, level: 1500, plies: [{ ...plies[0]!, best: 0.56 }] }, judge)).toEqual({ "8": [0.7, 0.2, 0.4] });
+    // (Only Maia's moves of `human.scoreChance` or more, never the move played: "xx" at 1% isn't asked.)
+    expect(asked).toEqual([["zz", "yy"]]);
+  });
+
   it("the same build and input price the same, to the last digit, in two separate Maia processes (the cross-check)", async () => {
     const moves = line(7, 40);
     const fens = duelPositions(moves);

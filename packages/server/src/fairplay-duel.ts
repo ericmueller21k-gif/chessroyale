@@ -20,7 +20,7 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, duelAnchor, duelDeepOrder, duelDeepTier, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
+import { FAIRPLAY, duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -46,8 +46,6 @@ export interface DuelCheckedMove {
   /** A critical moment (a person at that level goes wrong here more often than not), and a move near the engine's best a person almost never finds. */
   crit?: true;
   find?: true;
-  /** Left out: the judge's top moves were all sound, so Maia's chances couldn't be priced (core duelFullTop). */
-  left?: true;
 }
 
 /**
@@ -474,23 +472,29 @@ export async function residentJudging(sql: Sql, body: unknown, now: number): Pro
 
 // ---------------- The human-move check: our residents' program prices the moves ----------------
 
-/** One side's moves for our residents' program to price: Maia's chances at `level` (its opponent read at the same level) for each ply's scored moves. */
+/**
+ * One side's moves for our residents' program to price: Maia's chances at `level` (its opponent read at the same level) for each ply's
+ * scored moves. `best`: in a ply whose judge's top moves are all sound (core duelFullTop), the judge's best move's expected score, so the
+ * program can score Maia's likely moves the judge didn't against it (`human.scoreChance`; Fable's point 7).
+ */
 export interface HumanAsk {
   game: string;
   side: Color;
   moves: string[];
   level: number;
-  plies: { ply: number; near: string[]; good: string[] }[];
+  plies: { ply: number; near: string[]; good: string[]; best?: number }[];
 }
 
 /** A side's plies not yet priced at its level (only those whose scored moves were kept: a pick from before the check can't be priced). */
-function unpriced(s: Stored | undefined): { ply: number; near: string[]; good: string[] }[] {
+function unpriced(s: Stored | undefined): HumanAsk["plies"] {
   if (!s?.done || !s.m?.length || s.L === undefined) return [];
   const have = s.h?.L === s.L ? s.h.v : {};
-  const out: { ply: number; near: string[]; good: string[] }[] = [];
+  const out: HumanAsk["plies"] = [];
   for (const p of s.m) {
     const c = packedClasses(p);
-    if (c && !have[String(p[0])]) out.push({ ply: p[0], ...c });
+    if (!c || have[String(p[0])]) continue;
+    const full = duelFullTop({ sound: c.near.length + c.good.length, legal: p[7] });
+    out.push({ ply: p[0], ...c, ...(full ? { best: p[4] } : {}) });
   }
   return out;
 }
@@ -1137,7 +1141,7 @@ export interface DuelRead {
    * moves a person almost never finds, mistakes made against those a person makes; the clock (median think time, ms) at critical moments
    * and at the rest; page switches while moving.
    */
-  human: { level: number; priced: number; left: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number } | null;
+  human: { level: number; priced: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number } | null;
 }
 
 /** One kept 1 v 1 game as the case page shows it. */
@@ -1165,10 +1169,9 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
   const counted = moves.filter((m) => level !== null && duelSkip(m) === null);
   const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : null);
   const sig = input && counted.length ? duelGameSignals({ ...input, moves, deepRead }) : null;
-  const left = new Set(deepRead || !input ? [] : counted.filter((m) => m.human && (m.sound ?? 0) >= FAIRPLAY.duel.human.fullTop && m.legal > FAIRPLAY.duel.human.fullTop).map((m) => m.ply));
   return {
     moves: moves.map((m) => {
-      const rd = duelSkip(m) === null && !left.has(m.ply) ? reads.get(m.ply) : null;
+      const rd = duelSkip(m) === null ? reads.get(m.ply) : null;
       return {
         ply: m.ply,
         move: m.move,
@@ -1180,7 +1183,6 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
         ...(m.humanPlayed !== undefined ? { person: m.humanPlayed } : {}),
         ...(rd?.crit ? { crit: true as const } : {}),
         ...(rd?.find ? { find: true as const } : {}),
-        ...(left.has(m.ply) ? { left: true as const } : {}),
       };
     }),
     summary: duelCheckSummary(moves),
@@ -1189,7 +1191,6 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
         ? {
             level,
             priced: sig.priced,
-            left: sig.left,
             p: sig.p,
             crit: sig.crit,
             finds: sig.finds,

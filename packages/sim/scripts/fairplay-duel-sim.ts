@@ -26,7 +26,8 @@
  * held-out people of each kind (the honest number the bars are set on; 10 per 1,000 is 2 people of 200). DUEL_GROUPS=held,cheat plays only
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
- * (the devices' numbers only: the floor). DUEL_SEED sets the draw (1201).
+ * (the devices' numbers only: the floor). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
+ * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEED sets the draw (1201).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -143,8 +144,12 @@ function loss(pos: Pos, move: string): number {
   return Math.max(0, (pos.bestExp - e) * 100);
 }
 
-/** DUEL_SCOREMAIA=p: a probe of the other choice for unscored moves: Maia's moves of chance p or more that the judge didn't score are scored (by its own numbers for them) in plies whose top 8 are all sound, instead of those plies being left out. */
-const SCORE_MAIA = process.env.DUEL_SCOREMAIA ? Number(process.env.DUEL_SCOREMAIA) : null;
+/**
+ * In a ply whose judge's top 8 are all sound, our residents' program scores Maia's moves of chance `human.scoreChance` or more that the
+ * judge didn't (here: the judge's own numbers for them, which the bank has) before it prices the ply. DUEL_UNSCORED=1 leaves them unscored
+ * (their chance reads as a mistake's, as before Dec 1, simplified), to measure what it changes.
+ */
+const SCORE_MAIA = process.env.DUEL_UNSCORED ? null : D.human.scoreChance;
 const fullPos = (pos: Pos) => pos.cls.near.size + pos.cls.good.size >= D.human.fullTop && pos.legal > D.human.fullTop;
 const gridOf = (level: number) => Math.max(DUEL_MAIA_GRID[0]!, Math.min(DUEL_MAIA_GRID.at(-1)!, Math.round(level / 100) * 100));
 
@@ -193,7 +198,7 @@ function checked(pos: Pos, move: string, level: number | null): DuelMove {
     ...(pos.recapture ? { recapture: true } : {}),
     thinkMs: 0,
     // (The judge's top moves near the best or good: core duelFullTop leaves the ply out when all 8 are.)
-    ...(SCORE_MAIA === null ? { sound: pos.cls.near.size + pos.cls.good.size } : {}),
+    sound: pos.cls.near.size + pos.cls.good.size,
     ...(h ? { human: h.human, humanPlayed: h.played } : {}),
   };
 }
@@ -636,6 +641,28 @@ if (process.env.DUEL_DIAG) {
   process.exit(0);
 }
 
+if (process.env.DUEL_DIAG2) {
+  // Past Maia's range: each kind's per-game evidence (every priced move, the devices' read), its spread, and the rating going in.
+  const from = Number(process.env.DUEL_DIAG2) || 0;
+  for (const k of KINDS.filter((x) => x.group === "heldTop" || x.group === "cheatTop")) {
+    const subs = all.filter((c) => c.kind === k);
+    const ev: number[] = [];
+    const rs: number[] = [];
+    for (const c of subs)
+      c.played.forEach((p) => {
+        if (!p.input.above) return;
+        const g = gameOf(p);
+        ev.push(duelFastGame({ ...g, moves: g.moves.filter((m) => m.ply >= from) }).all);
+        rs.push(p.input.rating! + 2 * Math.min(p.input.rd ?? 350, RANKED_1V1.rating.minRd));
+      });
+    const mean = ev.reduce((a, b) => a + b, 0) / Math.max(1, ev.length);
+    const sd = Math.sqrt(ev.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, ev.length));
+    const q = (f: number) => [...ev].sort((a, b) => a - b)[Math.floor(f * (ev.length - 1))] ?? NaN;
+    console.log(`${k.name.slice(0, 70).padEnd(70)} n ${ev.length} mean ${mean.toFixed(2)} sd ${sd.toFixed(2)} p99 ${q(0.99).toFixed(1)} top ${Math.round(rs.reduce((a, b) => a + b, 0) / Math.max(1, rs.length))}`);
+  }
+  process.exit(0);
+}
+
 if (process.env.DUEL_COMPOSITE) {
   // The composite null: a person at the level, or `delta` stronger, whichever explains the moves better (sim diagnostics only).
   const [deltaS, blendS] = process.env.DUEL_COMPOSITE.split(",");
@@ -750,6 +777,20 @@ if (process.env.DUEL_GRID) {
     }
     for (const [k, g] of bk) if (k.group === "heldMore" || k.group === "heldTop") parts.push(`${k.name.replace("Stockfish's limited strength ", "").replace(" (held out)", "").slice(0, 40)} ${per1000(within(g, g[0]!.played.length))} (w ${per1000(watchWithin(g, g[0]!.played.length))}, deep ${(g.reduce((t, x) => t + x.checked, 0) / g.length).toFixed(2)})`);
     if (has("honest")) parts.push(`people ${per1000(honestRate(sc, "honest").rate)}`);
+    // (Mistakes against those a person at their level makes, first 10 games: the held-out's 1st and 0.1th percentiles, and each engine
+    // kind's share below them.)
+    if (has("held") && has("cheat")) {
+      const hz = sc.filter((x) => x.kind.group === "held").map((x) => x.missZ).filter((z): z is number => z !== null);
+      const q1 = quant(hz, 0.01);
+      const q01 = quant(hz, 0.001);
+      const below = (name: string, q: number) => {
+        const x = get(name);
+        const zs = (x ?? []).map((y) => y.missZ).filter((z): z is number => z !== null);
+        return zs.length ? pct(zs.filter((z) => z < q).length / zs.length) : "–";
+      };
+      const ks = ["The engine's 2nd or 3rd choice every move, settled at 1500", "Engine on 30% of moves, settled at 1500", "Engine on 40% of moves, settled at 1500", "Engine every move, settled at 1500", "Engine at critical moments only (where a person at their level goes wrong), settled at 1500"];
+      parts.push(`mistakes z: held p1 ${q1.toFixed(2)} p0.1 ${q01.toFixed(2)}; below p1/p0.1: ${ks.map((k) => `${k.replace(", settled at 1500", "").replace(" (where a person at their level goes wrong)", "").slice(0, 24)} ${below(k, q1)}/${below(k, q01)}`).join(", ")}`);
+    }
     if (has("stress")) parts.push(`stress ${per1000(honestRate(sc, "stress").rate)}`);
     const rate = (name: string, n: number) => {
       const g = get(name);
@@ -822,7 +863,7 @@ out("## How it's simulated");
 out();
 out(`- **Positions:** the fair-play bank (\`fairplay-bank.ts\`, ${positions.length.toLocaleString("en-US")} positions in ${bankGames.length} games), each judged by the browser engine's search at the game's budget (top 8 and any other move picked): what both players' devices run on a finished game, and what our residents' program runs on any ply they didn't agree on. A game joins one side of a bank game to the moves after the book of another's: about 24 counted moves a side, a real blitz game's. Every ply is scored by someone, so a device that stops or never sends its numbers changes nothing here.`);
 out(`- **The honest number** is the **held-out** one: people who pick as Stockfish's own limited strength does (\`src/skill.ts\`, v1's honest players), another model of people than Maia, the one that scores them. The bars are set on the held-out people at a steady level, settled and new. The other held-out rows are people improving, returning stronger than their rating, new accounts seeded high, players with engine-checked opening preparation (their first ${PREP_MOVES} moves after the book, every game, are the strong engine's), and players past Maia's range (2400 to 2900). **People drawn from Maia** are listed last and never as the honest number: Maia scoring its own picks reads them as people by construction. **Stress cases:** Maia's likeliest move every time, Maia's people far from their rating.`);
-out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100). A ply whose judge's top ${H.fullTop} are all near the best or good is left out (below, "Unscored moves"). The level is who they were going in (core \`duelAnchor\`); past ${H.levelMax} (from about 2380) the game is read at ${H.levelMax} and only its own bars read it. A game read below the top of their rating, held down by their rating ${H.anchor.games} games before, counts toward a watch only.`);
+out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100). In a ply whose judge's top ${H.fullTop} are all near the best or good, Maia's moves of ${pct(H.scoreChance)} or more the judge didn't score are scored first (below, "Unscored moves"). The level is who they were going in (core \`duelAnchor\`); past ${H.levelMax} (from about 2380) the game is read at ${H.levelMax} and only its own bars read it. A game read below the top of their rating, held down by their rating ${H.anchor.games} games before, counts toward a watch only.`);
 out(`- **Engine users** copy a stronger engine than the judge (the bank's full-network engine at 1M nodes, its top move 85% of the time, else its second): near the judge's best ${pct(cheatProfile[0]!)} of the time, good ${pct(cheatProfile[1]!)}, a mistake ${pct(cheatProfile[2]!)} (fitted here: \`duel.cheat\` best ${JSON.stringify(cheatBest)}, good ${JSON.stringify(cheatGood)}; in settings ${JSON.stringify(D.cheat.best)}, ${JSON.stringify(D.cheat.good)}). Their own moves are Maia's at their level.`);
 out(`- **The deep check** (the full network at ${FAIRPLAY.deep.nodes.toLocaleString("en-US")} nodes on our residents' host, one search a position over ${D.deep.group} moves: the move played, the judge's best, the moves Maia gives a person at the level ${pct(D.deep.realChance)} or more, then her next likeliest) is emulated on the bank (\`fairplay-duel-deep.ts\`: the same WebAssembly build, which searched these moves in groups of up to 8 with others). Once a player is at watch, every later game and, past Maia's range, the game the verdict names are read by it too, each assumed read before their next game; the game is read both ways and the higher level stands. Reported games, upsets and new accounts, which production also sends, aren't modeled. Its engine and the sim's cheater are both Stockfish's full network, so the catch on its read is the optimistic side. A Maia move the emulation didn't search is missing from the group and its chance reads as a mistake's, which makes honest moves near the best read a little more like an engine's than production would.`);
 out(`- **Results and ratings:** each game's result is drawn from Elo's expected score between the player's strength that game and an honest opponent paired within 150 of their rating (10% draws between equals); the hidden rating moves by Glicko-1. An engine user's strength is an assumption: ${ENGINE} on every move; their own plus that share of the way to ${ENGINE} on part of them; a climber's 1200 + 2000 × its share.`);
@@ -956,7 +997,7 @@ out();
   out();
   const sf = rows.filter((r) => r.full).flatMap((r) => r.sound);
   const sn = rows.filter((r) => !r.full).flatMap((r) => r.sound);
-  out(`It's almost all in one kind of position: where the judge's top ${H.fullTop} are all near the best or good (${pct(fullN / rows.length)} of counted positions), Maia puts ${pct(mean(sf))} on sound moves outside them on average (above 20% in ${pct(over(sf))}); everywhere else ${pct(mean(sn))} (${pct(over(sn))}), because the 8th move is already a mistake and every move the judge didn't score is worse. Those plies are left out of the devices' read (\`human.fullTop\`); the deep check scores Maia's own likely moves, so it reads them all. \`packages/sim/scripts/fairplay-duel-unscored.ts\` prints the table at every level.`);
+  out(`It's almost all in one kind of position: where the judge's top ${H.fullTop} are all near the best or good (${pct(fullN / rows.length)} of counted positions), Maia puts ${pct(mean(sf))} on sound moves outside them on average (above 20% in ${pct(over(sf))}); everywhere else ${pct(mean(sn))} (${pct(over(sn))}), because the 8th move is already a mistake and every move the judge didn't score is worse. So in those plies our residents' program scores Maia's moves of ${pct(H.scoreChance)} or more that the judge didn't, with the judge's own search, before it prices them (\`human.fullTop\`, \`human.scoreChance\`); the deep check scores Maia's likely moves anyway. Measured in paired runs of the held-out and engine-user groups (\`DUEL_GROUPS=held,cheat\`, the bars unchanged): scoring them moved held-out steady people from 9.0 to 8.0 per 1,000 (8.7 with the deep check's read added) and an every-move engine user's review after game 1 at 1800 from 31% to 26% (2100: 18% to 16%). Leaving those plies out instead would have taken held-out people to 3.3 and, with the fast path's bars lowered to 10 and 14 to bring them back to 8.3, the catch after game 1 at 1800 to 19% and at 2100 to 11%. \`packages/sim/scripts/fairplay-duel-unscored.ts\` prints the table at every level.`);
   out();
 }
 

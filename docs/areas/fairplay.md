@@ -129,7 +129,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [-v2.md](../decisions/2026-12-01-duel-detection-v2.md) (the human-move check, the anchor),
   [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range), and
   [-simplify.md](../decisions/2026-12-01-duel-detection-simplify.md) (Dec 1: no side left alone, the evidence alone decides, the deep check
-  on the residents' host, unscored plies left out, bars past the range as a start and a step).
+  on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step).
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
     the book on, both sides', at most `maxPlies`; `judgeAsks`); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
@@ -156,9 +156,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     lower of their rating now plus `human.anchor.rdTimes` deviations and their rating `human.anchor.games` games before plus
     `anchor.growth`, from `fairplay_duel_trail`; a new account's 1500 ± 350 reads as 2200; after a person's decision never below the top
     of their rating then, nor above the top of their rating now: S2, N4). Past `human.levelMax` with a settled deviation (about 2380) it's
-    read at `levelMax` and marked (`hi`): only its own bars read it. **Unscored plies** (Fable's point 7): a ply whose judge's top
-    `human.fullTop` moves are all near the best or good, in a position with more, is left out (core `duelFullTop`): the judge never scored
-    the rest, and Maia puts 18% of her chance on sound moves among them there (1.7% elsewhere). An unpriced move isn't read; while a game
+    read at `levelMax` and marked (`hi`): only its own bars read it. **Unscored moves** (Fable's point 7): in a ply whose judge's top
+    `human.fullTop` moves are all near the best or good, in a position with more (core `duelFullTop`; the list sends the judge's best score,
+    `best`), the program first scores Maia's moves of `human.scoreChance` or more that the judge didn't, with the judge's own search
+    (`human-price.ts`): Maia puts 18% of her chance on sound moves the judge never scored there (1.7% elsewhere, where the 8th move is
+    already a mistake), which read as mistakes before. Leaving those plies out instead cost a third of the first game's catch at 1800 and
+    above. An unpriced move isn't read; while a game
     in the window waits for its prices the level never falls (S1), unless the program failed on it or the level is from before the
     case's last decision (N3).
   - **The deep check** (Dec 1, simplified; Fable's point 4, the #1126 review's S4, S5): the full network at `deep.nodes` on the
@@ -204,7 +207,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     shows the level with its reasons and facts, "Weigh their 1 v 1 games now" (`duel:weigh`), and each game: who scored it (the counts,
     a shared device, a device that lied), whether it waits for the deep check and why, and two reads when the deep check read it (each
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
-    plays it, "a person almost never finds it", critical moments, plies left out). The reviewer's API has `duel` (and `policy.duel`).
+    plays it, "a person almost never finds it", critical moments). The reviewer's API has `duel` (and `policy.duel`).
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
@@ -251,7 +254,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   tier 1 ask past Maia's range, the read twice, pricing and its holds, the digest line, the note when a level falls back; the deep
   check's group and read and the judge's build; with core `duel-fairplay.test.ts`: signals, the evidence alone deciding, the fast path,
   the anchor and its floor, anchored games, past Maia's range (a bar for every run, the start and step, a strong person's surplus
-  under every bar), the deep read beside the devices', unscored plies left out, mistakes and page switches as facts, lies, the order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  under every bar), the deep read beside the devices', the plies whose top moves are all sound, mistakes and page switches as facts,
+  lies, the order; `residents-human.test.ts`: Maia's unscored moves scored by the judge first), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers

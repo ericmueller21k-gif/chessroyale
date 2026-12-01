@@ -5721,12 +5721,16 @@ export const FAIRPLAY = {
      *   - `deep` when the deep check read every game of the run: its full-depth search tells an engine's moves from a strong person's far
      *     better than the devices' (a strong honest player's games read lower there, an engine user's higher);
      *   - `watch`; at watch there, the newest game the deep check hasn't read goes to it (tier 1, once a watch), as their new games do.
+     * Each bar also allows for their strength (`drift`): an honest player's evidence a game grows with how far past the level they are
+     * (about 0.44 more a game for each 100 rating points: reports/fairplay-duel.md, "Past Maia's range"), so `per100` a game for each 100
+     * that the top of their rating (rating plus 2 settled deviations, at the run's newest game) is past `from`.
      */
     above: {
       review: { start: 17, step: 2.5 },
       deep: { start: 12, step: 1.5 },
       watch: { start: 14, step: 2 },
-    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number } },
+      drift: { from: 2600, per100: 0.7 },
+    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number } },
     /**
      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
@@ -5740,10 +5744,11 @@ export const FAIRPLAY = {
      *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
      *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
      *     most this often (the case page).
-     *   - `fullTop` (Dec 1, simplified; Fable's point 7): a ply of the devices' check whose judge's top moves are all near the best or
-     *     good (this many: the judge scores its top 8) and that has more legal moves is left out: the judge never scored the rest, and Maia
-     *     puts 18% of its chance on sound moves among them there on average (1.7% elsewhere: reports/fairplay-duel.md, "Unscored moves").
-     *     The deep check scores Maia's own likely moves, so its plies are all read.
+     *   - `fullTop`, `scoreChance` (Dec 1, simplified; Fable's point 7): in a ply whose judge's top `fullTop` moves (the judge scores its
+     *     top 8) are all near the best or good, in a position with more, our residents' program scores Maia's moves of chance `scoreChance`
+     *     or more that the judge didn't, with the judge's own search, before it sums her chances: Maia puts 18% of her chance on sound moves
+     *     the judge never scored there on average (1.7% elsewhere, where the 8th move is already a mistake), and leaving those plies out
+     *     instead cost a third of the first game's catch at 1800 and above (reports/fairplay-duel.md, "Unscored moves").
      * reports/fairplay-duel.md has how each was set.
      */
     human: {
@@ -5755,6 +5760,7 @@ export const FAIRPLAY = {
       critMistake: 0.5,
       findMax: 0.15,
       fullTop: 8,
+      scoreChance: 0.02,
     },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,
