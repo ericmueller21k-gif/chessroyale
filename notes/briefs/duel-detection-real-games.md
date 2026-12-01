@@ -1,6 +1,8 @@
 # 1 v 1 detection: calibrate on real games
 
-**FIRST, before anything else (found by #1127's sim): honest players who play engine-checked opening preparation are reviewed 753 per
+**Theory status (Dec 1, #1127+theory branch):** a 72 KB masters/named-openings theory set landed on claude/duel-detection-theory; the sim's prep stress kind (8 engine moves past the book every game) still reads 580 per 1,000 at 2100, but real Lichess games leave theory early (22% still in theory past the book at 2100), so the stress kind likely overstates real prep. On real data: measure how often real strong honest players (incl. titled accounts) are reviewed; that settles it.
+
+**Originally: FIRST, before anything else (found by #1127's sim): honest players who play engine-checked opening preparation are reviewed 753 per
 1,000 at 2100 and 107 at 2600 (true on main too).** Fix it with real openings: e.g. a wide book from the Lichess opening explorer or the
 masters database (positions played often by many rated players aren't counted), or repeats of the same position and move across a
 player's games read as preparation. Prove it on real games.
