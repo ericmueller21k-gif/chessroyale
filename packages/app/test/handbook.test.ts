@@ -136,11 +136,12 @@ describe("the credits (in the terms)", () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(4);
     // (Eric, Dec 1: "none of the music, in fact none of the sounds in the game, were generated with AI... it's too important to leave out.")
-    expect(CREDITS).toContain("No AI music or sound generators were used.");
+    expect(CREDITS).toContain("**Music and chess sounds:** all original, made for HunChess.");
+    expect(CREDITS).toContain("No AI music generators, and nothing copied from anyone else's music.");
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
     // Every other credit's notice is in that file.
     const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
-    for (const x of ["PyChess", "/sounds/pychess-sounds-source.tar.gz", "Gregor Quendel", "CC BY 4.0", "FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    for (const x of ["FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
     // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)
     for (const x of ["Burnett", "/licenses/pieces.txt"]) {
       expect(file, x).not.toContain(x);

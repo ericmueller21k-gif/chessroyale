@@ -1,6 +1,6 @@
 /**
  * Game sounds: pieces use recorded knocks: the move and capture sounds the player picked in Settings (piece-sounds.ts;
- * all wood; the defaults are the classic PyChess knocks, GPL-3.0, as is castling's); every timer uses one clean clock tick; the reveal's
+ * all wood; the defaults are our own classic knocks, as is castling's: scripts/make-sounds.py); every timer uses one clean clock tick; the reveal's
  * "selecting move" reel has a roulette-style arpeggio and three tones for the
  * winner (all synthesised with Web Audio, placeholders until real samples). Browsers
  * only allow audio after a tap, so call unlockAudio() from one. The mute
@@ -442,8 +442,6 @@ export function forgetAudioFile(url: string) {
   decoded.delete(url);
 }
 
-/** The Colosseum's cheer (a queen taken): loaded by `warmFile` when the Colosseum opens. */
-export const COLOSSEUM_CHEER = "/sounds/colosseum/cheer.mp3";
 /** Fetches and decodes a recorded file a screen will play (`fileSample`), if sound has been made ready. */
 export function warmFile(url: string) {
   if (ctx) void loadFile(url);
@@ -643,8 +641,10 @@ function sqSting(at: number) {
 /**
  * How loud a sound is (its peak and RMS over where it sounds), rendered offline as it would play: for checking that a
  * sound stays quieter than a move (e2e/squads-play.spec.ts, through ?debug). A sample must have loaded (unlockAudio).
+ * `hz` is its pitch, roughly (half its zero crossings per second, from its first audible sample to its last), and `ms` that
+ * span: which sound played is told by these, which differ by design, never by its peak, which leveling makes alike (Dec 1).
  */
-export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number }> {
+export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number; hz: number; ms: number }> {
   const real = { ctx, master };
   const off = new OfflineAudioContext(1, Math.ceil(44100 * seconds), 44100);
   const g = off.createGain();
@@ -662,15 +662,23 @@ export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak
   let peak = 0;
   let sum = 0;
   let n = 0;
-  for (const x of data) {
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < data.length; i++) {
+    const x = data[i]!;
     const a = Math.abs(x);
     peak = Math.max(peak, a);
     if (a > 1e-3) {
       sum += x * x;
       n++;
+      if (first < 0) first = i;
+      last = i;
     }
   }
-  return { peak, rms: n ? Math.sqrt(sum / n) : 0 };
+  let crossings = 0;
+  for (let i = first + 1; i <= last; i++) if (data[i]! >= 0 !== data[i - 1]! >= 0) crossings++;
+  const span = (last - first) / 44100;
+  return { peak, rms: n ? Math.sqrt(sum / n) : 0, hz: span > 0 ? crossings / 2 / span : 0, ms: span * 1000 };
 }
 
 /** One struck note built from partials: [frequency multiple, level, decay seconds]. */
@@ -1272,7 +1280,6 @@ export type SoundName =
   // Squads: a short tick in the last seconds of your free time, and the sting as a squad enters sudden death.
   | "sqTick"
   | "sqSting"
-  | "colosseumCheer"
   // Boingo's claw machine (Nov 6): synthesized, see claw/sounds.ts. The coin in the slot, the claw's whir, its grab, a prize's thud.
   | "clawCoin"
   | "clawWhir"
@@ -1326,9 +1333,6 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   menuClose: (t) => sample("menuClose", t, 0.35),
   // (30% quieter, Eric Nov 27: "the sharp noise made when you click on an item... hard on the ears": was 0.8; half again Nov 28: was 0.56.)
   menuSelect: (t) => sample("menuSelect", t, 0.28),
-  // The Colosseum's crowd cheering a queen taken (sounds/colosseum/CREDITS.md): fetched when the Colosseum opens, not
-  // with the samples every screen loads.
-  colosseumCheer: (t) => fileSample(COLOSSEUM_CHEER, t, 0.9),
   clawCoin: clawPlay("coin"),
   clawWhir: clawPlay("whir"),
   clawGrab: clawPlay("grab"),
