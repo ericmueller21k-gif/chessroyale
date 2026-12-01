@@ -97,7 +97,8 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   { table: "ranked_1v1_games", column: "black_points", type: "INTEGER" },
   // Fair play's 1 v 1 checks (Dec 1, 2026; fairplay-duel.ts): each side's hidden rating, deviation and games before the game (`pre`,
   // JSON; null for games from before); the devices' numbers until the game's check settles (`judged`, then null); when it settled
-  // (`fair_at`); whether a side waits for the engine server (`server_wait`). Each index reads only the few rows waiting.
+  // (`fair_at`); whether a side waits for the engine server and at which tier (`server_wait`: 0 not waiting, else the most urgent
+  // side's tier + 1, read in that order: the review of #1120, S3). Each index reads only the few rows waiting.
   { table: "ranked_1v1_games", column: "pre", type: "TEXT" },
   { table: "ranked_1v1_games", column: "judged", type: "TEXT" },
   { table: "ranked_1v1_games", column: "fair_at", type: "INTEGER" },
@@ -107,7 +108,7 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
     type: "INTEGER NOT NULL DEFAULT 0",
     then: [
       "CREATE INDEX IF NOT EXISTS ranked_1v1_games_settle ON ranked_1v1_games (ended_at) WHERE fair_at IS NULL AND pre IS NOT NULL",
-      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_server ON ranked_1v1_games (ended_at) WHERE server_wait = 1",
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at) WHERE server_wait > 0",
     ],
   },
 ];

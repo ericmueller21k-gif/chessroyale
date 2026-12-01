@@ -312,6 +312,13 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   [2026-11-25-residents-program.md](../decisions/2026-11-25-residents-program.md)). `scripts/residents/` (Node, run with tsx) plays
   resident accounts (`users.resident`, made and signed in through `/api/admin/residents`) as people with browsers, through the same
   routes and sockets as the app. Ranked 1 v 1 only so far (50 v 50 is the design's PR 5).
+  - **Fair play's checks of its games** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): the program also scores the person's moves in
+    every game a resident played against a person (`judge.ts`: `GET /api/admin/residents/judge` lists them oldest first, `POST` the
+    numbers as the game's resident), on its own Stockfish process (the WebAssembly build the app runs). About 0.4 s a ply on one core:
+    10 to 20 s of CPU a game, at most $0.0004 at Containers' $0.00002 a vCPU-second, so 1,000 such games a day is 3 to 6 CPU-hours
+    and $0.20 to $0.40 a day on the host's one vCPU (`standard-2`), beside Maia. Past about 3,000 a day the host needs a bigger instance
+    (`standard-3`, 2 vCPU). A game it hasn't scored waits `FAIRPLAY.duel.residentWaitHours`, then goes to the engine server; the
+    daily digest's 1 v 1 line warns when games wait too long. Its heartbeat has `judged` (games, plies, ms a ply).
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one

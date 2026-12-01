@@ -236,9 +236,9 @@ export interface DuelFastGame {
   strength: number;
 }
 
-/** One game as the fast path reads it (duelFastStrength's strength, or `shown`, the strength their earlier games showed, when higher). */
-export function duelFastGame(g: Pick<DuelGameInput, "moves" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel, shown: number | null = null): DuelFastGame {
-  const strength = Math.round(Math.min(d.strengthCap, Math.max(duelFastStrength(g, d), shown ?? 0)));
+/** One game as the fast path reads it (duelFastStrength's strength). */
+export function duelFastGame(g: Pick<DuelGameInput, "moves" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
+  const strength = duelFastStrength(g, d);
   let evidence = 0;
   let counted = 0;
   let known = 0;
@@ -389,10 +389,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const scoreVerified = total(partsOf(ver.evidence, perfVerified));
   // The fast path: each game alone, and each two in a row (newest first), on verified moves; on every known move for the server's order.
   const f = d.fast;
-  // (Each game against the strength the player's earlier games here showed too, when it's higher: a strong player's best game is no
-  // surprise once they've shown it. Never later games': a game's read doesn't change as more come.)
-  const prior = recent.map((_, i) => (f.prior ? matchPerf(recent.slice(i + 1).flatMap((g) => countedLosses(g, true))) : null));
-  const fg = recent.map((g, i) => duelFastGame(g, d, prior[i]));
+  const fg = recent.map((g) => duelFastGame(g, d));
   type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; strength: number; at: number[] };
   let fast: Hit | null = null;
   let fastCross = false;

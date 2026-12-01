@@ -88,7 +88,7 @@ describe("a game's signals and the strength they're measured against", () => {
 describe("a player's 1 v 1 level", () => {
   it("over the games: never fewer than minGames solid ones (one game, or two, flag only through the fast path)", () => {
     // (The fast path out of the way: the games-over path alone.)
-    const slow = { ...d, fast: { ...d.fast, one: 999, two: 999 } } as typeof d;
+    const slow = { ...d, fast: { ...d.fast, one: 999, two: 999 } } as unknown as typeof d;
     expect(duelLevel([engineLike(0)], 1500, NOW, slow).level).toBe("none");
     expect(duelLevel([engineLike(0), engineLike(1)], 1500, NOW, slow).level).toBe("none");
     expect(duelLevel(Array.from({ length: 8 }, (_, k) => engineLike(k)), 1500, NOW, slow).level).toBe("review");

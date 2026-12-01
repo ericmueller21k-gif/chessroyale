@@ -96,11 +96,18 @@ the same bar as automatic bans (`policy.levels`), from matches the deep re-check
 - Clearing someone in review releases their held results and emails them; say why in the reason.
 
 **Ranked 1 v 1** (a reason starting "1 v 1:"; Dec 1): read `duel` (the level now, its `signals` and `parts`; `policy.duel` has the
-bars) and `duels` (each game's check: `check.src` "devices", both players' devices, or "server", the engine server; `check.n` how
-many of the player's moves the two devices agreed on, came from the other's device alone, or disagreed on). Never clear one while its
-games wait for the engine server (`check.want`) and the devices' numbers are all there is: keep it in review for a person. Clear when
-the server-checked games read as a person's (misses outside the engine's top three, mistakes of 5+ points) or the evidence rests on a
-handful of games the server disagrees with.
+bars) and `duels` (each game's check: `check.src` "devices", both players' devices, "resident", our residents' program (a game
+against a resident: ours, as good as agreed), or "server", the engine server; `check.n` how many of the player's moves the two
+devices agreed on, came from the other's device alone (`moves[].alone`: they count toward a watch only), were disputed, or are
+missing; `check.sameDevice`: the two accounts share a device). A review rests only on agreed, residents' or server-checked moves:
+`signals.verified` is that evidence, `signals.evidence` everything. **One game can be enough** (`signals.fast`: one game's evidence
+over `fast.one`, or two in a row over `fast.two`, against an honest player at the top of their rating going in): read that game's
+moves. **Disputes** (`signals.disputes`): their own device sent different numbers for their own moves than the other device; two
+honest devices match exactly, so that's a forged report or a tampered app, and against two or more opponents it's a watch on its
+own. Never clear one while its games wait for the engine server (`check.want`) and the devices' numbers are all there is: keep it in
+review for a person. Clear when the server-checked games read as a person's (misses outside the engine's top three, mistakes of 5+
+points) or the evidence rests on a handful of games the server disagrees with. A note "1 v 1: their level is back to none" means the
+server's checks undid the flag: release them unless something else holds them.
 
 **Watch** when it's neither: some evidence (one match above `reviewOne`, deep matches high but on too few moves), or a
 pattern worth another look (look-aways on every hard move). Watch records their next matches in full and keeps the

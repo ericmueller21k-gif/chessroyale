@@ -46,6 +46,8 @@ export interface DuelCheckedMove {
   rank: number;
   loss: number;
   thinkMs: number;
+  /** From one device alone (counts toward a watch only). */
+  alone?: true;
 }
 
 /** The devices' plies for a side: agreed by both devices, the other player's device alone, disputed, never scored by the other's. */
@@ -819,7 +821,7 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
       endedAt: r.ended_at,
       moves: r.moves ? r.moves.split(" ").length : 0,
       reported: reported.has(r.id.slice(0, 5)),
-      check: check && { ...check, moves: check.moves.map((m) => ({ ply: m.ply, move: m.move, best: m.best, rank: m.rank, loss: m.loss, thinkMs: m.thinkMs })) },
+      check: check && { ...check, moves: check.moves.map((m) => ({ ply: m.ply, move: m.move, best: m.best, rank: m.rank, loss: m.loss, thinkMs: m.thinkMs, ...(m.alone ? { alone: true as const } : {}) })) },
       summary: duelCheckSummary(check),
       rating: pre[color]?.r ?? null,
       opp: pre[other(color)]?.r ?? null,

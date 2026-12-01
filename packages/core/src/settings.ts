@@ -5710,7 +5710,7 @@ export const FAIRPLAY = {
      * `rdTimes` deviations (a new account's deviation is wide: a strong newcomer is measured as a strong player). Set by the simulation
      * so honest false flags stay where they were (reports/fairplay-duel.md, "The fast path").
      */
-    fast: { one: 8, two: 12, minCounted: 12, rdTimes: 2, prior: 0 },
+    fast: { one: 11, two: 15, minCounted: 12, rdTimes: 2 },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,
     windowGames: 10,

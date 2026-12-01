@@ -481,45 +481,6 @@ if (process.env.DUEL_ORACLE) {
   process.exit(0);
 }
 
-if (process.env.DUEL_FEAT) {
-  // Richer position features for the two logistic models: how much more an engine user's move tells, fitted here (honest: the fit's
-  // players; engine: every-move engine users), per counted move, by the strength measured against.
-  type F = (m: DuelMove) => number[];
-  const sets: [string, F][] = [
-    ["model (hard, many)", (m) => [1, m.gap !== null && m.gap >= 5 ? 1 : 0, m.near >= 2 ? 1 : 0]],
-    ["+ near 3+, gap, margin, legal", (m) => [1, m.gap !== null && m.gap >= 5 ? 1 : 0, m.near >= 2 ? 1 : 0, m.near >= 3 ? 1 : 0, Math.min(m.gap ?? 0, 15) / 10, Math.abs(m.bestExp - 0.5) * 2, Math.log(m.legal) / 3]],
-    ["gap bins", (m) => { const g = m.gap ?? 0; return [1, g < 0.5 ? 1 : 0, g >= 0.5 && g < 2 ? 1 : 0, g >= 2 && g < 5 ? 1 : 0, g >= 5 && g < 10 ? 1 : 0, m.near >= 3 ? 1 : 0, Math.abs(m.bestExp - 0.5) * 2]; }],
-  ];
-  const hData: { m: DuelMove; s: number; o: number }[] = [];
-  for (const sub of [...honest, ...maia.filter((x) => x.kind.name.includes("drawn"))])
-    for (let b = 0; b < sub.games.length; b += FAIRPLAY.duel.windowGames) {
-      const block = sub.games.slice(b, b + FAIRPLAY.duel.windowGames);
-      const st = duelStrengths(block);
-      block.forEach((g, i) => { for (const m of g.moves) if (duelSkip(m) === null) hData.push({ m, s: st[i]!, o: duelOutcome(m) }); });
-    }
-  const cData: { m: DuelMove; o: number }[] = [];
-  for (const sub of cheaters.filter((x) => x.kind.name.startsWith("Engine every move"))) for (const g of sub.games) for (const m of g.moves) if (duelSkip(m) === null) cData.push({ m, o: duelOutcome(m) });
-  const sig = (x: number) => 1 / (1 + Math.exp(-x));
-  const dot = (w: number[], x: number[]) => w.reduce((t, wi, i) => t + wi * x[i]!, 0);
-  for (const [name, f] of sets) {
-    const hx = (r: { m: DuelMove; s: number }) => { const x = f(r.m); return [x[0]!, (r.s - 1500) / 400, ...x.slice(1)]; };
-    const hb = irls(hData.map((r) => ({ x: hx(r), y: r.o === 0 ? 1 : 0 })));
-    const hg = irls(hData.map((r) => ({ x: hx(r), y: r.o <= 1 ? 1 : 0 })));
-    const cb = irls(cData.map((r) => ({ x: f(r.m), y: r.o === 0 ? 1 : 0 })));
-    const cg = irls(cData.map((r) => ({ x: f(r.m), y: r.o <= 1 ? 1 : 0 })));
-    const ch = (b: number[], g: number[], x: number[]) => { const p0 = Math.min(0.98, Math.max(0.02, sig(dot(b, x)))); const p01 = Math.max(p0 + 0.02, Math.min(0.98, Math.max(0.02, sig(dot(g, x))))); return [p0, p01 - p0, Math.max(0.01, 1 - p01)]; };
-    const ev = (m: DuelMove, o: number, s: number) => { const x = f(m); const h = ch(hb, hg, [x[0]!, (s - 1500) / 400, ...x.slice(1)]); const c = ch(cb, cg, x); const q0 = Math.max(c[0]!, h[0]!); const rest = c[1]! + c[2]!; const cc = [q0, (c[1]! * (1 - q0)) / rest, (c[2]! * (1 - q0)) / rest]; return Math.log(cc[o]! / h[o]!); };
-    for (const S of [1812, 2038, 2163]) {
-      const e = cData.reduce((t, r) => t + ev(r.m, r.o, S), 0) / cData.length;
-      const hs = hData.filter((r) => Math.abs(r.s - S) < 60);
-      const h = hs.reduce((t, r) => t + ev(r.m, r.o, r.s), 0) / hs.length;
-      console.log(`${name.padEnd(32)} at ${S}: engine ${e.toFixed(3)} a move, honest measured near it ${h.toFixed(3)} (${hs.length} moves)`);
-    }
-    console.log(`   honest best ${JSON.stringify(hb)} good ${JSON.stringify(hg)}; cheat best ${JSON.stringify(cb)} good ${JSON.stringify(cg)}`);
-  }
-  process.exit(0);
-}
-
 if (process.env.DUEL_FASTDIAG) {
   // Per game, the fast path's evidence (verified, against duelFastStrength): quantiles by kind, real-length games.
   const L = long();
