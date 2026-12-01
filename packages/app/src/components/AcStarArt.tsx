@@ -26,8 +26,8 @@ const STAR_SPOT: Record<string, { x: number; y: number; w: number }> = {
   nb: { x: 24.4, y: 28, w: 5 },
   bw: { x: 22.5, y: 21.4, w: 3.4 },
   bb: { x: 22.5, y: 21.4, w: 3.4 },
-  qw: { x: 22.5, y: 32.5, w: 3.8 },
-  qb: { x: 22.5, y: 32.5, w: 3.8 },
+  qw: { x: 22.5, y: 30.5, w: 3.8 },
+  qb: { x: 22.5, y: 30.5, w: 3.8 },
 };
 
 /** A five-pointed star `w` wide, centered on (cx, cy), as polygon points. */
