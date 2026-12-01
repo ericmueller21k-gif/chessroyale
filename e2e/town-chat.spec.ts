@@ -1620,18 +1620,17 @@ test("the switch off (PAUSE_TOWN_CHAT): the typing line, greyed on a tap, says \
   await expect(log(page)).toHaveCSS("opacity", "1");
 });
 
-test("the privacy page and the terms say what the town square's chat is: typed, filtered, reportable, not stored", async ({ page }) => {
+test("the privacy page and the terms say what the town square's chat is: filtered, reportable, not stored", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await page.goto("/privacy");
   const privacy = page.locator("main, .legal, body").first();
-  // (Since Nov 7 the global chat and match chat are typed too: the sentence names them.)
-  await expect(privacy).toContainText("Chat is preset lines and emoji, except in the town square, the global chat and match chat, where signed-in players type.");
-  // (Eric OK'd 5 minutes, Oct 28: it was 60 seconds. The same two sentences, nothing else changed: here and under "Kept:" below.)
-  await expect(privacy).toContainText("It isn't stored: the server holds each message in memory for 5 minutes, and then it's gone.");
-  await expect(privacy).toContainText("A town square message: 5 minutes in memory, never stored (a reported one: its words with the report).");
+  // (Dec 1 copy sweep: every chat is filtered the same way, so the policy says it once.)
+  await expect(privacy).toContainText("A filter refuses slurs, swearing, links and contact details, and we keep nothing about a refused message or name.");
+  // (Eric OK'd 5 minutes, Oct 28: it was 60 seconds. Said once since the Dec 1 copy sweep, under "Kept:".)
+  await expect(privacy).toContainText("Town square messages are never stored: each is gone after 5 minutes.");
   await expect(privacy).not.toContainText("60 seconds");
   await expect(privacy).toContainText("If someone reports a message, the report keeps its words and when it was said, for a moderator to read.");
-  await expect(privacy).toContainText("A report you made of a town square message is in it without the message's words: they're the other player's.");
+  await expect(privacy).toContainText("A report you made of a town square message is in it without the message's words, which are the other player's.");
   await page.goto("/terms");
-  await expect(page.locator("body")).toContainText("In the town square: no slurs, hate, swearing, links or contact details.");
+  await expect(page.locator("body")).toContainText("No slurs, hate, swearing, links or contact details in any chat.");
 });
