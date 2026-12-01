@@ -7,6 +7,17 @@ Read `CLAUDE.md`, `docs/areas/fairplay.md`, the PR (`gh api repos/ericmueller21k
 `docs/decisions/2026-12-01-duel-detection.md`, the sim report `reports/fairplay-duel.md`, and the independent review (`git show
 origin/review/duel-detection:review.md`). Work on `claude/duel-detection` (merge `origin/main` first).
 
+**The review and the fast path together (the director's calls):**
+- M2 and the fast path don't conflict: the fast path counts only **verified** moves (both devices agreed, or the engine server checked).
+  Moves one device sent alone never carry a review by themselves (M2's cap stays for them); a game whose unverified moves would cross
+  the fast path's bar goes to the engine server at the top tier and flags once its moves are confirmed.
+- M1: a dispute on a player's own moves is evidence against them (two honest devices match exactly): top tier for the server, and
+  repeated disputes against different opponents put the account at watch, as the review says.
+- M3 (residents): every ranked game must be checked. Pick how residents' games are scored by the computing priorities (the residents'
+  own runner scoring the person's moves is ours and counts as verified, if it runs where it can), and say what it costs; never leave
+  them unchecked. If a resident game can't be scored at once, it is still scored later, never dropped.
+- S5: same-device pairs count as disputed. S1-S4, S6, N1-N3: as the review says.
+
 1. **Fix every must-fix and should-fix in the review** (nits as you judge), each with a test where it can fail.
 2. **A fast path: flag within one game (~25 counted moves) when the evidence is that strong.** After each scored game, also weigh that
    game alone (and the last two together): a run of near-best moves an honest player at that rating essentially never plays, counting
