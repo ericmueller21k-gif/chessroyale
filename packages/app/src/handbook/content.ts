@@ -144,19 +144,19 @@ function chessFirst(): HandbookSection {
     body: `
 Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
 
-- **1 v 1 is just chess.** Real clocks, a real rating, nothing else. No power-ups, no bosses, no boosts.
-- **Team modes are real chess, played together.** 50 v 50 and Squads are ranked too. Every move is a real chess move, and our scoring is our own, built so the strongest players rise to the top.
-- **Bosses: fun, balanced on purpose.** Boss battles are where we play with the rules. Every power and every boss decision is tuned so good chess still wins.
-- **Tested hard.** Before a mode or boss ships, bots play it through: hundreds of thousands of simulated moves across every mode, so difficulty, balance and scoring hold up.
-- **Two engines, working together.** One plays the strongest chess. The other plays like a person. Bots and bosses feel human, never cheap.
-- **Protected in layers.**
-  - Every online move is checked by our servers. An illegal move never stands.
-  - Games are analyzed after they're played and compared with how real players at each level actually play.
-  - Play that doesn't look human is flagged automatically, and flagged games get a deep check by our engines.
+- **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
+- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.
+- **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
+- **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
+- **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
+- **Fair play is protected in layers.**
+  - Our servers check every online move, so an illegal move can never stand.
+  - After each game, we compare the moves with how real players at that level actually play.
+  - Play that doesn't look human is flagged automatically, and our engines look closely at each one.
   - A real person reviews the case before anyone is banned.
-  - A banned player can't just come back with a new account.
+  - A banned player can't come back with a new account.
   - Every ban can be appealed.
-- **Never pay-to-win.** Everything you can earn or buy is cosmetic.
+- **Nothing is pay-to-win.** Everything you can earn or buy is cosmetic.
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
