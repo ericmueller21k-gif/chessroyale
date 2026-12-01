@@ -50,14 +50,21 @@ const line = (d, sw = 1.2) => ({ role: "line", d, sw });
 const dot = (d) => ({ role: "dot", d });
 const circle = (cx, cy, r, role = "body") => ({ role, cx, cy, r });
 
-// ---- The shared footing: a two-step round plinth (a foot and a ring above it), the same on every piece but the pawn.
-const FOOT = sym([["M", 22.5, 35.6], ["L", 33.6, 35.6], ["C", 34.5, 35.6, 35.1, 36.0, 35.4, 36.7], ["L", 36.1, 38.3], ["C", 36.4, 39.1, 36.0, 39.6, 35.1, 39.6], ["L", 22.5, 39.6]]);
-const RING = sym([["M", 22.5, 32.8], ["L", 31.0, 32.8], ["C", 31.8, 32.8, 32.3, 33.2, 32.5, 33.9], ["L", 33.0, 35.6], ["L", 22.5, 35.6]]);
-const FOOTING = [body(FOOT), body(RING)];
-/** The footing's steps as lines, drawn last (over what stands on it), so a black piece's steps read. */
-const STEPS = [line("M 11.6,35.6 L 33.4,35.6", 1), line("M 14.6,32.8 L 30.4,32.8", 1)];
-/** A collar: a flat round disc, `w` half wide, from y `top` to `bot`. */
-const collar = (w, top, bot) => sym([["M", 22.5, top], ["L", 22.5 + w - 1, top], ["C", 22.5 + w + 0.4, top, 22.5 + w + 0.4, bot, 22.5 + w - 1, bot], ["L", 22.5, bot]]);
+// ---- The shared footing: a two-step round plinth (a ring on a foot, one outline), under the knight, bishop and rook.
+const FOOT = sym([
+  ["M", 22.5, 32.8],
+  ["L", 31.0, 32.8],
+  ["C", 31.8, 32.8, 32.3, 33.2, 32.5, 33.9],
+  ["L", 33.0, 35.6],
+  ["L", 33.6, 35.6],
+  ["C", 34.5, 35.6, 35.1, 36.0, 35.4, 36.7],
+  ["L", 36.1, 38.3],
+  ["C", 36.4, 39.1, 36.0, 39.6, 35.1, 39.6],
+  ["L", 22.5, 39.6],
+]);
+const FOOTING = [body(FOOT)];
+/** The footing's step as a line, drawn last (over what stands on it), so a black piece's step reads. */
+const STEPS = [line("M 12.0,35.6 L 33.0,35.6", 1)];
 
 // ---- The pawn. Its head (center 22.5, 13, radius 4), neck, collar and foot are where every hat, scarf and ride expects them
 // (Items.tsx's anchors: head top y 20, center 29, radius 9, neck 34.2 on the 100 square; the town's tags at y 9 and its foot at 39.5).
@@ -74,13 +81,12 @@ export const PAWN = sym([
   ["C", 34.4, 39.3, 34.1, 39.5, 33.7, 39.5],
   ["L", 22.5, 39.5],
 ]);
-const pawn = [body(PAWN), line("M 11.8,36.4 L 33.2,36.4", 1)];
+const pawn = [body(PAWN)];
 
-// ---- The bishop: a slim mitre with its slanted cut, a ball on top, on a collar and a waisted stem.
+// ---- The bishop: a slim mitre with its slanted cut, a ball on top, on a waisted stem.
 const BISHOP_BASE = [
   ...FOOTING,
-  body(sym([["M", 22.5, 26.6], ["L", 26.2, 26.6], ["C", 26.3, 29.0, 27.8, 31.4, 30.0, 32.8], ["L", 22.5, 32.8]])),
-  body(collar(6.6, 24.4, 26.8)),
+  body(sym([["M", 22.5, 24.0], ["L", 26.0, 24.0], ["C", 25.8, 27.6, 27.6, 30.8, 30.0, 32.8], ["L", 22.5, 32.8]])),
 ];
 const MITRE = sym([["M", 22.5, 9.6], ["C", 28.2, 11.8, 32.0, 16.4, 31.0, 20.6], ["C", 30.6, 22.6, 29.2, 24.0, 27.6, 24.4], ["L", 22.5, 24.4]]);
 const bishop = [...BISHOP_BASE, body(MITRE), circle(22.5, 7.5, 2.3), line("M 28.2,14.2 L 22.9,18.7", 1.5)];
@@ -98,7 +104,7 @@ const PARAPET = sym([
   ["L", 22.5, 16.6],
 ]);
 const TOWER = sym([["M", 22.5, 16.6], ["L", 31.0, 16.6], ["C", 29.8, 21.0, 29.6, 27.0, 31.4, 32.8], ["L", 22.5, 32.8]]);
-const rook = [...FOOTING, body(TOWER), body(PARAPET), line("M 12.2,14.0 L 32.8,14.0"), line("M 15.2,19.4 L 29.8,19.4")];
+const rook = [...FOOTING, body(TOWER), body(PARAPET), line("M 12.2,14.0 L 32.8,14.0")];
 
 // ---- The queen and king: the standard Staunton crowns over a broad banded skirt (Eric, Dec 1: "it should be more like the
 // other queen ... and the king, same thing"), in our own lines: our bands' spacing, the balls' sizes, the king's solid cross.
@@ -129,7 +135,6 @@ const queen = [
   circle(30.9, 9.4, 2.1),
   circle(38.6, 12.4, 2.1),
   line("M 12.0,28.6 C 18.0,27.4 27.0,27.4 33.0,28.6"),
-  line("M 12.4,32.4 L 32.6,32.4"),
   line("M 11.8,36.4 C 18.4,37.4 26.6,37.4 33.2,36.4"),
 ];
 
@@ -148,10 +153,8 @@ const king = [
   body(KING_BODY),
   body(KING_BULB),
   body(CROSS),
-  line("M 22.5,24.4 L 22.5,28.2"),
-  line("M 24.2,23.2 C 26.2,19.2 30.4,17.6 33.8,18.8 C 36.8,20.0 37.2,23.8 35.0,26.4 M 20.8,23.2 C 18.8,19.2 14.6,17.6 11.2,18.8 C 8.2,20.0 7.8,23.8 10.0,26.4", 1),
+  line("M 22.5,24.4 L 22.5,28.4"),
   line("M 12.4,30.0 C 18.0,28.4 27.0,28.4 32.6,30.0"),
-  line("M 12.4,33.2 C 18.0,32.2 27.0,32.2 32.6,33.2"),
   line("M 12.4,36.2 C 18.0,37.4 27.0,37.4 32.6,36.2"),
 ];
 
@@ -169,7 +172,7 @@ const knight = [
   line("M 13.2,26.5 C 11.8,25.6 10.4,25.5 8.8,26.1", 0.9),
 ];
 
-// ---- Alfil's elephant (a bishop that's an elephant: piece.bishop.elephant): the bishop's footing, stem and collar, and the
+// ---- Alfil's elephant (a bishop that's an elephant: piece.bishop.elephant): the bishop's footing and stem, and the
 // elephant's (a mammoth's) head in profile, drawn for HunChess (Oct 17; design A, Eric's pick).
 const elephant = [
   ...BISHOP_BASE,
