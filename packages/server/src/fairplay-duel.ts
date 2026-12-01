@@ -255,7 +255,7 @@ export async function residentsJudgeList(sql: Sql, limit = 5): Promise<{ games: 
   const rows = await sql.all<{ id: string; white_id: string; black_id: string; moves: string; judged: string | null; rw: number | null; rb: number | null }>(
     `SELECT g.id, g.white_id, g.black_id, g.moves, g.judged, w.resident AS rw, b.resident AS rb FROM ranked_1v1_games g
      JOIN users w ON w.id = g.white_id JOIN users b ON b.id = g.black_id
-     WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND (w.resident = 1) != (b.resident = 1) ORDER BY g.ended_at LIMIT ?`,
+     WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND (COALESCE(w.resident, 0) = 1) != (COALESCE(b.resident, 0) = 1) ORDER BY g.ended_at LIMIT ?`,
     Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit))),
   );
   const games: { game: string; moves: string[]; plies: number[] }[] = [];
