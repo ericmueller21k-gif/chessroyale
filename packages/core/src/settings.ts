@@ -5709,11 +5709,10 @@ export const FAIRPLAY = {
     /**
      * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
      * human-move evidence over its verified, priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with
-     * `two`: a review at once, against a person at the level they were going in (`human.anchor`; `rdTimes` is v1's, kept for old
-     * reads). Set by the simulation (reports/fairplay-duel.md): no person drawn from Maia crosses it; held-out people (Stockfish's limited
+     * `two`: a review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation (reports/fairplay-duel.md): no person drawn from Maia crosses it; held-out people (Stockfish's limited
      * strength) about 12 per 1,000 over 30 games.
      */
-    fast: { one: 10, two: 14, minCounted: 12, rdTimes: 2 },
+    fast: { one: 10, two: 14, minCounted: 12 },
     /**
      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
@@ -5753,17 +5752,17 @@ export const FAIRPLAY = {
      */
     minRun: 5,
     /**
-     * The 1 v 1 suspicion score's points (core duelLevel): evidence (the log-likelihood that the picks are an engine's rather than an
-     * honest player's, summed over the games) `evidencePer` a unit up to `evidenceMax`; accuracy over the games `accFrom` or more above
-     * what their rating shows, `accPer` a point up to `accMax`; results beyond their rating (a z-score) from `zFrom`; a rating rise
-     * accuracy doesn't explain from `riseFrom`.
+     * The 1 v 1 suspicion score's points (core duelLevel): evidence (the human-move check's: the log-likelihood that the moves come from
+     * someone using an engine on a share of them rather than from a person at their level, over the strongest run of games) `evidencePer`
+     * a unit up to `evidenceMax`; accuracy over the games `accFrom` or more above what their rating shows, `accPer` a point up to
+     * `accMax`; results beyond their rating (a z-score) from `zFrom`; a climb past what a person improves (`human.climb`).
      */
-    score: { evidencePer: 1, evidenceMax: 60, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3, riseFrom: 400, risePer: 100, riseMax: 3 },
+    score: { evidencePer: 1, evidenceMax: 60, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3 },
     /**
      * Watch from `watch` points with `watchEvidence` evidence; review from `review` points with `evidenceMin` evidence (results and
      * ratings never flag anyone alone).
      */
-    levels: { watch: 8, watchEvidence: 6, review: 20, evidenceMin: 18 },
+    levels: { watch: 12, watchEvidence: 12, review: 20, evidenceMin: 18 },
     /**
      * The engine server (fairplay-1, within `deep.dailySearches` and at most `daily` of them a day for 1 v 1): a game whose devices
      * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget

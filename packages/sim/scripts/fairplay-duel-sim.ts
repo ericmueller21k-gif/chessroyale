@@ -601,6 +601,7 @@ if (process.env.DUEL_GRID) {
     const get = (name: string) => [...bk.entries()].find(([k]) => k.name === name)![1];
     const h = honestRate(sc, "honest");
     const held = honestRate(sc, "held");
+    const watchOf = (g: Kind["group"]) => per1000(sc.filter((x) => x.kind.group === g && x.levels.at(-1) !== "none").length / sc.filter((x) => x.kind.group === g).length);
     const heldHow = (["fast", "games", "back"] as const).map((w) => `${w} ${per1000(sc.filter((x) => x.kind.group === "held" && x.how === w).length / sc.filter((x) => x.kind.group === "held").length)}`).join("/");
     const st = honestRate(sc, "stress");
     const climbs = KINDS.filter((k) => k.group === "climb").map((k) => {
@@ -608,7 +609,7 @@ if (process.env.DUEL_GRID) {
       return `${k.name.split(":")[0]} ${pct(within(g, LONG_GAMES))} +${Math.round(median(g.map(gained).filter((x) => !Number.isNaN(x))))}`;
     });
     console.log(
-      `${set.name}: honest /1000 ${per1000(h.rate)} (worst ${per1000(h.worst)}), held ${per1000(held.rate)} (worst ${per1000(held.worst)}; ${heldHow}), stress ${per1000(st.rate)} (worst ${per1000(st.worst)} ${st.worstName.slice(0, 30)}) | every move after 1: new ${pct(within(get(NEW_ENGINE), 1))} ${FAST_RATINGS.map((r) => `${r} ${pct(within(get(`Engine every move, settled at ${r}`), 1))}`).join(" ")} | 30% within 5: ${PART_RATINGS.map((r) => `${r} ${pct(within(get(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(" ")} | ${climbs.join(" | ")}`,
+      `${set.name}: honest /1000 ${per1000(h.rate)} (worst ${per1000(h.worst)}), held ${per1000(held.rate)} (worst ${per1000(held.worst)}; ${heldHow}; watch+ ${watchOf("held")}, people ${watchOf("honest")}, stress ${watchOf("stress")}), stress ${per1000(st.rate)} (worst ${per1000(st.worst)} ${st.worstName.slice(0, 30)}) | every move after 1: new ${pct(within(get(NEW_ENGINE), 1))} ${FAST_RATINGS.map((r) => `${r} ${pct(within(get(`Engine every move, settled at ${r}`), 1))}`).join(" ")} | 30% within 5: ${PART_RATINGS.map((r) => `${r} ${pct(within(get(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(" ")} | ${climbs.join(" | ")}`,
     );
   }
   process.exit(0);
@@ -745,6 +746,6 @@ lines.splice(
   `- **One move tells ${(inf1500.v2 / Math.max(0.01, inf1500.v1)).toFixed(1)} times what v1's did** (${inf1500.v2.toFixed(2)} nats against ${inf1500.v1.toFixed(2)} for an engine user at 1500).`,
   "",
 );
-writeFileSync(root + "reports/fairplay-duel.md", lines.join("\n") + "\n");
+writeFileSync(process.env.DUEL_OUT ?? root + "reports/fairplay-duel.md", lines.join("\n") + "\n");
 console.log(`reports/fairplay-duel.md written in ${Math.round((Date.now() - t0) / 1000)} s`);
 void duelHonest;

@@ -27,7 +27,7 @@ describe("the Handbook's contents", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
     expect(words(t)).toBeLessThanOrEqual(280);
-    for (const claim of ["1 v 1 is just chess", "Team modes are real chess, played together", "Bosses: fun, balanced on purpose", "Tested hard", "Two engines, working together", "Protected in layers", "Never pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't just come back with a new account"]) expect(t).toContain(claim);
+    for (const claim of ["1 v 1 is just chess", "Team modes are real chess, played together", "Bosses: fun, balanced on purpose", "Tested hard", "Two engines, working together", "Protected in layers", "We know how real players at every level play, from millions of games", "Play well outside that, in one game or many, is flagged automatically", "Never pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't just come back with a new account"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)

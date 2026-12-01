@@ -100,7 +100,16 @@ bars) and `duels` (each game's check: `check.src` "devices", both players' devic
 against a resident: ours, as good as agreed), or "server", the engine server; `check.n` how many of the player's moves the two
 devices agreed on, came from the other's device alone (`moves[].alone`: they count toward a watch only), were disputed, or are
 missing; `check.sameDevice`: the two accounts share a device). A review rests only on agreed, residents' or server-checked moves:
-`signals.verified` is that evidence, `signals.evidence` everything. **One game can be enough** (`signals.fast`: one game's evidence
+`signals.verified` is that evidence, `signals.evidence` everything. **The human-move check** (v2): every move is priced by Maia, a model
+of how people play at each level, at the level the player was going in (`signals.level`: the lower of their rating now and 50 games ago
+plus a margin for real improvement). The evidence is how much likelier their moves are from someone using an engine on a share of them
+(`signals.p`; at critical moments, where a person at that level usually goes wrong, `signals.pCrit`) than from that person;
+`signals.finds` counts moves near the engine's best that a person at that level almost never finds. Each game's `human` and each move's
+`person` (the chance a person at that level plays it), `crit` and `find` show where it comes from. Weigh the moves a person almost never
+finds: a strong player has some, an engine user has many, and in the critical moments. Clock use isn't scored: `human.critMs` against
+`restMs` (median think time at critical moments and at the rest) is for you; a person usually thinks longer where it's hard. **The
+look-back** (`signals.back`): at watch, their earlier games are priced again against who they were before them; `back.climb` is what that
+adds over the same games at their own levels (a climb built on the engine; a steady player's is 0). **One game can be enough** (`signals.fast`: one game's evidence
 over `fast.one`, or two in a row over `fast.two`, against an honest player at the top of their rating going in): read that game's
 moves. **Disputes** (`signals.disputes`): in a game of theirs the two devices sent different numbers for the same moves (theirs or
 their opponent's); two honest devices match exactly, so one of the two devices lied, but a dispute alone doesn't say which. It's
