@@ -19,8 +19,8 @@ A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
 | `current-move.mp3`, `current-capture.mp3` | Today's defaults (PyChess, GPL-3.0), byte-for-byte copies. For comparison only. |
 | `ours-move-a.mp3` | **Closest match.** The crisp knock, plus a tiny re-touch 3 ms later and a faint rough ring behind it for 20 ms (the texture). |
 | `ours-move-b.mp3` | **More texture.** The same, the texture 4 dB louder. |
-| `ours-capture-a.mp3` | **Second sound rebuilt.** Today's rhythm, texture, the click one semitone lower, and the landing remade: a short low thump, then the wood ringing on. |
-| `ours-capture-b.mp3` | **Second sound clearer still.** The same, the landing 2 dB louder with more of its ring. |
+| `ours-capture-a.mp3` | **Higher.** The rebuilt capture with the click 0.75 of a semitone up and the landing 1.5 semitones up (twice the click's), and the landing's deepest notes cut back. |
+| `ours-capture-b.mp3` | **Higher again.** The same, the click 1.5 semitones up and the landing 3. |
 | `compare.mp3`, `listen.html` | The side-by-sides. They hold PyChess audio, so they are for listening only: never shipped. |
 | `make-sounds.py` | The script that made ours: `python3 own-sounds/make-sounds.py` (numpy and ffmpeg). `--all` also writes every candidate, the first try's among them. |
 
@@ -107,8 +107,8 @@ the peak to the peak. "Falls" is how long after its loudest point the sound is 1
 | `ours-move-a.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 11 / 21 | 839 | 0 / 7 / 66 / 26 / 1 / 0 |
 | `ours-move-b.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 12 / 23 | 843 | 0 / 7 / 65 / 27 / 1 / 0 |
 | `current-capture.mp3` | 239 | -29.4 | -5.6 | 1.0 | 4 / 12 / 28 | 1765 | 2 / 11 / 9 / 51 / 24 / 2 |
-| `ours-capture-a.mp3` | 239 | -29.4 | -3.1 | 1.4 | 8 / 15 / 38 | 1603 | 4 / 18 / 15 / 41 / 18 / 4 |
-| `ours-capture-b.mp3` | 239 | -29.4 | -3.6 | 1.4 | 4 / 15 / 38 | 1502 | 6 / 18 / 20 / 38 / 15 / 4 |
+| `ours-capture-a.mp3` | 239 | -29.4 | -3.2 | 1.4 | 4 / 14 / 30 | 1601 | 2 / 20 / 17 / 41 / 17 / 4 |
+| `ours-capture-b.mp3` | 239 | -29.3 | -3.6 | 1.3 | 4 / 12 / 24 | 1653 | 2 / 20 / 15 / 36 / 24 / 4 |
 
 Length and loudness match today's (42 and 239 ms; −31.3 and −29.4 LUFS), so neither would sound louder or quieter in
 the game. With the texture, ours now die away as slowly as today's (30 dB down after 21 and 30 ms; today's 19 and 28).
@@ -136,6 +136,11 @@ the wood ringing around 650 to 850 Hz. Ours had it backwards: the lows rang on f
 is a dull thud. The landing is now remade that way round (fifteen resonances from 63 to 1,800 Hz, the lows very
 short), with the light brush today's has 1.5 ms before the hit, and the re-touch after it quieter.
 
-**The picks: move A, capture A** (B's landing is 2 dB louder with more ring, in case A is still shy). Chosen by
-measurement, not by ear: Eric's ear decides. The game also plays its sounds through a 6 kHz low-pass, which takes the
-very top off today's and ours alike.
+Eric on the rebuilt landing: "it's too deep... drop the first part of the capture sound... make it slightly higher
+pitched, and then whatever you do for that, make the second part times 2 of that. It's like the second part's even way
+too low." Done as asked, in two strengths: **A** raises the click 0.75 of a semitone and the landing 1.5; **B** raises
+them 1.5 and 3. Measuring also found a cause of "way too low": the rebuilt landing had a sub-bass thump near 95 Hz as
+loud as its main note (today's is 11 dB under it). That is cut back to today's level in both.
+
+**The picks: move A, capture A** (B if A is still too deep). Chosen by measurement, not by ear: Eric's ear decides.
+The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and ours alike.

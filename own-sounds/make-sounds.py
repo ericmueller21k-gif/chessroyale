@@ -172,10 +172,10 @@ def move3(texture_db=0, lead_ms=3.9):
 
 
 def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5, click_pitch=1.0, landing=LANDING, land_decay=0.6,
-             retouch_db=-3, land_rattle=None, mids=1.0, pretouch_db=None):
+             retouch_db=-3, land_rattle=None, mids=1.0, pretouch_db=None, land_pitch=1.0):
     total = TARGET["capture"]["ms"]
     at = lead_ms + gap_ms
-    land = lambda freq, seed, rattle=None: knock(scale(brighter(landing, 500, mids), freq, land_decay), 80, 0.6, 0.15, seed=seed, floor_hz=60,
+    land = lambda freq, seed, rattle=None: knock(scale(brighter(landing, 500, mids), freq * land_pitch, land_decay), 80, 0.6, 0.15, seed=seed, floor_hz=140,
                                                  crisp=(-22, 1.5, MOVE_SNAP), rattle=rattle)
     return place(total,
                  (lead_ms, 0, knock(scale(CLICK, click_pitch), 80, 0.25, 0.25, crisp=(-4, 2.0, CLICK_SNAP), rattle=(CLICK_RATTLE + texture_db, 40))),
@@ -220,8 +220,23 @@ CANDIDATES = {
 CLEAR = dict(click_pitch=2 ** (-1 / 12), landing=LANDING2, land_decay=1.0)
 CANDIDATES["capture-clear"] = lambda: capture3(land_db=LAND_DB, retouch_db=RETOUCH_DB, land_rattle=LAND_RATTLE2, pretouch_db=-8, **CLEAR)
 CANDIDATES["capture-clear-more"] = lambda: capture3(land_db=LAND_DB + 2, retouch_db=RETOUCH_DB, land_rattle=LAND_RATTLE2, mids=1.4, pretouch_db=-8, **CLEAR)
+# Eric on the rebuilt landing: "it's too deep": raise the first part slightly, "and then whatever you do for that, make
+# the second part times 2 of that". Semitones up from capture-clear: the click by `up`, the landing by twice `up`.
+# Measuring the rebuilt landing also showed its deepest notes (63 and 92 Hz) as loud as its main one, where today's are
+# 11 dB under: part of "too deep". They are cut back here.
+LANDING3 = [(f, d, g * (0.3 if f < 150 else 0.6 if f < 250 else 1)) for f, d, g in LANDING2]
+
+
+def higher(up):
+    st = lambda n: 2 ** (n / 12)
+    return capture3(land_db=LAND_DB, retouch_db=RETOUCH_DB, land_rattle=LAND_RATTLE2, pretouch_db=-8, landing=LANDING3,
+                    land_decay=1.0, click_pitch=st(-1 + up), land_pitch=st(2 * up))
+
+
+CANDIDATES["capture-higher"] = lambda: higher(0.75)  # the click 0.75 of a semitone up, the landing 1.5
+CANDIDATES["capture-higher-2"] = lambda: higher(1.5)  # the click 1.5 semitones up, the landing 3
 KEEP = {"ours-move-a": "move-texture", "ours-move-b": "move-texture-more",
-        "ours-capture-a": "capture-clear", "ours-capture-b": "capture-clear-more"}
+        "ours-capture-a": "capture-higher", "ours-capture-b": "capture-higher-2"}
 
 
 # ---------- measuring and leveling ----------
