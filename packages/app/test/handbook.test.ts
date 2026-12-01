@@ -27,7 +27,7 @@ describe("the Handbook's contents", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
     expect(words(t)).toBeLessThanOrEqual(280);
-    for (const claim of ["1 v 1 is just chess", "Team modes are real chess, played together", "Bosses: fun, balanced on purpose", "Tested hard", "Two engines, working together", "Protected in layers", "We know how real players at every level play, from millions of games", "Play well outside that, in one game or many, is flagged automatically", "Never pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't just come back with a new account"]) expect(t).toContain(claim);
+    for (const claim of ["1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play from millions of games", "in one game or over many, is flagged automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't come back with a new account"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)
@@ -76,12 +76,9 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
 
   it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
     expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
-    // (A device is named only where crates are opened, by our server, never yours, and as cheating: another device's help.)
-    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
-      "So is help from another device or another person.",
-      "Our server opens crates, never your device.",
-    ]);
-    expect(text("crates")).toContain("Our server opens crates, never your device.");
+    // (A device is named only as cheating: another device's help. Crates are opened by our server.)
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual(["- Help from an engine, another device or another person is cheating."]);
+    expect(text("crates")).toContain("Our server opens every crate.");
   });
 
   it("never names the Hidden Boss", () => {
