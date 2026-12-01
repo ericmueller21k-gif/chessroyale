@@ -115,8 +115,12 @@ never makes a review on its own, because honest players who improve quickly cros
 player who improved for real plays more like a stronger person in their recent games as well; a climb built on the engine shows the
 moves a person almost never finds. **Past Maia's range** (`signals.above`): a player rated about 2380 or more (their rating
 plus two settled deviations past 2500; a new account seeded high from other modes is read the same way, not by its wide new-account
-deviation) is measured against a weaker person than they are, so each of those games counts alone: one game of evidence 16 or more is a
-review, 11 or more a watch, and those games never add up over the window. Look at the moves themselves; a report still opens a review.
+deviation) is measured against a weaker person than they are, so those games count only toward their own bars: the newest of them in a
+row, their moves together, with a bar for each number of games (`signals.aboveRun`: its evidence, bar and games, and whether the engine
+server checked every one of them, `server`). At watch there, the newest two of those games go to the engine server first: its full-depth
+check tells an engine's moves from a strong player's far better than the devices' numbers, so a run it checked has lower bars. A strong
+honest player's server-checked games read lower than their devices' games did; an engine user's read higher. Look at the moves
+themselves; a report still opens a review.
 `signals.anchoredGames`: games whose level was held below their rating by where they were 50 games before. They count toward a watch
 only, because an honest improver's or returning player's rating trails them and the anchor reads them lower still; when the newest is
 one (`signals.anchored`), the climb and their results add no points either. Accuracy and results never make a review on their own: a

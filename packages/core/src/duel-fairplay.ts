@@ -753,8 +753,9 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   // Past Maia's range: the newest games there in a row (1, 2, 3, ... of them, each run of the window's), their agreed moves together,
   // against `above.review`, `above.server` when the engine server checked every game of the run, and `above.watch` (Dec 1: measured
   // against a weaker person than they are, an honest player's evidence there grows with their games, so each run length has its own bar).
-  const aboveAt = recent.map((_, i) => i).filter((i) => fg[i]!.above);
+  // (Solid games only, `minCounted` agreed moves or more: a short game between two others is passed over, never a break in the run.)
   const agreedOf = (i: number) => ratios[i]!.filter((r) => !r.alone);
+  const aboveAt = recent.map((_, i) => i).filter((i) => fg[i]!.above && agreedOf(i).length >= d.minCounted);
   type Run = { evidence: number; bar: number; watch: number | null; games: number; counted: number; server: boolean; p: number; at: number[] };
   let aboveRun: Run | null = null;
   let aboveReview = false;
@@ -763,8 +764,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   for (const k of runLengths) {
     for (let s0 = 0; s0 + k <= aboveAt.length; s0++) {
       const at = aboveAt.slice(s0, s0 + k);
-      // (Each game of a longer run solid, `minCounted` agreed moves; `fast.minCounted` in all, as one game's.)
-      if (k > 1 && at.some((i) => agreedOf(i).length < d.minCounted)) continue;
+      // (`fast.minCounted` agreed moves in all, as one game's.)
       const rs = at.flatMap(agreedOf);
       if (rs.length < f.minCounted) continue;
       const m = duelMixture(rs);

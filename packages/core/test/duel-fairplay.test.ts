@@ -350,6 +350,9 @@ describe("a player's 1 v 1 level", () => {
     expect(duelFastGame(pair[1]!).agreed).toBeLessThan(bar(A.watch, 1));
     const two = duelLevel(pair, 2600, NOW);
     expect(two).toMatchObject({ level: "review", signals: { aboveRun: { games: 2, bar: bar(A.review, 2), server: false } } });
+    // (A short game between them is passed over, never a break in the run.)
+    const gap = duelLevel([pair[0]!, engineGame(0.5, 6, { ...up, id: "SHORT" }), pair[1]!], 2600, NOW);
+    expect(gap.signals.aboveRun).toMatchObject({ games: 2, counted: 48 });
     // (Under the review bars, over the watch bar: a watch. Games stored without `above`, from a rating past the range: the same.)
     const high = { ...d, above: { ...A, review: A.review.map(([k]) => [k, 999] as const), server: A.server.map(([k]) => [k, 999] as const) } } as unknown as typeof d;
     expect(duelLevel([g], 2600, NOW, high).level).toBe("watch");
