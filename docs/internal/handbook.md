@@ -764,8 +764,7 @@ Shiny comes about 1 time in 250. Crates are opened by the game's server, never b
 - Stockfish, the chess engine behind the judge, the bosses and the bots: free software under the GPL-3.0 (stockfishchess.org, source, this build: stockfish.js 19, its source, license). It runs as a separate program in your browser.
 - Maia-3, the human-like model behind the bosses: by the CSSLab, University of Toronto, under the AGPL-3.0 (Maia-3). It runs as its own separate program in your browser; our Maia box's source code is free to download (notice, license).
 - The chess pieces are HunChess's own, drawn for the game (Alfil's elephant and Don Dough's gold pieces too).
-- Classic piece sounds and their variations: PyChess (GPL-3.0). The variations are made from PyChess's sounds by our own script (license, how each was made, their source). Like the engines, they're separate files the game plays, not part of its code.
-- The Colosseum's crowd cheer: Free Crowd Cheering Sounds by Gregor Quendel, under CC BY 4.0, trimmed, layered and leveled by HunChess (credits).
+- Classic piece sounds and their variations: made by HunChess, in code, from nothing (how each was made).
 - The Stranger's music: its voice, strings, flute, oboe, violin and bell are played through the FluidR3_GM sound bank by Frank Wen, under the MIT license (licenses).
 - The app is built with Preact (MIT) and chess.js (BSD), in the Archivo, Archivo Black and Press Start 2P fonts (SIL Open Font License) (licenses). Its other sounds are free of rights (CC0), royalty free or the game's own.
 ```

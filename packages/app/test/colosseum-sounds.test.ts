@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -52,13 +52,11 @@ describe("the Colosseum's sounds", () => {
     expect(read("src/colosseum/ambient.ts")).toContain('AMBIENT_URL = "/sounds/colosseum/ambient.mp3"');
   });
 
-  it("the cheer (CC BY 4.0) is credited in the internal handbook's credits (players: the licenses file), the notice and its CREDITS.md", () => {
-    const q = "https://opengameart.org/content/free-crowd-cheering-sounds";
-    expect(read("internal/faq-content.ts")).toContain(`- **The Colosseum's crowd cheer**: [Free Crowd Cheering Sounds](${q}) by Gregor Quendel, under [CC BY 4.0]`);
-    expect(read("public/licenses/third-party.txt")).toContain(q);
-    const credits = read("public/sounds/colosseum/CREDITS.md");
-    expect(credits).toContain("Gladiator arena ambience, royalty free, supplied by Eric");
-    expect(credits).toContain("licensed CC BY 4.0");
-    expect(statSync(join(COL, "cheer.mp3")).size).toBeLessThan(60_000);
+  it("no cheer (Eric, Dec 1: \"it's just obnoxious after testing it\"): its file, its sound and its credit are gone; the ambience's source stays", () => {
+    expect(existsSync(join(COL, "cheer.mp3"))).toBe(false);
+    expect(read("src/sound.ts")).not.toMatch(/colosseumCheer|cheer\.mp3/);
+    expect(read("src/colosseum/Colosseum.tsx")).not.toMatch(/colosseumCheer|COLOSSEUM_CHEER|warmFile/);
+    for (const f of ["internal/faq-content.ts", "src/handbook/content.ts", "public/licenses/third-party.txt", "public/sounds/colosseum/CREDITS.md"]) expect(read(f), f).not.toMatch(/Quendel|CC BY 4\.0|free-crowd-cheering/);
+    expect(read("public/sounds/colosseum/CREDITS.md")).toContain("Gladiator arena ambience, royalty free, supplied by Eric");
   });
 });

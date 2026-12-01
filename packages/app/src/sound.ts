@@ -1,6 +1,6 @@
 /**
  * Game sounds: pieces use recorded knocks: the move and capture sounds the player picked in Settings (piece-sounds.ts;
- * all wood; the defaults are the classic PyChess knocks, GPL-3.0, as is castling's); every timer uses one clean clock tick; the reveal's
+ * all wood; the defaults are our own classic knocks, as is castling's: scripts/make-sounds.py); every timer uses one clean clock tick; the reveal's
  * "selecting move" reel has a roulette-style arpeggio and three tones for the
  * winner (all synthesised with Web Audio, placeholders until real samples). Browsers
  * only allow audio after a tap, so call unlockAudio() from one. The mute
@@ -442,8 +442,6 @@ export function forgetAudioFile(url: string) {
   decoded.delete(url);
 }
 
-/** The Colosseum's cheer (a queen taken): loaded by `warmFile` when the Colosseum opens. */
-export const COLOSSEUM_CHEER = "/sounds/colosseum/cheer.mp3";
 /** Fetches and decodes a recorded file a screen will play (`fileSample`), if sound has been made ready. */
 export function warmFile(url: string) {
   if (ctx) void loadFile(url);
@@ -1272,7 +1270,6 @@ export type SoundName =
   // Squads: a short tick in the last seconds of your free time, and the sting as a squad enters sudden death.
   | "sqTick"
   | "sqSting"
-  | "colosseumCheer"
   // Boingo's claw machine (Nov 6): synthesized, see claw/sounds.ts. The coin in the slot, the claw's whir, its grab, a prize's thud.
   | "clawCoin"
   | "clawWhir"
@@ -1326,9 +1323,6 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   menuClose: (t) => sample("menuClose", t, 0.35),
   // (30% quieter, Eric Nov 27: "the sharp noise made when you click on an item... hard on the ears": was 0.8; half again Nov 28: was 0.56.)
   menuSelect: (t) => sample("menuSelect", t, 0.28),
-  // The Colosseum's crowd cheering a queen taken (sounds/colosseum/CREDITS.md): fetched when the Colosseum opens, not
-  // with the samples every screen loads.
-  colosseumCheer: (t) => fileSample(COLOSSEUM_CHEER, t, 0.9),
   clawCoin: clawPlay("coin"),
   clawWhir: clawPlay("whir"),
   clawGrab: clawPlay("grab"),
