@@ -24,6 +24,9 @@ describe("the pieces (HunChess's own: board/pieces/, drawn by scripts/pieces/bui
   it("the pawn's outline is the same everywhere it's drawn (the items and the town carry it as PAWN_PATH)", () => {
     const d = /<path d="([^"]+)"/.exec(drawn["packages/app/src/board/pieces/hunchess/wp.svg"]!)![1]!;
     for (const f of ["../src/components/Items.tsx", "../src/town/render.ts"]) expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).toContain(`"${d}"`);
+    // (And its base's edges, PAWN_BASE in town/render.ts, are the outline's widest: its points, an arc's radii left out.)
+    const xs = [...d.replace(/A [\d.]+,[\d.]+ -?[\d.]+ [01] [01] /g, "").matchAll(/(-?[\d.]+),-?[\d.]+/g)].map((m) => Number(m[1]));
+    expect(readFileSync(new URL("../src/town/render.ts", import.meta.url), "utf8")).toContain(`PAWN_BASE: readonly [number, number] = [${Math.min(...xs)}, ${Math.max(...xs)}]`);
   });
 
   it("are plain drawings: no scripts or outside references", () => {

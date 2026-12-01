@@ -1996,11 +1996,11 @@ function KeyShape({ id = "k" }: { id?: string }) {
       <circle cx="32" cy="50" r="17" fill="#fbbf24" {...LINE} />
       <circle cx="32" cy="50" r="12.5" fill="#1b2f74" stroke="#1d1d1f" {...lw(2)} />
       {/* (The board's king, hunchess/wk.svg, its top only: scaled into the bow.) */}
-      <g transform="translate(16.25 40.6) scale(0.7)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+      <g transform="translate(14 38.64) scale(0.8)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
         <path d="M22.5 21.2H31.3C32.7 21.2 32.7 23.8 31.3 23.8H13.7C12.3 23.8 12.3 21.2 13.7 21.2Z" />
-        <path d="M22.5 9C28.4 9 33.8 11.4 34.6 15.2C35 17.6 33.8 19.8 32.2 21.2H12.8C11.2 19.8 10 17.6 10.4 15.2C11.2 11.4 16.6 9 22.5 9Z" />
-        <path d="M21.2 3H23.8V4.8H25.8V7H23.8V9.2H21.2V7H19.2V4.8H21.2Z" />
-        <path fill="none" stroke-width="1.6" d="M12.6 17.2C18.6 15.2 26.4 15.2 32.4 17.2M22.5 10.2V15.6" />
+        <path d="M22.5 10.2C28.6 10.2 34 12.2 34.6 15.6C35 17.8 33.8 19.8 32.2 21.2H12.8C11.2 19.8 10 17.8 10.4 15.6C11 12.2 16.4 10.2 22.5 10.2Z" />
+        <path d="M21.2 4.6H23.8V6.2H25.8V8.3H23.8V10.4H21.2V8.3H19.2V6.2H21.2Z" />
+        <path fill="none" stroke-width="1.6" d="M12.4 17.6C18.6 15.8 26.4 15.8 32.6 17.6M22.5 11.4V16.2" />
       </g>
       <path d="M48.5 46 H86 V54 H80 V62 H72 V54 H66 V60 H58 V54 H48.5 Z" fill="#fbbf24" {...LINE} />
     </>
