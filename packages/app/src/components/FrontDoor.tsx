@@ -37,7 +37,7 @@ export function Logo({ onClick }: { onClick?: () => void }) {
  */
 export function ChessFirst({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" class="fd-chess-first" onClick={onClick} aria-label="Chess first: our commitment, in the HunChess Handbook">
+    <button type="button" class="fd-chess-first" onClick={onClick} aria-label="Chess first: our commitment">
       Chess first
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
         <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6" />

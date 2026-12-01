@@ -19,7 +19,7 @@ test("Settings: one Handbook row (no mode, privacy, terms or copyright rows); Ch
   await page.goto("/settings");
   await expect(page.getByRole("button", { name: /How each mode works/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Privacy policy|Terms of service|Copyright/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /HunChess Handbook/ }).click();
+  await page.locator(".fd-settings").getByRole("button", { name: /HunChess Handbook/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "HunChess Handbook" })).toBeVisible();
   await expect(page).toHaveURL(/\/handbook$/);
 
@@ -83,6 +83,7 @@ test("the wordmark: HunChess™, and Chess first ⓘ under it (one tap target, 4
 test("a computer's side menu: the Handbook near the top", async ({ page }) => {
   test.skip(phone(), "a computer's side menu");
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   const items = await page.locator(".fd-side .fd-menu-item").allTextContents();
   expect(items.map((t) => t.trim()).indexOf("Handbook")).toBe(1);
   await page.locator(".fd-side").getByRole("button", { name: "Handbook" }).click();
