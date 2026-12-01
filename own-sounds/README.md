@@ -19,8 +19,8 @@ A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
 | `current-move.mp3`, `current-capture.mp3` | Today's defaults (PyChess, GPL-3.0), byte-for-byte copies. For comparison only. |
 | `ours-move-a.mp3` | **Closest match.** The crisp knock, plus a tiny re-touch 3 ms later and a faint rough ring behind it for 20 ms (the texture). |
 | `ours-move-b.mp3` | **More texture.** The same, the texture 4 dB louder. |
-| `ours-capture-a.mp3` | **Closest match.** Today's rhythm contact for contact, a clear (not muted) landing, and texture after each part. |
-| `ours-capture-b.mp3` | **Louder landing, more texture.** The same, the second part 3 dB louder and the texture 4 dB louder. |
+| `ours-capture-a.mp3` | **Click a touch lower.** The third try's closest match (today's rhythm, a clear landing, texture), its click one semitone (6%) lower. |
+| `ours-capture-b.mp3` | **Click lower still.** The same, the click two semitones (11%) lower. |
 | `compare.mp3`, `listen.html` | The side-by-sides. They hold PyChess audio, so they are for listening only: never shipped. |
 | `make-sounds.py` | The script that made ours: `python3 own-sounds/make-sounds.py` (numpy and ffmpeg). `--all` also writes every candidate, the first try's among them. |
 
@@ -107,15 +107,18 @@ the peak to the peak. "Falls" is how long after its loudest point the sound is 1
 | `ours-move-a.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 11 / 21 | 839 | 0 / 7 / 66 / 26 / 1 / 0 |
 | `ours-move-b.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 12 / 23 | 843 | 0 / 7 / 65 / 27 / 1 / 0 |
 | `current-capture.mp3` | 239 | -29.4 | -5.6 | 1.0 | 4 / 12 / 28 | 1765 | 2 / 11 / 9 / 51 / 24 / 2 |
-| `ours-capture-a.mp3` | 239 | -29.4 | -3.2 | 1.3 | 4 / 14 / 30 | 1566 | 2 / 25 / 12 / 39 / 18 / 4 |
-| `ours-capture-b.mp3` | 239 | -29.4 | -3.8 | 1.3 | 4 / 16 / 41 | 1379 | 2 / 34 / 12 / 33 / 15 / 3 |
+| `ours-capture-a.mp3` | 239 | -29.3 | -3.0 | 1.4 | 8 / 15 / 38 | 1555 | 2 / 25 / 13 / 40 / 17 / 3 |
+| `ours-capture-b.mp3` | 239 | -29.4 | -4.2 | 1.5 | 8 / 14 / 32 | 1586 | 2 / 22 / 11 / 44 / 18 / 4 |
 
 Length and loudness match today's (42 and 239 ms; −31.3 and −29.4 LUFS), so neither would sound louder or quieter in
 the game. With the texture, ours now die away as slowly as today's (30 dB down after 21 and 30 ms; today's 19 and 28).
 
 ## The picks
 
-**A for both**: the closest match to today's on every measure here. B turns up the one thing Eric asked for (texture;
-and for the capture, the landing too) in case A is still shy of it. Both were chosen by measurement, not by ear:
-Eric's ear decides. The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and
-ours alike.
+Eric on the third try: "Yep, that sounds good", with one note: the capture is "the slightest bit too high pitch".
+So the move stays as it was (A the closest match, B with more texture), and the capture now comes two ways, both the
+third try's closest match with only the click lowered (the landing already sits on today's notes): **A** one semitone
+lower, **B** two. The third try's own capture is still in the script as `capture-match` (`--all` writes it).
+
+**The picks: move A, capture A** (Eric asked for the slightest change). Chosen by measurement, not by ear: Eric's ear
+decides. The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and ours alike.

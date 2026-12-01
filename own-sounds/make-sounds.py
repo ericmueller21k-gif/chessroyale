@@ -164,14 +164,14 @@ def move3(texture_db=0, lead_ms=3.9):
                  (lead_ms + 3, MOVE_RETOUCH, knock(scale(MOVE_WOOD, 1.03), 30, 0.5, 0.15, seed=2, crisp=(-17, 1.5, MOVE_SNAP))))
 
 
-def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5):
+def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5, click_pitch=1.0):
     total = TARGET["capture"]["ms"]
     at = lead_ms + gap_ms
     land = lambda freq, seed, rattle=None: knock(scale(LANDING, freq, 0.6), 80, 0.6, 0.15, seed=seed, floor_hz=110,
                                                  crisp=(-22, 1.5, MOVE_SNAP), rattle=rattle)
     return place(total,
-                 (lead_ms, 0, knock(CLICK, 80, 0.25, 0.25, crisp=(-4, 2.0, CLICK_SNAP), rattle=(CLICK_RATTLE + texture_db, 40))),
-                 (lead_ms + 6, -10, knock(scale(CLICK, 0.97), 40, 0.3, 0.2, seed=5, crisp=(-6, 2.0, CLICK_SNAP))),
+                 (lead_ms, 0, knock(scale(CLICK, click_pitch), 80, 0.25, 0.25, crisp=(-4, 2.0, CLICK_SNAP), rattle=(CLICK_RATTLE + texture_db, 40))),
+                 (lead_ms + 6, -10, knock(scale(CLICK, 0.97 * click_pitch), 40, 0.3, 0.2, seed=5, crisp=(-6, 2.0, CLICK_SNAP))),
                  (at, land_db, land(1.0, 3, (LAND_RATTLE + texture_db, 42))),
                  (at + 3, land_db - 3, land(1.04, 4)),
                  (at + 11, land_db - 9, land(0.97, 6)),
@@ -198,13 +198,16 @@ CANDIDATES = {
     "capture-crisp": lambda: capture(crisp_db=-4),  # the second try: crisp click, but a muted landing
     "capture-match": lambda: capture3(),  # the third try: today's re-touches (the rhythm), a clear landing, texture
     "capture-match-more": lambda: capture3(texture_db=4, land_db=-11),  # the same, landing 3 dB louder, more texture
+    # Eric on the third try: the capture is "the slightest bit too high pitch". Only the click is lowered: the landing already sits on today's notes.
+    "capture-lower": lambda: capture3(click_pitch=2 ** (-1 / 12)),  # the click one semitone lower (6%)
+    "capture-lower-2": lambda: capture3(click_pitch=2 ** (-2 / 12)),  # the click two semitones lower (11%)
     "capture-warm": lambda: capture(brighter(CLICK, 1400, 0.6), land_db=-13),  # less bite in the click
     "capture-tight": lambda: capture(gap_ms=120, land_db=-13),  # the landing sooner and a little louder
     "capture-quick": lambda: capture(gap_ms=55, land_db=-9, settle_db=None),  # two quick contacts, one gesture
 }
 # The two of each kept for Eric (picked from the numbers: see README.md).
 KEEP = {"ours-move-a": "move-texture", "ours-move-b": "move-texture-more",
-        "ours-capture-a": "capture-match", "ours-capture-b": "capture-match-more"}
+        "ours-capture-a": "capture-lower", "ours-capture-b": "capture-lower-2"}
 
 
 # ---------- measuring and leveling ----------
