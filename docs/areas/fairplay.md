@@ -127,14 +127,14 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   `reports/fairplay-duel.md`): every ranked game is checked automatically. The decisions, in order:
   [2026-12-01-duel-detection.md](../decisions/2026-12-01-duel-detection.md) (devices first, the fast path),
   [-v2.md](../decisions/2026-12-01-duel-detection-v2.md) (the human-move check, the anchor),
-  [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range), and
+  [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range),
   [-simplify.md](../decisions/2026-12-01-duel-detection-simplify.md) (Dec 1: no side left alone, the evidence alone decides, the deep check
   on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step), and
   [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence).
   - **Opening theory is never scored** (Dec 1; chess `theory.ts`): a move played into a well-known position, every move before it too,
     is preparation. The set (`packages/chess/src/theory-data.ts`, built by `packages/chess/scripts/build-theory.ts` from the Lichess masters
-    explorer, cached in `data/theory-cache/`, and our named openings' TSVs) holds every masters position reached by moves of the set's
-    `bar` games or more and every position along a named line, as 32-bit hashes. The first move into a position outside it counts, and so
+    explorer, cached in `data/theory-cache/`, and our named openings' TSVs) holds every masters position reached by moves of 500 games or
+    more (`THEORY_DATA.bar`) and every position along a named line, 14,887 in all, as 32-bit hashes. The first move into a position outside it counts, and so
     does everything after it, even a move back into a known one (`theoryPlies`). The book's 8 plies never count either way
     (`duelCountFrom`: the later of the two). Real online games leave theory early (`reports/fairplay-duel.md`, "Opening theory").
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from

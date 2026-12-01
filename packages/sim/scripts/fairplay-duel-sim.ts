@@ -1169,6 +1169,7 @@ out("- People who improve, and players returning stronger than their rating, are
 out("- The deep check is emulated with the same family of engine as the sim's cheater, and its group's Maia moves outside the emulation read as mistakes: its catch is the optimistic side, its honest rows the cautious side.");
 out("- Engine users here copy a single strong engine. One that plays a weaker engine (a rating-limited bot) looks more like a stronger person.");
 out("- The results model is Elo's with an assumed engine strength; real results follow clocks too.");
+out("- Theory here is where real games near the rating leave it, applied to the bank's own positions, which aren't theory positions. An engine user loses the evidence of those plies, which a real theory move wouldn't carry, so the small loss of catch past Maia's range against counting from the book (DUEL_NOTHEORY=1, paired) is likely smaller in real games.");
 
 /** One line of catch rates for a threshold set (the director's other choice). */
 function catchLine(ss: Scored[]): string {
