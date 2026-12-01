@@ -223,7 +223,15 @@ test(`the Colosseum against the back wall: ahead up the promenade, the plaza's w
 
 test(`the plaza: a drag all the way round shows nothing past the back line, the Colosseum as faces; out onto Colosseum Row`, async ({ page }) => {
   test.setTimeout(150_000);
+  // (The bots held from the town's first moment (LESSONS: hold the town's bots): a bot that wandered onto the gateway's square stopped
+  // your walk a square short, and the steps down went down the wrong column. Main run on cf68798f, Nov 30: walked to 16,41, not 15,40.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __townStill?: () => void };
+    const t = setInterval(() => w.__townStill?.(), 20);
+    setTimeout(() => clearInterval(t), 120_000);
+  });
   await open(page);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __townBots: () => { moving: boolean }[] | null }).__townBots() ?? []).some((b) => b.moving)), { timeout: 20_000, message: "no bot walking" }).toBe(false);
   await walkTo(page, [20, 41]);
   // Eight eighths of a turn, a drag each: at every one, nothing past the line drawn; facing it, its ring's faces.
   let ringSeen = 0;
