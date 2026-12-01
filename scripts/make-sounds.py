@@ -173,11 +173,20 @@ def capture_knock():
                  (at - 1.5, land_db - 8, land(1.0, 8)))
 
 
+def castle_piece(seed):
+    """One of castling's two knocks: the move's knock with a harder contact, a louder snap and more of the wood from
+    1.5 to 2.4 kHz (Eric on the move knock twice: "sounds like a muffled knock. It needs to sound more like a real knock")."""
+    wood = MOVE_WOOD + [(1500, 1.6, 0.55), (1900, 1.4, 0.45), (2400, 1.2, 0.30)]
+    total, lead = 42, 3.9
+    return place(total,
+                 (lead, 0, knock(wood, total, 0.35, 0.2, seed=seed, crisp=(-10, 1.5, MOVE_SNAP), rattle=(-23, 19))),
+                 (lead + 3, -12, knock(scale(wood, 1.03), 30, 0.4, 0.15, seed=seed + 1, crisp=(-14, 1.5, MOVE_SNAP))))
+
+
 def castle_knock():
-    """Castling, before leveling: the move's knock twice (the king, then the rook), 298 ms apart, the first 2.7 dB
-    under the second: the old castling sound's timing and balance."""
-    one = move_knock()
-    return place(TARGET["castle"]["ms"], (1, -2.7, one), (299, 0, one))
+    """Castling, before leveling (Eric's pick of three, Dec 1: "B is good"): two bright knocks (the king, then the rook),
+    298 ms apart, the first 2.7 dB under the second: the old castling sound's timing and balance."""
+    return place(TARGET["castle"]["ms"], (1, -2.7, castle_piece(1)), (299, 0, castle_piece(5)))
 
 
 # ---------- measuring and leveling ----------
