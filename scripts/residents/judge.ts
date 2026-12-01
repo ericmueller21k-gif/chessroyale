@@ -7,7 +7,9 @@
  *
  * It asks the server for what's waiting (GET /api/admin/residents/judge: the oldest games first, so a game is never dropped across a
  * restart: one it never got to is still listed until it settles), scores a game at a time and posts the numbers a dozen plies at a time
- * (POST /api/admin/residents/judge). About 0.4 s a ply on one core, 10 to 20 s a game.
+ * (POST /api/admin/residents/judge). About 0.4 s a ply on one core, 10 to 20 s a game. One loop per core but one (the residents' own Maia
+ * keeps that one: the delta review of #1120, N-a), each with its own engine and its own share of the games (`slot` of `slots`); a game
+ * whose numbers the server didn't take is asked for again only after `RETRY_MS` (a report it refuses is never re-scored in a tight loop).
  */
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { runQuickJob, type JudgeReport, type UciEngine } from "@chessroyale/chess";
@@ -19,6 +21,7 @@ import { isPausedAnswer, type Api } from "./client.ts";
 const CHUNK = 12;
 const ASK = 3;
 const IDLE_MS = 30_000;
+const RETRY_MS = 10 * 60_000;
 
 export interface JudgeWorld {
   /** Whether the program is stopping (the loop ends). */
@@ -30,19 +33,14 @@ export interface JudgeWorld {
   paused: (where: string) => void;
 }
 
-/** The judge's counts for the heartbeat and the summary. */
+/** The judge's counts for the heartbeat and the summary (every loop's together). */
 export const judgeStats = { games: 0, plies: 0, ms: 0 };
 
-let engine: UciEngine | null = null;
-
-async function ownEngine(): Promise<UciEngine> {
-  engine ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
-  return engine;
-}
+/** The judge loops to run: one per core but one, at least one. */
+export const judgeLoops = (cores: number) => Math.max(1, cores - 1);
 
 /** Scores one game's plies and posts them; false if the server refused (it's then asked again later). */
-async function scoreGame(api: Api, world: JudgeWorld, g: { game: string; moves: string[]; plies: number[] }): Promise<boolean> {
-  const e = await ownEngine();
+async function scoreGame(api: Api, world: JudgeWorld, e: UciEngine, g: { game: string; moves: string[]; plies: number[] }): Promise<boolean> {
   const fens = duelPositions(g.moves);
   let batch: Record<string, JudgeReport> = {};
   const send = async (): Promise<boolean> => {
@@ -67,17 +65,25 @@ async function scoreGame(api: Api, world: JudgeWorld, g: { game: string; moves: 
   return true;
 }
 
-/** The judge's loop: until the program stops. */
-export async function judgeLoop(api: Api, world: JudgeWorld): Promise<void> {
+/** One judge loop (`slot` of `slots`), on its own engine: until the program stops. */
+export async function judgeLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
+  let engine: UciEngine | null = null;
+  const tried = new Map<string, number>();
   while (!world.stopping()) {
     let worked = false;
     try {
-      const r = await api.request("GET", `/api/admin/residents/judge?limit=${ASK}`, { admin: true });
+      const r = await api.request("GET", `/api/admin/residents/judge?limit=${ASK}&slot=${slot}&slots=${slots}`, { admin: true });
       const games = r.status === 200 ? ((r.body as { games?: { game: string; moves: string[]; plies: number[] }[] } | null)?.games ?? []) : [];
       if (r.status !== 200) world.error(`judge-list-${r.status}`);
+      const now = Date.now();
+      for (const [id, at] of tried) if (now - at > RETRY_MS) tried.delete(id);
       for (const g of games) {
         if (world.stopping()) break;
-        worked = (await scoreGame(api, world, g)) || worked;
+        // (Scored already and still listed: the server refused part of it. Not again before RETRY_MS.)
+        if (tried.has(g.game)) continue;
+        tried.set(g.game, now);
+        engine ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
+        worked = (await scoreGame(api, world, engine, g)) || worked;
       }
     } catch (e) {
       world.error("judge");
@@ -88,5 +94,4 @@ export async function judgeLoop(api: Api, world: JudgeWorld): Promise<void> {
     if (!worked) await new Promise((r) => setTimeout(r, IDLE_MS));
   }
   engine?.close();
-  engine = null;
 }

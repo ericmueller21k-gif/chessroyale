@@ -5699,10 +5699,13 @@ export const FAIRPLAY = {
      */
     aloneCap: 6,
     /**
-     * Their own device disputed the other device's numbers for their moves (two honest devices match exactly) in games against this many
-     * different opponents: a watch (the review of #1120, M1). Every disputed game goes to the engine server first.
+     * The two devices disputed each other's numbers (two honest devices match exactly, so one lied) in games against this many different
+     * opponents: a watch (the review of #1120, M1). A dispute is charged to both accounts until the engine server checks the side (every
+     * disputed game goes to it first), then to the one whose device's numbers it disagrees with: each disputed ply votes for the device
+     * whose loss for the move is nearer the server's, by more than `disputeTie` points (the delta review, D1).
      */
     disputeWatch: 2,
+    disputeTie: 1,
     /**
      * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
      * evidence over its verified counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a review

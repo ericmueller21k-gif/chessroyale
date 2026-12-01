@@ -108,7 +108,7 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
     type: "INTEGER NOT NULL DEFAULT 0",
     then: [
       "CREATE INDEX IF NOT EXISTS ranked_1v1_games_settle ON ranked_1v1_games (ended_at) WHERE fair_at IS NULL AND pre IS NOT NULL",
-      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at) WHERE server_wait > 0",
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0",
     ],
   },
 ];

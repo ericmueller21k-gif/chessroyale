@@ -69,6 +69,12 @@ export interface DuelGameInput {
    */
   disputed?: number;
   oppId?: string | null;
+  /**
+   * Plies of the opponent's their device's numbers disagreed with the opponent's own device on. A dispute proves only that one of the two
+   * devices lied, so it's charged to both accounts until the engine server checks the side, then to the one it disagrees with (the delta
+   * review of #1120, D1): a forger reaches `disputeWatch` first, on their victims.
+   */
+  caused?: number;
   /** Plies of theirs nobody has scored yet (the other device never sent them): the fast path reads what they could add. */
   missing?: number;
 }
@@ -299,7 +305,7 @@ export interface DuelVerdict {
      * moves and the strength measured against (null: no game with `fast.minCounted` verified counted moves).
      */
     fast: { evidence: number; bar: number; counted: number; games: 1 | 2; strength: number } | null;
-    /** Different opponents whose device's numbers for this player's moves their own device disputed (M1). */
+    /** Different opponents in whose games the two devices disputed each other's numbers, still charged to this player (M1; D1). */
     disputes: number;
   };
   parts: { evidence: number; accuracy: number; results: number; rise: number };
@@ -419,13 +425,14 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       if (!crossed2 && k1.n + k2.n >= f.minCounted && k1.ev + k2.ev >= f.two) for (const j of [i, i + 1]) if (unverified(j)) pending.add(j);
     }
   }
-  const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
+  const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0 || (g.caused ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
   const lv = d.levels;
   const reviewVerified = solidVerified >= d.minGames && scoreVerified >= lv.review && ver.evidence >= lv.evidenceMin;
   const reviewAll = solid >= d.minGames && score >= lv.review && all.evidence >= lv.evidenceMin;
   const watchVerified = solidVerified >= d.minGames && scoreVerified >= lv.watch && ver.evidence >= lv.watchEvidence;
   const watchAll = solid >= d.minGames && score >= lv.watch && all.evidence >= lv.watchEvidence;
-  const level: DuelLevel = reviewVerified || fastCross ? "review" : watchAll || watchVerified || reviewAll || pending.size || disputes >= d.disputeWatch ? "watch" : "none";
+  // (Games waiting on the server first never raise the level on their own: one forged game must not open a case. The delta review, S-a.)
+  const level: DuelLevel = reviewVerified || fastCross ? "review" : watchAll || watchVerified || reviewAll || disputes >= d.disputeWatch ? "watch" : "none";
   // (A watch or review read from moves a single device sent, more than the verified ones carry: those games go to the server first.)
   if ((reviewAll && !reviewVerified && !fastCross) || (watchAll && !watchVerified && level === "watch")) recent.forEach((_, i) => unverified(i) && pending.add(i));
   const signals: DuelVerdict["signals"] = {
@@ -460,7 +467,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       ? [`${fast.games === 1 ? "one game" : "two games in a row"} ${fast.games === 1 ? "reads" : "read"} as an engine's: evidence ${fast.evidence} over ${fast.counted} agreed counted moves (the bar ${fast.bar}), against an honest player of strength ${fast.strength}${fastGames.length ? ` (ended ${fastGames.map((g) => new Date(g.at).toISOString().slice(0, 16).replace("T", " ")).join(", ")} UTC)` : ""}`]
       : []),
     ...(pending.size ? [`${pending.size} game${pending.size === 1 ? "" : "s"} with moves one device sent alone or never scored, waiting for the engine server first`] : []),
-    ...(disputes >= d.disputeWatch ? [`their own device disputed the other device's numbers for their moves against ${disputes} different opponents`] : []),
+    ...(disputes >= d.disputeWatch ? [`their device and the other player's disagreed on the numbers (one of the two lied; the engine server's check says which) in games against ${disputes} different opponents`] : []),
     ...(roundParts.accuracy ? [`strength ${perf} against ${expected} for their rating`] : []),
     ...(roundParts.results ? [`results ${points} of ${rated.length} against ${signals.expectedPoints} expected (z ${z})`] : []),
     ...(roundParts.rise ? [`rating ${signals.from} to ${signals.to}, ${unexplained} more than their accuracy explains`] : []),
@@ -474,11 +481,16 @@ export interface DuelServerCandidate {
   /** Named in a report, or a player in it is in review (a person is waiting). */
   reported: boolean;
   /**
-   * Their own device disputed the other's numbers (or the two accounts share a device), the player is at watch or more, or the verdict
-   * asks for this game first (the fast path's bar crossed on unverified moves): tier 0 with reported games (the review of #1120, M1, M2,
-   * S3, S5).
+   * The game's own evidence waits on the server: a dispute (or the two accounts share a device), or the verdict asks for this game first
+   * (its unverified moves could carry a flag). Tier 0 with reported games (the review of #1120, M1, M2, S3, S5).
    */
   urgent?: boolean;
+  /** The player is at watch: their other games one tier below (the delta review, D2). */
+  watch?: boolean;
+  /** The server has already searched part of this side (it finishes what it started first: D2). */
+  started?: boolean;
+  /** When the server last failed on this side (it waits behind the others of its tier: the delta review, S-b). */
+  failedAt?: number | null;
   /** The checked side won, and both sides' hidden ratings before the game. */
   won: boolean;
   rating: number | null;
@@ -490,19 +502,35 @@ export interface DuelServerCandidate {
 }
 
 /**
- * The engine server's order when its budget is short (Eric's brief, Dec 1): 0 reported games (and a player in review's), disputed ones,
- * a player at watch's and the games a verdict asks for first (`urgent`); 1 upsets (a win over someone `upsetGap` or more above); 2 new
- * accounts (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3 the rest.
+ * The engine server's order when its budget is short (Eric's brief, Dec 1): 0 reported games (and a player in review's), disputed ones and
+ * the games a verdict asks for first (`urgent`); 1 a player at watch's other games, and upsets (a win over someone `upsetGap` or more
+ * above); 2 new accounts (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3 the rest.
  */
 export function duelServerTier(c: DuelServerCandidate, d: DuelSettings = FAIRPLAY.duel): 0 | 1 | 2 | 3 {
   const s = d.server;
   if (c.reported || c.urgent) return 0;
+  if (c.watch) return 1;
   if (c.won && c.rating !== null && c.opp !== null && c.opp - c.rating >= s.upsetGap) return 1;
   if ((c.games !== null && c.games < s.newGames) || (c.rise !== null && c.rise >= s.riseGap)) return 2;
   return 3;
 }
 
-/** Candidates in the engine server's order: tier first, reported games first within it (a person is waiting), then the newest game first. */
+/**
+ * Candidates in the engine server's order (the delta review of #1120, D2: a side is about 100 searches and a run 40, so under steady load
+ * a newest-first order never finished one). Tier first; within it, a side the server failed on recently last (the oldest failure first);
+ * then sides it has started (finished first); reported games (a person is waiting); the games whose own evidence waits on the server, the
+ * oldest first (a flag waits on them); the rest the newest first.
+ */
 export function duelServerOrder<T extends DuelServerCandidate>(cs: readonly T[], d: DuelSettings = FAIRPLAY.duel): T[] {
-  return [...cs].sort((a, b) => duelServerTier(a, d) - duelServerTier(b, d) || Number(b.reported) - Number(a.reported) || b.endedAt - a.endedAt);
+  const failed = (c: T) => (c.failedAt ?? null) !== null;
+  return [...cs].sort(
+    (a, b) =>
+      duelServerTier(a, d) - duelServerTier(b, d) ||
+      Number(failed(a)) - Number(failed(b)) ||
+      (failed(a) && failed(b) ? a.failedAt! - b.failedAt! : 0) ||
+      Number(!!b.started) - Number(!!a.started) ||
+      Number(b.reported) - Number(a.reported) ||
+      Number(!!b.urgent) - Number(!!a.urgent) ||
+      (a.urgent && b.urgent ? a.endedAt - b.endedAt : b.endedAt - a.endedAt),
+  );
 }

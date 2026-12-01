@@ -10,7 +10,8 @@
  *                                               an admin is answered without being signed in (their own browser stays theirs)
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
- *   GET  /api/admin/residents/judge?limit=N  → fair play's 1 v 1: games against a person whose moves the program hasn't scored yet
+ *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games against a person whose moves the program hasn't
+ *                                               scored yet (one judge loop's share of them: slot K of N)
  *   POST /api/admin/residents/judge {game, reports} → the program's numbers for the person's moves, as the game's resident's
  *                                               (fairplay-duel.ts residentsJudgeList, residentJudging)
  *
@@ -332,7 +333,13 @@ export async function handleResidents(
   if (!who) return notFound();
   // (Fair play's 1 v 1 check of a game against a resident: the program scores the person's moves; fairplay-duel.ts.)
   if (url.pathname.endsWith("/judge")) {
-    if (request.method === "GET") return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5));
+    if (request.method === "GET") {
+      // (The program's judge loop `slot` of `slots`, one per core: the delta review of #1120, N-a.)
+      const n = Math.floor(Number(url.searchParams.get("slots") ?? 1));
+      const k = Math.floor(Number(url.searchParams.get("slot") ?? 0));
+      const slot = n > 1 && n <= 64 && k >= 0 && k < n ? { k, n } : null;
+      return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5, now, slot));
+    }
     if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
     if (residentsPaused(env)) return residentsPausedResponse();
     if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);

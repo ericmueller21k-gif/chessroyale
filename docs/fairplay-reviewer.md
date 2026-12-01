@@ -102,9 +102,12 @@ devices agreed on, came from the other's device alone (`moves[].alone`: they cou
 missing; `check.sameDevice`: the two accounts share a device). A review rests only on agreed, residents' or server-checked moves:
 `signals.verified` is that evidence, `signals.evidence` everything. **One game can be enough** (`signals.fast`: one game's evidence
 over `fast.one`, or two in a row over `fast.two`, against an honest player at the top of their rating going in): read that game's
-moves. **Disputes** (`signals.disputes`): their own device sent different numbers for their own moves than the other device; two
-honest devices match exactly, so that's a forged report or a tampered app, and against two or more opponents it's a watch on its
-own. Never clear one while its games wait for the engine server (`check.want`) and the devices' numbers are all there is: keep it in
+moves. **Disputes** (`signals.disputes`): in a game of theirs the two devices sent different numbers for the same moves (theirs or
+their opponent's); two honest devices match exactly, so one of the two devices lied, but a dispute alone doesn't say which. It's
+charged to both players until the engine server checks that side (`check.disputeSide`: "own", the mover's device was right, so the
+other device lied; "theirs", the other device was right; "both", the server can't tell), then only to the player whose device lied.
+Disputes against two or more opponents are a watch on their own. A player whose disputes all went away when the server sided with
+their device was the target of someone else's forged numbers, not a forger. Never clear one while its games wait for the engine server (`check.want`) and the devices' numbers are all there is: keep it in
 review for a person. Clear when the server-checked games read as a person's (misses outside the engine's top three, mistakes of 5+
 points) or the evidence rests on a handful of games the server disagrees with. A note "1 v 1: their level is back to none" means the
 server's checks undid the flag: release them unless something else holds them.

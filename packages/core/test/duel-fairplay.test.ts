@@ -201,12 +201,11 @@ describe("the fast path: one game, or two in a row (Eric, Dec 1: \"flagged in ab
     expect(duelLevel([g(0), g(1)], 1500, NOW)).toMatchObject({ level: "review", signals: { fast: { games: 2 } } });
   });
 
-  it("moves one device sent alone never carry it: the game goes to the engine server first, the player to watch", () => {
+  it("moves one device sent alone never carry it, nor raise the level alone: the game goes to the engine server first (the delta review, S-a)", () => {
     const alone = engineGame(0);
     const g = { ...alone, moves: alone.moves.map((m) => ({ ...m, alone: true })) };
     const v = duelLevel([g], 1500, NOW);
-    expect(v).toMatchObject({ level: "watch", serverFirst: ["E0"] });
-    expect(v.reasons.join(" ")).toMatch(/1 game with moves one device sent alone or never scored, waiting for the engine server first/);
+    expect(v).toMatchObject({ level: "none", serverFirst: ["E0"] });
     // (The same game once the server has checked it: a review.)
     expect(duelLevel([alone], 1500, NOW).level).toBe("review");
   });
@@ -214,7 +213,7 @@ describe("the fast path: one game, or two in a row (Eric, Dec 1: \"flagged in ab
   it("plies nobody scored: a game whose scored part would cross with them goes to the engine server first", () => {
     const part = engineGame(0, d.fast.minCounted - 2, { missing: 20 });
     const v = duelLevel([part], 1500, NOW);
-    expect(v).toMatchObject({ level: "watch", serverFirst: ["E0"] });
+    expect(v).toMatchObject({ level: "none", serverFirst: ["E0"] });
     expect(duelLevel([engineGame(0, d.fast.minCounted - 2)], 1500, NOW).level).toBe("none");
   });
 });
@@ -239,12 +238,14 @@ describe("moves one device sent alone, and disputes (the review of #1120, M1 and
     expect(duelLevel(games, 1500, NOW).level).not.toBe("review");
   });
 
-  it("their own device disputed the other's numbers against disputeWatch different opponents: watch; against one opponent, nothing", () => {
+  it("disputes in games against disputeWatch different opponents: watch; against one opponent, nothing; as the mover or as the scorer (D1)", () => {
     const disputed = (k: number, oppId: string) => humanLike(k, { disputed: 3, oppId });
     expect(duelLevel([disputed(0, "x"), disputed(1, "x"), humanLike(2)], 1500, NOW)).toMatchObject({ level: "none", signals: { disputes: 1 } });
     const v = duelLevel([disputed(0, "x"), disputed(1, "y"), humanLike(2)], 1500, NOW);
     expect(v).toMatchObject({ level: "watch", signals: { disputes: d.disputeWatch } });
-    expect(v.reasons.join(" ")).toMatch(/disputed the other device's numbers for their moves against 2 different opponents/);
+    expect(v.reasons.join(" ")).toMatch(/disagreed on the numbers \(one of the two lied; the engine server's check says which\) in games against 2 different opponents/);
+    // (Their device's numbers for the opponents' moves disputed: charged to them too, until the server says whose device lied.)
+    expect(duelLevel([humanLike(0, { caused: 2, oppId: "x" }), humanLike(1, { caused: 1, oppId: "y" }), humanLike(2)], 1500, NOW)).toMatchObject({ level: "watch", signals: { disputes: 2 } });
   });
 });
 
@@ -261,8 +262,23 @@ describe("the engine server's order when its budget is short", () => {
     expect(order.map((x) => x.endedAt)).toEqual([2, 3, 1, 9, 5]);
   });
 
-  it("disputed games, a player at watch's and a verdict's asks are tier 0 too (urgent), after reported ones", () => {
+  it("disputed games and a verdict's asks are tier 0 too (urgent), after reported ones; a player at watch's other games tier 1 (D2)", () => {
     expect(duelServerTier(c({ urgent: true }))).toBe(0);
+    expect(duelServerTier(c({ watch: true }))).toBe(1);
     expect(duelServerOrder([c({ urgent: true, endedAt: 9 }), c({ reported: true, endedAt: 1 }), c({ won: true, opp: 2000, endedAt: 10 })]).map((x) => x.endedAt)).toEqual([1, 9, 10]);
+  });
+
+  it("within a tier: sides already started first, then the games whose evidence waits the oldest first, the rest the newest; failed sides last (D2, S-b)", () => {
+    const order = duelServerOrder([
+      c({ urgent: true, endedAt: 50 }),
+      c({ urgent: true, endedAt: 10 }),
+      c({ urgent: true, endedAt: 60, started: true }),
+      c({ urgent: true, endedAt: 5, failedAt: 100 }),
+      c({ urgent: true, endedAt: 4, failedAt: 90 }),
+      c({ reported: true, endedAt: 70 }),
+      c({ endedAt: 1 }),
+      c({ endedAt: 3 }),
+    ]);
+    expect(order.map((x) => x.endedAt)).toEqual([60, 70, 10, 50, 4, 5, 3, 1]);
   });
 });

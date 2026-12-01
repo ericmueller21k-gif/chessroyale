@@ -36,9 +36,10 @@
  */
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
-import { judgeLoop, judgeStats } from "./judge.ts";
+import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
 import { profilesFor } from "./profiles.ts";
@@ -327,8 +328,13 @@ if (!(await world.engine.start())) fail("Maia didn't load: residents play Maia's
   if (failures.length) world.stats.errors["sign-in"] = failures.length;
 }
 
-// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop.
-void judgeLoop(admin, { stopping: () => stopping, error: (k) => world.stats.error(k), log, paused: (w) => world.paused(w) }).catch((e: unknown) => log(`judge stopped: ${String(e)}`));
+// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop:
+// one loop per core but one, each its own share of the games.
+{
+  const loops = judgeLoops(availableParallelism());
+  for (let k = 0; k < loops; k++)
+    void judgeLoop(admin, { stopping: () => stopping, error: (e) => world.stats.error(e), log, paused: (w) => world.paused(w) }, k, loops).catch((e: unknown) => log(`judge ${k} stopped: ${String(e)}`));
+}
 
 const scheduler = new Scheduler(profiles!, targetOnline);
 /** Sessions already begun (resident:start), so one that ended early (a rage-quit, a lockout) isn't begun again. */
