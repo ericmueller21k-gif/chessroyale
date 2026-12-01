@@ -19,8 +19,8 @@ A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
 | `current-move.mp3`, `current-capture.mp3` | Today's defaults (PyChess, GPL-3.0), byte-for-byte copies. For comparison only. |
 | `ours-move-a.mp3` | **Closest match.** The crisp knock, plus a tiny re-touch 3 ms later and a faint rough ring behind it for 20 ms (the texture). |
 | `ours-move-b.mp3` | **More texture.** The same, the texture 4 dB louder. |
-| `ours-capture-a.mp3` | **Click a touch lower.** The third try's closest match (today's rhythm, a clear landing, texture), its click one semitone (6%) lower. |
-| `ours-capture-b.mp3` | **Click lower still.** The same, the click two semitones (11%) lower. |
+| `ours-capture-a.mp3` | **Second sound rebuilt.** Today's rhythm, texture, the click one semitone lower, and the landing remade: a short low thump, then the wood ringing on. |
+| `ours-capture-b.mp3` | **Second sound clearer still.** The same, the landing 2 dB louder with more of its ring. |
 | `compare.mp3`, `listen.html` | The side-by-sides. They hold PyChess audio, so they are for listening only: never shipped. |
 | `make-sounds.py` | The script that made ours: `python3 own-sounds/make-sounds.py` (numpy and ffmpeg). `--all` also writes every candidate, the first try's among them. |
 
@@ -107,8 +107,8 @@ the peak to the peak. "Falls" is how long after its loudest point the sound is 1
 | `ours-move-a.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 11 / 21 | 839 | 0 / 7 / 66 / 26 / 1 / 0 |
 | `ours-move-b.mp3` | 42 | -31.3 | -5.2 | 0.8 | 5 / 12 / 23 | 843 | 0 / 7 / 65 / 27 / 1 / 0 |
 | `current-capture.mp3` | 239 | -29.4 | -5.6 | 1.0 | 4 / 12 / 28 | 1765 | 2 / 11 / 9 / 51 / 24 / 2 |
-| `ours-capture-a.mp3` | 239 | -29.3 | -3.0 | 1.4 | 8 / 15 / 38 | 1555 | 2 / 25 / 13 / 40 / 17 / 3 |
-| `ours-capture-b.mp3` | 239 | -29.4 | -4.2 | 1.5 | 8 / 14 / 32 | 1586 | 2 / 22 / 11 / 44 / 18 / 4 |
+| `ours-capture-a.mp3` | 239 | -29.4 | -3.1 | 1.4 | 8 / 15 / 38 | 1603 | 4 / 18 / 15 / 41 / 18 / 4 |
+| `ours-capture-b.mp3` | 239 | -29.4 | -3.6 | 1.4 | 4 / 15 / 38 | 1502 | 6 / 18 / 20 / 38 / 15 / 4 |
 
 Length and loudness match today's (42 and 239 ms; −31.3 and −29.4 LUFS), so neither would sound louder or quieter in
 the game. With the texture, ours now die away as slowly as today's (30 dB down after 21 and 30 ms; today's 19 and 28).
@@ -120,5 +120,22 @@ So the move stays as it was (A the closest match, B with more texture), and the 
 third try's closest match with only the click lowered (the landing already sits on today's notes): **A** one semitone
 lower, **B** two. The third try's own capture is still in the script as `capture-match` (`--all` writes it).
 
-**The picks: move A, capture A** (Eric asked for the slightest change). Chosen by measurement, not by ear: Eric's ear
-decides. The game also plays its sounds through a 6 kHz low-pass, which takes the very top off today's and ours alike.
+Eric on the lowered capture: "it's just still that second knocking sound... a bit too muted still... I wish we could
+make it sound closer to the original" (the second of the capture's two sounds: the landing). Measured from the moment
+it hits, in 2 ms steps (dB; "ring" is 500 to 2,000 Hz):
+
+| | 0 | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 | 18 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Today's, all | −31 | −23 | −22 | −27 | −33 | −34 | −33 | −33 | −37 | −38 |
+| Ours now, all | −25 | −21 | −23 | −27 | −31 | −33 | −28 | −33 | −35 | −33 |
+| Today's, ring | −38 | −29 | −29 | −38 | −35 | −37 | −38 | −36 | −39 | −49 |
+| Ours now, ring | −29 | −26 | −27 | −34 | −32 | −34 | −48 | −39 | −38 | −40 |
+
+What was wrong: in today's landing the low thump is over in about 2 ms, and what the ear follows for the next 10 ms is
+the wood ringing around 650 to 850 Hz. Ours had it backwards: the lows rang on for 8 ms and the ring died first, which
+is a dull thud. The landing is now remade that way round (fifteen resonances from 63 to 1,800 Hz, the lows very
+short), with the light brush today's has 1.5 ms before the hit, and the re-touch after it quieter.
+
+**The picks: move A, capture A** (B's landing is 2 dB louder with more ring, in case A is still shy). Chosen by
+measurement, not by ear: Eric's ear decides. The game also plays its sounds through a 6 kHz low-pass, which takes the
+very top off today's and ours alike.

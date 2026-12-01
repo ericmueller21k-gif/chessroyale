@@ -157,6 +157,13 @@ LANDING = [(95, 10, 0.15), (166, 9, 0.50), (332, 8, 1.00), (480, 5, 0.30), (633,
            (831, 4, 0.45), (1005, 3, 0.20), (1150, 3, 0.18), (1390, 2.5, 0.15), (1560, 2.5, 0.10)]
 
 
+# The landing again (Eric on the fourth listen: "that second knocking sound... a bit too muted still"). Measured from
+# its loudest point: today's low thump is over in about 2 ms and what rings on for the next 10 ms is the wood around
+# 650 to 850 Hz; ours did the opposite (the lows rang on, the mids died), which is a dull thud. Here the lows are
+# short and the mids ring.
+LANDING2 = [(63, 2.5, 0.30), (92, 2.5, 0.40), (173, 2, 0.60), (205, 2, 0.55), (330, 1.8, 1.00), (525, 5, 0.10), (570, 5, 0.10), (658, 6.5, 0.20), (753, 6.5, 0.17), (835, 6.5, 0.17), (995, 4, 0.05), (1150, 3.5, 0.04), (1450, 3, 0.05), (1566, 3, 0.05), (1800, 2.5, 0.03)]
+
+
 def move3(texture_db=0, lead_ms=3.9):
     total = TARGET["move"]["ms"]
     return place(total,
@@ -164,21 +171,25 @@ def move3(texture_db=0, lead_ms=3.9):
                  (lead_ms + 3, MOVE_RETOUCH, knock(scale(MOVE_WOOD, 1.03), 30, 0.5, 0.15, seed=2, crisp=(-17, 1.5, MOVE_SNAP))))
 
 
-def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5, click_pitch=1.0):
+def capture3(texture_db=0, land_db=-14, gap_ms=151.5, lead_ms=3.5, click_pitch=1.0, landing=LANDING, land_decay=0.6,
+             retouch_db=-3, land_rattle=None, mids=1.0, pretouch_db=None):
     total = TARGET["capture"]["ms"]
     at = lead_ms + gap_ms
-    land = lambda freq, seed, rattle=None: knock(scale(LANDING, freq, 0.6), 80, 0.6, 0.15, seed=seed, floor_hz=110,
+    land = lambda freq, seed, rattle=None: knock(scale(brighter(landing, 500, mids), freq, land_decay), 80, 0.6, 0.15, seed=seed, floor_hz=60,
                                                  crisp=(-22, 1.5, MOVE_SNAP), rattle=rattle)
     return place(total,
                  (lead_ms, 0, knock(scale(CLICK, click_pitch), 80, 0.25, 0.25, crisp=(-4, 2.0, CLICK_SNAP), rattle=(CLICK_RATTLE + texture_db, 40))),
                  (lead_ms + 6, -10, knock(scale(CLICK, 0.97 * click_pitch), 40, 0.3, 0.2, seed=5, crisp=(-6, 2.0, CLICK_SNAP))),
-                 (at, land_db, land(1.0, 3, (LAND_RATTLE + texture_db, 42))),
-                 (at + 3, land_db - 3, land(1.04, 4)),
+                 (at, land_db, land(1.0, 3, ((LAND_RATTLE if land_rattle is None else land_rattle) + texture_db, 42))),
+                 (at + 3, land_db + retouch_db, land(1.04, 4)),
                  (at + 11, land_db - 9, land(0.97, 6)),
-                 (at + 17, land_db - 13, land(1.02, 7)))
+                 (at + 17, land_db - 13, land(1.02, 7)),
+                 # today's landing brushes the board about 1.5 ms before it hits
+                 *([] if pretouch_db is None else [(at - 1.5, land_db + pretouch_db, land(1.0, 8))]))
 
 
 MOVE_RATTLE, MOVE_RETOUCH, CLICK_RATTLE, LAND_RATTLE = -23, -12, -28, -14
+LAND_DB, RETOUCH_DB, LAND_RATTLE2 = -12, -10, -19
 
 
 def brighter(modes, above_hz, by):
@@ -206,8 +217,11 @@ CANDIDATES = {
     "capture-quick": lambda: capture(gap_ms=55, land_db=-9, settle_db=None),  # two quick contacts, one gesture
 }
 # The two of each kept for Eric (picked from the numbers: see README.md).
+CLEAR = dict(click_pitch=2 ** (-1 / 12), landing=LANDING2, land_decay=1.0)
+CANDIDATES["capture-clear"] = lambda: capture3(land_db=LAND_DB, retouch_db=RETOUCH_DB, land_rattle=LAND_RATTLE2, pretouch_db=-8, **CLEAR)
+CANDIDATES["capture-clear-more"] = lambda: capture3(land_db=LAND_DB + 2, retouch_db=RETOUCH_DB, land_rattle=LAND_RATTLE2, mids=1.4, pretouch_db=-8, **CLEAR)
 KEEP = {"ours-move-a": "move-texture", "ours-move-b": "move-texture-more",
-        "ours-capture-a": "capture-lower", "ours-capture-b": "capture-lower-2"}
+        "ours-capture-a": "capture-clear", "ours-capture-b": "capture-clear-more"}
 
 
 # ---------- measuring and leveling ----------
