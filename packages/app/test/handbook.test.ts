@@ -76,12 +76,9 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
 
   it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
     expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
-    // (A device is named only where crates are opened, by our server, never yours, and as cheating: another device's help.)
-    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
-      "So is help from another device or another person.",
-      "Our server opens crates, never your device.",
-    ]);
-    expect(text("crates")).toContain("Our server opens crates, never your device.");
+    // (A device is named only as cheating: another device's help. Crates are opened by our server.)
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual(["- Help from an engine, another device or another person is cheating."]);
+    expect(text("crates")).toContain("Our server opens every crate.");
   });
 
   it("never names the Hidden Boss", () => {
