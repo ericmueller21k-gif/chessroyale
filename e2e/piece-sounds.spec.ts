@@ -76,7 +76,7 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
 
   // A move in a game plays the pick: "move", rendered as the game plays it, is the classic with that picked, and the
   // Wooden tap once it's picked (and loaded: until then the default stands in).
-  const level = (n: string) => page.evaluate((n) => (window as any).__measureSound(n), n) as Promise<{ peak: number; rms: number }>;
+  const level = (n: string) => page.evaluate((n) => (window as any).__measureSound(n), n) as Promise<{ peak: number; rms: number; hz: number; ms: number }>;
   // (The hook is put on `window` once the app knows test switches are allowed, which it learns a moment after the reload:
   // on a slow phone, after the taps above. Wait for it.)
   await page.waitForFunction(() => typeof (window as any).__measureSound === "function", null, { timeout: 10_000 });
@@ -84,20 +84,30 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   await moves.getByRole("radio", { name: /^Classic knock/ }).click();
   await expect.poll(async () => (await level("move")).peak, { timeout: 10_000 }).toBeGreaterThan(0.05);
   const classic = await level("move");
-  // Castling with the default: the classic king-and-rook knock, its own file (not the classic move twice).
+  // Castling with the default: the classic king-and-rook knock, its own file (not the classic move twice): two knocks
+  // about 300 ms apart.
   await expect.poll(async () => (await level("castle")).peak, { timeout: 10_000 }).toBeGreaterThan(0.05);
   const castle = await level("castle");
+  expect(castle.ms).toBeGreaterThan(300);
+  // Which sound plays is told by what differs by design, its length and its pitch (`ms`, `hz`), never by its peak:
+  // every option is leveled to the same loudness, so peaks come out alike (Dec 1: the Wooden tap's and Classic deep's
+  // within 0.005 of each other). The Wooden tap is a longer sound than the classic (56 ms against 38).
   await moves.getByRole("radio", { name: /^Wooden tap/ }).click();
-  // (Every option is leveled to the same loudness, so their peaks are close, but not the same: the Wooden tap's
-  // differs from the classic's, rendered the same way each time.)
-  await expect.poll(async () => Math.abs((await level("move")).peak - classic.peak), { timeout: 10_000 }).toBeGreaterThan(0.02);
-  // Castling follows the pick too: two Wooden taps (the first's peak), no longer the classic castle.
+  await expect.poll(async () => (await level("move")).ms - classic.ms, { timeout: 10_000 }).toBeGreaterThan(10);
   const tap = await level("move");
-  expect(Math.abs((await level("castle")).peak - tap.peak)).toBeLessThan(0.01);
-  expect(Math.abs((await level("castle")).peak - castle.peak)).toBeGreaterThan(0.01);
-  // A variation of the classic plays as picked, too.
+  // Castling follows the pick too: two Wooden taps close together (the first's peak; about 165 ms end to end), no
+  // longer the classic castle.
+  const tapCastle = await level("castle");
+  expect(Math.abs(tapCastle.peak - tap.peak)).toBeLessThan(0.01);
+  expect(tapCastle.ms).toBeGreaterThan(tap.ms + 50);
+  expect(tapCastle.ms).toBeLessThan(castle.ms - 100);
+  // A variation of the classic plays as picked, too: Classic deep is as short as the classic, and lower (two semitones).
   await moves.getByRole("radio", { name: /^Classic deep/ }).click();
-  await expect.poll(async () => Math.abs((await level("move")).peak - tap.peak), { timeout: 10_000 }).toBeGreaterThan(0.01);
+  // (Waited for by its own mark, its lower pitch: until its file has loaded the classic plays in its place, which is
+  // also "not the tap", so waiting for that measured the classic on CI's desktop run, Dec 1.)
+  await expect.poll(async () => (await level("move")).hz, { timeout: 10_000 }).toBeLessThan(classic.hz * 0.9);
+  const deep = await level("move");
+  expect(Math.abs(deep.ms - classic.ms)).toBeLessThan(8);
 });
 
 test("piece sounds: each Sound list is collapsed when Settings opens, a tap opens it with every ▶, and it's collapsed again after a reload or a visit elsewhere", async ({ page }) => {
