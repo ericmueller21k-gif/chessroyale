@@ -1,6 +1,6 @@
 /**
- * The FAQ's text format: a small, forgiving subset of Markdown, so a section is easy to write and edit in
- * `content.ts`. Pure (no DOM): the screen draws the blocks (`screens/Faq.tsx`), the tests read them, and
+ * The Handbook's text format: a small, forgiving subset of Markdown, so a section is easy to write and edit in
+ * `content.ts`. Pure (no DOM): the screen draws the blocks (`screens/Handbook.tsx`), the tests read them, and
  * `plainText` makes the plain copy.
  *
  * - `### Heading {#id}`: a heading inside a section, with an anchor (tap-to-jump links point at it). Without `{#id}`

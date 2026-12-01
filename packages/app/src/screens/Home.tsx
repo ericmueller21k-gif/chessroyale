@@ -9,7 +9,7 @@ import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
-import { BackButton, ChatIcon, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
+import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
 import { ChatSheet } from "../components/ChatSheet.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
@@ -593,6 +593,7 @@ export function HomeScreen({
   onProfile,
   onInventory,
   onSettings,
+  onChessFirst,
   onShop,
   onSignIn,
   onLadder,
@@ -654,6 +655,8 @@ export function HomeScreen({
   onInventory: () => void;
   /** The phone's gear in the top bar: Settings, as Profile → Settings opens it. */
   onSettings: () => void;
+  /** "Chess first ⓘ" under a phone's wordmark: the Handbook at Chess first (a computer's is under the side menu's). */
+  onChessFirst?: () => void;
   /** The phone's shop icon in the top bar. */
   onShop: () => void;
   /** "LADDER ›" at the end of the RANKED label: the season ladder (/ladder). */
@@ -1317,7 +1320,16 @@ export function HomeScreen({
        */}
       <Walkthrough onShop={onShop} onOpenChange={setTourUp} />
       <header class="fd-top">
-        <Logo />
+        {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
+            under the side menu's logo.) */}
+        {!computer && onChessFirst ? (
+          <div class="fd-brand">
+            <Logo />
+            <ChessFirst onClick={onChessFirst} />
+          </div>
+        ) : (
+          <Logo />
+        )}
         <div class="fd-top-end">
           {!computer && (
             // (Eric, Nov 11: a phone's top bar has the chat where the pawn was, the same square; a computer has neither (its side menu has Profile and the chat).)
