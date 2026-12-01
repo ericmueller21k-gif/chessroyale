@@ -10546,7 +10546,9 @@ button.fd-logo {
     font-size: 0;
   }
   /* (The app's icon leaves no width for "Chess first ⓘ" beside the buttons: here the line sits under the bar's row, which grows by it.) */
+  /* (The row 7 px closer to the top here, so the bar grows by 9 px, not 16: a 320 x 640 phone's home still fits, its pawn's card at its least.) */
   .fd-home:not(.queueing) > .fd-top:has(.fd-brand) {
+    padding-top: calc(env(safe-area-inset-top) + 3px);
     padding-bottom: 16px;
   }
   .fd-top > .fd-brand {
@@ -13790,6 +13792,13 @@ button.fd-seat {
   /* Chess Town's crest (home-art): its own 40 px (a pixel of art a pixel of screen on a computer), in the 34 px icon slot. */
   .fd-menu-crest {
     margin: -3px;
+  }
+  /* (A short window, a laptop's: the menu's rows 42 px, not 48, so the column fits with the Handbook's row (Dec 1); 48 px is a phone's tap
+     target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over.) */
+  @media (max-height: 700px) {
+    .fd-menu-item {
+      min-height: 42px;
+    }
   }
   /* The right column (RightPanel, Eric's mockup of Nov 7): the window's height, never scrolling as a whole (its chat's lines scroll). */
   .fd-right {
