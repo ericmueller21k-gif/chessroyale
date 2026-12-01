@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, ENGINE_SERVER, FAIRPLAY, FRIENDS, GLOBAL_CHAT, LOBBY_LIFE, LEAVES, OPS, RANKED_1V1, SOLO_ABANDON, SUPPORT_EMAIL, TOWN_CHAT } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, LEAVES, OPS, RANKED_1V1, SUPPORT_EMAIL } from "@chessroyale/core";
 
 /**
  * The privacy policy and the terms of service, the HunChess Handbook's last two sections (screens/Handbook.tsx; /privacy and /terms
@@ -13,7 +13,6 @@ import { AGE_GATE, CHAT_MOD, ENGINE_SERVER, FAIRPLAY, FRIENDS, GLOBAL_CHAT, LOBB
 export const CONTACT = SUPPORT_EMAIL;
 export const UPDATED = "October 16, 2026";
 
-const hours = (ms: number) => Math.round(ms / 3_600_000);
 /** The report sheet's reason for a name or icon. */
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
 
@@ -107,8 +106,7 @@ export function Privacy() {
       <h3>In short</h3>
       <ul>
         <li>There are no ads, no ad tracking and no analytics services, and we never sell your data.</li>
-        <li>Guests play solo against bots without signing in, so we never get their email or Google account.</li>
-        <li>Accounts are for players {AGE_GATE.minAge} and older. Younger players play as guests.</li>
+        <li>Guests play solo without signing in, so we never get their email.</li>
         <li>We use your email to sign you in and for fair-play notices, never for newsletters.</li>
         <li>You can download your data or delete your account at any time in Settings.</li>
       </ul>
@@ -118,278 +116,175 @@ export function Privacy() {
         title="Your account"
         what={
           <p>
-            A random account id, your display name and icon, and when you joined. If you sign in, your email address (or your Google
-            account id and the email Google has verified) and when you told us you're {AGE_GATE.minAge} or older, never your birth
-            date. There's no password. A new account is called "Player" until you pick a name: we never take one from Google or your email.
+            Your account id, display name, icon and when you joined. If you sign in, your email address or Google account id, and that
+            you said you're {AGE_GATE.minAge} or older (never your birth date). We never take your name from Google or your email.
           </p>
         }
         why="to run your account on every device you sign in on."
         kept="until you delete your account."
       />
       <Item
-        title="Staying signed in"
-        what={<p>A sign-in session for each device, in a cookie.</p>}
-        why="so you don't have to sign in every time."
-        kept="a year, or until you sign out on that device."
+        title="Signing in"
+        what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
+        why="to sign you in and to stop abuse."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour."
       />
       <Item
-        title="Sign-in codes"
-        what={<p>Your email address, the code we sent you, and how many tries and sends it has had.</p>}
-        why="to check the code and to stop abuse."
-        kept="about an hour after the code was sent."
-      />
-      <Item
-        title="Matches and stats"
-        what={
-          <p>
-            For each match: the mode, your placement, your team and whether it won, your scores and stats, your rating after it, the
-            date, the match code, and whether it counted for ranking.
-          </p>
-        }
-        why="for your profile, stats, rating and rank, and to balance the game (for example, how often each boss wins)."
-        kept="with your account. If you delete it, your results stay without your account, name, match code or exact time (below)."
-      />
-      <Item
-        title="1 v 1 (ranked)"
-        what={
-          <p>
-            Your 1 v 1 rank, record and best rank, and a hidden rating that sets your rank points and whom you're matched with. For
-            each ranked game: the two players, the time control, the result, the rank points it moved, every move and how long it took.
-            If fair play checks a reported player's games, the engine's view of their moves is kept with the game. Games against a bot,
-            and games called off before both first moves, aren't kept. We also keep each time you left a ranked game early and what it
-            cost you.
-          </p>
-        }
-        why="your rank and record, matching you with players near your strength, the cost of leaving early, and checking reported games for fair play."
-        kept={
-          <>
-            your rank with your account. A game usually {RANKED_1V1.gamesKeepDays} days after it ends, and longer only while a
-            fair-play review or a ban appeal of a player in it is open. Each time you left early, {LEAVES.keepDays} days. If you delete
-            your account, your rank and those go, and in the games still kept you become the shared "deleted" account.
-          </>
-        }
-      />
-      <Item
-        title="50 v 50 (ranked)"
-        what={
-          <p>
-            Your 50 v 50 rank (separate from your 1 v 1 rank), your best rank, matches and wins, and a hidden rating that sets your rank
-            points. Each result keeps the rank points it moved, and we keep each time you left a ranked 50 v 50 early and what it cost.
-          </p>
-        }
-        why="your rank, the other players' rank points in your matches, and the cost of leaving early."
-        kept={
-          <>
-            your rank with your account. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your rank and
-            those go, and your results stay without their rank points.
-          </>
-        }
-      />
-      <Item
-        title="Online now and last seen"
-        what={<p>When your app last checked in while it was open. Whether you're in a match is never stored.</p>}
-        why={'the online count on the home screen, "Online now" or "last seen" on your profile, and whether your friends see you online.'}
+        title="Online status"
+        what={<p>When you were last online. Whether you're in a match is never stored.</p>}
+        why={'the online count, and "Online now" or "last seen" on your profile and for your friends.'}
         kept="only the latest time."
       />
       <Item
-        title="Your locker, coins and shop"
+        title="Matches, ratings and ranks"
         what={
           <p>
-            Your items, what you wear, your default pawn color, your coins, crates, keys and shop items, and the quick-chat lines you
-            picked. We also keep a record of each change to your coins, crates, keys, XP, tokens and items: what, how many, why and when.
+            Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1 and 50 v 50 ranks
+            and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
+            each time you left a ranked game early. Games against a bot, and games called off before the first moves, aren't kept.
           </p>
         }
-        why="so what you own is yours on every device, and every coin and item can be accounted for."
-        kept="until you delete an item or your account. After you delete your account, the record of changes stays without it."
-      />
-      <Item
-        title="Boss tokens"
-        what={<p>Your boss tokens and which battle gave each one, the boss crates you haven't opened yet, and when a solo boss battle you're playing began.</p>}
-        why="so your tokens are yours on every device, the game can count how many you've had in the last day, and our server times solo battles."
-        kept="your tokens until you spend them or delete your account; each token's record for 30 days; a battle's start until it ends; a boss crate until you open it."
-      />
-      <Item
-        title="XP, levels and quests"
-        what={
-          <p>
-            Your XP, and for each game you finish: how long it was, how many moves you made, and the XP, coins, crates and keys it gave
-            you and why. The crates you hold and the boss crates you have to pick. When a game on your device began and, once you've
-            made {SOLO_ABANDON.minMoves} moves, its mode and boss, so leaving it counts as a loss. Your quests and the games that moved them.
-          </p>
+        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, and balancing the game."
+        kept={
+          <>
+            with your account. A ranked 1 v 1 game usually {RANKED_1V1.gamesKeepDays} days, and longer only while a fair-play review or
+            a ban appeal of a player in it is open. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your
+            ranks go and your results stay without your name (below).
+          </>
         }
-        why="so your level and quests are yours on every device, each game's rewards count once, and the result screen can show what a game gave you."
-        kept="your XP until you delete your account; crates until you open or pick them; each game's XP and coins with its result (as above if you delete your account); a game's start until its result comes in or it counts as left; a daily quest until the day after it's finished, and the weekly one until the week ends."
+      />
+      <Item
+        title="Your locker and rewards"
+        what={<p>Your items, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them.</p>}
+        why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
+        kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
       />
       <Item
         title="The Battle Tower"
-        what={
-          <p>
-            Your climbs (the floor, the bosses dealt, whether it's going or over, and when it began and last changed), your best floor,
-            the bosses you've unlocked there, and which bosses' farewells you've seen. A party's climb names the players who climbed it
-            with you.
-          </p>
-        }
-        why="so you can stop after any floor and carry on later on any device, a floor's result counts once, and your best floor and unlocked bosses stay yours."
-        kept="a climb until you start your next one or delete your account; your best floor and unlocked bosses until you delete your account, which also takes your name off other players' copies of a party's climb."
-      />
-      <Item
-        title="The engine server"
-        what={<p>How many times today your account asked our engine server to look at a solo game.</p>}
-        why={`so no one can use up the server for everyone: at most ${ENGINE_SERVER.perAccountDaily} a day.`}
-        kept="until the day ends (UTC)."
+        what={<p>Your climbs, your best floor and the bosses you've unlocked. A party's climb names the players who climbed it with you.</p>}
+        why="so you can carry on a climb on any device and keep what you've unlocked."
+        kept="a climb until you start your next one, and the rest until you delete your account, which also takes your name off other players' copies of a party's climb."
       />
       <Item
         title="Chat"
         what={
           <p>
-            Your messages, with your name (in the global chat, also your rating and icon), and whether you turned chat on. A
-            moderator's decision about your chat or your name: what it was, when, who decided and why, and any note to you (a guest's decisions join the account it signs in to). A filter
-            refuses slurs, swearing, links and contact details, and we keep nothing about a refused message or name. Players you mute
-            are kept on your device only.
+            Your chat messages and your name, whether your chat is on, and moderators' decisions about your chat or your name. Messages
+            and names the filter refuses aren't kept. Players you mute are kept on your device only.
           </p>
         }
         why="to pass your messages to other players, and to act when a name, an icon or a message breaks the rules."
         kept={
           <>
-            match chat until the match closes, at most {LOBBY_LIFE.lobbyResultsKeepMinutes} minutes after it ends. The global chat
-            keeps its last {GLOBAL_CHAT.keep} lines and shows none older than {hours(GLOBAL_CHAT.maxAgeMs)} hours. Town square messages are
-            never stored: each is gone after {TOWN_CHAT.lineMs / 60_000} minutes. If someone reports a message, the report keeps its
-            words and when it was said, for a moderator to read. A moderator's decision: {CHAT_MOD.keepDecisionsDays} days after it
-            ends (a chat ban with no end, while it lasts).
+            match chat is gone shortly after the match ends. The global chat keeps only recent messages, and town square messages aren't
+            stored. If someone reports a message, the report keeps its words and when it was said, for a moderator to read. A
+            moderator's decision: {CHAT_MOD.keepDecisionsDays} days after it ends.
           </>
         }
+      />
+      <Item
+        title="Friends"
+        what={<p>Your friends, friend requests, blocks, game invites and your friend settings.</p>}
+        why="so you can add friends, invite players to your games, and keep away from players you block."
+        kept={`friends and blocks until you remove them or delete your account; a request until it's answered, or ${FRIENDS.requestDays} days; an invite ${FRIENDS.inviteMinutes} minutes.`}
       />
       <Item
         title="Fair play"
         what={
-          <ul>
-            <li>
-              Every judged move in your online matches: the position, your move, how it compares with the best moves and the other
-              players' picks, how long you took, and how often the page was hidden while your clock ran.
-            </li>
-            <li>A summary of each online match: how strong your moves were, and a fair-play score.</li>
-            <li>Reports you make and reports about you, with the reason and the match (or a reported message's words).</li>
-            <li>If we look into your account: each decision and why, and any appeal you send with our reply.</li>
-            <li>A random device marker (a cookie), with the accounts that played online on that device.</li>
-            <li>If you're banned, a hash of your email address or Google id, so a new account made with it is banned too.</li>
-            <li>
-              Every boss battle you play: when, which boss and how strong he played, whether you won, your moves and time, and your
-              online strength at the time. For an online one, also who hosted the boss and whether a second device checked his moves.
-            </li>
-          </ul>
+          <p>
+            Each online match's moves and how they compare with strong play, a fair-play score, and the same for your boss battles.
+            Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
+            your browser, with the accounts that played online with it. If you're banned, a fingerprint of your email or Google id, so
+            a new account made with it is banned too.
+          </p>
         }
-        why="to keep online matches, boss battles and the Battle Tower fair. Wins far beyond your online strength are flagged for a person to look at, and while a boss flag stands you're left off the Battle Tower's leaderboards. A report or a flag never bans anyone by itself, and borderline cases go to a person."
+        why="to keep matches, boss battles and the Battle Tower fair. A report or a flag never bans anyone by itself, and borderline cases go to a person."
         kept={
           <>
-            judged moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
+            your moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
             and longer only while a review of your account is open. Boss battles for {FAIRPLAY.bosses.keepDays} days, and longer only
-            while a boss flag stands. The rest until you delete your account, unless fair play has acted on it (below).
+            while a flag on them stands. The rest until you delete your account, unless fair play has acted on it (below).
           </>
         }
       />
       <Item
-        title="Scoring moves on players' devices"
+        title="Engine checks"
         what={
           <p>
-            In online matches, players' browsers score the positions with the Stockfish engine. Your device gets positions and picks,
-            never names. For that match only, we note whether your device is a phone or a computer and how fast its engine runs. Some
-            positions go to our engine server, with only the positions and moves.
+            In online matches, players' browsers score the positions with the Stockfish engine, and some positions go to our engine
+            server. Your device gets positions and picks, never names. We also count how often your account asks our engine server to
+            check a solo game.
           </p>
         }
-        why="fair, fast scoring without running servers we don't need."
-        kept="the device facts only while the match runs."
+        why="fair, fast scoring without running servers we don't need, and so no one can use up the engine server."
+        kept="what we learn about your device only while the match runs; the count until the day ends."
       />
       <Item
-        title="Error reports and feedback"
+        title="Bug reports and feedback"
         what={
           <p>
-            When something goes wrong: the error, the app's version, the screen, mode and boss, the match code, your browser, system,
-            screen size and a rough memory class, the app's last 20 or so steps, such as screens and the moves you sent (never chat or anything you typed), and your account id
-            if you're signed in. A bug report adds the note you write, and feedback is just your note. We never keep your IP address,
-            and we remove any email address from a note.
+            When something goes wrong, details of the error and your device and browser, and your account id if you're signed in,
+            never what you typed. A bug report or feedback adds the note you write. We never keep your IP address.
           </p>
         }
         why="to find and fix bugs, and to hear what you think."
         kept={`${OPS.store.keepDays} days.`}
       />
-      <Item
-        title="Friends"
-        what={
-          <p>
-            Your friends, open friend requests, the players you block, game invites to you, your settings for invites, being seen
-            online and Do Not Disturb, and counts that limit how many requests and invites you send.
-          </p>
-        }
-        why="so you can add friends, invite players to your games, and keep away from players you block."
-        kept={`friends and blocks until you remove them or delete your account; a request until it's answered, or ${FRIENDS.requestDays} days; an invite ${FRIENDS.inviteMinutes} minutes; the counts a day.`}
-      />
 
       <h3>What other players see</h3>
       <p>
-        Your profile shows your name, your icon (your drawing, blurred behind your pawn), the items you wear, your default pawn color,
-        when you joined, "Online now" or when you were last seen (unless you hide it in Settings), your rating, rank and "Top %", your
-        1 v 1 rank, record, best rank, win streak and last five games (whom you played and the rank points), your 50 v 50 rank, matches,
-        wins and best rank, your stats and last 10 matches (only their day if you hide when you're online), and "Banned" if you are. Your hidden ratings are never shown. Your friends
-        also see whether you're online or in a match, unless you hide it. Nobody sees whom you've blocked, your email or how you sign
-        in. In matches and chat, players see your name, icon, look, rating and picks.
+        Your profile shows your name, icon, the items you wear, when you joined, when you were last online (unless you hide it in
+        Settings), your ratings, ranks, stats and recent matches, and whether you're banned. Your hidden ratings are never shown. Your
+        friends also see whether you're online or in a match, unless you hide it. Nobody sees your email, how you sign in or whom
+        you've blocked. In matches and chat, players see your name, icon, look, rating and picks.
       </p>
 
       <h3>Why we're allowed to</h3>
       <p>
-        For EU and UK players, the legal bases are these. Running the game and your account (your matches, results, items, chat and
-        sign-in emails) is needed to provide what you asked for. Keeping matches fair, stopping cheating and ban dodging, fixing bugs
-        and keeping the servers safe are our legitimate interests, and every player's; they never override your rights, and you can
-        object (below). We also keep what the law requires. Nothing is based on consent, because there are no ads, no ad tracking and
-        no analytics.
+        For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
+        Keeping matches fair, stopping cheating and ban dodging, fixing bugs and keeping the servers safe are our legitimate interests,
+        and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
+        is based on consent, because there are no ads, no ad tracking and no analytics.
       </p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>
-        We only store what the game needs to work, so there's nothing to accept: nothing for advertising or analytics, and nothing
-        from other companies.
-      </p>
+      <p>We only store what the game needs to work, so there's nothing to accept and nothing from other companies.</p>
       <ul>
         <li>
           <strong>hc_session</strong> keeps you signed in, for a year.
         </li>
         <li>
-          <strong>hc_device</strong> is the fair-play device marker, a random value, for 400 days.
+          <strong>hc_device</strong> is fair play's random identifier, for 400 days.
         </li>
         <li>
-          <strong>hc_banned</strong> is set only if an account banned for fair play (or for getting around a ban) was used on this
-          device, and holds that account's random id. While the ban stands, the device shows only the ban and no account can sign in on
-          it. It lasts 400 days, or until the ban is lifted.
+          <strong>hc_banned</strong> is set only if a banned account was used on this device. While the ban stands, no account can
+          sign in on it. It lasts 400 days, or until the ban is lifted.
         </li>
         <li>
           <strong>hc_oauth</strong> and <strong>hc_next</strong> exist only during "Continue with Google", for 10 minutes.
         </li>
         <li>
-          <strong>hc_age</strong> holds only whether you're {AGE_GATE.minAge} or older, never your birth date. "Old enough" lasts{" "}
-          {AGE_GATE.answerMinutes} minutes or until you sign in, and "under {AGE_GATE.minAge}" lasts {AGE_GATE.tooYoungDays} days.
+          <strong>hc_age</strong> holds only whether you're {AGE_GATE.minAge} or older, never your birth date, for up to{" "}
+          {AGE_GATE.tooYoungDays} days.
         </li>
         <li>
-          <strong>Local storage</strong> keeps your settings and choices on this device (theme, sound, eval bar, chat, mutes, your boss picks),
-          the match or solo game you're in so you can come back to it (and a solo result until our server has it), an "under {AGE_GATE.minAge}" answer, and that a banned account
-          was used here.
-        </li>
-        <li>
-          <strong>The app's files</strong> are kept on your device so it opens quickly. They hold no personal data.
+          <strong>Local storage</strong> keeps your settings, the game you're in so you can come back to it, and an "under{" "}
+          {AGE_GATE.minAge}" answer. The app's own files are also kept so it opens quickly.
         </li>
       </ul>
 
       <h3>Who else handles your data</h3>
       <ul>
         <li>
-          <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and in other countries. Like any
-          web host, it sees your IP address to deliver the game and keeps short-lived request logs. We use your IP address only for a
-          moment, to limit abuse, and never store it.
+          <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and other countries. Like any
+          web host, it sees your IP address to deliver the game. We use your IP address only for a moment, to limit abuse, and never
+          store it.
         </li>
         <li>
-          <strong>Google</strong>, only if you choose "Continue with Google": you sign in on Google's page, and Google tells us your
-          account id and verified email.
+          <strong>Google</strong>, only if you choose "Continue with Google", tells us your account id and verified email.
         </li>
         <li>
-          <strong>Resend</strong> sends our emails (sign-in codes and fair-play notices), so it gets your email address and the message.
+          <strong>Resend</strong> sends our emails, so it gets your email address and the message.
         </li>
       </ul>
       <p>
@@ -399,26 +294,19 @@ export function Privacy() {
 
       <h3>Children</h3>
       <p>
-        HunChess is a game for a general audience and isn't directed to children under {AGE_GATE.minAge}. Accounts are for players{" "}
-        {AGE_GATE.minAge} and older.
-      </p>
-      <p>
-        Before an account is made, we ask for a birth month and year. The date is checked on the device and never sent to us: only
-        whether you're old enough is kept. If you're under {AGE_GATE.minAge}, no account is made, and you play as a guest with the
-        default name and icon. Nothing a guest types reaches us or other players, and guests can't play online, type in chat, see the
-        town square's messages, add friends or get invites.
-      </p>
-      <p>
-        If we learn we have personal information from a child under {AGE_GATE.minAge}, we delete it. Parents can email <Mail />.
+        HunChess is a game for a general audience and isn't directed to children under {AGE_GATE.minAge}. Before an account is made, we
+        ask for a birth month and year; the date is checked on the device and never sent to us. Under {AGE_GATE.minAge}, you play as a
+        guest with the default name and icon: you can't play online, chat with other players or add friends, and nothing you type
+        reaches us. If we learn we have personal information from a child under {AGE_GATE.minAge}, we delete it. Parents can email{" "}
+        <Mail />.
       </p>
 
       <h3>Your rights</h3>
       <ul>
         <li>
-          <strong>See it or get a copy:</strong> Settings → Download my data gives you a file (JSON) of everything we keep about your
-          account. It leaves out fair play's detection records, which would show how cheating is found, and the reasons and names behind
-          moderators' decisions about your chat; email <Mail /> for those, and a person answers. A report you made of a town square
-          message is in it without the message's words, which are the other player's.
+          <strong>See it or get a copy:</strong> Settings → Download my data gives you a file of everything we keep about your account,
+          except fair play's detection records and the reasons behind moderators' decisions; email <Mail /> for those, and a person
+          answers. A report you made of a town square message is in it without the message's words, which are the other player's.
         </li>
         <li>
           <strong>Correct it:</strong> change your name and icon in your profile, or email us.
@@ -439,32 +327,17 @@ export function Privacy() {
       <p>Settings → Delete account, after a confirmation. It can't be undone.</p>
       <ul>
         <li>
-          <strong>We delete</strong> your account (name, icon, email or Google id, when you joined and were last seen), every sign-in
-          (you're signed out on every device) and your sign-in code's record, your items, coins, crates, keys and shop items, your boss
-          tokens, your Battle Tower climbs and best floors, your quick-chat picks, your ranks, reports you made and reports about you,
-          moderators' decisions about your chat, fair play's records about you, your friends, requests, blocks and invites (from other
-          players' lists too), your global chat lines and any town square messages still there, your bug reports, and your account id
-          on error records.
+          <strong>We delete</strong> everything above that's about you, from your account and sign-ins (you're signed out everywhere)
+          to your items, ranks, friends, chat messages, reports and fair play's records, apart from what's below.
         </li>
         <li>
-          <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and without
-          your name, match code, rating, best move or eval-bar setting, so the game's numbers stay right. Your 1 v 1 games still kept
-          (usually {RANKED_1V1.gamesKeepDays} days, longer while a player in the game is under review) stay as the "deleted" account's,
-          so your opponents' games stay whole. The record of changes to your coins and items stays, naming nobody. Error records stay
-          counted without your account, and feedback, which never carries your account, stays until it expires ({OPS.store.keepDays}{" "}
-          days).
+          <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
+          so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
+          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes.
         </li>
         <li>
-          <strong>If fair play has acted on your account</strong> (it's banned, or under review), its record (decisions and why), the
-          hash of your email or Google id and the device markers stay under your old account's random id, so a new account can't get
-          around fair play. Nothing else stays.
-        </li>
-        <li>
-          <strong>A match or Squads party you're in</strong> still shows your name to its players until it closes (a match at most{" "}
-          {LOBBY_LIFE.lobbyResultsKeepMinutes} minutes after it ends), and records nothing for you.
-        </li>
-        <li>
-          <strong>This device</strong> forgets you too, apart from an "under {AGE_GATE.minAge}" answer.
+          <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
+          email or Google id and the browser identifiers stay, so a new account can't get around it.
         </li>
         <li>
           <strong>Backups</strong> of our database are kept for up to 30 days, and after that what you deleted is gone from them too.

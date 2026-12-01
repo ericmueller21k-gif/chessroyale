@@ -1624,10 +1624,9 @@ test("the privacy page and the terms say what the town square's chat is: filtere
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await page.goto("/privacy");
   const privacy = page.locator("main, .legal, body").first();
-  // (Dec 1 copy sweep: every chat is filtered the same way, so the policy says it once.)
-  await expect(privacy).toContainText("A filter refuses slurs, swearing, links and contact details, and we keep nothing about a refused message or name.");
-  // (Eric OK'd 5 minutes, Oct 28: it was 60 seconds. Said once since the Dec 1 copy sweep, under "Kept:".)
-  await expect(privacy).toContainText("Town square messages are never stored: each is gone after 5 minutes.");
+  // (Dec 1 copy sweep: the policy says what's kept by category, without the minutes a message is held in memory.)
+  await expect(privacy).toContainText("Messages and names the filter refuses aren't kept.");
+  await expect(privacy).toContainText("town square messages aren't stored.");
   await expect(privacy).not.toContainText("60 seconds");
   await expect(privacy).toContainText("If someone reports a message, the report keeps its words and when it was said, for a moderator to read.");
   await expect(privacy).toContainText("A report you made of a town square message is in it without the message's words, which are the other player's.");
