@@ -1,4 +1,10 @@
-# 1 v 1 detection: calibrate on real games (Opus, xhigh, alone; `fairplay` with `engine`; FULL lane) — QUEUED after the simplify job
+# 1 v 1 detection: calibrate on real games
+
+**FIRST, before anything else (found by #1127's sim): honest players who play engine-checked opening preparation are reviewed 753 per
+1,000 at 2100 and 107 at 2600 (true on main too).** Fix it with real openings: e.g. a wide book from the Lichess opening explorer or the
+masters database (positions played often by many rated players aren't counted), or repeats of the same position and move across a
+player's games read as preparation. Prove it on real games.
+ (Opus, xhigh, alone; `fairplay` with `engine`; FULL lane) — QUEUED after the simplify job
 
 Fable's point 10 (`git show origin/review/fable-duel-look:review.md`): the biggest gain left, for both speed and fairness, is to set the
 bars on real people instead of a weakened engine. The Lichess open database (database.lichess.org, CC0) has rated games with clocks;
