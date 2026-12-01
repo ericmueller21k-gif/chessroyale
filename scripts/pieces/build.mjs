@@ -11,6 +11,7 @@
 //   dot    a filled detail, no outline               (an eye, a nostril)
 //   inner  the piece's fill, outlined in the detail color
 //   ivory  a light fill (white's fill; black's detail color), the outline (a tusk)
+// A part marked `darkOnly` is drawn on the black (and dark gold) pieces only.
 // Symmetric outlines are written as their right half (top center down to bottom center) and mirrored about x 22.5.
 
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -144,6 +145,9 @@ const king = [
   body(KING_BULB),
   body(CROSS),
   line("M 22.5,24.4 L 22.5,28.2"),
+  // (The black king only: a light rim inside the top of each lobe, so its lobes read on black. The white king's top is one
+  // outline: Eric, Dec 1, "I just wanted you to get rid of it on the white king".)
+  { ...line("M 24.2,23.2 C 26.2,19.2 30.4,17.6 33.8,18.8 C 36.8,20.0 37.2,23.8 35.0,26.4 M 20.8,23.2 C 18.8,19.2 14.6,17.6 11.2,18.8 C 8.2,20.0 7.8,23.8 10.0,26.4", 1), darkOnly: true },
   line("M 12.4,30.0 C 18.0,28.4 27.0,28.4 32.6,30.0"),
   line("M 12.4,33.2 C 18.0,32.2 27.0,32.2 32.6,33.2"),
   line("M 12.4,36.2 C 18.0,37.4 27.0,37.4 32.6,36.2"),
@@ -179,14 +183,14 @@ const elephant = [
 ];
 
 // ---- Paints.
-const WHITE = { fill: "#ffffff", outline: "#000000", detail: "#000000", ivory: "#ffffff" };
+const WHITE = { fill: "#ffffff", outline: "#000000", detail: "#000000", ivory: "#ffffff", light: true };
 const BLACK = { fill: "#000000", outline: "#000000", detail: "#ececec", ivory: "#ececec" };
 // Don Dough's gold pieces (Gold Plate): the same drawings in gold. White's bright gold with a dark brown outline, black's antique gold.
 const GOLD_STOPS = {
   l: ["#fff6c4", "#f6cf55", "#d99a1c", "#a8700e"],
   d: ["#f2c14e", "#b8801a", "#7a4c08", "#4a2c02"],
 };
-const GOLD_WHITE = { fill: "url(#gold)", outline: "#4a2e06", detail: "#4a2e06", ivory: "#fff6c4" };
+const GOLD_WHITE = { fill: "url(#gold)", outline: "#4a2e06", detail: "#4a2e06", ivory: "#fff6c4", light: true };
 const GOLD_BLACK = { fill: "url(#gold)", outline: "#000000", detail: "#fff2b0", ivory: "#fff2b0" };
 
 function paint(part, p) {
@@ -209,7 +213,7 @@ function svg(parts, p, stops) {
   const defs = stops
     ? `<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">${stops.map((c, i) => `<stop offset="${[0, 0.35, 0.7, 1][i]}" stop-color="${c}"/>`).join("")}</linearGradient></defs>\n`
     : "";
-  const els = parts.map((part) => {
+  const els = parts.filter((part) => !(part.darkOnly && p.light)).map((part) => {
     const { fill, stroke, sw } = paint(part, p);
     const st = stroke === "none" ? `stroke="none"` : `stroke="${stroke}" stroke-width="${sw}"`;
     return part.d ? `  <path d="${part.d}" fill="${fill}" ${st}/>` : `  <circle cx="${part.cx}" cy="${part.cy}" r="${part.r}" fill="${fill}" ${st}/>`;
@@ -245,7 +249,7 @@ export function pieceFiles() {
       ["w", WHITE],
       ["b", BLACK],
     ]) {
-      const shapes = SET[k].map((part) => {
+      const shapes = SET[k].filter((part) => !(part.darkOnly && p.light)).map((part) => {
         const { fill, stroke, sw } = paint(part, p);
         const geo = part.d ? { d: part.d } : { cx: part.cx, cy: part.cy, r: part.r };
         return `    ${JSON.stringify({ ...geo, fill, stroke, sw, cap: "round", join: "round" })},`;

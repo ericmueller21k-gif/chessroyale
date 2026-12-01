@@ -21,8 +21,8 @@ as the set they replaced (Colin M.L. Burnett's "cburnett" set, Oct 12 to Dec 1, 
 - the rook: a waisted tower under a flared parapet with three merlons;
 - the queen: the standard Staunton queen (Eric, Dec 1: "more like the other queen"): a wide crown of five points with
   balls (a larger center ball), its points running straight into a broad skirt (one outline) with our three bands;
-- the king: the standard Staunton king: two round lobes (one outline, no rim inside), a center bulb and a solid cross
-  with flared arms, over the skirt with our three bands.
+- the king: the standard Staunton king: two round lobes, a center bulb and a solid cross with flared arms, over the skirt
+  with our three bands. The white king's top is one outline; the black king has a light rim inside each lobe so they read.
 
 White: white fill, black outline, black details. Black: black fill, black outline, details in light gray (`#ececec`), as
 the game has always drawn them; a black piece's plinth steps are drawn in the same gray so they read. Each black piece

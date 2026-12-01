@@ -7,8 +7,8 @@ Eric, Dec 1: "Why don't we just make our own chess pieces? ... They should look 
   elephants and Don Dough's gold pieces on our new bases, and the autochess stars' shapes (`pieceShapes.ts`). Staunton shapes in
   our own lines: a two-step plinth under the knight, bishop and rook, a two-eared knight with a mane, a slanted mitre cut.
   After Eric's notes on sheet 1: one pawn shape for both colors on today's proportions (with our foot rim), and the queen
-  and king on today's silhouettes with our own bands, ball sizes and a solid flared cross (sheet 2, Eric's pick, less the king's
-  lobe rims and the line where the queen's points meet her body). Same 45 box and weight (ink within about 10% of the old set's).
+  and king on today's silhouettes with our own bands, ball sizes and a solid flared cross (sheet 2, Eric's pick, less the white
+  king's lobe rims and the line where the queen's points meet her body; Eric approved this as sheet 5). Same 45 box and weight (ink within about 10% of the old set's).
 - The cburnett set is deleted; every user (board CSS, Colosseum, styles' shapes, the items' and town's pawn, the king key,
   star spots) wired to ours. The pawn keeps the item anchors exactly (head, neck 34, foot 39.5), so no hat, ride or tag moves.
 - Credits: `LICENSE.txt`/`SOURCES.md` rewritten (HunChess LLC), `public/licenses/pieces.txt` deleted, the FAQ credit and the
@@ -24,5 +24,5 @@ script's output, the pawn outline matches `PAWN_PATH` in Items/town, no cburnett
 Typecheck, all app unit tests (3264), `alfil` Tusks and Tiger's balloon e2e (phone), `frames:boss` (clean, 6 frames).
 CI runs the full suite (pieces.css is a shared foundation).
 
-**Stills:** `stills/own-pieces`: `pieces-sheet-4.png` (the final set; sheets 1 to 3 were the earlier rounds), today's beside ours, 3 sizes, a phone board light/dark) and
-`pieces-wired-4.png` (the final set from the wired build, with the app's board). Lane: targeted (drawings). Held for Eric's OK on the sheet.
+**Stills:** `stills/own-pieces`: `pieces-sheet-5.png` (the final set, Eric's OK; sheets 1 to 4 were the earlier rounds), today's beside ours, 3 sizes, a phone board light/dark) and
+`pieces-wired-5.png` (the final set from the wired build, with the app's board). Lane: targeted (drawings). Eric approved the set (sheet 5).
