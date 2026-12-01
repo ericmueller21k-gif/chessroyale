@@ -770,11 +770,12 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
   const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
   const hours = (t: number | null) => (t === null ? 0 : Math.max(0, Math.round((now - t) / 3_600_000)));
   // (Due: past the residents' wait, the longest a game may rightly wait to settle.)
-  const late = settle?.oldest != null && now - settle.oldest > (d.residentWaitHours + d.alertHours) * 3_600_000;
+  const oldest = settle?.oldest ?? null;
+  const late = oldest !== null && now - oldest > (d.residentWaitHours + d.alertHours) * 3_600_000;
   const n = (l: string) => flagged.find((f) => f.level === l)?.n ?? 0;
   return [
     `${late ? "⚠️ " : ""}**1 v 1:** review ${n("review")}, watch ${n("watch")};`,
-    `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(settle.oldest ?? null)} h)` : ""};`,
+    `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
     `the engine server: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"}.`,
   ].join(" ");
 }
