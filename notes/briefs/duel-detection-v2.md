@@ -37,7 +37,12 @@ flagging more honest people (at most ~2 per 1,000 over 30 games; say the number)
    flags per 1,000 (in-sample, held out, and the stress case). Targets: every-move users flagged after game 1 in most cases at every
    rating; 30% part-timers within ~5 games; climbers before +300.
 6. Settings in `FAIRPLAY.duel`; admin case page shows the human-move evidence (the moves no human finds, p, the anchor, the climb);
-   decision note (< 300 words); `docs/areas/fairplay.md`; the Handbook's fair-play text stays true (say if it changes).
+   decision note (< 300 words); `docs/areas/fairplay.md`.
+7. **The Handbook's Chess first, "Protected in layers"** (Eric, Dec 1: worth telling players, without internals): once the sim backs it,
+   replace the line "Games are analyzed after they're played and compared with how real players at each level actually play." with
+   one in this spirit: "We know how real players at every level play, from millions of real games. Play that steps outside that, all at
+   once or bit by bit, is flagged automatically." No engine or model names, no numbers, no "immediately" unless the sim shows it; update
+   `handbook.test.ts`. If the sim falls short of a claim, weaken the claim, never the truth.
 
 Prove it: unit tests (the mixture score, anchoring, look-back budget, the Maia cross-check), the sim report, `fairplay.spec.ts`,
 typecheck. Push to `claude/duel-detection-v2` at each real step; PR body to `notes/pr-body.md` (< 40 lines). Don't open PRs or wait on
