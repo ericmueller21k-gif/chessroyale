@@ -44,6 +44,11 @@ export interface TheoryReal {
    * (counts by number of plies, 0..10), and the games.
    */
   repeats: Record<string, Record<string, number[]>>;
+  /**
+   * By band and earlier games: the prep window (their own plies from the first that counts to the 8th move after the book): [games, their
+   * moves there, of them played in a position they'd had in an earlier game, and with the same move].
+   */
+  window: Record<string, Record<string, [number, number, number, number]>>;
 }
 
 /** Each game's positions after each of its first 40 plies, as theoryHash (0: none), in input order: chess.js is the slow part, so cached. */
@@ -224,7 +229,7 @@ if (process.argv[1]?.endsWith("theory-real.ts") && process.argv[2] === "hash") {
     }
     prep[band] = { walks: WALKS, from };
   }
-  const out: TheoryReal = { bar, set: { masters: masters.size, named: named.size }, real, prep, repeats };
+  const out: TheoryReal = { bar, set: { masters: masters.size, named: named.size }, real, prep, repeats, window: win };
   writeFileSync(THEORY_REAL_FILE, JSON.stringify(out) + "\n");
   const mean = (h: number[]) => h.reduce((s, c, i) => s + c * i, 0) / h.reduce((s, c) => s + c, 0);
   for (const b of BANDS) {

@@ -1130,6 +1130,28 @@ out("## Clock use and page switches");
 out();
 out("Neither is scored. The sim has no clock and no page, and the real 1 v 1 games we have (each move's time, and now each move's page switches, on the game's row) have no known engine users to compare with; 1 v 1 doesn't mark premoves either (ranked.md). The case page shows both for a person: each move's time beside whether it was a critical moment, the median time on critical moments against the rest, and how many times the player switched away from the page while it was their move. Revisit once cleared and confirmed cases give both kinds.");
 out();
+out("## Opening theory");
+out();
+{
+  const T = theory;
+  const tot = (h: readonly number[]) => h.reduce((a, b) => a + b, 0);
+  const still = (h: readonly number[], k: number) => pct(tot(h.slice(k)) / tot(h));
+  const own = (h: readonly number[]) => (h.reduce((a, c, i) => a + c * (i - FAIRPLAY.signals.bookPlies), 0) / tot(h) / 2).toFixed(1);
+  out(`Moves into well-known positions aren't scored (chess \`theory.ts\`): the set holds ${(T.set.masters + T.set.named).toLocaleString("en-US")} positions, those of the Lichess masters database reached by moves of ${T.bar}+ games (${T.set.masters.toLocaleString("en-US")}) and those along our named openings (${T.set.named.toLocaleString("en-US")}), with overlap. How far real games stay in it (\`theory-real.ts\`: Lichess's rated blitz and rapid games of Jan 1, 2024, whose two players average within 100 of the rating), and how far a prepared player's do (masters' lines, each move as often as masters play it, against a real opponent at the rating):`);
+  out();
+  out("| Rating | Real games | In theory past the book (9+ plies) | 12+ plies | 16+ plies | Own moves past the book it removes (mean) | Prepared: 9+ plies | 12+ | 16+ | removes |");
+  out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+  for (const b of Object.keys(T.real)) {
+    const r = T.real[b]!.from;
+    const p = T.prep[b]!.from;
+    out(`| ${b} | ${T.real[b]!.games.toLocaleString("en-US")} | ${still(r, 9)} | ${still(r, 12)} | ${still(r, 16)} | ${own(r)} | ${still(p, 9)} | ${still(p, 12)} | ${still(p, 16)} | ${own(p)} |`);
+  }
+  out();
+  const w = (b: string, k: string) => T.window[b]![k]!;
+  const rep = (b: string, k: string) => (T.repeats[b]![k]!.reduce((a, c, i) => a + c * i, 0) / tot(T.repeats[b]![k]!)).toFixed(2);
+  out(`Each game draws its first counting ply from these (a prepared player's from the walks); before it the sim scores nothing, as production asks no device for it. The prepared player's first ${PREP_MOVES} moves after the book are masters' lines until the game leaves theory, then the strong engine's. **Repeats** (a player's own earlier games carrying a game further, measured on the same real players): a game's path past public theory repeats one of theirs for ${Object.keys(T.real).map((b) => `${rep(b, "10+")} at ${b}`).join(", ")} of their own moves a game, with 10 or more earlier games; in the ${PREP_MOVES} moves after the book, the share of their moves played in a position they'd had before with the same move, path or not: ${Object.keys(T.real).map((b) => `${pct(w(b, "10+")[3] / Math.max(1, w(b, "10+")[1]))} at ${b}`).join(", ")}.${REPEATS_ON ? " This run carries each game past theory by the path's repeats (DUEL_REPEATS=1)." : ""}${THEORY_ON ? "" : " This run counts from the book (DUEL_NOTHEORY=1)."}`);
+}
+out();
 out("## What this can't tell");
 out();
 out("- Real people aren't Maia, and they aren't Stockfish's limited strength either. The held-out rows say how the check behaves when people play unlike the model that scores them; real people's misfit could be larger or smaller. Calibrating on real games is the next job (`notes/briefs/duel-detection-real-games.md` on the director's notes).");

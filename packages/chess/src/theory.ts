@@ -1,13 +1,13 @@
 /**
  * Opening theory (docs/areas/fairplay.md, "1 v 1"; docs/decisions/2026-12-01-duel-detection-theory.md): the positions that count as well
- * known, so a move played into one is never evidence of an engine. The set (data/theory.json, built by scripts/build-theory.ts from
+ * known, so a move played into one is never evidence of an engine. The set (theory-data.ts, built by scripts/build-theory.ts from
  * public data) holds every position played in at least `bar` games of the Lichess masters database and every position along our named
  * openings' lines (lichess-org/chess-openings, CC0), as 32-bit hashes of the position (the FEN's first four fields).
  *
  * A game is in theory from the start until its first move into a position outside the set; that move and every move after it count,
  * even a later one back into a known position (a transposition), so nobody leaves theory and returns to it for free.
  */
-import data from "../data/theory.json";
+import { THEORY_DATA as data } from "./theory-data.ts";
 import { START_FEN, applyMove } from "./rules.ts";
 
 /** A position's key: the board, the side to move, castling and en passant (chess.js writes en passant only when it can be taken). */
@@ -29,7 +29,7 @@ function theorySet(): Set<number> {
   if (set) return set;
   set = new Set<number>();
   let h = 0;
-  for (const gap of (data as { h: string }).h.split(",")) {
+  for (const gap of data.h.split(",")) {
     h += parseInt(gap, 36);
     set.add(h);
   }
@@ -40,7 +40,7 @@ function theorySet(): Set<number> {
 export const isTheory = (fen: string): boolean => theorySet().has(theoryHash(theoryKey(fen)));
 
 /** How many positions the set holds, and its masters bar (games). */
-export const theoryInfo = (): { size: number; bar: number } => ({ size: theorySet().size, bar: (data as { bar: number }).bar });
+export const theoryInfo = (): { size: number; bar: number } => ({ size: theorySet().size, bar: data.bar });
 
 /**
  * How many of a game's first plies are theory: each moved into a known position, every one before it too. Ply `k` (0-based) is theory

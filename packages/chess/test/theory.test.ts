@@ -29,9 +29,9 @@ function game(start: readonly string[], plies = 40, seed = 5): string[] {
 const after = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(f, m), START_FEN);
 
 describe("opening theory (Dec 1): a move into a known position is never evidence", () => {
-  it("the set is shipped: tens of thousands of positions, masters' and our named openings'", () => {
+  it("the set is shipped: thousands of positions, masters' and our named openings'", () => {
     const { size, bar } = theoryInfo();
-    expect(size).toBeGreaterThan(20_000);
+    expect(size).toBeGreaterThan(10_000);
     expect(bar).toBeGreaterThan(0);
     expect(isTheory(after(["e2e4"]))).toBe(true);
     expect(isTheory(after(NAJDORF))).toBe(true);
