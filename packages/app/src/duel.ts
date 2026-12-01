@@ -29,6 +29,7 @@ import { MatchChat } from "./chat.ts";
 import { account, refreshProfile } from "./account.ts";
 import { maiaAllowed } from "./boss-brain.ts";
 import { ownEngine, pauseEngines } from "./engine.ts";
+import { judgeDuel } from "./duel-judge.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate } from "./maia-gate.ts";
 import { crumb } from "./problems.ts";
@@ -344,6 +345,8 @@ export class NetDuel implements DuelSession {
         break;
       case "outcome":
         this.outcome = msg.outcome;
+        // (Fair play's check: this device scores the finished game's positions in the background; duel-judge.ts.)
+        if (msg.outcome.judge && this.view) judgeDuel(msg.outcome.judge, this.view.moves);
         // (A dodge or a leave changed your standing with ranked's leave rules: home's note and line read it from your profile.)
         if (msg.outcome.conduct) void refreshProfile().catch(() => undefined);
         break;

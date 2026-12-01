@@ -5707,7 +5707,7 @@ export const FAIRPLAY = {
      * Watch from `watch` points with `watchEvidence` evidence; review from `review` points with `evidenceMin` evidence (results and
      * ratings never flag anyone alone).
      */
-    levels: { watch: 6, watchEvidence: 2, review: 10, evidenceMin: 6 },
+    levels: { watch: 8, watchEvidence: 6, review: 14, evidenceMin: 12 },
     /**
      * The engine server (fairplay-1, within `deep.dailySearches` and at most `daily` of them a day for 1 v 1): a game whose devices
      * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget

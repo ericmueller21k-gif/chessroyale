@@ -159,8 +159,8 @@ function Privacy() {
             </p>
             <p>
               Each ranked game: the two players, the time control, the result and how it ended, the rank points it moved for each
-              player, every move, how long each move took, and when it started and ended. If fair play checks a reported player's games, the engine's view of each of
-              their moves is kept with the game. A game called off before both first moves keeps nothing, and neither does a game
+              player, every move, how long each move took, when it started and ended, and each player's hidden rating going in. Fair play checks every ranked game:
+              the engine's view of each move is kept with the game. A game called off before both first moves keeps nothing, and neither does a game
               against a bot (it's played on your device).
             </p>
             <p>
@@ -169,7 +169,7 @@ function Privacy() {
             </p>
           </>
         }
-        why="your rank and record (on your profile, for anyone: your rank, your highest, your run of wins, and your last five games with whom you played and the rank points; never the hidden rating), matching you with players near your strength, the rank points and waits for leaving ranked games early, and checking reported games for fair play."
+        why="your rank and record (on your profile, for anyone: your rank, your highest, your run of wins, and your last five games with whom you played and the rank points; never the hidden rating), matching you with players near your strength, the rank points and waits for leaving ranked games early, and checking games for fair play."
         kept={
           <>
             your rank with your account. A game usually {RANKED_1V1.gamesKeepDays} days after it ends; longer only while a
@@ -310,7 +310,10 @@ function Privacy() {
               Every judged move in your online matches: the position, your move, how it compares with the engine's best and with
               the other players' picks, how long you took, and how often the page was hidden while your clock ran.
             </li>
-            <li>A short summary of each online match: how strong your moves were, and a fair-play score.</li>
+            <li>
+              A short summary of each online match: how strong your moves were, and a fair-play score. For ranked 1 v 1, a fair-play score
+              over your recent games, kept while it's high enough for a person to look at.
+            </li>
             <li>
               Reports you make and reports about you: the reason and the match, and for a report of a town square message, its words
               and when it was said.

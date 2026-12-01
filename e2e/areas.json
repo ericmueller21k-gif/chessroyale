@@ -985,8 +985,8 @@
       "specs": ["e2e/busy.spec.ts", "e2e/kill-switches.spec.ts", "e2e/problems.spec.ts"]
     },
     "fair play on the device": {
-      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts"],
-      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts"]
+      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]
     }
   }
 }

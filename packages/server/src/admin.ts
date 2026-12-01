@@ -718,7 +718,7 @@ export function forReviewer(d: CaseDetail): CaseDetail {
 
 /** The decision policy the page and the API state (the reviewer follows the same rules: docs/fairplay-reviewer.md). */
 export function policy() {
-  return { enforcement: FAIRPLAY.enforcement, levels: FAIRPLAY.levels, score: FAIRPLAY.score, signals: FAIRPLAY.signals, reports: FAIRPLAY.reports };
+  return { enforcement: FAIRPLAY.enforcement, levels: FAIRPLAY.levels, score: FAIRPLAY.score, signals: FAIRPLAY.signals, reports: FAIRPLAY.reports, duel: FAIRPLAY.duel };
 }
 
 // ---------------- HTML ----------------
