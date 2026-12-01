@@ -109,7 +109,8 @@ describe("the 1 v 1 engine check", () => {
 
   it("the summary: the engine's best counted, the average loss, the strength it shows", () => {
     expect(duelCheckSummary(null)).toEqual({ checked: 0, best: 0, avgLoss: null, strength: null });
-    const s = duelCheckSummary({ done: true, at: 0, moves: [{ ply: 8, move: "a", best: "a", rank: 1, loss: 0, thinkMs: 1 }, { ply: 10, move: "b", best: "c", rank: 2, loss: 4, thinkMs: 1 }] });
+    const m = { bestExp: 0.5, gap: 3, near: 1, legal: 20 };
+    const s = duelCheckSummary({ src: "server", done: true, at: 0, n: null, want: null, moves: [{ ply: 8, move: "a", best: "a", rank: 1, loss: 0, thinkMs: 1, ...m }, { ply: 10, move: "b", best: "c", rank: 2, loss: 4, thinkMs: 1, ...m }] });
     expect(s).toMatchObject({ checked: 2, best: 1, avgLoss: 2 });
     expect(s.strength).toBeGreaterThan(2500);
   });

@@ -98,6 +98,9 @@ export interface FinishedDuel {
   conduct?: DuelConduct;
 }
 
+/** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */
+const preOf = (r: RankedRecord) => ({ r: Math.round(r.rating), rd: Math.round(r.rd), g: r.games });
+
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
 /**
@@ -209,8 +212,8 @@ export async function recordDuel(
     const ladderNow = "(SELECT ladder FROM ranked_1v1 WHERE user_id = ?)";
     await sql.batch([
       stmt(
-        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points)
-         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
+        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points, pre)
+         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
         g.id,
         g.players.w,
         g.players.w,
@@ -227,6 +230,8 @@ export async function recordDuel(
         // (Each side's rank points: null in placements and for a side fair play holds.)
         outcome.w.change?.points ?? null,
         outcome.b.change?.points ?? null,
+        // (Fair play's 1 v 1 checks: each side's hidden rating, deviation and games before it; fairplay-duel.ts.)
+        JSON.stringify({ w: preOf(before.w.record), b: preOf(before.b.record) }),
         g.players.w,
         before.w.record.games,
         g.players.b,

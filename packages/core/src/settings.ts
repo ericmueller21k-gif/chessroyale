@@ -5691,6 +5691,12 @@ export const FAIRPLAY = {
     minGames: 3,
     minCounted: 8,
     /**
+     * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
+     * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
+     * that sooner and flag more honest players (reports/fairplay-duel.md).
+     */
+    minRun: 5,
+    /**
      * The 1 v 1 suspicion score's points (core duelLevel): evidence (the log-likelihood that the picks are an engine's rather than an
      * honest player's, summed over the games) `evidencePer` a unit up to `evidenceMax`; accuracy over the games `accFrom` or more above
      * what their rating shows, `accPer` a point up to `accMax`; results beyond their rating (a z-score) from `zFrom`; a rating rise

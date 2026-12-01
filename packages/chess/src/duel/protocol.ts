@@ -71,6 +71,11 @@ export interface DuelOutcome {
   unranked?: boolean;
   /** The game's XP (Nov 9; server/xp.ts), for the result screen's XP box. Missing: an older server, or none decided (no database). */
   xp?: XpGrant;
+  /**
+   * Fair play's check (Dec 1; server fairplay-duel.ts): this device scores these plies of the game (both sides', the judge's job: duel
+   * judge.ts) and posts its numbers to POST /api/1v1/judge. Missing: nothing to score (an aborted or unranked game, or too short).
+   */
+  judge?: { game: string; plies: number[] };
 }
 
 /** The server's answer to an app on another protocol: it reloads (once) to get the new app. */

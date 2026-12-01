@@ -130,8 +130,9 @@ interface Kind {
   rate?: () => number;
   /** The strength its results come from in a game (engine users: an assumption, stated in the report). */
   plays?: (rate: number, engineGame: boolean) => number;
-  /** Uses the engine only in some games (this share of them). */
+  /** Uses the engine only in some games (this share of them), or from game `from` on (honest before: an account that starts cheating). */
   gameShare?: number;
+  from?: number;
   honest?: boolean;
 }
 
@@ -170,6 +171,7 @@ const CHEATERS: Kind[] = [
   { name: "Engine only in bad positions: its own move a mistake (a 1500 player)", elo: 1500, start: "new", cheat: (p, own) => (loss(p, own) >= 5 ? engineMove(p) : null), plays: () => lerp(1500, 0.6) },
   { name: "Engine in hard positions only (a 1500 player)", elo: 1500, start: "new", cheat: (p) => (p.diff >= 0.6 ? engineMove(p) : null), plays: () => lerp(1500, 0.3) },
   { name: "Engine only in a few games (1 in 3, every move; a 1500 player)", elo: 1500, start: "new", gameShare: 1 / 3, cheat: (p, _o, _r, on) => (on ? engineMove(p) : null), plays: (_r, on) => (on ? ENGINE : 1500) },
+  { name: "Honest for 10 games, then the engine every move (a 1500 player)", elo: 1500, start: "new", from: 10, cheat: (p, _o, _r, on) => (on ? engineMove(p) : null), plays: (_r, on) => (on ? ENGINE : 1500) },
   { name: "The engine's 2nd or 3rd choice every move (a 1500 player)", elo: 1500, start: "new", cheat: (p) => p.cheat[rng() < 0.5 ? 1 : 2] ?? p.cheat[1] ?? p.cheat[0]!, plays: () => 2300 },
 ];
 
@@ -212,7 +214,7 @@ function career(kind: Kind): Omit<Subject, "levels"> {
     // real blitz game's.)
     const first = games[Math.floor(rng() * games.length)]!;
     const game = LONG ? [...first, ...games[Math.floor(rng() * games.length)]!.filter((p) => p.ply >= FAIRPLAY.signals.bookPlies)] : first;
-    const engineGame = !kind.gameShare || rng() < kind.gameShare;
+    const engineGame = (!kind.gameShare || rng() < kind.gameShare) && n >= (kind.from ?? 0);
     const moves: DuelMove[] = [];
     // An honest player's form varies from game to game (a good day): conservative for false flags.
     const form = kind.honest ? Math.max(900, Math.min(2850, kind.elo + 100 * gauss())) : kind.elo;

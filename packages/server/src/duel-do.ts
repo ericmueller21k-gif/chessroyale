@@ -7,6 +7,7 @@ import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
 import { eligibleForRanked } from "./fairplay.ts";
 import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, type FinishedDuel } from "./ranked.ts";
+import { judgeRequest } from "./fairplay-duel.ts";
 import { grantXp } from "./xp.ts";
 import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
@@ -175,6 +176,9 @@ export class DuelGame extends DurableObject<Env> {
         }
         // (A finished ranked game: maybe the Welcome Crate for either player, once ever: welcome.ts.)
         if (outcomes && played) for (const uid of [finished.players.w, finished.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+        // (Fair play's check: both devices score the game's positions and post their numbers; fairplay-duel.ts.)
+        const judge = outcomes && played ? judgeRequest(finished.id, finished.moves) : null;
+        if (outcomes && judge) outcomes = { w: { ...outcomes.w, judge }, b: { ...outcomes.b, judge } };
       }
       if (!this.record) return;
       const core = this.core();

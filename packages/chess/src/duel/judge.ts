@@ -1,0 +1,95 @@
+/**
+ * Ranked 1 v 1's checks (docs/areas/fairplay.md, "1 v 1"; core duel-fairplay.ts): the positions both players' devices score once a
+ * game ends, the judge's job for each (the crowd's own: judge.ts, the top moves at the game's engine budget and the pick), and what the
+ * check records of a pick, from a device's report or the engine server's scores. Shared by the app (which runs the jobs) and the server
+ * (which works each report out again with the same code, so two honest devices' answers are identical: the browser engine is
+ * deterministic, reports/judge-determinism.md).
+ */
+import { DEFAULT_SETTINGS, FAIRPLAY, type DuelMove } from "@chessroyale/core";
+import { START_FEN, applyMove, legalMoves } from "../rules.ts";
+import { stockfishRefuses } from "../uci.ts";
+import { judgedBoard, type JudgeJob, type JudgeReport } from "../judge.ts";
+
+/** The position before each move of a game (index: ply), from the starting position. */
+export function duelPositions(moves: readonly string[]): string[] {
+  const fens: string[] = [];
+  let fen = START_FEN;
+  for (const m of moves) {
+    fens.push(fen);
+    fen = applyMove(fen, m);
+  }
+  return fens;
+}
+
+/** A position's legal moves, or none (one chess.js can't read: never scored). */
+function legalOf(fen: string): string[] {
+  try {
+    return legalMoves(fen);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The plies a finished game's devices score, both sides': from the book on (`signals.bookPlies`), each with more than one legal move and
+ * a position Stockfish takes (engine.ts never sends one it refuses), at most `duel.maxPlies` of them.
+ */
+export function duelJudgePlies(moves: readonly string[], book: number = FAIRPLAY.signals.bookPlies, max: number = FAIRPLAY.duel.maxPlies): number[] {
+  const fens = duelPositions(moves);
+  const out: number[] = [];
+  for (let ply = book; ply < moves.length && out.length < max; ply++) {
+    const fen = fens[ply]!;
+    if (legalOf(fen).length > 1 && !stockfishRefuses(fen)) out.push(ply);
+  }
+  return out;
+}
+
+/** The judge's job for one ply: the crowd's job with one pick and no bots (the top moves at the game's budget, then the pick if outside them). */
+export function duelJudgeJob(fen: string, move: string, ply: number): JudgeJob {
+  const s = DEFAULT_SETTINGS;
+  return { id: String(ply), fen, picks: [move], bots: [], seed: 0, rules: { botCandidateMoves: s.botCandidateMoves, botRandomMoveChance: s.botRandomMoveChance, botPowerUpLoss: s.botPowerUpLoss } };
+}
+
+/** A pick as the check records it (without its time), from scores of moves in its position (each the mover's expected score); null without the pick's. */
+export function duelMoveFromScores(fen: string, move: string, ply: number, last: string | null, scores: readonly { move: string; expected: number }[]): Omit<DuelMove, "thinkMs"> | null {
+  const own = scores.find((s) => s.move === move);
+  if (!own) return null;
+  // (The best: the highest scored, the first of equals in the scores' order: the same on every device and on the server.)
+  let best = scores[0]!;
+  for (const s of scores) if (s.expected > best.expected + 1e-12) best = s;
+  const sorted = [...scores].map((s) => s.expected).sort((a, b) => b - a);
+  const pts = (e: number) => Math.max(0, (best.expected - e) * 100);
+  return {
+    ply,
+    move,
+    best: best.move,
+    loss: Math.round(pts(own.expected) * 100) / 100,
+    rank: 1 + scores.filter((s) => s.expected > own.expected + 1e-9).length,
+    bestExp: Math.round(best.expected * 10_000) / 10_000,
+    gap: sorted.length > 1 ? Math.round(pts(sorted[1]!) * 100) / 100 : null,
+    near: scores.filter((s) => pts(s.expected) <= FAIRPLAY.deep.nearBestLoss).length,
+    legal: legalOf(fen).length,
+    ...(last && best.move.slice(2, 4) === last.slice(2, 4) ? { recapture: true } : {}),
+  };
+}
+
+/** A device's report for one ply as the check records it, worked out by the judge's own code (judgedBoard); null if it doesn't hold together. */
+export function duelMoveFromReport(fen: string, move: string, ply: number, last: string | null, report: JudgeReport): Omit<DuelMove, "thinkMs"> | null {
+  const board = judgedBoard(duelJudgeJob(fen, move, ply), report);
+  if (!board) return null;
+  // (The judge's own order: its best first, then the top moves and the pick as scored.)
+  const scores = Object.entries(board.expectedAfter).map(([m, expected]) => ({ move: m, expected }));
+  scores.sort((a, b) => (a.move === board.bestMove ? -1 : b.move === board.bestMove ? 1 : 0));
+  if (!scores.some((s) => s.move === board.bestMove)) scores.unshift({ move: board.bestMove, expected: board.bestExpected });
+  return duelMoveFromScores(fen, move, ply, last, scores);
+}
+
+/** A recorded pick, compact (the game's row has the move and its time): [ply, best, loss, rank, bestExp, gap, near, legal, recapture]. */
+export type DuelPacked = [number, string, number, number, number, number | null, number, number, 0 | 1];
+export const packDuelMove = (m: Omit<DuelMove, "thinkMs" | "move">): DuelPacked => [m.ply, m.best, m.loss, m.rank, m.bestExp, m.gap, m.near, m.legal, m.recapture ? 1 : 0];
+export function unpackDuelMove(p: unknown, moves: readonly string[], times: readonly number[]): DuelMove | null {
+  if (!Array.isArray(p) || p.length < 9) return null;
+  const [ply, best, loss, rank, bestExp, gap, near, legal, recapture] = p as DuelPacked;
+  if (!Number.isInteger(ply) || ply < 0 || ply >= moves.length || typeof best !== "string" || ![loss, rank, bestExp, near, legal].every((x) => typeof x === "number" && Number.isFinite(x))) return null;
+  return { ply, move: moves[ply]!, best, loss, rank, bestExp, gap: typeof gap === "number" ? gap : null, near, legal, ...(recapture ? { recapture: true } : {}), thinkMs: times[ply] ?? 0 };
+}

@@ -28,6 +28,7 @@ import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
+import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { REGION_HINT, queueName, regionOf } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
@@ -109,7 +110,7 @@ export default {
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
    * moderation's old decisions (chat-mod.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
-   * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep). An error is logged and counted like any other; the first job's never skips the second.
+   * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
     if (!rawEnv.DB) return;
@@ -161,9 +162,15 @@ export default {
         // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
         await recountDeep(sql, Date.now(), { mail: caseMailer(env) }).catch(failed("fairplay-recount"));
         const search = containerSearch(env);
-        if (!search) return;
-        const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
-        if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
+        if (search) {
+          const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
+          if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
+        }
+        // Ranked 1 v 1's checks (fairplay-duel.ts): games whose devices had their time settle; then the engine server's, in order, within 1 v 1's
+        // share of the day's budget (none without an engine server: the devices' numbers stand).
+        await duelRun(sql, search, Date.now())
+          .then((r) => (r.settled || r.searches) && console.log(`fair play 1 v 1: ${r.settled} games settled, ${r.searches} searches, ${r.sides} sides checked`))
+          .catch(failed("fairplay-duel"));
       })().catch(failed("scheduled")),
     );
   },
@@ -580,6 +587,24 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
+  }
+  // Fair play's check of a finished game (fairplay-duel.ts): a player's device posts its numbers for the plies its outcome named.
+  if (url.pathname === "/api/1v1/judge" && request.method === "POST") {
+    if (!env.DB) return json({ message: "Not available here." }, 503);
+    const me = await accountOf(request, env, waitUntil);
+    if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    const text = await request.text();
+    if (text.length > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json({ message: "Bad request" }, 400);
+    }
+    const sql = d1Sql(env.DB);
+    await ensureSchema(sql, env.DB);
+    const r = await acceptJudging(sql, me, body, Date.now());
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
   }
   if (url.pathname === "/api/1v1/cancel" && request.method === "POST") {
     if (!ticket) return json({});

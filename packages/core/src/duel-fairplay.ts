@@ -190,7 +190,9 @@ export interface DuelVerdict {
     games: number;
     solid: number;
     counted: number;
+    /** The evidence: the strongest run of the newest games (`runGames` of them, at least `minRun` or all there are), their evidence added up. */
     evidence: number;
+    runGames: number;
     /** Strength over all counted moves of the window, and what their rating shows (`duelExpected`). */
     perf: number | null;
     expected: number | null;
@@ -232,7 +234,19 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const each = recent.map((g, i) => ({ g, s: duelGameSignals(g, strengths[i]!, d) }));
   const solid = each.filter((x) => x.s.counted >= d.minCounted).length;
   const sum = (f: (x: (typeof each)[number]) => number) => each.reduce((t, x) => t + f(x), 0);
-  const evidence = round2(sum((x) => x.s.evidence));
+  // The evidence: the strongest run of the newest games (the newest `minRun` or more, each run's evidence added up), so an account that
+  // starts copying an engine is read from when it started, not held back by the honest games before (a change, as CUSUM finds one).
+  let run = 0;
+  let evidence = -Infinity;
+  let runGames = 0;
+  each.forEach((x, i) => {
+    run += x.s.evidence;
+    if (i + 1 >= Math.min(d.minRun, each.length) && run > evidence) {
+      evidence = run;
+      runGames = i + 1;
+    }
+  });
+  evidence = each.length ? round2(evidence) : 0;
   const losses = recent.flatMap(countedLosses);
   const perf = matchPerf(losses);
   const ratings = recent.map((g) => g.rating).filter((r): r is number => r !== null);
@@ -262,6 +276,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     solid,
     counted: losses.length,
     evidence,
+    runGames,
     perf,
     expected,
     best: sum((x) => x.s.best),
@@ -279,7 +294,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const roundParts = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, round2(v)])) as DuelVerdict["parts"];
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const reasons = [
-    `1 v 1: ${recent.length} games (${solid} with ${d.minCounted}+ counted moves), score ${score}: evidence ${evidence} over ${losses.length} moves, ${pct(signals.best, losses.length)} near the engine's best, hard finds ${signals.hardFinds}/${signals.hard}`,
+    `1 v 1: ${recent.length} games (${solid} with ${d.minCounted}+ counted moves), score ${score}: evidence ${evidence} over the newest ${runGames} games (${losses.length} counted moves in all), ${pct(signals.best, losses.length)} near the engine's best, hard finds ${signals.hardFinds}/${signals.hard}`,
     ...(roundParts.accuracy ? [`strength ${perf} against ${expected} for their rating`] : []),
     ...(roundParts.results ? [`results ${points} of ${rated.length} against ${signals.expectedPoints} expected (z ${z})`] : []),
     ...(roundParts.rise ? [`rating ${signals.from} to ${signals.to}, ${unexplained} more than their accuracy explains`] : []),

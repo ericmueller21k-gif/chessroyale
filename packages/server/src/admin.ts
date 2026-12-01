@@ -9,14 +9,14 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
-import { checkDuelGames, duelEvidence } from "./fairplay-duel.ts";
+import { checkDuelGames, duelEvidence, duelFlagList, duelRelevel, duelVerdict } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
 
@@ -477,8 +477,10 @@ export interface CaseDetail {
   appeals: Appeal[];
   /** Accounts that played online from the same device markers. */
   sameDevice: { id: string; name: string; status: string | null }[];
-  /** Their kept ranked 1 v 1 games, newest first, each with the engine's check if a person asked for one (fairplay-duel.ts). */
+  /** Their kept ranked 1 v 1 games, newest first, each with its check (both devices', or the engine server's; fairplay-duel.ts). */
   duels: Awaited<ReturnType<typeof duelEvidence>>;
+  /** Their 1 v 1 level now, from their checked games since the case's last decision (core duelLevel; null: a resident, or a deleted account). */
+  duel: DuelVerdict | null;
 }
 
 /** Everything about one case: the player, reports, each match's signals and judged picks, the log and appeals. */
@@ -486,7 +488,7 @@ export interface CaseDetail {
  * `email` and `lines`: for an admin only. The automated reviewer (its token) gets neither: no email, and no reported
  * town chat line (the words are for a moderator to read; the reviewer leaves those cases to a person anyway).
  */
-export async function caseDetail(sql: Sql, userId: string, opts: { email: boolean; lines?: boolean; limit?: number } = { email: false }): Promise<CaseDetail | null> {
+export async function caseDetail(sql: Sql, userId: string, opts: { email: boolean; lines?: boolean; limit?: number; now?: number } = { email: false }): Promise<CaseDetail | null> {
   const found = await sql.first<{ id: string; name: string; created_at: number; email: string | null; google_sub: string | null }>(
     "SELECT id, name, created_at, email, google_sub FROM users WHERE id = ?",
     userId,
@@ -548,6 +550,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     appeals,
     sameDevice,
     duels: await duelEvidence(sql, userId),
+    duel: found ? await duelVerdict(sql, userId, opts.now ?? Date.now()) : null,
   };
 }
 
@@ -632,6 +635,10 @@ export async function handleAdmin(
       // The schedule's check for this player now (fairplay-bosses.ts weighPlayer): their battles weighed, flagged if improbable.
       const r = await weighPlayer(sql, m[1]!, now);
       note = r === "new" ? "Weighed: flagged." : r === "kept" ? "Weighed: still flagged." : "Weighed: nothing to flag.";
+    } else if (action === "duel:weigh") {
+      // Their 1 v 1 level now (fairplay-duel.ts duelRelevel): from their checked games, acted on as detection would.
+      const r = await duelRelevel(sql, m[1]!, now);
+      note = !r ? "No 1 v 1 level for this account." : `1 v 1 level: ${r.verdict.level} (score ${r.verdict.score})${r.acted !== "none" ? `; the case raised to ${r.acted}` : ""}.`;
     } else if (action === "deep") {
       // The deep re-check of this player's matches now, whatever the hour (within the day's budget).
       if (!deepSearch) note = "The engine server isn't available here.";
@@ -673,9 +680,10 @@ export async function handleAdmin(
     const status = url.searchParams.get("status") ?? "open";
     // (The pool tab: its own list, its queries grouped over every pooled player; no other tab reads the pool. The #618 review, M4.)
     const pool = status === "pool" ? { rows: await poolPlayers(sql), ids: await poolIds(sql), suggest: (await poolRelease(sql)).suggest } : null;
-    // (The boss results guard's tab: its flags, fairplay-bosses.ts.)
+    // (The boss results guard's tab: its flags, fairplay-bosses.ts. The 1 v 1 tab: players at watch or review, fairplay-duel.ts.)
     const bosses = status === BOSS_TAB ? await bossFlagList(sql) : null;
-    const cases = pool || bosses ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
+    const duels = status === DUEL_TAB ? await duelFlagList(sql) : null;
+    const cases = pool || bosses || duels ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
     const appeals = await sql.all<Appeal & { name: string }>(
       "SELECT a.id, a.user_id, a.at, a.text, a.status, a.decided_at, a.decided_by, a.reply, u.name FROM fairplay_appeals a JOIN users u ON u.id = a.user_id WHERE a.status = 'open' ORDER BY a.at",
     );
@@ -683,7 +691,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses));
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels));
   }
   return notFound();
 }
@@ -816,8 +824,9 @@ function listPage(
   by: string,
   pool: { rows: PoolRow[]; ids: string[]; suggest?: string[] } | null = null,
   bosses: (BossFlag & { name: string | null })[] | null = null,
+  duels: Awaited<ReturnType<typeof duelFlagList>> | null = null,
 ): string {
-  const tabs = [...LISTS, BOSS_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
+  const tabs = [...LISTS, BOSS_TAB, DUEL_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
   return `<h1>Fair play</h1>
 <p class="muted">Signed in as ${esc(by.replace("admin:", ""))}. Detection: <b>${esc(FAIRPLAY.enforcement)}</b>${FAIRPLAY.enforcement === "watch" ? " (records only; reviews come from reports)" : FAIRPLAY.enforcement === "pool" ? " (reviews; a ban level goes to the engine pool, never a ban)" : ""}.</p>
 ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Appeal</th></tr>${appeals
@@ -825,7 +834,7 @@ ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card
     .join("")}</table></div>` : ""}
 <form class="row" method="get" action="/admin/fairplay/find"><input type="text" name="q" placeholder="A player's id or profile link" aria-label="A player's id or profile link"><button>Open</button></form>
 <h2>Cases</h2><nav>${tabs}</nav>
-${pool ? poolSection(pool) : bosses ? bossSection(bosses) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
+${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
 ${cases.length ? cases
     .map(
       (c) =>
@@ -859,12 +868,44 @@ ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decisi
     .join("")}</table></div>` : ""}`;
 }
 
-/** One ranked 1 v 1 game on the case page: who, how it ended, and the engine's check of the player's moves (if made). */
+/** The review page's 1 v 1 tab, and how the case page explains a 1 v 1 level. */
+const DUEL_TAB = "1v1";
+const DUEL_ABOUT = `Every ranked 1 v 1 game is checked: both players' devices score its moves after the opening once it ends (a player's moves come from the other player's device, checked against their own's), the engine server where the devices are missing or disagree, or the game is suspicious, within its daily budget. A player's newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days) give the score: evidence (how much more their picks look like an engine's than an honest player's of the strength they show, the strongest run of ${FAIRPLAY.duel.minRun} or more of the newest games), accuracy well above what their rating shows, results far beyond their rating, a rating rise their accuracy doesn't explain. Watch from ${FAIRPLAY.duel.levels.watch}; review from ${FAIRPLAY.duel.levels.review} with evidence ${FAIRPLAY.duel.levels.evidenceMin} or more (their rank held). Never a ban: a person decides.`;
+
+/** A 1 v 1 level's numbers in one line. */
+function duelNumbers(sg: DuelVerdict["signals"] | null, parts: DuelVerdict["parts"] | null): string {
+  if (!sg || !parts) return "";
+  const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
+  return `evidence <b>${sg.evidence}</b> over ${sg.runGames} games · ${pct(sg.best, sg.counted)} of ${sg.counted} moves near the engine's best · hard finds ${sg.hardFinds}/${sg.hard} · strength ${sg.perf ?? "–"} (their rating shows ${sg.expected ?? "–"}) · results ${sg.points}/${sg.rated} (expected ${sg.expectedPoints}${sg.z === null ? "" : `, z ${sg.z}`}) · rating ${sg.from ?? "–"} → ${sg.to ?? "–"}${sg.unexplained === null ? "" : ` (${sg.unexplained} unexplained)`} · ${sg.server} of ${sg.games} games server-checked · parts: evidence ${parts.evidence}, accuracy ${parts.accuracy}, results ${parts.results}, rise ${parts.rise}`;
+}
+
+/** The 1 v 1 tab: players at watch or review, the highest score first. */
+function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
+  const row = (r: (typeof rows)[number]) =>
+    `<tr><td><a href="/admin/fairplay/case/${esc(r.userId)}">${esc(r.name ?? DELETED_NAME)}</a></td><td class="${r.level === "review" ? "review" : "watch"}">${esc(r.level)}</td><td>${r.score}</td><td class="${esc(r.status ?? "")}">${esc(r.status ?? "no case")}</td><td class="wrap">${duelNumbers(r.signals, r.parts)}</td><td>${when(r.at)}</td></tr>`;
+  return `<p class="muted">${esc(DUEL_ABOUT)}</p>
+<div class="card scroll"><table><tr><th>Player</th><th>1 v 1 level</th><th>Score</th><th>Case</th><th>Signals</th><th>Updated</th></tr>
+${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
+}
+
+/** The case page's 1 v 1 level: where it stands, why, and the press to work it out now. */
+function duelLevelCard(v: DuelVerdict | null): string {
+  if (!v) return "";
+  return `<div class="card"><b>1 v 1 level: <span class="${v.level === "none" ? "" : v.level}">${esc(v.level)}</span></b> · score ${v.score}${v.reasons.length ? `<br>${v.reasons.map(esc).join("<br>")}` : ""}<br><span class="muted">${duelNumbers(v.signals, v.parts)}</span>
+<form class="row" method="post"><button name="action" value="duel:weigh">Weigh their 1 v 1 games now</button></form></div>
+<p class="muted">${esc(DUEL_ABOUT)}</p>`;
+}
+
+/** One ranked 1 v 1 game on the case page: who, how it ended, and the check of the player's moves (both devices', or the engine server's). */
 function duelCard(g: CaseDetail["duels"][number]): string {
   const s = g.summary;
-  const head = `<b>1 v 1</b> ${esc(g.id.slice(0, 5))}${g.reported ? ' <span class="pill review">reported</span>' : ""} · ${when(g.endedAt)} · ${g.color === "w" ? "White" : "Black"} against <a href="/admin/fairplay/case/${esc(g.opponent.id)}">${esc(g.opponent.name)}</a> · ${esc(g.control)} · ${esc(g.result)} (${esc(g.reason)}) · ${g.moves} plies`;
+  const ratings = g.rating !== null && g.opp !== null ? ` · rated ${g.rating} against ${g.opp}` : "";
+  const head = `<b>1 v 1</b> ${esc(g.id.slice(0, 5))}${g.reported ? ' <span class="pill review">reported</span>' : ""} · ${when(g.endedAt)} · ${g.color === "w" ? "White" : "Black"} against <a href="/admin/fairplay/case/${esc(g.opponent.id)}">${esc(g.opponent.name)}</a>${ratings} · ${esc(g.control)} · ${esc(g.result)} (${esc(g.reason)}) · ${g.moves} plies`;
+  const n = g.check?.n;
+  const by = !g.check ? "" : g.check.src === "server" ? "The engine server" : "Both devices";
+  const devices = n ? ` · devices: ${n.agreed} agreed, ${n.alone} from the other device alone, ${n.disputed} disputed, ${n.missing} missing` : "";
   const sum = g.check
-    ? `<br>Engine check${g.check.done ? "" : " (part done)"}: the engine's best on <b>${s.best}</b> of ${s.checked} moves checked · average loss <b>${s.avgLoss ?? "–"}</b> · plays like <b>${s.strength ?? "–"}</b>`
+    ? `<br>${by}${g.check.done ? "" : " (part done)"}: near the engine's best on <b>${s.best}</b> of ${s.checked} moves checked · average loss <b>${s.avgLoss ?? "–"}</b> · plays like <b>${s.strength ?? "–"}</b>${devices}${g.check.want ? ` · <span class="pill">waiting for the engine server: ${esc(g.check.want)}</span>` : ""}`
     : '<br><span class="muted">Not checked yet.</span>';
   const rows = g.check?.moves.length
     ? `<details><summary>Moves</summary><div class="scroll"><table><tr><th>Ply</th><th>Pick</th><th>Engine's best</th><th>Rank</th><th>Loss</th><th>Think</th></tr>${g.check.moves
@@ -908,7 +949,7 @@ ${appealForm}
 ${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post"><input type="text" name="reason" placeholder="Reason (optional)"><button class="clear" name="action" value="release">Release</button></form></div>` : ""}
 <h2>Decide</h2>${decision}
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
-<p class="muted">The button checks their 1 v 1 games too (below), reported ones first, within the day's budget: each move against every legal move, in groups of 8 (about 5 searches a move, so a press covers about 12 moves).</p>
+<p class="muted">The button checks their 1 v 1 games on the engine server too (below), reported ones first, within the day's budget: each move against every legal move, in groups of 8 (about 5 searches a move, so a press covers about 12 moves).</p>
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
@@ -916,7 +957,7 @@ ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a hr
     .map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
     .join("")}</table></div>` : '<p class="muted">None.</p>'}
 <h2>Matches (${d.matches.length})</h2>${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
-<h2>1 v 1 games (${d.duels.length})</h2>${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
+<h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
 ${bossCard(d.player.id, bosses)}
 <h2>Appeals</h2>${d.appeals.map((a) => `<div class="card">${when(a.at)} · <b>${esc(a.status)}</b>${a.decided_by ? ` by ${esc(a.decided_by)}` : ""}<p>${esc(a.text)}</p>${a.reply ? `<p class="muted">Reply: ${esc(a.reply)}</p>` : ""}</div>`).join("") || '<p class="muted">None.</p>'}
 <h2>Log</h2><div class="card scroll"><table><tr><th>When</th><th>Action</th><th>By</th><th>Reason</th></tr>${d.log
