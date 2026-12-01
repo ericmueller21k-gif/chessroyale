@@ -298,13 +298,19 @@ describe("a player's 1 v 1 level", () => {
     expect(duelLevel(games, 1500, NOW).signals).toMatchObject({ rated: 4, points: 2, expectedPoints: 2, z: 0 });
   });
 
-  it("a device's lies in games against disputeWatch different opponents: watch; against one opponent, nothing; as the mover or about the opponent", () => {
+  it("a device's numbers that differ from ours are never a watch while disputeWatch is off (the #1127 review's S1); on, against that many opponents", () => {
     const lied = (k: number, oppId: string) => humanGame(k, 24, { disputed: 3, oppId });
+    expect(d.disputeWatch).toBeNull();
     expect(duelLevel([lied(0, "x"), lied(1, "x"), humanGame(2)], 1500, NOW)).toMatchObject({ level: "none", signals: { disputes: 1 } });
-    const v = duelLevel([lied(0, "x"), lied(1, "y"), humanGame(2)], 1500, NOW);
-    expect(v).toMatchObject({ level: "watch", signals: { disputes: d.disputeWatch } });
-    expect(v.reasons.join(" ")).toMatch(/their device's numbers differed from our program's on the same build \(their device lied\) in games against 2 different opponents/);
-    expect(duelLevel([humanGame(0, 24, { caused: 2, oppId: "x" }), humanGame(1, 24, { caused: 1, oppId: "y" }), humanGame(2)], 1500, NOW)).toMatchObject({ level: "watch", signals: { disputes: 2 } });
+    expect(duelLevel([lied(0, "x"), lied(1, "y"), humanGame(2)], 1500, NOW)).toMatchObject({ level: "none", signals: { disputes: 2 } });
+    expect(duelLevel([humanGame(0, 24, { caused: 2, oppId: "x" }), humanGame(1, 24, { caused: 1, oppId: "y" }), humanGame(2)], 1500, NOW)).toMatchObject({ level: "none", signals: { disputes: 2 } });
+    // (The switch still works, for when real phones' logs show no honest mismatch.)
+    const on = { ...d, disputeWatch: 2 };
+    expect(duelLevel([lied(0, "x"), lied(1, "x"), humanGame(2)], 1500, NOW, on)).toMatchObject({ level: "none", signals: { disputes: 1 } });
+    const v = duelLevel([lied(0, "x"), lied(1, "y"), humanGame(2)], 1500, NOW, on);
+    expect(v).toMatchObject({ level: "watch", signals: { disputes: 2 } });
+    expect(v.reasons.join(" ")).toMatch(/their device's numbers differed from our program's on the same build in games against 2 different opponents/);
+    expect(duelLevel([humanGame(0, 24, { caused: 2, oppId: "x" }), humanGame(1, 24, { caused: 1, oppId: "y" }), humanGame(2)], 1500, NOW, on)).toMatchObject({ level: "watch", signals: { disputes: 2 } });
   });
 });
 

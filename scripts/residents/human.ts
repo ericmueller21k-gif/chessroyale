@@ -33,9 +33,97 @@ const RETRY_MS = 10 * 60_000;
 export const humanStats = { sides: 0, plies: 0, ms: 0 };
 export const deepStats = { sides: 0, plies: 0, ms: 0 };
 
+/**
+ * The work one pass does beside the server: pricing a side (Maia, and the judge for its unscored moves) and reading a deep side (the full
+ * network and Maia). Each throws when it can't, and `reset` drops the engines after a throw. The loop's are real; a test's stand in.
+ */
+export interface HumanWork {
+  price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
+  deep(ask: DeepAsk): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]> }>;
+  reset(what: "maia" | "deep" | "all"): void;
+}
+
+/**
+ * One pass: the sides waiting to be priced, then, when it priced nothing (none listed, or every one listed failed or was tried lately),
+ * one side of the deep check (the #1127 review's M1: a side Maia can't price is listed last and stays listed, so waiting for an empty
+ * list stopped the deep check for good). A deep post the server doesn't take (anything but 200) is posted again as failed, so the
+ * server lists it after the rest and stops after `deep.failTries`. `tried`: what was asked lately (not again before RETRY_MS). Whether
+ * it did anything.
+ */
+export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot = 0, slots = 1): Promise<boolean> {
+  let priced = false;
+  let worked = false;
+  const r = await api.request("GET", `/api/admin/residents/human?limit=${ASK}&slot=${slot}&slots=${slots}`, { admin: true });
+  const sides = r.status === 200 ? ((r.body as { sides?: HumanAsk[] } | null)?.sides ?? []) : [];
+  if (r.status !== 200) world.error(`human-list-${r.status}`);
+  const now = Date.now();
+  for (const [id, at] of tried) if (now - at > RETRY_MS) tried.delete(id);
+  for (const ask of sides) {
+    if (world.stopping()) break;
+    const key = `${ask.game}:${ask.side}:h:${ask.level}`;
+    // (Priced already and still listed: the server refused part of it. Not again before RETRY_MS.)
+    if (tried.has(key)) continue;
+    tried.set(key, now);
+    const t = Date.now();
+    let prices: Record<string, [number, number, number]>;
+    try {
+      prices = await work.price(ask);
+    } catch (e) {
+      // (Maia couldn't price it: the server marks the side and lists it after everything else, so it never holds up the rest. The
+      // v2 review's S4. A fresh Maia process for the next one.)
+      world.error("human-price");
+      world.log(`human: ${ask.game} ${ask.side}: ${String(e)}`);
+      await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, failed: true } });
+      work.reset("maia");
+      continue;
+    }
+    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices } });
+    if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
+    if (p.status !== 200) world.error(`human-${p.status}`);
+    humanStats.sides++;
+    humanStats.plies += Object.keys(prices).length;
+    humanStats.ms += Date.now() - t;
+    priced = worked = true;
+  }
+  // (Nothing priced: one side of the deep check, the full network over each ply's group of moves.)
+  if (!priced && !world.stopping()) {
+    const q = await api.request("GET", `/api/admin/residents/deep?limit=1&slot=${slot}&slots=${slots}`, { admin: true });
+    const asks = q.status === 200 ? ((q.body as { sides?: DeepAsk[] } | null)?.sides ?? []) : [];
+    if (q.status !== 200) world.error(`deep-list-${q.status}`);
+    for (const ask of asks) {
+      const key = `${ask.game}:${ask.side}:d:${ask.level}`;
+      if (tried.has(key)) continue;
+      tried.set(key, Date.now());
+      const t = Date.now();
+      const failed = { game: ask.game, side: ask.side, level: ask.level, failed: true };
+      let body: Record<string, unknown>;
+      try {
+        body = { game: ask.game, side: ask.side, level: ask.level, ...(await work.deep(ask)) };
+      } catch (e) {
+        world.error("deep");
+        world.log(`deep: ${ask.game} ${ask.side}: ${String(e)}`);
+        body = failed;
+        work.reset("deep");
+      }
+      const p = await api.request("POST", "/api/admin/residents/deep", { admin: true, body });
+      if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/deep");
+      if (p.status !== 200) {
+        world.error(`deep-${p.status}`);
+        // (Refused, a 400 or 409: counted as a failure, so it doesn't come back first on every pass.)
+        if (body !== failed) await api.request("POST", "/api/admin/residents/deep", { admin: true, body: failed });
+      }
+      deepStats.sides++;
+      deepStats.plies += ask.plies.length;
+      deepStats.ms += Date.now() - t;
+      worked = true;
+    }
+  }
+  return worked;
+}
+
 /** The pricing loop (`slot` of `slots`), on its own Maia process: until the program stops. */
 export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
-  // (Both engines kept on one object: a closure sets them, and the loop closes them.)
+  // (The engines kept on one object: the work's closures set them, and `reset` closes them.)
   const eng: { maia: HumanUciEngine | null; deep: UciEngine | null; judge: UciEngine | null } = { maia: null, deep: null, judge: null };
   const tried = new Map<string, number>();
   const maiaReady = async (): Promise<HumanUciEngine> => {
@@ -47,89 +135,43 @@ export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
     }
     return eng.maia!;
   };
+  const work: HumanWork = {
+    async price(ask) {
+      const m = await maiaReady();
+      // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
+      const judge = (eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }));
+      return priceSide(m, ask, judge);
+    },
+    async deep(ask) {
+      const m = await maiaReady();
+      const deep = (eng.deep ??= await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD));
+      return deepSide(m, deep, ask);
+    },
+    reset(what) {
+      if (what !== "deep") {
+        eng.maia?.close();
+        eng.maia = null;
+      }
+      if (what !== "maia") {
+        eng.deep?.close();
+        eng.deep = null;
+      }
+      if (what === "all") {
+        eng.judge?.close();
+        eng.judge = null;
+      }
+    },
+  };
   while (!world.stopping()) {
     let worked = false;
     try {
-      const r = await api.request("GET", `/api/admin/residents/human?limit=${ASK}&slot=${slot}&slots=${slots}`, { admin: true });
-      const sides = r.status === 200 ? ((r.body as { sides?: HumanAsk[] } | null)?.sides ?? []) : [];
-      if (r.status !== 200) world.error(`human-list-${r.status}`);
-      const now = Date.now();
-      for (const [id, at] of tried) if (now - at > RETRY_MS) tried.delete(id);
-      for (const ask of sides) {
-        if (world.stopping()) break;
-        const key = `${ask.game}:${ask.side}:h:${ask.level}`;
-        // (Priced already and still listed: the server refused part of it. Not again before RETRY_MS.)
-        if (tried.has(key)) continue;
-        tried.set(key, now);
-        const m = await maiaReady();
-        // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
-        const judge = (eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }));
-        const t = Date.now();
-        let prices: Awaited<ReturnType<typeof priceSide>>;
-        try {
-          prices = await priceSide(m, ask, judge);
-        } catch (e) {
-          // (Maia couldn't price it: the server marks the side and lists it after everything else, so it never holds up the rest. The
-          // v2 review's S4. A fresh Maia process for the next one.)
-          world.error("human-price");
-          world.log(`human: ${ask.game} ${ask.side}: ${String(e)}`);
-          await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, failed: true } });
-          m.close();
-          eng.maia = null;
-          continue;
-        }
-        const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices } });
-        if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
-        if (p.status !== 200) world.error(`human-${p.status}`);
-        humanStats.sides++;
-        humanStats.plies += Object.keys(prices).length;
-        humanStats.ms += Date.now() - t;
-        worked = true;
-      }
-      // (Nothing to price: one side of the deep check, the full network over each ply's group of moves.)
-      if (!sides.length && !world.stopping()) {
-        const q = await api.request("GET", `/api/admin/residents/deep?limit=1&slot=${slot}&slots=${slots}`, { admin: true });
-        const asks = q.status === 200 ? ((q.body as { sides?: DeepAsk[] } | null)?.sides ?? []) : [];
-        if (q.status !== 200) world.error(`deep-list-${q.status}`);
-        for (const ask of asks) {
-          const key = `${ask.game}:${ask.side}:d:${ask.level}`;
-          if (tried.has(key)) continue;
-          tried.set(key, Date.now());
-          const m = await maiaReady();
-          const deep = (eng.deep ??= await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD));
-          const t = Date.now();
-          let body: Record<string, unknown>;
-          try {
-            body = { game: ask.game, side: ask.side, level: ask.level, ...(await deepSide(m, deep, ask)) };
-          } catch (e) {
-            world.error("deep");
-            world.log(`deep: ${ask.game} ${ask.side}: ${String(e)}`);
-            body = { game: ask.game, side: ask.side, level: ask.level, failed: true };
-            deep.close();
-            eng.deep = null;
-          }
-          const p = await api.request("POST", "/api/admin/residents/deep", { admin: true, body });
-          if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/deep");
-          if (p.status !== 200) world.error(`deep-${p.status}`);
-          deepStats.sides++;
-          deepStats.plies += ask.plies.length;
-          deepStats.ms += Date.now() - t;
-          worked = true;
-        }
-      }
+      worked = await humanPass(api, world, work, tried, slot, slots);
     } catch (e) {
       world.error("human");
       world.log(`human: ${String(e)}`);
-      eng.maia?.close();
-      eng.maia = null;
-      eng.deep?.close();
-      eng.deep = null;
-      eng.judge?.close();
-      eng.judge = null;
+      work.reset("all");
     }
     if (!worked) await new Promise((r) => setTimeout(r, IDLE_MS));
   }
-  eng.maia?.close();
-  eng.deep?.close();
-  eng.judge?.close();
+  work.reset("all");
 }

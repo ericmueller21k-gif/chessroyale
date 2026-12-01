@@ -684,7 +684,7 @@ const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T"
  *   - **Past Maia's range** (`above`, V2): every run of their games there in a row against its own bar (`above.review`, `above.deep` when
  *     the deep check read each of them; `above.watch`); at watch there, the newest game it hasn't read goes to it (`deepFirst`).
  * A game the deep check read is read twice, as the devices' numbers and as its own, and the higher level stands (the devices' read still
- * counts: the #1126 review's S4). Lies by a player's device against `disputeWatch` different opponents: a watch. Accuracy, results, the
+ * counts: the #1126 review's S4). A device's numbers that differed from our program's: a fact, a watch only when `disputeWatch` is on. Accuracy, results, the
  * climb, mistakes against those a person makes and page switches are facts on the case page, never points.
  */
 export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
@@ -695,7 +695,8 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const dev = readGames(recent, false, d);
   const dp = recent.some((g) => g.deep?.length) ? readGames(recent, true, d) : null;
   const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0 || (g.caused ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
-  const lied = disputes >= d.disputeWatch;
+  // (Never a watch while `disputeWatch` is off: the #1127 review's S1. A fact for a person either way.)
+  const lied = d.disputeWatch !== null && disputes >= d.disputeWatch;
   const r = dp && RANK[dp.level] > RANK[dev.level] ? dp : dev;
   const level: DuelLevel = r.level === "none" && lied ? "watch" : r.level;
   // Facts for a person, never points (Dec 1, simplified): strength against what their rating shows, results, the climb, mistakes.
@@ -774,8 +775,8 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       : []),
     ...(deepFirst.length ? ["their newest game past Maia's range goes to the deep check, which tells an engine's moves from a strong player's far better than the devices' numbers"] : []),
     ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
-    ...(lied ? [`their device's numbers differed from our program's on the same build (their device lied) in games against ${disputes} different opponents`] : []),
-    `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving`,
+    ...(lied ? [`their device's numbers differed from our program's on the same build in games against ${disputes} different opponents`] : []),
+    `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving${disputes && !lied ? `; their device's numbers differed from our program's on the same build in games against ${disputes} different opponents` : ""}`,
   ];
   return { level, score: signals.evidence, reasons: level === "none" ? [] : reasons, signals, deepFirst };
 }

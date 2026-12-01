@@ -99,9 +99,11 @@ the same bar as automatic bans (`policy.levels`), from matches the deep re-check
 `policy.duel` has the bars) and `duels` (each game's checks). Every move read is agreed: both players' devices on the same build, or our
 residents' program, which scores every move the two devices didn't agree on and every move in a game against a resident (`check.n`:
 `agreed` by both devices, `ours`, `missing` when our program didn't come in time; `builds` where the devices ran different builds;
-`check.sameDevice`: the two accounts share a device, so our program scored every move). **A device that lied** (`check.lies`: `own` the
-player's own device, `theirs` the other player's) sent numbers that differ from our program's on the same build, which honest devices
-never do; it's charged only to that device's owner, and lies in games against two or more opponents are a watch on their own. **The
+`check.sameDevice`: the two accounts share a device, so our program scored every move). **A device whose numbers differed
+from ours** (`check.lies`: `own` the player's own device, `theirs` the other player's, with each one's app version in `check.apps`) sent
+numbers unlike our program's on the same build. Ours stand, so it changed nothing, and it's never scored: an honest phone can differ in
+ways the build doesn't name (an ARM phone, a page whose engine was updated under it), so it isn't proof on its own. Weigh it with the
+rest, and note the app version. **The
 human-move check:** every move is priced by Maia, a model of how people play at each level, at the level the player was going in
 (`signals.level`: the lower of their rating now and 50 games ago plus a margin for real improvement; after a decision on their case, at
 least the top of their rating then, unless they've dropped below it since). The evidence is how much likelier their moves are from someone

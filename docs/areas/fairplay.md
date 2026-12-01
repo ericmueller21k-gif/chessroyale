@@ -144,8 +144,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     the same WebAssembly build in Node (`scripts/residents/judge.ts`), and posted with its build (`residentJudging`, kept under `r`); the
     game settles when every person's ply has a number standing. Against a resident neither app is asked and the program scores the
     person's moves the same way (the resident's side holds them); between two residents nobody is checked. **A device whose number
-    differs from ours on the same build lied** (two honest answers on one build are identical): charged to its owner only (`x` on the
-    side: `own` the mover's device, `theirs` the other's); lies in games against `disputeWatch` different opponents are a watch. Two
+    differs from ours on the same build** is recorded against its owner only (`x` on the side: `own` the mover's device, `theirs` the
+    other's), with each device's app version (`a`, the #1127 review's N1), and shown on the case page. It's never scored while
+    `disputeWatch` is off (the #1127 review's S1): ours replace any difference, so lying gains nothing, and an honest device can differ in
+    ways the build doesn't name (an ARM phone, a page whose engine file was updated under it). Turn it back on once real phones' logs show
+    no honest mismatch. Two
     builds are never compared: a mismatch is a missing check, never a dispute. A game our program hasn't scored within
     `programWaitHours` settles with those plies left out (`n.missing`) and the side asks for the deep check; the program's late numbers
     still fill it (`lateNumbers`). `n` on the side: `agreed` (both devices), `ours`, `missing`, `builds` (plies the devices scored on
@@ -195,7 +198,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       player's evidence a game there grows about 0.44 for each 100 rating points.
     - **Read twice:** a game the deep check read is read as the devices' numbers and as its own, and the higher level stands (the
       devices' read still counts: S4). In range the deep read uses the same bars.
-    - Lies against `disputeWatch` different opponents: a watch.
+    - Numbers that differed from ours against `disputeWatch` different opponents: a watch, while that's on (off since the #1127 review).
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
     measured in the report, "Mistakes"), think time at critical moments against the rest, and page switches: each move's count of the

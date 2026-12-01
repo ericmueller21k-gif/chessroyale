@@ -87,6 +87,8 @@ interface Stored {
   t?: number;
   sd?: 1;
   x?: { own: number; theirs: number };
+  /** The app versions the devices named (`own`: the mover's, `theirs`: the other player's), kept for a person (the #1127 review's N1). */
+  a?: { own?: string; theirs?: string };
   dm?: DuelPacked[];
   dh?: Prices;
   dat?: number;
@@ -114,6 +116,8 @@ export interface DuelCheck {
   sameDevice?: boolean;
   /** Plies a device's numbers differed from our program's on, on the same build: the mover's own, and the other player's. */
   lies?: { own: number; theirs: number };
+  /** The app versions the devices named: the mover's (`own`) and the other player's (`theirs`). */
+  apps?: { own?: string; theirs?: string };
   /** The deep check's moves (priced when it posted them), and when. */
   deep?: DuelMove[];
   deepAt?: number;
@@ -156,6 +160,7 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
     want: s.want ?? null,
     sameDevice: !!s.sd,
     ...(s.x ? { lies: s.x } : {}),
+    ...(s.a ? { apps: s.a } : {}),
     ...(deep ? { deep, deepAt: s.dat ?? s.at } : {}),
   };
 }
@@ -659,7 +664,8 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
       }
     }
     if (builds) n.builds = builds;
-    checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want: n.missing ? WANT_MISSING : null, ...(shared ? { sd: 1 as const } : {}), ...(x.own || x.theirs ? { x } : {}) };
+    const apps = { ...(j.a?.[c] ? { own: j.a[c] } : {}), ...(j.a?.[other(c)] ? { theirs: j.a[other(c)] } : {}) };
+    checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want: n.missing ? WANT_MISSING : null, ...(shared ? { sd: 1 as const } : {}), ...(x.own || x.theirs ? { x } : {}), ...(apps.own || apps.theirs ? { a: apps } : {}) };
   }
   // The human-move check's level for each person's side (who they were going in: their rating trail; never below the top of their rating
   // at a person's last decision but never above their rating's top now, S2 and N4; past Maia's range, its own bars, V2).
