@@ -511,12 +511,13 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const pl: Played["moves"] = [];
     game.forEach((pos, i) => {
       if (pos.ply % 2 !== color) return;
-      // (Theory: not scored, so never evidence. Only the game's first part, its opening.)
-      if (i < first.length && pos.ply >= FAIRPLAY.signals.bookPlies && pos.ply < from) return;
       const mine = kind.pick === "skill" ? skillMove(pos, own) : maiaPick(pos, own, kind.pick === "likeliest");
       // (Preparation: the opening of the game's first part, its first moves after the book, from memory: the strong engine's.)
       const prepared = i < first.length && pos.ply < prepUntil ? pos.cheat[0]! : null;
       const engine = prepared ?? (kind.cheat ? kind.cheat(pos, mine, ctx) : null);
+      // (Theory: not scored, so never evidence. Only the game's first part, its opening. Its picks are drawn all the same, so a run with
+      // theory and one without play the same moves everywhere else.)
+      if (i < first.length && pos.ply >= FAIRPLAY.signals.bookPlies && pos.ply < from) return;
       pl.push({ pos, move: engine ?? mine });
     });
     // The opponent: honest, paired near the player's rating, their rating their strength.
@@ -858,6 +859,15 @@ if (process.env.DUEL_GRID) {
 const set = SETS[0]!;
 const sc = score(all, set.d);
 const bk = byKind(sc);
+if (process.env.DUEL_ROWS) {
+  // (A grouped run's quick look, DUEL_ROWS=1: each kind's reviews per 1,000 within its career, at watch, and within 1 / 5 / 10 games.)
+  for (const [k, x] of bk) {
+    const n = x[0]!.played.length;
+    const rev = x.filter((s) => s.flagAt >= 0 && s.flagAt < n).length;
+    console.log(`${k.name}: ${per1000(rev / x.length)} reviewed of ${x.length}, ${per1000(watchWithin(x, n))} at watch; within 1 / 5 / 10: ${[1, 5, 10].map((g) => pct(within(x, g))).join(" / ")}`);
+  }
+  process.exit(0);
+}
 const lines: string[] = [];
 const out = (s = "") => lines.push(s);
 const H = D.human;
@@ -1137,7 +1147,7 @@ out();
   const tot = (h: readonly number[]) => h.reduce((a, b) => a + b, 0);
   const still = (h: readonly number[], k: number) => pct(tot(h.slice(k)) / tot(h));
   const own = (h: readonly number[]) => (h.reduce((a, c, i) => a + c * (i - FAIRPLAY.signals.bookPlies), 0) / tot(h) / 2).toFixed(1);
-  out(`Moves into well-known positions aren't scored (chess \`theory.ts\`): the set holds ${(T.set.masters + T.set.named).toLocaleString("en-US")} positions, those of the Lichess masters database reached by moves of ${T.bar}+ games (${T.set.masters.toLocaleString("en-US")}) and those along our named openings (${T.set.named.toLocaleString("en-US")}), with overlap. How far real games stay in it (\`theory-real.ts\`: Lichess's rated blitz and rapid games of Jan 1, 2024, whose two players average within 100 of the rating), and how far a prepared player's do (masters' lines, each move as often as masters play it, against a real opponent at the rating):`);
+  out(`Moves into well-known positions aren't scored (chess \`theory.ts\`): the set holds ${T.set.size.toLocaleString("en-US")} positions: those of the Lichess masters database reached by moves of ${T.bar}+ games (${T.set.masters.toLocaleString("en-US")}) and those along our named openings (${T.set.named.toLocaleString("en-US")}), some of them both. How far real games stay in it (\`theory-real.ts\`: Lichess's rated blitz and rapid games of Jan 1, 2024, whose two players average within 100 of the rating), and how far a prepared player's do (masters' lines, each move as often as masters play it, against a real opponent at the rating):`);
   out();
   out("| Rating | Real games | In theory past the book (9+ plies) | 12+ plies | 16+ plies | Own moves past the book it removes (mean) | Prepared: 9+ plies | 12+ | 16+ | removes |");
   out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");

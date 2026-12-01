@@ -1,8 +1,9 @@
 /**
  * Opening theory (docs/areas/fairplay.md, "1 v 1"; docs/decisions/2026-12-01-duel-detection-theory.md): the positions that count as well
  * known, so a move played into one is never evidence of an engine. The set (theory-data.ts, built by scripts/build-theory.ts from
- * public data) holds every position played in at least `bar` games of the Lichess masters database and every position along our named
- * openings' lines (lichess-org/chess-openings, CC0), as 32-bit hashes of the position (the FEN's first four fields).
+ * public data) holds every position of the Lichess masters database reached from the start by moves played in at least `bar` of its
+ * games, and every position along our named openings' lines (lichess-org/chess-openings, CC0), as 32-bit hashes of the position (the
+ * FEN's first four fields).
  *
  * A game is in theory from the start until its first move into a position outside the set; that move and every move after it count,
  * even a later one back into a known position (a transposition), so nobody leaves theory and returns to it for free.
@@ -13,7 +14,7 @@ import { START_FEN, applyMove } from "./rules.ts";
 /** A position's key: the board, the side to move, castling and en passant (chess.js writes en passant only when it can be taken). */
 export const theoryKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
 
-/** A key's 32-bit hash (FNV-1a). Two of 50,000 positions share one about once in 90,000 lookups of a position outside the set. */
+/** A key's 32-bit hash (FNV-1a). A position outside the set of 15,000 matches one in it by chance about once in 290,000 lookups. */
 export function theoryHash(key: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) {

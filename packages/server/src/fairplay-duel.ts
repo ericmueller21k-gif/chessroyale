@@ -134,23 +134,26 @@ function priced(m: DuelMove, prices: Prices | undefined, level: number | undefin
   return v ? { ...m, human: [v[0], v[1]], humanPlayed: v[2] } : m;
 }
 
-/** A side's stored moves read back: none before the first that can count (duelCountFrom: a game scored before theory left it out keeps no theory move). */
-function unpackAll(ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[]): DuelMove[] {
+/**
+ * A side's stored moves read back: none before `from`, the first ply that can count (duelCountFrom: a side stored before theory was left
+ * out keeps no theory move).
+ */
+function unpackAll(ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[], from: number): DuelMove[] {
   if (!ps?.length) return [];
-  const from = duelCountFrom(moves);
   return ps.map((p) => unpackDuelMove(p, moves, times, away)).filter((m): m is DuelMove => !!m && m.ply >= from);
 }
 
 function readCheck(s: Stored | undefined, moves: readonly string[], times: readonly number[], away: readonly number[] = []): DuelCheck | null {
   if (!s) return null;
+  const from = duelCountFrom(moves);
   // (Plies one device sent alone, from before every ply was agreed: left out.)
   const alone = new Set(s.u ?? []);
   const list = s.m
-    ? unpackAll(s.m, moves, times, away)
+    ? unpackAll(s.m, moves, times, away, from)
         .filter((m) => !alone.has(m.ply))
         .map((m) => priced(m, s.h, s.L))
-    : (s.moves ?? []).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
-  const deep = s.dm ? unpackAll(s.dm, moves, times, away).map((m) => priced(m, s.dh, s.L)) : undefined;
+    : (s.moves ?? []).filter((m) => m.ply >= from).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
+  const deep = s.dm ? unpackAll(s.dm, moves, times, away, from).map((m) => priced(m, s.dh, s.L)) : undefined;
   return {
     src: s.src ?? "server",
     moves: list,

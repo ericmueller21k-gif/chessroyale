@@ -34,7 +34,8 @@ const LICHESS_MIN = 1400;
 
 export interface TheoryReal {
   bar: number;
-  set: { masters: number; named: number };
+  /** The set's positions: masters', named and in all (some are both). */
+  set: { masters: number; named: number; size: number };
   /** By band: games, and how many games' first counting ply is each index (0..40; 40: 40 or later). */
   real: Record<string, { games: number; from: number[] }>;
   /** By band: the prepared player's walks, the same histogram. */
@@ -84,6 +85,7 @@ if (process.argv[1]?.endsWith("theory-real.ts") && process.argv[2] === "hash") {
   const cache = readCache();
   const { masters, named, unasked } = theoryKeys(bar, cache);
   const set = new Set([...masters, ...named].map(theoryHash));
+  const size = set.size;
   const hk = (fen: string) => theoryHash(theoryKey(fen));
   console.log(`set at ${bar}: ${masters.size} masters (${unasked} unasked), ${named.size} named`);
   const rows0 = readRows(file!);
@@ -182,7 +184,8 @@ if (process.argv[1]?.endsWith("theory-real.ts") && process.argv[2] === "hash") {
   const kidsOf = (fen: string, key: string) => {
     let k = kids.get(key);
     if (!k) {
-      k = (cache.get(key)?.m ?? []).flatMap(([u, c]) => {
+      // (Only the bar's own positions' answers: the crawl may have asked about others, and the walks mustn't depend on how far it went.)
+      k = (masters.has(key) ? (cache.get(key)?.m ?? []) : []).flatMap(([u, c]) => {
         const m = ourMove(fen, u);
         if (!m) return [];
         const next = applyMove(fen, m);
@@ -229,7 +232,7 @@ if (process.argv[1]?.endsWith("theory-real.ts") && process.argv[2] === "hash") {
     }
     prep[band] = { walks: WALKS, from };
   }
-  const out: TheoryReal = { bar, set: { masters: masters.size, named: named.size }, real, prep, repeats, window: win };
+  const out: TheoryReal = { bar, set: { masters: masters.size, named: named.size, size }, real, prep, repeats, window: win };
   writeFileSync(THEORY_REAL_FILE, JSON.stringify(out) + "\n");
   const mean = (h: number[]) => h.reduce((s, c, i) => s + c * i, 0) / h.reduce((s, c) => s + c, 0);
   for (const b of BANDS) {
