@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
-import { priceSide, type HumanAsk } from "../../../scripts/residents/human.ts";
+import { priceSide, type HumanAsk } from "../../../scripts/residents/human-price.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
 /**
- * The human-move check's pricing (scripts/residents/human.ts; docs/decisions/2026-12-01-duel-detection-v2.md): our residents' program
+ * The human-move check's pricing (scripts/residents/human-price.ts, run by human.ts; docs/decisions/2026-12-01-duel-detection-v2.md): our residents' program
  * sums Maia's chances over each ply's scored moves near the engine's best and good. Its numbers must be the same every time for the same
  * build and input (a restarted program, or a second host, prices a game exactly as the first did: the cross-check), proven here on the
  * real model in two separate processes.

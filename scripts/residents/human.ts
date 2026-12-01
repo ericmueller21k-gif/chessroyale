@@ -11,9 +11,9 @@
  * (MultiPV 20: the rest are each under the 20th's chance), as the simulation reads them.
  */
 import { HumanUciEngine } from "@chessroyale/chess";
-import { duelPositions } from "@chessroyale/chess/duel";
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
 import { isPausedAnswer, type Api } from "./client.ts";
+import { priceSide, type HumanAsk } from "./human-price.ts";
 import type { JudgeWorld } from "./judge.ts";
 
 /** Sides asked for at once, and the wait between asks when nothing is waiting (ms). */
@@ -23,41 +23,6 @@ const RETRY_MS = 10 * 60_000;
 
 /** The pricing's counts for the heartbeat. */
 export const humanStats = { sides: 0, plies: 0, ms: 0 };
-
-/** One side the server asks to price. */
-export interface HumanAsk {
-  game: string;
-  side: "w" | "b";
-  moves: string[];
-  level: number;
-  back: boolean;
-  plies: { ply: number; near: string[]; good: string[] }[];
-}
-
-const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
-
-/** Maia's chances for a side's plies: [near the engine's best, good, the move played], each summed over Maia's 20 likeliest moves. */
-export async function priceSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk): Promise<Record<string, [number, number, number]>> {
-  const fens = duelPositions(ask.moves);
-  const out: Record<string, [number, number, number]> = {};
-  for (const p of ask.plies) {
-    if (p.ply < 0 || p.ply >= ask.moves.length) continue;
-    const a = await maia.candidates(fens[p.ply]!, ask.level, null, { temperature: 0, topP: 1, multipv: 20 });
-    if (!a?.moves.length) throw new Error(`Maia didn't answer at ply ${p.ply}`);
-    const near = new Set(p.near);
-    const good = new Set(p.good);
-    let n = 0;
-    let g = 0;
-    let played = 0;
-    for (const c of a.moves) {
-      if (near.has(c.move)) n += c.p;
-      else if (good.has(c.move)) g += c.p;
-      if (c.move === ask.moves[p.ply]) played = c.p;
-    }
-    out[String(p.ply)] = [r4(Math.min(1, n)), r4(Math.min(1 - Math.min(1, n), g)), r4(played)];
-  }
-  return out;
-}
 
 /** The pricing loop (`slot` of `slots`), on its own Maia process: until the program stops. */
 export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
