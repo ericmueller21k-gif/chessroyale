@@ -103,9 +103,10 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   expect(tapCastle.ms).toBeLessThan(castle.ms - 100);
   // A variation of the classic plays as picked, too: Classic deep is as short as the classic, and lower (two semitones).
   await moves.getByRole("radio", { name: /^Classic deep/ }).click();
-  await expect.poll(async () => tap.ms - (await level("move")).ms, { timeout: 10_000 }).toBeGreaterThan(10);
+  // (Waited for by its own mark, its lower pitch: until its file has loaded the classic plays in its place, which is
+  // also "not the tap", so waiting for that measured the classic on CI's desktop run, Dec 1.)
+  await expect.poll(async () => (await level("move")).hz, { timeout: 10_000 }).toBeLessThan(classic.hz * 0.9);
   const deep = await level("move");
-  expect(deep.hz).toBeLessThan(classic.hz * 0.9);
   expect(Math.abs(deep.ms - classic.ms)).toBeLessThan(8);
 });
 
