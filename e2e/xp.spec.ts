@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
+import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
 import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove } from "./helpers.ts";
 
 /**
@@ -150,7 +151,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   const loud = (n: string) => page.evaluate((n) => (window as any).__measureSound(n, 1.5), n) as Promise<{ peak: number; rms: number }>;
   const [move, levelUp, ding] = [await loud("move"), await loud("acLevel"), await loud("xpDing")];
   expect(move.peak).toBeGreaterThan(0.05);
-  expect(levelUp.peak, "the level-up's peak under half a move's (as every synthesized sound)").toBeLessThan(move.peak / 2);
+  // Half the reference move's peak, as every synthesized sound (characters/synth.ts, MOVE_PEAK: a fixed number, not today's
+  // move file. Ours since Dec 1 is as loud as the knock it replaced but peaks 1.3 dB lower; nothing else was re-leveled).
+  // (`__measureSound` renders through a gain of 0.9.)
+  expect(levelUp.peak, "the level-up's peak under half the reference move's (as every synthesized sound)").toBeLessThan((MOVE_PEAK * 0.9) / 2);
   expect(levelUp.rms, "the level-up's loudness under a move's").toBeLessThan(move.rms);
   expect(ding.peak, "the last note under the level-up").toBeLessThan(levelUp.peak);
   expect(ding.peak).toBeGreaterThan(0.01);
