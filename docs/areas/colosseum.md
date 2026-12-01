@@ -154,7 +154,7 @@ of your seat (`arena-railing`, a 32 px strip along the arena's foot in the seats
 **Where they came from:** `colosseum/sprites/arena-*.ts` are copied from `scripts/boss-art/out/arena-<id>/arena-<id>.ts` on
 the branch `claude/colosseum-art` (commit `f3d56f8a`; the report `scripts/boss-art/out/arena-report.md` there), only their
 imports changed. Not used: `arena-pieces` and `arena-pieces-2` (Eric: the giant pieces stay the game's basic pieces, the
-board's cburnett, Black's in slate, or the gear's 3D pieces), and `arena-crowd-back` (its plain pawns from behind would
+board's own pieces, Black's in slate, or the gear's 3D pieces), and `arena-crowd-back` (its plain pawns from behind would
 drop the crowd's crate items up close; the backs stay each pawn's own picture mirrored and darkened, the far crowd the
 same pictures made smaller by mipmaps). Still placeholders: the board's squares (the town's colors) and the sky.
 

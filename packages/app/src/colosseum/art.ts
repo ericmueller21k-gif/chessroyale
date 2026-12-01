@@ -4,7 +4,7 @@
  * (`claude/colosseum-art`, `scripts/boss-art/out/arena-*`, copied into `sprites/`), each a `Character` in the game's sprite
  * format drawn once with `renderFrame` at whole-pixel scales (the scene's and the crowd's textures magnify with nearest-
  * neighbor, so a drawing's pixels stay square however close you sit). The crowd is still the town's own pawns, sidekicks
- * and bosses; the giant pieces are still the board's own (cburnett).
+ * and bosses; the giant pieces are still the board's own (HunChess's set).
  *
  * - `sceneArt()`: one canvas for the arena's solid parts (the floor, the board's border, the wall's arches, the stands' steps)
  *   and its regions (`SCENE`), as UV rectangles. Each repeating drawing is laid in with a margin of itself round it, so the
@@ -23,7 +23,7 @@
  * | a pillar with its torch (5 frames, its flame flickering) | `arena-pillar` (`sprites/arena-pillar.ts`): `crowdArt` (`figures.pillar`) |
  * | a crown banner (6 frames, swaying) | `arena-banner` (`sprites/arena-banner.ts`): `crowdArt` (`figures.banner`) |
  * | the floor and the board's border | `arena-floor` (`sprites/arena-floor.ts`, `floor`, `side`, `corner`): `sceneArt` (SCENE.floor, SCENE.sideTop, SCENE.sideFace, SCENE.corner); the squares `SQUARES` |
- * | the six giant pieces, white and black | `PIECE_URL` (the board's cburnett pieces) in `propArt`; in 3D (the gear's "3D pieces"): meshes made once in `pieces3d.ts` (Eric: the game's basic pieces; `arena-pieces` and `arena-pieces-2` are not used) |
+ * | the six giant pieces, white and black | `PIECE_URL` (the board's own pieces) in `propArt`; in 3D (the gear's "3D pieces"): meshes made once in `pieces3d.ts` (Eric: the game's basic pieces; `arena-pieces` and `arena-pieces-2` are not used) |
  * | a statue | `arena-statue` (`sprites/arena-statue.ts`): `crowdArt` (`figures.statue`) |
  * | the railing in front of your seat | `arena-railing` (`sprites/arena-railing.ts`): `railingArt` |
  * | pawn backs | none: a front mirrored and darkened in the sprite shader (arena-gl.ts); `arena-crowd-back`'s plain pawns would hide the crate items |
@@ -42,18 +42,18 @@ import { ARENA_RAILING } from "./sprites/arena-railing.ts";
 import { ARENA_STANDS, ARENA_STANDS_FRONT, ARENA_STANDS_ROWS, ARENA_STANDS_SEATS } from "./sprites/arena-stands.ts";
 import { ARENA_STATUE } from "./sprites/arena-statue.ts";
 import { ARENA_WALL } from "./sprites/arena-wall.ts";
-import wp from "../board/pieces/cburnett/Chess_plt45.svg?url";
-import wn from "../board/pieces/cburnett/Chess_nlt45.svg?url";
-import wb from "../board/pieces/cburnett/Chess_blt45.svg?url";
-import wr from "../board/pieces/cburnett/Chess_rlt45.svg?url";
-import wq from "../board/pieces/cburnett/Chess_qlt45.svg?url";
-import wk from "../board/pieces/cburnett/Chess_klt45.svg?url";
-import bp from "../board/pieces/cburnett/Chess_pdt45.svg?url";
-import bn from "../board/pieces/cburnett/Chess_ndt45.svg?url";
-import bb from "../board/pieces/cburnett/Chess_bdt45.svg?url";
-import br from "../board/pieces/cburnett/Chess_rdt45.svg?url";
-import bq from "../board/pieces/cburnett/Chess_qdt45.svg?url";
-import bk from "../board/pieces/cburnett/Chess_kdt45.svg?url";
+import wp from "../board/pieces/hunchess/wp.svg?url";
+import wn from "../board/pieces/hunchess/wn.svg?url";
+import wb from "../board/pieces/hunchess/wb.svg?url";
+import wr from "../board/pieces/hunchess/wr.svg?url";
+import wq from "../board/pieces/hunchess/wq.svg?url";
+import wk from "../board/pieces/hunchess/wk.svg?url";
+import bp from "../board/pieces/hunchess/bp.svg?url";
+import bn from "../board/pieces/hunchess/bn.svg?url";
+import bb from "../board/pieces/hunchess/bb.svg?url";
+import br from "../board/pieces/hunchess/br.svg?url";
+import bq from "../board/pieces/hunchess/bq.svg?url";
+import bk from "../board/pieces/hunchess/bk.svg?url";
 
 /** A picture's place in its canvas, as texture coordinates (0 to 1, from the top left). */
 export interface Rect {
@@ -64,7 +64,7 @@ export interface Rect {
 }
 const rect = (x: number, y: number, w: number, h: number, size: number): Rect => ({ u0: x / size, v0: y / size, u1: (x + w) / size, v1: (y + h) / size });
 
-/** The board's pieces (cburnett, as on every board in the game): by color and kind ("wp" … "bk"), their pictures' addresses. */
+/** The board's pieces (HunChess's set, as on every board in the game): by color and kind ("wp" … "bk"), their pictures' addresses. */
 export const PIECE_URL: Record<string, string> = { wp, wn, wb, wr, wq, wk, bp, bn, bb, br, bq, bk };
 
 // ---- Colors.

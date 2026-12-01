@@ -140,7 +140,12 @@ describe("the credits (in the terms)", () => {
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
     // Every other credit's notice is in that file.
     const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
-    for (const x of ["Colin M.L. Burnett", "/licenses/pieces.txt", "PyChess", "/sounds/pychess-sounds-source.tar.gz", "Gregor Quendel", "CC BY 4.0", "FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    for (const x of ["PyChess", "/sounds/pychess-sounds-source.tar.gz", "Gregor Quendel", "CC BY 4.0", "FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)
+    for (const x of ["Burnett", "/licenses/pieces.txt"]) {
+      expect(file, x).not.toContain(x);
+      expect(CREDITS, x).not.toContain(x);
+    }
   });
 });
 
