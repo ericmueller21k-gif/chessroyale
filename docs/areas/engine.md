@@ -65,8 +65,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
   taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
   job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,
-  10 to 20 s a game) and neither app is asked. The engine server checks only games whose devices are missing or disagree, or that
-  look suspicious, on `fairplay-1`, within fair play's day budget and at most `FAIRPLAY.duel.server.daily` of it.
+  10 to 20 s a game) and neither app is asked; it scores any ply two people's devices didn't agree on the same way (Dec 1, simplified).
+  The engine server no longer checks 1 v 1: the deep check (the full network, Stockfish 19's WebAssembly build at 2M nodes, one group of
+  8 moves a position) runs on the residents' host (`scripts/residents/deep-check.ts`), about 3 minutes of one vCPU a side.
 - **The Crowd's and Squads' bots** (Nov 1; docs/decisions/2026-11-01-bot-lobby.md): Stockfish-style at the
   temperature each bot's rating plays like (no extra engine work: the judge's top moves). Not Maia (too slow for a
   team turn on a phone). [crowd.md](crowd.md), "The bots".

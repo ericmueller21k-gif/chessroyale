@@ -12,7 +12,6 @@ export interface HumanAsk {
   side: "w" | "b";
   moves: string[];
   level: number;
-  back: boolean;
   plies: { ply: number; near: string[]; good: string[] }[];
 }
 

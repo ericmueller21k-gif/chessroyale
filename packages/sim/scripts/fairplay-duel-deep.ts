@@ -1,13 +1,12 @@
 /**
- * The engine server's check, emulated on the fair-play bank (1 v 1 fair play, Dec 1, top players: core duel-fairplay.ts `above.server`,
- * `cheatServer`): every bank position that counts (core duelSkip on the judge's numbers) searched as engine/server.mjs does, the full
- * network at `deep.nodes` (2M), groups of at most 8 moves with searchmoves and MultiPV, each move's expected score from Stockfish's
- * win/draw/loss. The moves searched: the judge's top 8, the strong engine's top 3, Stockfish's own lines at every depth (the held-out
- * people's picks) and Maia's likeliest from 2000 to 2600 (1% or more): what fairplay-duel-sim.ts's players at the top pick and what the
- * human-move check prices. The server searches every legal move; a move outside these reads as a mistake there.
+ * The deep check, emulated on the fair-play bank (1 v 1 fair play, Dec 1: core duel-fairplay.ts `above.deep`; it ran on the engine server
+ * until Dec 1, simplified, and runs on our residents' host now, on this same build): every bank position that counts (core duelSkip on the
+ * judge's numbers) searched with the full network at `deep.nodes` (2M), groups of at most 8 moves with searchmoves and MultiPV, each
+ * move's expected score from Stockfish's win/draw/loss. The moves searched: the judge's top 8, the strong engine's top 3, Stockfish's own
+ * lines at every depth (the held-out people's picks) and Maia's likeliest from 2000 to 2600 (1% or more). Production searches one group of
+ * 8 a position (core duelDeepGroup); fairplay-duel-sim.ts reads the emulation over that group, so a move outside these reads as a mistake.
  *
- * Here it's Stockfish 19's WebAssembly build (node_modules/stockfish), single-threaded; the server runs 17.1 natively. Both the full
- * network at the same nodes, not the same numbers: reports/fairplay-duel.md says what that means.
+ * Stockfish 19's WebAssembly build (node_modules/stockfish), single-threaded, as the residents' host runs it.
  *
  *   npx tsx packages/sim/scripts/fairplay-duel-deep.ts <worker> <workers>   # resumable, one file per worker (about 45 min on 3 workers)
  *   npx tsx packages/sim/scripts/fairplay-duel-deep.ts pack                # -> packages/sim/data/fairplay-duel-deep.json.gz

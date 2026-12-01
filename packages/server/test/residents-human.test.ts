@@ -32,7 +32,7 @@ describe("pricing a side", () => {
     const fake = {
       candidates: async () => ({ best: "a", moves: [{ move: moves[8]!, p: 0.41237 }, { move: "zz", p: 0.3 }, { move: "yy", p: 0.2 }, { move: "xx", p: 0.08763 }], ms: 1 }),
     } as unknown as HumanUciEngine;
-    const ask: HumanAsk = { game: "g", side: "w", moves, level: 1500, back: false, plies: [{ ply: 8, near: [moves[8]!, "zz"], good: ["yy", "qq"] }, { ply: 99, near: [], good: [] }] };
+    const ask: HumanAsk = { game: "g", side: "w", moves, level: 1500, plies: [{ ply: 8, near: [moves[8]!, "zz"], good: ["yy", "qq"] }, { ply: 99, near: [], good: [] }] };
     expect(await priceSide(fake, ask)).toEqual({ "8": [0.7124, 0.2, 0.4124] });
   });
 
@@ -48,7 +48,7 @@ describe("pricing a side", () => {
       expect(await maia.init(120_000)).toBe(true);
       try {
         const out = [];
-        for (const level of [1100, 1700, 2400]) out.push(await priceSide(maia, { game: "g", side: "w", moves, level, back: false, plies }));
+        for (const level of [1100, 1700, 2400]) out.push(await priceSide(maia, { game: "g", side: "w", moves, level, plies }));
         return out;
       } finally {
         maia.close();

@@ -774,6 +774,17 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   return { level, score: signals.evidence, reasons: level === "none" ? [] : reasons, signals, deepFirst };
 }
 
+/**
+ * The moves the deep check scores in a position (one search, `deep.group` of them): the move played, the judge's best, the moves Maia gives a
+ * person at the level `deep.realChance` or more, then Maia's next likeliest (`maia`: her chances, likeliest first).
+ */
+export function duelDeepGroup(played: string, best: string | null, maia: readonly { move: string; p: number }[], d: DuelSettings = FAIRPLAY.duel): string[] {
+  const out = [played, ...(best ? [best] : [])];
+  for (const m of maia) if (m.p >= d.deep.realChance) out.push(m.move);
+  for (const m of maia) out.push(m.move);
+  return [...new Set(out)].slice(0, d.deep.group);
+}
+
 /** What the deep check's order reads of a side waiting for it. */
 export interface DuelDeepCandidate {
   /** Named in a report, or a player in it is in review (a person is waiting). */
