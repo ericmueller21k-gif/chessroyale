@@ -65,18 +65,16 @@ const collar = (w, top, bot) => sym([["M", 22.5, top], ["L", 22.5 + w - 1, top],
 export const PAWN = sym([
   ["M", 22.5, 9],
   ["A", 4, 4, 0, 0, 1, 25.7, 15.4],
-  ["L", 27.5, 15.6],
-  ["C", 29.0, 15.7, 29.0, 18.5, 27.5, 18.6],
-  ["L", 25.6, 18.7],
-  ["C", 25.8, 24.0, 27.8, 29.2, 30.8, 32.3],
-  ["C", 31.7, 32.5, 32.0, 33.0, 32.0, 33.8],
-  ["L", 33.4, 35.4],
-  ["C", 33.9, 36.0, 34.1, 36.6, 34.1, 37.4],
-  ["L", 34.1, 38.6],
-  ["C", 34.1, 39.2, 33.8, 39.5, 33.1, 39.5],
+  ["C", 27.8, 16.4, 29.1, 18.4, 29.1, 20.6],
+  ["C", 29.1, 22.8, 28.0, 24.6, 26.5, 25.7],
+  ["C", 29.6, 27.2, 32.6, 31.0, 33.0, 36.0],
+  ["L", 33.8, 36.5],
+  ["C", 34.3, 36.8, 34.4, 37.2, 34.4, 37.7],
+  ["L", 34.4, 38.9],
+  ["C", 34.4, 39.3, 34.1, 39.5, 33.7, 39.5],
   ["L", 22.5, 39.5],
 ]);
-const pawn = [body(PAWN), line("M 13.4,34.0 L 31.6,34.0"), line("M 17.9,17.1 L 27.1,17.1", 0.9)];
+const pawn = [body(PAWN), line("M 11.8,36.4 L 33.2,36.4", 1)];
 
 // ---- The bishop: a slim mitre with its slanted cut, a ball on top, on a collar and a waisted stem.
 const BISHOP_BASE = [
@@ -102,22 +100,60 @@ const PARAPET = sym([
 const TOWER = sym([["M", 22.5, 16.6], ["L", 31.0, 16.6], ["C", 29.8, 21.0, 29.6, 27.0, 31.4, 32.8], ["L", 22.5, 32.8]]);
 const rook = [...FOOTING, body(TOWER), body(PARAPET), line("M 12.2,14.0 L 32.8,14.0"), line("M 15.2,19.4 L 29.8,19.4")];
 
-// ---- The queen and king share a body: a waisted goblet on the footing, a band under the crown.
-const ROYAL = [...FOOTING, body(sym([["M", 22.5, 23.6], ["L", 29.8, 23.6], ["C", 28.9, 27.0, 29.3, 30.4, 31.6, 32.8], ["L", 22.5, 32.8]])), body(collar(9.8, 21.2, 23.8)), line("M 14.2,23.8 L 30.8,23.8", 1)];
-const QUEEN_CROWN = sym([
-  ["M", 22.5, 9.8],
-  ["L", 25.3, 15.6],
-  ["L", 29.8, 9.9],
-  ["L", 31.9, 16.4],
-  ["L", 37.9, 11.2],
-  ["L", 32.2, 21.2],
-  ["L", 22.5, 21.2],
+// ---- The queen and king: the standard Staunton crowns over a broad banded skirt (Eric, Dec 1: "it should be more like the
+// other queen ... and the king, same thing"), in our own lines: our bands' spacing, the balls' sizes, the king's solid cross.
+const QUEEN_SKIRT = sym([
+  ["M", 22.5, 25.0],
+  ["L", 35.6, 25.6],
+  ["C", 35.8, 27.6, 34.2, 28.6, 33.2, 30.0],
+  ["C", 32.5, 31.2, 32.7, 32.4, 33.5, 33.4],
+  ["C", 34.5, 34.6, 34.4, 36.0, 33.6, 36.6],
+  ["C", 34.6, 37.5, 34.2, 38.6, 33.2, 38.9],
+  ["C", 30.2, 39.4, 26.4, 39.6, 22.5, 39.6],
 ]);
-const queen = [...ROYAL, body(QUEEN_CROWN), circle(22.5, 7.6, 2.1), line("M 13.6,18.6 C 19.2,17.4 25.8,17.4 31.4,18.6")];
+const QUEEN_CROWN = sym([
+  ["M", 22.5, 10.4],
+  ["L", 25.6, 22.6],
+  ["L", 30.4, 11.6],
+  ["L", 31.4, 23.0],
+  ["L", 37.9, 14.4],
+  ["L", 35.6, 25.6],
+  ["L", 22.5, 25.0],
+]);
+const queen = [
+  body(QUEEN_CROWN),
+  body(QUEEN_SKIRT),
+  circle(6.4, 12.4, 2.1),
+  circle(14.1, 9.4, 2.1),
+  circle(22.5, 8.3, 2.3),
+  circle(30.9, 9.4, 2.1),
+  circle(38.6, 12.4, 2.1),
+  line("M 12.0,28.6 C 18.0,27.4 27.0,27.4 33.0,28.6"),
+  line("M 12.4,32.4 L 32.6,32.4"),
+  line("M 11.8,36.4 C 18.4,37.4 26.6,37.4 33.2,36.4"),
+];
 
-const KING_CROWN = sym([["M", 22.5, 10.2], ["C", 28.6, 10.2, 34.0, 12.2, 34.6, 15.6], ["C", 35.0, 17.8, 33.8, 19.8, 32.2, 21.2], ["L", 22.5, 21.2]]);
-const CROSS = sym([["M", 22.5, 4.6], ["L", 23.8, 4.6], ["L", 23.8, 6.2], ["L", 25.8, 6.2], ["L", 25.8, 8.3], ["L", 23.8, 8.3], ["L", 23.8, 10.4], ["L", 22.5, 10.4]]);
-const king = [...ROYAL, body(KING_CROWN), body(CROSS), line("M 12.4,17.6 C 18.6,15.8 26.4,15.8 32.6,17.6"), line("M 22.5,11.4 L 22.5,16.2"), line("M 17.2,11.6 C 16.0,13.0 15.6,14.8 15.8,16.6"), line("M 27.8,11.6 C 29.0,13.0 29.4,14.8 29.2,16.6")];
+const CROSS = sym([["M", 22.5, 5.6], ["L", 23.7, 5.6], ["L", 24.0, 7.5], ["L", 26.0, 7.3], ["L", 26.0, 9.5], ["L", 24.0, 9.3], ["L", 23.7, 12.6], ["L", 22.5, 12.6]]);
+const KING_BULB = sym([["M", 22.5, 12.4], ["C", 24.6, 12.4, 26.0, 14.2, 25.6, 16.4], ["C", 25.2, 18.8, 23.7, 21.8, 22.5, 24.6]]);
+const KING_BODY = sym([
+  ["M", 22.5, 24.2],
+  ["C", 24.6, 17.8, 30.4, 15.2, 34.6, 17.0],
+  ["C", 38.8, 19.0, 39.0, 24.6, 35.6, 27.6],
+  ["C", 34.6, 28.6, 33.4, 29.4, 32.7, 29.8],
+  ["L", 32.7, 36.4],
+  ["C", 33.6, 37.1, 33.4, 38.3, 32.4, 38.7],
+  ["C", 29.2, 39.5, 25.8, 39.7, 22.5, 39.7],
+]);
+const king = [
+  body(KING_BODY),
+  body(KING_BULB),
+  body(CROSS),
+  line("M 22.5,24.4 L 22.5,28.2"),
+  line("M 24.2,23.2 C 26.2,19.2 30.4,17.6 33.8,18.8 C 36.8,20.0 37.2,23.8 35.0,26.4 M 20.8,23.2 C 18.8,19.2 14.6,17.6 11.2,18.8 C 8.2,20.0 7.8,23.8 10.0,26.4", 1),
+  line("M 12.4,30.0 C 18.0,28.4 27.0,28.4 32.6,30.0"),
+  line("M 12.4,33.2 C 18.0,32.2 27.0,32.2 32.6,33.2"),
+  line("M 12.4,36.2 C 18.0,37.4 27.0,37.4 32.6,36.2"),
+];
 
 // ---- The knight: a horse's head and neck, facing left, on the footing (its own lines: ears, brow, muzzle, mane).
 const HORSE =
@@ -190,7 +226,7 @@ function svg(parts, p, stops) {
   );
 }
 
-export const SET = { p: pawn, n: [...knight, ...STEPS], b: [...bishop, ...STEPS], r: [...rook, ...STEPS], q: [...queen, ...STEPS], k: [...king, ...STEPS] };
+export const SET = { p: pawn, n: [...knight, ...STEPS], b: [...bishop, ...STEPS], r: [...rook, ...STEPS], q: queen, k: king };
 
 const PIECES = "packages/app/src/board/pieces";
 

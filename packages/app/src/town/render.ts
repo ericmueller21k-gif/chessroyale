@@ -269,9 +269,9 @@ const BUBBLE_FONT = `500 12px ${FONT}`;
 
 // ---- The pawn (the boards' own, HunChess's: scripts/pieces/build.mjs `PAWN`), drawn once per look at a good size.
 export const PAWN_PATH =
-  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 L 27.5,15.6 C 29,15.7 29,18.5 27.5,18.6 L 25.6,18.7 C 25.8,24 27.8,29.2 30.8,32.3 C 31.7,32.5 32,33 32,33.8 L 33.4,35.4 C 33.9,36 34.1,36.6 34.1,37.4 L 34.1,38.6 C 34.1,39.2 33.8,39.5 33.1,39.5 L 22.5,39.5 L 11.9,39.5 C 11.2,39.5 10.9,39.2 10.9,38.6 L 10.9,37.4 C 10.9,36.6 11.1,36 11.6,35.4 L 13,33.8 C 13,33 13.3,32.5 14.2,32.3 C 17.2,29.2 19.2,24 19.4,18.7 L 17.5,18.6 C 16,18.5 16,15.7 17.5,15.6 L 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 C 27.8,16.4 29.1,18.4 29.1,20.6 C 29.1,22.8 28,24.6 26.5,25.7 C 29.6,27.2 32.6,31 33,36 L 33.8,36.5 C 34.3,36.8 34.4,37.2 34.4,37.7 L 34.4,38.9 C 34.4,39.3 34.1,39.5 33.7,39.5 L 22.5,39.5 L 11.3,39.5 C 10.9,39.5 10.6,39.3 10.6,38.9 L 10.6,37.7 C 10.6,37.2 10.7,36.8 11.2,36.5 L 12,36 C 12.4,31 15.4,27.2 18.5,25.7 C 17,24.6 15.9,22.8 15.9,20.6 C 15.9,18.4 17.2,16.4 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
 /** The pawn's base, its left and right edges at its widest (x of its 45): where it stands. */
-export const PAWN_BASE: readonly [number, number] = [10.9, 34.1];
+export const PAWN_BASE: readonly [number, number] = [10.6, 34.4];
 export const PAWN_PX = 160;
 /** The pawn's head is this far down its box (its top at y 9 of the piece's 45): name tags sit on it. */
 export const PAWN_HEAD = 9 / 45;

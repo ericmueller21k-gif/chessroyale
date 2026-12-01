@@ -12,18 +12,21 @@ Drawn by `pieces.css` (`piece.<color>.<kind>`), inlined into the stylesheet by t
 Classic Staunton shapes in our own lines, on the 45 x 45 box the board has always used, about the same size and weight
 as the set they replaced (Colin M.L. Burnett's "cburnett" set, Oct 12 to Dec 1, 2026), so nothing on a board moves:
 
-- every piece but the pawn stands on the same two-step round plinth (a foot and a ring);
-- the pawn: a ball on a flat collar over a flared body. Its head, neck and foot are where every item, ride and town tag
-  expects them (head center 22.5, 13, radius 4; neck y 15.4; foot y 39.5). `components/Items.tsx` and `town/render.ts`
-  carry its outline as `PAWN_PATH`;
+- the knight, bishop and rook stand on the same two-step round plinth (a foot and a ring);
+- the pawn: today's proportions (Eric, Dec 1): a round head on a round collar over a full flared body, on a flat foot rim
+  of our own. Its head, neck and foot are where every item, ride and town tag expects them (head center 22.5, 13, radius 4;
+  neck y 15.4; foot y 39.5). `components/Items.tsx` and `town/render.ts` carry its outline as `PAWN_PATH`;
 - the knight: a horse's head and neck with two ears and a mane, facing left, on the plinth;
 - the bishop: a slim mitre with a slanted cut and a ball on top, on a collar and a waisted stem;
 - the rook: a waisted tower under a flared parapet with three merlons;
-- the queen: a five-pointed coronet with an orb, over a band and a waisted body;
-- the king: a domed crown with ribs and a solid cross, over the same band and body.
+- the queen: the standard Staunton queen (Eric, Dec 1: "more like the other queen"): a wide crown of five points with
+  balls (a larger center ball), over a broad skirt with our three bands;
+- the king: the standard Staunton king: two round lobes with a rim inside each, a center bulb and a solid cross with
+  flared arms, over the skirt with our three bands.
 
 White: white fill, black outline, black details. Black: black fill, black outline, details in light gray (`#ececec`), as
-the game has always drawn them; a black piece's plinth steps are drawn in the same gray so they read.
+the game has always drawn them; a black piece's plinth steps are drawn in the same gray so they read. Each black piece
+is its white piece filled: the same outline.
 
 ## Alfil's elephant (`alfil/elephant-<white|black>.svg`)
 
