@@ -14,8 +14,11 @@
  *
  *   npx tsx packages/sim/scripts/fairplay-duel-sim.ts [players=1000] [games=30]
  *
- * DUEL_SETS='name:levels.review=12,score.accFrom=600;…' adds threshold sets to compare (DUEL_GRID=1 prints one line a set);
- * DUEL_FIT=1 prints the fitted models only.
+ * DUEL_SETS='name:levels.review=12,fast.one=10;…' adds threshold sets to compare (DUEL_GRID=1 prints one line a set, real-length games:
+ * honest false flags and engine users flagged after games 1 / 2 / 3 by rating; DUEL_GRID=2 also the honest kinds flagged);
+ * DUEL_FIT=1 prints the fitted models only; DUEL_FASTDIAG=1 each kind's one-game evidence (the fast path's) by quantile;
+ * DUEL_ORACLE=<strength> how much more an engine user's move would tell with each position's own honest chances than with the model's
+ * features (an upper bound: the simulated honest players are shallow searches; docs/decisions/2026-12-01-duel-detection.md).
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
