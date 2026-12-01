@@ -7,6 +7,7 @@ import {
   duelCheat,
   duelFastGame,
   duelGameAbove,
+  duelGameAnchored,
   duelGameLevel,
   duelGameSignals,
   duelHonest,
@@ -166,7 +167,7 @@ describe("the level a game is read against: who they were going in", () => {
   it("past Maia's range (V2): the rating's top past levelMax, unless a climb anchors them within it", () => {
     expect(duelAnchor({ r: d.human.levelMax - a.rdTimes * 60 + 20, rd: 60 }, null)).toEqual({ level: d.human.levelMax, above: true });
     expect(duelAnchor({ r: d.human.levelMax - a.rdTimes * 60 - 20, rd: 60 }, null)).toEqual({ level: d.human.levelMax - 20, above: false });
-    // (A climber from 2000 to 2700 is read as who they were: within the range, a review can follow.)
+    // (A climber from 2000 to 2700 is read as who they were: within the range, its games anchored, so a watch, not past the range.)
     expect(duelAnchor({ r: 2700, rd: 50 }, { r: 2000, rd: 50 })).toEqual({ level: 2000 + a.rdTimes * 50 + a.growth, above: false });
     // (A new account seeded at 1900 from other modes: read at the top of the range with its wide deviation, but not past it, which is read
     // with a settled one. The delta review's N1: from its first game it was out of a review's reach.)
@@ -278,6 +279,17 @@ describe("a player's 1 v 1 level", () => {
     const v = duelLevel(games, 1500, NOW, bars);
     expect(v.score).toBeGreaterThanOrEqual(bars.levels.review);
     expect(v.level).toBe("watch");
+  });
+
+  it("back from a break, a game isn't anchored by its widened deviation alone (the final delta review's B1)", () => {
+    const r = RANKED_1V1.rating;
+    // (Settled at 1500, back after a break: its deviation 150, its rating and its level unchanged. Read with a settled deviation, it's not
+    // anchored, so a review can follow; with the widened one it read as anchored and counted toward a watch only.)
+    const level = Math.min(1500 + d.human.anchor.rdTimes * r.minRd, d.human.levelMax);
+    expect(duelGameAnchored({ rating: 1500, rd: 150, level })).toBe(false);
+    expect(duelGameAnchored({ rating: 1500, rd: r.minRd, level })).toBe(false);
+    // (A real climb still anchors: their level held 200 below their rating now.)
+    expect(duelGameAnchored({ rating: 1700, rd: 150, level: 1500 })).toBe(true);
   });
 
   it("a game anchored below who they are now counts toward a watch only, one game or many (the director's call, Dec 1)", () => {

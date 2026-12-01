@@ -230,7 +230,9 @@ export function duelGameAbove(g: Pick<DuelGameInput, "above" | "level" | "rating
  */
 export function duelGameAnchored(g: Pick<DuelGameInput, "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): boolean {
   if (typeof g.level !== "number" || g.rating === null) return false;
-  const top = g.rating + d.human.anchor.rdTimes * (g.rd ?? RANKED_1V1.rating.startRd);
+  // (Read with a settled deviation, as N1 reads `above`: a deviation widened by a break stays wide for games after the first back, and
+  // with it every one read as anchored put an engine user out of a review's reach. The final delta review's B1, Dec 1.)
+  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
   return g.level < clamp(top, d.human.levelMin, d.human.levelMax) - 0.5;
 }
 
