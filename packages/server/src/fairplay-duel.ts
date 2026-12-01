@@ -534,9 +534,8 @@ export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: str
 
 // ---------------- The case page ----------------
 
-/** A player's kept 1 v 1 games for the case page: each with its opponent, whether it was reported, and its check. */
-export async function duelEvidence(sql: Sql, userId: string): Promise<
-  {
+/** One kept 1 v 1 game as the case page shows it. */
+export type DuelEvidence = {
     id: string;
     color: Color;
     opponent: { id: string; name: string };
@@ -550,8 +549,13 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<
     summary: ReturnType<typeof duelCheckSummary>;
     rating: number | null;
     opp: number | null;
-  }[]
-> {
+};
+
+/**
+ * A player's kept 1 v 1 games for the case page (the newest 30: each with its opponent, whether it was reported, and its check), and the
+ * same games as core's duelLevel reads them (`inputs`, newest first; the case page's level comes from these, with no read of its own).
+ */
+export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
   const reported = new Set((await sql.all<{ match: string }>("SELECT DISTINCT match FROM reports WHERE target = ? AND match IS NOT NULL", userId)).map((r) => r.match));
   const rows = await sql.all<GameRow & { black_id: string; control: string; reason: string; name: string | null }>(
     `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.ended_at, g.checked, g.pre, u.name FROM ranked_1v1_games g
@@ -559,10 +563,13 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<
      WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at DESC LIMIT 30`,
     userId,
   );
-  return rows.map((r) => {
+  const inputs: DuelGameInput[] = [];
+  const games = rows.map((r) => {
     const color: Color = r.white_id === userId ? "w" : "b";
     const check = readCheck((parseJson<Checks>(r.checked) ?? {})[color], splitMoves(r), splitTimes(r));
     const pre = parseJson<Pre>(r.pre) ?? {};
+    if (check?.done && check.moves.length)
+      inputs.push({ at: r.ended_at, moves: check.moves, source: check.src, score: scoreOf(r.result, color), rating: pre[color]?.r ?? null, opp: pre[other(color)]?.r ?? null });
     return {
       id: r.id,
       color,
@@ -579,4 +586,5 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<
       opp: pre[other(color)]?.r ?? null,
     };
   });
+  return { games, inputs };
 }

@@ -9,14 +9,14 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
-import { checkDuelGames, duelEvidence, duelFlagList, duelRelevel, duelVerdict } from "./fairplay-duel.ts";
+import { checkDuelGames, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
 
@@ -478,7 +478,7 @@ export interface CaseDetail {
   /** Accounts that played online from the same device markers. */
   sameDevice: { id: string; name: string; status: string | null }[];
   /** Their kept ranked 1 v 1 games, newest first, each with its check (both devices', or the engine server's; fairplay-duel.ts). */
-  duels: Awaited<ReturnType<typeof duelEvidence>>;
+  duels: DuelEvidence[];
   /** Their 1 v 1 level now, from their checked games since the case's last decision (core duelLevel; null: a resident, or a deleted account). */
   duel: DuelVerdict | null;
 }
@@ -489,8 +489,8 @@ export interface CaseDetail {
  * town chat line (the words are for a moderator to read; the reviewer leaves those cases to a person anyway).
  */
 export async function caseDetail(sql: Sql, userId: string, opts: { email: boolean; lines?: boolean; limit?: number; now?: number } = { email: false }): Promise<CaseDetail | null> {
-  const found = await sql.first<{ id: string; name: string; created_at: number; email: string | null; google_sub: string | null }>(
-    "SELECT id, name, created_at, email, google_sub FROM users WHERE id = ?",
+  const found = await sql.first<{ id: string; name: string; created_at: number; email: string | null; google_sub: string | null; resident: number | null; duel_rating: number | null }>(
+    "SELECT u.id, u.name, u.created_at, u.email, u.google_sub, u.resident, r.rating AS duel_rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = ?",
     userId,
   );
   // A deleted account whose fair-play file outlives it (banned or in review; account-data.ts): its case, log and
@@ -524,9 +524,13 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
       return null;
     }
   };
+  const theCase = kept ?? (await caseOf(sql, userId));
+  // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
+  const duel = await duelEvidence(sql, userId);
+  const since = theCase?.decided_at ?? 0;
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: !!(u.email || u.google_sub), email: opts.email ? u.email : null, onlineMatches: online },
-    case: await caseOf(sql, userId),
+    case: theCase,
     reports: reports.map((r) => ({
       at: r.at,
       reason: r.reason,
@@ -549,8 +553,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     log,
     appeals,
     sameDevice,
-    duels: await duelEvidence(sql, userId),
-    duel: found ? await duelVerdict(sql, userId, opts.now ?? Date.now()) : null,
+    duels: duel.games,
+    duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now()) : null,
   };
 }
 
