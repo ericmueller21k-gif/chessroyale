@@ -16,7 +16,7 @@ import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, w
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
-import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence } from "./fairplay-duel.ts";
+import { checkDuelGames, duelBackInputs, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
 
@@ -529,6 +529,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
   const duel = await duelEvidence(sql, userId);
   const since = theCase?.decided_at ?? 0;
+  const duelBack = await duelBackInputs(sql, userId, opts.now ?? Date.now(), since);
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: !!(u.email || u.google_sub), email: opts.email ? u.email : null, onlineMatches: online },
     case: theCase,
@@ -555,7 +556,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     appeals,
     sameDevice,
     duels: duel.games,
-    duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now()) : null,
+    duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel, duelBack) : null,
   };
 }
 
@@ -875,15 +876,18 @@ ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decisi
 
 /** The review page's 1 v 1 tab, and how the case page explains a 1 v 1 level. */
 const DUEL_TAB = "1v1";
-const DUEL_ABOUT = `Every ranked 1 v 1 game is checked: both players' devices score its moves after the opening once it ends (a player's moves come from the other player's device, checked against their own's), the engine server where the devices are missing or disagree, or the game is suspicious, within its daily budget. A player's newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days) give the score: evidence (how much more their picks look like an engine's than an honest player's of the strength they show, the strongest run of ${FAIRPLAY.duel.minRun} or more of the newest games), accuracy well above what their rating shows, results far beyond their rating, a rating rise their accuracy doesn't explain. Watch from ${FAIRPLAY.duel.levels.watch}; review from ${FAIRPLAY.duel.levels.review} with evidence ${FAIRPLAY.duel.levels.evidenceMin} or more (their rank held). One game can be enough (the fast path): evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row, measured against the top of the rating their account had going in. A review reads only moves both devices agreed on, our residents' program scored (a game against a resident) or the engine server checked: numbers one device sent alone count toward a watch, and send the game to the engine server first. A device that disputes the other's numbers for its own player's moves sends the game there first, and disputes against ${FAIRPLAY.duel.disputeWatch} different opponents put the player at watch. Never a ban: a person decides.`;
+const DUEL_ABOUT = `Every ranked 1 v 1 game is checked: both players' devices score its moves after the opening once it ends (a player's moves come from the other player's device, checked against their own's), the engine server where the devices are missing or disagree, or the game is suspicious, within its daily budget. Then the human-move check: our residents' program prices every move with Maia-3, a model of how people at each level play, at the level the player was going in (the lower of their rating now and ${FAIRPLAY.duel.human.anchor.games} games ago plus ${FAIRPLAY.duel.human.anchor.growth}, both read generously). Evidence is how much likelier their moves are from someone using an engine on part of their moves than from that person (the engine share it reads is "p"; critical moments, where a person at that level usually goes wrong, have their own share). A player's newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days) give the score: evidence (the strongest run of ${FAIRPLAY.duel.minRun} or more of the newest games), accuracy well above what their rating shows, results far beyond their rating, a rating climb past what a person improves while their moves read as the player they were. Watch from ${FAIRPLAY.duel.levels.watch}; review from ${FAIRPLAY.duel.levels.review} with evidence ${FAIRPLAY.duel.levels.evidenceMin} or more (their rank held). One game can be enough (the fast path): evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row. At watch, their earlier games (at most ${FAIRPLAY.duel.human.back.games}) are priced again against who they were before them (the look-back): when that adds ${FAIRPLAY.duel.human.back.evidence} or more evidence over the same games against their own levels (the climb itself reads as an engine's), it's a review. A review reads only moves both devices agreed on, our residents' program scored (a game against a resident) or the engine server checked: numbers one device sent alone count toward a watch, and send the game to the engine server first. When the two devices dispute each other's numbers, one of them lied: the dispute is charged to both players until the engine server checks the side, then to the one whose device it disagrees with; disputes against ${FAIRPLAY.duel.disputeWatch} different opponents put a player at watch. Clock use isn't scored: each game shows the median think time at critical moments and at the rest, for you to weigh. Never a ban: a person decides.`;
 
 /** A 1 v 1 level's numbers in one line. */
 function duelNumbers(sg: DuelVerdict["signals"] | null, parts: DuelVerdict["parts"] | null): string {
   if (!sg || !parts) return "";
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
-  const fast = sg.fast ? ` · one game: <b>${sg.fast.evidence}</b> over ${sg.fast.counted} agreed moves${sg.fast.games === 2 ? " (two in a row)" : ""} (the bar ${sg.fast.bar}, against ${sg.fast.strength})` : "";
+  const share = (p: number | undefined) => (p === undefined ? "–" : `${Math.round(100 * p)}%`);
+  const fast = sg.fast ? ` · one game: <b>${sg.fast.evidence}</b> over ${sg.fast.counted} agreed moves${sg.fast.games === 2 ? " (two in a row)" : ""} (the bar ${sg.fast.bar}, against a person at ${sg.fast.level ?? "–"}, p ${share(sg.fast.p)})` : "";
   const disputes = sg.disputes ? ` · disputes against ${sg.disputes} opponents` : "";
-  return `evidence <b>${sg.evidence}</b>${sg.verified !== undefined && sg.verified !== sg.evidence ? ` (${sg.verified} on agreed moves)` : ""} over ${sg.runGames} games${fast}${disputes} · ${pct(sg.best, sg.counted)} of ${sg.counted} moves near the engine's best · hard finds ${sg.hardFinds}/${sg.hard} · strength ${sg.perf ?? "–"} (their rating shows ${sg.expected ?? "–"}) · results ${sg.points}/${sg.rated} (expected ${sg.expectedPoints}${sg.z === null ? "" : `, z ${sg.z}`}) · rating ${sg.from ?? "–"} → ${sg.to ?? "–"}${sg.unexplained === null ? "" : ` (${sg.unexplained} unexplained)`} · ${sg.server} of ${sg.games} games server-checked · parts: evidence ${parts.evidence}, accuracy ${parts.accuracy}, results ${parts.results}, rise ${parts.rise}`;
+  const human = sg.level !== undefined ? ` · against a person at <b>${sg.level ?? "–"}</b>: engine share p <b>${share(sg.p)}</b> (critical moments ${share(sg.pCrit)} of ${sg.crit ?? 0}) · <b>${sg.finds ?? 0}</b> moves a person almost never finds · ${sg.priced ?? 0} of ${sg.counted} moves priced` : "";
+  const back = sg.back ? ` · look-back: <b>${sg.back.climb}</b> from the climb (${sg.back.evidence} over ${sg.back.games} earlier games, ${sg.back.counted} moves, against a person at ${sg.back.level}, p ${share(sg.back.p)}; rating ${sg.back.from ?? "–"} then)` : "";
+  return `evidence <b>${sg.evidence}</b>${sg.verified !== undefined && sg.verified !== sg.evidence ? ` (${sg.verified} on agreed moves)` : ""} over ${sg.runGames} games${human}${fast}${back}${disputes} · ${pct(sg.best, sg.counted)} of ${sg.counted} moves near the engine's best · hard finds ${sg.hardFinds}/${sg.hard} · strength ${sg.perf ?? "–"} (their rating shows ${sg.expected ?? "–"}) · results ${sg.points}/${sg.rated} (expected ${sg.expectedPoints}${sg.z === null ? "" : `, z ${sg.z}`}) · rating ${sg.from ?? "–"} → ${sg.to ?? "–"}${sg.unexplained === null ? "" : ` (${sg.unexplained} past what a person improves)`} · ${sg.server} of ${sg.games} games server-checked · parts: evidence ${parts.evidence}, accuracy ${parts.accuracy}, results ${parts.results}, climb ${parts.rise}`;
 }
 
 /** The 1 v 1 tab: players at watch or review, the highest score first. */
@@ -912,12 +916,20 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   const by = !g.check ? "" : g.check.src === "server" ? "The engine server" : g.check.src === "resident" ? "Our residents' program" : "Both devices";
   const devices = n ? ` · devices: ${n.agreed} agreed, ${n.alone} from the other device alone, ${n.disputed} disputed, ${n.missing} missing${g.check?.sameDevice ? " (the two accounts share a device: every ply counted as disputed)" : ""}` : "";
   const sofar = g.check?.serverSoFar ? ` · the engine server so far: ${g.check.serverSoFar} moves` : "";
+  const h = g.human;
+  const secs = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
+  const human = h
+    ? `<br>Against a person at <b>${h.level}</b>: engine share p <b>${Math.round(100 * h.p)}%</b> · <b>${h.finds}</b> moves a person almost never finds · ${h.crit} critical moments · ${h.priced} moves priced by Maia · think time (median) at critical moments <b>${secs(h.critMs)}</b>, the rest ${secs(h.restMs)}`
+    : "";
   const sum = g.check
-    ? `<br>${by}${g.check.done ? "" : " (part done)"}${sofar}: near the engine's best on <b>${s.best}</b> of ${s.checked} moves checked · average loss <b>${s.avgLoss ?? "–"}</b> · plays like <b>${s.strength ?? "–"}</b>${devices}${g.check.want ? ` · <span class="pill">waiting for the engine server: ${esc(g.check.want)}</span>` : ""}`
+    ? `<br>${by}${g.check.done ? "" : " (part done)"}${sofar}: near the engine's best on <b>${s.best}</b> of ${s.checked} moves checked · average loss <b>${s.avgLoss ?? "–"}</b> · plays like <b>${s.strength ?? "–"}</b>${devices}${g.check.disputeSide ? ` · the engine server sided with ${g.check.disputeSide === "own" ? "this player's device (the other lied)" : g.check.disputeSide === "theirs" ? "the other device (this player's lied)" : "neither (it can't tell)"}` : ""}${g.check.want ? ` · <span class="pill">waiting for the engine server: ${esc(g.check.want)}</span>` : ""}${human}`
     : '<br><span class="muted">Not checked yet.</span>';
   const rows = g.check?.moves.length
-    ? `<details><summary>Moves</summary><div class="scroll"><table><tr><th>Ply</th><th>Pick</th><th>Engine's best</th><th>Rank</th><th>Loss</th><th>Think</th></tr>${g.check.moves
-        .map((m) => `<tr class="${m.rank === 1 ? "hard" : ""}"><td>${m.ply + 1}</td><td>${esc(m.move)}${m.alone ? ' <span class="muted">(one device)</span>' : ""}</td><td>${esc(m.best)}</td><td>${m.rank}</td><td>${m.loss}</td><td>${(m.thinkMs / 1000).toFixed(1)} s</td></tr>`)
+    ? `<details><summary>Moves</summary><div class="scroll"><table><tr><th>Ply</th><th>Pick</th><th>Engine's best</th><th>Rank</th><th>Loss</th><th>A person plays it</th><th>Think</th></tr>${g.check.moves
+        .map(
+          (m) =>
+            `<tr class="${m.find ? "review" : m.rank === 1 ? "hard" : ""}"><td>${m.ply + 1}</td><td>${esc(m.move)}${m.alone ? ' <span class="muted">(one device)</span>' : ""}${m.find ? " (a person almost never finds it)" : ""}</td><td>${esc(m.best)}</td><td>${m.rank}</td><td>${m.loss}</td><td>${m.person === undefined ? "–" : `${(100 * m.person).toFixed(1)}%`}</td><td>${(m.thinkMs / 1000).toFixed(1)} s${m.crit ? " (critical)" : ""}</td></tr>`,
+        )
         .join("")}</table></div></details>`
     : "";
   return `<div class="card">${head}${sum}${rows}</div>`;

@@ -5714,6 +5714,33 @@ export const FAIRPLAY = {
      * so honest false flags stay where they were (reports/fairplay-duel.md, "The fast path").
      */
     fast: { one: 11, two: 15, minCounted: 12, rdTimes: 2 },
+    /**
+     * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+     * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+     * fitted chances stand in until it has), as a mixture: a share of the moves an engine's, critical moments with their own share.
+     *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
+     *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
+     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone.
+     *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
+     *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
+     *     most this often (the case page).
+     *   - `climb`: a rating rise `from` or more past `anchor.growth`, beside `evidence` or more (their moves read as the player they were with
+     *     part of them an engine's), adds points (1 from `from`, one more each `per`, at most `max`).
+     *   - `back`: the look-back on a watch or review: their kept games before the window (at most `games`), measured against who they were
+     *     before them; `evidence` or more on verified moves is a review.
+     * reports/fairplay-duel.md has how each was set.
+     */
+    human: {
+      anchor: { games: 50, growth: 150, rdTimes: 2 },
+      levelMin: 1000,
+      levelMax: 2500,
+      floor: 0.03,
+      blend: 0.3,
+      critMistake: 0.5,
+      findMax: 0.15,
+      climb: { from: 150, per: 100, evidence: 6, max: 3 },
+      back: { games: 60, evidence: 20 },
+    },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,
     windowGames: 10,

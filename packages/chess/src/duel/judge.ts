@@ -5,7 +5,7 @@
  * (which works each report out again with the same code, so two honest devices' answers are identical: the browser engine is
  * deterministic, reports/judge-determinism.md).
  */
-import { DEFAULT_SETTINGS, FAIRPLAY, type DuelMove } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, duelScoredClasses, type DuelMove } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "../rules.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { judgedBoard, type JudgeJob, type JudgeReport } from "../judge.ts";
@@ -50,8 +50,11 @@ export function duelJudgeJob(fen: string, move: string, ply: number): JudgeJob {
   return { id: String(ply), fen, picks: [move], bots: [], seed: 0, rules: { botCandidateMoves: s.botCandidateMoves, botRandomMoveChance: s.botRandomMoveChance, botPowerUpLoss: s.botPowerUpLoss } };
 }
 
+/** A pick as the check records it: the move's numbers, and the scored moves near the best and good (what the human-move check prices). */
+export type DuelScored = Omit<DuelMove, "thinkMs"> & { classes: { near: string[]; good: string[] } };
+
 /** A pick as the check records it (without its time), from scores of moves in its position (each the mover's expected score); null without the pick's. */
-export function duelMoveFromScores(fen: string, move: string, ply: number, last: string | null, scores: readonly { move: string; expected: number }[]): Omit<DuelMove, "thinkMs"> | null {
+export function duelMoveFromScores(fen: string, move: string, ply: number, last: string | null, scores: readonly { move: string; expected: number }[]): DuelScored | null {
   const own = scores.find((s) => s.move === move);
   if (!own) return null;
   // (The best: the highest scored, the first of equals in the scores' order: the same on every device and on the server.)
@@ -70,11 +73,12 @@ export function duelMoveFromScores(fen: string, move: string, ply: number, last:
     near: scores.filter((s) => pts(s.expected) <= FAIRPLAY.deep.nearBestLoss).length,
     legal: legalOf(fen).length,
     ...(last && best.move.slice(2, 4) === last.slice(2, 4) ? { recapture: true } : {}),
+    classes: duelScoredClasses(scores),
   };
 }
 
 /** A device's report for one ply as the check records it, worked out by the judge's own code (judgedBoard); null if it doesn't hold together. */
-export function duelMoveFromReport(fen: string, move: string, ply: number, last: string | null, report: JudgeReport): Omit<DuelMove, "thinkMs"> | null {
+export function duelMoveFromReport(fen: string, move: string, ply: number, last: string | null, report: JudgeReport): DuelScored | null {
   const board = judgedBoard(duelJudgeJob(fen, move, ply), report);
   if (!board) return null;
   // (The judge's own order: its best first, then the top moves and the pick as scored.)
@@ -84,9 +88,24 @@ export function duelMoveFromReport(fen: string, move: string, ply: number, last:
   return duelMoveFromScores(fen, move, ply, last, scores);
 }
 
-/** A recorded pick, compact (the game's row has the move and its time): [ply, best, loss, rank, bestExp, gap, near, legal, recapture]. */
-export type DuelPacked = [number, string, number, number, number, number | null, number, number, 0 | 1];
-export const packDuelMove = (m: Omit<DuelMove, "thinkMs" | "move">): DuelPacked => [m.ply, m.best, m.loss, m.rank, m.bestExp, m.gap, m.near, m.legal, m.recapture ? 1 : 0];
+/**
+ * A recorded pick, compact (the game's row has the move and its time): [ply, best, loss, rank, bestExp, gap, near, legal, recapture, and
+ * the scored moves the human-move check prices: "<near the best, space-separated>|<good>"] (the last missing on a pick from before it).
+ */
+export type DuelPacked = [number, string, number, number, number, number | null, number, number, 0 | 1, string?];
+export const packDuelMove = (m: Omit<DuelMove, "thinkMs" | "move"> & { classes?: { near: readonly string[]; good: readonly string[] } }): DuelPacked => {
+  const p: DuelPacked = [m.ply, m.best, m.loss, m.rank, m.bestExp, m.gap, m.near, m.legal, m.recapture ? 1 : 0];
+  if (m.classes) p.push(`${m.classes.near.join(" ")}|${m.classes.good.join(" ")}`);
+  return p;
+};
+/** A packed pick's scored moves near the best and good (null: a pick from before the human-move check). */
+export function packedClasses(p: DuelPacked): { near: string[]; good: string[] } | null {
+  const c = p[9];
+  if (typeof c !== "string" || !c.includes("|")) return null;
+  const [near, good] = c.split("|");
+  const list = (x: string | undefined) => (x ? x.split(" ").filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)) : []);
+  return { near: list(near), good: list(good) };
+}
 export function unpackDuelMove(p: unknown, moves: readonly string[], times: readonly number[]): DuelMove | null {
   if (!Array.isArray(p) || p.length < 9) return null;
   const [ply, best, loss, rank, bestExp, gap, near, legal, recapture] = p as DuelPacked;

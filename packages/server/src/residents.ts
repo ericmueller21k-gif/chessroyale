@@ -14,6 +14,9 @@
  *                                               scored yet (one judge loop's share of them: slot K of N)
  *   POST /api/admin/residents/judge {game, reports} → the program's numbers for the person's moves, as the game's resident's
  *                                               (fairplay-duel.ts residentsJudgeList, residentJudging)
+ *   GET  /api/admin/residents/human?limit=N[&slot=K&slots=N] → fair play's 1 v 1 human-move check: ranked games' sides whose moves the
+ *                                               program hasn't priced with Maia yet (residentsHumanList)
+ *   POST /api/admin/residents/human {game, side, level, back, prices} → Maia's chances for those moves (residentHuman)
  *
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names
@@ -28,7 +31,7 @@ import { isAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
-import { JUDGE_BODY_MAX, residentJudging, residentsJudgeList } from "./fairplay-duel.ts";
+import { JUDGE_BODY_MAX, residentHuman, residentJudging, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
@@ -324,22 +327,29 @@ export async function handleResidents(
   opts: { now?: number; fetcher?: typeof fetch; access?: AccessCheck; rng?: Rng } = {},
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/admin/residents" && url.pathname !== "/api/admin/residents/beat" && url.pathname !== "/api/admin/residents/judge") return null;
+  if (!["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human"].includes(url.pathname)) return null;
   if (!env.DB) return notFound();
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = opts.now ?? Date.now();
   const who = await caller(request, env, sql, now, opts.access ?? ((r, e) => viaAccess(r, e, now, opts.fetcher)));
   if (!who) return notFound();
+  // (The program's loop `slot` of `slots`, one per core: the delta review of #1120, N-a.)
+  const n = Math.floor(Number(url.searchParams.get("slots") ?? 1));
+  const k = Math.floor(Number(url.searchParams.get("slot") ?? 0));
+  const slot = n > 1 && n <= 64 && k >= 0 && k < n ? { k, n } : null;
+  // (Fair play's 1 v 1 human-move check: the program prices every ranked game's moves with Maia; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/human")) {
+    if (request.method === "GET") return json(await residentsHumanList(sql, Number(url.searchParams.get("limit") ?? 3) || 3, slot));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentHuman(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
   // (Fair play's 1 v 1 check of a game against a resident: the program scores the person's moves; fairplay-duel.ts.)
   if (url.pathname.endsWith("/judge")) {
-    if (request.method === "GET") {
-      // (The program's judge loop `slot` of `slots`, one per core: the delta review of #1120, N-a.)
-      const n = Math.floor(Number(url.searchParams.get("slots") ?? 1));
-      const k = Math.floor(Number(url.searchParams.get("slot") ?? 0));
-      const slot = n > 1 && n <= 64 && k >= 0 && k < n ? { k, n } : null;
-      return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5, now, slot));
-    }
+    if (request.method === "GET") return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5, now, slot));
     if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
     if (residentsPaused(env)) return residentsPausedResponse();
     if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);

@@ -102,6 +102,13 @@ export const FAIRPLAY_SCHEMA = [
     verdict TEXT NOT NULL,
     at INTEGER NOT NULL
   )`,
+  // Ranked 1 v 1's human-move check (fairplay-duel.ts): each player's hidden rating and deviation before each of their last
+  // FAIRPLAY.duel.human.anchor.games checked games ([rating, deviation], oldest first: JSON), so the level a game is read against is who
+  // they were that many games before, whatever games were purged since. Gone with the account; a guest's moves with it.
+  `CREATE TABLE IF NOT EXISTS fairplay_duel_trail (
+    user_id TEXT PRIMARY KEY,
+    trail TEXT NOT NULL
+  )`,
   // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
     day TEXT PRIMARY KEY,
@@ -192,5 +199,7 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
     // (A guest's 1 v 1 level, unless the account has its own: worked out again after its next check.)
     s("UPDATE OR IGNORE fairplay_duel SET user_id = ?1 WHERE user_id = ?2", to, from),
     s("DELETE FROM fairplay_duel WHERE user_id = ?", from),
+    s("UPDATE OR IGNORE fairplay_duel_trail SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM fairplay_duel_trail WHERE user_id = ?", from),
   ];
 }

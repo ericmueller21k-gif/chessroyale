@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY } from "@chessroyale/core";
+import { FAIRPLAY, duelAnchorLevel } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { caseDetail } from "../src/admin.ts";
 import { caseOf, decide, reportPlayer } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRun, duelServerRun, judgeAsks, judgeRequest, residentJudging, residentsJudgeList, settleGame } from "../src/fairplay-duel.ts";
+import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRun, duelServerRun, judgeAsks, judgeRequest, residentHuman, residentJudging, residentsHumanList, residentsJudgeList, settleGame } from "../src/fairplay-duel.ts";
 import type { DeepSearch } from "../src/fairplay-deep.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -54,6 +54,19 @@ const human = (ply: number) => (m: string, played: boolean) => (played ? (Math.f
 function reports(moves: string[], who: { w: (ply: number) => (m: string, p: boolean) => number; b: (ply: number) => (m: string, p: boolean) => number }) {
   const fens = duelPositions(moves);
   return Object.fromEntries(duelJudgePlies(moves).map((p) => [String(p), report(fens[p]!, moves[p]!, (p % 2 === 0 ? who.w : who.b)(p))]));
+}
+
+/** Maia's chances as our residents' program would price a side: [near the engine's best, good] (a person almost never finds it, or plays it plainly). */
+const RARE = [0.03, 0.12] as const;
+const PLAIN = [0.5, 0.3] as const;
+
+/** Our residents' program pricing every side waiting (the human-move check), each side's moves at the chances given for it. */
+async function price(sql: Awaited<ReturnType<typeof setup>>["sql"], at: { w: readonly [number, number]; b: readonly [number, number] }, now: number) {
+  for (let i = 0; i < 50; i++) {
+    const { sides } = await residentsHumanList(sql, 20);
+    if (!sides.length) return;
+    for (const s of sides) await residentHuman(sql, { game: s.game, side: s.side, level: s.level, back: s.back, prices: Object.fromEntries(s.plies.map((p) => [p.ply, [at[s.side][0], at[s.side][1], at[s.side][0]]])) }, now);
+  }
 }
 
 async function setup() {
@@ -165,6 +178,7 @@ describe("a flag from the games, for a person", () => {
       const r = reports(moves, { w: () => engine, b: human });
       await acceptJudging(sql, ann, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
       await acceptJudging(sql, bob, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+      await price(sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
     }
     const c = await caseOf(sql, ann.id);
     expect(c?.status).toBe("review");
@@ -188,6 +202,7 @@ describe("a flag from the games, for a person", () => {
       const r = reports(moves, { w: () => engine, b: human });
       await acceptJudging(sql, ann, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
       await acceptJudging(sql, bob, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+      await price(sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
     }
     expect((await caseOf(sql, ann.id))?.status).toBe("review");
     await decide(sql, ann.id, "clear", "admin:someone", "a strong player; the games look human to me", T0 + 70 * MIN);
@@ -199,6 +214,7 @@ describe("a flag from the games, for a person", () => {
     const r = reports(moves, { w: () => engine, b: human });
     await acceptJudging(sql, ann, { game: id, reports: r }, T0 + 81 * MIN);
     await acceptJudging(sql, bob, { game: id, reports: r }, T0 + 81 * MIN);
+    await price(sql, { w: RARE, b: PLAIN }, T0 + 81 * MIN);
     const after = (await caseDetail(sql, ann.id, { email: false, now: T0 + 82 * MIN }))!.duel!;
     expect(after.signals.games).toBe(1);
     expect(after.reasons.join(" ")).toMatch(/one game reads as an engine's/);
@@ -304,6 +320,7 @@ describe("the review of #1120: disputes, moves one device sent alone, residents'
       // Ann's device alone: Bob's human moves forged as the engine's best. Bob's device never posts (his phone closed).
       await acceptJudging(sql, ann, { game: id, reports: reports(moves, { w: human, b: () => engine }) }, T0 + k * 10 * MIN + MIN);
       await duelRun(sql, null, T0 + k * 10 * MIN + (FAIRPLAY.duel.settleMinutes + 1) * MIN);
+      await price(sql, { w: PLAIN, b: RARE }, T0 + k * 10 * MIN + (FAIRPLAY.duel.settleMinutes + 2) * MIN);
     }
     expect((await caseOf(sql, bob.id))?.status ?? "none").not.toBe("review");
     expect((await duelFlagList(sql)).find((f) => f.userId === bob.id)).toMatchObject({ level: "watch" });
@@ -327,6 +344,8 @@ describe("the review of #1120: disputes, moves one device sent alone, residents'
     expect((await row(sql, id))!.fair_at).toBeNull();
     // The program's numbers (Ann played the engine's best): settled at once, agreed, and a review from this one game.
     expect(await residentJudging(sql, { game: id, reports: reports(moves, { w: () => engine, b: human }) }, T0 + 2 * MIN)).toEqual({ ok: true, settled: true });
+    // (Our program prices her moves: a person at her level almost never finds them.)
+    await price(sql, { w: RARE, b: PLAIN }, T0 + 3 * MIN);
     const s = await side(sql, id, "w");
     expect(s).toMatchObject({ src: "resident", done: true, n: { agreed: list.games[0]!.plies.length, alone: 0, disputed: 0, missing: 0 } });
     expect(JSON.parse((await row(sql, id))!.checked!).b).toBeUndefined();
@@ -435,7 +454,7 @@ describe("the review of #1120: disputes, moves one device sent alone, residents'
     expect((await duelRun(sql, null, T0 + 60 * MIN)).settled).toBeGreaterThan(0);
     expect(await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE fair_at IS NULL")).toEqual({ n: 0 });
     // (New accounts' first games tier 2, from their tenth on tier 3.)
-    expect(await duelDigestLine(sql, T0 + 60 * MIN)).toBe("**1 v 1:** review 0, watch 0; 0 games waiting to settle; the engine server: tier 2: 10 (the oldest 1 h), tier 3: 4 (the oldest 1 h).");
+    expect(await duelDigestLine(sql, T0 + 60 * MIN)).toBe("**1 v 1:** review 0, watch 0; 0 games waiting to settle; the engine server: tier 2: 10 (the oldest 1 h), tier 3: 4 (the oldest 1 h); 0 games waiting for the human-move check's prices.");
     await play(line(160, 12), T0 + 61 * MIN);
     expect(await duelDigestLine(sql, T0 + 61 * MIN + (FAIRPLAY.duel.residentWaitHours + FAIRPLAY.duel.alertHours + 1) * 3_600_000)).toMatch(/^⚠️ \*\*1 v 1:\*\*.* 1 games waiting to settle \(the oldest \d+ h\)/);
   });
@@ -447,6 +466,7 @@ describe("the review of #1120: disputes, moves one device sent alone, residents'
     const r = reports(moves, { w: () => engine, b: human });
     await acceptJudging(sql, ann, { game: id, reports: r }, T0 + MIN);
     await acceptJudging(sql, bob, { game: id, reports: r }, T0 + MIN);
+    await price(sql, { w: RARE, b: PLAIN }, T0 + MIN);
     expect((await caseOf(sql, ann.id))?.status).toBe("review");
     // The engine server finds her moves weren't the best after all.
     await checkDuelGames(sql, async (_f, ms) => ms.map((m, i) => ({ move: m, expected: i === 0 ? 0.2 : 0.5 })), ann.id, T0 + 2 * MIN, 1000);
@@ -564,5 +584,104 @@ describe("the delta review of #1120: who a dispute is charged to, the server fin
     expect(s.want ?? null).toBeNull();
     expect(s.wait).toBe(0);
     void ann;
+  });
+});
+
+describe("the human-move check (v2): the level, our program's prices, the look-back", () => {
+  const side = async (sql: Awaited<ReturnType<typeof setup>>["sql"], id: string, c: "w" | "b") => JSON.parse((await row(sql, id))!.checked ?? "{}")[c] ?? {};
+  /** Both devices agree on a game: Ann (White) the engine's moves, Bob a person's. */
+  const agreed = async (s: Awaited<ReturnType<typeof setup>>, moves: string[], at: number) => {
+    const id = await s.play(moves, at);
+    const r = reports(moves, { w: () => engine, b: human });
+    await acceptJudging(s.sql, s.ann, { game: id, reports: r }, at + MIN);
+    await acceptJudging(s.sql, s.bob, { game: id, reports: r }, at + MIN);
+    return id;
+  };
+
+  it("a settled game: each person's side read against who they were (their trail), its moves listed for pricing with their scored classes", async () => {
+    const s = await setup();
+    const moves = line(700);
+    const id = await agreed(s, moves, T0);
+    const w = await side(s.sql, id, "w");
+    // (A new account: the top of its rating; no trail yet.)
+    expect(w).toMatchObject({ L: duelAnchorLevel({ r: 1500, rd: 350 }, null), A: null });
+    expect(w.m[0]).toHaveLength(10);
+    expect(JSON.parse((await s.sql.first<{ trail: string }>("SELECT trail FROM fairplay_duel_trail WHERE user_id = ?", s.ann.id))!.trail)).toEqual([[1500, 350]]);
+    const { sides } = await residentsHumanList(s.sql, 20);
+    expect(sides.map((x) => x.side).sort()).toEqual(["b", "w"]);
+    const ws = sides.find((x) => x.side === "w")!;
+    expect(ws).toMatchObject({ game: id, level: w.L, back: false, moves });
+    expect(ws.plies).toHaveLength(w.m.length);
+    // Ann played the best every time: it's in the near class of each ply.
+    for (const p of ws.plies) expect(p.near).toContain(moves[p.ply]);
+    // A trail `anchor.games` long: the next game is read against that many games ago, plus growth.
+    const trail = Array.from({ length: FAIRPLAY.duel.human.anchor.games }, () => [1200, 60]);
+    await s.sql.run("UPDATE fairplay_duel_trail SET trail = ? WHERE user_id = ?", JSON.stringify(trail), s.ann.id);
+    await s.sql.run("UPDATE ranked_1v1 SET rating = 2000, rd = 60 WHERE user_id = ?", s.ann.id);
+    const id2 = await agreed(s, line(701), T0 + 60 * MIN);
+    const pre = JSON.parse((await row(s.sql, id2))!.pre!).w;
+    expect(await side(s.sql, id2, "w")).toMatchObject({ L: duelAnchorLevel({ r: pre.r, rd: pre.rd }, { r: 1200, rd: 60 }), A: 1200 });
+    expect(JSON.parse((await s.sql.first<{ trail: string }>("SELECT trail FROM fairplay_duel_trail WHERE user_id = ?", s.ann.id))!.trail)).toHaveLength(FAIRPLAY.duel.human.anchor.games);
+  });
+
+  it("the program's prices: only at the level asked, each a probability; with nothing left the game leaves the list; one game can then flag", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(710), T0);
+    const { sides } = await residentsHumanList(s.sql, 20);
+    const ws = sides.find((x) => x.side === "w")!;
+    const prices = Object.fromEntries(ws.plies.map((p) => [p.ply, [RARE[0], RARE[1], RARE[0]]]));
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level + 100, back: false, prices }, T0 + 2 * MIN)).toMatchObject({ ok: false, status: 409 });
+    // (Nonsense is dropped: out of range, or near and good past 1.)
+    const bad = { [ws.plies[0]!.ply]: [1.2, 0, 0], [ws.plies[1]!.ply]: [0.7, 0.7, 0.1] };
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, back: false, prices: bad }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+    expect(Object.keys((await side(s.sql, id, "w")).h.v)).toEqual([]);
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, back: false, prices }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 3 * MIN }))!;
+    expect(d.duel!.reasons.join(" ")).toMatch(/one game reads as an engine's: .* against a person at \d+/);
+    expect(d.duels[0]!.human).toMatchObject({ level: ws.level, priced: ws.plies.length });
+    expect(d.duels[0]!.check!.moves.some((m) => m.find && m.person === RARE[0])).toBe(true);
+    // Bob's side priced: nothing left, the game leaves the list.
+    const bs = sides.find((x) => x.side === "b")!;
+    expect(await residentHuman(s.sql, { game: id, side: "b", level: bs.level, back: false, prices: Object.fromEntries(bs.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])) }, T0 + 2 * MIN)).toEqual({ ok: true, done: true });
+    expect((await residentsHumanList(s.sql, 20)).sides).toEqual([]);
+  });
+
+  it("a side the engine server checks is priced again (its scored moves are its own); the level waits for it", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(720), T0);
+    await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
+    expect((await side(s.sql, id, "w")).h).toBeTruthy();
+    await checkDuelGames(s.sql, async (_f, ms) => ms.map((m, i) => ({ move: m, expected: i === 0 ? 0.6 : 0.5 })), s.ann.id, T0 + 3 * MIN, 1000);
+    const w = await side(s.sql, id, "w");
+    expect(w.src).toBe("server");
+    expect(w.h).toBeUndefined();
+    expect((await residentsHumanList(s.sql, 20)).sides.find((x) => x.game === id && x.side === "w")).toBeTruthy();
+  });
+
+  it("the look-back: at watch or review, earlier games are asked again at who they were before them, and read once priced", async () => {
+    const s = await setup();
+    const d = FAIRPLAY.duel;
+    // Earlier games, priced as a person's: then the newest ones as an engine's.
+    for (let k = 0; k < d.windowGames + 3; k++) {
+      const moves = line(730 + k);
+      const id = await s.play(moves, T0 + k * 10 * MIN);
+      const r = reports(moves, { w: k < 3 ? human : () => engine, b: human });
+      await acceptJudging(s.sql, s.ann, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+      await acceptJudging(s.sql, s.bob, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+      await price(s.sql, { w: k < 3 ? PLAIN : RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
+    }
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
+    // (Our program priced them as it went, the look-back's too: asked again here to watch the ask.)
+    const rows = await s.sql.all<{ id: string; checked: string }>("SELECT id, checked FROM ranked_1v1_games ORDER BY ended_at");
+    expect(rows.filter((r) => JSON.parse(r.checked).w.hbL !== undefined).map((r) => r.id)).toEqual(rows.slice(0, 3).map((r) => r.id));
+    for (const r of rows.slice(0, 3)) await s.sql.run("UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.w.hb'), human_wait = 1 WHERE id = ?", r.id);
+    const backs = (await residentsHumanList(s.sql, 20)).sides.filter((x) => x.back && x.side === "w");
+    expect(backs.length).toBe(3);
+    // (Who she was before them: the oldest of those games' own level.)
+    expect(backs[0]!.level).toBe((await side(s.sql, rows[0]!.id, "w")).L);
+    await price(s.sql, { w: PLAIN, b: PLAIN }, T0 + 200 * MIN);
+    const v = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 201 * MIN }))!.duel!;
+    expect(v.signals.back).toMatchObject({ games: 3, climb: 0 });
   });
 });

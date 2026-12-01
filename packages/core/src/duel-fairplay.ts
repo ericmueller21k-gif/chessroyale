@@ -41,6 +41,14 @@ export interface DuelMove {
    * a review, and at most `aloneCap` a game (the review of #1120, M2: an opponent's forged numbers alone must never put anyone in review).
    */
   alone?: boolean;
+  /**
+   * The human-move check (v2): Maia-3's chances for a person at the game's `level` (against the opponent's rating) in this position, summed
+   * over the judge's scored moves near the engine's best and good: [near the best, good] (the rest: a mistake). From our residents'
+   * program; missing until it has priced the position (v1's fitted chances stand in: duelHumanClasses).
+   */
+  human?: readonly [number, number];
+  /** Maia's chance a person at that level plays the move played (the case page's "a person finds this 3% of the time"). */
+  humanPlayed?: number;
 }
 
 /**
@@ -77,6 +85,13 @@ export interface DuelGameInput {
   caused?: number;
   /** Plies of theirs nobody has scored yet (the other device never sent them): the fast path reads what they could add. */
   missing?: number;
+  /**
+   * The level the human-move check reads this game against (duelAnchorLevel: who they were going in, read generously); missing for a game
+   * from before it, read from its rating alone. Its moves' `human` chances are a person's at this level.
+   */
+  level?: number | null;
+  /** Their rating `human.anchor.games` ranked games before this one (null: fewer games): the climb reads from it. */
+  anchor?: number | null;
 }
 
 export type DuelSettings = typeof FAIRPLAY.duel;
@@ -93,6 +108,19 @@ export const duelSkip = (m: DuelMove): SkipReason | null => skipReason(asFairMov
 export function duelOutcome(m: Pick<DuelMove, "rank" | "loss">, d: DuelSettings = FAIRPLAY.duel): 0 | 1 | 2 {
   if (nearBest(m)) return 0;
   return m.loss <= d.goodLoss ? 1 : 2;
+}
+
+/**
+ * The judge's scored moves of a position by outcome, as the human-move check prices them (Maia's chances summed over each): near the
+ * engine's best (within `deep.nearBestLoss` of the highest score, the best included) and good (within `goodLoss`); the rest is a mistake.
+ */
+export function duelScoredClasses(scores: readonly { move: string; expected: number }[], d: DuelSettings = FAIRPLAY.duel): { near: string[]; good: string[] } {
+  const top = Math.max(...scores.map((x) => x.expected));
+  const pts = (e: number) => Math.max(0, (top - e) * 100);
+  return {
+    near: scores.filter((x) => pts(x.expected) <= FAIRPLAY.deep.nearBestLoss).map((x) => x.move),
+    good: scores.filter((x) => pts(x.expected) > FAIRPLAY.deep.nearBestLoss && pts(x.expected) <= d.goodLoss).map((x) => x.move),
+  };
 }
 
 /** A hard position: the best move's nearest rival loses `hardGap` points or more (an only move, `signals.onlyGap`, isn't counted at all). */
@@ -141,12 +169,154 @@ export function duelMoveEvidence(m: DuelMove, strength: number, d: DuelSettings 
 export const duelExpected = (rating: number, d: DuelSettings = FAIRPLAY.duel): number => d.expect.at1500 + (d.expect.per100 * (rating - 1500)) / 100;
 export const duelRatingFor = (perf: number, d: DuelSettings = FAIRPLAY.duel): number => 1500 + ((perf - d.expect.at1500) * 100) / d.expect.per100;
 
+// ---------------- The human-move check (v2) ----------------
+
+/**
+ * The level the human-move check reads a game against (FAIRPLAY.duel.human.anchor; Eric, Dec 1: "what if somebody ... slowly cheats up to
+ * 2,000?"): who they were going in, read generously. The lower of the top of their rating now (rating + `rdTimes` deviations, as v1's
+ * fast path: a new account's 1500 ± 350 reads as 2200) and the top of their rating `anchor.games` ranked games before (`then`, with its
+ * own deviation then) plus `anchor.growth` (what a person improves in that many games). With fewer games, the top of their rating now
+ * alone. Between `levelMin` and `levelMax`. A real player improves slowly, so the lower one is never far below them; a climb built on the
+ * engine stays far above the player they were.
+ */
+export function duelAnchorLevel(now: { r: number; rd: number }, then: { r: number; rd: number } | null, d: DuelSettings = FAIRPLAY.duel): number {
+  const a = d.human.anchor;
+  const top = now.r + a.rdTimes * now.rd;
+  const was = then ? then.r + a.rdTimes * then.rd + a.growth : top;
+  return Math.round(clamp(Math.min(top, was), d.human.levelMin, d.human.levelMax));
+}
+
+/** A game's level: the one stored with it, else its rating's alone (a game from before the human-move check). */
+export function duelGameLevel(g: Pick<DuelGameInput, "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): number {
+  if (typeof g.level === "number") return g.level;
+  const r = RANKED_1V1.rating;
+  return duelAnchorLevel({ r: g.rating ?? r.start, rd: g.rd ?? r.startRd }, null, d);
+}
+
+/**
+ * A person's chances at `level` in this position: [near the engine's best, good, a mistake]. Maia-3's (`human`, from our residents'
+ * program) when it has priced the position, `human.blend` of them v1's fitted chances at the strength the level shows (duelHonest at
+ * duelExpected: people who play less like Maia's than the average person at their level); v1's alone until it has. Each at least
+ * `human.floor` (Maia isn't every person: one move a model calls rare never carries a flag alone).
+ */
+export function duelHumanClasses(m: Pick<DuelMove, "gap" | "near" | "human">, level: number, d: DuelSettings = FAIRPLAY.duel): [number, number, number] {
+  const fit = duelHonest(m, duelExpected(level, d), d);
+  const w = d.human.blend;
+  const raw: [number, number, number] = m.human ? [0, 1, 2].map((i) => (1 - w) * (i === 2 ? Math.max(0, 1 - m.human![0] - m.human![1]) : m.human![i]!) + w * fit[i]!) as [number, number, number] : fit;
+  const f = raw.map((x) => Math.max(d.human.floor, x));
+  const z = f[0]! + f[1]! + f[2]!;
+  return [f[0]! / z, f[1]! / z, f[2]! / z];
+}
+
+/** One counted move as the human-move check reads it. */
+export interface DuelRatio {
+  outcome: 0 | 1 | 2;
+  /** How much likelier an engine user is to play a move of this outcome here than a person at the level (the likelihood ratio). */
+  ratio: number;
+  /** A critical moment: a person at the level makes a mistake here at least `human.critMistake` of the time (the engine is switched on here). */
+  crit: boolean;
+  /** Near the engine's best where a person at the level finds that at most `human.findMax` of the time ("a move no person finds"). */
+  find: boolean;
+  /** Maia's chances were known (else v1's fitted chances stood in). */
+  priced: boolean;
+  alone: boolean;
+}
+
+/**
+ * One counted move against a person at `level`: its outcome, the engine user's chance of it over the person's (an engine user is near the
+ * engine's best at least as often as the person; its other chances keep their shape: duelCheat), and whether it's a critical moment.
+ */
+export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIRPLAY.duel): DuelRatio {
+  const outcome = duelOutcome(m, d);
+  const h = duelHumanClasses(m, level, d);
+  const c = duelCheat(m, d);
+  const q0 = Math.max(c[0], h[0]);
+  const rest = c[1] + c[2];
+  const e = [q0, (c[1] * (1 - q0)) / rest, (c[2] * (1 - q0)) / rest];
+  return { outcome, ratio: e[outcome]! / h[outcome]!, crit: h[2] >= d.human.critMistake, find: outcome === 0 && h[0] <= d.human.findMax, priced: !!m.human, alone: !!m.alone };
+}
+
+/**
+ * The mixture's evidence over some moves' ratios: the most, over an engine share p from 0 to 1, of Σ log(1 + p (ratio − 1)): the
+ * log-likelihood that a share p of the moves came from an engine and the rest from the person, against all of them the person's. Concave
+ * in p, so one maximum (safeguarded Newton). 0 at p = 0: a person's moves never make it negative.
+ */
+export function mixtureFit(ratios: readonly number[]): { evidence: number; p: number } {
+  let d0 = 0;
+  let d1 = 0;
+  for (const r of ratios) {
+    d0 += r - 1;
+    d1 += 1 - 1 / r;
+  }
+  if (!ratios.length || d0 <= 0) return { evidence: 0, p: 0 };
+  let p = 1;
+  if (d1 < 0) {
+    let lo = 0;
+    let hi = 1;
+    p = 0.5;
+    for (let it = 0; it < 40; it++) {
+      let g = 0;
+      let h = 0;
+      for (const r of ratios) {
+        const x = (r - 1) / (1 + p * (r - 1));
+        g += x;
+        h -= x * x;
+      }
+      if (g > 0) lo = p;
+      else hi = p;
+      const next = h < 0 ? p - g / h : (lo + hi) / 2;
+      const p2 = next > lo && next < hi ? next : (lo + hi) / 2;
+      if (Math.abs(p2 - p) < 1e-7) {
+        p = p2;
+        break;
+      }
+      p = p2;
+    }
+  }
+  let evidence = 0;
+  for (const r of ratios) evidence += Math.log(1 + p * (r - 1));
+  return { evidence: Math.max(0, evidence), p };
+}
+
+/** The mixture over some moves: critical moments and the rest each with their own engine share (selective use is modeled, not diluted). */
+export interface DuelMixture {
+  evidence: number;
+  /** The engine share over every move (one p), and at the critical moments alone. */
+  p: number;
+  pCrit: number;
+  moves: number;
+  crit: number;
+  finds: number;
+}
+
+/** The human-move check's evidence over some moves: the critical moments' mixture plus the rest's, and the engine shares it reads. */
+export function duelMixture(rs: readonly DuelRatio[]): DuelMixture {
+  const crit = rs.filter((r) => r.crit).map((r) => r.ratio);
+  const quiet = rs.filter((r) => !r.crit).map((r) => r.ratio);
+  const c = mixtureFit(crit);
+  const q = mixtureFit(quiet);
+  return { evidence: round2(c.evidence + q.evidence), p: round2(mixtureFit(rs.map((r) => r.ratio)).p), pCrit: round2(c.p), moves: rs.length, crit: crit.length, finds: rs.filter((r) => r.find).length };
+}
+
+/**
+ * A game's counted moves as the human-move check reads them (duelMoveRatio at the game's level): only those Maia has priced (our residents'
+ * program does within minutes; until then a move is left out, as a ply nobody scored is: the bars were set on Maia's chances).
+ */
+export function duelRatios(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): DuelRatio[] {
+  const level = duelGameLevel(g, d);
+  return countedMoves(g)
+    .filter((m) => m.human)
+    .map((m) => duelMoveRatio(m, level, d));
+}
+
 /** One player's side of one game, summed up. */
 export interface DuelGameSignals {
   /** Moves checked, and those that count (duelSkip); of those, the ones both devices, a resident's program or the server agreed on. */
   moves: number;
   counted: number;
   verifiedCounted: number;
+  /** Counted moves Maia has priced (the human-move check reads only these). */
+  priced: number;
   /** The engine rating over counted moves (core's matchPerf; null with none), and their average loss. */
   perf: number | null;
   avgLoss: number | null;
@@ -157,13 +327,17 @@ export interface DuelGameSignals {
   /** Hard positions (counted) and the engine's best found in them. */
   hard: number;
   hardFinds: number;
+  /** Critical moments, and moves near the engine's best a person at the level almost never finds. */
+  crit: number;
+  finds: number;
   /**
-   * The evidence, measured against `strength`: over every counted move, a single device's (`alone`) at most `aloneCap` (a watch reads
-   * it), and over the verified moves alone (a review reads only that).
+   * The human-move check's evidence over the priced moves: all of them (a single device's adding at most `aloneCap`: a watch reads it),
+   * and the verified ones alone (a review reads only that); the engine share it reads, and the level it's measured against.
    */
   evidence: number;
   verified: number;
-  strength: number;
+  p: number;
+  level: number;
 }
 
 /** A game's counted moves (duelSkip), all of them or only the verified ones. */
@@ -171,10 +345,8 @@ const countedMoves = (g: Pick<DuelGameInput, "moves">, verifiedOnly = false): Du
 const countedLosses = (g: Pick<DuelGameInput, "moves">, verifiedOnly = false): number[] => countedMoves(g, verifiedOnly).map((m) => m.loss);
 
 /**
- * The strength each game's evidence is measured against: the higher of what the player's rating shows (`duelExpected`; 1,500's with no
- * rating) and the strength of their other games here (core's matchPerf over their counted moves), never above `strengthCap`. Never the
- * game's own: a game played well would be measured against a stronger player and hide its own evidence. A strong newcomer is measured
- * against the strength they show, not their new rating; past the cap, playing like an engine is itself the evidence.
+ * v1's strength each game was measured against (kept for the simulation's fits): the higher of what the rating shows and the strength of
+ * the player's other games, never above `strengthCap`.
  */
 export function duelStrengths(games: readonly Pick<DuelGameInput, "moves" | "rating">[], d: DuelSettings = FAIRPLAY.duel): number[] {
   const losses = games.map((g) => countedLosses(g));
@@ -186,48 +358,47 @@ export function duelStrengths(games: readonly Pick<DuelGameInput, "moves" | "rat
   });
 }
 
-/** A game's signals, its evidence measured against `strength` (duelStrengths). */
-export function duelGameSignals(g: Pick<DuelGameInput, "moves">, strength: number, d: DuelSettings = FAIRPLAY.duel): DuelGameSignals {
+/** Evidence over some games' ratios: over verified moves, and over all of them with a single device's moves adding at most `aloneCap` a game. */
+function evidenceOf(games: readonly DuelRatio[][], d: DuelSettings): { all: DuelMixture; verified: DuelMixture; evidence: number } {
+  const verified = duelMixture(games.flatMap((rs) => rs.filter((r) => !r.alone)));
+  const all = duelMixture(games.flat());
+  const withAlone = games.filter((rs) => rs.some((r) => r.alone)).length;
+  return { all, verified, evidence: round2(Math.min(all.evidence, verified.evidence + d.aloneCap * withAlone)) };
+}
+
+/** A game's signals, its evidence measured against the game's level (duelGameLevel). */
+export function duelGameSignals(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): DuelGameSignals {
   const counted = countedMoves(g);
   const losses = counted.map((m) => m.loss);
-  const out = { best: 0, good: 0, mistakes: 0, hard: 0, hardFinds: 0, verifiedCounted: 0 };
-  let verified = 0;
-  let alone = 0;
+  const level = duelGameLevel(g, d);
+  const out = { best: 0, good: 0, mistakes: 0, hard: 0, hardFinds: 0 };
   for (const m of counted) {
-    const e = duelMoveEvidence(m, strength, d);
-    if (m.alone) alone += e.evidence;
-    else {
-      verified += e.evidence;
-      out.verifiedCounted++;
-    }
-    if (e.outcome === 0) out.best++;
-    else if (e.outcome === 1) out.good++;
+    const o = duelOutcome(m, d);
+    if (o === 0) out.best++;
+    else if (o === 1) out.good++;
     else out.mistakes++;
     if (duelHard(m, d)) {
       out.hard++;
-      if (e.outcome === 0) out.hardFinds++;
+      if (o === 0) out.hardFinds++;
     }
   }
+  const rs = duelRatios(g, d);
+  const e = evidenceOf([rs], d);
   return {
     moves: g.moves.length,
     counted: counted.length,
+    verifiedCounted: counted.filter((m) => !m.alone).length,
+    priced: rs.length,
     perf: matchPerf(losses),
     avgLoss: losses.length ? round2(losses.reduce((a, b) => a + b, 0) / losses.length) : null,
     ...out,
-    evidence: round2(verified + Math.min(d.aloneCap, alone)),
-    verified: round2(verified),
-    strength,
+    crit: e.all.crit,
+    finds: e.all.finds,
+    evidence: e.evidence,
+    verified: e.verified.evidence,
+    p: e.all.p,
+    level,
   };
-}
-
-/**
- * The strength the fast path measures one game against (FAIRPLAY.duel.fast): what an honest player shows at the top of the rating their
- * account had going in, its rating plus `rdTimes` deviations (a new account's is wide, so a strong newcomer is measured as a strong
- * player; a settled one's narrow), never above `strengthCap`. Rating-relative: a strong player needs more evidence.
- */
-export function duelFastStrength(g: Pick<DuelGameInput, "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): number {
-  const r = RANKED_1V1.rating;
-  return Math.round(Math.min(d.strengthCap, duelExpected((g.rating ?? r.start) + d.fast.rdTimes * (g.rd ?? r.startRd), d)));
 }
 
 /** The fast path's read of one game: its evidence over verified moves and over every known move, and what its unscored plies could add. */
@@ -239,28 +410,19 @@ export interface DuelFastGame {
   known: number;
   knownCounted: number;
   projected: number;
-  strength: number;
+  /** The level it's measured against, and the engine share it reads. */
+  level: number;
+  p: number;
 }
 
-/** One game as the fast path reads it (duelFastStrength's strength). */
-export function duelFastGame(g: Pick<DuelGameInput, "moves" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
-  const strength = duelFastStrength(g, d);
-  let evidence = 0;
-  let counted = 0;
-  let known = 0;
-  let knownCounted = 0;
-  for (const m of countedMoves(g)) {
-    const e = duelMoveEvidence(m, strength, d).evidence;
-    known += e;
-    knownCounted++;
-    if (!m.alone) {
-      evidence += e;
-      counted++;
-    }
-  }
+/** One game as the fast path reads it: the human-move check against the game's level (who they were going in). */
+export function duelFastGame(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "missing">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
+  const rs = duelRatios(g, d);
+  const v = duelMixture(rs.filter((r) => !r.alone));
+  const k = duelMixture(rs);
   const missing = g.missing ?? 0;
   const scale = g.moves.length ? (g.moves.length + missing) / g.moves.length : 1;
-  return { evidence: round2(evidence), counted, known: round2(known), knownCounted, projected: round2(known > 0 ? known * scale : known), strength };
+  return { evidence: v.evidence, counted: v.moves, known: k.evidence, knownCounted: k.moves, projected: round2(k.evidence * scale), level: duelGameLevel(g, d), p: v.p };
 }
 
 export type DuelLevel = "none" | "watch" | "review";
@@ -276,12 +438,22 @@ export interface DuelVerdict {
     solid: number;
     counted: number;
     /**
-     * The evidence: the strongest run of the newest games (`runGames` of them, at least `minRun` or all there are), their evidence added
-     * up; and the same over the moves both devices, a resident's program or the server agreed on (`verified`: a review reads only that).
+     * The human-move check's evidence: the strongest run of the newest games (`runGames` of them, at least `minRun` or all there are),
+     * over every move (a single device's adding at most `aloneCap` a game) and over the moves both devices, a resident's program or the
+     * server agreed on (`verified`: a review reads only that).
      */
     evidence: number;
     verified: number;
     runGames: number;
+    /** The engine share that run reads (over every move, and at the critical moments), and its critical moments. */
+    p: number;
+    pCrit: number;
+    crit: number;
+    /** Counted moves near the engine's best a person at their level almost never finds (`human.findMax`), and moves Maia priced. */
+    finds: number;
+    priced: number;
+    /** The level the newest game was measured against (who they were going in). */
+    level: number | null;
     /** Strength over all counted moves of the window, and what their rating shows (`duelExpected`). */
     perf: number | null;
     expected: number | null;
@@ -294,7 +466,11 @@ export interface DuelVerdict {
     points: number;
     expectedPoints: number;
     z: number | null;
-    /** Their rating at the window's first game and now, and the rise their accuracy doesn't explain. */
+    /**
+     * The climb: their rating `human.anchor.games` games before the newest (`from`) and now (`to`), and how much of it is past what a
+     * person improves (`unexplained`: the climb less `anchor.growth`, while their moves read as the player they were with part of them an
+     * engine's).
+     */
     from: number | null;
     to: number | null;
     unexplained: number | null;
@@ -302,11 +478,16 @@ export interface DuelVerdict {
     server: number;
     /**
      * The fast path: the strongest single game (or the newest two in a row) on verified moves, its evidence against the bar, the counted
-     * moves and the strength measured against (null: no game with `fast.minCounted` verified counted moves).
+     * moves, the level measured against and the engine share (null: no game with `fast.minCounted` verified counted moves).
      */
-    fast: { evidence: number; bar: number; counted: number; games: 1 | 2; strength: number } | null;
+    fast: { evidence: number; bar: number; counted: number; games: 1 | 2; level: number; p: number } | null;
     /** Different opponents in whose games the two devices disputed each other's numbers, still charged to this player (M1; D1). */
     disputes: number;
+    /**
+     * The look-back (`human.back`): their kept games before the window, measured against who they were before them (`evidence`), and what
+     * that adds over the same games against their own levels (`climb`: the climb's own evidence); null: not asked or not priced yet.
+     */
+    back: { games: number; counted: number; evidence: number; climb: number; p: number; level: number; from: number | null; to: number | null } | null;
   };
   parts: { evidence: number; accuracy: number; results: number; rise: number };
   /**
@@ -320,47 +501,63 @@ const elo = (me: number, opp: number) => 1 / (1 + 10 ** ((opp - me) / 400));
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** The strongest run of the newest games (the newest `minRun` or more, each run's evidence added up), and how many games it spans. */
-function strongestRun(evidence: readonly number[], d: DuelSettings): { evidence: number; games: number } {
-  let run = 0;
-  let best = -Infinity;
-  let games = 0;
-  evidence.forEach((e, i) => {
-    run += e;
-    if (i + 1 >= Math.min(d.minRun, evidence.length) && run > best) {
-      best = run;
-      games = i + 1;
+/**
+ * The look-back's games (FAIRPLAY.duel.human.back): their kept games before the window, priced against who they were before them (`games`:
+ * each game's `level` that one, its moves' `human` Maia's chances there) and the same games as they were checked (`own`: their own levels).
+ */
+export interface DuelBack {
+  games: readonly DuelGameInput[];
+  own: readonly DuelGameInput[];
+}
+
+/** The strongest run of the newest games (the newest `minRun` or more), each run's evidence worked out over its moves together. */
+function strongestRun(games: readonly DuelRatio[][], d: DuelSettings): { e: ReturnType<typeof evidenceOf>; games: number; ver: DuelMixture } {
+  let best: ReturnType<typeof evidenceOf> | null = null;
+  let bestGames = 0;
+  let ver: DuelMixture | null = null;
+  const from = Math.min(d.minRun, games.length);
+  for (let k = Math.max(1, from); k <= games.length; k++) {
+    const e = evidenceOf(games.slice(0, k), d);
+    if (!best || e.evidence > best.evidence) {
+      best = e;
+      bestGames = k;
     }
-  });
-  return { evidence: evidence.length ? round2(best) : 0, games };
+    if (!ver || e.verified.evidence > ver.evidence) ver = e.verified;
+  }
+  const none = evidenceOf([], d);
+  return { e: best ?? none, games: bestGames, ver: ver ?? none.verified };
 }
 
 /**
  * A player's 1 v 1 level from their checked games (any order; only `at` within `windowDays`, at most `windowGames` of the newest).
- * `rating`: their hidden rating now (null: unknown). Two ways to a flag:
- *   - **Over the games:** the evidence adds up over them; accuracy, results and a rise past what accuracy explains add points; a review
- *     also needs `levels.evidenceMin` evidence, so results and ratings never flag anyone alone. Nothing with fewer than `minGames` solid
- *     games (`minCounted` counted moves or more each).
+ * `rating`: their hidden rating now (null: unknown). Every counted move is read by the human-move check: how much likelier an engine user
+ * is to play it than a person at the game's level (who they were going in: duelAnchorLevel), as a mixture (a share of the moves an
+ * engine's, critical moments with their own share). Three ways to a flag:
+ *   - **Over the games:** the evidence of the strongest run of the newest games; accuracy, results and a climb past what a person
+ *     improves add points; a review also needs `levels.evidenceMin` evidence, so results and ratings never flag anyone alone. Nothing
+ *     with fewer than `minGames` solid games (`minCounted` counted moves or more each).
  *   - **The fast path** (`fast`): one game with `fast.one` evidence or more over `fast.minCounted` verified counted moves, or the newest
- *     two in a row with `fast.two`, each measured against the top of the rating their account had going in (duelFastStrength).
+ *     two in a row with `fast.two`.
+ *   - **The look-back** (`back`, the server's on a watch or review: their kept games before the window, measured against who they were
+ *     before them): `human.back.evidence` or more on verified moves is a review.
  * A review reads only verified moves (both devices agreed, a resident's program or the engine server); every move a single device sent
  * counts toward a watch (at most `aloneCap` a game), and the games whose unverified moves would carry more go to the server first.
- * Disputes on their own moves against `disputeWatch` different opponents: a watch.
+ * Disputes against `disputeWatch` different opponents: a watch.
  */
-export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
+export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel, back: DuelBack | null = null): DuelVerdict {
   const recent = games
     .filter((g) => g.at > now - d.windowDays * 86_400_000 && g.at <= now)
     .sort((a, b) => b.at - a.at)
     .slice(0, d.windowGames);
-  const strengths = duelStrengths(recent, d);
-  const each = recent.map((g, i) => ({ g, s: duelGameSignals(g, strengths[i]!, d) }));
-  const solid = each.filter((x) => x.s.counted >= d.minCounted).length;
-  const solidVerified = each.filter((x) => x.s.verifiedCounted >= d.minCounted).length;
-  const sum = (f: (x: (typeof each)[number]) => number) => each.reduce((t, x) => t + f(x), 0);
+  const ratios = recent.map((g) => duelRatios(g, d));
+  // (Solid: a game with `minCounted` priced counted moves or more.)
+  const solid = ratios.filter((rs) => rs.length >= d.minCounted).length;
+  const solidVerified = ratios.filter((rs) => rs.filter((r) => !r.alone).length >= d.minCounted).length;
   // The evidence: the strongest run of the newest games, so an account that starts copying an engine is read from when it started, not
   // held back by the honest games before (a change, as CUSUM finds one). Over every move (a watch), and verified moves only (a review).
-  const all = strongestRun(each.map((x) => x.s.evidence), d);
-  const ver = strongestRun(each.map((x) => x.s.verified), d);
+  const run = strongestRun(ratios, d);
+  const allEv = run.e.evidence;
+  const verEv = run.ver.evidence;
   const losses = recent.flatMap((g) => countedLosses(g));
   const perf = matchPerf(losses);
   const perfVerified = matchPerf(recent.flatMap((g) => countedLosses(g, true)));
@@ -373,30 +570,28 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const expectedPoints = rated.reduce((t, g) => t + elo(g.rating!, g.opp!), 0);
   const variance = rated.reduce((t, g) => t + elo(g.rating!, g.opp!) * (1 - elo(g.rating!, g.opp!)), 0);
   const z = rated.length >= d.minGames && variance > 0 ? round2((points - expectedPoints) / Math.sqrt(variance)) : null;
-  // The rise: from the window's oldest game's rating to now, less what their accuracy shows them to be.
-  const oldest = [...recent].reverse().find((g) => g.rating !== null);
-  const from = oldest?.rating ?? null;
+  // The climb: from their rating `anchor.games` games before the newest to now, past what a person improves, while their moves read as
+  // the player they were with part of them an engine's (the run's engine share).
+  const from = recent[0]?.anchor ?? null;
   const to = rating;
-  const unexplainedBy = (p: number | null) => (from !== null && to !== null && p !== null ? Math.round(to - from - Math.max(0, duelRatingFor(p, d) - from)) : null);
-  const unexplained = unexplainedBy(perf);
+  const h = d.human;
+  const unexplained = from !== null && to !== null ? Math.round(to - from - h.anchor.growth) : null;
   const sc = d.score;
-  const partsOf = (evidence: number, p: number | null) => {
-    const un = unexplainedBy(p);
-    return {
-      evidence: clamp(evidence * sc.evidencePer, 0, sc.evidenceMax),
-      accuracy: p !== null && expected !== null && p - expected >= sc.accFrom ? clamp(1 + (p - expected - sc.accFrom) / sc.accPer, 0, sc.accMax) : 0,
-      results: z !== null && z >= sc.zFrom ? clamp(1 + (z - sc.zFrom) * sc.zPer, 0, sc.zMax) : 0,
-      rise: un !== null && un >= sc.riseFrom ? clamp(1 + (un - sc.riseFrom) / sc.risePer, 0, sc.riseMax) : 0,
-    };
-  };
+  const partsOf = (evidence: number, p: number | null) => ({
+    evidence: clamp(evidence * sc.evidencePer, 0, sc.evidenceMax),
+    accuracy: p !== null && expected !== null && p - expected >= sc.accFrom ? clamp(1 + (p - expected - sc.accFrom) / sc.accPer, 0, sc.accMax) : 0,
+    results: z !== null && z >= sc.zFrom ? clamp(1 + (z - sc.zFrom) * sc.zPer, 0, sc.zMax) : 0,
+    // (Only beside evidence: their moves read as the player they were with part of them an engine's.)
+    rise: unexplained !== null && unexplained >= h.climb.from && evidence >= h.climb.evidence ? clamp(1 + (unexplained - h.climb.from) / h.climb.per, 0, h.climb.max) : 0,
+  });
   const total = (p: ReturnType<typeof partsOf>) => round2(p.evidence + p.accuracy + p.results + p.rise);
-  const parts = partsOf(all.evidence, perf);
+  const parts = partsOf(allEv, perf);
   const score = total(parts);
-  const scoreVerified = total(partsOf(ver.evidence, perfVerified));
+  const scoreVerified = total(partsOf(verEv, perfVerified));
   // The fast path: each game alone, and each two in a row (newest first), on verified moves; on every known move for the server's order.
   const f = d.fast;
   const fg = recent.map((g) => duelFastGame(g, d));
-  type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; strength: number; at: number[] };
+  type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; level: number; p: number; at: number[] };
   let fast: Hit | null = null;
   let fastCross = false;
   const pending = new Set<number>();
@@ -406,9 +601,11 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     const one = fg[i]!;
     const pair = i + 1 < fg.length ? fg[i + 1]! : null;
     const tries: Hit[] = [];
-    if (one.counted >= f.minCounted) tries.push({ evidence: one.evidence, bar: f.one, counted: one.counted, games: 1, strength: one.strength, at: [i] });
-    if (pair && one.counted + pair.counted >= f.minCounted)
-      tries.push({ evidence: round2(one.evidence + pair.evidence), bar: f.two, counted: one.counted + pair.counted, games: 2, strength: Math.max(one.strength, pair.strength), at: [i, i + 1] });
+    if (one.counted >= f.minCounted) tries.push({ evidence: one.evidence, bar: f.one, counted: one.counted, games: 1, level: one.level, p: one.p, at: [i] });
+    if (pair && one.counted + pair.counted >= f.minCounted) {
+      const both = duelMixture([...ratios[i]!, ...ratios[i + 1]!].filter((r) => !r.alone));
+      tries.push({ evidence: both.evidence, bar: f.two, counted: one.counted + pair.counted, games: 2, level: Math.max(one.level, pair.level), p: both.p, at: [i, i + 1] });
+    }
     for (const t of tries) {
       const cross = t.evidence >= t.bar;
       if (cross && !fastCross) fast = t;
@@ -421,32 +618,47 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     if (unverified(i) && !crossed1 && k1.n >= f.minCounted && k1.ev >= f.one) pending.add(i);
     if (pair && (unverified(i) || unverified(i + 1))) {
       const k2 = knownOf(i + 1);
-      const crossed2 = one.counted + pair.counted >= f.minCounted && one.evidence + pair.evidence >= f.two;
+      const crossed2 = tries.some((t) => t.games === 2 && t.evidence >= t.bar);
       if (!crossed2 && k1.n + k2.n >= f.minCounted && k1.ev + k2.ev >= f.two) for (const j of [i, i + 1]) if (unverified(j)) pending.add(j);
     }
   }
+  // The look-back: the kept games before the window, against who they were before them (the server's, once they're at watch or review),
+  // less the same games against their own levels: only what the climb itself adds counts (a steady player's earlier games add nothing).
+  const backOf = (gs: readonly DuelGameInput[]) => duelMixture(gs.flatMap((g) => duelRatios(g, d).filter((r) => !r.alone)));
+  const backVer = back?.games.length ? backOf(back.games) : null;
+  const backOwn = back?.own.length ? backOf(back.own) : null;
+  const backClimb = backVer ? round2(Math.max(0, backVer.evidence - (backOwn?.evidence ?? 0))) : 0;
+  const backCross = !!backVer && backClimb >= h.back.evidence;
+  const backFrom = back?.games.length ? ([...back.games].sort((a, b) => a.at - b.at).find((g) => g.rating !== null)?.rating ?? null) : null;
   const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0 || (g.caused ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
   const lv = d.levels;
-  const reviewVerified = solidVerified >= d.minGames && scoreVerified >= lv.review && ver.evidence >= lv.evidenceMin;
-  const reviewAll = solid >= d.minGames && score >= lv.review && all.evidence >= lv.evidenceMin;
-  const watchVerified = solidVerified >= d.minGames && scoreVerified >= lv.watch && ver.evidence >= lv.watchEvidence;
-  const watchAll = solid >= d.minGames && score >= lv.watch && all.evidence >= lv.watchEvidence;
+  const reviewVerified = solidVerified >= d.minGames && scoreVerified >= lv.review && verEv >= lv.evidenceMin;
+  const reviewAll = solid >= d.minGames && score >= lv.review && allEv >= lv.evidenceMin;
+  const watchVerified = solidVerified >= d.minGames && scoreVerified >= lv.watch && verEv >= lv.watchEvidence;
+  const watchAll = solid >= d.minGames && score >= lv.watch && allEv >= lv.watchEvidence;
   // (Games waiting on the server first never raise the level on their own: one forged game must not open a case. The delta review, S-a.)
-  const level: DuelLevel = reviewVerified || fastCross ? "review" : watchAll || watchVerified || reviewAll || disputes >= d.disputeWatch ? "watch" : "none";
+  const level: DuelLevel = reviewVerified || fastCross || backCross ? "review" : watchAll || watchVerified || reviewAll || disputes >= d.disputeWatch ? "watch" : "none";
   // (A watch or review read from moves a single device sent, more than the verified ones carry: those games go to the server first.)
   if ((reviewAll && !reviewVerified && !fastCross) || (watchAll && !watchVerified && level === "watch")) recent.forEach((_, i) => unverified(i) && pending.add(i));
+  const flat = ratios.flat();
   const signals: DuelVerdict["signals"] = {
     games: recent.length,
     solid,
     counted: losses.length,
-    evidence: all.evidence,
-    verified: ver.evidence,
-    runGames: all.games,
+    evidence: allEv,
+    verified: verEv,
+    runGames: run.games,
+    p: run.e.all.p,
+    pCrit: run.e.all.pCrit,
+    crit: run.e.all.crit,
+    finds: flat.filter((r) => r.find).length,
+    priced: flat.filter((r) => r.priced).length,
+    level: recent.length ? duelGameLevel(recent[0]!, d) : null,
     perf,
     expected,
-    best: sum((x) => x.s.best),
-    hard: sum((x) => x.s.hard),
-    hardFinds: sum((x) => x.s.hardFinds),
+    best: recent.reduce((t, g) => t + countedMoves(g).filter((m) => duelOutcome(m, d) === 0).length, 0),
+    hard: recent.reduce((t, g) => t + countedMoves(g).filter((m) => duelHard(m, d)).length, 0),
+    hardFinds: recent.reduce((t, g) => t + countedMoves(g).filter((m) => duelHard(m, d) && duelOutcome(m, d) === 0).length, 0),
     rated: rated.length,
     points,
     expectedPoints: round2(expectedPoints),
@@ -455,22 +667,27 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     to: to === null ? null : Math.round(to),
     unexplained,
     server: recent.filter((g) => g.source === "server").length,
-    fast: fast && { evidence: fast.evidence, bar: fast.bar, counted: fast.counted, games: fast.games, strength: fast.strength },
+    fast: fast && { evidence: fast.evidence, bar: fast.bar, counted: fast.counted, games: fast.games, level: fast.level, p: fast.p },
     disputes,
+    back:
+      back && backVer
+        ? { games: back.games.length, counted: backVer.moves, evidence: backVer.evidence, climb: backClimb, p: backVer.p, level: duelGameLevel(back.games[0]!, d), from: backFrom === null ? null : Math.round(backFrom), to: to === null ? null : Math.round(to) }
+        : null,
   };
   const roundParts = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, round2(v)])) as DuelVerdict["parts"];
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const fastGames = fast ? fast.at.map((i) => recent[i]!) : [];
   const reasons = [
-    `1 v 1: ${recent.length} games (${solid} with ${d.minCounted}+ counted moves), score ${score}: evidence ${all.evidence}${ver.evidence !== all.evidence ? ` (${ver.evidence} on agreed moves)` : ""} over the newest ${all.games} games (${losses.length} counted moves in all), ${pct(signals.best, losses.length)} near the engine's best, hard finds ${signals.hardFinds}/${signals.hard}`,
+    `1 v 1: ${recent.length} games (${solid} with ${d.minCounted}+ counted moves), score ${score}: evidence ${allEv}${verEv !== allEv ? ` (${verEv} on agreed moves)` : ""} over the newest ${run.games} games (${losses.length} counted moves in all) against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best`,
     ...(fastCross && fast
-      ? [`${fast.games === 1 ? "one game" : "two games in a row"} ${fast.games === 1 ? "reads" : "read"} as an engine's: evidence ${fast.evidence} over ${fast.counted} agreed counted moves (the bar ${fast.bar}), against an honest player of strength ${fast.strength}${fastGames.length ? ` (ended ${fastGames.map((g) => new Date(g.at).toISOString().slice(0, 16).replace("T", " ")).join(", ")} UTC)` : ""}`]
+      ? [`${fast.games === 1 ? "one game" : "two games in a row"} ${fast.games === 1 ? "reads" : "read"} as an engine's: evidence ${fast.evidence} over ${fast.counted} agreed counted moves (the bar ${fast.bar}), against a person at ${fast.level}, an engine's on ${Math.round(100 * fast.p)}% of moves${fastGames.length ? ` (ended ${fastGames.map((g) => new Date(g.at).toISOString().slice(0, 16).replace("T", " ")).join(", ")} UTC)` : ""}`]
       : []),
+    ...(backCross && signals.back ? [`their climb reads as an engine's: their earlier games against who they were before them (a person at ${signals.back.level}) carry ${signals.back.climb} more evidence than against their own levels (${signals.back.evidence} over ${signals.back.games} games, ${signals.back.counted} counted moves, an engine's on ${Math.round(100 * signals.back.p)}% of moves); rating ${signals.back.from ?? "?"} then, ${signals.back.to ?? "?"} now`] : []),
     ...(pending.size ? [`${pending.size} game${pending.size === 1 ? "" : "s"} with moves one device sent alone or never scored, waiting for the engine server first`] : []),
     ...(disputes >= d.disputeWatch ? [`their device and the other player's disagreed on the numbers (one of the two lied; the engine server's check says which) in games against ${disputes} different opponents`] : []),
     ...(roundParts.accuracy ? [`strength ${perf} against ${expected} for their rating`] : []),
     ...(roundParts.results ? [`results ${points} of ${rated.length} against ${signals.expectedPoints} expected (z ${z})`] : []),
-    ...(roundParts.rise ? [`rating ${signals.from} to ${signals.to}, ${unexplained} more than their accuracy explains`] : []),
+    ...(roundParts.rise ? [`rating ${signals.from} to ${signals.to} over their last ${h.anchor.games} games, ${unexplained} past what a person improves, while their moves read as a ${signals.level} player's with ${Math.round(100 * signals.p)}% of them an engine's`] : []),
   ];
   const serverFirst = [...pending].map((i) => recent[i]!.id).filter((id): id is string => !!id);
   return { level, score, reasons: level === "none" ? [] : reasons, signals, parts: roundParts, serverFirst };
