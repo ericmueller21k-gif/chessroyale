@@ -11,3 +11,7 @@ capture's second sound less muted, "the exact rhythm", then its pitch.)
   were not re-leveled: the new defaults measure within 0.04 dB of the old by the script's own measure. The picker's
   ids and labels are unchanged, so every stored pick still works.
 - **Checked in the game:** through the game's own sound path (its 6 kHz low-pass); the numbers are in the PR.
+- **Every chess sound is ours** (Eric, Dec 1, by the director: the Handbook is to say the chess sounds are all
+  original, made from scratch): the picker's nine options from Kenney's CC0 pack are removed, not remade (Eric had not
+  heard remakes; fewer, known-good options beat nine unheard ones). The picker is now five moves and four captures; a
+  device that had picked a removed option hears the default.

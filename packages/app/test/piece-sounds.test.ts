@@ -35,12 +35,12 @@ describe("piece sounds: the picks and where they're kept", () => {
     const m = device();
     let ps = await load();
     ps.setPieceSound("move", "classic-deep");
-    ps.setPieceSound("capture", "double-knock");
+    ps.setPieceSound("capture", "classic-deep-double");
     expect(m.get(PIECE_SOUND_KEYS.move)).toBe("classic-deep");
-    expect(m.get(PIECE_SOUND_KEYS.capture)).toBe("double-knock");
+    expect(m.get(PIECE_SOUND_KEYS.capture)).toBe("classic-deep-double");
     ps = await load();
     expect(ps.pieceSound("move").id).toBe("classic-deep");
-    expect(ps.pieceSound("capture").id).toBe("double-knock");
+    expect(ps.pieceSound("capture").id).toBe("classic-deep-double");
   });
 
   it("falls back to the default for an unknown or old stored id, and picking one stores the default", async () => {
@@ -68,20 +68,25 @@ describe("piece sounds: the picks and where they're kept", () => {
     }
   });
 
-  it("a pick of the classics from before Oct 12 (id \"wood\") is the classic again, and every wood pick since is kept", async () => {
+  it("a pick of the classics from before Oct 12 (id \"wood\") is the classic again, every pick of ours since is kept, and a removed option reads as the default", async () => {
     device({ [PIECE_SOUND_KEYS.move]: "wood", [PIECE_SOUND_KEYS.capture]: "wood" });
     let ps = await load();
     expect(ps.pieceSound("move").label).toBe("Classic knock");
     expect(ps.pieceSound("capture").label).toBe("Classic double knock");
-    const since = {
-      move: ["light-wood", "wood-tap", "bright-wood", "ringing-wood", "deep-wood"],
-      capture: ["heavy-wood", "double-knock", "short-wood", "wood-block", "big-wood"],
-    };
-    for (let i = 0; i < 5; i++) {
-      device({ [PIECE_SOUND_KEYS.move]: since.move[i]!, [PIECE_SOUND_KEYS.capture]: since.capture[i]! });
+    // Every option since that is still ours is kept; Kenney's nine (removed Dec 1: every chess sound is ours) read as the default.
+    const kept = { move: ["classic-light", "classic-deep", "classic-soft", "wood-tap"], capture: ["classic-light-double", "classic-deep-double", "classic-soft-double", "wood"] };
+    for (let i = 0; i < 4; i++) {
+      device({ [PIECE_SOUND_KEYS.move]: kept.move[i]!, [PIECE_SOUND_KEYS.capture]: kept.capture[i]! });
       ps = await load();
-      expect(ps.pieceSound("move").id).toBe(since.move[i]);
-      expect(ps.pieceSound("capture").id).toBe(since.capture[i]);
+      expect(ps.pieceSound("move").id).toBe(kept.move[i]);
+      expect(ps.pieceSound("capture").id).toBe(kept.capture[i]);
+    }
+    const gone = { move: ["light-wood", "bright-wood", "ringing-wood", "deep-wood", "light-wood"], capture: ["heavy-wood", "double-knock", "short-wood", "wood-block", "big-wood"] };
+    for (let i = 0; i < 5; i++) {
+      device({ [PIECE_SOUND_KEYS.move]: gone.move[i]!, [PIECE_SOUND_KEYS.capture]: gone.capture[i]! });
+      ps = await load();
+      expect(ps.pieceSound("move").file).toBe("/sounds/move.mp3");
+      expect(ps.pieceSound("capture").file).toBe("/sounds/capture.mp3");
     }
   });
 
@@ -91,35 +96,26 @@ describe("piece sounds: the picks and where they're kept", () => {
     expect(ps.pieceSound("move").id).toBe("wood");
     const heard: string[] = [];
     ps.onPieceSoundChange(() => heard.push(ps.pieceSound("move").id));
-    expect(ps.setPieceSound("move", "deep-wood").id).toBe("deep-wood");
-    expect(ps.pieceSound("move").id).toBe("deep-wood");
-    expect(heard).toEqual(["deep-wood"]);
+    expect(ps.setPieceSound("move", "classic-deep").id).toBe("classic-deep");
+    expect(ps.pieceSound("move").id).toBe("classic-deep");
+    expect(heard).toEqual(["classic-deep"]);
   });
 });
 
 describe("piece sounds: the options", () => {
-  it("in order: the classic default, its three variations, then the other wooden options", () => {
+  it("in order: the classic default, its three variations, then our Wooden tap: every option is ours (Eric, Dec 1)", () => {
     expect(MOVE_SOUNDS.map((o) => o.label)).toEqual([
       "Classic knock",
       "Classic light",
       "Classic deep",
       "Classic soft",
-      "Light wood",
       "Wooden tap",
-      "Bright wood",
-      "Ringing wood",
-      "Deep wood",
     ]);
     expect(CAPTURE_SOUNDS.map((o) => o.label)).toEqual([
       "Classic double knock",
       "Classic light double",
       "Classic deep double",
       "Classic soft double",
-      "Heavy wood",
-      "Double knock",
-      "Short wood",
-      "Wood block",
-      "Big wood",
     ]);
   });
 });
@@ -140,7 +136,7 @@ describe("piece sounds: the files", () => {
     ["capture", CAPTURE_SOUNDS],
   ] as const) {
     it(`${kind}: all wood, unique ids and labels, each file small and credited in SOURCES.md with its source, author and license`, () => {
-      expect(list.length).toBe(9);
+      expect(list.length).toBe(kind === "move" ? 5 : 4);
       // (Eric, Oct 12: wooden sounds, not chips or clicks; the classics are wooden knocks, ours since Dec 1.)
       for (const o of list) expect(`${o.id} ${o.label}`).toMatch(/wood|knock|classic/i);
       expect(new Set(list.map((o) => o.id)).size).toBe(list.length);
@@ -152,7 +148,7 @@ describe("piece sounds: the files", () => {
         const row = rows.get(o.file.replace("/sounds/", ""));
         expect(row, `${o.file} in SOURCES.md`).toBeDefined();
         expect(row, o.file).toContain(`**${o.label}**`);
-        expect(row).toMatch(/\| (CC0 1\.0|Ours, no third-party rights) \|$/);
+        expect(row).toMatch(/\| Ours, no third-party rights \|$/);
       }
     });
   }
@@ -215,7 +211,8 @@ describe("piece sounds: the classics are ours (Eric, Dec 1, 2026: \"Do letter A 
 
   it("no GPL sound is left: no PyChess file, row, notice, credit or source archive", () => {
     expect([...rows.values()].filter((row) => /GPL/.test(row))).toEqual([]);
-    for (const row of rows.values()) expect(row).not.toMatch(/pychess|mov2|capture2/i);
+    for (const row of rows.values()) expect(row).not.toMatch(/pychess|mov2|capture2|kenney|CC0/i);
+    for (const row of rows.values()) expect(row).toMatch(/\| Ours, no third-party rights \|$/);
     expect(existsSync(new URL("../public/sounds/pychess-sounds-source.tar.gz", import.meta.url))).toBe(false);
     expect(read("../public/licenses/third-party.txt")).not.toMatch(/pychess|piece sounds/i);
     const faq = read("../src/faq/content.ts");

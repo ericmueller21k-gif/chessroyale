@@ -4,7 +4,7 @@ import { CAPTURE_SOUNDS, CASTLE_SOUND, MOVE_SOUNDS } from "../packages/app/src/p
 
 /**
  * Settings → Sound: the Move sound and Capture sound pickers (Eric, Oct 11; all wood, Oct 12), and the Reveal sound
- * beside them (Oct 15). The classic knocks (ours since Dec 1) by default, then their variations and the other wood; ▶ plays
+ * beside them (Oct 15). The classic knocks (ours since Dec 1) by default, then their variations and our Wooden tap (every option ours, Dec 1); ▶ plays
  * one without picking it (loading only that file); a pick is kept on the device; the first tap (as a game starts)
  * loads only the picked sounds; every option's file decodes in the browser, starts on its hit and is as loud as the
  * classic; and the classics are credited. Each list is collapsed until a tap on its title row (Oct 24).
@@ -32,12 +32,12 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   await openSound(page, "Capture sound");
   const move = page.getByRole("radiogroup", { name: "Move sound" });
   const capture = page.getByRole("radiogroup", { name: "Capture sound" });
-  await expect(move.getByRole("radio")).toHaveCount(9);
-  await expect(capture.getByRole("radio")).toHaveCount(9);
+  await expect(move.getByRole("radio")).toHaveCount(5);
+  await expect(capture.getByRole("radio")).toHaveCount(4);
   // The classics until you pick.
   await expect(move.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic knock/);
   await expect(capture.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic double knock/);
-  // The classic first, its three variations next, then the other wood (Eric, Oct 12).
+  // The classic first, its three variations next, then our Wooden tap (every option ours: Eric, Dec 1).
   const names = (g: typeof move) => g.getByRole("radio").locator("strong").allTextContents();
   expect(await names(move)).toEqual(MOVE_SOUNDS.map((o) => o.label));
   expect(await names(capture)).toEqual(CAPTURE_SOUNDS.map((o) => o.label));
@@ -45,17 +45,17 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   for (const name of await capture.getByRole("radio").allTextContents()) expect(name).toMatch(/wood|knock|classic/i);
 
   // ▶ plays one without picking it: its file loads then.
-  const ringing = page.waitForResponse((r) => r.url().endsWith("/sounds/pieces/move-ringing-wood.mp3") && r.ok());
-  await page.getByRole("button", { name: "Play Ringing wood" }).click();
+  const ringing = page.waitForResponse((r) => r.url().endsWith("/sounds/pieces/move-classic-deep.mp3") && r.ok());
+  await page.getByRole("button", { name: "Play Classic deep", exact: true }).click();
   await ringing;
   await expect(move.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic knock/);
 
   // Pick one of each (picking plays it too).
   await move.getByRole("radio", { name: /^Wooden tap/ }).click();
-  await capture.getByRole("radio", { name: /^Double knock/ }).click();
+  await capture.getByRole("radio", { name: /^Classic soft double/ }).click();
   await expect(move.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Wooden tap/);
-  await expect(capture.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Double knock/);
-  expect(await page.evaluate(() => (window as any).__soundLog)).toEqual(["preview:move:ringing-wood", "preview:move:wood-tap", "preview:capture:double-knock"]);
+  await expect(capture.getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic soft double/);
+  expect(await page.evaluate(() => (window as any).__soundLog)).toEqual(["preview:move:classic-deep", "preview:move:wood-tap", "preview:capture:classic-soft-double"]);
 
   // Kept on the device: the same after a reload.
   requested.length = 0;
@@ -64,15 +64,15 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
   await openSound(page, "Move sound");
   await openSound(page, "Capture sound");
   await expect(page.getByRole("radiogroup", { name: "Move sound" }).getByRole("radio", { checked: true })).toHaveAccessibleName(/^Wooden tap/);
-  await expect(page.getByRole("radiogroup", { name: "Capture sound" }).getByRole("radio", { checked: true })).toHaveAccessibleName(/^Double knock/);
-  expect(await page.evaluate(() => [localStorage.getItem("brc.moveSound"), localStorage.getItem("brc.captureSound")])).toEqual(["wood-tap", "double-knock"]);
+  await expect(page.getByRole("radiogroup", { name: "Capture sound" }).getByRole("radio", { checked: true })).toHaveAccessibleName(/^Classic soft double/);
+  expect(await page.evaluate(() => [localStorage.getItem("brc.moveSound"), localStorage.getItem("brc.captureSound")])).toEqual(["wood-tap", "classic-soft-double"]);
 
   // The first tap loads the picked sounds, the classics (the defaults: the judge's gavel is built from them) and
   // castling's classic knock, not the other options; ▶ then loads the one it plays.
-  await page.getByRole("button", { name: "Play Big wood" }).click();
+  await page.getByRole("button", { name: "Play Classic deep double" }).click();
   await expect
     .poll(() => pieceFiles(requested), { timeout: 10_000 })
-    .toEqual(["/sounds/capture.mp3", "/sounds/castle.mp3", "/sounds/move.mp3", "/sounds/pieces/capture-big-wood.mp3", "/sounds/pieces/capture-double-knock.mp3", "/sounds/pieces/move-wood-tap.mp3"]);
+    .toEqual(["/sounds/capture.mp3", "/sounds/castle.mp3", "/sounds/move.mp3", "/sounds/pieces/capture-classic-deep.mp3", "/sounds/pieces/capture-classic-soft.mp3", "/sounds/pieces/move-wood-tap.mp3"]);
 
   // A move in a game plays the pick: "move", rendered as the game plays it, is the classic with that picked, and the
   // Wooden tap once it's picked (and loaded: until then the default stands in).
@@ -103,8 +103,8 @@ test("piece sounds: pick a move and a capture sound, hear one, and they're kept 
 test("piece sounds: each Sound list is collapsed when Settings opens, a tap opens it with every ▶, and it's collapsed again after a reload or a visit elsewhere", async ({ page }) => {
   await page.goto("/settings");
   const lists = [
-    { title: "Move sound", pick: "Classic knock", count: 9 },
-    { title: "Capture sound", pick: "Classic double knock", count: 9 },
+    { title: "Move sound", pick: "Classic knock", count: 5 },
+    { title: "Capture sound", pick: "Classic double knock", count: 4 },
     { title: "Reveal sound", pick: "Steel pan", count: 6 },
   ];
   const head = (title: string) => page.getByRole("button", { name: title });
@@ -171,7 +171,7 @@ test("piece sounds: the classics and their variations are credited as ours, and 
 test("piece sounds: every option decodes, starts on its hit and is as loud as the classic", async ({ page }) => {
   await page.goto("/settings");
   const paths: string[] = [...MOVE_SOUNDS, ...CAPTURE_SOUNDS].map((o) => o.file);
-  expect(paths).toHaveLength(18);
+  expect(paths).toHaveLength(9);
   paths.push(CASTLE_SOUND);
   // Decoded by the browser (an mp3's padding included) and heard as a phone plays it in the game (high-passed at
   // 200 Hz, the game's 6 kHz low-pass): the loudest 30 ms, against the classic move or capture. (Castling's classic

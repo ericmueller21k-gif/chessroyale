@@ -1,25 +1,31 @@
-# Our own move, capture and castling sounds: no PyChess audio left
+# Every chess sound is ours: our own move, capture and castling knocks; no PyChess, no Kenney; and no Colosseum cheer
 
-**Eric, Dec 1** (after six rounds of listening, ours beside the old): "Yep, you got it now. Do letter A over B. A is the way to go. Good work."
+**Eric, Dec 1**, on our knocks beside the old: "Yep, you got it now. Do letter A over B. A is the way to go. Good work." On the cheer: "I actually don't even want that cheering sound in the Coliseum anyway. It's just obnoxious after testing it."
 
 ## What changed (player-visible)
-- **Move and capture defaults** are ours: `scripts/make-sounds.py` makes them from nothing. Byte for byte the files Eric picked on `stills/own-sounds` (sha256 `30caafa3…`, `c6e89b31…`); same length, loudness and byte size as before.
-- **Castling** is the new move knock twice, at the old sound's timing (298 ms apart, the first 2.7 dB under) and loudness. **Eric has not heard it**: the old one was a deeper thud (mostly 200–500 Hz); ours is the brighter move knock.
-- **The six "classic" variations** are regenerated from our defaults by `scripts/piece-sounds.py` (same pitch, EQ and decay steps). Picker ids and labels unchanged, so stored picks still work.
-- **Removed:** `pychess-sounds-source.tar.gz`, `scripts/sounds-source.py`, PyChess's rows in `SOURCES.md`, its section in `licenses/third-party.txt`, the FAQ credit (now "made by HunChess"), code comments. `LICENSES.md`, `docs/areas/hub.md`, `ops.md`, `packages/chess/data/SOURCES.md` updated. Decision: `docs/decisions/2026-12-01-own-sounds.md`.
+- **Move and capture defaults** are ours, made from nothing by `scripts/make-sounds.py`: byte for byte the files Eric picked on `stills/own-sounds` (sha256 `30caafa3…`, `c6e89b31…`); same length, loudness and byte size as before.
+- **Castling** is the new move knock twice, at the old sound's timing (298 ms apart, the first 2.7 dB under) and loudness. **Eric has not heard it**: the old one was a deeper thud; ours is the brighter move knock.
+- **The six "classic" variations** are regenerated from our defaults (`scripts/piece-sounds.py`, same pitch, EQ and decay steps).
+- **The picker is 5 moves and 4 captures** (was 9 and 9): Kenney's nine CC0 options are removed, not remade (Eric hasn't heard remakes). A saved pick of a removed option plays the default. Kept ids and labels are unchanged.
+- **The Colosseum:** a queen taken plays no cheer. The crowd's jump, the capture sound and the ambient crowd are as before.
+- **Credits:** PyChess (GPL-3.0) and Gregor Quendel (CC BY 4.0) are gone from the FAQ, `licenses/third-party.txt`, `SOURCES.md` / `CREDITS.md` and `LICENSES.md`, with `pychess-sounds-source.tar.gz`, `cheer.mp3` and `scripts/sounds-source.py`. Decisions: `docs/decisions/2026-12-01-own-sounds.md`, `…-no-colosseum-cheer.md`.
+
+## The chess sound files left (9), each ours
+`sounds/move.mp3`, `capture.mp3`, `castle.mp3` (`make-sounds.py`); `sounds/pieces/move-classic-{light,deep,soft}.mp3`, `capture-classic-{light,deep,soft}.mp3`, `move-wood-tap.mp3` (`piece-sounds.py`). All synthesized in code; no samples or recordings.
 
 ## Checked in the game's sound path (Chromium decode, then the 6 kHz low-pass)
-Below 6 kHz the filter changes every band by 1 dB or less. Highs after the filter, dB against each sound's total (old → new): move 3–4 kHz −16 → −13, 4–6 kHz −22 → −17, 6–9 kHz −26 → −24; capture 3–4 kHz 5 → 6, 4–6 kHz 0 → 1, 6–9 kHz −13 → −14. The crispness and texture survive; nothing is dulled.
+Below 6 kHz the filter moves every band 1 dB or less. Highs after it, dB against each sound's total (old → new): move 3–4 kHz −16 → −13, 4–6 kHz −22 → −17, 6–9 kHz −26 → −24; capture 5 → 6, 0 → 1, −13 → −14. Nothing is dulled. (A measured spectrum, not a recording of a match.)
 
 ## Lane and tests
-Targeted (sounds, credits, license notices; no logic). Ran: typecheck; all `packages/app` unit tests (224 files, 3,259 passed); `e2e/piece-sounds.spec.ts` and `e2e/sound.spec.ts` on phone (7 passed).
+Targeted. Ran: typecheck; all `packages/app` and `packages/server` unit tests (337 files, 5,018 passed); on phone `e2e/piece-sounds.spec.ts` (5), `e2e/sound.spec.ts` (2), and `colosseum.spec.ts`'s sound test (1): all passed.
 
 **Changed checks (old → new):**
-- `piece-sounds.test.ts`: "the classics are PyChess's (GPL-3.0), credited" (5 tests: PyChess rows, GPL rows, notice, FAQ link, Oct 12 decision) → "the classics are ours" (4 tests: made by `make-sounds.py`, same byte sizes, variation rows, and no GPL or PyChess row, notice, credit or archive). The license regex no longer allows `GPL-3.0`.
-- `sounds-source.test.ts`: removed with the archive it checked (3 tests).
-- `piece-sounds.spec.ts`: "credited to PyChess (GPL-3.0), with the license served" → "credited as ours, and no PyChess credit or file is served".
+- `piece-sounds.test.ts`: "the classics are PyChess's (GPL-3.0), credited" (5 tests) → "the classics are ours" (4: made by `make-sounds.py`, same byte sizes, variation rows, and no GPL, PyChess, Kenney or CC0 row, notice, credit or archive). Options: 9 each → 5 and 4; allowed licenses `CC0 | Ours | GPL-3.0` → `Ours` only; "every wood pick since is kept" → ours kept, the nine removed ids read as the default.
+- `sounds-source.test.ts`: removed with the archive (3 tests).
+- `colosseum-sounds.test.ts`: "the cheer (CC BY 4.0) is credited…" → "no cheer: its file, sound and credit are gone; the ambience's source stays".
+- `piece-sounds.spec.ts`: "credited to PyChess (GPL-3.0), with the license served" → "credited as ours, and no PyChess credit or file is served"; picks use Classic deep / Classic soft double / Classic deep double instead of Ringing wood / Double knock / Big wood; counts 9, 9, 18 → 5, 4, 9.
+- `colosseum.spec.ts`: `jump()` logs `colosseumCheer:running` → logs no cheer and fetches no cheer file.
 
 ## For the director
-- **Handbook PR #1118** moves the FAQ credit to `packages/app/internal/faq-content.ts:1346` and repeats it in `docs/internal/handbook.md:767` and a comment at `src/handbook/content.ts:381`; whichever merges second needs those three lines changed, and `piece-sounds.test.ts` reads `src/faq/content.ts`.
-- **Kenney's options were not re-leveled** (no pack here): the new defaults measure −19.98 / −20.61 dB by the script against the old −19.95 / −20.57. On this machine Kenney's files read about 0.4 dB under the defaults, as they did before this PR.
-- `SOURCES.md` still says, once, that the replaced knocks were PyChess's and were only measured: history, not a credit.
+- **Not done, waiting on #1118:** the Handbook `CREDITS` line and `handbook.test.ts` (drop "PyChess", the tarball path, "Gregor Quendel", "CC BY 4.0"; check "all original" and "No AI music or sound generators were used."). #1118 also carries the old credit in `packages/app/internal/faq-content.ts` and `docs/internal/handbook.md:767`, and moves the FAQ file my two tests read (`src/faq/content.ts`).
+- `SOURCES.md` still says, as history, that the replaced knocks were PyChess's (only measured) and that Kenney's nine were removed.

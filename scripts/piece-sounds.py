@@ -8,26 +8,23 @@ option is wood (Eric, Oct 12: "slightly different wooden sounds, not chips or cl
 - "Classic light", "Classic deep", "Classic soft" (and the captures' "... double"): close variations of the classic
   knocks, made here from make-sounds.py's own samples (before the mp3, so there is no second lossy pass) by a small
   pitch shift (resampling), a gentle high-shelf EQ and a slightly shorter or longer decay (VARIATIONS, below). Ours.
-- The rest: Kenney's CC0 *Impact Sounds*, or made here (ours, no license needed).
+- "Wooden tap": made here from nothing. (Kenney's nine CC0 options were removed on Dec 1, 2026: every chess sound
+  is ours.)
 
 Every file is trimmed to start on its hit (so it lands with the piece), faded out, and leveled to the classic knock of
 its kind: the loudest 30 ms, heard through a phone speaker (high-passed at 200 Hz) and the game's own 6 kHz low-pass,
 matches sounds/move.mp3 (moves) or sounds/capture.mp3 (captures). Sources and licenses: sounds/SOURCES.md.
 
-    # for Kenney's, put the CC0 pack, unzipped, in a folder first: https://kenney.nl/assets/impact-sounds -> <dir>/
-    python3 scripts/piece-sounds.py <dir> [name ...]   # needs numpy and ffmpeg; names default to all
-    python3 scripts/piece-sounds.py --ours [name ...]  # only ours: the classic variations and the tap (no download)
+    python3 scripts/piece-sounds.py [name ...]   # needs numpy and ffmpeg; names default to all
 """
-import glob, importlib.util, math, os, subprocess, sys
+import importlib.util, math, os, subprocess, sys
 import numpy as np
 
 SR = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOUNDS = os.path.join(HERE, "../packages/app/public/sounds")
 OUT = os.path.join(SOUNDS, "pieces")
-ARGS = sys.argv[1:]
-PACKS = None if not ARGS or ARGS[0] == "--ours" else ARGS[0]
-ONLY = set(ARGS[1:])
+ONLY = set(a for a in sys.argv[1:] if a != "--ours")
 
 
 def load(path):
@@ -35,13 +32,6 @@ def load(path):
     kind = ["-f", "mp3"] if path.endswith(".mp3") else []
     raw = subprocess.run(["ffmpeg", "-v", "error", *kind, "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def pack(name):
-    hits = glob.glob(os.path.join(PACKS, "**", name), recursive=True)
-    if not hits:
-        sys.exit(f"{name} not found under {PACKS}")
-    return load(hits[0])
 
 
 def biquad(x, kind, f, q=0.707):
@@ -217,65 +207,15 @@ def wood_tap():
     return strike([(1180, 1.0, 0.0075), (2650, 0.42, 0.0042), (610, 0.55, 0.011), (4100, 0.12, 0.0025)], 0.09, noise=(0.45, 0.0005, "bandpass", 2600), seed=6)
 
 
-# --- Kenney's (CC0) ---------------------------------------------------------------------------------------------
-
-def light_wood():
-    return trim(pack("impactWood_light_000.ogg"))
-
-
-def ringing_wood():
-    return trim(pack("impactWood_light_004.ogg"))
-
-
-def deep_wood():
-    return trim(pack("impactWood_light_003.ogg"))
-
-
-def bright_wood():
-    # A smaller piece: pitched up three semitones.
-    return trim(pitch(pack("impactWood_light_002.ogg"), 3))
-
-
-def heavy_wood():
-    return trim(pack("impactWood_medium_002.ogg"))
-
-
-def double_knock():
-    # Piece on piece, then the board: a light knock, then a heavy one 45 ms later (as the old capture did).
-    return place([(0, light_wood(), 0.7), (0.045, trim(pack("impactWood_medium_000.ogg")), 1.0)], 0.32)
-
-
-def big_wood():
-    return trim(pack("impactWood_heavy_003.ogg"))
-
-
-def short_wood():
-    return trim(pack("impactWood_medium_003.ogg"))
-
-
-def wood_block():
-    # A hollow block: pitched up two semitones.
-    return trim(pitch(pack("impactWood_medium_004.ogg"), 2))
-
-
-# name: (make, kind it's leveled against, length seconds, fade seconds, ours). The classic variations first.
+# name: (make, kind it's leveled against, length seconds, fade seconds). The classic variations first.
 FILES = {
-    "move-classic-light": (classic_variation("move-classic-light"), "move", 0.045, 0.012, True),
-    "move-classic-deep": (classic_variation("move-classic-deep"), "move", 0.055, 0.015, True),
-    "move-classic-soft": (classic_variation("move-classic-soft"), "move", 0.045, 0.012, True),
-    "capture-classic-light": (classic_variation("capture-classic-light"), "capture", 0.24, 0.03, True),
-    "capture-classic-deep": (classic_variation("capture-classic-deep"), "capture", 0.30, 0.04, True),
-    "capture-classic-soft": (classic_variation("capture-classic-soft"), "capture", 0.26, 0.03, True),
-    "move-light-wood": (light_wood, "move", 0.14, 0.05, False),
-    "move-wood-tap": (wood_tap, "move", 0.09, 0.04, True),
-    "move-ringing-wood": (ringing_wood, "move", 0.22, 0.10, False),
-    "move-deep-wood": (deep_wood, "move", 0.18, 0.08, False),
-    "move-bright-wood": (bright_wood, "move", 0.14, 0.05, False),
-    "capture-heavy-wood": (heavy_wood, "capture", 0.26, 0.10, False),
-    "capture-double-knock": (double_knock, "capture", 0.30, 0.10, False),
-    "capture-big-wood": (big_wood, "capture", 0.28, 0.12, False),
-    "capture-short-wood": (short_wood, "capture", 0.20, 0.08, False),
-    "capture-wood-block": (wood_block, "capture", 0.24, 0.10, False),
+    "move-classic-light": (classic_variation("move-classic-light"), "move", 0.045, 0.012),
+    "move-classic-deep": (classic_variation("move-classic-deep"), "move", 0.055, 0.015),
+    "move-classic-soft": (classic_variation("move-classic-soft"), "move", 0.045, 0.012),
+    "capture-classic-light": (classic_variation("capture-classic-light"), "capture", 0.24, 0.03),
+    "capture-classic-deep": (classic_variation("capture-classic-deep"), "capture", 0.30, 0.04),
+    "capture-classic-soft": (classic_variation("capture-classic-soft"), "capture", 0.26, 0.03),
+    "move-wood-tap": (wood_tap, "move", 0.09, 0.04),
 }
 
 
@@ -289,14 +229,11 @@ def encode(x, path):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # The classic knocks' loudness (dB, as `loudness` measures it): -19.98 (move) and -20.61 (capture); the knocks
-    # they replaced on Dec 1, 2026 measured -19.95 and -20.57, so Kenney's options, leveled to those, still match.
+    # The classic knocks' loudness (dB, as `loudness` measures it): -19.98 (move) and -20.61 (capture).
     target = {kind: loudness(load(os.path.join(SOUNDS, f"{kind}.mp3"))) for kind in ("move", "capture")}
     print(f"targets: move {target['move']:.1f} dB, capture {target['capture']:.1f} dB")
-    for name, (make, kind, length, fade, ours) in FILES.items():
+    for name, (make, kind, length, fade) in FILES.items():
         if ONLY and name not in ONLY:
-            continue
-        if not ours and PACKS is None:
             continue
         x = finish(make(), length, fade)
         x *= 10 ** ((target[kind] - loudness(x)) / 20)

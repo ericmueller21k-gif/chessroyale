@@ -3,7 +3,8 @@
  * on the device. Every option is wood (Eric, Oct 12). The first of each is the default: the classic knocks, ours
  * since Dec 1, 2026 (made from nothing by scripts/make-sounds.py), with their old ids ("wood"), so a device that picked them
  * before keeps them. Next, three close variations of each classic (pitch, EQ and decay changed a little; ours too),
- * then the other wooden options (Kenney's CC0, or ours). An old or unknown id reads as the default. Files: the classics
+ * then our Wooden tap (a move). Every option is ours, made from scratch (Eric, Dec 1: Kenney's nine CC0 options
+ * were removed). An old, removed or unknown id reads as the default. Files: the classics
  * in public/sounds/, the rest in public/sounds/pieces/, made by scripts/piece-sounds.py; where each comes from and its
  * license: public/sounds/SOURCES.md.
  *
@@ -27,11 +28,7 @@ export const MOVE_SOUNDS = [
   { id: "classic-light", label: "Classic light", note: "The classic, a little higher", file: "/sounds/pieces/move-classic-light.mp3" },
   { id: "classic-deep", label: "Classic deep", note: "The classic, a little lower", file: "/sounds/pieces/move-classic-deep.mp3" },
   { id: "classic-soft", label: "Classic soft", note: "The classic, softer", file: "/sounds/pieces/move-classic-soft.mp3" },
-  { id: "light-wood", label: "Light wood", note: "A small wooden tap", file: "/sounds/pieces/move-light-wood.mp3" },
   { id: "wood-tap", label: "Wooden tap", note: "Short and bright", file: "/sounds/pieces/move-wood-tap.mp3" },
-  { id: "bright-wood", label: "Bright wood", note: "A smaller piece", file: "/sounds/pieces/move-bright-wood.mp3" },
-  { id: "ringing-wood", label: "Ringing wood", note: "It rings a little", file: "/sounds/pieces/move-ringing-wood.mp3" },
-  { id: "deep-wood", label: "Deep wood", note: "Lower and rounder", file: "/sounds/pieces/move-deep-wood.mp3" },
 ] as const satisfies readonly PieceSoundOption[];
 
 export const CAPTURE_SOUNDS = [
@@ -39,11 +36,6 @@ export const CAPTURE_SOUNDS = [
   { id: "classic-light-double", label: "Classic light double", note: "The classic, a little higher", file: "/sounds/pieces/capture-classic-light.mp3" },
   { id: "classic-deep-double", label: "Classic deep double", note: "The classic, a little lower", file: "/sounds/pieces/capture-classic-deep.mp3" },
   { id: "classic-soft-double", label: "Classic soft double", note: "The classic, softer", file: "/sounds/pieces/capture-classic-soft.mp3" },
-  { id: "heavy-wood", label: "Heavy wood", note: "A big wooden knock", file: "/sounds/pieces/capture-heavy-wood.mp3" },
-  { id: "double-knock", label: "Double knock", note: "A light knock, then a heavy one", file: "/sounds/pieces/capture-double-knock.mp3" },
-  { id: "short-wood", label: "Short wood", note: "Heavy, and over quickly", file: "/sounds/pieces/capture-short-wood.mp3" },
-  { id: "wood-block", label: "Wood block", note: "Hollow and bright", file: "/sounds/pieces/capture-wood-block.mp3" },
-  { id: "big-wood", label: "Big wood", note: "Low and heavy", file: "/sounds/pieces/capture-big-wood.mp3" },
 ] as const satisfies readonly PieceSoundOption[];
 
 /** Castling with the default move sound: the classic king-and-rook knock (with another pick, it plays twice). */

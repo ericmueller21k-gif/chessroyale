@@ -9,7 +9,7 @@
 | The cburnett chess pieces (Colin M.L. Burnett) | The pieces on the board (packages/app; the board itself is the game's own since Oct 12, 2026, replacing chessground) | Wikimedia Commons; file by file in `packages/app/src/board/pieces/SOURCES.md` | BSD (3-clause) |
 | Preact | UI framework (packages/app) | https://github.com/preactjs/preact | MIT |
 | `packages/app/public/sounds/{move,capture,castle}.mp3` and `sounds/pieces/*-classic-*.mp3` | The classic piece sounds (the defaults) and their variations | Ours since Dec 1, 2026: made from nothing by `scripts/make-sounds.py`, the variations from those by `scripts/piece-sounds.py`; file by file in `packages/app/public/sounds/SOURCES.md` | Ours, no third-party rights |
-| The other `packages/app/public/sounds/pieces/*.mp3` | The other move and capture sounds (all wood) | Kenney's *Impact Sounds* (https://kenney.nl), and our own (`scripts/piece-sounds.py`); file by file in `packages/app/public/sounds/SOURCES.md` | CC0 1.0, and ours |
+| The other `packages/app/public/sounds/pieces/*.mp3` | The Wooden tap (a move sound) | Ours (`scripts/piece-sounds.py`); `packages/app/public/sounds/SOURCES.md` | Ours, no third-party rights |
 
 Stockfish is GPL-3.0: anything distributed with it must offer its source and license. Before any public release,
 review the license terms (buildspec.md, "Parked for later").
