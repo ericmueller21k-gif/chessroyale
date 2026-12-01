@@ -22,7 +22,7 @@
  */
 import { FAIRPLAY, duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
+import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { caseOf, isResident, logCase, raiseCase } from "./fairplay.ts";
@@ -134,8 +134,12 @@ function priced(m: DuelMove, prices: Prices | undefined, level: number | undefin
   return v ? { ...m, human: [v[0], v[1]], humanPlayed: v[2] } : m;
 }
 
-const unpackAll = (ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[]) =>
-  (ps ?? []).map((p) => unpackDuelMove(p, moves, times, away)).filter((m): m is DuelMove => !!m);
+/** A side's stored moves read back: none before the first that can count (duelCountFrom: a game scored before theory left it out keeps no theory move). */
+function unpackAll(ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[]): DuelMove[] {
+  if (!ps?.length) return [];
+  const from = duelCountFrom(moves);
+  return ps.map((p) => unpackDuelMove(p, moves, times, away)).filter((m): m is DuelMove => !!m && m.ply >= from);
+}
 
 function readCheck(s: Stored | undefined, moves: readonly string[], times: readonly number[], away: readonly number[] = []): DuelCheck | null {
   if (!s) return null;
