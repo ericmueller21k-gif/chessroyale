@@ -371,14 +371,14 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
   brilliance on raw), `cut-ties.test.ts` (ties go through, what's owed carries, the endings' sizes, the last cut's
   tie-break, 50 v 50's teams, the boss's tied strike), `packages/chess/test/exchange.test.ts`
   (the exchange check: hanging, a missed capture, a gambit, en passant, promotion, a capture with check; two judges
-  agree), `runner.test.ts` (Classic's boards with ties kept in), `packages/app/test/faq.test.ts`. Sim:
+  agree), `runner.test.ts` (Classic's boards with ties kept in), `packages/app/test/handbook.test.ts`. Sim:
   `packages/sim/scripts/opening-allowance.ts` (the calibration, `reports/opening-allowance.md`).
 - The rework: unit `packages/core/test/crowd-rework.test.ts` (each pick mode, the schedule to the 1 v 1, the carry,
   rounds of 2 and 1 a side, the relief from 5 picks, the places, best player, the move limit), `votes.test.ts` (the pick vote),
   `cut-ties.test.ts` (cuts by keep: ties, what's owed, a short side), `crowd-bot-spread.test.ts` (Strong over bots' picks);
   `packages/chess/test/crowd.test.ts` ("the 50 v 50 rework (C2)": to move 60, a mate on a cut's move, who left),
   `packages/server/test/lobby.test.ts` ("the 50 v 50 rework online"), `resign.test.ts` ("the 50 v 50 rework (C2)").
-  The screens (C3): unit `packages/app/test/results-rows.test.ts` ("the 50 v 50 rework's words"), `faq.test.ts` ("the 50 v 50
+  The screens (C3): unit `packages/app/test/results-rows.test.ts` ("the 50 v 50 rework's words"), `handbook.test.ts` ("the 50 v 50
   rework (C3)…"); e2e `crowd.spec.ts` (the top bar's "34 v 34 next"; "online, once you're out…": the out view, the foot fixed from
   cut to cut, spectating after the break; the full match's podium at 320 / 390 / 1280).
 - 50 v 50's bots and played move: unit `packages/core/test/crowd-bot-spread.test.ts` (a team at lobby ratings never all
@@ -390,7 +390,7 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
   AFK rule": the line at 390 and 320 px, the removal).
 - 50 v 50's scoring: unit `packages/core/test/crowd-scoring.test.ts` (the cap's shape and its stages, pieces uncapped,
   the shared relief's thresholds, streaks and their start and ramp, a miss, rare finds and the switch, the bubble grace
-  and what carries, 2 decimals), `packages/app/test/faq.test.ts`; e2e `e2e/crowd-scoring.spec.ts` (the fire's tiers,
+  and what carries, 2 decimals), `packages/app/test/handbook.test.ts`; e2e `e2e/crowd-scoring.spec.ts` (the fire's tiers,
   steady rows and no spill at 320 and 1280, reduced motion; the shoutout and its bonus, the board still);
   `reports/crowd-scoring.md` (its sims retired with the old 50 v 50 in C4).
 - A raid's scoring: unit `packages/core/test/raid-scoring.test.ts` (raids on and Boss alone off, the cap by crowd move,
@@ -400,7 +400,7 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
 - The start vote: unit `packages/core/test/votes.test.ts` (its cards, default, patches, `?start=`), `packages/chess/test/opening-vote.test.ts`
   (each start's board, seeded, the balance window, a Freestyle game through the runner, castling both ways, the snapshot),
   `packages/server/test/lobby.test.ts` ("the start vote online": Freestyle and Random opening, castling, a lobby that
-  sleeps), `packages/app/test/board-logic.test.ts`, `faq.test.ts`; e2e `e2e/opening-vote.spec.ts`.
+  sleeps), `packages/app/test/board-logic.test.ts`, `handbook.test.ts`; e2e `e2e/opening-vote.spec.ts`.
 - Unit: `packages/core/test/match.test.ts`, `scoring.test.ts`, `votes.test.ts`, `brilliance.test.ts`,
   `packages/chess/test/crowd.test.ts`, `runner.test.ts`, `replay-cache.test.ts`, `long-match.test.ts`. The clock vote:
   `votes.test.ts` (each time control, the bank math, the calibration), `crowd.test.ts` (the runner) and

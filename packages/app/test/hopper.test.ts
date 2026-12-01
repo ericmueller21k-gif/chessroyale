@@ -12,7 +12,7 @@ import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { handbookPlainText } from "../src/handbook/content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
@@ -98,25 +98,8 @@ describe("Chub & Chirp are live", () => {
     expect(HOPPER.foot[1] - top).toBeLessThanOrEqual(70);
   });
 
-  it("have their FAQ block: Leapfrog's rule and the Carrot Patch's ladder with the odds for each count, from the settings", () => {
-    const def = BOSS_ROSTER.find((b) => b.id === "hopper")!;
-    const text = BOSS_BLOCKS.hopper!(BOSS_POWERS, def);
-    expect(text).toContain("**Leapfrog** (passive)");
-    expect(text).toContain(`At most ${BOSS_POWERS.hopMax} hops a battle`);
-    expect(text).toContain("**Pawn Bounce** (**once a battle**): when you push a pawn two squares, Chirp hops down and knocks it back one square");
-    expect(BOSS_BLOCKS.hopper!({ ...BOSS_POWERS, pawnBounceMax: 2 }, def)).toContain("**Pawn Bounce** (**2 times a battle**)");
-    expect(text).toContain("- **Turf** (everywhere but the Battle Tower): each side starts with its own 16 squares");
-    expect(text).toContain(`**Long legs** at ${BOSS_POWERS.turfHolds[0]}`);
-    expect(text).toContain(`**Short fuse** at ${BOSS_POWERS.turfHolds[1]} (your move's time cut by a third`);
-    expect(text).toContain(`**Double hop** at ${BOSS_POWERS.turfHolds[2]}`);
-    expect(BOSS_BLOCKS.hopper!({ ...BOSS_POWERS, turfHopEvery: 5 }, def)).toContain("Every 5 turns of theirs");
-    expect(text).toContain("**Carrot Patch** (ultimate, **once a battle**)");
-    expect(text).toContain("| 1 | a pawn 50%, nothing 50% | 0.5 |");
-    expect(text).toContain("| 3 | a knight 40%, a bishop 40%, a rook 15%, a queen 5% | 3.6 |");
-    expect(text).toContain("| 4 | a queen, every time | 9 |");
-    expect(text).toContain("| 5 | Chub & Chirp wins the battle on the spot |");
-    // (Changed in the settings, changed in the FAQ.)
-    expect(BOSS_BLOCKS.hopper!({ ...BOSS_POWERS, carrotMoves: 9 }, def)).toContain("Each side has 9 moves");
+  it("is in the Handbook's boss list with the boss menu's words for his powers (Dec 1: no numbers there, never how)", () => {
+    expect(handbookPlainText()).toContain(`${BOSS_ROSTER.find((b) => b.id === "hopper")!.name}: ${powersLine(BOSS_ROSTER.find((b) => b.id === "hopper")!)}.`);
   });
 });
 

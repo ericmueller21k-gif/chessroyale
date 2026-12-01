@@ -379,7 +379,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   the match room's count of picks, buying both ways, not enough, twice at once, admins' grants admin-only, a guest's sign-in), `admin-copies.test.ts` (admins own one of every item, a ride too), `packages/app/test/blotches.test.ts`, `gift-tube.test.ts`,
   `icon-pixels.test.ts`.
 - Play coins (Nov 25): unit `packages/core/test/play-coins.test.ts`, `packages/server/test/play-coins.test.ts`,
-  `packages/app/test/squads-reward-line.test.ts`; the FAQ's words `packages/app/test/faq.test.ts`; e2e `e2e/xp.spec.ts` (a counted solo
+  `packages/app/test/squads-reward-line.test.ts`; the FAQ's words `packages/app/test/handbook.test.ts`; e2e `e2e/xp.spec.ts` (a counted solo
   game's coins). The full list: [accounts.md](accounts.md), "Tests".
 - Unit (Nov 6): `packages/server/test/ledger.test.ts` (an op replayed or raced applies once; each path's key; a 500-op reconciliation with merges and deletes; append-only; each request id replayed; an open raced at each step, held by the test's SQL wrapper, answers one stored item byte for byte; the backfill twice is once; the static guard: no balance write outside `ledger.ts`, the claw's TODO); `ledger-do.test.ts` (a match room stopped between D1 and its storage drops once; Squads retried).
 - Unit (Nov 9): `packages/server/test/rewards.test.ts` (a crate's open takes the crate and a key, refused without, two at once with one

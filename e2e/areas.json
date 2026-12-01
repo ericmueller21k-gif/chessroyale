@@ -667,7 +667,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/faq.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -801,10 +801,9 @@
       "specs": [
         "e2e/board-colors.spec.ts",
         "e2e/eval-bar.spec.ts",
-        "e2e/faq.spec.ts",
+        "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
-        "e2e/legal.spec.ts",
         "e2e/piece-sounds.spec.ts"
       ]
     },
@@ -826,9 +825,9 @@
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]
     },
-    "the FAQ and the legal pages": {
-      "paths": ["packages/app/src/faq/**", "packages/app/src/screens/Faq.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/src/screens/legal-page.ts"],
-      "specs": ["e2e/faq.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts"]
+    "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
+      "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx"],
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/public/media/**"],

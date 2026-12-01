@@ -43,6 +43,7 @@ import {
   TIERS,
   XP,
   controlLabel,
+  emblemId,
   everyLevel,
   isPlayable,
   liveStrip,
@@ -177,6 +178,9 @@ function ranked(src: HandbookSources): HandbookSection {
 - **The clock** is voted on the board before move 1: drag your pawn into **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. Different picks meet in between; nobody voting means ${controlLabel(def)}. Colors alternate as evenly as they can.
 - **How it ends:** checkmate, resigning, running out of time, or a draw (stalemate, repetition, the 50-move rule, too little material, or an offered draw accepted).
 - **Ranks:** ${list(tiers)}, each with divisions ${romanDivision(R.divisions)} to ${romanDivision(1)}, then ${list(tops)} for the very top. Win to gain rank points, lose and you drop some; your first ${n(R.placements.games, "game")} place you. **Ladder** shows the season's best.
+
+!emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
+
 - **Leaving early costs you.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout (${list(locks.map(lockoutWords))}) for repeat dodges. Resigning in the first moves, or vanishing and letting your clock run out, is a leave: a loss and ${n(L.leaveRp, "RP", "RP")} more. Lost your connection? Reopen the app and you're straight back in.
 `,
   };

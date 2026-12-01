@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { BOSS_ROSTER, CROWD_VOTES, LEAVES, RANKED_1V1, SQUADS, adminFirst, controlLabel, isPlayable, zoneControl } from "@chessroyale/core";
+import { clockLabel } from "@chessroyale/chess/squads";
+import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
+import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
+import { OLD_FAQ_IDS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
+import { powersLine } from "../src/power-words.ts";
+
+/**
+ * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): Chess first first, then the live modes, bosses, fair
+ * play, crates and XP, then the privacy policy and the terms; short, what a player needs and never how we do it; every number from the
+ * settings; the old FAQ and legal addresses land on their sections.
+ */
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+const page = handbookPage();
+const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.blocks);
+
+describe("the Handbook's contents", () => {
+  it("Chess first comes first, then the modes, bosses, fair play, crates and XP; the privacy policy and the terms close it", () => {
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
+  });
+
+  it("Chess first is 120 to 200 words, and says what we stand for in true words", () => {
+    const t = text("chess-first");
+    expect(words(t)).toBeGreaterThanOrEqual(120);
+    expect(words(t)).toBeLessThanOrEqual(200);
+    for (const claim of ["1 v 1 is just chess", "The fun stays apart", "Never pay-to-win", "a person reviews the close calls", "can be appealed"]) expect(t).toContain(claim);
+    // (Eric, Dec 1: "world class" can't be claimed.)
+    expect(t.toLowerCase()).not.toContain("world class");
+  });
+
+  it("is short: a third of the FAQ's words or less (19,739 on Dec 1), legal sections apart", () => {
+    expect(words(handbookPlainText())).toBeLessThan(19_739 / 3);
+  });
+
+  it("every link inside it jumps to an anchor that exists, and every anchor is unique", () => {
+    const anchors = handbookAnchors(page);
+    expect(new Set(anchors).size).toBe(anchors.length);
+    for (const s of page.sections) for (const href of linksOf(s.blocks).filter((h) => h.startsWith("#"))) expect(anchors, `${s.id}: ${href}`).toContain(href.slice(1));
+  });
+
+  it("leaves no markup or merge markers in the words", () => {
+    for (const s of handbookSections()) {
+      expect(s.body).not.toMatch(/^(<<<<<<<|=======|>>>>>>>)/m);
+      const t = plainText(parse(s.body));
+      expect(t, s.id).not.toMatch(/\*\*|\]\(|undefined|NaN/);
+    }
+  });
+});
+
+describe("the Handbook says what, never how (Eric, Dec 1)", () => {
+  const own = page.sections.map((s) => plainText(s.blocks)).join("\n");
+  it("nothing that isn't live for players: no Mercenary, no Auto chess, no Classic's 8 boards", () => {
+    expect(own).not.toMatch(/Mercenary|Auto chess|8 boards|admin/i);
+  });
+
+  it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
+    expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
+    // (A device is named only where crates are opened, by our server, never yours, and as cheating: another device's help.)
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
+      "Using an engine, another device or anyone else's help to pick your moves is against the rules.",
+      "Crates are opened by our server, never your device.",
+    ]);
+    expect(text("crates")).toContain("Crates are opened by our server, never your device.");
+  });
+
+  it("never names the Hidden Boss", () => {
+    expect(own).toContain("A hidden boss waits somewhere in town.");
+    expect(own).not.toMatch(/Hidden Boss|Recluse/);
+  });
+});
+
+describe("the Handbook's numbers come from the settings", () => {
+  it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
+    const t = text("ranked");
+    for (const z of ["bullet", "blitz", "rapid"] as const) expect(t).toContain(controlLabel(zoneControl(z, RANKED_1V1)));
+    expect(t).toContain(`a dodge: ${LEAVES.dodgeRp[0]} RP, then ${LEAVES.dodgeRp.at(-1)} RP`);
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, dodgeRp: [7, 9], leaveRp: 12 } });
+    const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
+    expect(o).toContain("a dodge: 7 RP, then 9 RP");
+    expect(o).toContain("a loss and 12 RP more");
+  });
+
+  it("50 v 50's three votes in the game's own words, with their defaults", () => {
+    const t = text("crowd");
+    for (const v of CROWD_VOTES) {
+      expect(t).toContain(v.title);
+      for (const o of v.options) expect(t).toContain(o.label);
+      expect(t).toContain(`Nobody voting means ${v.options[v.defaultOption]!.label}.`);
+    }
+  });
+
+  it("Squads' clocks and tokens", () => {
+    const t = text("squads");
+    for (const c of SQUADS.clocks) expect(t).toContain(clockLabel(c));
+    expect(t).toContain(`${SQUADS.tokens.perMatch} same-move tokens`);
+  });
+
+  it("every boss a player can meet, with the boss menu's words for its powers; none for admins first", () => {
+    const t = text("bosses");
+    for (const b of BOSS_ROSTER.filter(isPlayable)) expect(t).toContain(`${b.name}: ${powersLine(b)}.`);
+    for (const b of BOSS_ROSTER.filter((x) => adminFirst(x))) expect(t).not.toContain(`${b.name}:`);
+  });
+
+  it("every crate's odds (the terms promise them here)", () => {
+    const crates = page.sections.find((s) => s.id === "crates")!;
+    const tables = crates.blocks.filter((b) => b.kind === "table");
+    expect(tables.map((b) => (b.kind === "table" ? inlineText(b.head[0]!) : ""))).toEqual(["Box", "Color", "Purity"]);
+    expect(text("crates")).toContain("The Mythic Crate is all Transcendent spins");
+  });
+});
+
+describe("the credits (in the terms)", () => {
+  it("credit what the licenses ask, with the engines' source, and never say how the engines are used", () => {
+    const links = linksOf(parse(CREDITS));
+    for (const l of ["https://stockfishchess.org", "/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "https://github.com/CSSLab/maia3", "/engine/maia/maia-box-source.tar.gz", "/licenses/pieces.txt", "/licenses/third-party.txt"]) expect(links).toContain(l);
+    expect(CREDITS).not.toMatch(/judge|bosses and the bots|behind the bosses|human-like/);
+  });
+});
+
+describe("the Handbook's addresses (handbook/route.ts)", () => {
+  const has = (id: string) => handbookAnchors(page).includes(id);
+  it("opens from /handbook, the old /faq, /privacy, /terms and /copyright; nothing else", () => {
+    for (const p of ["/handbook", "/faq", "/privacy", "/terms", "/copyright", "/faq/"]) expect(handbookPathOf(p), p).toBe(true);
+    for (const p of ["/", "/settings", "/faqs", "/handbook/x"]) expect(handbookPathOf(p), p).toBe(false);
+  });
+
+  it("/privacy and /terms open their sections, /copyright the terms' copyright line", () => {
+    expect(handbookTarget("/privacy", "", has)).toBe("privacy");
+    expect(handbookTarget("/terms", "", has)).toBe("terms");
+    expect(handbookTarget("/copyright", "", has)).toBe("copyright");
+  });
+
+  it("an old FAQ deep link lands on the section that took it over; one it can't place opens at the top", () => {
+    expect(handbookTarget("/faq", "#faq-last-stand", has)).toBe("god-king");
+    expect(handbookTarget("/faq", "#faq-modes", has)).toBe("ranked");
+    expect(handbookTarget("/faq", "#faq-boss-alfil", has)).toBe("boss-list");
+    expect(handbookTarget("/faq", "#faq-crates", has)).toBe("crates");
+    expect(handbookTarget("/faq", "#faq-credits", has)).toBe("credits");
+    expect(handbookTarget("/faq", "#faq-nothing-here", has)).toBeNull();
+    expect(handbookTarget("/handbook", "#hb-xp", has)).toBe("xp");
+    expect(handbookTarget("/handbook", "", has)).toBeNull();
+    // Every old id it maps lands somewhere real.
+    for (const [old, now] of Object.entries(OLD_FAQ_IDS)) expect(has(now), `${old} → ${now}`).toBe(true);
+  });
+});

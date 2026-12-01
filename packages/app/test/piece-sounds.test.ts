@@ -235,8 +235,8 @@ describe("piece sounds: the classics are PyChess's (GPL-3.0), credited", () => {
     expect(notice).toContain("variations of\n  PyChess's sounds, made by our script");
   });
 
-  it("credited in the FAQ's Copyright, credits and licenses section, with a link to PyChess's sounds and the license", () => {
-    const faq = read("../src/faq/content.ts");
+  it("credited in the Handbook's Credits and licenses section, with a link to PyChess's sounds and the license", () => {
+    const faq = read("../src/handbook/content.ts");
     expect(faq).toContain(`- **Classic piece sounds** and their variations: [PyChess](${PYCHESS}) (GPL-3.0).`);
     expect(faq).toContain("[license](/engine/COPYING.txt)");
     expect(read("../../../LICENSES.md")).toContain("GPL-3.0 data files");

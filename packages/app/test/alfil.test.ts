@@ -11,7 +11,7 @@ import { CHARACTERS } from "../src/characters/index.ts";
 import { POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { handbookPlainText } from "../src/handbook/content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
@@ -210,25 +210,8 @@ describe("the board under his moments (alfilFen)", () => {
   });
 });
 
-describe("his FAQ block", () => {
-  it("his powers in the settings' numbers", () => {
-    const def = BOSS_ROSTER.find((b) => b.id === "alfil")!;
-    const p = BOSS_POWERS;
-    const words = BOSS_BLOCKS.alfil!(p, def);
-    expect(words).toContain(`on his ${p.tusksFirst}rd turn, then every ${p.tusksEvery} turns`);
-    expect(words).toContain(`At most ${p.tusksMax} elephants a battle`);
-    expect(words).toContain(`${p.slamPawns} of your pawns and ${p.slamMinors} of your knights or bishops fly up`);
-    expect(words).toContain(`gone for ${p.slamTurns} of your turns`);
-    expect(words).toContain(`about ${p.slamTarget} of a pawn (from ${p.slamLoss[0]} to ${p.slamLoss[1]})`);
-    expect(words).toContain(`plays ${Math.abs(def.offset)} under the usual strength`);
-    expect(words).toContain("the fusion is his whole move that turn");
-    // (The review round, #267: a fusion due in check waits; a strike before it puts the elephant on the worse square; a
-    // Slam that lifts nothing comes again.)
-    expect(words).toContain("If he's in check when it's due, it waits until he isn't");
-    expect(words).toContain("the elephant lands on the worse of the two squares for him");
-    expect(words).toContain("he tries again at the start of his next turn");
-    // (The landing guard: his move just before they land is weighed with them down; the judge doesn't know.)
-    expect(words).toContain("on his move just before they land (his fusion too), his move still comes from the board as it is, but it's weighed with them back down");
-    expect(words).toContain("The judge scores your moves on the board as it stands");
+describe("the Handbook", () => {
+  it("is in the Handbook's boss list with the boss menu's words for his powers (Dec 1: no numbers there, never how)", () => {
+    expect(handbookPlainText()).toContain(`${BOSS_ROSTER.find((b) => b.id === "alfil")!.name}: ${powersLine(BOSS_ROSTER.find((b) => b.id === "alfil")!)}.`);
   });
 });
