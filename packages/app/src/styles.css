@@ -17772,7 +17772,7 @@ img.qicon {
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(8, 8, 14, 0.85) 0 45%, rgba(8, 8, 14, 0) 72%);
 }
-/* A piece knocked up into the air: the same drawing as the board's (cburnett), a square in size. */
+/* A piece knocked up into the air: the same drawing as the board's, a square in size. */
 .bb-layer piece.bb-piece {
   z-index: 2;
   width: 12.5%;
@@ -17859,7 +17859,7 @@ img.qicon {
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(8, 8, 14, 0.85) 0 45%, rgba(8, 8, 14, 0) 72%);
 }
-/* The split pawn in the air (whole, a half, or the morph's small pawns): the same drawing as the board's (cburnett), a
+/* The split pawn in the air (whole, a half, or the morph's small pawns): the same drawing as the board's, a
    square in size; the morph's scale (and tilt) from the pawn's feet, so it squashes and grows on its square. */
 .sw-layer piece.sw-half,
 .sw-layer piece.sw-mini {
@@ -18024,7 +18024,7 @@ img.qicon {
   z-index: 4;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
-/* A piece on its way (dragged a square, yanked into the line-up): the board's own drawing (cburnett), a square in size. */
+/* A piece on its way (dragged a square, yanked into the line-up): the board's own drawing, a square in size. */
 .pg-layer piece.pg-piece {
   z-index: 3;
   width: 12.5%;
@@ -22956,19 +22956,19 @@ button.sq-tiny {
   mask: var(--shape) center / contain no-repeat;
 }
 .ac-sil-shape.pawn {
-  --shape: url("./board/pieces/cburnett/Chess_plt45.svg");
+  --shape: url("./board/pieces/hunchess/wp.svg");
 }
 .ac-sil-shape.knight {
-  --shape: url("./board/pieces/cburnett/Chess_nlt45.svg");
+  --shape: url("./board/pieces/hunchess/wn.svg");
 }
 .ac-sil-shape.bishop {
-  --shape: url("./board/pieces/cburnett/Chess_blt45.svg");
+  --shape: url("./board/pieces/hunchess/wb.svg");
 }
 .ac-sil-shape.rook {
-  --shape: url("./board/pieces/cburnett/Chess_rlt45.svg");
+  --shape: url("./board/pieces/hunchess/wr.svg");
 }
 .ac-sil-shape.queen {
-  --shape: url("./board/pieces/cburnett/Chess_qlt45.svg");
+  --shape: url("./board/pieces/hunchess/wq.svg");
 }
 /* An offer you can't buy now: dim and without the glow. */
 .ac-sil.off {

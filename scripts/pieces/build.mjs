@@ -18,7 +18,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT = join(ROOT, "packages/app/src/board/pieces");
 
 // ---- Mirroring a right half into a whole outline.
 const fmt = (n) => String(Math.round(n * 100) / 100);
@@ -61,14 +60,15 @@ const STEPS = [line("M 11.6,35.6 L 33.4,35.6", 1), line("M 14.6,32.8 L 30.4,32.8
 const collar = (w, top, bot) => sym([["M", 22.5, top], ["L", 22.5 + w - 1, top], ["C", 22.5 + w + 0.4, top, 22.5 + w + 0.4, bot, 22.5 + w - 1, bot], ["L", 22.5, bot]]);
 
 // ---- The pawn. Its head (center 22.5, 13, radius 4), neck, collar and foot are where every hat, scarf and ride expects them
-// (Items.tsx's anchors: head top y 20, center 29, radius 9 on the 100 square; the town's tags at y 9 and its foot at 39.5).
+// (Items.tsx's anchors: head top y 20, center 29, radius 9, neck 34.2 on the 100 square; the town's tags at y 9 and its foot at 39.5).
+// Items.tsx and town/render.ts carry this outline as PAWN_PATH: change them with it.
 export const PAWN = sym([
   ["M", 22.5, 9],
-  ["A", 4, 4, 0, 0, 1, 24.62, 16.39],
-  ["L", 27.4, 16.6],
-  ["C", 28.9, 16.7, 28.9, 19.3, 27.4, 19.4],
-  ["L", 25.6, 19.5],
-  ["C", 25.8, 24.6, 27.8, 29.4, 30.8, 32.3],
+  ["A", 4, 4, 0, 0, 1, 25.7, 15.4],
+  ["L", 27.5, 15.6],
+  ["C", 29.0, 15.7, 29.0, 18.5, 27.5, 18.6],
+  ["L", 25.6, 18.7],
+  ["C", 25.8, 24.0, 27.8, 29.2, 30.8, 32.3],
   ["C", 31.7, 32.5, 32.0, 33.0, 32.0, 33.8],
   ["L", 33.4, 35.4],
   ["C", 33.9, 36.0, 34.1, 36.6, 34.1, 37.4],
@@ -76,7 +76,7 @@ export const PAWN = sym([
   ["C", 34.1, 39.2, 33.8, 39.5, 33.1, 39.5],
   ["L", 22.5, 39.5],
 ]);
-const pawn = [body(PAWN), line("M 13.4,34.0 L 31.6,34.0"), line("M 17.9,17.9 L 27.1,17.9", 0.9)];
+const pawn = [body(PAWN), line("M 13.4,34.0 L 31.6,34.0"), line("M 17.9,17.1 L 27.1,17.1", 0.9)];
 
 // ---- The bishop: a slim mitre with its slanted cut, a ball on top, on a collar and a waisted stem.
 const BISHOP_BASE = [
@@ -105,24 +105,24 @@ const rook = [...FOOTING, body(TOWER), body(PARAPET), line("M 12.2,14.0 L 32.8,1
 // ---- The queen and king share a body: a waisted goblet on the footing, a band under the crown.
 const ROYAL = [...FOOTING, body(sym([["M", 22.5, 23.6], ["L", 29.8, 23.6], ["C", 28.9, 27.0, 29.3, 30.4, 31.6, 32.8], ["L", 22.5, 32.8]])), body(collar(9.8, 21.2, 23.8)), line("M 14.2,23.8 L 30.8,23.8", 1)];
 const QUEEN_CROWN = sym([
-  ["M", 22.5, 8.8],
-  ["L", 25.3, 15.2],
-  ["L", 29.6, 8.8],
-  ["L", 31.8, 16.2],
-  ["L", 37.4, 10.4],
+  ["M", 22.5, 9.8],
+  ["L", 25.3, 15.6],
+  ["L", 29.8, 9.9],
+  ["L", 31.9, 16.4],
+  ["L", 37.9, 11.2],
   ["L", 32.2, 21.2],
   ["L", 22.5, 21.2],
 ]);
-const queen = [...ROYAL, body(QUEEN_CROWN), circle(22.5, 6.6, 2.2), line("M 13.6,18.6 C 19.2,17.4 25.8,17.4 31.4,18.6")];
+const queen = [...ROYAL, body(QUEEN_CROWN), circle(22.5, 7.6, 2.1), line("M 13.6,18.6 C 19.2,17.4 25.8,17.4 31.4,18.6")];
 
-const KING_CROWN = sym([["M", 22.5, 9.0], ["C", 28.4, 9.0, 33.8, 11.4, 34.6, 15.2], ["C", 35.0, 17.6, 33.8, 19.8, 32.2, 21.2], ["L", 22.5, 21.2]]);
-const CROSS = sym([["M", 22.5, 3.0], ["L", 23.8, 3.0], ["L", 23.8, 4.8], ["L", 25.8, 4.8], ["L", 25.8, 7.0], ["L", 23.8, 7.0], ["L", 23.8, 9.2], ["L", 22.5, 9.2]]);
-const king = [...ROYAL, body(KING_CROWN), body(CROSS), line("M 12.6,17.2 C 18.6,15.2 26.4,15.2 32.4,17.2"), line("M 22.5,10.2 L 22.5,15.6"), line("M 17.0,10.6 C 15.6,12.4 15.2,14.2 15.4,16.2"), line("M 28.0,10.6 C 29.4,12.4 29.8,14.2 29.6,16.2")];
+const KING_CROWN = sym([["M", 22.5, 10.2], ["C", 28.6, 10.2, 34.0, 12.2, 34.6, 15.6], ["C", 35.0, 17.8, 33.8, 19.8, 32.2, 21.2], ["L", 22.5, 21.2]]);
+const CROSS = sym([["M", 22.5, 4.6], ["L", 23.8, 4.6], ["L", 23.8, 6.2], ["L", 25.8, 6.2], ["L", 25.8, 8.3], ["L", 23.8, 8.3], ["L", 23.8, 10.4], ["L", 22.5, 10.4]]);
+const king = [...ROYAL, body(KING_CROWN), body(CROSS), line("M 12.4,17.6 C 18.6,15.8 26.4,15.8 32.6,17.6"), line("M 22.5,11.4 L 22.5,16.2"), line("M 17.2,11.6 C 16.0,13.0 15.6,14.8 15.8,16.6"), line("M 27.8,11.6 C 29.0,13.0 29.4,14.8 29.2,16.6")];
 
 // ---- The knight: a horse's head and neck, facing left, on the footing (its own lines: ears, brow, muzzle, mane).
 const HORSE =
-  "M 31.8,32.8 C 34.4,27.0 34.6,19.6 31.2,13.4 C 30.2,11.6 29.2,10.4 28.6,9.8 L 29.2,5.2 L 26.6,7.6 L 25.0,4.4 L 22.8,7.8 " +
-  "C 18.2,8.0 13.4,11.0 10.9,15.4 C 9.3,18.2 7.4,20.8 6.3,23.4 C 5.3,25.8 6.8,28.2 9.4,28.0 C 11.0,27.9 11.9,27.0 13.2,26.5 " +
+  "M 31.8,32.8 C 34.4,27.0 34.6,19.6 31.2,13.4 C 30.2,11.6 29.2,10.4 28.6,9.8 L 29.0,6.2 L 26.6,8.4 L 25.0,5.6 L 22.8,8.6 " +
+  "C 18.2,8.8 13.4,11.0 10.9,15.4 C 9.3,18.2 7.4,20.8 6.3,23.4 C 5.3,25.8 6.8,28.2 9.4,28.0 C 11.0,27.9 11.9,27.0 13.2,26.5 " +
   "C 15.0,25.8 16.6,24.8 18.0,23.4 C 18.8,26.8 16.6,30.0 13.8,32.8 Z";
 const knight = [
   ...FOOTING,
@@ -166,7 +166,7 @@ function paint(part, p) {
     case "line":
       return { fill: "none", stroke: p.detail, sw: part.sw ?? 1.2 };
     case "dot":
-      return { fill: p.detail, stroke: "none", sw: 0 };
+      return { fill: p.detail, stroke: "none", sw: 1 };
     case "inner":
       return { fill: p.fill, stroke: p.detail, sw: 1.5 };
     case "ivory":
@@ -192,13 +192,12 @@ function svg(parts, p, stops) {
 
 export const SET = { p: pawn, n: [...knight, ...STEPS], b: [...bishop, ...STEPS], r: [...rook, ...STEPS], q: [...queen, ...STEPS], k: [...king, ...STEPS] };
 
-function write(rel, text) {
-  const f = join(OUT, rel);
-  mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, text);
-}
+const PIECES = "packages/app/src/board/pieces";
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Every file this writes, by its path from the repo's root, with its text (packages/app/test/pieces.test.ts holds the files to it). */
+export function pieceFiles() {
+  const files = {};
+  const write = (rel, text) => (files[`${PIECES}/${rel}`] = text);
   for (const [k, parts] of Object.entries(SET)) {
     write(`hunchess/w${k}.svg`, svg(parts, WHITE));
     write(`hunchess/b${k}.svg`, svg(parts, BLACK));
@@ -223,9 +222,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       });
       rows.push(`  ${k}${c}: [\n${shapes.join("\n")}\n  ],`);
     }
-  writeFileSync(
-    join(ROOT, "packages/app/src/autochess/pieceShapes.ts"),
-    `/**
+  files["packages/app/src/autochess/pieceShapes.ts"] = `/**
  * The board's own piece art (HunChess's set, board/pieces/hunchess/*.svg), as its shapes with the paint resolved: the screen draws a starred piece's outline from them (a
  * copy of the piece's shape, stroked wider). Written by scripts/pieces/build.mjs with the SVG files; the pieces a star can be on only (rook, knight, bishop, queen). The pawn
  * and king are not starred.
@@ -248,7 +245,15 @@ export interface PieceShape {
 export const PIECE_SHAPES: Record<string, PieceShape[]> = {
 ${rows.join("\n")}
 };
-`,
-  );
+`;
+  return files;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  for (const [rel, text] of Object.entries(pieceFiles())) {
+    const f = join(ROOT, rel);
+    mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(f, text);
+  }
   console.log("pieces written");
 }

@@ -409,9 +409,9 @@ function Gingerbread({ p, side }: { p: Paint; side: "w" | "b" }) {
   );
 }
 
-/** The cburnett pawn (Colin M.L. Burnett, BSD: board/pieces/LICENSE.txt), on the 100 × 100 square (for skins that show the pawn itself). */
+/** The board's pawn (HunChess's own: its outline, scripts/pieces/build.mjs `PAWN`), on the 100 × 100 square (for skins that show the pawn itself). */
 const PAWN_PATH =
-  "m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z";
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 L 27.5,15.6 C 29,15.7 29,18.5 27.5,18.6 L 25.6,18.7 C 25.8,24 27.8,29.2 30.8,32.3 C 31.7,32.5 32,33 32,33.8 L 33.4,35.4 C 33.9,36 34.1,36.6 34.1,37.4 L 34.1,38.6 C 34.1,39.2 33.8,39.5 33.1,39.5 L 22.5,39.5 L 11.9,39.5 C 11.2,39.5 10.9,39.2 10.9,38.6 L 10.9,37.4 C 10.9,36.6 11.1,36 11.6,35.4 L 13,33.8 C 13,33 13.3,32.5 14.2,32.3 C 17.2,29.2 19.2,24 19.4,18.7 L 17.5,18.6 C 16,18.5 16,15.7 17.5,15.6 L 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
 
 /**
  * A chimney (a skin): the pawn sitting in a brick chimney up to its chest. The bricks and the cap take the color;
@@ -1321,7 +1321,7 @@ const FRAMES: Record<string, [number, number, number, number]> = {
  * middle of its head) and its eye line. Each item names the line in its own drawing that meets its anchor (a hat's
  * brim, a beard's top edge, goggles' lens line, a scarf's middle at the neck), and the avatar lines them up. A head or face item meets its slot's
  * anchor, unless `ATTACH_TO` names another (goggles are a face item worn at the eyes). A new item needs only that
- * number; a new skin, its anchors. (The cburnett pawn's head: top at y 20, center 29, radius 9.)
+ * number; a new skin, its anchors. (The pawn's head: top at y 20, center 29, radius 9.)
  */
 type Anchors = { head: number; face: number; eyes: number; neck: number; mouth: number };
 /**
@@ -1508,7 +1508,7 @@ export function warmItemArt(items: readonly (Finish & { def: string })[], go: ()
 
 // ---------------- Rides (Oct 31) ----------------
 
-/** The plain pawn on its 100 × 100 square (the board's cburnett pawn, as the chimney draws it), in SVG: what rides a ride. */
+/** The plain pawn on its 100 × 100 square (the board's pawn, as the chimney draws it), in SVG: what rides a ride. */
 function PawnShape({ side, outlined = false }: { side: "w" | "b"; outlined?: boolean }) {
   // (`outlined`: the default color's black pawn, its outline light; a match's black piece keeps its own.)
   return (
@@ -1982,7 +1982,7 @@ export function WinterCrateArt() {
 /**
  * HunChess's own key (Eric, Nov 9: "our own proprietary key … just the head of the king [from] the king piece that we use for the
  * normal chessboard"), on the 100 × 100 square, its bow's center at 32, 50: a gold bow, and in its navy middle the top of our board's
- * king (the cburnett set's: its cross, its center bulb and its crown, cut off at the crown's band) in gold. The only key the game
+ * king (its cross, its domed crown and the crown's band, cut off under the band) in gold. The only key the game
  * draws: the key's tile, the rewards, the quests and the shop bundle's stack.
  */
 function KeyShape({ id = "k" }: { id?: string }) {
@@ -1990,18 +1990,17 @@ function KeyShape({ id = "k" }: { id?: string }) {
     <>
       <defs>
         <clipPath id={`${id}-head`}>
-          <rect x="0" y="0" width="45" height="30.6" />
+          <rect x="0" y="0" width="45" height="25" />
         </clipPath>
       </defs>
       <circle cx="32" cy="50" r="17" fill="#fbbf24" {...LINE} />
       <circle cx="32" cy="50" r="12.5" fill="#1b2f74" stroke="#1d1d1f" {...lw(2)} />
-      {/* (The board's king, Chess_klt45.svg, its top only: scaled into the bow.) */}
-      <g transform="translate(16.25 37.6) scale(0.7)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-        <path fill="none" stroke-width="4.4" d="M22.5 11.63V6M20 8h5" />
-        <path fill="none" stroke="#fbbf24" stroke-width="2" d="M22.5 11.63V6M20 8h5" />
-        <path stroke-linecap="butt" stroke-linejoin="miter" d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" />
-        <path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" />
-        <path fill="none" d="M12.5 30c5.5-3 14.5-3 20 0" />
+      {/* (The board's king, hunchess/wk.svg, its top only: scaled into the bow.) */}
+      <g transform="translate(16.25 40.6) scale(0.7)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+        <path d="M22.5 21.2H31.3C32.7 21.2 32.7 23.8 31.3 23.8H13.7C12.3 23.8 12.3 21.2 13.7 21.2Z" />
+        <path d="M22.5 9C28.4 9 33.8 11.4 34.6 15.2C35 17.6 33.8 19.8 32.2 21.2H12.8C11.2 19.8 10 17.6 10.4 15.2C11.2 11.4 16.6 9 22.5 9Z" />
+        <path d="M21.2 3H23.8V4.8H25.8V7H23.8V9.2H21.2V7H19.2V4.8H21.2Z" />
+        <path fill="none" stroke-width="1.6" d="M12.6 17.2C18.6 15.2 26.4 15.2 32.4 17.2M22.5 10.2V15.6" />
       </g>
       <path d="M48.5 46 H86 V54 H80 V62 H72 V54 H66 V60 H58 V54 H48.5 Z" fill="#fbbf24" {...LINE} />
     </>

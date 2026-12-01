@@ -267,9 +267,9 @@ const TAG_THROW = 1000;
 const NAME_FONT = Array.from({ length: 41 }, (_, s) => `400 ${s}px ${FONT_BLACK}`);
 const BUBBLE_FONT = `500 12px ${FONT}`;
 
-// ---- The pawn (cburnett's, as on the boards: src/board/pieces/SOURCES.md), drawn once per look at a good size.
+// ---- The pawn (the boards' own, HunChess's: scripts/pieces/build.mjs `PAWN`), drawn once per look at a good size.
 export const PAWN_PATH =
-  "m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z";
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 L 27.5,15.6 C 29,15.7 29,18.5 27.5,18.6 L 25.6,18.7 C 25.8,24 27.8,29.2 30.8,32.3 C 31.7,32.5 32,33 32,33.8 L 33.4,35.4 C 33.9,36 34.1,36.6 34.1,37.4 L 34.1,38.6 C 34.1,39.2 33.8,39.5 33.1,39.5 L 22.5,39.5 L 11.9,39.5 C 11.2,39.5 10.9,39.2 10.9,38.6 L 10.9,37.4 C 10.9,36.6 11.1,36 11.6,35.4 L 13,33.8 C 13,33 13.3,32.5 14.2,32.3 C 17.2,29.2 19.2,24 19.4,18.7 L 17.5,18.6 C 16,18.5 16,15.7 17.5,15.6 L 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
 export const PAWN_PX = 160;
 /** The pawn's head is this far down its box (its top at y 9 of the piece's 45): name tags sit on it. */
 export const PAWN_HEAD = 9 / 45;
