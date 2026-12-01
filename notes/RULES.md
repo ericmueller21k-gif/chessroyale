@@ -249,3 +249,4 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 
 - **Legal calls are ours (Eric, Nov 30):** decide policies, terms, privacy and consumer law here, with reasoning; never "a lawyer's call". Eric gives only facts, sign-ups, filings, money. (CLAUDE.md, docs/decisions/2026-11-30-legal-calls.md)
 - **Never `git stash` in a worktree:** the stash list is shared by every worktree of the repo, so a `stash pop` with nothing stashed pops another branch's old stash (Nov 30). Commit or check `git status` first.
+- **The repo stays public until version 1 (Eric, Dec 1):** free CI minutes on a public repo; Eric flips it private at v1 (plan CI cost then). Never a secret in it.
