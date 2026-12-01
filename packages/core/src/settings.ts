@@ -5649,6 +5649,140 @@ export const FAIRPLAY = {
     poolStrengthCounted: 8,
     poolStrength: 3000,
   },
+  /**
+   * Ranked 1 v 1's automatic checks (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; core duel-fairplay.ts, server
+   * fairplay-duel.ts; docs/decisions/2026-12-01-duel-detection.md; the numbers: reports/fairplay-duel.md). Every ranked game's moves after
+   * the book are scored as the crowd's are, by the judge's search (top 8 at the game's engine budget, and the pick): both players' devices
+   * score the whole game once it ends, each player's moves taken from the other's device and checked against their own's (the browser
+   * engine is deterministic, so two honest answers are identical). The engine server checks a game when the devices are missing or
+   * disagree, or it's suspicious, within the day's budget, in `server`'s order. A flag opens a review (a person decides); never a ban.
+   */
+  duel: {
+    /**
+     * The devices' numbers are waited for this long after a game ends (a game against a resident: `residentWaitHours`, for its program's
+     * numbers); then the schedule settles it with what came, the oldest first, until a run has spent `settleQueries` of D1's queries
+     * (about 25 a game; most games settle as their devices' last numbers come in). The daily digest warns when the oldest game waiting
+     * to settle, or for the engine server at tier 0, is older than `alertHours` (the review of #1120, S4).
+     */
+    settleMinutes: 30,
+    residentWaitHours: 24,
+    settleQueries: 400,
+    alertHours: 6,
+    /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
+    maxPlies: 160,
+    /** A pick is "near the engine's best" within `deep.nearBestLoss`, "good" within this many points; else a mistake. */
+    goodLoss: 5,
+    /** A hard position: the best move's nearest rival loses this many points or more (less than `signals.onlyGap`: not an only move). */
+    hardGap: 5,
+    /**
+     * An honest player's chances (core duelMoveEvidence): logit P(near the best) and logit P(near the best or good), each
+     * [constant, per 400 rating points above 1500, a hard position, two or more moves near the best]. Fitted on the simulation's honest
+     * players, Stockfish's limited strength and Maia's people (reports/fairplay-duel.md).
+     */
+    honest: { best: [-1.24, 0.31, 0.26, 1.36], good: [0.43, 0.35, -1.47, 0.9] } as { best: readonly number[]; good: readonly number[] },
+    /**
+     * An engine user's chances against the judge's search, the same two models over [constant, a hard position, two or more moves near
+     * the best]: their engine isn't ours, so its best isn't always the judge's. Fitted on the simulation's engine users (another engine
+     * than the judge's, as a real cheater's is).
+     */
+    cheat: { best: [0.62, 0.45, 1.73], good: [2.94, -1.84, 1.54] } as { best: readonly number[]; good: readonly number[] },
+    /** The strength an honest player is measured against is never above this (past it, playing like an engine is itself the evidence). */
+    strengthCap: 2700,
+    /**
+     * What a game's strength (core's matchPerf, the engine rating over counted moves) an honest player shows at a 1 v 1 hidden rating:
+     * `at1500` there, `per100` more each 100 points. The simulation's (both on the engine's scale); to be refit from real cleared players.
+     */
+    expect: { at1500: 1765, per100: 39 },
+    /**
+     * Moves one device sent alone (the other player's, nothing to check them): at most this much evidence a game, toward a watch only (a
+     * review needs moves both devices agreed on, our residents' program scored or the engine server checked; the review of #1120, M2).
+     */
+    aloneCap: 6,
+    /**
+     * The two devices disputed each other's numbers (two honest devices match exactly, so one lied) in games against this many different
+     * opponents: a watch (the review of #1120, M1). A dispute is charged to both accounts until the engine server checks the side (every
+     * disputed game goes to it first), then to the one whose device's numbers it disagrees with: each disputed ply votes for the device
+     * whose loss for the move is nearer the server's, by more than `disputeTie` points (the delta review, D1).
+     */
+    disputeWatch: 2,
+    disputeTie: 1,
+    /**
+     * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
+     * human-move evidence over its verified, priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with
+     * `two`: a review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation with the games'
+     * bars (`levels`) so held-out people at a steady level (Stockfish's limited strength, another model of people than Maia) reach review
+     * at about 10 per 1,000 over 30 games (the director's call, Dec 1; the exact number and the improvers' are in reports/fairplay-duel.md).
+     * A game read past Maia's range (`human.levelMax`) has only one game's bars: a review from `above` over its agreed moves, a watch from
+     * `one` (the delta review: no honest 2400 or 2700 game in the simulation reached 16, while a fifth of every-move engine users at 2400
+     * did within 30 games). A game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
+     */
+    fast: { one: 11, two: 15, above: 16, minCounted: 12 },
+    /**
+     * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+     * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+     * fitted chances stand in until it has), as a mixture: a share of the moves an engine's, critical moments with their own share.
+     *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
+     *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
+     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone. A game anchored below the top of
+     *     their rating counts toward a watch only (the director's call, Dec 1: an honest improver's rating trails them). Past `levelMax`
+     *     read with a settled deviation (RANKED_1V1.rating.minRd: a new account seeded high isn't past it from its first game), a game has
+     *     only one game's bars (`fast.above`).
+     *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
+     *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
+     *     most this often (the case page).
+     *   - `climb`: a rating rise `from` or more past `anchor.growth`, beside `evidence` or more (their moves read as the player they were with
+     *     part of them an engine's), adds points (1 from `from`, one more each `per`, at most `max`).
+     *   - `back`: the look-back on a watch or review: their kept games before the window (at most `games`), measured against who they were
+     *     before them; `evidence` or more on verified moves keeps a watch and goes on the case page, never a review on its own (the v2
+     *     review's V1: honest improvers crossed it more often than climbers). Each side is priced once a decision, again only when that
+     *     level moves `move` or more (S3).
+     * reports/fairplay-duel.md has how each was set.
+     */
+    human: {
+      anchor: { games: 50, growth: 150, rdTimes: 2 },
+      levelMin: 1000,
+      levelMax: 2500,
+      floor: 0.03,
+      blend: 0.3,
+      critMistake: 0.5,
+      findMax: 0.15,
+      climb: { from: 150, per: 100, evidence: 6, max: 3 },
+      back: { games: 60, evidence: 6, move: 50 },
+    },
+    /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
+    windowDays: 30,
+    windowGames: 10,
+    minGames: 3,
+    minCounted: 8,
+    /**
+     * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
+     * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
+     * that sooner and flag more honest players (reports/fairplay-duel.md).
+     */
+    minRun: 5,
+    /**
+     * The 1 v 1 suspicion score's points (core duelLevel): evidence (the human-move check's: the log-likelihood that the moves come from
+     * someone using an engine on a share of them rather than from a person at their level, over the strongest run of games) `evidencePer`
+     * a unit up to `evidenceMax`; accuracy over the games `accFrom` or more above what their rating shows, `accPer` a point up to
+     * `accMax`; results beyond their rating (a z-score) from `zFrom`; a climb past what a person improves (`human.climb`).
+     */
+    score: { evidencePer: 1, evidenceMax: 60, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3 },
+    /**
+     * Watch from `watch` points with `watchEvidence` evidence; review from `review` of the evidence's points alone, with `evidenceMin`
+     * evidence (accuracy, results and the climb raise a watch only: the director's call, Dec 1, for honest improvers and returning players).
+     */
+    levels: { watch: 12, watchEvidence: 12, review: 20, evidenceMin: 18 },
+    /**
+     * The engine server (fairplay-1, within `deep.dailySearches` and at most `daily` of them a day for 1 v 1): a game whose devices
+     * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget
+     * is short, in this order: reported games and players in review; upsets (a win over someone `upsetGap` or more above); new accounts
+     * (fewer than `newGames` games before) or fast risers (`riseGap` or more over their last `riseGames`); the rest. `perRun` searches a
+     * run, from the `candidates` waiting games reported or of a player in review and the `candidates` first by tier (kept on the game's
+     * row, `server_wait`: tier + 1), the newest first in each. A side whose search fails `failTries` times (while others' don't) stops
+     * waiting: the devices' numbers stand (the review of #1120, S2).
+     */
+    server: { daily: 250, perRun: 40, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
+  },
 } as const;
 
 /**

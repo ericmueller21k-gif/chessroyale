@@ -294,17 +294,17 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
+    // battles and flag, the 1 v 1 level and its rating trail) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
     // says so). The boss results guard's go with the account whatever its case (fairplay-bosses.ts: never a ban or the pool's).
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
     }),
     erase: (u, { now, keepFairPlay, identities }) => {
       const gone = [
-        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
       ];

@@ -60,6 +60,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
   spot-checked, not cross-checked. Knocked-out players'
   devices keep judging while their page is open.
+- **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
+  run the judge's own job on each of its positions after the book (no bots: the top 8 at `engineNodes` and the pick; chess
+  `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
+  taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
+  job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,
+  10 to 20 s a game) and neither app is asked. The engine server checks only games whose devices are missing or disagree, or that
+  look suspicious, on `fairplay-1`, within fair play's day budget and at most `FAIRPLAY.duel.server.daily` of it.
 - **The Crowd's and Squads' bots** (Nov 1; docs/decisions/2026-11-01-bot-lobby.md): Stockfish-style at the
   temperature each bot's rating plays like (no extra engine work: the judge's top moves). Not Maia (too slow for a
   team turn on a phone). [crowd.md](crowd.md), "The bots".
