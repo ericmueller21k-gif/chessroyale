@@ -392,8 +392,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   at most 2 s; [bosses.md](bosses.md) "Music").
   `packages/app/test/sound-return.test.ts`, `e2e/sound.spec.ts`; docs/decisions/2026-11-03-sound-after-app-switch.md.
 - **The HunChess Handbook** (Eric, Dec 1, [decision](../decisions/2026-12-01-handbook.md); it replaced the FAQ of Oct 11 and the
-  legal pages): one page (`/handbook`, sections `#hb-<id>`), its contents with tap-to-jump links, then **Chess first** (our commitment,
-  120-200 words), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
+  legal pages): one page (`/handbook`, sections `#hb-<id>`), its contents with tap-to-jump links, then **Chess first** (our commitment, the
+  director's text for Eric, Dec 1: built around chess, balanced on purpose, tested hard, two engines unnamed, group modes that count), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
   `powersLine`), Fair play, Crates and items (every odds table: the terms promise them), XP, quests and coins, then the **Privacy
   policy** and **Terms of service** word for word (`screens/Legal.tsx`; the copyright page is one line in the terms, `#hb-copyright`;
   Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). The draft notice is one line for players; its list of what's still to decide shows to

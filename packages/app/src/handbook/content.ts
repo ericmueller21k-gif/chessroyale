@@ -142,13 +142,15 @@ function chessFirst(): HandbookSection {
     id: "chess-first",
     title: "Chess first",
     body: `
-**Everything in HunChess is built in the spirit of chess.** The integrity of the game comes first, and we take that very seriously.
+Everything in HunChess is built around chess. The fun modes add variety, but every one of them still has to feel like playing chess.
 
-- **1 v 1 is just chess.** Ranked 1 v 1 is the game as it's meant to be played. Real clocks, checkmate wins, and nothing else: no power-ups, no bosses, no boosts.
-- **The fun stays apart.** Bosses, 50 v 50, Squads and Chess Town are where we play with the rules. None of it touches your 1 v 1 rank.
-- **Never pay-to-win.** Everything you can earn or buy is cosmetic. Nothing you own changes how a game is played or scored.
-- **Protected in layers.** Our servers check every online move, and an illegal move never stands. We look for engine help in more than one way and flag suspicious games. A person reviews the close calls before anyone is banned, and every ban can be appealed.
-- **Always improving.** Fair play is built into every mode, and we keep working on it.
+- **Ranked 1 v 1 is just chess.** Real clocks, a real rating, nothing else. No power-ups, no bosses, no boosts.
+- **Fun, balanced on purpose.** Bosses, 50 v 50 and Squads bend the rules, never the game. Every power, bonus and boss decision is tuned so the better chess player still comes out ahead.
+- **Tested hard.** Before a mode or boss ships, bots play it through: hundreds of thousands of simulated moves across every mode, so difficulty, balance and scoring hold up.
+- **Two engines, working together.** One plays the strongest chess. The other plays like a person. Bots and bosses feel human, never cheap.
+- **Group modes that mean something.** Anyone can put 100 players on one board. Our scoring is our own, built so that in 50 v 50 and Squads you're really competing and your moves really count.
+- **Protected in layers.** Moves are checked, cheating is looked for in more than one way, and a person reviews before anyone is banned. Every ban can be appealed.
+- **Never pay-to-win.** Everything you can earn or buy is cosmetic.
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,

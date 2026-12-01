@@ -23,11 +23,11 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
   });
 
-  it("Chess first is 120 to 200 words, and says what we stand for in true words", () => {
+  it("Chess first is the director's text for Eric (Dec 1), about 200 words, and names no engine", () => {
     const t = text("chess-first");
-    expect(words(t)).toBeGreaterThanOrEqual(120);
-    expect(words(t)).toBeLessThanOrEqual(200);
-    for (const claim of ["1 v 1 is just chess", "The fun stays apart", "Never pay-to-win", "A person reviews the close calls", "can be appealed"]) expect(t).toContain(claim);
+    expect(words(t)).toBeGreaterThanOrEqual(150);
+    expect(words(t)).toBeLessThanOrEqual(240);
+    for (const claim of ["Ranked 1 v 1 is just chess", "Fun, balanced on purpose", "Tested hard", "Two engines, working together", "Group modes that mean something", "Protected in layers", "Never pay-to-win", "Every ban can be appealed"]) expect(t).toContain(claim);
     // (Eric, Dec 1: "world class" can't be claimed.)
     expect(t.toLowerCase()).not.toContain("world class");
   });
