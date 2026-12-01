@@ -641,8 +641,10 @@ function sqSting(at: number) {
 /**
  * How loud a sound is (its peak and RMS over where it sounds), rendered offline as it would play: for checking that a
  * sound stays quieter than a move (e2e/squads-play.spec.ts, through ?debug). A sample must have loaded (unlockAudio).
+ * `hz` is its pitch, roughly (half its zero crossings per second, from its first audible sample to its last), and `ms` that
+ * span: which sound played is told by these, which differ by design, never by its peak, which leveling makes alike (Dec 1).
  */
-export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number }> {
+export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number; hz: number; ms: number }> {
   const real = { ctx, master };
   const off = new OfflineAudioContext(1, Math.ceil(44100 * seconds), 44100);
   const g = off.createGain();
@@ -660,15 +662,23 @@ export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak
   let peak = 0;
   let sum = 0;
   let n = 0;
-  for (const x of data) {
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < data.length; i++) {
+    const x = data[i]!;
     const a = Math.abs(x);
     peak = Math.max(peak, a);
     if (a > 1e-3) {
       sum += x * x;
       n++;
+      if (first < 0) first = i;
+      last = i;
     }
   }
-  return { peak, rms: n ? Math.sqrt(sum / n) : 0 };
+  let crossings = 0;
+  for (let i = first + 1; i <= last; i++) if (data[i]! >= 0 !== data[i - 1]! >= 0) crossings++;
+  const span = (last - first) / 44100;
+  return { peak, rms: n ? Math.sqrt(sum / n) : 0, hz: span > 0 ? crossings / 2 / span : 0, ms: span * 1000 };
 }
 
 /** One struck note built from partials: [frequency multiple, level, decay seconds]. */
