@@ -47,8 +47,21 @@ def push(contact_ms, noise, rng):
     return out
 
 
-def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160):
-    """One contact: the push through each resonance. modes: (frequency Hz, decay ms, gain)."""
+def snap(shape, decay_ms, rng):
+    """The crisp part of a contact: a burst of hiss a millisecond or two long, shaped across the highs.
+    shape: (frequency Hz, level dB) points; the hiss follows the line through them and is silent outside them."""
+    n = int(0.012 * SR)
+    spec = np.fft.rfft(rng.standard_normal(n))
+    freq = np.fft.rfftfreq(n, 1 / SR)
+    hz, db = zip(*shape)
+    curve = np.interp(np.log(np.maximum(freq, 1)), np.log(hz), db, left=-120, right=-120)
+    x = np.fft.irfft(spec * 10 ** (curve / 20), n) * np.exp(-np.arange(n) / (decay_ms / 1000 * SR))
+    return x / np.abs(x).max()
+
+
+def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160, crisp=None):
+    """One contact: the push through each resonance. modes: (frequency Hz, decay ms, gain).
+    crisp: (level dB against the knock's peak, decay ms, shape) adds the snap of the contact on top."""
     rng = np.random.default_rng(seed)
     n = int(length_ms / 1000 * SR)
     t = np.arange(n) / SR
@@ -57,6 +70,11 @@ def knock(modes, length_ms, contact_ms=1.0, noise=0.15, seed=1, floor_hz=160):
         # Every third resonance moves the other way (as a real block's do), so they don't all add up to one thump.
         ring += (1 if i % 3 else -1) * gain * np.exp(-t / (decay_ms / 1000)) * np.sin(2 * np.pi * f * t)
     x = highpass(np.convolve(push(contact_ms, noise, rng), ring)[:n], floor_hz)
+    x /= np.abs(x).max()
+    if crisp is not None:
+        level_db, decay_ms, shape = crisp
+        hiss = snap(shape, decay_ms, rng)[:n]
+        x[: len(hiss)] += hiss * 10 ** (level_db / 20)
     return x / np.abs(x).max()  # peak 1, so the gains in place() are peak against peak
 
 
@@ -85,26 +103,34 @@ def scale(modes, freq=1.0, decay=1.0):
 
 # The wood. A piece set down on a board: most of the sound between 500 and 1200 Hz, gone in a few milliseconds, with
 # a quieter, lower body that lasts a little longer.
-MOVE_WOOD = [(225, 9, 0.07), (300, 11, 0.15), (400, 9, 0.11), (660, 3.2, 1.00), (780, 3.0, 1.00), (930, 2.6, 0.60),
-             (1010, 2.6, 1.05), (1080, 2.4, 1.10), (1200, 2.0, 0.65)]
+MOVE_WOOD = [(225, 9, 0.05), (300, 11, 0.10), (400, 9, 0.08), (660, 2.4, 1.00), (780, 2.2, 1.00), (930, 1.9, 0.60),
+             (1010, 1.9, 1.05), (1080, 1.8, 1.10), (1200, 1.5, 0.65)]
 # Piece on piece: a bright, hard click over a short body.
 CLICK = [(170, 7, 0.04), (340, 9, 0.32), (600, 5, 0.28), (820, 4, 0.34), (1000, 3, 0.40), (1470, 2.5, 0.85),
-         (1850, 2.2, 1.35), (2020, 2.2, 1.35), (3000, 1.6, 0.85)]
+         (1850, 2.2, 1.35), (2020, 2.2, 1.35), (3000, 1.6, 1.25), (3500, 1.4, 1.00)]
 # The piece landing on the board afterwards: soft and low.
 LAND = [(95, 10, 0.22), (170, 9, 0.40), (335, 8, 1.00), (640, 4, 0.22), (830, 3.5, 0.20)]
 
 
-def move(wood=MOVE_WOOD, contact_ms=0.5, noise=0.15, rebound_db=None, lead_ms=2.5):
+# The snap of each contact (Eric, Dec 1, on the first try: ours "sound like they're muted", today's "just sound
+# crisper"). The first try had nothing above 3 kHz; today's knocks carry a little all the way up to 9 kHz and more.
+MOVE_SNAP = [(1800, -30), (2500, 0), (3500, -9), (5000, -25), (7500, -22), (12000, -40), (16000, -50)]
+CLICK_SNAP = [(2400, -30), (3000, 0), (3900, 0), (5000, -16), (7500, -25), (12000, -42), (16000, -52)]
+
+
+def move(wood=MOVE_WOOD, contact_ms=0.5, noise=0.15, rebound_db=None, lead_ms=2.5, crisp_db=None):
     total = TARGET["move"]["ms"]
-    parts = [(lead_ms, 0, knock(wood, total, contact_ms, noise))]
+    crisp = None if crisp_db is None else (crisp_db, 1.5, MOVE_SNAP)
+    parts = [(lead_ms, 0, knock(wood, total, contact_ms, noise, crisp=crisp))]
     if rebound_db is not None:  # the piece settling: a much quieter second touch
         parts.append((lead_ms + 17, rebound_db, knock(scale(wood, 0.9), total, 1.6, 0.05, seed=2)))
     return place(total, *parts)
 
 
-def capture(click=CLICK, land=LAND, gap_ms=153, land_db=-15, settle_db=-13, click_contact_ms=0.25, lead_ms=2.5):
+def capture(click=CLICK, land=LAND, gap_ms=153, land_db=-15, settle_db=-13, click_contact_ms=0.25, lead_ms=2.5, crisp_db=None):
     total = TARGET["capture"]["ms"]
-    parts = [(lead_ms, 0, knock(click, 80, click_contact_ms, 0.25)),
+    crisp = None if crisp_db is None else (crisp_db, 2.0, CLICK_SNAP)
+    parts = [(lead_ms, 0, knock(click, 80, click_contact_ms, 0.25, crisp=crisp)),
              (lead_ms + gap_ms, land_db, knock(land, 80, 2.2, 0.08, seed=3))]
     if settle_db is not None:
         parts.append((lead_ms + gap_ms + 13, land_db + settle_db, knock(scale(land, 0.94), 60, 2.5, 0.05, seed=4)))
@@ -117,19 +143,22 @@ def brighter(modes, above_hz, by):
 
 CANDIDATES = {
     # Moves.
-    "move-close": lambda: move(),  # as near today's as the numbers allow
+    "move-first-try": lambda: move(),  # the first try: right shape, but nothing above 3 kHz ("muted")
+    "move-crisp-match": lambda: move(crisp_db=-15),  # the same knock with today's amount of snap
+    "move-crisp-more": lambda: move(crisp_db=-11),  # a little more snap than today's
     "move-round": lambda: move(scale(brighter(MOVE_WOOD, 900, 0.9), 0.94, 1.15), contact_ms=0.7, noise=0.08),  # a touch deeper and softer
-    "move-crisp": lambda: move(MOVE_WOOD + [(2100, 1.5, 0.22), (3100, 1.2, 0.14)], contact_ms=0.35, noise=0.25),  # a little more click
     "move-settle": lambda: move(rebound_db=-20),  # the close one, plus the piece settling
     # Captures.
-    "capture-close": lambda: capture(),  # click, a beat, the soft landing: today's shape
+    "capture-first-try": lambda: capture(),  # the first try: today's shape, but little above 4 kHz
+    "capture-crisp-match": lambda: capture(crisp_db=-4),  # the same with today's amount of snap
+    "capture-crisp-more": lambda: capture(crisp_db=0),  # a little more snap than today's
     "capture-warm": lambda: capture(brighter(CLICK, 1400, 0.6), land_db=-13),  # less bite in the click
     "capture-tight": lambda: capture(gap_ms=120, land_db=-13),  # the landing sooner and a little louder
     "capture-quick": lambda: capture(gap_ms=55, land_db=-9, settle_db=None),  # two quick contacts, one gesture
 }
 # The two of each kept for Eric (picked from the numbers: see README.md).
-KEEP = {"ours-move-a": "move-close", "ours-move-b": "move-round",
-        "ours-capture-a": "capture-close", "ours-capture-b": "capture-warm"}
+KEEP = {"ours-move-a": "move-crisp-match", "ours-move-b": "move-crisp-more",
+        "ours-capture-a": "capture-crisp-match", "ours-capture-b": "capture-crisp-more"}
 
 
 # ---------- measuring and leveling ----------
