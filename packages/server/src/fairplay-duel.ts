@@ -362,10 +362,16 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, urg
   return tier;
 }
 
-/** Marks a side as waiting for the engine server, why and at which tier (the row's `server_wait` keeps the most urgent of its sides'). */
+/**
+ * Marks a side as waiting for the engine server, why and at which tier; a side already waiting at that tier or a more urgent one keeps
+ * its reason and tier. The row's `server_wait` keeps the most urgent of its sides'.
+ */
 async function want(sql: Sql, id: string, c: Color, why: string, tier: number): Promise<void> {
   await sql.run(
-    `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2), server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END WHERE id = ?3`,
+    `UPDATE ranked_1v1_games SET
+       checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+       server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END
+     WHERE id = ?3`,
     why,
     tier,
     id,
