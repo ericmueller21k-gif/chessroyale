@@ -1,15 +1,15 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="45" height="45"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset="0.35" stop-color="#f6cf55"/><stop offset="0.7" stop-color="#d99a1c"/><stop offset="1" stop-color="#a8700e"/></linearGradient></defs>
-  <g style="fill:url(#gold);stroke:#4a2e06;stroke-width:1.5;stroke-linejoin:round">
-    <path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z"/>
-    <path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 11,36 11,36 C 9.5,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z"/>
-    <path d="M 11.5,30 C 15,29 30,29 33.5,30" style="fill:none"/>
-    <path d="M 12,33.5 C 18,32.5 27,32.5 33,33.5" style="fill:none"/>
-    <circle cx="6" cy="12" r="2" />
-    <circle cx="14" cy="9" r="2" />
-    <circle cx="22.5" cy="8" r="2" />
-    <circle cx="31" cy="9" r="2" />
-    <circle cx="39" cy="12" r="2" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="45" height="45" viewBox="0 0 45 45">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset="0.35" stop-color="#f6cf55"/><stop offset="0.7" stop-color="#d99a1c"/><stop offset="1" stop-color="#a8700e"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 22.5,35.6 L 33.6,35.6 C 34.5,35.6 35.1,36 35.4,36.7 L 36.1,38.3 C 36.4,39.1 36,39.6 35.1,39.6 L 22.5,39.6 L 9.9,39.6 C 9,39.6 8.6,39.1 8.9,38.3 L 9.6,36.7 C 9.9,36 10.5,35.6 11.4,35.6 L 22.5,35.6 Z" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <path d="M 22.5,32.8 L 31,32.8 C 31.8,32.8 32.3,33.2 32.5,33.9 L 33,35.6 L 22.5,35.6 L 12,35.6 L 12.5,33.9 C 12.7,33.2 13.2,32.8 14,32.8 L 22.5,32.8 Z" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <path d="M 22.5,23.6 L 29.8,23.6 C 28.9,27 29.3,30.4 31.6,32.8 L 22.5,32.8 L 13.4,32.8 C 15.7,30.4 16.1,27 15.2,23.6 L 22.5,23.6 Z" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <path d="M 22.5,21.2 L 31.3,21.2 C 32.7,21.2 32.7,23.8 31.3,23.8 L 22.5,23.8 L 13.7,23.8 C 12.3,23.8 12.3,21.2 13.7,21.2 L 22.5,21.2 Z" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <path d="M 14.2,23.8 L 30.8,23.8" fill="none" stroke="#4a2e06" stroke-width="1"/>
+  <path d="M 22.5,8.8 L 25.3,15.2 L 29.6,8.8 L 31.8,16.2 L 37.4,10.4 L 32.2,21.2 L 22.5,21.2 L 12.8,21.2 L 7.6,10.4 L 13.2,16.2 L 15.4,8.8 L 19.7,15.2 L 22.5,8.8 Z" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <circle cx="22.5" cy="6.6" r="2.2" fill="url(#gold)" stroke="#4a2e06" stroke-width="1.5"/>
+  <path d="M 13.6,18.6 C 19.2,17.4 25.8,17.4 31.4,18.6" fill="none" stroke="#4a2e06" stroke-width="1.2"/>
+  <path d="M 11.6,35.6 L 33.4,35.6" fill="none" stroke="#4a2e06" stroke-width="1"/>
+  <path d="M 14.6,32.8 L 30.4,32.8" fill="none" stroke="#4a2e06" stroke-width="1"/>
+</g>
 </svg>
