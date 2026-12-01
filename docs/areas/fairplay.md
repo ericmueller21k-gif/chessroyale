@@ -128,7 +128,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   every ranked game is checked automatically. The fix round after the review of #1120 and the one-game fast path (Eric, Dec 1: "A
   cheater using every engine move should be flagged in about 25 moves, not 10 games"):
   the same decision note. v2, the human-move check, the anchor, the look-back, the delta review's fixes and the v2 review's (the honest
-  number is the held-out one): [2026-12-01-duel-detection-v2.md](../decisions/2026-12-01-duel-detection-v2.md).
+  number is the held-out one): [2026-12-01-duel-detection-v2.md](../decisions/2026-12-01-duel-detection-v2.md). Past Maia's range (top
+  players: runs of games with their own bars, the engine server's full-depth check) and what was measured for part-timers:
+  [2026-12-01-duel-detection-top.md](../decisions/2026-12-01-duel-detection-top.md).
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
     the book on, both sides', at most `maxPlies`; `judgeAsks`); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
@@ -159,7 +161,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     (their rating before their first game after it, plus 2 deviations: S2), so a cleared improver isn't read as who they were, nor above
     the top of their rating now (N4: one who dropped since isn't read as the stronger player). Past `human.levelMax` (the top of Maia's
     range), decided with a settled deviation (`RANKED_1V1.rating.minRd`: about 2380, a new account seeded high from other modes too: N1),
-    it's read at `levelMax` and marked (`hi`): measured against a weaker person than they are, only one game's bars read the game (V2). A server check's moves are priced again (its scored moves are its own). Until a move
+    it's read at `levelMax` and marked (`hi`): measured against a weaker person than they are, only its own bars read the game (`above`:
+    V2; Dec 1, top players). A server check's moves are priced again (its scored moves are its own) and read with the engine user's
+    chances against the server's search (`cheatServer`: near its best about 86% of the time, against the devices' 76%). Until a move
     is priced it isn't read (as a ply nobody scored); the digest warns when a settled game waits `alertHours` for its prices.
   - **Settling** (`settleGame`: at once when every number it waits for is in, else by the schedule `settleMinutes` after the game,
     `residentWaitHours` against a resident): a person's moves come from the *other* side (a person's device, or the residents'
@@ -184,7 +188,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     shared, missing, a verdict asks for it first, or it's suspicious (reported, the player in review or at watch, an upset, a new or
     fast-rising account), each of the player's moves after the book against every legal move in groups of at most 8, on `fairplay-1`.
     Within the day's budget (`deep.dailySearches`) and at most `server.daily` of it for 1 v 1 (the row `<day>:1v1`), `server.perRun` a
-    run. Its order (core `duelServerOrder`): tier 0 reported games, disputed or shared ones and a verdict's asks (`urgent`); 1 a player
+    run. Its order (core `duelServerOrder`): tier 0 reported games, disputed or shared ones and a verdict's asks (`urgent`: the games
+    whose unverified moves could carry a flag, `serverFirst`, and at watch past Maia's range the newest `above.serverGames` of those
+    games, `deepFirst`), and a player at watch or review's new games; 1 a player
     at watch's other games, and upsets (a win over someone `upsetGap` or more above); 2 new accounts (under `newGames` games) or fast
     risers (`riseGap` over `riseGames`); 3 the rest. Within a tier (the delta review's D2): sides it has started first (a side is about 100
     searches, a run 40: newest-first never finished one under load), reported games, the games whose own evidence waits on it the oldest
@@ -211,11 +217,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       neither the climb nor results add points (S5). **Watch** from `levels.watch` with `watchEvidence`; **review** from `levels.review`
       of the evidence's points alone, with `evidenceMin` evidence; never with fewer than `minGames` games of `minCounted`+ priced counted
       moves. A game anchored below the top of their rating counts toward a watch only (Dec 1: an honest improver's rating trails them,
-      and the anchor reads them lower still); a game past Maia's range never counts here.
+      and the anchor reads them lower still); a game past Maia's range never counts here (honest players' evidence there grows with
+      their games: it has its own bars, below).
     - **The fast path** (`fast`): one game's evidence over its agreed counted moves (`fast.minCounted` or more), `fast.one` or more,
-      or the newest two in a row `fast.two` or more: a review at once. A game past Maia's range: a review from `fast.above` on its
-      agreed moves, a watch from `fast.one` (no honest 2400 or 2700 game in the sim reached `fast.above`). An anchored game: a watch from
+      or the newest two in a row `fast.two` or more: a review at once. An anchored game: a watch from
       `fast.one` (or `fast.two` over two in a row), never a review.
+    - **Past Maia's range** (`above`; Dec 1, top players: "we can't claim that we're good at flagging for cheaters if we can't actually
+      do it, and it needs to be quick"): their games there count only toward their own bars, each run of the newest of them in a row
+      (1, 2, 3, 5 and 10 games), their agreed moves together, with a bar for each run length: `above.review` on the devices' numbers,
+      `above.server` when the engine server checked every game of the run (its full-depth search tells an engine's moves from a strong
+      player's far better: held-out people's evidence drops, engine users' rises), `above.watch` for a watch. At watch on them, short of
+      a review, the newest `above.serverGames` of those games go to the engine server first (`deepFirst`, tier 0), as their new games
+      do, so its check can make the review the devices' numbers can't. The bars were set on held-out people at 2400 to 2800, settled
+      and new accounts seeded high (`reports/fairplay-duel.md`, "Past Maia's range"; the server's search emulated on the bank,
+      `fairplay-duel-deep.ts`).
     - **The look-back** (`human.back`): at watch or review, their kept games before the window (at most `back.games`, since the case's
       last decision) are priced again against who they were before them (the oldest of them's level: `hbL`, `hb`), and what that adds
       over the same games against their own levels (the climb's own evidence) of `back.evidence` or more keeps a watch and goes on the
@@ -269,7 +284,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
 | The report sheet, the ban screen and the app's watch for the ban answer, look-away counter | `packages/app/src/screens/PlayerProfile.tsx`, `components/FairPlay.tsx`, `ban.ts`, `main.tsx`, `lookaway.ts`, `net.ts` |
-| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1) |
+| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the engine server's check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`) |
 | The cheater demo on a real server (test accounts: Engine Eddie, Strong Sam, two judges; its result comes from the deep re-check later: `--report`) | `scripts/cheater-demo.ts`; accounts `test-accounts.ts` ([accounts.md](accounts.md)) |
 
 ## Settings
@@ -286,8 +301,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   partial checks and failures, settling by a query budget, the digest line, the note when a level falls back, the level held while
   prices wait and let go on a failed pricing or after a decision; with core `duel-fairplay.test.ts`: signals, the score, the fast path
   (crossing and not, a strong player's best game, a short game, forced moves, two in a row, unverified and missing moves), the anchor
-  and its floor, anchored games and accuracy and results toward a watch only, past Maia's range and seeded new accounts, disputes, the
-  order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  and its floor, anchored games and accuracy and results toward a watch only, past Maia's range (runs of games and their bars, the
+  server's own bars and chances, the games it checks first) and seeded new accounts, disputes, the order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers

@@ -94,8 +94,8 @@ export interface DuelGameInput {
   anchor?: number | null;
   /**
    * The level they'd be read against is past Maia's range (duelAnchor: rating + 2 settled deviations past `human.levelMax`, nothing
-   * anchoring them lower), so the game is measured against a weaker person than they are: only one game's bars read it, a review from
-   * `fast.above` (the v2 review's V2; the delta review). Missing: worked out from the game's rating (duelGameAbove).
+   * anchoring them lower), so the game is measured against a weaker person than they are: only its own bars read it (`above`: the v2
+   * review's V2, the delta review, Dec 1's top players). Missing: worked out from the game's rating (duelGameAbove).
    */
   above?: boolean;
 }
@@ -157,6 +157,11 @@ export function duelCheat(m: Pick<DuelMove, "gap" | "near">, d: DuelSettings = F
   return chances(d.cheat.best, d.cheat.good, features(m, d));
 }
 
+/** The same against the engine server's full-depth check (FAIRPLAY.duel.cheatServer): a game the server checked is read with these. */
+export function duelCheatServer(m: Pick<DuelMove, "gap" | "near">, d: DuelSettings = FAIRPLAY.duel): [number, number, number] {
+  return chances(d.cheatServer.best, d.cheatServer.good, features(m, d));
+}
+
 /**
  * One counted move's evidence: the log-likelihood that an engine user picked it rather than an honest player of strength `strength`.
  * An engine user is near the engine's best at least as often as the honest player would be; its other chances keep their shape.
@@ -191,7 +196,7 @@ export function duelAnchorLevel(now: { r: number; rd: number }, then: { r: numbe
 
 /**
  * duelAnchorLevel's level, and whether it's past Maia's range (`above`, the v2 review's V2: a game read against a weaker person than they
- * are has its own bars, one game's: `fast.above`). `above` reads the level with a settled deviation (RANKED_1V1.rating.minRd): a new account
+ * are has its own bars: `above`). `above` reads the level with a settled deviation (RANKED_1V1.rating.minRd): a new account
  * seeded high from other modes has a wide one, which would put it past the range from its first game and out of a review's reach (the
  * delta review's N1); its level keeps the wide one. `floor` (the v2 review's S2): after a person's decision, the top of their rating then
  * (rating + `rdTimes` deviations at the decision); the level is never below it, nor is the floor ever above the top of their rating now
@@ -263,24 +268,27 @@ export interface DuelRatio {
   /** Maia's chances were known (else v1's fitted chances stood in). */
   priced: boolean;
   alone: boolean;
-  /** From a game read past Maia's range (duelGameAbove): only one game's bars read it (V2). */
+  /** From a game read past Maia's range (duelGameAbove): only its own bars read it (`above`; V2). */
   above: boolean;
+  /** From a game the engine server checked (read with `cheatServer`). */
+  server: boolean;
   /** From a game anchored below who they are now (duelGameAnchored): toward a watch only (the director's call, Dec 1). */
   anchored: boolean;
 }
 
 /**
  * One counted move against a person at `level`: its outcome, the engine user's chance of it over the person's (an engine user is near the
- * engine's best at least as often as the person; its other chances keep their shape: duelCheat), and whether it's a critical moment.
+ * engine's best at least as often as the person; its other chances keep their shape: duelCheat, or duelCheatServer when the engine server
+ * checked it), and whether it's a critical moment.
  */
-export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIRPLAY.duel): DuelRatio {
+export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIRPLAY.duel, server = false): DuelRatio {
   const outcome = duelOutcome(m, d);
   const h = duelHumanClasses(m, level, d);
-  const c = duelCheat(m, d);
+  const c = server ? duelCheatServer(m, d) : duelCheat(m, d);
   const q0 = Math.max(c[0], h[0]);
   const rest = c[1] + c[2];
   const e = [q0, (c[1] * (1 - q0)) / rest, (c[2] * (1 - q0)) / rest];
-  return { outcome, ratio: e[outcome]! / h[outcome]!, crit: h[2] >= d.human.critMistake, find: outcome === 0 && h[0] <= d.human.findMax, priced: !!m.human, alone: !!m.alone, above: false, anchored: false };
+  return { outcome, ratio: e[outcome]! / h[outcome]!, crit: h[2] >= d.human.critMistake, find: outcome === 0 && h[0] <= d.human.findMax, priced: !!m.human, alone: !!m.alone, above: false, anchored: false, server };
 }
 
 /**
@@ -349,14 +357,18 @@ export function duelMixture(rs: readonly DuelRatio[]): DuelMixture {
  * A game's counted moves as the human-move check reads them (duelMoveRatio at the game's level): only those Maia has priced (our residents'
  * program does within minutes; until then a move is left out, as a ply nobody scored is: the bars were set on Maia's chances).
  */
-export function duelRatios(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above">, d: DuelSettings = FAIRPLAY.duel): DuelRatio[] {
+export function duelRatios(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): DuelRatio[] {
   const level = duelGameLevel(g, d);
   const above = duelGameAbove(g, d);
   const anchored = duelGameAnchored(g, d);
+  const server = g.source === "server";
   return countedMoves(g)
     .filter((m) => m.human)
-    .map((m) => ({ ...duelMoveRatio(m, level, d), above, anchored }));
+    .map((m) => ({ ...duelMoveRatio(m, level, d, server), above, anchored }));
 }
+
+/** What reading a game's moves needs: its moves, level, rating, and whether it's past the range or the engine server checked it. */
+export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above"> & { source?: DuelSource };
 
 /** What a review over the games reads: agreed moves (not one device's alone) of games within Maia's range (V2), not anchored (Dec 1). */
 const reviewable = (r: DuelRatio) => !r.alone && !r.above && !r.anchored;
@@ -425,7 +437,7 @@ function evidenceOf(games: readonly DuelRatio[][], d: DuelSettings): { all: Duel
 }
 
 /** A game's signals, its evidence measured against the game's level (duelGameLevel). */
-export function duelGameSignals(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above">, d: DuelSettings = FAIRPLAY.duel): DuelGameSignals {
+export function duelGameSignals(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): DuelGameSignals {
   const counted = countedMoves(g);
   const losses = counted.map((m) => m.loss);
   const level = duelGameLevel(g, d);
@@ -465,8 +477,8 @@ export interface DuelFastGame {
   evidence: number;
   counted: number;
   /**
-   * The game is read past Maia's range (V2: a review from `fast.above` on its agreed moves, a watch from `fast.one`), or anchored below who
-   * they are now (a watch from `fast.one`), and its agreed moves' evidence and count.
+   * The game is read past Maia's range (V2: only its own bars, `above`), or anchored below who they are now (a watch from `fast.one`), and
+   * its agreed moves' evidence and count.
    */
   above: boolean;
   anchored: boolean;
@@ -482,7 +494,7 @@ export interface DuelFastGame {
 }
 
 /** One game as the fast path reads it: the human-move check against the game's level (who they were going in). */
-export function duelFastGame(g: Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "missing" | "above">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
+export function duelFastGame(g: DuelGameRead & Pick<DuelGameInput, "missing">, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
   const rs = duelRatios(g, d);
   const above = duelGameAbove(g, d);
   const anchored = duelGameAnchored(g, d);
@@ -546,8 +558,8 @@ export interface DuelVerdict {
     /** Games the engine server checked (the rest: the devices or a resident's program). */
     server: number;
     /**
-     * Games read past Maia's range (V2: one game's bars only, `fast.above` for a review), games anchored below who they are now (toward a
-     * watch only: the director's call, Dec 1), and whether the newest is anchored (S5: no rise or results points).
+     * Games read past Maia's range (V2: only their own bars, `above`), games anchored below who they are now (toward a watch only: the
+     * director's call, Dec 1), and whether the newest is anchored (S5: no rise or results points).
      */
     above: number;
     anchoredGames: number;
@@ -557,6 +569,12 @@ export interface DuelVerdict {
      * moves, the level measured against and the engine share (null: no game with `fast.minCounted` verified counted moves).
      */
     fast: { evidence: number; bar: number; counted: number; games: 1 | 2; level: number; p: number } | null;
+    /**
+     * Past Maia's range (`above`): the strongest run of their newest games there against its review bar (the engine server's when it
+     * checked every game of the run), the games and agreed counted moves, the engine share, and whether the server checked them all
+     * (null: no run with `fast.minCounted` agreed counted moves).
+     */
+    aboveRun: { evidence: number; bar: number; watch: number | null; games: number; counted: number; server: boolean; p: number } | null;
     /** Different opponents in whose games the two devices disputed each other's numbers, still charged to this player (M1; D1). */
     disputes: number;
     /**
@@ -571,6 +589,11 @@ export interface DuelVerdict {
    * flag the verified moves don't yet (the fast path's bar crossed on them, or a watch or review read from them).
    */
   serverFirst: string[];
+  /**
+   * Games past Maia's range (their `id`) the engine server should check at full depth first (tier 0): at watch on games there, the newest
+   * `above.serverGames` of them it hasn't checked, so its check (`above.server`) can make the review the devices' numbers can't.
+   */
+  deepFirst: string[];
 }
 
 const elo = (me: number, opp: number) => 1 / (1 + 10 ** ((opp - me) / 400));
@@ -619,9 +642,10 @@ function strongestRun(games: readonly DuelRatio[][], d: DuelSettings): { e: Retu
  *     before them): `human.back.evidence` or more on verified moves keeps a watch and goes on the case page, never a review on its own
  *     (the v2 review's V1); nor do the climb's rise points count toward a review.
  * A game anchored below who they are now counts toward a watch only (Dec 1), and when the newest is, the climb's rise points and results
- * add nothing (S5). A game read past Maia's range (`above`, V2) counts only toward one game's bars: a review from `fast.above` on its agreed
- * moves, a watch from `fast.one`; never the games' bars (honest players there reach a watch over the games often, and no honest game in the
- * simulation reached `fast.above`).
+ * add nothing (S5). A game read past Maia's range (`above`, V2) counts only toward its own bars: the newest such games in a row, their agreed
+ * moves together, against `above.review` (`above.server` when the engine server checked each of them) and `above.watch`; at watch there,
+ * the newest of them go to the engine server first (`deepFirst`). Never the games' bars: measured against a weaker person than they are,
+ * honest players' evidence there grows with their games.
  * A review reads only verified moves (both devices agreed, a resident's program or the engine server); every move a single device sent
  * counts toward a watch (at most `aloneCap` a game), and the games whose unverified moves would carry more go to the server first.
  * Disputes against `disputeWatch` different opponents: a watch.
@@ -686,14 +710,16 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; level: number; p: number; at: number[] };
   let fast: Hit | null = null;
   let fastCross = false;
-  // (Over `fast.one` on the agreed moves of a game that can't review there (anchored, or past Maia's range), or `fast.two` over two in
-  // a row within the range with an anchored one: a watch.)
+  // (Over `fast.one` on the agreed moves of an anchored game, or `fast.two` over two in a row within the range with an anchored one: a
+  // watch.)
   let fastWatch = false;
   const pending = new Set<number>();
   // (A game whose moves count toward a review beside another's: within Maia's range, not anchored. One game's review bar: `fast.one`
-  // there, `fast.above` past the range, none when anchored.)
+  // there, `above.review`'s one game past the range, none when anchored.)
+  const A = d.above;
+  const barOf = (table: readonly (readonly [number, number])[], k: number) => table.find(([n]) => n === k)?.[1] ?? Infinity;
   const joins = (i: number) => !fg[i]!.above && !fg[i]!.anchored;
-  const bar1 = (i: number) => (fg[i]!.anchored ? Infinity : fg[i]!.above ? f.above : f.one);
+  const bar1 = (i: number) => (fg[i]!.anchored ? Infinity : fg[i]!.above ? barOf(A.review, 1) : f.one);
   const unverified = (i: number) => (recent[i]!.missing ?? 0) > 0 || recent[i]!.moves.some((m) => m.alone);
   const knownOf = (i: number) => ({ ev: Math.max(fg[i]!.known, fg[i]!.projected), n: fg[i]!.knownCounted + (recent[i]!.missing ?? 0) });
   for (let i = 0; i < fg.length; i++) {
@@ -701,12 +727,11 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     const pair = i + 1 < fg.length ? fg[i + 1]! : null;
     const tries: Hit[] = [];
     if (one.counted >= f.minCounted) tries.push({ evidence: one.evidence, bar: f.one, counted: one.counted, games: 1, level: one.level, p: one.p, at: [i] });
-    if (one.above && one.agreedCounted >= f.minCounted) tries.push({ evidence: one.agreed, bar: f.above, counted: one.agreedCounted, games: 1, level: one.level, p: one.p, at: [i] });
     if (pair && one.counted + pair.counted >= f.minCounted) {
       const both = duelMixture([...ratios[i]!, ...ratios[i + 1]!].filter(reviewable));
       tries.push({ evidence: both.evidence, bar: f.two, counted: one.counted + pair.counted, games: 2, level: Math.max(one.level, pair.level), p: both.p, at: [i, i + 1] });
     }
-    if ((one.above || one.anchored) && one.agreedCounted >= f.minCounted && one.agreed >= f.one) fastWatch = true;
+    if (one.anchored && one.agreedCounted >= f.minCounted && one.agreed >= f.one) fastWatch = true;
     if (pair && !one.above && !pair.above && (one.anchored || pair.anchored) && one.agreedCounted + pair.agreedCounted >= f.minCounted && duelMixture([...ratios[i]!, ...ratios[i + 1]!].filter((r) => !r.alone)).evidence >= f.two) fastWatch = true;
     for (const t of tries) {
       const cross = t.evidence >= t.bar;
@@ -717,12 +742,41 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     // (Would cross on every move known, or with what its unscored plies could add: the server checks it first. Never for an anchored
     // game, which can't review: the server checking it first would add nothing.)
     const k1 = knownOf(i);
-    const crossed1 = tries.some((t) => t.games === 1 && t.evidence >= t.bar);
+    const crossed1 = tries.some((t) => t.games === 1 && t.evidence >= t.bar) || (one.above && one.agreedCounted >= f.minCounted && one.agreed >= bar1(i));
     if (unverified(i) && !crossed1 && k1.n >= f.minCounted && k1.ev >= bar1(i)) pending.add(i);
     if (pair && joins(i) && joins(i + 1) && (unverified(i) || unverified(i + 1))) {
       const k2 = knownOf(i + 1);
       const crossed2 = tries.some((t) => t.games === 2 && t.evidence >= t.bar);
       if (!crossed2 && k1.n + k2.n >= f.minCounted && k1.ev + k2.ev >= f.two) for (const j of [i, i + 1]) if (unverified(j)) pending.add(j);
+    }
+  }
+  // Past Maia's range: the newest games there in a row (1, 2, 3, ... of them, each run of the window's), their agreed moves together,
+  // against `above.review`, `above.server` when the engine server checked every game of the run, and `above.watch` (Dec 1: measured
+  // against a weaker person than they are, an honest player's evidence there grows with their games, so each run length has its own bar).
+  // (Solid games only, `minCounted` agreed moves or more: a short game between two others is passed over, never a break in the run.)
+  const agreedOf = (i: number) => ratios[i]!.filter((r) => !r.alone);
+  const aboveAt = recent.map((_, i) => i).filter((i) => fg[i]!.above && agreedOf(i).length >= d.minCounted);
+  type Run = { evidence: number; bar: number; watch: number | null; games: number; counted: number; server: boolean; p: number; at: number[] };
+  let aboveRun: Run | null = null;
+  let aboveReview = false;
+  let aboveWatch = false;
+  const runLengths = [...new Set([...A.review, ...A.server, ...A.watch].map(([k]) => k))].sort((a, b) => a - b);
+  for (const k of runLengths) {
+    for (let s0 = 0; s0 + k <= aboveAt.length; s0++) {
+      const at = aboveAt.slice(s0, s0 + k);
+      // (`fast.minCounted` agreed moves in all, as one game's.)
+      const rs = at.flatMap(agreedOf);
+      if (rs.length < f.minCounted) continue;
+      const m = duelMixture(rs);
+      const server = at.every((i) => recent[i]!.source === "server");
+      const bar = Math.min(barOf(A.review, k), server ? barOf(A.server, k) : Infinity);
+      const watch = barOf(A.watch, k);
+      const run: Run = { evidence: m.evidence, bar, watch: Number.isFinite(watch) ? watch : null, games: k, counted: rs.length, server, p: m.p, at };
+      const cross = m.evidence >= bar;
+      if (cross && !aboveReview) aboveRun = run;
+      else if (!aboveReview && Number.isFinite(bar) && (!aboveRun || m.evidence - bar > aboveRun.evidence - aboveRun.bar)) aboveRun = run;
+      aboveReview ||= cross;
+      aboveWatch ||= m.evidence >= watch;
     }
   }
   // The look-back: the kept games before the window, against who they were before them (the server's, once they're at watch or review),
@@ -743,8 +797,10 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const watchVerified = solidVerified >= d.minGames && scoreVerified >= lv.watch && verEv >= lv.watchEvidence;
   const watchAll = solid >= d.minGames && score >= lv.watch && allEv >= lv.watchEvidence;
   // (Games waiting on the server first never raise the level on their own: one forged game must not open a case. The delta review, S-a.)
-  const level: DuelLevel = reviewVerified || fastCross ? "review" : watchAll || watchVerified || reviewAll || backCross || fastWatch || disputes >= d.disputeWatch ? "watch" : "none";
+  const level: DuelLevel = reviewVerified || fastCross || aboveReview ? "review" : watchAll || watchVerified || reviewAll || backCross || fastWatch || aboveWatch || disputes >= d.disputeWatch ? "watch" : "none";
   const aboveGames = fg.filter((g) => g.above).length;
+  // (At watch on games past Maia's range, short of a review: the newest of them the engine server hasn't checked go to it first, tier 0.)
+  const deepFirst = aboveWatch && level === "watch" ? aboveAt.filter((i) => recent[i]!.source !== "server" && recent[i]!.id).slice(0, A.serverGames).map((i) => recent[i]!.id!) : [];
   const anchoredGames = fg.filter((g) => g.anchored).length;
   // (A watch or review read from moves a single device sent, more than the verified ones carry: those of its games that could review
   // go to the server first.)
@@ -780,6 +836,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     anchoredGames,
     anchored,
     fast: fast && { evidence: fast.evidence, bar: fast.bar, counted: fast.counted, games: fast.games, level: fast.level, p: fast.p },
+    aboveRun: aboveRun && { evidence: aboveRun.evidence, bar: aboveRun.bar, watch: aboveRun.watch, games: aboveRun.games, counted: aboveRun.counted, server: aboveRun.server, p: aboveRun.p },
     disputes,
     back:
       back && backVer
@@ -795,7 +852,11 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       ? [`${fast.games === 1 ? "one game" : "two games in a row"} ${fast.games === 1 ? "reads" : "read"} as an engine's: evidence ${fast.evidence} over ${fast.counted} agreed counted moves (the bar ${fast.bar}), against a person at ${fast.level}, an engine's on ${Math.round(100 * fast.p)}% of moves${fastGames.length ? ` (ended ${fastGames.map((g) => new Date(g.at).toISOString().slice(0, 16).replace("T", " ")).join(", ")} UTC)` : ""}`]
       : []),
     ...(backCross && signals.back ? [`their climb reads as an engine's (a watch, for a person to weigh: never a review alone): their earlier games against who they were before them (a person at ${signals.back.level}) carry ${signals.back.climb} more evidence than against their own levels (${signals.back.evidence} over ${signals.back.games} games, ${signals.back.counted} counted moves, an engine's on ${Math.round(100 * signals.back.p)}% of moves); rating ${signals.back.from ?? "?"} then, ${signals.back.to ?? "?"} now`] : []),
-    ...(aboveGames ? [`${aboveGames} of these games ${aboveGames === 1 ? "is" : "are"} read past the top of Maia's range (${h.levelMax}): measured against a weaker person than they are, each counts alone, a review from evidence ${f.above} in one game and a watch from ${f.one}`] : []),
+    ...(aboveGames ? [`${aboveGames} of these games ${aboveGames === 1 ? "is" : "are"} read past the top of Maia's range (${h.levelMax}): measured against a weaker person than they are, they count only toward their own bars (the newest of them in a row, a bar for each number of games; lower once the engine server has checked them)`] : []),
+    ...(aboveReview && aboveRun
+      ? [`${aboveRun.games === 1 ? "one game" : `${aboveRun.games} games in a row`} past Maia's range ${aboveRun.games === 1 ? "reads" : "read"} as an engine's: evidence ${aboveRun.evidence} over ${aboveRun.counted} agreed counted moves (the bar ${aboveRun.bar}${aboveRun.server ? ", the engine server's check" : ""}), an engine's on ${Math.round(100 * aboveRun.p)}% of moves${aboveRun.at.length ? ` (ended ${aboveRun.at.map((i) => new Date(recent[i]!.at).toISOString().slice(0, 16).replace("T", " ")).join(", ")} UTC)` : ""}`]
+      : []),
+    ...(deepFirst.length ? [`${deepFirst.length} of their games past Maia's range ${deepFirst.length === 1 ? "goes" : "go"} to the engine server first: its full-depth check tells an engine's moves from a strong player's far better than the devices' numbers`] : []),
     ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
     ...(pending.size ? [`${pending.size} game${pending.size === 1 ? "" : "s"} with moves one device sent alone or never scored, waiting for the engine server first`] : []),
     ...(disputes >= d.disputeWatch ? [`their device and the other player's disagreed on the numbers (one of the two lied; the engine server's check says which) in games against ${disputes} different opponents`] : []),
@@ -804,7 +865,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     ...(roundParts.rise ? [`rating ${signals.from} to ${signals.to} over their last ${h.anchor.games} games, ${unexplained} past what a person improves, while their moves read as a ${signals.level} player's with ${Math.round(100 * signals.p)}% of them an engine's`] : []),
   ];
   const serverFirst = [...pending].map((i) => recent[i]!.id).filter((id): id is string => !!id);
-  return { level, score, reasons: level === "none" ? [] : reasons, signals, parts: roundParts, serverFirst };
+  return { level, score, reasons: level === "none" ? [] : reasons, signals, parts: roundParts, serverFirst, deepFirst };
 }
 
 /** What the sampling order reads of a game waiting for the engine server. */

@@ -1166,6 +1166,14 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     const had = row && c ? (parseJson<Checks>(row.checked) ?? {})[c] : undefined;
     if (row && c && had && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "a flag waits on moves one device sent alone, or never scored", 0);
   }
+  // (At watch on games past Maia's range: the newest of them go to the engine server first, tier 0, so its full-depth check (core's
+  // `above.server` bars) can make the review the devices' numbers can't. Dec 1, top players.)
+  for (const id of verdict.deepFirst) {
+    const row = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, id);
+    const c: Color | null = row?.white_id === userId ? "w" : row?.black_id === userId ? "b" : null;
+    const had = row && c ? (parseJson<Checks>(row.checked) ?? {})[c] : undefined;
+    if (row && c && had && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "past Maia's range at watch: the engine server's full-depth check", 0);
+  }
   // (A game of theirs in the window still waiting for its prices (a new one, or one the engine server checked: its scored moves are its
   // own, so it's priced again) can't lower their level: it stays as it was, the tab and the case page with it, until the prices come. The
   // v2 review's S1: the server's check of a reviewed game took the flag off and asked a person to release them. Only a level kept after
