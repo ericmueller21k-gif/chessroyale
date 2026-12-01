@@ -193,7 +193,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
   written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:
   a PR that stores something new, or keeps it for a different time, changes the policy in the same PR. Linked from the
-  landing page's footer, Settings and the FAQ.
+  landing page's footer and the Handbook.
 - **Friends and invites** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md)): signed-in accounts only where signing in is
   set up. Add a friend from their profile (any name opens it); they accept or decline. Invite anyone to your private
   lobby or Squads party (and a friend, by a member, to your 50 v 50 party: [hub.md](hub.md)), as their setting allows (everyone, the default; friends only; no one); an invite lasts

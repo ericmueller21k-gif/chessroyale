@@ -2,7 +2,8 @@ import type { ComponentChildren } from "preact";
 import { AGE_GATE, CHAT_MOD, ENGINE_SERVER, FAIRPLAY, FRIENDS, GLOBAL_CHAT, LOBBY_LIFE, LEAVES, OPS, RANKED_1V1, SOLO_ABANDON, SUPPORT_EMAIL, TOWN_CHAT } from "@chessroyale/core";
 
 /**
- * The privacy policy (/privacy), terms of service (/terms) and copyright page (/copyright): drafts written from what
+ * The privacy policy and the terms of service, the HunChess Handbook's last two sections (screens/Handbook.tsx; /privacy and /terms
+ * open the Handbook at them, /copyright at the terms' copyright line: Eric, Dec 1): drafts written from what
  * the code does; the legal calls are ours (Eric, Nov 30: no lawyer needed; docs/decisions/2026-11-30-legal-calls.md). Plain words, short
  * sections. Numbers that live in settings.ts are read from there; the cookie lifetimes are the server's (api.ts,
  * accounts.ts). A PR that changes what the game stores changes these words too.
@@ -21,16 +22,25 @@ const Blank = ({ children }: { children: ComponentChildren }) => <span class="le
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
-/** The draft notice and the details only Eric can give: the top of every legal page, until they're in. */
-function Draft() {
+/**
+ * The draft notice, atop each legal section until the details only Eric can give are in: one line for players; for admins, the
+ * list of what's still to decide too (Eric, Dec 1: an admin's things stay where admins see them, never for players).
+ */
+export function Draft({ admin }: { admin: boolean }) {
   return (
-    <section class="legal-draft" aria-labelledby="legal-draft-title">
-      <h2 id="legal-draft-title">DRAFT — not yet reviewed</h2>
+    <aside class="legal-draft">
       <p>
-        Written from what HunChess does today. It's final once the details marked (Eric) below are in. Words in [brackets] are
-        placeholders.
+        <strong>Draft</strong>, last updated {UPDATED}. Written from what HunChess does today; words in [brackets] are still to come.
       </p>
-      <h3>To decide before it's final</h3>
+      {admin && <DraftList />}
+    </aside>
+  );
+}
+
+function DraftList() {
+  return (
+    <>
+      <h4>To decide before it's final (admins only)</h4>
       <ol>
         <li>
           <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box (Eric).
@@ -65,7 +75,7 @@ function Draft() {
           Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30).
         </li>
       </ol>
-    </section>
+    </>
   );
 }
 
@@ -73,7 +83,7 @@ function Draft() {
 function Item({ title, what, why, kept }: { title: string; what: ComponentChildren; why: ComponentChildren; kept: ComponentChildren }) {
   return (
     <div class="legal-item">
-      <h3>{title}</h3>
+      <h4>{title}</h4>
       {what}
       <p>
         <strong>Why:</strong> {why}
@@ -85,16 +95,16 @@ function Item({ title, what, why, kept }: { title: string; what: ComponentChildr
   );
 }
 
-function Privacy() {
+export function Privacy() {
   return (
     <>
-      <h2>Who we are</h2>
+      <h3>Who we are</h3>
       <p>
         HunChess is run by HunChess LLC, an Illinois limited liability company, <Blank>postal address</Blank>, who decides how your data is
         used (the "controller" under EU and UK law). Questions about your data: <Mail />.
       </p>
 
-      <h2>In short</h2>
+      <h3>In short</h3>
       <ul>
         <li>No ads, no ad tracking and no analytics services. We never sell your data.</li>
         <li>Guests play solo against bots without signing in: no email, no Google account.</li>
@@ -104,7 +114,7 @@ function Privacy() {
         <li>Download your data or delete your account any time, in Settings.</li>
       </ul>
 
-      <h2>What we keep, why, and for how long</h2>
+      <h3>What we keep, why, and for how long</h3>
       <Item
         title="Your account"
         what={
@@ -376,7 +386,7 @@ function Privacy() {
         kept={`friends and blocks until you remove them or the account is deleted; a request until it's answered, or ${FRIENDS.requestDays} days; an invite ${FRIENDS.inviteMinutes} minutes; the counts a day.`}
       />
 
-      <h2>What other players see</h2>
+      <h3>What other players see</h3>
       <p>
         Your profile: your name, your icon (the drawing you made, shown blurred behind your pawn), the items you wear, your default
         pawn color, when you joined, "Online now" or when you were last seen (unless you hide it in Settings), your rating, rank and "Top %", your 1 v 1
@@ -388,7 +398,7 @@ function Privacy() {
         players see your name, icon, look and rating, and your picks.
       </p>
 
-      <h2>Why we're allowed to</h2>
+      <h3>Why we're allowed to</h3>
       <p>For players in the EU and UK, the legal reasons:</p>
       <ul>
         <li>
@@ -401,7 +411,7 @@ function Privacy() {
         </li>
       </ul>
 
-      <h2>Cookies and storage on your device</h2>
+      <h3>Cookies and storage on your device</h3>
       <p>
         Only what the game needs to work: signing in, the answer to the age question, and fair play's device marker and ban mark
         against ban dodging. Nothing for advertising or analytics and nothing from other companies, so there's nothing to accept.
@@ -438,7 +448,7 @@ function Privacy() {
         </li>
       </ul>
 
-      <h2>Who else handles your data</h2>
+      <h3>Who else handles your data</h3>
       <ul>
         <li>
           <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and on its servers in other
@@ -460,7 +470,7 @@ function Privacy() {
         players).
       </p>
 
-      <h2>Children</h2>
+      <h3>Children</h3>
       <p>
         HunChess is a game for a general audience, not directed to children under {AGE_GATE.minAge}. Accounts are for players{" "}
         {AGE_GATE.minAge} and older.
@@ -479,7 +489,7 @@ function Privacy() {
         If we learn we have personal information from a child under {AGE_GATE.minAge}, we delete it. Parents: email <Mail />.
       </p>
 
-      <h2>Why we're allowed to</h2>
+      <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases: running the game you signed up for (your account, matches, results, items) is
         needed to provide it; keeping matches fair, stopping cheating and ban dodging, and keeping the servers safe and working are
@@ -487,7 +497,7 @@ function Privacy() {
         consent: there are no ads, no ad tracking and no analytics.
       </p>
 
-      <h2>Your rights</h2>
+      <h3>Your rights</h3>
       <ul>
         <li>
           <strong>See it, or get a copy:</strong> Settings → Download my data gives you a file (JSON) of everything we keep about your
@@ -512,7 +522,7 @@ function Privacy() {
       </ul>
       <p>We answer within 30 days.</p>
 
-      <h2>Deleting your account</h2>
+      <h3>Deleting your account</h3>
       <p>Settings → Delete account, after a confirmation. It can't be undone.</p>
       <ul>
         <li>
@@ -550,10 +560,10 @@ function Privacy() {
         </li>
       </ul>
 
-      <h2>Changes</h2>
+      <h3>Changes</h3>
       <p>We'll update this page and its date. For a big change, we'll tell you in the game first.</p>
 
-      <h2>Contact</h2>
+      <h3>Contact</h3>
       <p>
         <Mail />
       </p>
@@ -561,30 +571,30 @@ function Privacy() {
   );
 }
 
-function Terms() {
+export function Terms() {
   return (
     <>
-      <h2>The basics</h2>
+      <h3>The basics</h3>
       <p>
         These terms are between you and HunChess LLC ("we"), who run HunChess. By playing, you agree to them. If you
-        don't, please don't play. How we handle your data is in the <a href="/privacy">privacy policy</a>.
+        don't, please don't play. How we handle your data is in the <a href="#hb-privacy">privacy policy</a>.
       </p>
 
-      <h2>Who can play</h2>
+      <h3>Who can play</h3>
       <p>
         Anyone can play as a guest. To make an account (sign in), you must be {AGE_GATE.minAge} or older, or the minimum age where
         you live if it's higher. One account per person. Under {AGE_GATE.minAge}, you play as a guest only, with the default name
         and icon.
       </p>
 
-      <h2>Your account</h2>
+      <h3>Your account</h3>
       <ul>
         <li>You can play solo as a guest. Online play needs you to sign in, with Google or a code we email you.</li>
         <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
       </ul>
 
-      <h2>Fair play</h2>
+      <h3>Fair play</h3>
       <ul>
         <li>
           No engines, bots, other devices or anyone else's help picking your moves in online matches. Our testers' practice mode is
@@ -599,7 +609,7 @@ function Terms() {
         </li>
       </ul>
 
-      <h2>Conduct and chat</h2>
+      <h3>Conduct and chat</h3>
       <ul>
         <li>
           Chat is preset lines and emoji, except in the town square, the global chat and match chat, where signed-in players type. Don't use chat
@@ -618,17 +628,17 @@ function Terms() {
         </li>
       </ul>
 
-      <h2>Virtual items</h2>
+      <h3>Virtual items</h3>
       <ul>
         <li>Crates, coins, items, God King effects and chat packs are cosmetic. They never change how a match is played or scored.</li>
         <li>They have no cash value, and they can't be sold, traded or exchanged for money, in the game or outside it.</li>
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
-        <li>Every crate's odds are in the FAQ (Crates and items), and crates are opened by our server, never your device.</li>
+        <li>Every crate's odds are in this Handbook (<a href="#hb-crates">Crates and items</a>), and crates are opened by our server, never your device.</li>
         <li>Today items are earned or free, never bought with real money. If that changes, these terms will cover purchases first.</li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>
 
-      <h2>Names and drawn icons</h2>
+      <h3>Names and drawn icons</h3>
       <ul>
         <li>
           No personal information, yours or anyone's: no full real names, phone numbers, addresses, emails or social media
@@ -647,148 +657,59 @@ function Terms() {
         </li>
       </ul>
 
-      <h2>Copyright</h2>
+      {/* (The copyright page folded into one line, Eric, Dec 1: "is somebody using your likeness or your work, send us an email". The
+          designated agent stays named: a DMCA agent's contact must be on the site.) */}
+      <h3 id="hb-copyright">Copyright</h3>
       <p>
-        If a name or icon in HunChess copies your work, follow the steps on our <a href="/copyright">copyright page</a>. We take down
-        what infringes, and we close the accounts of repeat infringers.
+        Is someone using your likeness or your work? Email <Mail /> (our copyright agent: HunChess LLC, Attn: Copyright Agent,{" "}
+        <Blank>postal address</Blank>). We take down what infringes, and we close the accounts of repeat infringers.
       </p>
 
-      <h2>The game can change</h2>
+      <h3>The game can change</h3>
       <p>
         HunChess is free and still growing. We may change its rules, modes, ratings and features, reset ratings or stats, or pause or
         end the game. For a big change, we'll tell you in the game first when we can.
       </p>
 
-      <h2>Not affiliated</h2>
+      <h3>Not affiliated</h3>
       <p>
         HunChess isn't affiliated with or endorsed by FIDE, Chess.com, Lichess, or any other real person or organization. Its
         characters are fictional.
       </p>
 
-      <h2>Open-source parts</h2>
+      <h3>Open-source parts</h3>
       <p>
         Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) run in your browser as separate programs under their own licenses, linked in
-        the HunChess Handbook's <a href="/faq#faq-credits">"Copyright, credits and licenses"</a> section (Settings → HunChess Handbook).
+        <a href="#hb-credits">Credits and licenses</a>, below.
         Nothing here limits your rights under those licenses.
       </p>
 
-      <h2>No warranty, limited liability</h2>
+      <h3>No warranty, limited liability</h3>
       <p>
         HunChess is provided as it is, without warranties. As far as the law allows, we aren't liable for indirect losses, for lost
         stats or items, or for what other players do, and our total liability is limited to the greater of $100 or what you paid us in the 12 months before the claim. Nothing here takes
         away rights you have as a consumer where you live.
       </p>
 
-      <h2>Ending</h2>
+      <h3>Ending</h3>
       <p>
         You can stop at any time. We can suspend or end your access if you break these terms, and we'll tell you why unless the law
         or someone's safety stops us.
       </p>
 
-      <h2>Changes to these terms</h2>
+      <h3>Changes to these terms</h3>
       <p>We'll post changes here with a new date, and tell you in the game for big ones. Playing after a change means you accept it.</p>
 
-      <h2>Governing law</h2>
+      <h3>Governing law</h3>
       <p>
         The law of Illinois governs these terms, and disputes go to the state or federal courts in Illinois,
         except where your own consumer law says otherwise.
       </p>
 
-      <h2>Contact</h2>
+      <h3>Contact</h3>
       <p>
         <Mail />
       </p>
     </>
   );
 }
-
-function Copyright() {
-  return (
-    <>
-      <p>
-        Players show two things others can see: a display name and a drawn icon. If you believe one copies your copyrighted work,
-        send a notice to our designated agent.
-      </p>
-
-      <h2>Our designated agent</h2>
-      <p>
-        HunChess LLC, Attn: Copyright Agent, <Blank>postal address</Blank>, <Mail />, <Blank>phone</Blank>. Registered with the US Copyright
-        Office: <Blank>registration number</Blank>.
-      </p>
-
-      <h2>What a notice needs</h2>
-      <ol>
-        <li>Your physical or electronic signature.</li>
-        <li>The copyrighted work you say was copied.</li>
-        <li>The name or icon that copies it, and where it appears (the player's name, or a link to their profile).</li>
-        <li>Your name, postal address, phone number and email.</li>
-        <li>A statement that you believe in good faith the use isn't allowed by the copyright's owner, its agent or the law.</li>
-        <li>
-          A statement that the notice is accurate and, under penalty of perjury, that you own the copyright or may act for its
-          owner.
-        </li>
-      </ol>
-
-      <h2>What we do</h2>
-      <p>We reset the icon or rename the player, and tell them, with a copy of the notice.</p>
-
-      <h2>If yours was taken down by mistake</h2>
-      <p>Send our agent a counter-notice with:</p>
-      <ol>
-        <li>Your physical or electronic signature.</li>
-        <li>What was taken down, and where it appeared.</li>
-        <li>
-          A statement, under penalty of perjury, that you believe in good faith it was taken down by mistake or because it was
-          misidentified.
-        </li>
-        <li>
-          Your name, postal address and phone number; that you consent to the jurisdiction of the federal district court for your
-          address (outside the US, any district where we can be found); and that you'll accept service from the person who sent
-          the notice.
-        </li>
-      </ol>
-      <p>
-        We pass it on to them and put your name or icon back in 10 to 14 business days, unless they tell us they've gone to court.
-      </p>
-
-      <h2>Repeat infringers</h2>
-      <p>We close the accounts of players who infringe again and again.</p>
-
-      <h2>Anything else</h2>
-      <p>
-        For a name or icon that's offensive but not a copyright matter, tap the player's name and report it. The open-source
-        software in the game is credited in Settings and the FAQ. Other questions: <Mail />.
-      </p>
-    </>
-  );
-}
-
-import type { LegalPage } from "./legal-page.ts";
-export { leaveLegal, legalPageOf, type LegalPage } from "./legal-page.ts";
-const TITLES: Record<LegalPage, string> = { privacy: "Privacy policy", terms: "Terms of service", copyright: "Copyright" };
-
-
-/** A legal page: the draft notice first, then the page, then links to the other two. */
-export function LegalScreen({ page, onBack }: { page: LegalPage; onBack: () => void }) {
-  return (
-    <div class="screen legal">
-      <h1>{TITLES[page]}</h1>
-      <p class="muted small">Last updated {UPDATED} (draft)</p>
-      <Draft />
-      {page === "privacy" ? <Privacy /> : page === "terms" ? <Terms /> : <Copyright />}
-      <p class="legal-other">
-        {(Object.keys(TITLES) as LegalPage[])
-          .filter((p) => p !== page)
-          .map((p) => (
-            <a key={p} href={`/${p}`}>
-              {TITLES[p]}
-            </a>
-          ))}
-      </p>
-      <button type="button" class="btn btn-secondary" onClick={onBack}>
-        Back
-      </button>
-    </div>
-  );
-}
-

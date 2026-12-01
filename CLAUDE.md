@@ -15,6 +15,10 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
 - **`docs/areas/`**: one short page per area (bosses, the God King, the match, matchmaking, the front door, accounts,
   chat, the shop, the engine, fair play, ops): how it works today, where the code is, its settings, its tests and
   the lessons that apply. Read your area's page before changing anything in it; `docs/areas/README.md` lists them.
+- **`docs/internal/handbook.md`**: the full internal handbook (Eric, Dec 1): every mode's rules, the scoring math, the bosses' powers
+  and brains, with every number from the settings. Internal only, never shipped to players (its generator,
+  `packages/app/internal/faq-content.ts`, is outside the app's code; `npm run handbook:internal` rewrites it). The area pages stay each
+  area's truth; the players' Handbook is the short `packages/app/src/handbook/content.ts`.
 - **`DECISIONS.md`**: why things are the way they are. It indexes every decision up to Oct 10, 2026 (now word for word
   in `docs/history/<area>.md`) and keeps the sections added up to Oct 15.
 - **`docs/decisions/`**: every newer decision, one file each (`YYYY-MM-DD-short-title.md`), with the date and the
