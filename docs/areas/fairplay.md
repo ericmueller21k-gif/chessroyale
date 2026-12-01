@@ -31,7 +31,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   comes within `FAIRPLAY.signals.premoveMs` (2 s) of the clock's start is marked (`FairMove.premove`), and left out of
   timing only (fast hard finds, the time-difficulty correlation); strength, evidence, streaks and the deep re-check count
   it as any pick. Anything else is timed as every pick was before premoves (a premove made while the boss thinks, or
-  while the other team chooses, is). The review page shows "(premove)" by its time. 1 v 1 has no timing signal, so
+  while the other team chooses, is). The review page shows "(premove)" by its time. 1 v 1 has no timing signal (below), so
   nothing there is marked.
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
@@ -123,16 +123,50 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   of it (`nearBest`): the share bars read that, and the evidence never counts such a pick as "neither". The review page says "82% near the
   engine's best" and marks a move "≈ engine". Summaries from before are worked out again from their stored deep results by the schedule, once
   each (`recountDeep`, matches played before `RECOUNT_BEFORE` only: remove both after a week of catching up nothing). Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
-- **1 v 1** ([ranked.md](ranked.md)): no judged picks, so no signals and no part in the suspicion score. Reports from
-  the profile, as everywhere (one opened from the game names it). On a case's page, "Check the counted moves with the
-  engine server" also checks the player's kept 1 v 1 games (`fairplay-duel.ts`, `checkDuelGames`): reported ones
-  first, the player's moves after the book, each against every legal move: the engine server scores at most 8 moves
-  a search and has no unrestricted search, so the legal moves go in near-equal groups of at most 8 (`moveGroups`, the
-  played move's first; 17 moves are 6, 6 and 5), one search each (about 5 a move); a position whose groups can't all
-  be searched (the press's searches or the day's budget run out partway) is dropped and searched whole next time, on `fairplay-1` within the same daily budget (`takeBudget`); each game's
-  result kept by side (`ranked_1v1_games.checked`) and shown in the page's "1 v 1 games" section. A player in review
-  keeps their rank as it is (their games don't move it) and earns no 1 v 1 coins; their games are kept past 30 days
-  only while their case is open (watch or review) or an appeal of a ban is waiting (purgeEvidence's rule).
+- **1 v 1** (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; [ranked.md](ranked.md);
+  [2026-12-01-duel-detection.md](../decisions/2026-12-01-duel-detection.md); numbers `reports/fairplay-duel.md`; settings `FAIRPLAY.duel`):
+  every ranked game is checked automatically.
+  - **Both devices score it.** A finished ranked game's outcome names the plies to score (`judge`: from the book on, both sides', at most
+    `maxPlies`; `judgeRequest`); each player's app scores them with the judge's own job (the top 8 at the game's engine budget and the
+    pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and posts the raw numbers to
+    `POST /api/1v1/judge` (`acceptJudging`: a player of the game only, until it settles; each report worked out by `judgedBoard`, one that
+    doesn't hold together dropped; kept in `ranked_1v1_games.judged` by the poster's side). Residents' clients never judge.
+  - **Settling** (`settleGame`: at once when both devices have every ply, else by the schedule `settleMinutes` after the game): a
+    player's moves come from the *other* player's device, never their own; their own device's number for the same ply checks it (the
+    browser engine is deterministic: an honest pair matches exactly). Agreed or the other's alone counts; a ply they disagree on, or the
+    other's never scored, is left out (`checked[side].n`: agreed, alone, disputed, missing) and asks for the engine server
+    (`checked[side].want`, `server_wait`). The raw numbers go (`judged` NULL); `fair_at` says when.
+  - **The engine server** (`duelServerRun`, the schedule's `duelRun` after the deep re-check): a side waiting because its devices are
+    missing or disagree, or it's suspicious (reported, the player in review or at watch, an upset, a new or fast-rising account), each
+    of the player's moves after the book against every legal move in groups of at most 8, on `fairplay-1`. Within the day's budget
+    (`deep.dailySearches`) and at most `server.daily` of it for 1 v 1 (the row `<day>:1v1`), `server.perRun` a run, in core's order
+    (`duelServerOrder`): reported games and players in review; upsets (a win over someone `upsetGap` or more above); new accounts (under
+    `newGames` games) or fast risers (`riseGap` over `riseGames`); the rest. **When the budget runs out**, the rest wait in that order,
+    keeping the devices' numbers; a game still waiting when it's purged (`gamesKeepDays`, longer while a case is open) is never
+    server-checked. At about 5 searches a move that's one or two games a day: the devices carry the load. A server check replaces the
+    side's devices' numbers (`src` "server", their counts kept).
+  - **The 1 v 1 level** (core `duelLevel`, after every check: `duelRelevel`): the newest `windowGames` checked games of `windowDays`
+    since the case's last decision. Evidence: each counted move (the crowd's `skipReason` with no crowd) near the engine's best, good or
+    a mistake, against an honest player's chances at the strength the player's *other* games show (never the same game's: that hid the
+    evidence), at least what their rating shows (`expect`), at most `strengthCap`; an engine user's chances fitted by position (`cheat`),
+    a hard position (the best's nearest rival `hardGap`+ points behind) weighing more. Summed over the strongest run of the newest
+    `minRun`+ games, so an account that starts cheating isn't held back by its honest games. Points beside it: accuracy over the games
+    `accFrom`+ above what their rating shows, results beyond their rating (z from `zFrom`), a rating rise accuracy doesn't explain.
+    **Watch** from `levels.watch` with `watchEvidence`; **review** from `levels.review` with `evidenceMin` evidence (results and ratings
+    never flag alone); never with fewer than `minGames` games of `minCounted`+ counted moves. Clock use isn't scored (no premoves
+    marked in 1 v 1, and nothing shows it separates): the case page shows each move's time. A flag raises the case (`raiseCase`, by
+    "detection", the reason starting "1 v 1:"; held to watch under `enforcement: "watch"`), adds no line when it's already there, and
+    never bans or pools; a review holds their rank (`eligibleForRanked`) and online results, as any review. Residents are never acted on.
+    The level is kept for the review page while it's watch or review (`fairplay_duel`).
+  - **The review page:** the `1v1` tab lists flagged players with their level, score, case and signals (evidence over how many games,
+    near-best share, hard finds, strength against their rating's, results, the rise, games server-checked). A case page's "1 v 1 games"
+    shows the level now with its reasons, "Weigh their 1 v 1 games now" (`duel:weigh`), and each game: who checked it (both devices or
+    the engine server), the devices' counts, whether it waits for the server and why, the ratings going in, and every move. "Check the
+    counted moves with the engine server now" checks their games too (reported first; the day's budget, not 1 v 1's share). The
+    reviewer's API has `duel` (and `policy.duel`).
+  - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
+    earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
+    (purgeEvidence's rule).
 - **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`) and the reviewer's API `/api/admin/fairplay/*`
   (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
   reviewer never bans (409: a ban is a person's), decides appeals nor changes a ban, and
@@ -150,10 +184,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`) |
 | Reports, cases, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts`, tables `fairplay-schema.ts`, emails `fairplay-mail.ts` |
 | The deep re-check | `packages/server/src/fairplay-deep.ts`, `fairplay-engine.ts`; the cron in `wrangler.jsonc`, `scheduled()` in `index.ts` |
+| Ranked 1 v 1's checks: the level and the server's order (pure); the jobs; the devices' posts, settling, the server, the flag; the app's judge | core `duel-fairplay.ts`; chess `duel/judge.ts`; server `fairplay-duel.ts` (`/api/1v1/judge` in `index.ts`, the outcome's `judge` in `duel-do.ts`, `pre` in `ranked.ts`); app `duel-judge.ts` |
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
 | The report sheet, the ban screen and the app's watch for the ban answer, look-away counter | `packages/app/src/screens/PlayerProfile.tsx`, `components/FairPlay.tsx`, `ban.ts`, `main.tsx`, `lookaway.ts`, `net.ts` |
-| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md` |
+| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1) |
 | The cheater demo on a real server (test accounts: Engine Eddie, Strong Sam, two judges; its result comes from the deep re-check later: `--report`) | `scripts/cheater-demo.ts`; accounts `test-accounts.ts` ([accounts.md](accounts.md)) |
 
 ## Settings
@@ -164,12 +199,15 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 ## Tests
 
 - Unit: `packages/core/test/fairplay.test.ts`, `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
-  `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
+  `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: both devices, disputes, a missing device, the flag, the server's
+  order and budget; with core `duel-fairplay.test.ts`: signals, the score, the order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
-  computer; reporting; the engine pool; the boss results guard; the review token is set in `playwright.config.ts`).
+  computer; reporting; the engine pool; the boss results guard; 1 v 1: two real browsers score a finished game alike, and a cheating
+  account's checked games put it in review, on the `1v1` tab; the review token is set in `playwright.config.ts`).
 
 ## Rules for this area
 
