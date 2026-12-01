@@ -11,6 +11,10 @@ sound like a more authentic move... some texture"; "the second part of the captu
 theirs isn't"; and "the 1-2 sort of like beat doesn't seem to match... I wanted to match the exact rhythm."
 **This third try answers those three** (see "The third try" below).
 
+**Eric's pick (Dec 1): A for both.** "Yep, you got it now. Do letter A over B. A is the way to go." So
+`ours-move-a.mp3` and `ours-capture-a.mp3` are the ones to wire in as the default move and capture sounds (a later PR:
+nothing in the game has changed yet).
+
 **To listen:** open `listen.html` (seven tap-to-play buttons), or play `compare.mp3` (about 5 seconds): today's move, ours
 A, ours B, a pause, today's capture, ours A, ours B, half a second between each.
 
