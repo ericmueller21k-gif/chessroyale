@@ -16,7 +16,8 @@
  *                                               (fairplay-duel.ts residentsJudgeList, residentJudging)
  *   GET  /api/admin/residents/human?limit=N[&slot=K&slots=N] → fair play's 1 v 1 human-move check: ranked games' sides whose moves the
  *                                               program hasn't priced with Maia yet (residentsHumanList)
- *   POST /api/admin/residents/human {game, side, level, back, prices} → Maia's chances for those moves (residentHuman)
+ *   POST /api/admin/residents/human {game, side, level, back, prices} → Maia's chances for those moves (residentHuman); `failed: true`
+ *                                               in place of the prices when it couldn't price them (the side is listed last)
  *
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names

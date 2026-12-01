@@ -5726,7 +5726,9 @@ export const FAIRPLAY = {
      *   - `climb`: a rating rise `from` or more past `anchor.growth`, beside `evidence` or more (their moves read as the player they were with
      *     part of them an engine's), adds points (1 from `from`, one more each `per`, at most `max`).
      *   - `back`: the look-back on a watch or review: their kept games before the window (at most `games`), measured against who they were
-     *     before them; `evidence` or more on verified moves is a review.
+     *     before them; `evidence` or more on verified moves keeps a watch and goes on the case page, never a review on its own (the v2
+     *     review's V1: honest improvers crossed it more often than climbers). Each side is priced once a decision, again only when that
+     *     level moves `move` or more (S3).
      * reports/fairplay-duel.md has how each was set.
      */
     human: {
@@ -5738,7 +5740,7 @@ export const FAIRPLAY = {
       critMistake: 0.5,
       findMax: 0.15,
       climb: { from: 150, per: 100, evidence: 6, max: 3 },
-      back: { games: 60, evidence: 6 },
+      back: { games: 60, evidence: 6, move: 50 },
     },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,

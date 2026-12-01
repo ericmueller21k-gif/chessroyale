@@ -6,8 +6,9 @@
  * play with: one forward pass a position, about 80 ms; a game's side about 2 s): people's phones can't run Maia beside the next game, and
  * a player's own device can't price their own moves (docs/decisions/2026-12-01-duel-detection-v2.md).
  *
- * It asks the server for what's waiting (GET /api/admin/residents/human: the oldest first, so nothing is dropped across a restart), prices
- * a side at a time and posts it (POST /api/admin/residents/human). Maia's chances are read at temperature 0 over its 20 likeliest moves
+ * It asks the server for what's waiting (GET /api/admin/residents/human: sides' own prices first, then the look-back's, then those it failed
+ * on, the oldest first in each, so nothing is dropped across a restart), prices a side at a time and posts it (POST
+ * /api/admin/residents/human); a side it can't price is posted as failed, and the server lists it last. Maia's chances are read at temperature 0 over its 20 likeliest moves
  * (MultiPV 20: the rest are each under the 20th's chance), as the simulation reads them.
  */
 import { HumanUciEngine } from "@chessroyale/chess";
@@ -48,7 +49,19 @@ export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
           if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error ?? "no reason"}`);
         }
         const t = Date.now();
-        const prices = await priceSide(maia, ask);
+        let prices: Awaited<ReturnType<typeof priceSide>>;
+        try {
+          prices = await priceSide(maia, ask);
+        } catch (e) {
+          // (Maia couldn't price it: the server marks the side and lists it after everything else, so it never holds up the rest. The
+          // v2 review's S4. A fresh Maia process for the next one.)
+          world.error("human-price");
+          world.log(`human: ${ask.game} ${ask.side}: ${String(e)}`);
+          await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, back: ask.back, failed: true } });
+          maia.close();
+          maia = null;
+          continue;
+        }
         const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, back: ask.back, prices } });
         if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
         if (p.status !== 200) world.error(`human-${p.status}`);

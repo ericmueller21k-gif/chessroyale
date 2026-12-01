@@ -18,7 +18,9 @@
  *   npx tsx packages/sim/scripts/fairplay-duel-sim.ts [players=400] [games=30]
  *
  * DUEL_SETS='name:fast.one=10,levels.evidenceMin=14;…' adds threshold sets to compare; DUEL_GRID=1 prints one line a set (honest flags,
- * every-move users after game 1, part-timers within 5, climbers' gain) instead of the report. DUEL_DIAG=1 prints each kind's one-game
+ * every-move users after game 1, part-timers within 5, climbers' gain) instead of the report. DUEL_HELD_X=3 plays three times as many
+ * held-out people of each kind (the honest number the bars are set on; 10 per 1,000 is 2 people of 200). DUEL_GROUPS=held,cheat plays only
+ * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +29,7 @@ import { fileURLToPath } from "node:url";
 import {
   FAIRPLAY,
   RANKED_1V1,
-  duelAnchorLevel,
+  duelAnchor,
   duelFastGame,
   duelGameLevel,
   duelHonest,
@@ -216,7 +218,12 @@ interface Ctx {
 
 interface Kind {
   name: string;
-  group: "honest" | "held" | "stress" | "cheat" | "climb";
+  /**
+   * "held": held-out people (Stockfish's limited strength) at a steady level, the honest number the bars are set on; "heldMore": held-out
+   * people who improve, play past Maia's range (2400+) or return stronger than their rating; "honest": people drawn from Maia (circular:
+   * Maia scoring its own picks reads them as people by construction); "stress": Maia's people far from their rating.
+   */
+  group: "honest" | "held" | "heldMore" | "stress" | "cheat" | "climb";
   /** Their own level (as a person) at game n. */
   level: (n: number) => number;
   /** A settled account (rated at `rated`, deviation minRd, with a history at it), or a new one (1500 ± 350). */
@@ -247,6 +254,11 @@ const KINDS: Kind[] = [
   { name: "Person improving 1300 to 1450 over 50 games (then on), settled", group: "honest", level: (n) => 1300 + 3 * n, start: "settled", rated: 1300, games: LONG_GAMES },
   ...HELD_LEVELS.map((l): Kind => ({ name: `Stockfish's limited strength at ${l}, settled (held out)`, group: "held", level: at(l), start: "settled", rated: l, pick: "skill" })),
   ...[1500, 2100].map((l): Kind => ({ name: `Stockfish's limited strength at ${l}, new account (held out)`, group: "held", level: at(l), start: "new", pick: "skill" })),
+  // (The v2 review's V1, V2 and the director's V3: held-out people improving, past Maia's range, returning stronger.)
+  { name: "Stockfish's limited strength improving 1300 to 1800 over 50 games, then on (held out)", group: "heldMore", level: (n) => 1300 + 10 * Math.min(n, 50), start: "settled", rated: 1300, games: LONG_GAMES, pick: "skill" },
+  { name: "Stockfish's limited strength improving 1500 to 1800 over 100 games (held out)", group: "heldMore", level: (n) => 1500 + 3 * n, start: "settled", rated: 1500, games: LONG_GAMES, pick: "skill" },
+  ...[2400, 2700].map((l): Kind => ({ name: `Stockfish's limited strength at ${l}, settled (held out)`, group: "heldMore", level: at(l), start: "settled", rated: l, pick: "skill" })),
+  { name: "Stockfish's limited strength at 1800 on an account settled at 1400 (held out: a returning player)", group: "heldMore", level: at(1800), start: "settled", rated: 1400, pick: "skill" },
   ...[1500, 1900, 2300].map((l): Kind => ({ name: `Maia's likeliest move every time at ${l}, settled (stress)`, group: "stress", level: at(l), start: "settled", rated: l, pick: "likeliest" })),
   { name: "Maia's likeliest move every time at 2300, new account (stress)", group: "stress", level: at(2300), start: "new", pick: "likeliest" },
   { name: "Person at 1800 on an account settled at 1400 (stress: a returning player)", group: "stress", level: at(1800), start: "settled", rated: 1400 },
@@ -326,7 +338,7 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     pre.push({ r: me.rating, rd: me.rd });
     // (A settled account has played at its rating before: its rating `A` games ago is that.)
     const then = n >= A ? pre[n - A]! : settled ? { r: kind.rated!, rd: RANKED_1V1.rating.minRd } : null;
-    const level = duelAnchorLevel({ r: me.rating, rd: me.rd }, then);
+    const { level, above } = duelAnchor({ r: me.rating, rd: me.rd }, then);
     const color = rng() < 0.5 ? 0 : 1;
     const first = bankGames[Math.floor(rng() * bankGames.length)]!;
     const more = () => bankGames[Math.floor(rng() * bankGames.length)]!.filter((p) => p.ply >= FAIRPLAY.signals.bookPlies);
@@ -357,7 +369,7 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const draw = 0.1 * (1 - Math.abs(2 * e - 1));
     const r = rng();
     const score = r < e - draw / 2 ? 1 : r < e + draw / 2 ? 0.5 : 0;
-    out.push({ id: `g${n}`, at: n * HOUR, moves, source: "devices", score, rating: me.rating, opp, rd: me.rd, level, anchor: then?.r ?? null, ...(missing ? { missing } : {}) });
+    out.push({ id: `g${n}`, at: n * HOUR, moves, source: "devices", score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null, ...(missing ? { missing } : {}) });
     played.push(pl);
     me = glickoUpdate(me, { rating: opp, rd: 80 }, score);
     ratings.push(me.rating);
@@ -368,34 +380,16 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
 const rankOf: Record<DuelLevel, number> = { none: 0, watch: 1, review: 2 };
 
 interface Scored extends Career {
-  /** Their level after each game, the highest so far; the game of their first review (−1: none) and how (fast, back, games). */
+  /** Their level after each game, the highest so far; the game of their first review (−1: none) and how (fast, games). */
   levels: DuelLevel[];
   flagAt: number;
-  how: "fast" | "back" | "games" | null;
+  how: "fast" | "games" | null;
 }
 
-/** The look-back's games: the kept games before the window (at most `back.games`), priced again at who they were before them. */
-function backOf(c: Career, n: number, d: DuelSettings): { games: DuelGameInput[]; own: DuelGameInput[] } | null {
-  const end = n + 1 - d.windowGames;
-  if (end <= 0) return null;
-  const start = Math.max(0, end - d.human.back.games);
-  const first = c.games[start]!;
-  const level = duelGameLevel(first);
-  const own = c.games.slice(start, end);
-  const games = own.map((g, i) => {
-    const pl = c.played[start + i]!;
-    const moves = g.moves.map((m) => {
-      const p = pl.moves.find((x) => x.pos.ply === m.ply && x.move === m.move);
-      if (!p) return m;
-      const h = humanAt(p.pos, level, m.move);
-      return { ...m, human: h.human, humanPlayed: h.played };
-    });
-    return { ...g, moves, level };
-  });
-  return { games, own };
-}
-
-/** Each career's level after each game with a settings set (the highest reached so far), the look-back on a watch or review. */
+/**
+ * Each career's level after each game with a settings set (the highest reached so far). The look-back isn't read here: it raises a watch
+ * only (the v2 review's V1), and a career here never falls back from one, so it would change nothing.
+ */
 function levels(c: Career, d: DuelSettings): Scored {
   const out: DuelLevel[] = [];
   let top: DuelLevel = "none";
@@ -407,12 +401,10 @@ function levels(c: Career, d: DuelSettings): Scored {
       out.push(top);
       continue;
     }
-    const back = top === "watch" ? backOf(c, n, d) : null;
-    const v = duelLevel(c.games.slice(Math.max(0, n + 1 - d.windowGames), n + 1), c.ratings[n]!, n * HOUR + 1, d, back);
+    const v = duelLevel(c.games.slice(Math.max(0, n + 1 - d.windowGames), n + 1), c.ratings[n]!, n * HOUR + 1, d);
     if (v.level === "review") {
       flagAt = n;
-      const fast = !!v.signals.fast && v.signals.fast.evidence >= v.signals.fast.bar;
-      how = fast ? "fast" : v.signals.back && v.signals.back.climb >= d.human.back.evidence ? "back" : "games";
+      how = v.signals.fast && v.signals.fast.evidence >= v.signals.fast.bar ? "fast" : "games";
     }
     if (rankOf[v.level] > rankOf[top]) top = v.level;
     out.push(top);
@@ -423,8 +415,11 @@ function levels(c: Career, d: DuelSettings): Scored {
 const t0 = Date.now();
 const N_HONEST = PLAYERS;
 const N_CHEAT = Math.round(PLAYERS / 2);
-const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: k.group === "cheat" || k.group === "climb" ? N_CHEAT : N_HONEST }, () => career(k, shape)));
-const all = careers(KINDS);
+const HELD_X = Number(process.env.DUEL_HELD_X ?? 1);
+const GROUPS = process.env.DUEL_GROUPS ? new Set(process.env.DUEL_GROUPS.split(",")) : null;
+const countOf = (k: Kind) => (k.group === "cheat" || k.group === "climb" ? N_CHEAT : k.group === "held" || k.group === "heldMore" ? Math.round(N_HONEST * HELD_X) : N_HONEST);
+const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: countOf(k) }, () => career(k, shape)));
+const all = careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
 console.log(`careers played in ${Math.round((Date.now() - t0) / 1000)} s`);
 
 // ---------------- The engine user's chances against the judge, fitted (duel.cheat) ----------------
@@ -462,8 +457,9 @@ for (const c of all.filter((s) => s.kind.name.startsWith("Engine every move")))
   for (const g of c.games)
     for (const m of g.moves)
       if (duelSkip(m) === null) cheatData.push({ x: [1, m.gap !== null && m.gap >= D.hardGap ? 1 : 0, m.near >= 2 ? 1 : 0], o: duelOutcome(m) });
-const cheatBest = irls(cheatData.map((d) => ({ x: d.x, y: d.o === 0 ? 1 : 0 })));
-const cheatGood = irls(cheatData.map((d) => ({ x: d.x, y: d.o <= 1 ? 1 : 0 })));
+// (No engine users played (DUEL_GROUPS): the settings' own.)
+const cheatBest = cheatData.length ? irls(cheatData.map((d) => ({ x: d.x, y: d.o === 0 ? 1 : 0 }))) : [...D.cheat.best];
+const cheatGood = cheatData.length ? irls(cheatData.map((d) => ({ x: d.x, y: d.o <= 1 ? 1 : 0 }))) : [...D.cheat.good];
 const cheatProfile = [0, 1, 2].map((o) => cheatData.filter((d) => d.o === o).length / cheatData.length);
 console.log(`fitted cheat: { best: ${JSON.stringify(cheatBest)}, good: ${JSON.stringify(cheatGood)} }; profile ${cheatProfile.map((x) => x.toFixed(3)).join(" / ")}`);
 if (process.env.DUEL_FIT) process.exit(0);
@@ -598,19 +594,32 @@ if (process.env.DUEL_GRID) {
   for (const set of SETS) {
     const sc = score(all, set.d);
     const bk = byKind(sc);
-    const get = (name: string) => [...bk.entries()].find(([k]) => k.name === name)![1];
-    const h = honestRate(sc, "honest");
-    const held = honestRate(sc, "held");
-    const watchOf = (g: Kind["group"]) => per1000(sc.filter((x) => x.kind.group === g && x.levels.at(-1) !== "none").length / sc.filter((x) => x.kind.group === g).length);
-    const heldHow = (["fast", "games", "back"] as const).map((w) => `${w} ${per1000(sc.filter((x) => x.kind.group === "held" && x.how === w).length / sc.filter((x) => x.kind.group === "held").length)}`).join("/");
-    const st = honestRate(sc, "stress");
-    const climbs = KINDS.filter((k) => k.group === "climb").map((k) => {
+    const get = (name: string) => [...bk.entries()].find(([k]) => k.name === name)?.[1];
+    const has = (g: Kind["group"]) => sc.some((x) => x.kind.group === g);
+    const parts: string[] = [];
+    if (has("held")) {
+      const held = honestRate(sc, "held");
+      const n = sc.filter((x) => x.kind.group === "held").length;
+      const how = (["fast", "games"] as const).map((w) => `${w} ${per1000(sc.filter((x) => x.kind.group === "held" && x.how === w).length / n)}`).join("/");
+      parts.push(`held ${per1000(held.rate)} of ${n} (worst ${per1000(held.worst)}; ${how}; watch ${per1000(sc.filter((x) => x.kind.group === "held" && x.levels.at(-1) !== "none").length / n)})`);
+    }
+    for (const [k, g] of bk) if (k.group === "heldMore") parts.push(`${k.name.replace("Stockfish's limited strength ", "").replace(" (held out)", "").slice(0, 40)} ${per1000(within(g, g[0]!.games.length))} (w ${per1000(watchWithin(g, g[0]!.games.length))})`);
+    if (has("honest")) parts.push(`people ${per1000(honestRate(sc, "honest").rate)}`);
+    if (has("stress")) parts.push(`stress ${per1000(honestRate(sc, "stress").rate)}`);
+    const rate = (name: string, n: number) => {
+      const g = get(name);
+      return g ? pct(within(g, n)) : "–";
+    };
+    if (has("cheat")) {
+      parts.push(`every move after 1: new ${rate(NEW_ENGINE, 1)} ${FAST_RATINGS.map((r) => `${r} ${rate(`Engine every move, settled at ${r}`, 1)}`).join(" ")}`);
+      parts.push(`within 5: ${FAST_RATINGS.map((r) => `${r} ${rate(`Engine every move, settled at ${r}`, 5)}`).join(" ")}`);
+      parts.push(`30% within 5/30: ${PART_RATINGS.map((r) => `${r} ${rate(`Engine on 30% of moves, settled at ${r}`, 5)}/${rate(`Engine on 30% of moves, settled at ${r}`, 30)}`).join(" ")}; 40% ${rate("Engine on 40% of moves, settled at 1500", 5)}/${rate("Engine on 40% of moves, settled at 1500", 30)}; crit ${rate("Engine at critical moments only (where a person at their level goes wrong), settled at 1500", 5)}`);
+    }
+    for (const k of KINDS.filter((x) => x.group === "climb")) {
       const g = get(k.name);
-      return `${k.name.split(":")[0]} ${pct(within(g, LONG_GAMES))} +${Math.round(median(g.map(gained).filter((x) => !Number.isNaN(x))))}`;
-    });
-    console.log(
-      `${set.name}: honest /1000 ${per1000(h.rate)} (worst ${per1000(h.worst)}), held ${per1000(held.rate)} (worst ${per1000(held.worst)}; ${heldHow}; watch+ ${watchOf("held")}, people ${watchOf("honest")}, stress ${watchOf("stress")}), stress ${per1000(st.rate)} (worst ${per1000(st.worst)} ${st.worstName.slice(0, 30)}) | every move after 1: new ${pct(within(get(NEW_ENGINE), 1))} ${FAST_RATINGS.map((r) => `${r} ${pct(within(get(`Engine every move, settled at ${r}`), 1))}`).join(" ")} | 30% within 5: ${PART_RATINGS.map((r) => `${r} ${pct(within(get(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(" ")} | ${climbs.join(" | ")}`,
-    );
+      if (g) parts.push(`${k.name.split(":")[0]} ${pct(within(g, LONG_GAMES))} +${Math.round(median(g.map(gained).filter((x) => !Number.isNaN(x))))} (w ${pct(watchWithin(g, LONG_GAMES))})`);
+    }
+    console.log(`${set.name}: ${parts.join(" | ")}`);
   }
   process.exit(0);
 }
@@ -647,11 +656,11 @@ out();
 
 out("## Engine users: flagged for review within N games");
 out();
-out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Median games | Watch within 5 | By the fast path / look-back |");
+out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Median games | Watch within 5 | By the fast path |");
 out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const [k, g] of bk) {
   if (k.group !== "cheat") continue;
-  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(g, n))).join(" | ")} | ${gamesTo(g)} | ${pct(watchWithin(g, 5))} | ${pct(g.filter((s) => s.how === "fast").length / g.length)} / ${pct(g.filter((s) => s.how === "back").length / g.length)} |`);
+  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(g, n))).join(" | ")} | ${gamesTo(g)} | ${pct(watchWithin(g, 5))} | ${pct(g.filter((s) => s.how === "fast").length / g.length)} |`);
 }
 out();
 out("## Climbers: flagged, and the rating they gained first");

@@ -109,7 +109,13 @@ plus a margin for real improvement). The evidence is how much likelier their mov
 finds: a strong player has some, an engine user has many, and in the critical moments. Clock use isn't scored: `human.critMs` against
 `restMs` (median think time at critical moments and at the rest) is for you; a person usually thinks longer where it's hard. **The
 look-back** (`signals.back`): at watch, their earlier games are priced again against who they were before them; `back.climb` is what that
-adds over the same games at their own levels (a climb built on the engine; a steady player's is 0). **One game can be enough** (`signals.fast`: one game's evidence
+adds over the same games at their own levels (a climb built on the engine; a steady player's is 0). It keeps a player at watch and
+never makes a review on its own, because honest players who improve quickly cross it too: weigh it beside the games themselves. A
+player who improved for real plays more like a stronger person in their recent games as well; a climb built on the engine shows the
+moves a person almost never finds. **Past Maia's range** (`signals.above`): a player rated near the top (their rating with two
+deviations past 2500) is measured against a weaker person than they are, so their games give a watch at most; look at the moves
+themselves, and a report still opens a review. `signals.anchored`: the level was held below their rating by where they were 50 games
+ago, so the climb and their results add no points (the anchor already reads the climb). **One game can be enough** (`signals.fast`: one game's evidence
 over `fast.one`, or two in a row over `fast.two`, against an honest player at the top of their rating going in): read that game's
 moves. **Disputes** (`signals.disputes`): in a game of theirs the two devices sent different numbers for the same moves (theirs or
 their opponent's); two honest devices match exactly, so one of the two devices lied, but a dispute alone doesn't say which. It's
@@ -118,8 +124,9 @@ other device lied; "theirs", the other device was right; "both", the server can'
 Disputes against two or more opponents are a watch on their own. A player whose disputes all went away when the server sided with
 their device was the target of someone else's forged numbers, not a forger. Never clear one while its games wait for the engine server (`check.want`) and the devices' numbers are all there is: keep it in
 review for a person. Clear when the server-checked games read as a person's (misses outside the engine's top three, mistakes of 5+
-points) or the evidence rests on a handful of games the server disagrees with. A note "1 v 1: their level is back to none" means the
-server's checks undid the flag: release them unless something else holds them.
+points) or the evidence rests on a handful of games the server disagrees with. While a game's moves wait to be priced (after the
+engine server checks a game its moves are priced again), the level stays where it was. A note "1 v 1: their level is back to none"
+means the priced games no longer read as an engine's: release them unless something else holds them.
 
 **Watch** when it's neither: some evidence (one match above `reviewOne`, deep matches high but on too few moves), or a
 pattern worth another look (look-aways on every hard move). Watch records their next matches in full and keeps the
