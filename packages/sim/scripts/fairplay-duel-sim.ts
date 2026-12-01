@@ -761,7 +761,7 @@ out();
 out("## What this can't tell");
 out();
 out("- Real people aren't Maia, and they aren't Stockfish's limited strength either. The held-out rows say how the check behaves when people play unlike the model that scores them; real people's misfit could be larger or smaller. Refit the bars from real cleared players before launch, and run this again.");
-out("- People who improve fast, and anyone near the top, are reviewed more often than steady players (the held-out rows above). A review holds their rank until a person looks; the reviewer's brief says what an honest improver's games look like.");
+out("- People who improve, and players returning stronger than their rating, are reviewed more often than steady players (the held-out rows above). A review holds their rank until a person looks; the reviewer's brief says what an honest improver's games look like.");
 out("- The level is our hidden rating read as Maia's rating scale. Our residents play Maia at their rating in the same pool, which ties the two scales together; `human.levelMin`/`levelMax` keep it in Maia's range.");
 out("- Engine users here copy a single strong engine. One that plays a weaker engine (a rating-limited bot) looks more like a stronger person.");
 out("- The results model is Elo's with an assumed engine strength; real results follow clocks too.");

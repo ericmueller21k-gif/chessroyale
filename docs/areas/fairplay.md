@@ -283,9 +283,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
   `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: both devices, disputes and their watch, one device alone never a
   review, residents' games scored by the program, a shared device, a missing device, the flag, the server's tiers, order, budget,
-  partial checks and failures, settling by a query budget, the digest line, the note when a level falls back; with core
-  `duel-fairplay.test.ts`: signals, the score, the fast path (crossing and not, a strong player's best game, a short game, forced
-  moves, two in a row, unverified and missing moves), disputes, the order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  partial checks and failures, settling by a query budget, the digest line, the note when a level falls back, the level held while
+  prices wait and let go on a failed pricing or after a decision; with core `duel-fairplay.test.ts`: signals, the score, the fast path
+  (crossing and not, a strong player's best game, a short game, forced moves, two in a row, unverified and missing moves), the anchor
+  and its floor, anchored games and accuracy and results toward a watch only, past Maia's range and seeded new accounts, disputes, the
+  order), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
