@@ -980,7 +980,7 @@ ${appealForm}
 ${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post"><input type="text" name="reason" placeholder="Reason (optional)"><button class="clear" name="action" value="release">Release</button></form></div>` : ""}
 <h2>Decide</h2>${decision}
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
-<p class="muted">The button also sends their 20 newest 1 v 1 games (below) to the deep check on our residents' host, ahead of everything else; each takes about 3 minutes, and its read shows on the game once it's done.</p>
+<p class="muted">The button also sends their 20 newest 1 v 1 games (below) to the deep check on our residents' host, ahead of everything else; each takes a few minutes, and its read shows on the game once it's done.</p>
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}

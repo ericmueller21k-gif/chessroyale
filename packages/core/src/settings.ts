@@ -5746,9 +5746,9 @@ export const FAIRPLAY = {
      *     most this often (the case page).
      *   - `fullTop`, `scoreChance` (Dec 1, simplified; Fable's point 7): in a ply whose judge's top `fullTop` moves (the judge scores its
      *     top 8) are all near the best or good, in a position with more, our residents' program scores Maia's moves of chance `scoreChance`
-     *     or more that the judge didn't, with the judge's own search, before it sums her chances: Maia puts 18% of her chance on sound moves
-     *     the judge never scored there on average (1.7% elsewhere, where the 8th move is already a mistake), and leaving those plies out
-     *     instead cost a third of the first game's catch at 1800 and above (reports/fairplay-duel.md, "Unscored moves").
+     *     or more that the judge didn't, with the judge's own search, before it sums her chances: Maia puts 13% of her chance on sound moves
+     *     the judge never scored there on average (4.6% elsewhere, where the 8th move is mostly a mistake already), and leaving those plies
+     *     out instead cost a third of the first game's catch at 1800 and above (reports/fairplay-duel.md, "Unscored moves").
      * reports/fairplay-duel.md has how each was set.
      */
     human: {

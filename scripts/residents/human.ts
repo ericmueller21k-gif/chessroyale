@@ -13,7 +13,7 @@
  * 20: the rest are each under the 20th's chance), as the simulation reads them.
  *
  * With nothing to price, the same loop runs the deep check on one side (Dec 1, simplified: deep-check.ts; GET and POST
- * /api/admin/residents/deep): the full network on its own Stockfish process, about 7 s a position on one core, 3 minutes a side.
+ * /api/admin/residents/deep): the full network on its own Stockfish process, about 7.6 s a position on one core, 2.5 minutes a side.
  */
 import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";

@@ -326,7 +326,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     The digest's 1 v 1 line counts the games waiting for prices and warns past `alertHours`. Its heartbeat has `priced`.
   - **The deep check** (Dec 1, simplified; it was the engine server's): with nothing to price, the same loop reads one side with the full
     network (Stockfish 19's WebAssembly build, its own process, 2M nodes, one search a position over 8 moves: `deep-check.ts`; `GET`/`POST
-    /api/admin/residents/deep`). About 7.6 s a search and 3 minutes a side on one vCPU, about $0.0034 a side; one vCPU reads about 480
+    /api/admin/residents/deep`). About 7.6 s a search and 2.5 minutes a side on one vCPU, about $0.003 a side; one vCPU reads about 570
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.

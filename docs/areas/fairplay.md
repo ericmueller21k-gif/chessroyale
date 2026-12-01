@@ -159,8 +159,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     read at `levelMax` and marked (`hi`): only its own bars read it. **Unscored moves** (Fable's point 7): in a ply whose judge's top
     `human.fullTop` moves are all near the best or good, in a position with more (core `duelFullTop`; the list sends the judge's best score,
     `best`), the program first scores Maia's moves of `human.scoreChance` or more that the judge didn't, with the judge's own search
-    (`human-price.ts`): Maia puts 18% of her chance on sound moves the judge never scored there (1.7% elsewhere, where the 8th move is
-    already a mistake), which read as mistakes before. Leaving those plies out instead cost a third of the first game's catch at 1800 and
+    (`human-price.ts`): Maia puts 13% of her chance on sound moves the judge never scored there (4.6% elsewhere, where the 8th move is
+    mostly a mistake already), which read as mistakes before. Leaving those plies out instead cost a third of the first game's catch at 1800 and
     above. An unpriced move isn't read; while a game
     in the window waits for its prices the level never falls (S1), unless the program failed on it or the level is from before the
     case's last decision (N3).
@@ -169,7 +169,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     `duel.deep.group` moves: the move played, the judge's best, the moves Maia gives a person at the level `deep.realChance` or more, then
     her next likeliest (core `duelDeepGroup`), priced by Maia over the group's own classes in the same pass (`GET`/`POST
     /api/admin/residents/deep`: `residentsDeepList`, `residentDeep`; `dm`, `dh` on the side, beside the devices' `m`). About 7.6 s a search
-    and 3 minutes a side on one vCPU, about $0.0034 a side (the engine server's would be about 1.1¢, and its budget about 10 sides a
+    and 2.5 minutes a side on one vCPU, about $0.003 a side (the engine server's would be about 0.9¢, and its budget about 13 sides a
     day: the report's "The deep check's queue"). Its order (core `duelDeepOrder`, the tier kept on the row in `server_wait`): tier 0
     reported games, a player in review's, and the new games of a player at watch or review; 1 a watched player's other games, the
     verdict's ask past Maia's range (`deepFirst`: the newest game there it hasn't read, once a watch) and upsets (`upsetGap`); 2 new
@@ -190,7 +190,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       `fast.two` or more: a review at once. An anchored game: a watch.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their
       moves together, against a bar of `start` plus `step` for each game after the first: `above.review` on the devices' numbers,
-      `above.deep` when the deep check read every game of the run, `above.watch` for a watch.
+      `above.deep` when the deep check read every game of the run, `above.watch` for a watch; each allows for their strength
+      (`above.drift`: `per100` a game for each 100 the top of their rating is past `from`, core `duelAboveDrift`), since an honest
+      player's evidence a game there grows about 0.44 for each 100 rating points.
     - **Read twice:** a game the deep check read is read as the devices' numbers and as its own, and the higher level stands (the
       devices' read still counts: S4). In range the deep read uses the same bars.
     - Lies against `disputeWatch` different opponents: a watch.

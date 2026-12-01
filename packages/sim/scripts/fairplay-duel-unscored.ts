@@ -21,11 +21,15 @@ const D = FAIRPLAY.duel;
 const rows: string[] = [];
 let counted = 0;
 const stats = new Map<number, { out: number[]; sound: number[] }>(DUEL_MAIA_GRID.map((l) => [l, { out: [], sound: [] }]));
+/** Positions whose judge's top 8 are all sound (core duelFullTop), and Maia's weight on unscored sound moves there and elsewhere. */
+const split = { full: 0, fullSound: [] as number[], restSound: [] as number[] };
 for (const g of games)
   for (const p of g.positions) {
     const m = maia[p.fen];
     if (!m) continue;
-    const exp = new Map<string, number>([...p.top, ...Object.entries(p.extra), ...Object.entries(m.extra)]);
+    // (The judge's own numbers first, as fairplay-duel-sim.ts reads them; Maia's extra scores only for moves the bank lacks.)
+    const exp = new Map<string, number>([...p.top, ...Object.entries(p.extra)]);
+    for (const [x, e] of Object.entries(m.extra)) if (!exp.has(x)) exp.set(x, e);
     const top = p.top.map(([x]) => x);
     let best = top[0]!;
     for (const x of top) if (exp.get(x)! > exp.get(best)!) best = x;
@@ -36,6 +40,10 @@ for (const g of games)
     if (skip !== null) continue;
     counted++;
     const scored = new Set(top);
+    const c = duelScoredClasses(top.map((x) => ({ move: x, expected: exp.get(x)! })));
+    // (Different moves: a few bank positions list one move twice among the judge's top 8.)
+    const full = new Set(c.near).size + new Set(c.good).size >= D.human.fullTop && p.legal > D.human.fullTop;
+    if (full) split.full++;
     for (const level of DUEL_MAIA_GRID) {
       let out = 0;
       let sound = 0;
@@ -47,6 +55,7 @@ for (const g of games)
       }
       stats.get(level)!.out.push(out);
       stats.get(level)!.sound.push(sound);
+      (full ? split.fullSound : split.restSound).push(sound);
     }
   }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -56,5 +65,5 @@ rows.push(`${counted} counted positions (the judge's numbers), Maia at each leve
 rows.push("| Level | Maia's chance outside the scored 8 (mean) | Positions where it's above 20% | On sound moves outside them (mean) | Positions where that's above 20% |");
 rows.push("| --- | --- | --- | --- | --- |");
 for (const [level, s] of stats) rows.push(`| ${level} | ${pc(mean(s.out))} | ${pc(share(s.out, 0.2))} | ${pc(mean(s.sound))} | ${pc(share(s.sound, 0.2))} |`);
+rows.push(`Where the judge's top 8 are all sound (${pc(split.full / counted)} of counted positions): sound and outside ${pc(mean(split.fullSound))} on average, above 20% in ${pc(share(split.fullSound, 0.2))}; elsewhere ${pc(mean(split.restSound))} (${pc(share(split.restSound, 0.2))}).`);
 console.log(rows.join("\n"));
-void duelScoredClasses;

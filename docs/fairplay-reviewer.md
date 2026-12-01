@@ -124,9 +124,11 @@ A game it read is read both ways and the higher level stands (`signals.read` say
 player's games read lower there than on the devices' numbers; an engine user's read higher. **Past Maia's range** (`signals.above`): a
 player rated about 2380 or more is measured against a weaker person than they are, so those games count only toward their own bars,
 every run of them in a row, their moves together, against a bar that grows with each game (`signals.aboveRun`: its evidence, bar and
-games, and whether the deep check read every one, `deep`, which has lower bars). At watch there, the newest of those games goes to the
-deep check. Calibration stops at about 2900 and doesn't cover deep opening preparation: a top player's memorized engine lines read as
-engine moves, so look at where in the game their best moves come. A report still opens a review.
+games, and whether the deep check read every one, `deep`, which has lower bars; the bars rise with their rating, since a stronger honest
+player plays more like an engine). At watch there, the newest of those games goes to the deep check. Calibration stops at about 2900. At
+any rating, memorized opening preparation reads as engine moves: a prepared player's evidence piles up in the first moves after the
+opening, in lines they play game after game, while an engine user's runs through the whole game, so look at where in the game their best
+moves come and whether those positions repeat. A report still opens a review.
 Never clear one while its games wait for the deep check (`check.want`) and only the devices' read is there: keep it in review for a
 person. Clear when the deep-checked games read as a person's (misses outside the engine's top three, mistakes of 5+ points) or the
 evidence rests on a handful of games. While a game's moves wait to be priced, the level stays where it was. A note "1 v 1: their level
