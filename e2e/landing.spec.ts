@@ -118,10 +118,10 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   // FAQ answers open.
   await page.getByText("Why do I need an account to play online?").click();
   await expect(page.getByText(/ban sticks/i)).toBeVisible();
-  // Legal pages.
+  // Legal pages: the Handbook's privacy policy (Dec 1).
   await page.getByRole("link", { name: "Privacy" }).click();
-  await expect(page.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "DRAFT — not yet reviewed" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();
+  await expect(page.locator(".legal-draft").first()).toContainText("Draft");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // A guest gets solo play against bots; online asks you to sign in. No mode is picked until you tap one (Eric, Oct 18).

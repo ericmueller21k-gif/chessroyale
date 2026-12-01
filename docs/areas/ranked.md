@@ -422,7 +422,7 @@ kill switch `PAUSE_MODE_RANKS`.
   download, deleting, a guest's merge), `fairplay-duel.test.ts` (the engine check within the engine server's 8 moves
   a search), `kill-switches.test.ts` (the 1 v 1 queue resting), `account-data.test.ts` (the tables pinned and covered);
   `packages/app/test/duel.test.ts` (the hint once per device, an expired ticket, the clock sample, a move resent after
-  a reconnect, clocks, the result's words, the home screen's label), `faq.test.ts` (1 v 1's words follow the
+  a reconnect, clocks, the result's words, the home screen's label), `internal-handbook.test.ts` (1 v 1's words follow the
   settings).
 - Leaving early (L1, Nov 9): `packages/core/test/ranked-leaves.test.ts` (dodge levels and their decay, the fees and lockouts,
   the floor, the quick resign, the last-20 window and the delayed queue, the standing), `packages/chess/test/duel-rules.test.ts`
@@ -436,7 +436,7 @@ kill switch `PAUSE_MODE_RANKS`.
   profile; no fee on the game that completes placements; a dodge's fee racing a game's write kept; a guest's marks rebased
   onto the account's games), `duel-queue.test.ts` (the delayed queue in the line and the Matchmaker's `delayMs`), `kill-switches.test.ts` (a
   locked-out search refused; `PAUSE_LEAVE_PENALTIES` lifts it), `account-data.test.ts` (the table pinned and covered),
-  `packages/app/test/ranked-leaves.test.ts` (home's line and note, the confirms' words), `faq.test.ts` (the FAQ's words follow
+  `packages/app/test/ranked-leaves.test.ts` (home's line and note, the confirms' words), `internal-handbook.test.ts` (the FAQ's words follow
   `LEAVES`); e2e: `ranked-1v1.spec.ts` (a dodge from the vote: the confirm's words, the result, home's note; a first move that
   never comes; a quick resign's confirm), `home-ranked.spec.ts` (a lockout greying PLAY with its countdown, one line from 320
   px; the delayed queue's line).

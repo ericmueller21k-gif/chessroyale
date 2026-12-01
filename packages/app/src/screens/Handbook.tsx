@@ -1,16 +1,20 @@
 import { useLayoutEffect, useMemo } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { FAQ_INTRO, faqPage } from "../faq/content.ts";
-import type { Block, Inline } from "../faq/markdown.ts";
+import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
+import { handbookTarget } from "../handbook/route.ts";
+import type { Block, Inline } from "../handbook/markdown.ts";
+import { useAccount } from "./Profile.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
+import { Draft, Privacy, Terms } from "./Legal.tsx";
 
 /**
- * The FAQ, "How HunChess works" (Settings → FAQ · How it works; Eric, Oct 11). Its words and numbers are in
- * `faq/content.ts`; this draws them: the contents with tap-to-jump links, then each section. Anchors on the page are
- * `faq-<id>`, so `/faq#faq-handover` opens at that heading.
+ * The HunChess Handbook (Eric, Dec 1; it replaced the FAQ and the legal pages): Chess first, each live mode, bosses, fair play, crates,
+ * XP, then the privacy policy and the terms, one page. Its words are in `handbook/content.ts` and `screens/Legal.tsx`; this draws them:
+ * the contents with tap-to-jump links, then each section. Anchors are `hb-<id>`; the old addresses (/faq#faq-…, /privacy, /terms,
+ * /copyright) open at their section (`handbook/route.ts`).
  */
-const anchor = (id: string) => `faq-${id}`;
+const anchor = (id: string) => `hb-${id}`;
 
 /** Scrolls to a section or heading, and keeps it in the address (so the link can be shared). */
 function jump(id: string, smooth = true) {
@@ -19,7 +23,17 @@ function jump(id: string, smooth = true) {
   // Reduced motion: no slide, the page just moves.
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({ behavior: smooth && !reduce ? "smooth" : "auto", block: "start" });
-  history.replaceState(null, "", `${location.pathname}${location.search}#${anchor(id)}`);
+  history.replaceState(null, "", `/handbook${location.search}#${anchor(id)}`);
+}
+
+/** The legal text's own links inside the page (`#hb-…`, and the old /privacy and /terms): a jump, not a page load. */
+function onLegalClick(e: MouseEvent) {
+  const a = (e.target as Element | null)?.closest?.("a");
+  const href = a?.getAttribute("href") ?? "";
+  const id = href.startsWith("#hb-") ? href.slice(4) : /^\/(privacy|terms|copyright)$/.test(href) ? href.slice(1) : "";
+  if (!id) return;
+  e.preventDefault();
+  jump(id);
 }
 
 function Link({ href, children }: { href: string; children: ComponentChildren }) {
@@ -37,9 +51,7 @@ function Link({ href, children }: { href: string; children: ComponentChildren })
       </a>
     );
   }
-  // The game's own pages (the privacy policy, the terms) open here, and their Back comes back to the FAQ; files and
-  // other sites open in a new tab. A source archive (.tar.gz) downloads when tapped, as it did in Settings.
-  if (/^\/[a-z-]+$/.test(href)) return <a href={href}>{children}</a>;
+  // Files and other sites open in a new tab. A source archive (.tar.gz) downloads when tapped.
   if (/\.tar\.gz$/.test(href)) return <a href={href} download>{children}</a>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
@@ -101,6 +113,15 @@ function BlockView({ b }: { b: Block }) {
       const items = b.items.map((it, i) => (
         <li key={i}>
           <Text parts={it} />
+          {b.subs?.[i] && (
+            <ul>
+              {b.subs[i]!.map((x, k) => (
+                <li key={k}>
+                  <Text parts={x} />
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ));
       return b.ordered ? <ol>{items}</ol> : <ul>{items}</ul>;
@@ -135,39 +156,45 @@ function BlockView({ b }: { b: Block }) {
   }
 }
 
-export function FaqScreen({ onBack }: { onBack: () => void }) {
-  const page = useMemo(() => faqPage(), []);
-  // Opens at the top (Settings may have been scrolled), or at the heading in the address.
+export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
+  const page = useMemo(() => handbookPage(), []);
+  const admin = !!useAccount().profile?.admin;
+  // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright), else at the top.
   useLayoutEffect(() => {
-    const id = location.hash.startsWith("#faq-") ? location.hash.slice(5) : "";
-    if (id && document.getElementById(anchor(id))) jump(id, false);
+    const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));
+    if (id) jump(id, false);
     else window.scrollTo(0, 0);
   }, []);
+  const sectionHead = (id: string, title: string, i: number) => (
+    <h2 id={anchor(id)} class="faq-h2">
+      <span class="faq-num" aria-hidden="true">
+        {i + 1}
+      </span>
+      {title}
+    </h2>
+  );
+  const toContents = (
+    <p class="faq-top">
+      <Link href="#contents">↑ Contents</Link>
+    </p>
+  );
+  const own = page.sections.length;
   return (
     <div class="fd-page fd-faq">
       <header class="fd-page-head">
-        <BackButton onClick={onBack} label="Back to Settings" />
+        <BackButton onClick={onBack} label={backLabel} />
         <h1>HunChess Handbook</h1>
         <span class="fd-head-spacer" />
       </header>
-      <p class="faq-intro">{FAQ_INTRO}</p>
+      <p class="faq-intro">{HANDBOOK_INTRO}</p>
 
-      {/* Plain text links, no boxes: one per section, the sub-headings of the three boss sections under theirs. */}
+      {/* Plain text links, no boxes: one per section. */}
       <nav class="faq-toc" id={anchor("contents")} aria-label="Contents">
         <p class="faq-toc-label">Contents</p>
         <ul>
           {page.toc.map((t) => (
             <li key={t.id}>
               <Link href={`#${t.id}`}>{t.title}</Link>
-              {t.subs.length > 0 && (
-                <ul>
-                  {t.subs.map((s) => (
-                    <li key={s.id}>
-                      <Link href={`#${s.id}`}>{s.title}</Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </li>
           ))}
         </ul>
@@ -175,20 +202,33 @@ export function FaqScreen({ onBack }: { onBack: () => void }) {
 
       {page.sections.map((s, i) => (
         <section key={s.id} class="faq-section" aria-labelledby={anchor(s.id)}>
-          <h2 id={anchor(s.id)} class="faq-h2">
-            <span class="faq-num" aria-hidden="true">
-              {i + 1}
-            </span>
-            {s.title}
-          </h2>
+          {sectionHead(s.id, s.title, i)}
           {s.blocks.map((b, k) => (
             <BlockView key={k} b={b} />
           ))}
-          <p class="faq-top">
-            <Link href="#contents">↑ Contents</Link>
-          </p>
+          {toContents}
         </section>
       ))}
+
+      {/* The privacy policy and the terms, word for word (screens/Legal.tsx); the credits close the terms. */}
+      <section class="faq-section legal" aria-labelledby={anchor("privacy")} onClick={onLegalClick}>
+        {sectionHead("privacy", "Privacy policy", own)}
+        <Draft admin={admin} />
+        <Privacy />
+        {toContents}
+      </section>
+      <section class="faq-section legal" aria-labelledby={anchor("terms")} onClick={onLegalClick}>
+        {sectionHead("terms", "Terms of service", own + 1)}
+        <Draft admin={admin} />
+        <Terms />
+        <h3 id={anchor("credits")} class="faq-h3">
+          Credits and licenses
+        </h3>
+        {page.credits.map((b, k) => (
+          <BlockView key={k} b={b} />
+        ))}
+        {toContents}
+      </section>
     </div>
   );
 }

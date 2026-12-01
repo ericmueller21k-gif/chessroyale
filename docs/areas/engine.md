@@ -354,8 +354,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - Stockfish's output goes through `searchLines` (`uci.ts`, the same in `engine/server.mjs`; keep the two the same): a
   slot's last exact line may name another move, so a move listed twice is read again by move (DECISIONS.md, "The
   engine reader", Oct 14).
-- The FAQ explains the judge, the re-check and the boss's brain and strength to players (`packages/app/src/faq/content.ts`):
-  a change to how they work changes its words in the same PR.
+- The Handbook never explains the judge, the re-check or the boss's brain (Eric, Dec 1: "people can steal"); only that moves are checked in more than one way. The full explanation is in the internal handbook (`packages/app/internal/faq-content.ts`, `docs/internal/handbook.md`), never shipped; a change to how they work changes its words in the same PR.
 - The Maia box stays a separate program: nothing in the game imports it, and nothing in it imports the game; only
   text goes between them (Eric's license decision). Its source is public (`/engine/maia/maia-box-source.tar.gz`): a
   new file in the box lands in the archive by itself, and nothing from the game may go in it (its test checks).
