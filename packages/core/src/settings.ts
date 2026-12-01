@@ -5708,12 +5708,12 @@ export const FAIRPLAY = {
     disputeTie: 1,
     /**
      * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
-     * evidence over its verified counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a review
-     * at once. Each game is measured against an honest player at the top of the rating the account had going in, its rating plus
-     * `rdTimes` deviations (a new account's deviation is wide: a strong newcomer is measured as a strong player). Set by the simulation
-     * so honest false flags stay where they were (reports/fairplay-duel.md, "The fast path").
+     * human-move evidence over its verified, priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with
+     * `two`: a review at once, against a person at the level they were going in (`human.anchor`; `rdTimes` is v1's, kept for old
+     * reads). Set by the simulation (reports/fairplay-duel.md): no person drawn from Maia crosses it; held-out people (Stockfish's limited
+     * strength) about 12 per 1,000 over 30 games.
      */
-    fast: { one: 11, two: 15, minCounted: 12, rdTimes: 2 },
+    fast: { one: 10, two: 14, minCounted: 12, rdTimes: 2 },
     /**
      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
@@ -5739,7 +5739,7 @@ export const FAIRPLAY = {
       critMistake: 0.5,
       findMax: 0.15,
       climb: { from: 150, per: 100, evidence: 6, max: 3 },
-      back: { games: 60, evidence: 20 },
+      back: { games: 60, evidence: 6 },
     },
     /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
     windowDays: 30,
@@ -5758,12 +5758,12 @@ export const FAIRPLAY = {
      * what their rating shows, `accPer` a point up to `accMax`; results beyond their rating (a z-score) from `zFrom`; a rating rise
      * accuracy doesn't explain from `riseFrom`.
      */
-    score: { evidencePer: 1, evidenceMax: 20, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3, riseFrom: 400, risePer: 100, riseMax: 3 },
+    score: { evidencePer: 1, evidenceMax: 60, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3, riseFrom: 400, risePer: 100, riseMax: 3 },
     /**
      * Watch from `watch` points with `watchEvidence` evidence; review from `review` points with `evidenceMin` evidence (results and
      * ratings never flag anyone alone).
      */
-    levels: { watch: 8, watchEvidence: 6, review: 14, evidenceMin: 12 },
+    levels: { watch: 8, watchEvidence: 6, review: 20, evidenceMin: 18 },
     /**
      * The engine server (fairplay-1, within `deep.dailySearches` and at most `daily` of them a day for 1 v 1): a game whose devices
      * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget

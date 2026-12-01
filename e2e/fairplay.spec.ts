@@ -275,7 +275,7 @@ test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each 
   }
 });
 
-test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices, put it in review on their own; the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
+test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in review on their own; the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers it");
   await named(page, "Engine Ed");
   await page.goto("/?debug");
@@ -327,6 +327,15 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices, 
     expect(await (await page.request.post("/api/1v1/judge", { data: { game: id, reports } })).json()).toEqual({ ok: true, settled: false });
     expect(await (await other.request.post("/api/1v1/judge", { data: { game: id, reports } })).json()).toEqual({ ok: true, settled: true });
   }
+  // Our residents' program prices the moves (the human-move check, v2): a person at Ed's level almost never finds his, Hal's are plain.
+  const program = { "x-e2e-sql": process.env.E2E_SQL_KEY ?? "" };
+  const { sides } = (await (await page.request.get("/api/admin/residents/human?limit=20", { headers: program })).json()) as { sides: { game: string; side: "w" | "b"; level: number; back: boolean; plies: { ply: number }[] }[] };
+  expect(sides.filter((x) => x.game.startsWith("EDGM"))).toHaveLength(6);
+  for (const x of sides.filter((y) => y.game.startsWith("EDGM"))) {
+    const at = x.side === "w" ? [0.03, 0.12, 0.03] : [0.5, 0.3, 0.5];
+    const prices = Object.fromEntries(x.plies.map((p) => [p.ply, at]));
+    expect((await page.request.post("/api/admin/residents/human", { data: { game: x.game, side: x.side, level: x.level, back: x.back, prices }, headers: program })).ok()).toBe(true);
+  }
   const admin = await (await browser.newContext()).newPage();
   await admin.goto("/?debug");
   await asServerAdmin(admin);
@@ -343,7 +352,7 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices, 
   await admin.goto("/admin/fairplay?status=1v1");
   const row = admin.locator("tr", { has: admin.locator(`a[href="/admin/fairplay/case/${ed}"]`) });
   await expect(row).toContainText("review");
-  await expect(row).toContainText(/evidence [\d.]+ over \d+ games · one game: [\d.]+ over \d+ agreed moves/);
+  await expect(row).toContainText(/evidence [\d.]+ over \d+ games · against a person at \d+: engine share p \d+% .* · one game: [\d.]+ over \d+ agreed moves/);
   await expect(admin.locator(`a[href="/admin/fairplay/case/${hal}"]`)).toHaveCount(0);
   // The reviewer's API reads the same; never a ban.
   const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
