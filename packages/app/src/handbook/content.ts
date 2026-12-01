@@ -142,13 +142,13 @@ function chessFirst(): HandbookSection {
     id: "chess-first",
     title: "Chess first",
     body: `
-Everything in HunChess is built around chess. The fun modes add variety, but every one of them still has to feel like playing chess.
+Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
 
-- **Ranked 1 v 1 is just chess.** Real clocks, a real rating, nothing else. No power-ups, no bosses, no boosts.
-- **Fun, balanced on purpose.** Bosses, 50 v 50 and Squads bend the rules, never the game. Every power, bonus and boss decision is tuned so the better chess player still comes out ahead.
+- **1 v 1 is just chess.** Real clocks, a real rating, nothing else. No power-ups, no bosses, no boosts.
+- **Team modes are real chess, played together.** 50 v 50 and Squads are ranked too. Every move is a real chess move, and our scoring is our own, built so the strongest players rise to the top.
+- **Bosses: fun, balanced on purpose.** Boss battles are where we play with the rules. Every power and every boss decision is tuned so good chess still wins.
 - **Tested hard.** Before a mode or boss ships, bots play it through: hundreds of thousands of simulated moves across every mode, so difficulty, balance and scoring hold up.
 - **Two engines, working together.** One plays the strongest chess. The other plays like a person. Bots and bosses feel human, never cheap.
-- **Group modes that mean something.** Anyone can put 100 players on one board. Our scoring is our own, built so that in 50 v 50 and Squads you're really competing and your moves really count.
 - **Protected in layers.** Moves are checked, cheating is looked for in more than one way, and a person reviews before anyone is banned. Every ban can be appealed.
 - **Never pay-to-win.** Everything you can earn or buy is cosmetic.
 
