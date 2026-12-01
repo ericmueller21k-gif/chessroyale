@@ -733,7 +733,7 @@ describe("the v2 review's fixes: the level while prices wait, after a decision, 
     expect((await side(s.sql, after, "w")).L).toBe(Math.round(pre.r + a.rdTimes * pre.rd));
   });
 
-  it("V2: past Maia's range (rating + 2 deviations past levelMax): one game reviews from fast.above; a new account seeded high isn't past it (N1)", async () => {
+  it("V2: past Maia's range (rating + 2 deviations past levelMax): one game reviews from its own bar; a new account seeded high isn't past it (N1)", async () => {
     const s = await setup();
     await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
     const id = await agreed(s, line(920), T0);
@@ -742,8 +742,8 @@ describe("the v2 review's fixes: the level while prices wait, after a decision, 
     await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
     const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 3 * MIN }))!.duel!;
-    expect(d).toMatchObject({ level: "review", signals: { above: 1, fast: { games: 1, bar: FAIRPLAY.duel.fast.above } } });
-    expect(d.reasons.join(" ")).toMatch(/read past the top of Maia's range \(2500\): .* a review from evidence 16 in one game/);
+    expect(d).toMatchObject({ level: "review", signals: { above: 1, fast: null, aboveRun: { games: 1, bar: FAIRPLAY.duel.above.review[0]![1], server: false } } });
+    expect(d.reasons.join(" ")).toMatch(/read past the top of Maia's range \(2500\): .* they count only toward their own bars/);
     // A new account seeded at 1900 from other modes (1900 ± 350): read at the top of the range, not past it (a settled deviation decides).
     const t = await setup();
     await t.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 1900, ?, 0, 0, 0, 0, NULL)", t.ann.id, RANKED_1V1.rating.startRd);
@@ -752,6 +752,31 @@ describe("the v2 review's fixes: the level while prices wait, after a decision, 
     const w = await side(t.sql, g, "w");
     expect(w.L).toBe(FAIRPLAY.duel.human.levelMax);
     expect(w.hi).toBeUndefined();
+  });
+
+  it("past Maia's range at watch: the game goes to the engine server first (tier 0), and its full-depth check makes the review (Dec 1, top players)", async () => {
+    const s = await setup();
+    const A = FAIRPLAY.duel.above;
+    await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
+    const id = await agreed(s, line(930), T0);
+    // (Moves a person at the top of Maia's range finds 40% of the time: over the watch bar, under the review bar, on the devices' numbers.)
+    await price(s.sql, { w: [0.4, 0.3], b: PLAIN }, T0 + 2 * MIN);
+    const v = (await duelRelevel(s.sql, s.ann.id, T0 + 3 * MIN))!.verdict;
+    expect(v).toMatchObject({ level: "watch", deepFirst: [id], serverFirst: [] });
+    expect(v.signals.aboveRun!.evidence).toBeGreaterThanOrEqual(A.watch[0]![1]);
+    expect(v.signals.aboveRun!.evidence).toBeLessThan(A.review[0]![1]);
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("watch");
+    expect(await side(s.sql, id, "w")).toMatchObject({ src: "devices", t: 0, want: "past Maia's range at watch: the engine server's full-depth check" });
+    expect((await row(s.sql, id))!.server_wait).toBe(1);
+    // The engine server's run takes it (her moves its best each time), our residents' program prices it again: a review on the server's bar.
+    const search: DeepSearch = async (_f, ms) => ms.map((m, i) => ({ move: m, expected: i === 0 ? 0.56 : 0.5 - i / 100 }));
+    expect((await duelServerRun(s.sql, search, T0 + 4 * MIN, { perRun: 1000 })).sides).toBeGreaterThanOrEqual(1);
+    expect(await side(s.sql, id, "w")).toMatchObject({ src: "server", done: true });
+    await price(s.sql, { w: [0.4, 0.3], b: PLAIN }, T0 + 5 * MIN);
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 6 * MIN }))!.duel!;
+    expect(d).toMatchObject({ level: "review", deepFirst: [], signals: { aboveRun: { games: 1, bar: A.server[0]![1], server: true } } });
+    expect(d.reasons.join(" ")).toMatch(/one game past Maia's range reads as an engine's: evidence [\d.]+ over \d+ agreed counted moves \(the bar 12, the engine server's check\)/);
   });
 
   it("N3: a side the program fails to price lets go of the held level at once", async () => {

@@ -5,6 +5,7 @@ import {
   duelAnchor,
   duelAnchorLevel,
   duelCheat,
+  duelCheatServer,
   duelFastGame,
   duelGameAbove,
   duelGameAnchored,
@@ -319,26 +320,66 @@ describe("a player's 1 v 1 level", () => {
     expect(free.parts.results).toBeGreaterThan(0);
   });
 
-  it("past Maia's range (V2): one game's bars only, a review from fast.above and a watch from fast.one, never the games' bars", () => {
-    const g = engineGame(0, 24, { above: true });
-    expect(duelFastGame(g).agreed).toBeGreaterThanOrEqual(d.fast.above);
+  it("past Maia's range: their own bars, a run of the newest games there for each number of games, never the games' bars (V2; Dec 1)", () => {
+    const A = d.above;
+    const bar = (t: typeof A.review, k: number) => t.find(([n]) => n === k)![1];
+    const up = { above: true, rating: 2600, level: 2500 };
+    const g = engineGame(0, 24, up);
+    expect(duelFastGame(g).agreed).toBeGreaterThanOrEqual(bar(A.review, 1));
     const one = duelLevel([g], 2600, NOW);
     expect(one.level).toBe("review");
-    expect(one.signals.fast).toMatchObject({ games: 1, bar: d.fast.above });
-    expect(one.reasons.join(" ")).toMatch(/1 of these games is read past the top of Maia's range \(2500\): measured against a weaker person than they are, each counts alone, a review from evidence 16 in one game and a watch from 11/);
-    // (Under fast.above, over fast.one: a watch. Games stored without it, from a rating past the range: the same.)
-    const high = { ...d, fast: { ...d.fast, above: 999 } } as unknown as typeof d;
+    expect(one.signals.aboveRun).toMatchObject({ games: 1, bar: bar(A.review, 1), server: false });
+    expect(one.signals.fast).toBeNull();
+    expect(one.reasons.join(" ")).toMatch(/1 of these games is read past the top of Maia's range \(2500\): measured against a weaker person than they are, they count only toward their own bars/);
+    expect(one.reasons.join(" ")).toMatch(/one game past Maia's range reads as an engine's: evidence [\d.]+ over 24 agreed counted moves \(the bar 17\)/);
+    // One game between the watch bar and the review bar: a watch, and the game to the engine server first (deepFirst).
+    const mid = mixGame(0, 10, 24, { ...up, id: "MID" });
+    expect(duelFastGame(mid).agreed).toBeGreaterThanOrEqual(bar(A.watch, 1));
+    expect(duelFastGame(mid).agreed).toBeLessThan(bar(A.review, 1));
+    const watched = duelLevel([mid], 2600, NOW);
+    expect(watched).toMatchObject({ level: "watch", deepFirst: ["MID"], serverFirst: [] });
+    expect(watched.reasons.join(" ")).toMatch(/1 of their games past Maia's range goes to the engine server first/);
+    // Checked by the engine server, the same moves read against its own bars (lower: its full-depth search tells an engine's moves from
+    // a strong player's far better), and with the engine user's chances against it (cheatServer).
+    const checked = { ...mid, source: "server" as const };
+    expect(duelFastGame(checked).agreed).toBeGreaterThanOrEqual(bar(A.server, 1));
+    expect(duelLevel([checked], 2600, NOW)).toMatchObject({ level: "review", deepFirst: [], signals: { aboveRun: { games: 1, bar: bar(A.server, 1), server: true } } });
+    // A run mixing the server's games with the devices' reads the devices' bars.
+    const pair = [mixGame(1, 6, 24, { ...up, source: "server" }), mixGame(0, 8, 24, up)];
+    expect(duelFastGame(pair[0]!).agreed).toBeLessThan(bar(A.server, 1));
+    expect(duelFastGame(pair[1]!).agreed).toBeLessThan(bar(A.watch, 1));
+    const two = duelLevel(pair, 2600, NOW);
+    expect(two).toMatchObject({ level: "review", signals: { aboveRun: { games: 2, bar: bar(A.review, 2), server: false } } });
+    // (Under the review bars, over the watch bar: a watch. Games stored without `above`, from a rating past the range: the same.)
+    const high = { ...d, above: { ...A, review: A.review.map(([k]) => [k, 999] as const), server: A.server.map(([k]) => [k, 999] as const) } } as unknown as typeof d;
     expect(duelLevel([g], 2600, NOW, high).level).toBe("watch");
-    expect(duelLevel([engineGame(0, 24, { level: null, rating: 2450, rd: 60 })], 2450, NOW, high).level).toBe("watch");
-    // Part-time over many games, each under fast.one: within the range the games' bars flag it; past it, nothing.
+    expect(duelLevel([engineGame(0, 24, { level: null, rating: 2450, rd: 60 })], 2450, NOW, high)).toMatchObject({ level: "watch", deepFirst: ["E0"] });
+    // Part-time over many games, each under the one-game bars: within the range the games' bars flag it; past it, a longer run of its own.
     const parts = Array.from({ length: 10 }, (_, k) => partGame(k, 5));
     expect(Math.max(...parts.map((x) => duelFastGame(x).agreed))).toBeLessThan(d.fast.one);
     expect(duelLevel(parts, 1500, NOW).level).not.toBe("none");
-    const past = duelLevel(parts.map((x) => ({ ...x, above: true })), 2600, NOW);
-    expect(past).toMatchObject({ level: "none", signals: { above: 10, solid: 0, evidence: 0 } });
+    const past = duelLevel(parts.map((x) => ({ ...x, ...up })), 2600, NOW);
+    expect(Math.max(...parts.map((x) => duelFastGame({ ...x, ...up }).agreed))).toBeLessThan(bar(A.watch, 1));
+    expect(past).toMatchObject({ level: "review", signals: { above: 10, solid: 0, evidence: 0 } });
+    expect(past.signals.aboveRun!.games).toBeGreaterThan(2);
+    // A person's games past the range, however many: nothing.
+    expect(duelLevel(Array.from({ length: 10 }, (_, k) => humanGame(k, 24, up)), 2600, NOW).level).toBe("none");
     // (A new account seeded at 1900 isn't past it (N1): its game reviews at fast.one, where the stored above would have held it.)
     const seeded = engineGame(0, 24, { level: null, rating: 1900, rd: RANKED_1V1.rating.startRd });
     expect(duelLevel([seeded], 1900, NOW, high).level).toBe("review");
+  });
+
+  it("the engine server's check is read with the engine user's chances against it (cheatServer): a person's moves read further from an engine's", () => {
+    const m = move(8, 4, plain);
+    const dev = duelMoveRatio(m, 1620);
+    const srv = duelMoveRatio(m, 1620, d, true);
+    expect(dev.server).toBe(false);
+    expect(srv.server).toBe(true);
+    // A good move short of the best: an engine user against the server's full depth plays fewer of them, so it points away from one more.
+    expect(srv.ratio).toBeLessThan(dev.ratio);
+    expect(duelCheatServer(m)[0]).toBeGreaterThan(duelCheat(m)[0]);
+    const hg = humanGame(0);
+    expect(duelGameSignals({ ...hg, source: "server" }).evidence).toBeLessThanOrEqual(duelGameSignals(hg).evidence);
   });
 
   it("an account that starts copying an engine is read from when it started (the strongest run of the newest minRun games or more)", () => {
