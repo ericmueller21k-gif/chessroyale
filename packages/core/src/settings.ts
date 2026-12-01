@@ -5709,10 +5709,11 @@ export const FAIRPLAY = {
     /**
      * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
      * human-move evidence over its verified, priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with
-     * `two`: a review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation (reports/fairplay-duel.md): no person drawn from Maia crosses it; held-out people (Stockfish's limited
-     * strength) about 12 per 1,000 over 30 games.
+     * `two`: a review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation with the games'
+     * bars (`levels`) so held-out people at a steady level (Stockfish's limited strength, another model of people than Maia) reach review
+     * at about 10 per 1,000 over 30 games (the director's call, Dec 1; the exact number and the improvers' are in reports/fairplay-duel.md).
      */
-    fast: { one: 10, two: 14, minCounted: 12 },
+    fast: { one: 11, two: 15, minCounted: 12 },
     /**
      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's

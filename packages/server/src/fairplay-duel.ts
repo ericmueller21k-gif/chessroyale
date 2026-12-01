@@ -494,7 +494,7 @@ function humanWaitOf(checks: Checks): number {
 /**
  * The residents' program's pricing list (GET /api/admin/residents/human, residents.ts): settled games' sides whose moves aren't priced
  * yet, in `human_wait`'s order (askOrder: sides' own prices, then the look-back's, then those it failed on), the oldest first within each,
- * each with its level, the opponent's rating and every ply's scored moves near the best and good. A row with nothing left to price leaves
+ * each with its level (Maia reads its opponent at the same level) and every ply's scored moves near the best and good. A row with nothing left to price leaves
  * the list. `slot`: the program's loop of `slots` (as the judge's: N-a).
  */
 export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number; n: number } | null = null): Promise<{ sides: HumanAsk[] }> {

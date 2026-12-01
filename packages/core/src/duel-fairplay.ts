@@ -42,7 +42,7 @@ export interface DuelMove {
    */
   alone?: boolean;
   /**
-   * The human-move check (v2): Maia-3's chances for a person at the game's `level` (against the opponent's rating) in this position, summed
+   * The human-move check (v2): Maia-3's chances for a person at the game's `level` (its opponent read at the same level) in this position, summed
    * over the judge's scored moves near the engine's best and good: [near the best, good] (the rest: a mistake). From our residents'
    * program; missing until it has priced the position (v1's fitted chances stand in: duelHumanClasses).
    */

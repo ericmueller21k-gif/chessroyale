@@ -127,8 +127,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [2026-12-01-duel-detection.md](../decisions/2026-12-01-duel-detection.md); numbers `reports/fairplay-duel.md`; settings `FAIRPLAY.duel`):
   every ranked game is checked automatically. The fix round after the review of #1120 and the one-game fast path (Eric, Dec 1: "A
   cheater using every engine move should be flagged in about 25 moves, not 10 games"):
-  the same decision note. v2, the human-move check, the anchor, the look-back and the delta review's fixes:
-  [2026-12-01-duel-detection-v2.md](../decisions/2026-12-01-duel-detection-v2.md).
+  the same decision note. v2, the human-move check, the anchor, the look-back, the delta review's fixes and the v2 review's (the honest
+  number is the held-out one): [2026-12-01-duel-detection-v2.md](../decisions/2026-12-01-duel-detection-v2.md).
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
     the book on, both sides', at most `maxPlies`; `judgeAsks`); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
@@ -145,14 +145,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     own share of the games (`slot` of `slots`, N-a); a game whose numbers it posted is asked again only after 10 minutes.
   - **The human-move check** (v2; Eric, Dec 1: "we can actually build something better"): every settled game's people's moves are priced
     by our residents' program with Maia-3, the model of how people at each level play (`scripts/residents/human.ts`, its own Maia process
-    on the residents' host: about 80 ms a position, 2 s a side; `GET /api/admin/residents/human` lists the sides waiting, oldest first,
-    with each ply's scored moves near the engine's best and good: `residentsHumanList`; `POST` Maia's chances summed over each, and its
-    chance of the move played: `residentHuman`; `human_wait` on the game's row, `h` on the side). Not on players' devices: phones (most
+    on the residents' host: about 80 ms a position, 2 s a side; `GET /api/admin/residents/human` lists the sides waiting, with each ply's
+    scored moves near the engine's best and good: `residentsHumanList`; `POST` Maia's chances summed over each, and its chance of the
+    move played: `residentHuman`; `h` on the side). The list's order is `human_wait` on the game's row (the v2 review's S3, S4): 1 a
+    side's own prices (new games, and games the engine server checked), 2 the look-back's, 3 only what the program failed on, the oldest
+    first in each. A side the program can't price is posted back as failed (`hf`, or `hbf` for the look-back's) and listed after the
+    rest, so it never holds the others up; priced later, the mark goes. Not on players' devices: phones (most
     players) can't run Maia beside their next game, and a player's own device can't price their own moves, so our host would be needed
     anyway; the same build gives the same numbers to the last digit (`residents-human.test.ts`). Each side is read against **who they
-    were going in** (`L`, core `duelAnchorLevel`): the lower of their rating now plus `human.anchor.rdTimes` deviations and their rating
+    were going in** (`L`, core `duelAnchor`): the lower of their rating now plus `human.anchor.rdTimes` deviations and their rating
     `human.anchor.games` games before (`A`, from fair play's own rating trail, `fairplay_duel_trail`) plus `human.anchor.growth`; a new
-    account's is its rating's top (1500 ± 350: 2200). A server check's moves are priced again (its scored moves are its own). Until a move
+    account's is its rating's top (1500 ± 350: 2200). After a person's decision on their case, never below the top of their rating then
+    (their rating before their first game after it, plus 2 deviations: S2), so a cleared improver isn't read as who they were. Past
+    `human.levelMax` (the top of Maia's range; about 2380 for a settled account) it's read at `levelMax` and marked (`hi`): measured
+    against a weaker person than they are, the game counts toward a watch only (V2). A server check's moves are priced again (its scored moves are its own). Until a move
     is priced it isn't read (as a ply nobody scored); the digest warns when a settled game waits `alertHours` for its prices.
   - **Settling** (`settleGame`: at once when every number it waits for is in, else by the schedule `settleMinutes` after the game,
     `residentWaitHours` against a resident): a person's moves come from the *other* side (a person's device, or the residents'
@@ -198,17 +204,22 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     own share, so switching the engine on only there is read in full. Three ways to a flag:
     - **Over the games:** the strongest run of the newest `minRun`+ games, their moves together. Points beside it: accuracy `accFrom`+
       above what their rating shows, results beyond their rating (z from `zFrom`), and a **climb** (`human.climb`): their rating past
-      `anchor.growth` above where it was `anchor.games` games before, beside `climb.evidence` or more. **Watch** from `levels.watch` with
-      `watchEvidence`; **review** from `levels.review` with `evidenceMin` evidence (results and ratings never flag alone); never with fewer
-      than `minGames` games of `minCounted`+ priced counted moves.
+      `anchor.growth` above where it was `anchor.games` games before, beside `climb.evidence` or more. The climb's points count toward a
+      watch only (V1), and when the newest game is anchored below the top of their rating (the anchor already reads the climb) neither
+      the climb nor results add points (S5). **Watch** from `levels.watch` with `watchEvidence`; **review** from `levels.review` with
+      `evidenceMin` evidence (results and ratings never flag alone); never with fewer than `minGames` games of `minCounted`+ priced counted
+      moves.
     - **The fast path** (`fast`): one game's evidence over its agreed counted moves (`fast.minCounted` or more), `fast.one` or more,
       or the newest two in a row `fast.two` or more: a review at once.
     - **The look-back** (`human.back`): at watch or review, their kept games before the window (at most `back.games`, since the case's
       last decision) are priced again against who they were before them (the oldest of them's level: `hbL`, `hb`), and what that adds
-      over the same games against their own levels (the climb's own evidence) of `back.evidence` or more is a review. A steady player's
-      earlier games add nothing, however they play.
-    A review reads only agreed moves (both devices, the residents' program, the engine server: `signals.verified`); every move a single
-    device sent counts toward a watch. A game whose unverified or unscored moves would carry a flag the agreed ones don't yet (the fast
+      over the same games against their own levels (the climb's own evidence) of `back.evidence` or more keeps a watch and goes on the
+      case page, never a review on its own (V1: honest improvers crossed it more often than climbers did). A steady player's earlier games
+      add nothing, however they play. Each side is asked once a decision, again only when that level moves `back.move` or more (S3).
+    A review reads only agreed moves (both devices, the residents' program, the engine server: `signals.verified`) of games within
+    Maia's range; every move a single device sent, and every game past it (`signals.above`), counts toward a watch. While a game of
+    theirs in the window waits for its prices (a new one, or one the engine server just checked), their level never falls: it stays
+    as it was until the prices come (S1). A game whose unverified or unscored moves would carry a flag the agreed ones don't yet (the fast
     path's bar crossed on every known move, or on what its missing plies could add; a watch or review read from them) is named in
     `serverFirst`: the player goes to watch and those games to the engine server at tier 0; once it confirms them, the flag follows.
     Clock use isn't scored (no premoves marked in 1 v 1, and no data shows it separates: the sim has no clock, and real games have no
