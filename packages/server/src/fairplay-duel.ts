@@ -530,11 +530,13 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   const back = b.back === true;
   const level = back ? s.hbL : s.L;
   if (level === undefined || level !== b.level) return { ok: false, status: 409, message: "Not at that level" };
-  // (The program couldn't price it: marked, and listed after everything else until it can. The v2 review's S4.)
+  // (The program couldn't price it: marked, and listed after everything else until it can. The v2 review's S4. Its own level's: the
+  // player's level worked out again, which it no longer holds: the delta review's N3.)
   if (failed) {
     await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.${back ? "hbf" : "hf"}', ?) WHERE id = ?`, now, row.id);
     const fresh = parseJson<Checks>((await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id))?.checked ?? null) ?? {};
     await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", humanWaitOf(fresh), row.id);
+    if (!back) await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
     return { ok: true, done: false };
   }
   const want = new Set(unpriced(s, back ? s.hb : s.h, level).map((p) => p.ply));
@@ -1042,7 +1044,8 @@ export async function checkDuelGames(sql: Sql, search: DeepSearch, userId: strin
 
 /**
  * A player's checked games as core's duelLevel reads them: the newest first, ended after `since` (the case's last decision weighed the
- * rest). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile).
+ * rest). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
+ * not one the program failed to price (the delta review's N3: a side it can't price would hold the level for as long as it's in the window).
  */
 export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }): Promise<DuelGameInput[]> {
   const d = FAIRPLAY.duel;
@@ -1060,7 +1063,7 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
     const input = inputOf(row, c, readCheck(checks[c], splitMoves(row), splitTimes(row)), checks[c], checks[other(c)]);
     // (A game with no moves checked yet counts only for its disputes.)
     if (!input || (!input.moves.length && !input.disputed && !input.caused)) continue;
-    if (pricing && asksOf(checks[c]).some((a) => !a.back)) pricing.n++;
+    if (pricing && asksOf(checks[c]).some((a) => !a.back && !a.failed)) pricing.n++;
     out.push(input);
     if (out.length >= d.windowGames) break;
   }
@@ -1164,10 +1167,12 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   }
   // (A game of theirs in the window still waiting for its prices (a new one, or one the engine server checked: its scored moves are its
   // own, so it's priced again) can't lower their level: it stays as it was, the tab and the case page with it, until the prices come. The
-  // v2 review's S1: the server's check of a reviewed game took the flag off and asked a person to release them.)
+  // v2 review's S1: the server's check of a reviewed game took the flag off and asked a person to release them. Only a level kept after
+  // the case's last decision: one from before it is what the person weighed (the delta review's N3).)
   if (pricing.n) {
-    const was = await sql.first<{ level: DuelLevel }>("SELECT level FROM fairplay_duel WHERE user_id = ?", userId);
-    if (was && rankOf(was.level) > rankOf(verdict.level)) return { verdict: { ...verdict, level: was.level }, acted: "none", held: true };
+    const was = await sql.first<{ level: DuelLevel; at: number }>("SELECT level, at FROM fairplay_duel WHERE user_id = ?", userId);
+    const decided = (await caseOf(sql, userId))?.decided_at ?? null;
+    if (was && (decided === null || was.at > decided) && rankOf(was.level) > rankOf(verdict.level)) return { verdict: { ...verdict, level: was.level }, acted: "none", held: true };
   }
   if (verdict.level === "none") {
     // (Back to none while their case still holds them, from a 1 v 1 flag: a note for a person, who can release them. The review's N3.)

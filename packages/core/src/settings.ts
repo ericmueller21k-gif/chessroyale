@@ -5712,15 +5712,21 @@ export const FAIRPLAY = {
      * `two`: a review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation with the games'
      * bars (`levels`) so held-out people at a steady level (Stockfish's limited strength, another model of people than Maia) reach review
      * at about 10 per 1,000 over 30 games (the director's call, Dec 1; the exact number and the improvers' are in reports/fairplay-duel.md).
+     * A game read past Maia's range (`human.levelMax`) has only one game's bars: a review from `above` over its agreed moves, a watch from
+     * `one` (the delta review: no honest 2400 or 2700 game in the simulation reached 16, while a fifth of every-move engine users at 2400
+     * did within 30 games). A game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
      */
-    fast: { one: 11, two: 15, minCounted: 12 },
+    fast: { one: 11, two: 15, above: 16, minCounted: 12 },
     /**
      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
      * fitted chances stand in until it has), as a mixture: a share of the moves an engine's, critical moments with their own share.
      *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
      *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
-     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone.
+     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone. A game anchored below the top of
+     *     their rating counts toward a watch only (the director's call, Dec 1: an honest improver's rating trails them). Past `levelMax`
+     *     read with a settled deviation (RANKED_1V1.rating.minRd: a new account seeded high isn't past it from its first game), a game has
+     *     only one game's bars (`fast.above`).
      *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
      *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
      *     most this often (the case page).
@@ -5762,8 +5768,8 @@ export const FAIRPLAY = {
      */
     score: { evidencePer: 1, evidenceMax: 60, accFrom: 500, accPer: 100, accMax: 4, zFrom: 2.5, zPer: 1, zMax: 3 },
     /**
-     * Watch from `watch` points with `watchEvidence` evidence; review from `review` points with `evidenceMin` evidence (results and
-     * ratings never flag anyone alone).
+     * Watch from `watch` points with `watchEvidence` evidence; review from `review` of the evidence's points alone, with `evidenceMin`
+     * evidence (accuracy, results and the climb raise a watch only: the director's call, Dec 1, for honest improvers and returning players).
      */
     levels: { watch: 12, watchEvidence: 12, review: 20, evidenceMin: 18 },
     /**

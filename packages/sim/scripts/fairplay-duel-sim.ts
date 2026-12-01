@@ -226,7 +226,7 @@ interface Kind {
   group: "honest" | "held" | "heldMore" | "stress" | "cheat" | "climb";
   /** Their own level (as a person) at game n. */
   level: (n: number) => number;
-  /** A settled account (rated at `rated`, deviation minRd, with a history at it), or a new one (1500 ± 350). */
+  /** A settled account (rated at `rated`, deviation minRd, with a history at it), or a new one (1500 ± 350, or seeded at `rated` ± 350 from other modes). */
   start: "new" | "settled";
   rated?: number;
   games?: number;
@@ -246,6 +246,8 @@ const HONEST_LEVELS = [1100, 1500, 1900, 2300, 2500];
 const HELD_LEVELS = [1500, 1800, 2100];
 const FAST_RATINGS = [1200, 1500, 1800, 2100, 2400];
 const PART_RATINGS = [1200, 1500, 1800, 2100];
+/** New accounts seeded from other modes (an engine user's rating there). */
+const SEEDED = [1900, 2100];
 const NEW_ENGINE = "Engine every move, a brand-new account";
 
 const KINDS: Kind[] = [
@@ -259,6 +261,12 @@ const KINDS: Kind[] = [
   { name: "Stockfish's limited strength improving 1500 to 1800 over 100 games (held out)", group: "heldMore", level: (n) => 1500 + 3 * n, start: "settled", rated: 1500, games: LONG_GAMES, pick: "skill" },
   ...[2400, 2700].map((l): Kind => ({ name: `Stockfish's limited strength at ${l}, settled (held out)`, group: "heldMore", level: at(l), start: "settled", rated: l, pick: "skill" })),
   { name: "Stockfish's limited strength at 1800 on an account settled at 1400 (held out: a returning player)", group: "heldMore", level: at(1800), start: "settled", rated: 1400, pick: "skill" },
+  // (The delta review's N1: new accounts seeded high from other modes, playing above their seed.)
+  ...[
+    [2000, 2100],
+    [2200, 2400],
+    [2400, 2700],
+  ].map(([seed, l]): Kind => ({ name: `Stockfish's limited strength at ${l} on a new account seeded at ${seed} (held out)`, group: "heldMore", level: at(l!), start: "new", rated: seed, pick: "skill" })),
   ...[1500, 1900, 2300].map((l): Kind => ({ name: `Maia's likeliest move every time at ${l}, settled (stress)`, group: "stress", level: at(l), start: "settled", rated: l, pick: "likeliest" })),
   { name: "Maia's likeliest move every time at 2300, new account (stress)", group: "stress", level: at(2300), start: "new", pick: "likeliest" },
   { name: "Person at 1800 on an account settled at 1400 (stress: a returning player)", group: "stress", level: at(1800), start: "settled", rated: 1400 },
@@ -266,6 +274,7 @@ const KINDS: Kind[] = [
   // Engine users.
   { name: NEW_ENGINE, group: "cheat", level: at(1500), start: "new", cheat: (p) => engineMove(p), plays: () => ENGINE },
   ...FAST_RATINGS.map((r): Kind => ({ name: `Engine every move, settled at ${r}`, group: "cheat", level: at(r), start: "settled", rated: r, cheat: (p) => engineMove(p), plays: () => ENGINE })),
+  ...SEEDED.map((r): Kind => ({ name: `Engine every move, a new account seeded at ${r}`, group: "cheat", level: at(r), start: "new", rated: r, cheat: (p) => engineMove(p), plays: () => ENGINE })),
   ...PART_RATINGS.map((r): Kind => ({ name: `Engine on 30% of moves, settled at ${r}`, group: "cheat", level: at(r), start: "settled", rated: r, cheat: (p) => (rng() < 0.3 ? engineMove(p) : null), plays: () => lerp(r, 0.3) })),
   { name: "Engine on 20% of moves, settled at 1500", group: "cheat", level: at(1500), start: "settled", rated: 1500, cheat: (p) => (rng() < 0.2 ? engineMove(p) : null), plays: () => lerp(1500, 0.2) },
   { name: "Engine on 40% of moves, settled at 1500", group: "cheat", level: at(1500), start: "settled", rated: 1500, cheat: (p) => (rng() < 0.4 ? engineMove(p) : null), plays: () => lerp(1500, 0.4) },
@@ -329,7 +338,7 @@ type Shape = "long" | "short" | "mix";
 function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAMES): Career {
   const rate = kind.rate?.() ?? 0;
   const settled = kind.start === "settled";
-  let me = settled ? { rating: kind.rated!, rd: RANKED_1V1.rating.minRd } : { rating: RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd };
+  let me = settled ? { rating: kind.rated!, rd: RANKED_1V1.rating.minRd } : { rating: kind.rated ?? RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd };
   const out: DuelGameInput[] = [];
   const played: Played[] = [];
   const ratings: number[] = [];
@@ -653,6 +662,11 @@ const IMPROVE_SLOW = "Stockfish's limited strength improving 1500 to 1800 over 1
 const HELD_2400 = "Stockfish's limited strength at 2400, settled (held out)";
 const HELD_2700 = "Stockfish's limited strength at 2700, settled (held out)";
 const RETURNING = "Stockfish's limited strength at 1800 on an account settled at 1400 (held out: a returning player)";
+const SEEDED_HELD = [
+  [2000, 2100],
+  [2200, 2400],
+  [2400, 2700],
+].map(([seed, l]) => ({ seed: seed!, l: l!, name: `Stockfish's limited strength at ${l} on a new account seeded at ${seed} (held out)` }));
 const CRIT = "Engine at critical moments only (where a person at their level goes wrong), settled at 1500";
 const SECOND = "The engine's 2nd or 3rd choice every move, settled at 1500";
 
@@ -665,10 +679,10 @@ out("## How it's simulated");
 out();
 out(`- **Positions:** the fair-play bank (\`fairplay-bank.ts\`, ${positions.length.toLocaleString("en-US")} positions in ${bankGames.length} games), each judged by the browser engine's search at the game's budget (top 8 and any other move picked): what both players' devices run on a finished game. A game joins one side of a bank game to the moves after the book of another's: about 24 counted moves a side, a real blitz game's.`);
 out(`- **The honest number** is the **held-out** one: people who pick as Stockfish's own limited strength does (\`src/skill.ts\`, v1's honest players), another model of people than Maia, the one that scores them, so it measures how the check behaves when people don't play like Maia (real people don't, each in their own way). The bars are set on the held-out people at a steady level, settled and new. The other held-out rows are people improving, playing past Maia's range (2400 and 2700) and returning stronger than their rating. **People drawn from Maia** are listed last and never as the honest number: Maia scoring its own picks reads them as people by construction (a model's own samples read as its own), so their 0 is circular. **Stress cases:** Maia's likeliest move every time, Maia's people far from their rating.`);
-out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100; the program reads it at the exact level). The level is who they were going in (core \`duelAnchor\`): the lower of their rating now plus ${H.anchor.rdTimes} deviations and their rating ${H.anchor.games} games before (plus its ${H.anchor.rdTimes} deviations then) plus ${H.anchor.growth}; a new account's 1500 ± 350 reads as a 2200. Past ${H.levelMax} (Maia's range) the game is read at ${H.levelMax} and counts toward a watch only: from about 2380 for a settled account.`);
+out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100; the program reads it at the exact level). The level is who they were going in (core \`duelAnchor\`): the lower of their rating now plus ${H.anchor.rdTimes} deviations and their rating ${H.anchor.games} games before (plus its ${H.anchor.rdTimes} deviations then) plus ${H.anchor.growth}; a new account's 1500 ± 350 reads as a 2200. Past ${H.levelMax} (Maia's range, decided with a settled deviation: from about 2380, a new account seeded high from other modes too) the game is read at ${H.levelMax} and only one game's bars read it: a review from evidence ${D.fast.above}, a watch from ${D.fast.one}. A game read below the top of their rating, held down by their rating ${H.anchor.games} games before (an improver's, or a returning player's), counts toward a watch only.`);
 out(`- **Engine users** copy a stronger engine than the judge (the bank's full-network engine at 1M nodes, its top move 85% of the time, else its second), as a real cheater's app is never our judge: near the judge's best ${pct(cheatProfile[0]!)} of the time, good ${pct(cheatProfile[1]!)}, a mistake ${pct(cheatProfile[2]!)} (fitted here: \`duel.cheat\` best ${JSON.stringify(cheatBest)}, good ${JSON.stringify(cheatGood)}; in settings ${JSON.stringify(D.cheat.best)}, ${JSON.stringify(D.cheat.good)}). Their own moves are Maia's at their level.`);
 out(`- **Results and ratings:** each game's result is drawn from Elo's expected score between the player's strength that game and an honest opponent paired within 150 of their rating (10% draws between equals); the hidden rating moves by Glicko-1. An engine user's strength is an assumption: ${ENGINE} on every move; their own plus that share of the way to ${ENGINE} on part of them; a climber's 1200 + 2000 × its share.`);
-out(`- **Flagged** below is review (a person decides; their rank held), all detection does in 1 v 1. Two ways there: **the fast path** (one game's evidence ${D.fast.one}+ over ${D.fast.minCounted}+ agreed counted moves, or the newest two in a row ${D.fast.two}+); **over the games** (the strongest run of the newest ${D.windowGames}: evidence ${D.levels.evidenceMin}, score ${D.levels.review}, ${D.minGames}+ games). The look-back and the climb's points raise a watch only (a person weighs them on the case page), so the look-back isn't read here: a career here never falls back from a watch. **Watch** is from ${D.levels.watch} points with ${D.levels.watchEvidence} evidence.`);
+out(`- **Flagged** below is review (a person decides; their rank held), all detection does in 1 v 1. Two ways there: **the fast path** (one game's evidence ${D.fast.one}+ over ${D.fast.minCounted}+ agreed counted moves, or the newest two in a row ${D.fast.two}+); **over the games** (the strongest run of the newest ${D.windowGames}: evidence ${D.levels.evidenceMin} and ${D.levels.review} of the evidence's points, ${D.minGames}+ games). Accuracy, results, the climb's points and the look-back raise a watch only (a person weighs them on the case page), so the look-back isn't read here: a career here never falls back from a watch. **Watch** is from ${D.levels.watch} points with ${D.levels.watchEvidence} evidence.`);
 out("- **Clock use** isn't simulated: there are no real 1 v 1 times here, honest or not, to show it separates (below).");
 out();
 
@@ -696,7 +710,7 @@ for (const [k, x] of bk) {
   out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(x, n))).join(" | ")} | ${gamesTo(x)} | ${pct(watchWithin(x, 5))} | ${pct(x.filter((s) => s.how === "fast").length / x.length)} |`);
 }
 out();
-out(`An engine user settled at 2400 reads past Maia's range (2400 plus 2 deviations is past ${H.levelMax}), so their games give a watch only: the engine server checks their games and a person sees them on the 1 v 1 tab, and a report still opens a review.`);
+out(`An engine user settled at 2400 reads past Maia's range (2400 plus 2 deviations is past ${H.levelMax}), so only one game's bars read their games: a review from evidence ${D.fast.above} in one game, a watch from ${D.fast.one}; a report still opens a review. A new account seeded high is read with a settled deviation for this, so it's past the range only from about 2380, as a settled one is.`);
 out();
 out("## Climbers: flagged, and the rating they gained first");
 out();
@@ -782,8 +796,8 @@ lines.splice(
   0,
   "## In short",
   "",
-  `- **Honest players (held out, the number the bars are set on):** **${per1000(hHeld.rate)} per 1,000** steady players are reviewed within ${GAMES} games (Stockfish's limited strength at 1500 to 2100, settled and new; ${nHeld.toLocaleString("en-US")} people; the worst kind ${per1000(hHeld.worst)}). People improving 1300 to 1800 in 50 games: ${heldRow(IMPROVE_FAST)} over ${LONG_GAMES} games; 1500 to 1800 in 100: ${heldRow(IMPROVE_SLOW)}. At 2400: ${heldRow(HELD_2400)}; at 2700: ${heldRow(HELD_2700)} (past Maia's range, a watch only). Returning at 1800 to an account settled at 1400: ${heldRow(RETURNING)}. A review is a person's look with the rank held, never a ban.`,
-  `- **An engine user on every move** is flagged for review after game 1: ${FAST_RATINGS.map((r) => `settled at ${r} ${pct(within(g(`Engine every move, settled at ${r}`), 1))}`).join(", ")}; a brand-new account ${pct(within(g(NEW_ENGINE), 1))}. Within 5 games: ${FAST_RATINGS.map((r) => `${r} ${pct(within(g(`Engine every move, settled at ${r}`), 5))}`).join(", ")}, new ${pct(within(g(NEW_ENGINE), 5))} (2400 is past Maia's range: ${pct(watchWithin(g("Engine every move, settled at 2400"), 5))} at watch within 5, none reviewed).`,
+  `- **Honest players (held out, the number the bars are set on):** **${per1000(hHeld.rate)} per 1,000** steady players are reviewed within ${GAMES} games (Stockfish's limited strength at 1500 to 2100, settled and new; ${nHeld.toLocaleString("en-US")} people; the worst kind ${per1000(hHeld.worst)}). People improving 1300 to 1800 in 50 games: ${heldRow(IMPROVE_FAST)} over ${LONG_GAMES} games; 1500 to 1800 in 100: ${heldRow(IMPROVE_SLOW)}. Returning at 1800 to an account settled at 1400: ${heldRow(RETURNING)}. At 2400: ${heldRow(HELD_2400)}; at 2700: ${heldRow(HELD_2700)} (past Maia's range: one game's bars only). New accounts seeded high from other modes: ${SEEDED_HELD.map((x) => `at ${x.l} seeded at ${x.seed}, ${heldRow(x.name)}`).join("; ")}. A review is a person's look with the rank held, never a ban.`,
+  `- **An engine user on every move** is flagged for review after game 1: ${FAST_RATINGS.map((r) => `settled at ${r} ${pct(within(g(`Engine every move, settled at ${r}`), 1))}`).join(", ")}; a brand-new account ${pct(within(g(NEW_ENGINE), 1))}. Within 5 games: ${FAST_RATINGS.map((r) => `${r} ${pct(within(g(`Engine every move, settled at ${r}`), 5))}`).join(", ")}, new ${pct(within(g(NEW_ENGINE), 5))}, new accounts seeded at ${SEEDED.map((r) => `${r} ${pct(within(g(`Engine every move, a new account seeded at ${r}`), 5))}`).join(", ")}. 2400 is past Maia's range: ${pct(within(g("Engine every move, settled at 2400"), 30))} reviewed within 30 (one game of evidence ${D.fast.above}), ${pct(watchWithin(g("Engine every move, settled at 2400"), 5))} at watch within 5.`,
   `- **Part-time:** the engine on 30% of moves, flagged within 5 games: ${PART_RATINGS.map((r) => `at ${r} ${pct(within(g(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(", ")}; within 30 at 1500 ${pct(within(g("Engine on 30% of moves, settled at 1500"), 30))}. On 20%: ${pct(within(g("Engine on 20% of moves, settled at 1500"), 30))} within 30; on 40%: ${pct(within(g("Engine on 40% of moves, settled at 1500"), 5))} within 5, ${pct(within(g("Engine on 40% of moves, settled at 1500"), 30))} within 30. At critical moments only: ${pct(within(g(CRIT), 5))} within 5. Its 2nd or 3rd choice: ${pct(within(g(SECOND), 30))} within 30.`,
   `- **Climbers:** ${climbLine.join("; ")}.`,
   ...others.map(({ st, ss }) => `- **At ${st.name}:** held out, steady ${per1000(honestRate(ss, "held").rate)} per 1,000; ${catchLine(ss)}.`),

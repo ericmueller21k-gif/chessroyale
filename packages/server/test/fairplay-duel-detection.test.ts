@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, duelAnchorLevel } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, duelAnchorLevel } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { caseDetail } from "../src/admin.ts";
 import { caseOf, decide, reportPlayer } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRun, duelServerRun, judgeAsks, judgeRequest, residentHuman, residentJudging, residentsHumanList, residentsJudgeList, settleGame } from "../src/fairplay-duel.ts";
+import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRelevel, duelRun, duelServerRun, judgeAsks, judgeRequest, residentHuman, residentJudging, residentsHumanList, residentsJudgeList, settleGame } from "../src/fairplay-duel.ts";
 import type { DeepSearch } from "../src/fairplay-deep.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -733,17 +733,55 @@ describe("the v2 review's fixes: the level while prices wait, after a decision, 
     expect((await side(s.sql, after, "w")).L).toBe(Math.round(pre.r + a.rdTimes * pre.rd));
   });
 
-  it("V2: past Maia's range (rating + 2 deviations past levelMax): a game that reads as an engine's is a watch, never a review", async () => {
+  it("V2: past Maia's range (rating + 2 deviations past levelMax): one game reviews from fast.above; a new account seeded high isn't past it (N1)", async () => {
     const s = await setup();
     await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
     const id = await agreed(s, line(920), T0);
     expect(JSON.parse((await row(s.sql, id))!.pre!).w).toMatchObject({ r: 2450, rd: 60 });
     expect(await side(s.sql, id, "w")).toMatchObject({ L: FAIRPLAY.duel.human.levelMax, hi: 1 });
     await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
-    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("watch");
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
     const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 3 * MIN }))!.duel!;
-    expect(d).toMatchObject({ level: "watch", signals: { above: 1 } });
-    expect(d.reasons.join(" ")).toMatch(/read past the top of Maia's range/);
+    expect(d).toMatchObject({ level: "review", signals: { above: 1, fast: { games: 1, bar: FAIRPLAY.duel.fast.above } } });
+    expect(d.reasons.join(" ")).toMatch(/read past the top of Maia's range \(2500\): .* a review from evidence 16 in one game/);
+    // A new account seeded at 1900 from other modes (1900 ± 350): read at the top of the range, not past it (a settled deviation decides).
+    const t = await setup();
+    await t.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 1900, ?, 0, 0, 0, 0, NULL)", t.ann.id, RANKED_1V1.rating.startRd);
+    const g = await agreed(t, line(921), T0);
+    expect(JSON.parse((await row(t.sql, g))!.pre!).w).toMatchObject({ r: 1900, rd: RANKED_1V1.rating.startRd });
+    const w = await side(t.sql, g, "w");
+    expect(w.L).toBe(FAIRPLAY.duel.human.levelMax);
+    expect(w.hi).toBeUndefined();
+  });
+
+  it("N3: a side the program fails to price lets go of the held level at once", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(925), T0);
+    await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
+    // (Reviewed; the engine server checks the game, its moves wait to be priced again: held at review, S1.)
+    await checkDuelGames(s.sql, async (_f, ms) => ms.map((m, i) => ({ move: m, expected: i === 0 ? 0.6 : 0.5 })), s.ann.id, T0 + 3 * MIN, 1000);
+    expect((await duelFlagList(s.sql))[0]).toMatchObject({ userId: s.ann.id, level: "review" });
+    const w = await side(s.sql, id, "w");
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: w.L, back: false, failed: true }, T0 + 4 * MIN)).toEqual({ ok: true, done: false });
+    // (Nothing priced to read: back to none, and a note for a person, who can release her.)
+    expect(await duelFlagList(s.sql)).toEqual([]);
+    const log = await s.sql.all<{ reason: string | null }>("SELECT reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
+    expect(log.some((l) => /back to none/.test(l.reason ?? ""))).toBe(true);
+    expect(await duelRelevel(s.sql, s.ann.id, T0 + 5 * MIN)).not.toHaveProperty("held");
+  });
+
+  it("N3: after a person's decision, a game waiting for its prices doesn't hold the level from before it", async () => {
+    const s = await setup();
+    await agreed(s, line(926), T0);
+    await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
+    expect((await duelFlagList(s.sql))[0]).toMatchObject({ userId: s.ann.id, level: "review" });
+    expect(await decide(s.sql, s.ann.id, "clear", "admin:someone", "the games look human", T0 + 10 * MIN)).toMatchObject({ ok: true });
+    // A new game settles and waits for its prices: what's read is only it, unpriced, so none; the review from before isn't held.
+    await agreed(s, line(927), T0 + 20 * MIN);
+    expect(await s.sql.first("SELECT level FROM fairplay_duel WHERE user_id = ?", s.ann.id)).toBeNull();
+    const v = await duelRelevel(s.sql, s.ann.id, T0 + 21 * MIN);
+    expect(v).toMatchObject({ verdict: { level: "none" }, acted: "none" });
+    expect(v).not.toHaveProperty("held");
   });
 
   it("S3: new games are priced before the look-back's; an earlier side is asked again only when its level moves back.move or more", async () => {
