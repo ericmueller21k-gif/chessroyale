@@ -132,7 +132,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   await expect(page.getByRole("status").filter({ hasText: TOO_YOUNG_LINE })).toBeVisible();
   await page.getByRole("button", { name: /Feedback/ }).click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Nothing you type.")).toBeVisible();
+  await expect(sheet.getByText("Only details of this screen and device are sent, to help us fix bugs.")).toBeVisible();
   await expect(sheet.locator("textarea")).toHaveCount(0);
   await expect(sheet.getByRole("radiogroup")).toHaveCount(0);
   // Settings opens it on Feedback, which becomes a bug report here: it sends, and it's kept without a note.

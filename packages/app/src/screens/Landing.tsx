@@ -11,19 +11,19 @@ const CUTS = CROWD.crowdCuts ?? [];
 const FAQ: [string, string][] = [
   [
     "Why do I need an account to play online?",
-    `Every online match is real people against real people, and accounts keep it that way. A ban sticks, your stats and rating mean something, and it's much harder to drop into a match with an engine open in another tab. Guests can still play the whole game against ${CROWD.lobbySize - 1} bots.`,
+    `Accounts keep online matches to real people. A ban sticks, your stats and rating mean something, and it's much harder to cheat. Guests can still play the whole game against ${CROWD.lobbySize - 1} bots.`,
   ],
   [
     "How does 50 v 50 work?",
-    `${CROWD.lobbySize} players, one game of chess from the first move. You're on White or Black for the whole game. Every turn your team of ${CROWD.lobbySize / 2} picks a move, and before the game everyone votes on how the team's move is picked: Strong (the best of the team's top picks), Majority (the top pick, sometimes the 2nd or 3rd) or Chaos (any pick at all). Stockfish scores every pick, so you score by choosing well, even when the crowd goes the other way. After move ${CUTS[0]?.after ?? 14} the lowest scorers on each side start going out, the same number from each, a cut every few moves, until from move ${(CUTS.at(-1)?.after ?? 42) + 1} it's 1 v 1: each side's last player alone, to the end of the game${CROWD.crowdMoveLimit ? ` (at most ${CROWD.crowdMoveLimit} moves)` : ""}. The best three finish on the podium.`,
+    `${CROWD.lobbySize} players play one game of chess as two teams of ${CROWD.lobbySize / 2}. On your team's turn, everyone on it picks a move, and before the game everyone votes on how the team's move is chosen: Strong (the best of the team's top picks), Majority (the top pick, sometimes the 2nd or 3rd) or Chaos (any pick at all). You score by picking well, even when your team goes another way. From move ${CUTS[0]?.after ?? 14}, the lowest scorers on each side are cut every few moves, until each side's last player finishes the game 1 v 1${CROWD.crowdMoveLimit ? ` (at most ${CROWD.crowdMoveLimit} moves)` : ""}. The best three finish on the podium.`,
   ],
   ["Is it free?", "Yes. Coins and cosmetics will be earned by playing, never bought, and they never change the game."],
   [
     "How do you deal with cheating?",
-    "Accounts are the first step. Every move is also scored by the engine, so a player who matches it move after move stands out. Automatic checks that flag those players are being built next.",
+    "Accounts are the first step, because a ban sticks. Our servers check every online move, play that doesn't look human is flagged, and a person reviews each case before anyone is banned.",
   ],
-  ["What do you do with my email?", "Signing in, and an email if a fair-play decision is made about your account. No newsletters, and we never sell it or share it for advertising. See the privacy policy."],
-  ["Can I play on my phone?", "It's made for phones. Add it to your home screen and it opens like an app."],
+  ["What do you do with my email?", "We use it to sign you in, and to email you if we make a fair-play decision about your account. We never send newsletters, and we never sell it or share it for advertising. See the privacy policy."],
+  ["Can I play on my phone?", "Yes, it's made for phones. Add it to your home screen and it opens like an app."],
 ];
 
 /** Where the computer's reel and layout start (styles.css' `.landing` at 1024 px and up). */
