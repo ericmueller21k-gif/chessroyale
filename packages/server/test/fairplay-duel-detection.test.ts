@@ -4,7 +4,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { caseDetail } from "../src/admin.ts";
-import { caseOf, reportPlayer } from "../src/fairplay.ts";
+import { caseOf, decide, reportPlayer } from "../src/fairplay.ts";
 import { acceptJudging, duelFlagList, duelRun, duelServerRun, judgeRequest, settleGame } from "../src/fairplay-duel.ts";
 import type { DeepSearch } from "../src/fairplay-deep.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
@@ -178,6 +178,28 @@ describe("a flag from the games, for a person", () => {
     expect(d.duel).toMatchObject({ level: "review" });
     // (Her games wait for the engine server, reported-or-in-review first.)
     expect(JSON.parse((await sql.first<{ checked: string }>("SELECT checked FROM ranked_1v1_games ORDER BY ended_at DESC LIMIT 1"))!.checked).w.want).toMatch(/review/);
+  });
+
+  it("a person's Clear: off the 1 v 1 tab at once, and the games before it never counted again", async () => {
+    const { sql, ann, bob, play } = await setup();
+    for (let k = 0; k < 6; k++) {
+      const moves = line(20 + k);
+      const id = await play(moves, T0 + k * 10 * MIN);
+      const r = reports(moves, { w: () => engine, b: human });
+      await acceptJudging(sql, ann, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+      await acceptJudging(sql, bob, { game: id, reports: r }, T0 + k * 10 * MIN + MIN);
+    }
+    expect((await caseOf(sql, ann.id))?.status).toBe("review");
+    await decide(sql, ann.id, "clear", "admin:someone", "a strong player; the games look human to me", T0 + 70 * MIN);
+    expect(await duelFlagList(sql)).toEqual([]);
+    expect((await caseDetail(sql, ann.id, { email: false, now: T0 + 71 * MIN }))!.duel).toMatchObject({ level: "none", signals: { games: 0 } });
+    // One more game like them: too few since the Clear to flag again.
+    const moves = line(29);
+    const id = await play(moves, T0 + 80 * MIN);
+    const r = reports(moves, { w: () => engine, b: human });
+    await acceptJudging(sql, ann, { game: id, reports: r }, T0 + 81 * MIN);
+    await acceptJudging(sql, bob, { game: id, reports: r }, T0 + 81 * MIN);
+    expect((await caseOf(sql, ann.id))?.status).toBe("cleared");
   });
 
   it("a resident is never acted on", async () => {

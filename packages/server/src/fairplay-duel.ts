@@ -142,7 +142,7 @@ export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unkn
   const side: Color | null = row?.white_id === user.id ? "w" : row?.black_id === user.id ? "b" : null;
   if (!row || !side) return { ok: false, status: 404, message: "Not found" };
   // (Settled already, or from before the checks: nothing more is taken.)
-  if (row.fair_at !== null || row.pre === null) return { ok: true, kept: 0, dropped: 0, settled: row.fair_at !== null };
+  if (row.fair_at !== null || row.pre === null) return { ok: true, kept: 0, dropped: 0, settled: true };
   const moves = splitMoves(row);
   const wanted = new Set(duelJudgePlies(moves));
   const fens = duelPositions(moves);
@@ -303,38 +303,64 @@ function legalOf(fen: string): string[] {
   }
 }
 
-/** A side waiting for the engine server as core's order reads it (null: a resident's, a deleted player's, or nothing wanted). */
-async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number): Promise<(Parameters<typeof duelServerTier>[0] & { userId: string }) | null> {
-  const userId = c === "w" ? row.white_id : row.black_id;
-  const u = await sql.first<{ resident: number | null }>("SELECT resident FROM users WHERE id = ?", userId);
-  if (!u || u.resident === 1) return null;
-  const pre = parseJson<Pre>(row.pre) ?? {};
-  const reported =
-    !!(await sql.first("SELECT 1 AS n FROM reports WHERE target = ? AND match = ? LIMIT 1", userId, row.id.slice(0, 5))) || (await caseOf(sql, userId))?.status === "review";
+/** What the candidates of one pass read about their players, in a few bulk reads (D1's queries per run are few: about 1,000 for every job). */
+interface Lookup {
+  resident: Map<string, boolean>;
+  status: Map<string, string>;
+  rating: Map<string, number>;
+  reported: Set<string>;
+  rise: Map<string, number | null>;
+}
+
+async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
+  const ids = [...new Set(rows.flatMap((r) => [r.white_id, r.black_id]))];
+  const codes = [...new Set(rows.map((r) => r.id.slice(0, 5)))];
+  const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
+  const none = !ids.length;
+  const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string }>(`SELECT user_id, status FROM fairplay_cases WHERE user_id IN (${marks(ids.length)})`, ...ids);
+  const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
+  const reports = codes.length ? await sql.all<{ target: string; match: string }>(`SELECT DISTINCT target, match FROM reports WHERE match IN (${marks(codes.length)})`, ...codes) : [];
   return {
-    userId,
-    reported,
-    won: scoreOf(row.result, c) === 1,
-    rating: pre[c]?.r ?? null,
-    opp: pre[other(c)]?.r ?? null,
-    games: pre[c]?.g ?? null,
-    rise: await riseOf(sql, userId, now),
-    endedAt: row.ended_at,
+    resident: new Map(users.map((u) => [u.id, u.resident === 1])),
+    status: new Map(cases.map((c) => [c.user_id, c.status])),
+    rating: new Map(ratings.map((r) => [r.user_id, r.rating])),
+    reported: new Set(reports.map((r) => `${r.target}:${r.match}`)),
+    rise: new Map(),
   };
 }
 
+/** A side waiting for the engine server as core's order reads it (null: a resident's or a deleted player's). */
+async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?: Lookup): Promise<(Parameters<typeof duelServerTier>[0] & { userId: string }) | null> {
+  const userId = c === "w" ? row.white_id : row.black_id;
+  const l = look ?? (await lookup(sql, [row]));
+  if (!l.resident.has(userId) || l.resident.get(userId)) return null;
+  const pre = parseJson<Pre>(row.pre) ?? {};
+  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || l.status.get(userId) === "review";
+  const games = pre[c]?.g ?? null;
+  const won = scoreOf(row.result, c) === 1;
+  const rating = pre[c]?.r ?? null;
+  const opp = pre[other(c)]?.r ?? null;
+  const cand = { userId, reported, won, rating, opp, games, rise: null as number | null, endedAt: row.ended_at };
+  // (The rise only when it could change the tier: one read a player, once a pass.)
+  if (duelServerTier(cand) === 3) {
+    if (!l.rise.has(userId)) l.rise.set(userId, await riseOf(sql, userId, now, l.rating.get(userId)));
+    cand.rise = l.rise.get(userId) ?? null;
+  }
+  return cand;
+}
+
 /** A player's hidden rating gained over their last `duel.server.riseGames` games (their rating now less before the oldest of them). */
-async function riseOf(sql: Sql, userId: string, now: number): Promise<number | null> {
-  const n = FAIRPLAY.duel.server.riseGames;
+async function riseOf(sql: Sql, userId: string, now: number, rating: number | undefined): Promise<number | null> {
+  if (rating === undefined) return null;
   const back = await sql.first<{ white_id: string; pre: string | null }>(
     "SELECT white_id, pre FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at <= ?2 ORDER BY ended_at DESC LIMIT 1 OFFSET ?3",
     userId,
     now,
-    n - 1,
+    FAIRPLAY.duel.server.riseGames - 1,
   );
   const then = parseJson<Pre>(back?.pre ?? null)?.[back?.white_id === userId ? "w" : "b"]?.r;
-  const rating = (await sql.first<{ rating: number }>("SELECT rating FROM ranked_1v1 WHERE user_id = ?", userId))?.rating;
-  return then === undefined || rating === undefined ? null : Math.round(rating - then);
+  return then === undefined ? null : Math.round(rating - then);
 }
 
 /**
@@ -344,13 +370,24 @@ async function riseOf(sql: Sql, userId: string, now: number): Promise<number | n
  */
 export async function duelServerRun(sql: Sql, search: DeepSearch, now: number, opts: { perRun?: number; limit?: number } = {}): Promise<{ searches: number; sides: number }> {
   const perRun = opts.perRun ?? FAIRPLAY.duel.server.perRun;
-  const rows = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait = 1 ORDER BY ended_at DESC LIMIT ?`, opts.limit ?? 100);
+  const limit = opts.limit ?? FAIRPLAY.duel.server.candidates;
+  // (The waiting games that are reported or of a player in review, whatever their age, then the newest: each pass reads a few.)
+  const first = await sql.all<GameRow>(
+    `SELECT ${GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ")} FROM ranked_1v1_games g WHERE g.server_wait = 1 AND (
+       EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
+       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status = 'review'))
+     ORDER BY g.ended_at DESC LIMIT ?`,
+    limit,
+  );
+  const newest = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait = 1 ORDER BY ended_at DESC LIMIT ?`, limit);
+  const rows = [...first, ...newest.filter((r) => !first.some((f) => f.id === r.id))];
+  const look = await lookup(sql, rows);
   const cands: (NonNullable<Awaited<ReturnType<typeof candidateOf>>> & { row: GameRow; c: Color })[] = [];
   for (const row of rows) {
     const checks = parseJson<Checks>(row.checked) ?? {};
     for (const c of ["w", "b"] as const) {
       if (!checks[c]?.want) continue;
-      const cand = await candidateOf(sql, row, c, now);
+      const cand = await candidateOf(sql, row, c, now, look);
       if (cand) cands.push({ ...cand, row, c });
       // (A side nobody acts on: its wait ends.)
       else await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want') WHERE id = ?`, row.id);
@@ -376,14 +413,15 @@ export async function duelServerRun(sql: Sql, search: DeepSearch, now: number, o
 }
 
 /**
- * The schedule's 1 v 1 pass: games whose devices had `duel.settleMinutes` settle with what came (at most `limit` a run), then, with an
- * engine server, its checks in order. Games from before the checks (no `pre`) are left as they were.
+ * The schedule's 1 v 1 pass: games whose devices had `duel.settleMinutes` settle with what came (the oldest `duel.settlePerRun` a run:
+ * most settle as their devices' last numbers come in), then, with an engine server, its checks in order. Games from before the checks
+ * (no `pre`) are left as they were. A few hundred queries a run at most, beside the schedule's other jobs.
  */
 export async function duelRun(sql: Sql, search: DeepSearch | null, now: number, opts: { limit?: number } = {}): Promise<{ settled: number; searches: number; sides: number }> {
   const due = await sql.all<{ id: string }>(
     "SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? ORDER BY ended_at LIMIT ?",
     now - FAIRPLAY.duel.settleMinutes * 60_000,
-    opts.limit ?? 50,
+    opts.limit ?? FAIRPLAY.duel.settlePerRun,
   );
   let settled = 0;
   for (const { id } of due) if (await settleGame(sql, id, now)) settled++;
@@ -481,11 +519,11 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   return { verdict, acted: aim };
 }
 
-/** The review page's 1 v 1 tab: players at watch or review, the highest score first, with their numbers. */
+/** The review page's 1 v 1 tab: players at watch or review, the highest score first, with their numbers (none a person has decided on since: their next check says). */
 export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: string; name: string | null; level: string; score: number; at: number; status: string | null; reasons: string[]; signals: DuelVerdict["signals"] | null; parts: DuelVerdict["parts"] | null }[]> {
   const rows = await sql.all<{ user_id: string; level: string; score: number; verdict: string; at: number; name: string | null; status: string | null }>(
     `SELECT d.user_id, d.level, d.score, d.verdict, d.at, u.name, c.status FROM fairplay_duel d LEFT JOIN users u ON u.id = d.user_id
-     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id ORDER BY d.score DESC LIMIT ?`,
+     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at ORDER BY d.score DESC LIMIT ?`,
     limit,
   );
   return rows.map((r) => {

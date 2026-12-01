@@ -5658,8 +5658,12 @@ export const FAIRPLAY = {
    * disagree, or it's suspicious, within the day's budget, in `server`'s order. A flag opens a review (a person decides); never a ban.
    */
   duel: {
-    /** The devices' numbers are waited for this long after a game ends; then the schedule settles it with what came. */
+    /**
+     * The devices' numbers are waited for this long after a game ends; then the schedule settles it with what came, the oldest
+     * `settlePerRun` a run (about 25 queries a game; most games settle as their devices' last numbers come in).
+     */
     settleMinutes: 30,
+    settlePerRun: 10,
     /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
     maxPlies: 160,
     /** A pick is "near the engine's best" within `deep.nearBestLoss`, "good" within this many points; else a mistake. */
@@ -5712,9 +5716,10 @@ export const FAIRPLAY = {
      * The engine server (fairplay-1, within `deep.dailySearches` and at most `daily` of them a day for 1 v 1): a game whose devices
      * disagreed or are missing, or a suspicious one (the player at watch or more, reported, an upset, new or fast rising). When the budget
      * is short, in this order: reported games and players in review; upsets (a win over someone `upsetGap` or more above); new accounts
-     * (fewer than `newGames` games before) or fast risers (`riseGap` or more over their last `riseGames`); the rest. `perRun` a run.
+     * (fewer than `newGames` games before) or fast risers (`riseGap` or more over their last `riseGames`); the rest. `perRun` searches a
+     * run, from the `candidates` newest waiting games reported or of a player in review and the `candidates` newest of all.
      */
-    server: { daily: 250, perRun: 40, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300 },
+    server: { daily: 250, perRun: 40, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300 },
   },
 } as const;
 
