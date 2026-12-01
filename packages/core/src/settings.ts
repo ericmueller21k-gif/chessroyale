@@ -5788,9 +5788,13 @@ export const FAIRPLAY = {
      * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
      * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
      * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
-     * waiting: the devices' numbers stand.
+     * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
+     * launch nearly every account is new, so tier 2 outgrows the host, and an old backlog mustn't hide newer games; the schedule ends them).
+     * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
+     * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by about a third), or the higher of the
+     * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
   },
 } as const;
 

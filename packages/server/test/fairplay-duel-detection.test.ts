@@ -412,14 +412,15 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect(d.duel!.signals.deep).toBeGreaterThan(0);
   });
 
-  it("a game it reads as a person's leaves a review the devices' read made: the higher level stands", async () => {
+  it("within Maia's range, a game it reads as a person's replaces the devices' read: their review falls back (the #1127 review's S2)", async () => {
     const s = await setup();
     await agreed(s, line(110), T0);
     await price(s.sql, { w: RARE, b: PLAIN }, T0 + 2 * MIN);
+    expect((await duelRelevel(s.sql, s.ann.id, T0 + 2 * MIN + 1))!.verdict).toMatchObject({ level: "review", signals: { read: "devices", deep: 0 } });
     await checkDuelGames(s.sql, s.ann.id);
     await deep(s.sql, human, PLAIN, T0 + 3 * MIN);
     const v = (await duelRelevel(s.sql, s.ann.id, T0 + 4 * MIN))!.verdict;
-    expect(v).toMatchObject({ level: "review", signals: { read: "devices", deep: 1 } });
+    expect(v).toMatchObject({ level: "none", signals: { read: "deep", deep: 1 } });
   });
 
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {
@@ -442,6 +443,30 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect(await checkDuelGames(s.sql, s.ann.id)).toEqual({ games: 2 });
     const order = (await residentsDeepList(s.sql, 20, T0 + 21 * MIN)).sides.filter((x) => x.side === "w").map((x) => x.game);
     expect(order).toEqual([a, b]);
+  });
+
+  it("S5 (the #1127 review): a tier 2 or 3 wait ends waitDays after its game; reported and watched players' waits stay", async () => {
+    const s = await setup();
+    const cat = (await createGuest(s.sql, T0, "Cat")).user;
+    const dan = (await createGuest(s.sql, T0, "Dan")).user;
+    const a = await agreed(s, line(140), T0);
+    const id = await s.play(line(141), T0, { w: cat.id, b: dan.id });
+    const r = reports(line(141), { w: () => engine, b: human });
+    await post(s.sql, cat, id, r, T0 + MIN);
+    await post(s.sql, dan, id, r, T0 + MIN);
+    // (New accounts: every side waits at tier 2; the press puts Cat's at tier 0.)
+    expect((await side(s.sql, a, "w")).t).toBe(2);
+    await checkDuelGames(s.sql, cat.id);
+    expect((await side(s.sql, id, "w")).t).toBe(0);
+    const days = FAIRPLAY.duel.deep.waitDays * 86_400_000;
+    await duelRun(s.sql, T0 + days - MIN);
+    expect((await side(s.sql, a, "w")).want).toBeDefined();
+    await duelRun(s.sql, T0 + days + MIN);
+    for (const c of ["w", "b"] as const) expect((await side(s.sql, a, c)).want).toBeUndefined();
+    expect((await row(s.sql, a))!.server_wait).toBe(0);
+    expect((await side(s.sql, id, "w")).want).toBe("a person asked for it");
+    expect((await side(s.sql, id, "b")).want).toBeUndefined();
+    expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {

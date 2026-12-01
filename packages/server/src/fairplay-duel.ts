@@ -962,6 +962,7 @@ function counted(sql: Sql): { sql: Sql; used: () => number } {
  */
 export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number }> {
   const d = FAIRPLAY.duel;
+  await endStaleWaits(sql, now);
   await sql.run(
     `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
      AND white_id IN (SELECT id FROM users WHERE resident = 1) AND black_id IN (SELECT id FROM users WHERE resident = 1)`,
@@ -983,6 +984,24 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
     }
   }
   return { settled };
+}
+
+/**
+ * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
+ * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and a
+ * watched or reviewed player's (tiers 0 and 1) wait until they're read. Three statements a run.
+ */
+export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+  const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
+  for (const c of ["w", "b"] as const) {
+    await sql.run(
+      `UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want', '$.${c}.t')
+       WHERE server_wait > 0 AND ended_at < ? AND json_extract(checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(checked, '$.${c}.t'), 3) >= 2`,
+      before,
+    );
+  }
+  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND ended_at < ?`, before);
 }
 
 /**

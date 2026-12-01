@@ -122,7 +122,8 @@ rest (`human.critMs`, `restMs`: a person usually thinks longer where it's hard),
 page was switched away from while it was their move; only their browser can see it, and people check messages too).
 **The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads reported games, the new games of a
 player at watch or review, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
-A game it read is read both ways and the higher level stands (`signals.read` says "deep" when its read made the level). A strong honest
+Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the
+higher level stands (`signals.read` says "deep" when its read made the level). A strong honest
 player's games read lower there than on the devices' numbers; an engine user's read higher. **Past Maia's range** (`signals.above`): a
 player rated about 2380 or more is measured against a weaker person than they are, so those games count only toward their own bars,
 every run of them in a row, their moves together, against a bar that grows with each game (`signals.aboveRun`: its evidence, bar and

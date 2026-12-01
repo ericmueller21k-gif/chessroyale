@@ -407,6 +407,19 @@ describe("the deep check's read beside the devices' (Dec 1, simplified; the #112
     expect(v).toMatchObject({ level: "review", signals: { read: "devices", deep: 1 } });
   });
 
+  it("S2 (the #1127 review): within the range the deep read replaces the devices' for the games it read; past it the higher read stands", () => {
+    // An engine user's game in range on the devices' numbers, a person's on the deep check's: no longer a review (main's server check did
+    // the same); with `deep.inRange` "higher", what #1127 first did, the devices' read still made it one.
+    const g = { ...engineGame(0), deep: humanGame(0).moves };
+    expect(duelLevel([{ ...engineGame(0) }], 1500, NOW).level).toBe("review");
+    expect(d.deep.inRange).toBe("replace");
+    expect(duelLevel([g], 1500, NOW)).toMatchObject({ level: "none", signals: { read: "deep", deep: 1 } });
+    expect(duelLevel([g], 1500, NOW, { ...d, deep: { ...d.deep, inRange: "higher" } })).toMatchObject({ level: "review", signals: { read: "devices" } });
+    // (A game in range it didn't read keeps the devices' numbers beside one it did.)
+    const two = duelLevel([g, { ...engineGame(1), at: g.at - HOUR }], 1500, NOW);
+    expect(two.level).toBe("review");
+  });
+
   it("the deep check's read can make the review the devices' can't: past the range against its own (lower) bars, and within the range", () => {
     let r = 1;
     while (duelFastGame(mixGame(0, r, 24, up)).all < duelAboveBar(A.deep, 1)) r++;

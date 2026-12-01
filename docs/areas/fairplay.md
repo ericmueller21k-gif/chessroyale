@@ -196,8 +196,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       `above.deep` when the deep check read every game of the run, `above.watch` for a watch; each allows for their strength
       (`above.drift`: `per100` a game for each 100 the top of their rating is past `from`, core `duelAboveDrift`), since an honest
       player's evidence a game there grows about 0.44 for each 100 rating points.
-    - **Read twice:** a game the deep check read is read as the devices' numbers and as its own, and the higher level stands (the
-      devices' read still counts: S4). In range the deep read uses the same bars.
+    - **The deep read:** within Maia's range the deep check's numbers replace the devices' for the games it read, as main's server check
+      did (`deep.inRange`, the #1127 review's S2: keeping the higher of the two raised honest improvers' reviews by about a third). Past
+      the range a game it read is read twice, as the devices' numbers and as its own, and the higher level stands (S4).
     - Numbers that differed from ours against `disputeWatch` different opponents: a watch, while that's on (off since the #1127 review).
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
