@@ -1,6 +1,6 @@
 /**
  * Game sounds: pieces use recorded knocks: the move and capture sounds the player picked in Settings (piece-sounds.ts;
- * all wood; the defaults are the classic PyChess knocks, GPL-3.0, as is castling's); every timer uses one clean clock tick; the reveal's
+ * all wood; the defaults are our own classic knocks, as is castling's: scripts/make-sounds.py); every timer uses one clean clock tick; the reveal's
  * "selecting move" reel has a roulette-style arpeggio and three tones for the
  * winner (all synthesised with Web Audio, placeholders until real samples). Browsers
  * only allow audio after a tap, so call unlockAudio() from one. The mute

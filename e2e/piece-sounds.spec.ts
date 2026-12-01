@@ -4,7 +4,7 @@ import { CAPTURE_SOUNDS, CASTLE_SOUND, MOVE_SOUNDS } from "../packages/app/src/p
 
 /**
  * Settings → Sound: the Move sound and Capture sound pickers (Eric, Oct 11; all wood, Oct 12), and the Reveal sound
- * beside them (Oct 15). The classic knocks (PyChess's) by default, then their variations and the other wood; ▶ plays
+ * beside them (Oct 15). The classic knocks (ours since Dec 1) by default, then their variations and the other wood; ▶ plays
  * one without picking it (loading only that file); a pick is kept on the device; the first tap (as a game starts)
  * loads only the picked sounds; every option's file decodes in the browser, starts on its hit and is as loud as the
  * classic; and the classics are credited. Each list is collapsed until a tap on its title row (Oct 24).
@@ -150,22 +150,22 @@ test("piece sounds: each Sound list is collapsed when Settings opens, a tap open
   await expect(move).toHaveCount(0);
 });
 
-test("piece sounds: the classics and their variations are credited to PyChess (GPL-3.0), with the license served", async ({ page }) => {
-  // The credits are in the Handbook's last section (Eric, Nov 6).
+test("piece sounds: the classics and their variations are credited as ours, and no PyChess credit or file is served", async ({ page }) => {
+  // The credits are in the Handbook's last section (Eric, Nov 6). Ours since Dec 1 (Eric: "Do letter A over B.").
   await page.goto("/faq#faq-credits");
-  const faq = page.locator("li", { hasText: "Classic piece sounds and their variations: PyChess (GPL-3.0)." });
+  const faq = page.locator("li", { hasText: "Classic piece sounds and their variations: made by HunChess, in code, from nothing" });
   await expect(faq).toHaveCount(1);
-  await expect(faq.getByRole("link", { name: "PyChess" })).toHaveAttribute("href", "https://github.com/pychess/pychess/tree/master/sounds");
-  await expect(faq.getByRole("link", { name: "license" })).toHaveAttribute("href", "/engine/COPYING.txt");
-  for (const [path, text] of [
-    ["/engine/COPYING.txt", "GNU GENERAL PUBLIC LICENSE"],
-    ["/licenses/third-party.txt", "variations of\n  PyChess's sounds, made by our script"],
-    ["/sounds/SOURCES.md", "A variation of PyChess's sounds, made by our script"],
-  ] as const) {
-    const r = await page.request.get(path);
-    expect(r.ok(), path).toBe(true);
-    expect(await r.text(), path).toContain(text);
-  }
+  await expect(faq.getByRole("link", { name: "how each was made" })).toHaveAttribute("href", "/sounds/SOURCES.md");
+  await expect(page.getByRole("link", { name: "PyChess" })).toHaveCount(0);
+  const sources = await page.request.get("/sounds/SOURCES.md");
+  expect(sources.ok()).toBe(true);
+  expect(await sources.text()).toContain("A variation of our classic knock, made by our script");
+  const notice = await page.request.get("/licenses/third-party.txt");
+  expect(notice.ok()).toBe(true);
+  expect(await notice.text()).not.toMatch(/pychess/i);
+  // (The app answers an unknown path with its own page, so a file that is gone no longer comes back as a gzip.)
+  const gone = await page.request.get("/sounds/pychess-sounds-source.tar.gz");
+  expect(gone.headers()["content-type"] ?? "").not.toContain("gzip");
 });
 
 test("piece sounds: every option decodes, starts on its hit and is as loud as the classic", async ({ page }) => {

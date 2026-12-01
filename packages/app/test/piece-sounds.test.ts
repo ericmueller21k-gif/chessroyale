@@ -1,6 +1,4 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE_SOUNDS, MOVE_SOUNDS, PIECE_SOUND_KEYS, pieceSoundOption } from "../src/piece-sounds.ts";
 
@@ -25,7 +23,7 @@ const load = async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("piece sounds: the picks and where they're kept", () => {
-  it("defaults to the classic knocks (PyChess's) when nothing is stored", async () => {
+  it("defaults to the classic knocks when nothing is stored", async () => {
     device();
     const ps = await load();
     expect(ps.pieceSound("move")).toMatchObject({ id: "wood", label: "Classic knock", file: "/sounds/move.mp3" });
@@ -134,7 +132,6 @@ const sourceRows = () => {
   for (const row of sources.split("\n").filter((l) => l.startsWith("| `"))) rows.set(row.match(/^\| `([^`]+)`/)![1]!, row);
   return rows;
 };
-const PYCHESS = "https://github.com/pychess/pychess/tree/master/sounds";
 
 describe("piece sounds: the files", () => {
   const rows = sourceRows();
@@ -144,7 +141,7 @@ describe("piece sounds: the files", () => {
   ] as const) {
     it(`${kind}: all wood, unique ids and labels, each file small and credited in SOURCES.md with its source, author and license`, () => {
       expect(list.length).toBe(9);
-      // (Eric, Oct 12: wooden sounds, not chips or clicks; the classics are PyChess's wooden knocks.)
+      // (Eric, Oct 12: wooden sounds, not chips or clicks; the classics are wooden knocks, ours since Dec 1.)
       for (const o of list) expect(`${o.id} ${o.label}`).toMatch(/wood|knock|classic/i);
       expect(new Set(list.map((o) => o.id)).size).toBe(list.length);
       expect(new Set(list.map((o) => o.label)).size).toBe(list.length);
@@ -155,7 +152,7 @@ describe("piece sounds: the files", () => {
         const row = rows.get(o.file.replace("/sounds/", ""));
         expect(row, `${o.file} in SOURCES.md`).toBeDefined();
         expect(row, o.file).toContain(`**${o.label}**`);
-        expect(row).toMatch(/\| (CC0 1\.0|Ours, no third-party rights|GPL-3\.0) \|$/);
+        expect(row).toMatch(/\| (CC0 1\.0|Ours, no third-party rights) \|$/);
       }
     });
   }
@@ -174,72 +171,56 @@ describe("piece sounds: the files", () => {
   });
 });
 
-describe("piece sounds: the classics are PyChess's (GPL-3.0), credited", () => {
+describe("piece sounds: the classics are ours (Eric, Dec 1, 2026: \"Do letter A over B. A is the way to go.\")", () => {
   const rows = sourceRows();
   const classics = [MOVE_SOUNDS[0], CAPTURE_SOUNDS[0]];
   const variations = [...MOVE_SOUNDS, ...CAPTURE_SOUNDS].filter((o) => o.id.startsWith("classic-"));
 
-  it("the classic files are the ones the game has had since Oct 2 (byte for byte), and castling's too", () => {
-    // (Their sizes, as converted on Oct 2, 2026: restored from before Oct 12 unchanged.)
+  it("the classic files and castling's are the ones scripts/make-sounds.py makes, each credited as ours", () => {
+    // (Their sizes, as made on Dec 1, 2026: the same as the files they replaced.)
     expect(statSync(new URL("../public/sounds/move.mp3", import.meta.url)).size).toBe(1298);
     expect(statSync(new URL("../public/sounds/capture.mp3", import.meta.url)).size).toBe(3806);
     expect(statSync(new URL("../public/sounds/castle.mp3", import.meta.url)).size).toBe(5060);
-    for (const [file, wav] of [
-      ["move.mp3", "mov2.wav"],
-      ["capture.mp3", "capture2.wav"],
-      ["castle.mp3", "castle.wav"],
-    ]) {
-      const row = rows.get(file)!;
-      expect(row, file).toContain(`PyChess, \`sounds/${wav}\``);
-      expect(row).toContain("the PyChess authors");
-      expect(row).toMatch(/\| GPL-3\.0 \|$/);
+    const script = read("../../../scripts/make-sounds.py");
+    for (const kind of ["move", "capture", "castle"]) {
+      const row = rows.get(`${kind}.mp3`)!;
+      expect(row, kind).toContain("`scripts/make-sounds.py`");
+      expect(row).toContain("| HunChess, Dec 1, 2026 |");
+      expect(row).toMatch(/\| Ours, no third-party rights \|$/);
+      expect(script, kind).toContain(`def ${kind}_knock():`);
     }
     for (const o of classics) expect(rows.get(o.file.replace("/sounds/", ""))).toContain("(default)");
   });
 
-  it("three variations of each classic, right after it, each a credited, modified PyChess file", () => {
+  it("three variations of each classic, right after it, each made from ours by our script", () => {
     expect(MOVE_SOUNDS.slice(1, 4).map((o) => o.id)).toEqual(["classic-light", "classic-deep", "classic-soft"]);
     expect(CAPTURE_SOUNDS.slice(1, 4).map((o) => o.id)).toEqual(["classic-light-double", "classic-deep-double", "classic-soft-double"]);
     expect(variations).toHaveLength(6);
     for (const o of variations) {
       const row = rows.get(o.file.replace("/sounds/", ""))!;
-      expect(row, o.file).toContain("A variation of PyChess's sounds, made by our script");
-      expect(row).toContain(o.file.includes("move") ? "`mov2.wav`" : "`capture2.wav`");
+      expect(row, o.file).toMatch(/A variation of our classic (double )?knock, made by our script \(`scripts\/piece-sounds\.py`\)/);
+      expect(row).toContain(o.file.includes("move") ? "`move.mp3`'s samples" : "`capture.mp3`'s samples");
       expect(row).toMatch(/pitched (up|down) [12] semitones?/);
       expect(row).toMatch(/high shelf/);
       expect(row).toMatch(/decay/);
-      expect(row).toContain("the PyChess authors; modified by HunChess, Oct 12, 2026");
-      expect(row).toMatch(/\| GPL-3\.0 \|$/);
+      expect(row).toMatch(/\| HunChess, Dec 1, 2026 \| Ours, no third-party rights \|$/);
     }
-    // Only the classics and their variations are GPL: everything else stays CC0 or ours.
-    const gpl = [...rows].filter(([, row]) => row.endsWith("| GPL-3.0 |")).map(([file]) => file);
-    expect(gpl.sort()).toEqual(["capture.mp3", "castle.mp3", "move.mp3", ...variations.map((o) => o.file.replace("/sounds/", ""))].sort());
   });
 
-  it("the script that makes the variations has each of them", () => {
+  it("the script that makes the variations has each of them, made from make-sounds.py's samples", () => {
     const script = read("../../../scripts/piece-sounds.py");
     for (const o of variations) expect(script, o.file).toContain(`"${o.file.replace("/sounds/pieces/", "").replace(".mp3", "")}": (`);
+    expect(script).toContain('os.path.join(HERE, "make-sounds.py")');
   });
 
-  it("the GPL-3.0's text ships with them (Stockfish's copy, the same license) and the notice names every file", () => {
-    // (vite.config.ts copies Stockfish's Copying.txt to /engine/COPYING.txt at every build.)
-    const gpl = readFileSync(join(dirname(createRequire(import.meta.url).resolve("stockfish/package.json")), "Copying.txt"), "utf8");
-    expect(gpl).toContain("GNU GENERAL PUBLIC LICENSE");
-    expect(gpl).toContain("Version 3, 29 June 2007");
-    expect(read("../vite.config.ts")).toContain('"public/engine/COPYING.txt"');
-    const notice = read("../public/licenses/third-party.txt");
-    expect(notice).toContain(PYCHESS);
-    expect(notice).toContain("/engine/COPYING.txt");
-    for (const f of ["/sounds/move.mp3", "/sounds/capture.mp3", "/sounds/castle.mp3"]) expect(notice).toContain(f);
-    for (const o of variations) expect(notice).toContain(o.file.replace("/sounds/pieces/", ""));
-    expect(notice).toContain("variations of\n  PyChess's sounds, made by our script");
-  });
-
-  it("credited in the FAQ's Copyright, credits and licenses section, with a link to PyChess's sounds and the license", () => {
+  it("no GPL sound is left: no PyChess file, row, notice, credit or source archive", () => {
+    expect([...rows.values()].filter((row) => /GPL/.test(row))).toEqual([]);
+    for (const row of rows.values()) expect(row).not.toMatch(/pychess|mov2|capture2/i);
+    expect(existsSync(new URL("../public/sounds/pychess-sounds-source.tar.gz", import.meta.url))).toBe(false);
+    expect(read("../public/licenses/third-party.txt")).not.toMatch(/pychess|piece sounds/i);
     const faq = read("../src/faq/content.ts");
-    expect(faq).toContain(`- **Classic piece sounds** and their variations: [PyChess](${PYCHESS}) (GPL-3.0).`);
-    expect(faq).toContain("[license](/engine/COPYING.txt)");
-    expect(read("../../../LICENSES.md")).toContain("GPL-3.0 data files");
-    expect(read("../../../DECISIONS.md")).toContain("Eric, Oct 12: classic PyChess knocks back as the default, GPL-3.0, credited");
+    expect(faq).not.toMatch(/pychess/i);
+    expect(faq).toContain("- **Classic piece sounds** and their variations: made by HunChess, in code, from nothing ([how each was made](/sounds/SOURCES.md)).");
+    expect(read("../../../LICENSES.md")).toContain("Dec 1, 2026: no PyChess audio is left");
   });
 });

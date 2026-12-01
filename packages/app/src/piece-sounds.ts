@@ -1,8 +1,8 @@
 /**
  * The piece sounds a player picks in Settings → Sound: one for a move, one for a capture, chosen separately and kept
- * on the device. Every option is wood (Eric, Oct 12). The first of each is the default: the classic knocks, PyChess's
- * (GPL-3.0, credited; Eric, Oct 12: back as the defaults), with their old ids ("wood"), so a device that picked them
- * before keeps them. Next, three close variations of each classic (pitch, EQ and decay changed a little; GPL-3.0 too),
+ * on the device. Every option is wood (Eric, Oct 12). The first of each is the default: the classic knocks, ours
+ * since Dec 1, 2026 (made from nothing by scripts/make-sounds.py), with their old ids ("wood"), so a device that picked them
+ * before keeps them. Next, three close variations of each classic (pitch, EQ and decay changed a little; ours too),
  * then the other wooden options (Kenney's CC0, or ours). An old or unknown id reads as the default. Files: the classics
  * in public/sounds/, the rest in public/sounds/pieces/, made by scripts/piece-sounds.py; where each comes from and its
  * license: public/sounds/SOURCES.md.

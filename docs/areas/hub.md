@@ -370,8 +370,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   ▶. Nine each, every one wood (Eric: "slightly different wooden sounds, not chips or clicks"). Moves: Classic knock
   (the default), Classic light, Classic deep, Classic soft, Light wood, Wooden tap, Bright wood, Ringing wood, Deep
   wood. Captures: Classic double knock (the default), Classic light double, Classic deep double, Classic soft double,
-  Heavy wood, Double knock, Short wood, Wood block, Big wood. The classics are PyChess's knocks (GPL-3.0, credited in
-  Settings and the FAQ; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
+  Heavy wood, Double knock, Short wood, Wood block, Big wood. The classics are ours since Dec 1, 2026 (made from nothing
+  by `scripts/make-sounds.py`, castling's too; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
   close variations of it (pitch, EQ and decay changed a little, GPL-3.0 too); the rest are Kenney's (CC0) or ours.
   Kept on the device (`piece-sounds.ts`: `brc.moveSound`, `brc.captureSound`; an unknown or removed id reads as the
   default). `sound.ts` plays the pick for every move and capture (every mode, replays, Classic's ripple); castling is
@@ -468,8 +468,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - Phone first, the computer as good: check both in Playwright screenshots, at 320–430 px and 1024 px+, and a laptop's
   maximized window (1280×600, 1366×768): a sheet on a computer sits in the middle with room all round (Oct 17).
 - A new piece sound: wood, CC0 or ours (then CC BY, credited in Settings; never non-commercial). GPL only as a
-  separate data file, credited, with the license served, as the PyChess classics and their variations are (Eric's
-  call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
+  separate data file, credited, with the license served, as the PyChess classics and their variations were until Dec 1, 2026
+  (Eric's call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
   `scripts/piece-sounds.py`.
 - Real numbers only: every count, stat and rating comes from the server; never fake one.
 - A number that grows (coins, ratings, counts) is tested at its widest realistic value (fake the server's answer with

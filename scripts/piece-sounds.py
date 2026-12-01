@@ -2,25 +2,23 @@
 The piece sounds (Settings: Move sound, Capture sound): makes every file in packages/app/public/sounds/pieces/. Every
 option is wood (Eric, Oct 12: "slightly different wooden sounds, not chips or clicks").
 
-- The defaults are the classic knocks, PyChess's (GPL-3.0; Eric, Oct 12): sounds/move.mp3, capture.mp3 and castle.mp3,
-  kept as they were converted on Oct 2. This script doesn't touch them; it measures their loudness (below).
+- The defaults are the classic knocks, ours since Dec 1, 2026 (Eric: "Do letter A over B. A is the way to go."):
+  sounds/move.mp3, capture.mp3 and castle.mp3, made from nothing by scripts/make-sounds.py. This script doesn't write
+  them; it measures their loudness (below).
 - "Classic light", "Classic deep", "Classic soft" (and the captures' "... double"): close variations of the classic
-  knocks, made here from PyChess's original WAVs by a small pitch shift (resampling), a gentle high-shelf EQ and a
-  slightly shorter or longer decay (VARIATIONS, below). Modified PyChess files, so GPL-3.0 too.
+  knocks, made here from make-sounds.py's own samples (before the mp3, so there is no second lossy pass) by a small
+  pitch shift (resampling), a gentle high-shelf EQ and a slightly shorter or longer decay (VARIATIONS, below). Ours.
 - The rest: Kenney's CC0 *Impact Sounds*, or made here (ours, no license needed).
 
 Every file is trimmed to start on its hit (so it lands with the piece), faded out, and leveled to the classic knock of
 its kind: the loudest 30 ms, heard through a phone speaker (high-passed at 200 Hz) and the game's own 6 kHz low-pass,
 matches sounds/move.mp3 (moves) or sounds/capture.mp3 (captures). Sources and licenses: sounds/SOURCES.md.
 
-    # put the sources in one folder first:
-    #   Kenney's CC0 pack, unzipped: https://kenney.nl/assets/impact-sounds  -> <dir>/kenney-impact/
-    #   PyChess's mov2.wav and capture2.wav (GPL-3.0), from commit 94771355c49a04c3e8fc16dd135fe8ceed78a277 of
-    #   https://github.com/pychess/pychess/tree/master/sounds  -> <dir>/pychess/
+    # for Kenney's, put the CC0 pack, unzipped, in a folder first: https://kenney.nl/assets/impact-sounds -> <dir>/
     python3 scripts/piece-sounds.py <dir> [name ...]   # needs numpy and ffmpeg; names default to all
-    python3 scripts/piece-sounds.py --ours [name ...]  # only the ones made here from nothing (no download needed)
+    python3 scripts/piece-sounds.py --ours [name ...]  # only ours: the classic variations and the tap (no download)
 """
-import glob, math, os, subprocess, sys
+import glob, importlib.util, math, os, subprocess, sys
 import numpy as np
 
 SR = 44100
@@ -33,7 +31,9 @@ ONLY = set(ARGS[1:])
 
 
 def load(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    # (An mp3 is read as an mp3: left to guess, ffmpeg took one 37 ms file's few frames for H.263 video and refused it.)
+    kind = ["-f", "mp3"] if path.endswith(".mp3") else []
+    raw = subprocess.run(["ffmpeg", "-v", "error", *kind, "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
 
 
@@ -173,28 +173,41 @@ def finish(x, length, fade=0.03):
     return x
 
 
-# --- The classic knocks' variations (PyChess, GPL-3.0) ----------------------------------------------------------
+# --- The classic knocks' variations (ours) ----------------------------------------------------------------------
 
-# name: (PyChess file, semitones, shelf dB above SHELF_HZ, decay tau seconds: + shorter, - longer). Small on purpose:
+# name: (the default it's made from, semitones, shelf dB above SHELF_HZ, decay tau seconds: + shorter, - longer). Small on purpose:
 # each should sound like the classic's sibling, not a new sound. (The capture's knocks ring longer than the move's, so
 # the same "a little shorter" takes a gentler tau there.)
 SHELF_HZ = 2500
 VARIATIONS = {
     # A smaller piece: two semitones up, a little brighter, over a little sooner.
-    "move-classic-light": ("mov2.wav", 2, 3, 0.05),
-    "capture-classic-light": ("capture2.wav", 2, 3, 0.12),
+    "move-classic-light": ("move", 2, 3, 0.05),
+    "capture-classic-light": ("capture", 2, 3, 0.12),
     # A bigger piece: two semitones down, a little darker, ringing a little longer.
-    "move-classic-deep": ("mov2.wav", -2, -3, -0.05),
-    "capture-classic-deep": ("capture2.wav", -2, -3, -0.06),
+    "move-classic-deep": ("move", -2, -3, -0.05),
+    "capture-classic-deep": ("capture", -2, -3, -0.06),
     # Softer: a semitone down, darker, and over a little sooner (as on a felted base).
-    "move-classic-soft": ("mov2.wav", -1, -5, 0.08),
-    "capture-classic-soft": ("capture2.wav", -1, -5, 0.15),
+    "move-classic-soft": ("move", -1, -5, 0.08),
+    "capture-classic-soft": ("capture", -1, -5, 0.15),
 }
+
+
+_defaults = {}
+
+
+def default(kind):
+    """The default move or capture knock as scripts/make-sounds.py makes it (its samples, not the mp3)."""
+    if kind not in _defaults:
+        spec = importlib.util.spec_from_file_location("make_sounds", os.path.join(HERE, "make-sounds.py"))
+        made = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(made)
+        _defaults[kind] = made.make(kind)
+    return _defaults[kind]
 
 
 def classic_variation(name):
     src, semis, shelf, tau = VARIATIONS[name]
-    return lambda: trim(decay(high_shelf(pitch(pack(src), semis), SHELF_HZ, shelf), tau))
+    return lambda: trim(decay(high_shelf(pitch(default(src), semis), SHELF_HZ, shelf), tau))
 
 
 # --- Ours -------------------------------------------------------------------------------------------------------
@@ -247,12 +260,12 @@ def wood_block():
 
 # name: (make, kind it's leveled against, length seconds, fade seconds, ours). The classic variations first.
 FILES = {
-    "move-classic-light": (classic_variation("move-classic-light"), "move", 0.045, 0.012, False),
-    "move-classic-deep": (classic_variation("move-classic-deep"), "move", 0.055, 0.015, False),
-    "move-classic-soft": (classic_variation("move-classic-soft"), "move", 0.045, 0.012, False),
-    "capture-classic-light": (classic_variation("capture-classic-light"), "capture", 0.24, 0.03, False),
-    "capture-classic-deep": (classic_variation("capture-classic-deep"), "capture", 0.30, 0.04, False),
-    "capture-classic-soft": (classic_variation("capture-classic-soft"), "capture", 0.26, 0.03, False),
+    "move-classic-light": (classic_variation("move-classic-light"), "move", 0.045, 0.012, True),
+    "move-classic-deep": (classic_variation("move-classic-deep"), "move", 0.055, 0.015, True),
+    "move-classic-soft": (classic_variation("move-classic-soft"), "move", 0.045, 0.012, True),
+    "capture-classic-light": (classic_variation("capture-classic-light"), "capture", 0.24, 0.03, True),
+    "capture-classic-deep": (classic_variation("capture-classic-deep"), "capture", 0.30, 0.04, True),
+    "capture-classic-soft": (classic_variation("capture-classic-soft"), "capture", 0.26, 0.03, True),
     "move-light-wood": (light_wood, "move", 0.14, 0.05, False),
     "move-wood-tap": (wood_tap, "move", 0.09, 0.04, True),
     "move-ringing-wood": (ringing_wood, "move", 0.22, 0.10, False),
@@ -276,7 +289,8 @@ def encode(x, path):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # The classic knocks' loudness (dB, as `loudness` measures it): -19.95 (move) and -20.57 (capture).
+    # The classic knocks' loudness (dB, as `loudness` measures it): -19.98 (move) and -20.61 (capture); the knocks
+    # they replaced on Dec 1, 2026 measured -19.95 and -20.57, so Kenney's options, leveled to those, still match.
     target = {kind: loudness(load(os.path.join(SOUNDS, f"{kind}.mp3"))) for kind in ("move", "capture")}
     print(f"targets: move {target['move']:.1f} dB, capture {target['capture']:.1f} dB")
     for name, (make, kind, length, fade, ours) in FILES.items():
