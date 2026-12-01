@@ -2,7 +2,9 @@
 (FluidSynth), both cut into tenths of a second, and in each the notes heard compared (12 pitch classes, the energy
 in each) and where the sounds start (the rise in level). A wrong note, a missing part or a beat out of place shows.
 
-    python3 sheets/check_midi.py <song .wav, as the song renders it> <song .mid> [bank.sf2]
+    python3 sheets/check_midi.py <song .wav, as the song renders it, or a game .mp3> <song .mid> [skip seconds] [bank.sf2]
+
+(A game loop file starts with `pad` seconds, 0.5, of its end: skip 0.5.)
 
 Prints how alike the notes heard are (cosine, 0 to 1, over the tenths with sound), the same against the MIDI shifted
 by half a bar or more (what unrelated music gives), and the lag (seconds) at which the starts line up best.
@@ -46,8 +48,8 @@ def frames(x: np.ndarray):
     return chroma, level
 
 
-def main(wav: str, mid: str, bank: str = "/usr/share/sounds/sf2/FluidR3_GM.sf2") -> None:
-    a, b = load(wav), play(mid, bank)
+def main(wav: str, mid: str, skip: str = "0", bank: str = "/usr/share/sounds/sf2/FluidR3_GM.sf2") -> None:
+    a, b = load(wav)[int(float(skip) * SR) :], play(mid, bank)
     n = min(len(a), len(b))
     ca, la = frames(a[:n])
     cb, lb = frames(b[:n])

@@ -356,7 +356,9 @@ def notes_of(take: Take, clock: Clock):
 def stems_as_notes(clock: Clock):
     parts = {}
     for notes, program, bank in STEMS:
-        key = (f"sampled {program}" + (f" bank {bank}" if bank else ""), False)
+        name = {14: "bell", 40: "violin", 44: "tremolo strings", 47: "timpani", 48: "strings", 49: "slow strings", 52: "choir",
+                53: "voice ooh", 68: "oboe", 73: "flute", 85: "voice", 19: "organ", 42: "cello"}.get(program, f"program {program}")
+        key = (f"{name} (sound bank)", False)
         for start, length, m, loud in notes:
             b = clock.beat_at(start)
             beats = (clock.beat_at(start + length) - b) % clock.beats or length / (clock.when(1) - clock.when(0))
