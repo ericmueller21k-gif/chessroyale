@@ -7,7 +7,7 @@ test("home: the live line comes from the server, the RANKED row changes the line
   await named(page, "Eric");
   await page.goto("/");
   // The logo you can see: the top bar's on a phone, the side menu's on a computer (both are in the page).
-  await expect(page.locator(".fd-logo").filter({ visible: true })).toHaveText("HunChess");
+  await expect(page.locator(".fd-logo").filter({ visible: true })).toHaveText("HunChess™");
   // Your profile: the top bar's pawn on a phone, the side menu's Profile on a computer (the right column's pawn went, Nov 7).
   if (test.info().project.name === "desktop") await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).toBeVisible();
   else await expect(page.getByRole("button", { name: "View profile", exact: true })).toBeVisible();
