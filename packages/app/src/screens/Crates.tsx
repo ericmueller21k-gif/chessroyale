@@ -770,7 +770,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           );
         })}
       </div>
-      {/* The bonus crate (Nov 24): one plain line, the same as the FAQ's (core bonusOddsLine). */}
+      {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
       <p class="small muted crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
       <h3 class="ff-title">Possible items</h3>
       <div class="odds-list">

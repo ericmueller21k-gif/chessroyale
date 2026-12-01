@@ -1,12 +1,12 @@
 /**
- * The FAQ's text format: a small, forgiving subset of Markdown, so a section is easy to write and edit in
- * `content.ts`. Pure (no DOM): the screen draws the blocks (`screens/Faq.tsx`), the tests read them, and
+ * The Handbook's text format: a small, forgiving subset of Markdown, so a section is easy to write and edit in
+ * `content.ts`. Pure (no DOM): the screen draws the blocks (`screens/Handbook.tsx`), the tests read them, and
  * `plainText` makes the plain copy.
  *
  * - `### Heading {#id}`: a heading inside a section, with an anchor (tap-to-jump links point at it). Without `{#id}`
  *   its id is made from its words.
  * - A blank line ends a paragraph.
- * - `- item` or `1. item`: a list (one line an item).
+ * - `- item` or `1. item`: a list (one line an item); `  - sub` (indented) a sub-point under the item above it.
  * - `| a | b |` lines: a table, its first row the header (a `|---|` line under it is optional and skipped).
  * - `$ formula`: a formula line, shown on its own in a fixed-width font (consecutive lines make one block).
  * - `> text`: a note, set apart (for "Being tested" and "Planned").
@@ -22,7 +22,7 @@ export type Inline = { kind: "text"; text: string } | { kind: "bold"; text: stri
 export type Block =
   | { kind: "heading"; id: string; text: string }
   | { kind: "para"; inlines: Inline[] }
-  | { kind: "list"; ordered: boolean; items: Inline[][] }
+  | { kind: "list"; ordered: boolean; items: Inline[][]; /** Sub-points by item index (`  - sub` under an item). */ subs?: Record<number, Inline[][]> }
   | { kind: "table"; head: Inline[][]; rows: Inline[][][] }
   | { kind: "formula"; lines: string[] }
   | { kind: "note"; inlines: Inline[] }
@@ -85,6 +85,14 @@ export function parse(md: string): Block[] {
       blocks.push({ kind: "heading", id: heading[2] ?? slug(heading[1]!), text: heading[1]! });
       continue;
     }
+    // (A sub-point: an indented "- " under a list's item.)
+    const sub = /^\s{2,}-\s+(.*)$/.exec(lines[i]!);
+    const prev = blocks[blocks.length - 1];
+    if (sub && prev?.kind === "list" && lines[i - 1]?.trim()) {
+      const at = prev.items.length - 1;
+      ((prev.subs ??= {})[at] ??= []).push(inlines(sub[1]!));
+      continue;
+    }
     const item = line.match(/^(-|\d+\.)\s+(.*)$/);
     if (item) {
       flush();
@@ -143,7 +151,7 @@ export const anchorsOf = (blocks: readonly Block[]) => blocks.flatMap((b) => (b.
 export function linksOf(blocks: readonly Block[]): string[] {
   const all = (xs: readonly Inline[]) => xs.flatMap((x) => (x.kind === "link" ? [x.href] : []));
   return blocks.flatMap((b) =>
-    b.kind === "para" || b.kind === "note" ? all(b.inlines) : b.kind === "list" ? b.items.flatMap(all) : b.kind === "table" ? [...b.head, ...b.rows.flat()].flatMap(all) : [],
+    b.kind === "para" || b.kind === "note" ? all(b.inlines) : b.kind === "list" ? [...b.items, ...Object.values(b.subs ?? {}).flat()].flatMap(all) : b.kind === "table" ? [...b.head, ...b.rows.flat()].flatMap(all) : [],
   );
 }
 
@@ -155,7 +163,7 @@ export function plainText(blocks: readonly Block[]): string {
     else if (b.kind === "para") out.push(inlineText(b.inlines));
     else if (b.kind === "note") out.push(`[${inlineText(b.inlines)}]`);
     else if (b.kind === "formula") out.push(b.lines.map((l) => `    ${l}`).join("\n"));
-    else if (b.kind === "list") out.push(b.items.map((it, n) => `${b.ordered ? `${n + 1}.` : "-"} ${inlineText(it)}`).join("\n"));
+    else if (b.kind === "list") out.push(b.items.map((it, n) => [`${b.ordered ? `${n + 1}.` : "-"} ${inlineText(it)}`, ...(b.subs?.[n] ?? []).map((x) => `  - ${inlineText(x)}`)].join("\n")).join("\n"));
     else if (b.kind === "emblems") out.push(`[Emblems: ${b.items.map((i) => i.caption).join(", ")}]`);
     else {
       const rows = [b.head, ...b.rows].map((r) => r.map(inlineText));

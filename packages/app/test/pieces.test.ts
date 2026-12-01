@@ -36,6 +36,6 @@ describe("the pieces (HunChess's own: board/pieces/, drawn by scripts/pieces/bui
   it("no one else's piece art is left (the cburnett set is gone, Dec 1, 2026)", () => {
     expect(readdirSync(DIR)).not.toContain("cburnett");
     expect(readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8")).not.toMatch(/pieces\.txt|Burnett/);
-    expect(readFileSync(new URL("../src/faq/content.ts", import.meta.url), "utf8")).not.toMatch(/Burnett|pieces\.txt/);
+    for (const f of ["../internal/faq-content.ts", "../src/handbook/content.ts"]) expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).not.toMatch(/Burnett|pieces\.txt/);
   });
 });

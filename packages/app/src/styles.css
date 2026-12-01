@@ -10095,6 +10095,51 @@ button.fd-logo {
 .fd-logo span {
   color: var(--fd-gold-text);
 }
+/* The wordmark's ™ (Eric, Dec 1): small, raised, in the line's muted color. */
+.fd-logo .fd-tm {
+  font-family: Archivo, sans-serif;
+  font-size: 0.36em;
+  font-weight: 700;
+  vertical-align: 1.15em;
+  line-height: 0;
+  margin-left: 0.08em;
+  color: var(--fd-sub);
+}
+/*
+ * "Chess first ⓘ" under the wordmark (Eric, Dec 1): small, in the link blue, the whole line one button. It's 44 px tall to tap, but its
+ * negative margins give 28 px of that back, so it takes 16 px of room: a phone's top bar keeps its height (the logo and the line make a
+ * column no taller than the bar's buttons) and nothing below moves.
+ */
+.fd-chess-first {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0 8px 0 0;
+  background: none;
+  border: 0;
+  font-family: Archivo, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--fd-link);
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.fd-chess-first svg {
+  flex: none;
+}
+.fd-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
 .fd-ring {
   position: relative;
   width: 44px;
@@ -10469,12 +10514,12 @@ button.fd-logo {
 }
 @media (min-width: 344px) and (max-width: 374px) {
   .fd-top .fd-logo {
-    font-size: clamp(13px, calc((100vw - 270px) / 5.3), 20px);
+    font-size: clamp(13px, calc((100vw - 270px) / 5.7), 20px);
   }
 }
 @media (min-width: 375px) and (max-width: 459px) {
   .fd-top .fd-logo {
-    font-size: clamp(13px, calc((100vw - 296px) / 5.3), 20px);
+    font-size: clamp(13px, calc((100vw - 296px) / 5.7), 20px);
   }
 }
 /*
@@ -10483,7 +10528,8 @@ button.fd-logo {
  * 28 px), its words kept for screen readers. (The mockup's 36 px squeeze went under 40 px.)
  */
 @media (max-width: 343px) {
-  .fd-top:has(.fd-top-quests) > .fd-logo {
+  .fd-top:has(.fd-top-quests) > .fd-logo,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo {
     flex: none;
     width: 28px;
     height: 28px;
@@ -10493,8 +10539,26 @@ button.fd-logo {
     background: url("/icons/icon.svg") center / contain no-repeat;
     border-radius: 7px;
   }
-  .fd-top:has(.fd-top-quests) > .fd-logo span {
+  .fd-top:has(.fd-top-quests) > .fd-logo span,
+  .fd-top:has(.fd-top-quests) > .fd-logo sup,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo span,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo sup {
     font-size: 0;
+  }
+  /* (The app's icon leaves no width for "Chess first ⓘ" beside the buttons: here the line sits under the bar's row, which grows by it.) */
+  /* (The row 7 px closer to the top here, so the bar grows by 9 px, not 16: a 320 x 640 phone's home still fits, its pawn's card at its least.) */
+  .fd-home:not(.queueing) > .fd-top:has(.fd-brand) {
+    padding-top: calc(env(safe-area-inset-top) + 3px);
+    padding-bottom: 16px;
+  }
+  .fd-top > .fd-brand {
+    position: static;
+  }
+  .fd-top > .fd-brand > .fd-chess-first {
+    position: absolute;
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: -14px;
+    margin: 0;
   }
 }
 /* The Quests entry, greyed (muted, not tappable) until quests are yours: a guest where sign-in is set up, or the account still loading. */
@@ -12832,6 +12896,10 @@ a.fd-row-link {
   flex-direction: column;
   gap: 6px;
 }
+/* A point's sub-points (Chess first's "Protected in layers", Dec 1). */
+.faq-section li > ul {
+  margin-top: 6px;
+}
 .faq-section strong {
   color: var(--fd-text);
 }
@@ -13665,6 +13733,12 @@ button.fd-seat {
     padding: 0 10px;
     text-align: left;
   }
+  /* (Under the logo, close to it: the column's 22 px gap and the line's 14 px of tap room given back.) */
+  .fd-side .fd-chess-first {
+    margin: -34px 0 -18px;
+    padding-left: 10px;
+    font-size: 13px;
+  }
   .fd-menu {
     display: flex;
     flex-direction: column;
@@ -13718,6 +13792,13 @@ button.fd-seat {
   /* Chess Town's crest (home-art): its own 40 px (a pixel of art a pixel of screen on a computer), in the 34 px icon slot. */
   .fd-menu-crest {
     margin: -3px;
+  }
+  /* (A short window, a laptop's: the menu's rows 42 px, not 48, so the column fits with the Handbook's row (Dec 1); 48 px is a phone's tap
+     target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over.) */
+  @media (max-height: 700px) {
+    .fd-menu-item {
+      min-height: 42px;
+    }
   }
   /* The right column (RightPanel, Eric's mockup of Nov 7): the window's height, never scrolling as a whole (its chat's lines scroll). */
   .fd-right {

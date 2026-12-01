@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_BRAIN, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, BOSS_TIERS, CROWD_START, DEFAULT_SETTINGS, LEAVES, LEAVING, PLAY_COINS, RANKED_1V1, SOLO_ABANDON, RECLUSE_CHILD, RECLUSE_PHASE2, HIDDEN_ROOM, crowdFinalBoss, fixedLevel, isPlayable, lastStandBar, maiaRatingFor, maiaTopRating } from "@chessroyale/core";
-import { BOSS_BLOCKS, FAQ_DEFAULTS, eloExpected, faqAnchors, faqPage, faqPlainText, faqSections, num, ranked1v1, rankedLeaving, type FaqSources } from "../src/faq/content.ts";
-import { inlineText, linksOf, parse, plainText } from "../src/faq/markdown.ts";
+import { BOSS_BLOCKS, FAQ_DEFAULTS, eloExpected, faqAnchors, faqPage, faqPlainText, faqSections, num, ranked1v1, rankedLeaving, type FaqSources } from "../internal/faq-content.ts";
+import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 
+/**
+ * The full internal handbook (internal/faq-content.ts: the FAQ as of Dec 1, never shipped): its numbers still follow the settings, so
+ * docs/internal/handbook.md stays true. The players' Handbook has its own test, handbook.test.ts.
+ */
 /** The FAQ's text, built from these sources. */
 const text = (src: FaqSources = FAQ_DEFAULTS) => faqPlainText(src);
 /** One section's text. */

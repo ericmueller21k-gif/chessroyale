@@ -12,14 +12,15 @@ Eric, Dec 1: "Why don't we just make our own chess pieces? ... They should look 
 - The cburnett set is deleted; every user (board CSS, Colosseum, styles' shapes, the items' and town's pawn, the king key,
   star spots) wired to ours. The pawn keeps the item anchors exactly (head, neck 34, foot 39.5), so no hat, ride or tag moves.
 - Credits: `LICENSE.txt`/`SOURCES.md` rewritten (HunChess LLC), `public/licenses/pieces.txt` deleted, the FAQ credit and the
-  third-party notice line changed, LICENSES.md and chess/data/SOURCES.md rows removed. (No `claude/handbook` branch exists, so
-  the FAQ line is changed here.)
+  third-party notice line changed, LICENSES.md and chess/data/SOURCES.md rows removed; after the Handbook (#1118) merged: the
+  credit in `internal/faq-content.ts` (and `docs/internal/handbook.md`), and the players' Handbook `CREDITS` "(sounds, fonts, libraries)".
 
 **Player-visible:** every piece's drawing (board, mini pieces, Colosseum, town and avatar pawn, the key). Nothing moves.
 
 **Checks:** `pieces.test.ts` rewritten (old: the cburnett files' SHA-1s and the BSD notice; new: every piece file equals the
 script's output, the pawn outline matches `PAWN_PATH` in Items/town, no cburnett or Burnett credit left). Three tests
-(boss-challenge, shop-folio, shop-hollow) read the pawn's base from `PAWN_BASE` instead of parsing the old path. Tiger's
+(boss-challenge, shop-folio, shop-hollow) read the pawn's base from `PAWN_BASE` instead of parsing the old path. `handbook.test.ts`: no longer expects "Colin M.L. Burnett" and
+"/licenses/pieces.txt" in third-party.txt; now checks neither is in it or in `CREDITS`. Tiger's
 `QUEEN_ART` stays 0.772 (ours measures 0.793, within the balloon e2e's 10%; changing it would move the pump's bar).
 Typecheck, all app unit tests (3264), `alfil` Tusks and Tiger's balloon e2e (phone), `frames:boss` (clean, 6 frames).
 CI runs the full suite (pieces.css is a shared foundation).

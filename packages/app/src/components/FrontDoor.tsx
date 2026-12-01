@@ -13,11 +13,12 @@ import { testSwitchesAllowed } from "../test-switches.ts";
  * Avatar; nothing here draws an item.
  */
 
-/** "Hun" + "Chess" in gold. */
+/** "Hun" + "Chess" in gold, then ™ (Eric, Dec 1: wherever the wordmark shows; ™ needs no filing, never ®). */
 export function Logo({ onClick }: { onClick?: () => void }) {
   const inner = (
     <>
       Hun<span>Chess</span>
+      <sup class="fd-tm">™</sup>
     </>
   );
   return onClick ? (
@@ -26,6 +27,24 @@ export function Logo({ onClick }: { onClick?: () => void }) {
     </button>
   ) : (
     <div class="fd-logo">{inner}</div>
+  );
+}
+
+/**
+ * "Chess first ⓘ" under the wordmark (Eric, Dec 1: "a little thing in blue underneath it... the whole thing is clickable, and then it
+ * brings up the page"): small, in the link blue, the whole line one tap target at least 44 px tall (its padding, which takes no room:
+ * styles.css `.fd-chess-first`). Opens the Handbook at Chess first.
+ */
+export function ChessFirst({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" class="fd-chess-first" onClick={onClick} aria-label="Chess first: our commitment">
+      Chess first
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <circle cx="8" cy="4.9" r="1" fill="currentColor" />
+        <path d="M8 7.2v4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+      </svg>
+    </button>
   );
 }
 
