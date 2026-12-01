@@ -18,7 +18,7 @@ import { SELECT_LINES, SELECT_SOUND, selectLine } from "../src/characters/boss-s
 import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { bossKit, poweredKit } from "../src/characters/kits.ts";
-import { handbookPlainText } from "../src/handbook/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { lineLength, parseLine, plainLine } from "../src/speech-icons.ts";
 import type { BossView } from "../src/game.ts";
@@ -60,7 +60,7 @@ describe("Moo & Moon are live", () => {
     expect(POWER_MOMENTS[NAME]!.ultimateHit).toMatchObject({ anim: "flurry", hit: "beam1" });
     expect(KING_ATTACKERS).toContain("moo");
     expect(kit.kingAttack).toMatchObject({ ch: MOO_ATTACK, anim: "kingAttack", poweredAnim: "p_kingAttack", perSquare: 36, stand: 1.8, facesLeft: true });
-    expect(handbookPlainText()).toContain(`${BOSS_ROSTER.find((b) => b.id === "moo")!.name}: ${powersLine(BOSS_ROSTER.find((b) => b.id === "moo")!)}.`);
+    expect(BOSS_BLOCKS.moo).toBeTruthy();
   });
 
   it("has his board effects in the registry: the beam (a column eight squares tall), the burned crescent and the king's small beam", () => {

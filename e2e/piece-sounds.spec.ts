@@ -151,15 +151,15 @@ test("piece sounds: each Sound list is collapsed when Settings opens, a tap open
 });
 
 test("piece sounds: the classics and their variations are credited to PyChess (GPL-3.0), with the license served", async ({ page }) => {
-  // The credits are in the Handbook's last section (Eric, Nov 6).
-  await page.goto("/faq#faq-credits");
-  const faq = page.locator("li", { hasText: "Classic piece sounds and their variations: PyChess (GPL-3.0)." });
-  await expect(faq).toHaveCount(1);
-  await expect(faq.getByRole("link", { name: "PyChess" })).toHaveAttribute("href", "https://github.com/pychess/pychess/tree/master/sounds");
-  await expect(faq.getByRole("link", { name: "license" })).toHaveAttribute("href", "/engine/COPYING.txt");
+  // The Handbook's credits link the licenses file, which credits PyChess (Eric, Dec 1: three lines in the Handbook, the rest there).
+  await page.goto("/handbook#hb-credits");
+  const credit = page.locator("section").filter({ has: page.locator("#hb-credits") });
+  await expect(credit.getByRole("link", { name: "licenses", exact: true })).toHaveAttribute("href", "/licenses/third-party.txt");
   for (const [path, text] of [
     ["/engine/COPYING.txt", "GNU GENERAL PUBLIC LICENSE"],
     ["/licenses/third-party.txt", "variations of\n  PyChess's sounds, made by our script"],
+    ["/licenses/third-party.txt", "https://github.com/pychess/pychess/tree/master/sounds"],
+    ["/licenses/third-party.txt", "/sounds/pychess-sounds-source.tar.gz"],
     ["/sounds/SOURCES.md", "A variation of PyChess's sounds, made by our script"],
   ] as const) {
     const r = await page.request.get(path);

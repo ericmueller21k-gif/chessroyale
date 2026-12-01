@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER, CROWD_VOTES, LEAVES, RANKED_1V1, SQUADS, adminFirst, controlLabel, isPlayable, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
@@ -24,7 +27,7 @@ describe("the Handbook's contents", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(120);
     expect(words(t)).toBeLessThanOrEqual(200);
-    for (const claim of ["1 v 1 is just chess", "The fun stays apart", "Never pay-to-win", "a person reviews the close calls", "can be appealed"]) expect(t).toContain(claim);
+    for (const claim of ["1 v 1 is just chess", "The fun stays apart", "Never pay-to-win", "A person reviews the close calls", "can be appealed"]) expect(t).toContain(claim);
     // (Eric, Dec 1: "world class" can't be claimed.)
     expect(t.toLowerCase()).not.toContain("world class");
   });
@@ -37,6 +40,14 @@ describe("the Handbook's contents", () => {
     const anchors = handbookAnchors(page);
     expect(new Set(anchors).size).toBe(anchors.length);
     for (const s of page.sections) for (const href of linksOf(s.blocks).filter((h) => h.startsWith("#"))) expect(anchors, `${s.id}: ${href}`).toContain(href.slice(1));
+  });
+
+  it("reads short and plain (Eric, Dec 1): no em dashes, no \"isn't X: it's Y\", no point over 60 words", () => {
+    for (const s of page.sections) {
+      const t = plainText(s.blocks);
+      expect(t, s.id).not.toMatch(/—|isn't an? [^.]*: it's/);
+      for (const b of s.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), `${s.id}: ${inlineText(it)}`).toBeLessThanOrEqual(60);
+    }
   });
 
   it("leaves no markup or merge markers in the words", () => {
@@ -58,10 +69,10 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
     expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
     // (A device is named only where crates are opened, by our server, never yours, and as cheating: another device's help.)
     expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual([
-      "Using an engine, another device or anyone else's help to pick your moves is against the rules.",
-      "Crates are opened by our server, never your device.",
+      "So is help from another device or another person.",
+      "Our server opens crates, never your device.",
     ]);
-    expect(text("crates")).toContain("Crates are opened by our server, never your device.");
+    expect(text("crates")).toContain("Our server opens crates, never your device.");
   });
 
   it("never names the Hidden Boss", () => {
@@ -78,7 +89,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, dodgeRp: [7, 9], leaveRp: 12 } });
     const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
     expect(o).toContain("a dodge: 7 RP, then 9 RP");
-    expect(o).toContain("a loss and 12 RP more");
+    expect(o).toContain("costs 12 RP on top of the loss");
   });
 
   it("50 v 50's three votes in the game's own words, with their defaults", () => {
@@ -86,7 +97,7 @@ describe("the Handbook's numbers come from the settings", () => {
     for (const v of CROWD_VOTES) {
       expect(t).toContain(v.title);
       for (const o of v.options) expect(t).toContain(o.label);
-      expect(t).toContain(`Nobody voting means ${v.options[v.defaultOption]!.label}.`);
+      expect(t).toContain(`No vote means ${v.options[v.defaultOption]!.label}.`);
     }
   });
 
@@ -111,10 +122,23 @@ describe("the Handbook's numbers come from the settings", () => {
 });
 
 describe("the credits (in the terms)", () => {
-  it("credit what the licenses ask, with the engines' source, and never say how the engines are used", () => {
-    const links = linksOf(parse(CREDITS));
-    for (const l of ["https://stockfishchess.org", "/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "https://github.com/CSSLab/maia3", "/engine/maia/maia-box-source.tar.gz", "/licenses/pieces.txt", "/licenses/third-party.txt"]) expect(links).toContain(l);
-    expect(CREDITS).not.toMatch(/judge|bosses and the bots|behind the bosses|human-like/);
+  it("three lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file", () => {
+    const blocks = parse(CREDITS);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(3);
+    expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
+    // Every other credit's notice is in that file.
+    const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
+    for (const x of ["Colin M.L. Burnett", "/licenses/pieces.txt", "PyChess", "/sounds/pychess-sounds-source.tar.gz", "Gregor Quendel", "CC BY 4.0", "FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+  });
+});
+
+describe("the full internal handbook stays internal (Eric, Dec 1: \"not forward exposed at all\")", () => {
+  it("nothing in the app's code imports it", () => {
+    const src = fileURLToPath(new URL("../src/", import.meta.url));
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx)$/.test(f));
+    expect(files.length).toBeGreaterThan(50);
+    for (const f of files) expect(readFileSync(join(src, f), "utf8"), f).not.toMatch(/internal\/faq-content|\.\.\/internal\//);
   });
 });
 

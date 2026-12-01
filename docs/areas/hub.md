@@ -396,7 +396,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   120-200 words), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
   `powersLine`), Fair play, Crates and items (every odds table: the terms promise them), XP, quests and coins, then the **Privacy
   policy** and **Terms of service** word for word (`screens/Legal.tsx`; the copyright page is one line in the terms, `#hb-copyright`;
-  Credits and licenses close the terms). The draft notice is one line for players; its list of what's still to decide shows to
+  Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). The draft notice is one line for players; its list of what's still to decide shows to
   admins only. Ways in: Settings → HOW TO PLAY → "📖 HunChess Handbook ›" (its Back: Settings); a phone's **Chess first ⓘ** under
   home's wordmark (the top bar's left column, so the bar keeps its height; below 344 px the bar grows by its line), a computer's under
   the side menu's logo, and the side menu's **Handbook**, second (their Back: home); and the old addresses, which keep working
@@ -406,6 +406,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     thresholds or formulas, never which device checks what; numbers only where a player needs them (time controls, costs, odds),
     each from the settings (`HandbookSources`). Only what's live for players (no Mercenary, Auto chess, admins-first bosses); never
     the Hidden Boss's name. `handbook.test.ts` checks the words for all of it, and the Handbook stays under a third of the FAQ's words.
+  - **Short, plain, human** (Eric, Dec 1): one- or two-sentence points, short headers, no long paragraphs or stacked parentheticals;
+    `handbook.test.ts` keeps each point under 60 words.
+  - **The full internal handbook** (Eric, Dec 1: keep it "as an internal tool... not forward exposed at all"): the FAQ as it stood,
+    every section and every number from the settings, in `packages/app/internal/faq-content.ts`, outside `src/` so the app never
+    imports it (`handbook.test.ts` checks; the built bundle has none of its words). `npm run handbook:internal` writes
+    `docs/internal/handbook.md`; `internal-handbook.test.ts` keeps its numbers following the settings, and the boss tests check
+    their blocks there.
   - **A new boss needs nothing here:** the boss list is every playable boss with its `POWER_WORDS`. A rule change edits the
     Handbook only where a player would play differently (a time control, a cost).
 - **The look:** dark ground `#14161b`, panels `#1b1e25` / `#232731`, gold `#f2c14e`, green `#4ade80` for online;

@@ -4,7 +4,8 @@ import { BonusCard } from "../src/screens/Crates.tsx";
 import { BONUS, timeline } from "../src/crate-open/timeline.ts";
 import { TokenArt } from "../src/components/TokenArt.tsx";
 import { KeyArt } from "../src/components/Items.tsx";
-import { HANDBOOK_DEFAULTS, handbookPage } from "../src/handbook/content.ts";
+import { FAQ_DEFAULTS, faqPage } from "../internal/faq-content.ts";
+import { handbookPage } from "../src/handbook/content.ts";
 
 /**
  * The bonus crate's card (Nov 24; docs/decisions/2026-11-24-bonus-crate.md): after the item's reveal card, "BONUS!" with the crate's art
@@ -73,13 +74,15 @@ describe("the bonus crate's card", () => {
 });
 
 describe("the bonus crate's odds line", () => {
-  it("each crate's odds panel and the Handbook say it in one plain line, from CRATE_BONUS", () => {
+  it("each crate's odds panel and the FAQ say it in one plain line, from CRATE_BONUS", () => {
     expect(bonusOddsLine()).toMatch(/^Opening a series or boss crate: 25% chance of a bonus crate, one of \d+ crates chosen evenly /);
     expect(CRATE_BONUS.chance).toBe(0.25);
     expect(bonusOddsLine(0.3)).toContain("Opening a series or boss crate: 30% chance");
-    const crates = (src = HANDBOOK_DEFAULTS) => handbookPage(src).sections.find((s) => s.id === "crates")!.body;
-    expect(crates()).toContain(`**Bonus crates:** ${bonusOddsLine()}`);
-    expect(crates({ ...HANDBOOK_DEFAULTS, crateBonus: 0.1 })).toContain("10% chance of a bonus crate");
-    expect(crates()).toContain("The Welcome Crate and crates of bosses not yet released aren't in it.");
+    const faq = (src = FAQ_DEFAULTS) => faqPage(src).sections.find((s) => s.id === "crates")!.body;
+    expect(faq()).toContain(`**Bonus crates.** ${bonusOddsLine()}`);
+    expect(faq({ ...FAQ_DEFAULTS, crateBonus: { chance: 0.1 } })).toContain("10% chance of a bonus crate");
+    expect(faq()).toContain("The Welcome Crate and crates of bosses not yet released aren't in it.");
+    // (The players' Handbook too, Dec 1.)
+    expect(handbookPage().sections.find((x) => x.id === "crates")!.body).toContain(bonusOddsLine());
   });
 });

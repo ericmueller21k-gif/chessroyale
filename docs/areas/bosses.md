@@ -1326,8 +1326,9 @@ sheet's words in `PROMOTION_OPT_OUT` (`boss-kit-lib.ts`), with the decision file
 8. **Its attack on a king** (optional; the boss keeps today's Last Stand and mate without one): see "A boss's attack on
    a king" above.
 9. **Tests**: the shared kit covers the ground rules (above); add `packages/chess/test/<boss>.test.ts` (his rules and his sheet's numbers, the judge's view), a lobby test in `packages/server/test/boss-powers-lobby.test.ts` for any request of his own, app tests for its character and moments, `e2e/<boss>.spec.ts` on the boss specs' harness (`e2e/boss-battle.ts`). Watch it frame by frame (`npm run frames:powers`, or a `frames-<boss>.mjs`), run `npm run perf:boss -- <dir> <boss id> both 25`, and give Eric the test links (`?boss=<id>`, `?power=<ultimate>`).
-10. **Docs**: its row in the table above, and this checklist if the shape changed. The Handbook lists it by itself once it's
-    playable, with its `POWER_WORDS` (Dec 1: no per-boss blocks, no numbers; `handbook.test.ts`).
+10. **Docs**: its row in the table above; its block in the internal handbook (`BOSS_BLOCKS` in `packages/app/internal/faq-content.ts`:
+    its opening, passive and ultimate with their numbers; `internal-handbook.test.ts` fails without it; then `npm run handbook:internal`);
+    and this checklist if the shape changed. The players' Handbook lists it by itself with its `POWER_WORDS` (Dec 1).
 
 ## Settings
 

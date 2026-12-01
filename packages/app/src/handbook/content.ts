@@ -144,19 +144,19 @@ function chessFirst(): HandbookSection {
     body: `
 **Everything in HunChess is built in the spirit of chess.** The integrity of the game comes first, and we take that very seriously.
 
-- **1 v 1 is just chess.** Ranked 1 v 1 is the game as it's meant to be played: real clocks, checkmate wins, and nothing else. No power-ups, no bosses, no boosts.
+- **1 v 1 is just chess.** Ranked 1 v 1 is the game as it's meant to be played. Real clocks, checkmate wins, and nothing else: no power-ups, no bosses, no boosts.
 - **The fun stays apart.** Bosses, 50 v 50, Squads and Chess Town are where we play with the rules. None of it touches your 1 v 1 rank.
 - **Never pay-to-win.** Everything you can earn or buy is cosmetic. Nothing you own changes how a game is played or scored.
-- **Protected in layers.** Online moves are checked by our servers, and an illegal move never stands. We look for engine help in more than one way, suspicious games are flagged, and a person reviews the close calls before anyone is banned. Every ban can be appealed.
-- **Always improving.** Fair play isn't an add-on: it's part of how every mode is built, and we keep working on it.
+- **Protected in layers.** Our servers check every online move, and an illegal move never stands. We look for engine help in more than one way and flag suspicious games. A person reviews the close calls before anyone is banned, and every ban can be appealed.
+- **Always improving.** Fair play is built into every mode, and we keep working on it.
 
-Saw something that didn't look right? Report the player (tap their name), or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
+See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
   };
 }
 
-/** A vote's options in the game's own words: "**Strong** (the best of your team's top 3 picks is played), …". */
-const voteWords = (v: PregameVote | undefined) => list((v?.options ?? []).map((o) => `**${o.label}**${o.blurb ? ` (${o.blurb.charAt(0).toLowerCase()}${o.blurb.slice(1)})` : ""}`), "or");
+/** A vote's options in the game's own words: "**Strong**: the best of your team's top 3 picks is played. …". */
+const voteWords = (v: PregameVote | undefined) => (v?.options ?? []).map((o) => `**${o.label}**${o.blurb ? `: ${o.blurb.charAt(0).toLowerCase()}${o.blurb.slice(1)}` : ""}.`).join(" ");
 const voteDefault = (v: PregameVote | undefined) => v?.options[v.defaultOption]?.label ?? "";
 
 /** Ranked 1 v 1: the mode, the time-control vote, how a game ends, ranks, and the cost of leaving early (every number from settings). */
@@ -173,15 +173,16 @@ function ranked(src: HandbookSources): HandbookSection {
     id: "ranked",
     title: "1 v 1 · Ranked chess",
     body: `
-**Normal chess against one other person, ranked.** Tap **1 v 1**, then PLAY: you're matched with someone near your strength. If nobody turns up for a while, you can keep waiting or play an unranked bot.
+**Normal chess against one person, ranked.** Tap **1 v 1**, then PLAY. You're matched with someone near your strength.
 
-- **The clock** is voted on the board before move 1: drag your pawn into **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. Different picks meet in between; nobody voting means ${controlLabel(def)}. Colors alternate as evenly as they can.
-- **How it ends:** checkmate, resigning, running out of time, or a draw (stalemate, repetition, the 50-move rule, too little material, or an offered draw accepted).
-- **Ranks:** ${list(tiers)}, each with divisions ${romanDivision(R.divisions)} to ${romanDivision(1)}, then ${list(tops)} for the very top. Win to gain rank points, lose and you drop some; your first ${n(R.placements.games, "game")} place you. **Ladder** shows the season's best.
+- **The clock:** vote before move 1 for **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
+- **How it ends:** checkmate, resignation, time, or a draw.
+- **Ranks:** ${tiers[0]} up to ${tiers.at(-1)}, ${n(R.divisions, "division")} each, then ${list(tops)} at the very top. Your first ${n(R.placements.games, "game")} place you.
 
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
-- **Leaving early costs you.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout (${list(locks.map(lockoutWords))}) for repeat dodges. Resigning in the first moves, or vanishing and letting your clock run out, is a leave: a loss and ${n(L.leaveRp, "RP", "RP")} more. Lost your connection? Reopen the app and you're straight back in.
+- **Leaving early costs rank points.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout of up to ${lockoutWords(Math.max(...locks))}. Quitting in the first moves costs ${n(L.leaveRp, "RP", "RP")} on top of the loss.
+- **Dropped connection?** Reopen the app and you're straight back in.
 `,
   };
 }
@@ -195,16 +196,15 @@ function crowd(src: HandbookSources): HandbookSection {
     id: "crowd",
     title: "50 v 50 · Crowd chess",
     body: `
-**${num(C.lobbySize)} players, one game.** Two teams of ${num(team)}: your team plays White or Black all game. Each turn, everyone on the side to move picks a move before the clock runs out, and your team's move is chosen from its picks.
+**${num(C.lobbySize)} players, one game, two teams of ${num(team)}.** Each turn, everyone on the side to move picks a move. Your team's move comes from its picks.
 
 **Three votes before move 1:**
-${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteWords(vote(id))}. Nobody voting means ${voteDefault(vote(id))}.`).join("\n")}
+${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteWords(vote(id))} No vote means ${voteDefault(vote(id))}.`).join("\n")}
 
-- **You're scored on your picks,** against the rest of your team: the closer to the best move, the better. Pick nothing and you're scored as a miss.
-- **The cuts:** as the game goes on, the lowest scorers on each side go out, until one player a side is left. From there it's a **1 v 1**, each side's last player picking alone, to the end of the game.
-- **Power-ups:** ${n(C.powerUpsAtStart, "power-up")} each. One shows the engine's best moves for that turn.
-- **Cut?** Watch the rest, or leave: your place stands either way.
-- **How to play:** pick **50 v 50**, then **Solo queue** (bots fill empty seats after a short wait), **Party** (bring up to ${n(src.crowdPartyMax - 1, "friend")} onto your team) or **Bots** (you and ${num(C.lobbySize - 1)} bots, at the level you pick).
+- **Scoring:** the closer your pick is to the best move, the better. No pick counts as a miss.
+- **Cuts:** the lowest scorers on each side go out as the game goes on. The last player on each side finishes it 1 v 1.
+- **Power-ups:** ${num(C.powerUpsAtStart)} each. One shows the best moves for that turn.
+- **Ways to play:** Solo queue, a Party with up to ${n(src.crowdPartyMax - 1, "friend")}, or Bots.
 `,
   };
 }
@@ -217,12 +217,12 @@ function squads(src: HandbookSources): HandbookSection {
     id: "squads",
     title: "Squads",
     body: `
-**${num(Q.squadCount)} squads of ${num(Q.squadSize)}, a knockout bracket.** Come alone or with a party of up to ${num(Q.partyMax)}; bots fill any empty seats. Every game is plain chess, played to the end: a win is 1 point, a draw half.
+**${num(Q.squadCount)} squads of ${num(Q.squadSize)} in a knockout.** Come alone or with up to ${n(Q.partyMax - 1, "friend")}. Bots fill empty seats. Every game is plain chess.
 
-- **Round 1, Relay:** ${n(Q.boards.relay, "board")}, your squad taking turns in a fixed order, one board along each time. Best ${num(Math.ceil((Q.boards.relay + 1) / 2))} of ${num(Q.boards.relay)} boards wins.
-- **Round 2, Pairs:** ${n(Q.boards.pairs, "board")}, played in pairs that change partners. You both pick a move and a coin decides which is played. Pick the same move and it's played for sure, using one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
-- **The final, the team vote:** one board. Everyone on your squad picks, you see your teammates' picks, and the most picked move is played.
-- **One clock per squad for the whole tournament,** voted before round 1: ${clocks}. Nobody voting means ${clockLabel(defaultClock(Q))}. The first seconds of each move are free, quick moves save time for later, and what's left carries into the next round.
+- **Round 1, Relay:** ${n(Q.boards.relay, "board")}. Your squad takes turns in a fixed order. Win ${num(Math.ceil((Q.boards.relay + 1) / 2))} of ${num(Q.boards.relay)} boards.
+- **Round 2, Pairs:** ${n(Q.boards.pairs, "board")}. You and a partner both pick, and a coin decides. Pick the same move to play it for sure, using one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
+- **The final, the team vote:** one board. Your whole squad picks, and the most picked move is played.
+- **The clock:** one per squad for the whole tournament, voted before round 1: ${clocks}. Quick moves save time for later.
 `,
   };
 }
@@ -233,31 +233,30 @@ function bosses(src: HandbookSources): HandbookSection {
   const won = unlockBosses(src.roster);
   const line = (b: BossDef) => `- **${b.name}**: ${powersLine(b)}.`;
   const clock = `${num(src.bossClock.bankSeconds / 60)} + ${num(src.bossClock.incrementSeconds)}`;
-  const levels = src.difficulty.map((d) => d.label);
   return {
     id: "bosses",
     title: "Bosses",
     body: `
-**Boss Battle:** pick a boss and a difficulty (${levels[0]} to ${levels.at(-1)}), then START. You pick every move on a ${clock} clock; the boss has none. Invite up to ${n(src.bossParty.max - 1, "friend")} into the spots behind you to fight it together: everyone picks; a move two of you agree on is played, otherwise the strongest pick.
+**Pick a boss and a difficulty, then START.** You play every move on a ${clock} clock. Bring up to ${n(src.bossParty.max - 1, "friend")} to fight it together.
 
-Every boss plays in its own human style, stronger at each difficulty, and every boss bends the rules.
+Every boss plays like a person, and every boss bends the rules.
 
-### Powers and the rage meter {#powers}
-- **A passive power** comes every few turns, and **an ultimate** comes each time the boss's rage meter fills. The meter fills as the battle goes on, faster when the boss loses pieces or is struck.
-- **Powers never leave you without a legal move,** and never stop you getting out of check. A move a power stops stays put, and the line under the board says why.
-- **The clock stands still** while a power plays out.
+### Powers {#powers}
+- Each boss has a passive power that comes every few turns, and an ultimate that comes when its rage meter fills.
+- The meter fills faster when the boss loses pieces.
+- Powers never leave you without a legal move. The clock stops while they play out.
 
 ### The God King {#god-king}
-Your champion, by the board in every Boss Battle. He has up to ${n(src.raid.kingChargesMax, "charge")}; tap him to spend one:
+Your champion in every boss battle. He has ${n(src.raid.kingChargesMax, "charge")}:
 - **Play this move:** he plays a strong move for you.
-- **Strike the boss:** bolts on the boss's king, and its next move is a weak one. It fills the boss's rage meter too.
-- **The Last Stand,** once a battle: when your side's move would be a disaster, he dives in, takes the blow and falls, and you pick again.
+- **Strike:** he hits the boss, and its next move is a weak one.
+- **Last Stand:** once a battle, he takes back a disastrous move.
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
 ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
 
-**Chess Town** is where players walk around together, chat, visit each boss's home and shop, and take on challenges. A hidden boss waits somewhere in town.
+**Chess Town** is where players meet, chat, and visit the bosses' homes and shops. A hidden boss waits somewhere in town.
 `,
   };
 }
@@ -268,13 +267,13 @@ function fairPlay(src: HandbookSources): HandbookSection {
     id: "fair-play",
     title: "Fair play",
     body: `
-- **Online moves are checked by our servers.** Illegal moves are refused, and the clocks, scores and results are kept there.
-- **Engine help is cheating.** Using an engine, another device or anyone else's help to pick your moves is against the rules. We look for it in several ways, and we don't explain how, so it stays hard to dodge.
-- **Our bots and bosses** are built to play like people, and they have fallbacks so a game never stalls.
-- **What happens:** an account under review has its online results held off the rankings. A confirmed cheater is banned and can't sign in or play. Close calls go to a person, never straight to a ban, and a ban can be appealed by email to ${SUPPORT_EMAIL}.
-- **Reporting:** tap a player's name to report them. A report never bans anyone by itself: it puts their games in front of a reviewer sooner.
-- **Chat** is off until you turn it on, and typing needs a free account. Slurs, swearing, links and contact details are refused. Tap a name to mute or report a player.
-- **Leaving a match:** resign from the gear at the top right. Online, a bot takes your seat and it counts as a loss; back within ${n(Math.round(src.leaving.awayMs / 60_000), "minute")}, you're still in your seat. Leaving before the first move costs nothing, except a dodge in 1 v 1.
+- **Our servers check online moves.** Illegal moves are refused, and clocks and results are kept there.
+- **Engine help is cheating.** So is help from another device or another person. We look for it in several ways and don't say how.
+- **Our bots and bosses** play like people, with fallbacks so a game never stalls.
+- **Reviews and bans:** an account under review is held off the rankings. A person decides the close calls. You can appeal a ban at ${SUPPORT_EMAIL}.
+- **Report a player** by tapping their name. A report alone never bans anyone.
+- **Chat** is off until you turn it on. Slurs, swearing, links and contact details are blocked.
+- **Leaving a match:** resign from the gear. Online, a bot takes your seat and it counts as a loss. Back within ${n(Math.round(src.leaving.awayMs / 60_000), "minute")}, your seat is still yours.
 `,
   };
 }
@@ -318,17 +317,17 @@ function crates(src: HandbookSources): HandbookSection {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn (head, face, skin and weapon); the shop also sells God King effects and quick-chat packs. Nothing is sold for real money.
+**Everything here is cosmetic.** Items dress your pawn. Nothing is sold for real money.
 
-- **Crates and keys:** a crate opens with one crate key. You earn crates and keys from leveling up (${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}), the daily reward, quests and Squads placements.
-- **Boss crates:** a counted boss battle can give you a boss's token. A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}.
-- **Each item rolls three things:** its tier (which decides the item), its color and its purity (how free of blemishes it is; ${num(90)}% and up is shiny). Crates are opened by our server, never your device.
+- **Crates and keys:** each crate opens with one key. You earn both by leveling up, from the daily reward, quests and Squads.
+- **Boss crates:** boss battles can give you boss tokens. A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Each item rolls** a tier, a color and a purity. ${num(90)}% purity and up is shiny. Our server opens crates, never your device.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} |
 |${src.crates.map(() => "---|").join("")}---|
 ${stripRows}
 
-**Transcendent** is a second spin for the rarest items: ${second}.
+**Transcendent** is a second spin: ${second}.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 
@@ -354,12 +353,12 @@ function xp(src: HandbookSources): HandbookSection {
     id: "xp",
     title: "XP, quests and coins",
     body: `
-- **XP:** every game you finish from your ${num(X.minMoves)}th move earns XP, more for a longer game, plus ${num(X.win)} for a win. Each level takes ${num(X.perLevel)} XP. Sign in to earn it.
-- **The daily reward:** your first counted game each day gives +${num(X.dailyBonus)} XP and a crate.
-- **Level-up rewards:** ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "crate key")} ${everyLevel(X.levelRewardEvery)}, and every ${num(X.bossCrateEvery)}th level a boss crate you choose.
-- **Quests:** ${n(Q.dailyPerDay, "daily quest")} and a weekly one, in the **Quests** window, each paying XP (and sometimes a crate). One free reroll a day for each daily.
-- **Coins:** games that earn XP earn coins too, up to ${num(P.perDay)} a day, plus a bonus for winning. Spend them in the shop.
-- **A day** starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC (midnight Pacific), the same for everyone.
+- **XP:** finish a game of ${num(X.minMoves)} moves or more to earn XP. Longer games earn more, and a win adds ${num(X.win)}. Each level takes ${num(X.perLevel)} XP. Guests don't earn XP.
+- **Daily reward:** your first game each day gives +${num(X.dailyBonus)} XP and a crate.
+- **Level-ups:** ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
+- **Quests:** ${num(Q.dailyPerDay)} daily and 1 weekly, in the **Quests** window. Each daily has one free reroll a day.
+- **Coins:** games that earn XP also earn coins, up to ${num(P.perDay)} a day, plus a bonus for wins.
+- **A new day** starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC, midnight Pacific.
 `,
   };
 }
@@ -370,17 +369,14 @@ export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): Hand
 }
 
 /**
- * Credits and licenses (in the terms): what the licenses ask of us, and no more (Eric, Dec 1: never how the engines are used).
- * The Stockfish and Maia lines stay because their licenses need them, with their source; the rest credit art and sound.
+ * Credits and licenses (in the terms): three lines (Eric, Dec 1: "I'm so tired of all these giant paragraphs"). Every other required
+ * notice (the pieces, PyChess's sounds and their source, the crowd cheer, FluidR3, the fonts, Preact and chess.js) is in
+ * /licenses/third-party.txt, the file the last line opens.
  */
 export const CREDITS = `
-- **Stockfish:** free software under the GPL-3.0 ([stockfishchess.org](https://stockfishchess.org), [source](https://github.com/official-stockfish/Stockfish); this build: [stockfish.js](https://github.com/nmrugg/stockfish.js) 19, [its source](/engine/stockfish-source.tar.gz), [license](/engine/COPYING.txt)). It runs as a separate program in your browser.
-- **Maia-3:** by the CSSLab, University of Toronto, under the AGPL-3.0 ([Maia-3](https://github.com/CSSLab/maia3)). It runs as its own separate program in your browser; its [source code](/engine/maia/maia-box-source.tar.gz) is free to download ([notice](/engine/maia/NOTICE.txt), [license](/engine/maia/LICENSE.txt)).
-- **The chess pieces**: drawn by Colin M.L. Burnett, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), under the BSD license ([license](/licenses/pieces.txt)).
-- **Classic piece sounds** and their variations: [PyChess](https://github.com/pychess/pychess/tree/master/sounds) (GPL-3.0). The variations are made from PyChess's sounds by our own script ([license](/engine/COPYING.txt), [how each was made](/sounds/SOURCES.md), [their source](/sounds/pychess-sounds-source.tar.gz)), separate files the game plays.
-- **The Colosseum's crowd cheer**: [Free Crowd Cheering Sounds](https://opengameart.org/content/free-crowd-cheering-sounds) by Gregor Quendel, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed, layered and leveled by HunChess ([credits](/sounds/colosseum/CREDITS.md)).
-- **The Stranger's music**: played through the FluidR3_GM sound bank by Frank Wen, under the MIT license ([licenses](/licenses/third-party.txt)).
-- **The app** is built with Preact (MIT) and chess.js (BSD), in the Archivo, Archivo Black and Press Start 2P fonts (SIL Open Font License) ([licenses](/licenses/third-party.txt)). Its other sounds are free of rights (CC0), royalty free or the game's own.
+- **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
+- **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
+- **Everything else** (pieces, sounds, fonts, libraries): [licenses](/licenses/third-party.txt)
 `;
 
 /** The two legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's and /terms'). */
@@ -390,7 +386,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules. Tap a heading to jump to it.";
+export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];

@@ -18,7 +18,7 @@ import { SWEEP, frontMs } from "../src/garden-sweep.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
 import { gardenNow, realMs, setGardenSource } from "../src/garden-clock.ts";
 import { SEED_FRESH_MS, addToss, currentTosses, freshLanding, hasTossed, lastLanding, resetTosses, seedReading, tossSquares } from "../src/garden-seeds.ts";
-import { handbookPlainText } from "../src/handbook/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { REFUSED } from "../src/refused.ts";
 import type { BossView } from "../src/game.ts";
@@ -493,9 +493,13 @@ describe("the garden's clock", () => {
   });
 });
 
-describe("the Handbook", () => {
-  it("is in the Handbook's boss list with the boss menu's words for his powers (Dec 1: no numbers there, never how)", () => {
-    expect(handbookPlainText()).toContain(`${BOSS_ROSTER.find((b) => b.id === "gardener")!.name}: ${powersLine(BOSS_ROSTER.find((b) => b.id === "gardener")!)}.`);
+describe("his FAQ block", () => {
+  it("tells the Seeds and the Watering as they play, and that the seeds he tosses are only for show", () => {
+    const def = BOSS_ROSTER.find((b) => b.id === "gardener")!;
+    const words = BOSS_BLOCKS.gardener!(BOSS_POWERS, def);
+    expect(words).toContain("His seed meter shows how many are waiting and fills toward the next.");
+    expect(words).toContain("only for show");
+    expect(words).toContain("green, then fall colors, then dropping its leaves");
   });
 });
 

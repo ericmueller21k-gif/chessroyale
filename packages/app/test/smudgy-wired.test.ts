@@ -11,7 +11,7 @@ import { SELECT_LINES, SELECT_SOUND } from "../src/characters/boss-select.ts";
 import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { handbookPlainText } from "../src/handbook/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { seenFen, trackCamo, type CamoBoss } from "../src/camo.ts";
 import { readPieces } from "../src/board/logic.ts";
@@ -109,8 +109,12 @@ describe("Smudgy is live", () => {
     for (const l of SELECT_LINES.smudgy!) expect(own.has(l), l).toBe(true);
   });
 
-  it("is in the Handbook's boss list with the boss menu's words for his powers (Dec 1: no numbers there, never how)", () => {
-    expect(handbookPlainText()).toContain(`${BOSS_ROSTER.find((b) => b.id === "smudgy")!.name}: ${powersLine(BOSS_ROSTER.find((b) => b.id === "smudgy")!)}.`);
+  it("has his FAQ block, from the settings, and says what the board shows at the end", () => {
+    const def = BOSS_ROSTER.find((b) => b.id === "smudgy")!;
+    const text = BOSS_BLOCKS.smudgy!(BOSS_POWERS, def);
+    expect(text).toContain("**Camouflage** (passive, once a battle)");
+    expect(text).toContain("**Repaint** (ultimate");
+    expect(text).toContain("once it's over, the board shows the real position");
   });
 });
 

@@ -52,9 +52,9 @@ describe("the Colosseum's sounds", () => {
     expect(read("src/colosseum/ambient.ts")).toContain('AMBIENT_URL = "/sounds/colosseum/ambient.mp3"');
   });
 
-  it("the cheer (CC BY 4.0) is credited in the Handbook's Credits and licenses, the notice and its CREDITS.md", () => {
+  it("the cheer (CC BY 4.0) is credited in the internal handbook's credits (players: the licenses file), the notice and its CREDITS.md", () => {
     const q = "https://opengameart.org/content/free-crowd-cheering-sounds";
-    expect(read("src/handbook/content.ts")).toContain(`- **The Colosseum's crowd cheer**: [Free Crowd Cheering Sounds](${q}) by Gregor Quendel, under [CC BY 4.0]`);
+    expect(read("internal/faq-content.ts")).toContain(`- **The Colosseum's crowd cheer**: [Free Crowd Cheering Sounds](${q}) by Gregor Quendel, under [CC BY 4.0]`);
     expect(read("public/licenses/third-party.txt")).toContain(q);
     const credits = read("public/sounds/colosseum/CREDITS.md");
     expect(credits).toContain("Gladiator arena ambience, royalty free, supplied by Eric");

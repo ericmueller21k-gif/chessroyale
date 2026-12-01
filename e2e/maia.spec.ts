@@ -314,26 +314,28 @@ test("players meet Maia too (forPlayers on): no Brain picker and no debug line; 
   await expect.poll(() => maiaFiles.length, { timeout: 30_000 }).toBeGreaterThan(0);
 });
 
-test("the credits name Maia-3 and Stockfish, with the Maia box's license beside it and both engines' source to download", async ({ page }) => {
+test("the credits name Maia-3 and Stockfish, with both engines' source to download and every other notice one link away", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
-  // The Handbook's terms → Credits and licenses (Eric, Nov 6: the notices live in the Handbook; Dec 1: in its terms).
+  // The Handbook's terms → Credits and licenses (Eric, Nov 6: the notices live in the Handbook; Dec 1: three lines in its terms, the
+  // rest in /licenses/third-party.txt).
   await page.goto("/handbook#hb-credits");
   const credit = page.locator("section").filter({ has: page.locator("#hb-credits") });
   await expect(credit).toContainText("Maia-3");
   await expect(credit).toContainText("Stockfish");
   await expect(credit).not.toContainText("on request");
-  await expect(credit.getByRole("link", { name: "Maia-3" })).toHaveAttribute("href", "https://github.com/CSSLab/maia3");
+  await expect(credit.getByRole("link", { name: "licenses", exact: true })).toHaveAttribute("href", "/licenses/third-party.txt");
+  expect(await (await page.request.get("/licenses/third-party.txt")).text()).toContain("/engine/maia/LICENSE.txt");
   const licence = await page.request.get("/engine/maia/LICENSE.txt");
   expect(licence.ok()).toBe(true);
   expect(await licence.text()).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
   // The engines' complete source, served by the site itself (DECISIONS.md, "The Maia box's source on the site"): real
   // gzip files (not the app's page, which any unknown path gets), saved as they are, holding the source.
   const archives = [
-    { link: "source code", href: "/engine/maia/maia-box-source.tar.gz", holds: ["maia-box/src/worker.ts", "maia-box/scripts/convert.py", "maia-box/LICENSE", "maia-box/package-lock.json"] },
-    { link: "its source", href: "/engine/stockfish-source.tar.gz", holds: ["stockfish.js-19.0.0/Copying.txt", "stockfish.js-19.0.0/src/nn-61e7af4bb97d.nnue", "SOURCE-FOR-HUNCHESS.txt"] },
+    { href: "/engine/maia/maia-box-source.tar.gz", holds: ["maia-box/src/worker.ts", "maia-box/scripts/convert.py", "maia-box/LICENSE", "maia-box/package-lock.json"] },
+    { href: "/engine/stockfish-source.tar.gz", holds: ["stockfish.js-19.0.0/Copying.txt", "stockfish.js-19.0.0/src/nn-61e7af4bb97d.nnue", "SOURCE-FOR-HUNCHESS.txt"] },
   ];
   for (const a of archives) {
-    await expect(credit.getByRole("link", { name: a.link })).toHaveAttribute("href", a.href);
+    await expect(credit.locator(`a[href="${a.href}"]`)).toHaveText("source");
     const res = await page.request.get(a.href);
     expect(res.status(), a.href).toBe(200);
     expect(res.headers()["content-encoding"], a.href).toBeUndefined();
@@ -343,7 +345,7 @@ test("the credits name Maia-3 and Stockfish, with the Maia box's license beside 
     for (const path of a.holds) expect(tar, `${a.href}: ${path}`).toContain(path);
   }
   // A tap saves the file.
-  const [download] = await Promise.all([page.waitForEvent("download"), credit.getByRole("link", { name: "source code" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), credit.locator('a[href="/engine/maia/maia-box-source.tar.gz"]').click()]);
   expect(download.suggestedFilename()).toBe("maia-box-source.tar.gz");
   // The service worker never fetches them for the game (it precaches the engine, not its source).
   const sw = await (await page.request.get("/sw.js")).text();

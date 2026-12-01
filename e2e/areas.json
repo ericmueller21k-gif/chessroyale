@@ -826,7 +826,7 @@
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]
     },
     "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
-      "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx"],
+      "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
