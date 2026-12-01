@@ -10,6 +10,10 @@ record it in a new file in `docs/decisions/`.
 American English everywhere: game text, lines, FAQ, docs, commits, PR text and chat (Eric, Oct 13). New code uses US
 spelling in names too; older names (e.g. `colour`) stay until touched.
 
+**Writing what players read (Eric, Dec 1, a standing rule): `docs/rules/writing.md`.** Whole, plain sentences with only what the
+reader needs: no tag-on fragments ("…, nothing else.", "…, never cheap."), no "X, not Y" slogans, no over-explaining. Read it before
+writing any game text, Handbook, legal page or line a player sees.
+
 ## Start here: how it works now
 
 - **`docs/areas/`**: one short page per area (bosses, the God King, the match, matchmaking, the front door, accounts,
