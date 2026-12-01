@@ -20,7 +20,7 @@ const FAQ: [string, string][] = [
   ["Is it free?", "Yes. Coins and cosmetics will be earned by playing, never bought, and they never change the game."],
   [
     "How do you deal with cheating?",
-    "Accounts are the first step, because a ban sticks. Our servers check every online move, play that doesn't look human is flagged, and a person reviews each case before anyone is banned.",
+    "Our servers check every online move, play that doesn't look human is flagged, and a person reviews each case before anyone is banned.",
   ],
   ["What do you do with my email?", "We use it to sign you in, and to email you if we make a fair-play decision about your account. We never send newsletters, and we never sell it or share it for advertising. See the privacy policy."],
   ["Can I play on my phone?", "Yes, it's made for phones. Add it to your home screen and it opens like an app."],
