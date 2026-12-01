@@ -157,11 +157,13 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
   a cell of the square (`.rc-stage`; its board-wrap forced to the cell's width, since `.board-area .board-wrap` sizes
   boards to the screen). The phase change grows four full boards out of quarters with a transform and a clip only, so
   each board keeps the size it measured; the shuffle is the board's own slide from one FEN to the next.
-- **The pieces** are the cburnett set (Colin M.L. Burnett) from Wikimedia Commons under the BSD license
-  (`board/pieces/`: the files, `LICENSE.txt`, `SOURCES.md`), drawn by `board/pieces.css` on the board, on anything
+- **The pieces** are HunChess's own set (Dec 1, 2026; before it, the cburnett set), drawn from scratch by one script,
+  `scripts/pieces/build.mjs` (the twelve in `board/pieces/hunchess/`, Alfil's elephants, the gold pieces and the autochess
+  stars' shapes; `test/pieces.test.ts` holds every file to it: change the script, never a file; `SOURCES.md` says what
+  each looks like), drawn by `board/pieces.css` on the board, on anything
   else drawn with them (a layer marked `.hb-pieces`: ghosts, the bounce, the split, the Last Stand's piece, the God
   King's targets, avatars; it also gives their pieces the board's base: a square each, z-index 2, never taking a tap)
-  and in the promotion picker. The black pieces' details are toned to the light gray the game always showed.
+  and in the promotion picker. The black pieces' details are the light gray the game always showed.
 - **What overlays may rely on** (`board/dom.ts`): `BOARD_SQUARES` / `boardSquares(el)` for the squares' box (the God
   King's strike, Lights out's taps), `boardPieces(wrap)` for the piece elements and their real squares (Sawyer's split
   pawns).

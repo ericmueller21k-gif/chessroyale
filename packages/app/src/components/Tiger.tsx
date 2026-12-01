@@ -180,11 +180,11 @@ function actEnd(kit: BossKit, rec: TigerShow, end: EndShow): void {
 }
 
 /**
- * A balloon on the board is as tall as a queen piece on its square (Eric, Oct 24: "a full balloon the size of a piece"). The cburnett
+ * A balloon on the board is as tall as a queen piece on its square (Eric, Oct 24: "a full balloon the size of a piece"). The board's
  * queen's art fills QUEEN_ART of its square's height (measured on the board; e2e/tiger.spec.ts checks it), and the stage-4 balloon is
  * BALLOON_ROWS art px tall: one art px is PX board units (the board as 1, a square as 1/8). The sprite's frame is 32 art px: FRAME.
  */
-const QUEEN_ART = 0.772;
+const QUEEN_ART = 0.772; // (The first set's queen. Ours, Dec 1, is 0.793: within 3%, kept so the pump's bar on a computer stays put.)
 const BALLOON_ROWS = BALLOON_SHAPES.queen[3].sil.length;
 const PX = QUEEN_ART / 8 / BALLOON_ROWS;
 const FRAME = 32 * PX;

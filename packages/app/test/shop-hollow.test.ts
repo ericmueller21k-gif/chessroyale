@@ -7,7 +7,7 @@ import { SHOPS, holdLine, priceLine, prizeRows, shopOf } from "../src/town/shops
 import { CHALLENGE_FEEL, introOf, marksFeel, marksOf } from "../src/town/shops/challenge.ts";
 import { SIDEKICK_SHEETS } from "../src/town/sidekick-sheets.ts";
 import { ADMIN_BOTS, BOTS, TOWN_BOTS, isSprite } from "../src/town/world.ts";
-import { BOSS_ART, PAWN_PATH } from "../src/town/render.ts";
+import { BOSS_ART, PAWN_BASE } from "../src/town/render.ts";
 import { PARK_TABLE } from "../src/town/houses/park.ts";
 import { SHOP_FEEL, TOWN_FEEL } from "../src/town/feel.ts";
 import { newPt, newView, proj, setView } from "../src/town/camera.ts";
@@ -359,7 +359,7 @@ describe("his challenge on the pond", () => {
     expect(m.table.c + 1.5).toBeLessThanOrEqual(east);
     expect([m.bossStool.c, m.youStool.c]).toEqual([m.table.c - CHALLENGE_FEEL.stoolOff, m.table.c + CHALLENGE_FEEL.stoolOff]);
     // You (the pawn's base) on the ice, on your mark and hopped back.
-    const [, x0, x1] = /([\d.]+),39\.5 H ([\d.]+)/.exec(PAWN_PATH)!.map(Number);
+    const [x0, x1] = PAWN_BASE;
     const half = (((x1! - x0!) / 2) * TOWN_FEEL.youSquares) / 45;
     for (const c of [m.you.c, m.youClear.c]) {
       expect(c - half, `your base at ${c}`).toBeGreaterThanOrEqual(west);

@@ -27,7 +27,7 @@ import { findPath, makeRoom } from "../src/town/shops/room.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
 import { ALL_HOMES, HOMES, START, Walker, createTown, standOf } from "../src/town/world.ts";
 import { SHOP_FEEL, TOWN_FEEL } from "../src/town/feel.ts";
-import { BOSS_ART, PAWN_PATH } from "../src/town/render.ts";
+import { BOSS_ART, PAWN_BASE, PAWN_PATH } from "../src/town/render.ts";
 import { bossKit } from "../src/characters/kits.ts";
 import type { Character } from "../src/characters/sprite.ts";
 import { artFacing } from "../src/characters/sprites.ts";
@@ -1069,8 +1069,8 @@ describe("the challenge's pacing (Nov 2)", () => {
         const feet = toward(low(ka.ch, ka.anim, 0.3 / k), !!ka.facesLeft) * k;
         expect(m.bossClear.c + feet, `${id}: its attack's feet`).toBeLessThanOrEqual(bossEdge - GAP);
       }
-      // You: the plain pawn (its base, from PAWN_PATH, `youSquares` tall), facing the boss (west).
-      const [, x0, x1] = /([\d.]+),39\.5 H ([\d.]+)/.exec(PAWN_PATH)!.map(Number);
+      // You: the plain pawn (its base, PAWN_BASE, `youSquares` tall), facing the boss (west).
+      const [x0, x1] = PAWN_BASE;
       const half = (((x1! - x0!) / 2) * TOWN_FEEL.youSquares) / 45;
       expect(m.youClear.c - half, `${id}: you, east of your stool`).toBeGreaterThanOrEqual(youEdge + GAP);
       // On the marks (walking in and the line) the stools aren't there yet; the hop takes each from its mark out, never in.
