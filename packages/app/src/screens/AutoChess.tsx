@@ -381,11 +381,12 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
 
 /**
  * The screen waits for the app's answer about test switches (a moment, never an account: a failed one answers too), so
- * `?quick=1` and `?seed=` are read once they are known.
+ * `?quick=1` and `?seed=` are read once they are known. An address with nothing after it (every player's) has no switch to read, so
+ * it draws at once rather than waiting on that answer (Dec 2: on a slow connection it was a blank screen until it came).
  */
 export function AutoChessScreen({ onBack }: { onBack: () => void }) {
   const { config } = useAccount();
-  if (!config) return <div class="fd-splash" />;
+  if (!config && location.search) return <div class="fd-splash" />;
   return <AutoChessGame onBack={onBack} />;
 }
 
