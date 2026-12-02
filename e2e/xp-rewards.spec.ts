@@ -2,6 +2,12 @@ import { xpDayStart } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
 import { asServerAdmin, bossAloneFromHome, giveCrates, submitMove, test } from "./helpers.ts";
 
+// ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
+// none to choose), which show only with the box ticked.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1"));
+});
+
 /**
  * XP phase 2 (Eric, Nov 9: "go with phase two"; docs/decisions/2026-11-09-xp-phase2-*.md), phone and computer: the daily reward in
  * the result's XP box ("Daily reward +200") and its card ("+1 Winter Crate"); a level-up's card with its crates and key and the
