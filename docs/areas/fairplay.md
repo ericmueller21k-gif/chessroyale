@@ -349,8 +349,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
   reviewer never bans (409: a ban is a person's), decides appeals nor changes a ban, and
   reads no email: admins are "admin", typed addresses "[email]" (`forReviewer`; Nov 10). A player's page also has chat moderation's section (warn, chat
-  ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation"), and a box on the list opens any
-  player's page by id or profile link.
+  ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation") and an Account data card (Dec 2: **Download data**
+  and **Erase** for a banned or closed account, greyed with why otherwise; the Payments tab's actions, [payments.md](payments.md); an
+  erased banned account keeps its file, as when the player deletes it), and a box on the list opens any player's page by id or profile
+  link.
 - **Emails:** a ban notice (the ban screen's line, with the admin's note if any), a ban lifted ("Sign in again to play online") and a
   review cleared go to the player's sign-in address through Resend. An appeal turned down says to email support; neither email says solo stays open.
 

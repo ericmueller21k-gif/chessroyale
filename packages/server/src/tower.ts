@@ -151,7 +151,7 @@ export interface TowerRunView {
   /** The lives left (Nov 20: BATTLE_TOWER.lives a run), and the floors lost so far, in order (the run's recap). */
   lives: number;
   lost: number[];
-  /** A party copy's: the others who climbed it (their names now; an account deleted since is gone from it), and whether it's played on alone. */
+  /** A party copy's: the others who climbed it (their names now, in GET's answer only; an account deleted or closed since isn't listed), and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
 }
@@ -281,7 +281,10 @@ function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string
   const shown = fight ? run : (startFloor(run, pool)?.run ?? run);
   const floor = shown.floors.length;
   const m = row.kind === "party" ? membersOf(row.members) : null;
-  const party = m ? { mates: m.uids.filter((u) => u !== row.user_id).map((uid) => ({ uid, name: names?.get(uid) ?? "Player" })), alone: !!m.alone } : {};
+  // (Its mates by name only where their names were read (GET, `names`): a mate not found there is deleted or closed, and left out, as a
+  // deleted one's id is gone from `members`. Elsewhere none are listed: an answer to a floor's start or stop never read them.)
+  const mates = names && m ? m.uids.filter((u) => u !== row.user_id && names.has(u)).map((uid) => ({ uid, name: names.get(uid)! })) : null;
+  const party = m ? { ...(mates ? { mates } : {}), alone: !!m.alone } : {};
   return {
     id: row.id,
     kind: row.kind,
@@ -340,11 +343,14 @@ const aloneBest = (userId: string, floor: number, now: number): Stmt =>
     now,
   );
 
-/** The names of these accounts now (a party copy's mates), by id. */
+/**
+ * The names of these accounts now (a party copy's mates), by id: open accounts only. A closed one is seen as a deleted one (Dec 2,
+ * docs/decisions/2026-12-02-closed-accounts.md), so it isn't found; its id stays in `members`, so a Reopen brings it back.
+ */
 async function namesOf(sql: Sql, ids: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
-  const found = await sql.all<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${unique.map(() => "?").join(", ")})`, ...unique);
+  const found = await sql.all<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${unique.map(() => "?").join(", ")}) AND closed_at IS NULL`, ...unique);
   return new Map(found.map((u) => [u.id, u.name]));
 }
 

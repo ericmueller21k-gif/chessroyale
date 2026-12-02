@@ -68,7 +68,7 @@ function DraftList() {
         </li>
         <li>
           <strong>Real-money purchases:</strong> none sold yet. Buying coins, the refund policy, prices and Contact are written (Dec 2).
-          Before purchases open: Stripe's email receipts on, the closed account's erase after {PAYMENTS.closed.keepDays} days built, and
+          Before purchases open: Stripe's email receipts on, and
           Quebec: coin packs aren't sold there until these pages and the coin screen are in French (Eric's OK; the decision of Dec 2).
         </li>
         <li>
@@ -368,7 +368,7 @@ export function Privacy() {
         </li>
         <li>
           <strong>If your account is closed or banned,</strong> you can't sign in to Settings, so email <Mail /> from the account's email
-          address to get a copy of its data or to delete it, and a person answers.
+          address to get a copy of its data or to delete it, and a person answers. We send the copy only to that address.
         </li>
         <li>
           <strong>Object or restrict:</strong> ask us to stop or limit a use of your data, such as one based on our legitimate interest.
@@ -397,6 +397,10 @@ export function Privacy() {
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
           email or Google id and the browser identifiers stay, so a new account can't get around it.
+        </li>
+        <li>
+          <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and
+          then delete it the same way. Until then, other players see it as a deleted account.
         </li>
         <li>
           <strong>Backups</strong> of our database are kept for up to 30 days, and after that what you deleted is gone from them too.
