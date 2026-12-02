@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -35,11 +36,34 @@ const ADMINS = [["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], [
   .flatMap(([who, file]) => ["phone", "desktop"].map((project) => `${who}-admin-${file}-${project}@e2e.test`))
   .join(",");
 
+/**
+ * The browsers run a step below the local server (Dec 2, docs/decisions/2026-12-02-e2e-server-autogroup.md): Chromium starts through
+ * `e2e/browser-nice.sh`, at nice +10 and in a scheduler group (autogroup) at +10. Two browsers drawing the town starved the server at the
+ * same priority, for 2 to 4 s on CI and up to 16 s in a helper's container (where Linux shares the CPU between sessions first and each
+ * browser has its own): replies stalled, the dev proxy dropped them, and whatever test waited failed (live-window:24 on main). Lowering
+ * the browsers needs no privilege; raising the server needs SYS_NICE, which Chromium then used to raise its own threads and starved a
+ * page's script (tried on CI and dropped). The real server never shares a player's CPU. Linux only; elsewhere Chromium starts as usual.
+ */
+function niceChromium(): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  try {
+    const { registry } = createRequire(import.meta.url)("playwright-core/lib/server/registry/index");
+    const real: string | undefined = registry.findExecutable("chromium-headless-shell")?.executablePath("javascript");
+    if (!real || !existsSync(real)) return undefined;
+    process.env.E2E_REAL_CHROMIUM = real;
+    return join(import.meta.dirname, "e2e", "browser-nice.sh");
+  } catch (e) {
+    console.warn(`playwright.config.ts: Chromium starts at the server's priority (no headless shell found: ${String(e).slice(0, 120)})`);
+    return undefined;
+  }
+}
+const BROWSER_NICE = niceChromium();
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", ...(BROWSER_NICE ? { launchOptions: { executablePath: BROWSER_NICE } } : {}) },
   webServer: {
     // The real Worker and Durable Objects, run locally by wrangler, serving the built app.
     // (Without the engine server container, so the phones' own re-checks are what's tested; see DEPLOY.md.)

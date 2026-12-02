@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PAYMENTS, RANKED_1V1, topPercent, towerPool } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { BUY_LINES, PAYMENTS, RANKED_1V1, topPercent, towerPool } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, identityHashes, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { esc, handleAdmin } from "../src/admin.ts";
 import { decide } from "../src/fairplay.ts";
@@ -9,7 +9,7 @@ import { forgetLadderTops, ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary } from "../src/ranked-schema.ts";
 import { rankedDownload } from "../src/ranked.ts";
 import { PAY_LINES, eraseAccount, handlePaymentsAdmin, reopen } from "../src/payments-admin.ts";
-import { answerBand, chargeback, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
+import { answerBand, buyStatus, chargeback, closedBefore, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
 import { commitPartyFloor, preparePartyFloor, towerState } from "../src/tower.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -561,5 +561,110 @@ describe("others see a closed account as a deleted one (the design's words): pro
     await deleteAccount(w.sql, user, T0 + 2 * DAY);
     expect(await seen(w)).toEqual(gone);
     expect(await boInDownloads(w)).toEqual({});
+  });
+});
+
+describe("a closed account's email can't buy again (Eric, Dec 2; docs/decisions/2026-12-02-closed-email-cant-buy.md)", () => {
+  const YEARS = PAYMENTS.closed.barYears * 365 * DAY;
+  /** A new account signed in with `kind` (no band answered: the question is asked only of an account that could buy). */
+  const fresh = async (sql: Sql, kind: "email" | "google", value: string, now: number, extra: { email?: string | null } = {}) =>
+    signInWithIdentity(sql, (await createGuest(sql, now, "new")).user, kind, value, extra, now);
+  const kept = (sql: Sql) => sql.all<Record<string, unknown>>("SELECT * FROM closed_identities ORDER BY kind");
+
+  it("the schedule's erase keeps the email hashed with no account: a new account with it (any spelling of it) sees the hold's line and can't check out; another email can; gone after barYears", async () => {
+    const { sql } = await world();
+    const wes = await closed(sql, "wesley@gmail.com");
+    // Kept from the closing (its 90 days are barred too: the next test), at the closing's time.
+    expect(await kept(sql)).toMatchObject([{ kind: "email", at: T0 }]);
+    const at = T0 + KEEP;
+    expect(await eraseClosed(sql, at)).toEqual({ erased: 1, failed: 0 });
+    // Only the hash and when (the erase's, refreshed): no account, no address.
+    const rows = await kept(sql);
+    expect(rows.map((r) => Object.keys(r).sort())).toEqual([["at", "hash", "kind"]]);
+    expect(rows[0]).toMatchObject({ kind: "email", at });
+    expect(JSON.stringify(rows)).not.toMatch(/wes|gmail|@/);
+    expect(await rowsNaming(sql, wes.id)).toEqual([]);
+    // Signs up again with the same address, written another way (Gmail's dots and a +tag, capitals): can't buy, with no reason or date.
+    const later = at + DAY;
+    const again = await fresh(sql, "email", "Wes.Ley+again@GMail.com", later);
+    const status = await buyStatus(sql, again.id, "US", later);
+    expect(status).toMatchObject({ line: BUY_LINES.held, askBand: false, held: true, leftCents: null });
+    expect(status.packs.every((p) => p.line === BUY_LINES.held)).toBe(true);
+    expect(await answerBand(sql, again.id, "18+", "US", later)).toEqual({ ok: false, message: BUY_LINES.held });
+    expect(await recordCheckout(sql, again, pack(200).id, "cs_test_again_1", later, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+    expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", again.id)).toEqual([]);
+    // Its own download says so (never which account it was).
+    expect(((await accountDownload(sql, again, later)).purchases as { closedAccountBefore: boolean }).closedAccountBefore).toBe(true);
+    // Another email buys as ever.
+    const other = await signedIn(sql, "other@example.com", later);
+    expect((await buyStatus(sql, other.id, "US", later)).line).toBeNull();
+    await buy(sql, other, 200, "cs_test_other_1", later);
+    expect(((await accountDownload(sql, other, later)).purchases as { closedAccountBefore: boolean }).closedAccountBefore).toBe(false);
+    // barYears after the erase: the schedule deletes the row, and the same email may buy.
+    expect(await closedBefore(sql, again, at + YEARS - 1)).toBe(true);
+    await eraseClosed(sql, at + YEARS);
+    expect(await kept(sql)).toEqual([]);
+    expect((await buyStatus(sql, again.id, "US", at + YEARS)).askBand).toBe(true);
+  });
+
+  it("barred from the closing on, not only after the erase: a +tag or dotted spelling can't buy while the account sits closed; after a Reopen it can", async () => {
+    const { sql } = await world();
+    const wes = await closed(sql, "wesley@gmail.com");
+    // Days after the 2nd chargeback, inside the 90 days: a new account with the same mailbox, two ways.
+    const soon = T0 + 3 * DAY;
+    for (const [i, email] of ["wesley+1@gmail.com", "wes.ley@gmail.com"].entries()) {
+      const again = await fresh(sql, "email", email, soon);
+      expect(await buyStatus(sql, again.id, "US", soon)).toMatchObject({ line: BUY_LINES.held, askBand: false });
+      expect(await answerBand(sql, again.id, "18+", "US", soon)).toEqual({ ok: false, message: BUY_LINES.held });
+      expect(await recordCheckout(sql, again, pack(200).id, `cs_test_soon_${i}`, soon, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+      expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", again.id)).toEqual([]);
+    }
+    // Reopened: the bar goes with the closing, and the +tag account may buy.
+    expect(await reopen(sql, ERIC, wes.id, soon + DAY)).toMatch(/^Reopened/);
+    expect(await kept(sql)).toEqual([]);
+    const later = soon + 2 * DAY;
+    const plus = await fresh(sql, "email", "wesley+2@gmail.com", later);
+    expect((await buyStatus(sql, plus.id, "US", later)).askBand).toBe(true);
+    expect(await answerBand(sql, plus.id, "18+", "US", later)).toMatchObject({ ok: true });
+    await buy(sql, plus, 200, "cs_test_plus_1", later);
+  });
+
+  it("recordCheckout's statement refuses a barred account by itself (with the reads before it blind to the bar)", async () => {
+    const { sql } = await world();
+    const vic = await signedIn(sql, "vic@example.com");
+    // Its email is a closed account's (as if that account's closing wrote it), and every read of the bar answers "not barred".
+    for (const [kind, hash] of await identityHashes(vic)) await sql.run("INSERT INTO closed_identities (kind, hash, at) VALUES (?, ?, ?)", kind, hash, T0);
+    const blind: Sql = { ...sql, first: <T>(q: string, ...p: unknown[]) => (q.includes("FROM closed_identities") ? Promise.resolve({ hit: 0 } as T) : sql.first<T>(q, ...p)) };
+    expect((await buyStatus(blind, vic.id, "US", T0 + 1)).line).toBeNull();
+    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_1", T0 + 1, "US")).toMatchObject({ ok: false });
+    expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", vic.id)).toEqual([]);
+    // (Without the row, the same blind reads check out: the statement's bar was what refused.)
+    await sql.run("DELETE FROM closed_identities");
+    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_2", T0 + 2, "US")).toMatchObject({ ok: true });
+  });
+
+  it("an admin's Erase keeps the Google id and the email too; a player's own Delete account of an open account keeps nothing", async () => {
+    const { sql } = await world();
+    // A Google account with an email, closed by its 2nd chargeback, erased by an admin within its 90 days.
+    const g = await fresh(sql, "google", "google-sub-77", T0 - 20, { email: "gee@example.com" });
+    expect(await answerBand(sql, g.id, "18+", "US", T0 - 20)).toMatchObject({ ok: true });
+    await buy(sql, g, 200, "cs_test_gee_1", T0 - 5);
+    await buy(sql, g, 200, "cs_test_gee_2", T0 - 4);
+    await chargeback(sql, { session: "cs_test_gee_1" }, T0 - 1);
+    expect(await chargeback(sql, { session: "cs_test_gee_2" }, T0)).toMatchObject({ closed: true });
+    expect(await eraseAccount(sql, ERIC, g.id, T0 + DAY)).toMatchObject({ erased: true });
+    expect((await kept(sql)).map((r) => r.kind)).toEqual(["email", "google"]);
+    // The same Google account, or the email alone, signs up again: can't buy.
+    for (const [kind, value] of [["google", "google-sub-77"], ["email", "gee@example.com"]] as const) {
+      const back = await fresh(sql, kind, value, T0 + 2 * DAY);
+      expect((await buyStatus(sql, back.id, "US", T0 + 2 * DAY)).line).toBe(BUY_LINES.held);
+      await deleteAccount(sql, back, T0 + 2 * DAY);
+    }
+    // An open account deleted by its player (never closed) leaves nothing here.
+    const open = await signedIn(sql, "open@example.com", T0);
+    await deleteAccount(sql, open, T0 + DAY);
+    expect((await kept(sql)).map((r) => r.kind)).toEqual(["email", "google"]);
+    const back = await signedIn(sql, "open@example.com", T0 + 2 * DAY);
+    expect((await buyStatus(sql, back.id, "US", T0 + 2 * DAY)).line).toBeNull();
   });
 });
