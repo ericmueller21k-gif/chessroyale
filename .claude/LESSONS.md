@@ -535,6 +535,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
     lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
 
+- **Scores set across the lobby, cut by team** (Dec 2, `crowd.spec.ts:7`, `docs/decisions/2026-12-02-flaky-crowd-cut.md`): a test that
+  sets standings to put you through sets them where the rule draws its line (a 50 v 50's cut is a team's line). Who lands on your team
+  is a random draw, so scores set by place in the whole list left you below your own line about once in 600 runs.
+
 - **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
   test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test
   about the bots themselves is the only one that leaves them free.
