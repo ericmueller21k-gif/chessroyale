@@ -202,7 +202,8 @@ describe("the review of #618: its findings, fixed", () => {
     await grow(50);
     const fifty = await measure();
     expect(fifty).toEqual(five);
-    expect(five.list).toBeLessThanOrEqual(5);
+    // (6 since #1139's delta 2: the crowd's one-look read is one query for the whole list, so 50 still cost what 5 do.)
+    expect(five.list).toBeLessThanOrEqual(6);
     expect(fifty.main).toBe(none);
     expect((await poolPlayers(sql)).length).toBe(50);
     // The download: 50 players a file, each file's queries bounded by its 50 (well under D1's 1,000 a request); the next file after it.
