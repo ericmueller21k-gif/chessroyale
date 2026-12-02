@@ -229,25 +229,28 @@ AUC within each speed, averaged (the marked players are half rapid and the clean
 
 ## The sim at these settings, and why it disagrees
 
-`reports/fairplay-duel.md` is the 1 v 1 sim at the settings shipped here (400 players a kind, 30 games, two draws pooled; batch run
-46890827850). Its held-out honest people are Stockfish at a reduced skill (`src/skill.ts`), and the bars used to be set on them:
+`reports/fairplay-duel.md` is the 1 v 1 sim at the settings shipped here, after the review's fixes (400 players a kind, 30 games, two
+draws pooled; batch run 46921333794, which replaces 46890827850 from before the fixes, when anchored games still counted toward the
+2nd/3rd check's review). Its held-out honest people are Stockfish at a reduced skill (`src/skill.ts`), and the bars used to be set on them:
 
-| The sim's held-out honest people, reviewed per 1,000 | Old settings (#1127, #1131) | These settings |
+| The sim's held-out honest people, reviewed per 1,000 | Old settings (#1127, #1131) | These settings (before the review's fixes) |
 | --- | --- | --- |
-| Steady 1500 to 2100 | 6 | 105 |
-| Improving 1300 to 1800 / 1500 to 1800 | 24 / 48 | 470 / 530 |
-| Returning, 1800 on an account at 1400 | 58 | 369 |
+| Steady 1500 to 2100 | 6 | 67 (105) |
+| Improving 1300 to 1800 / 1500 to 1800 | 24 / 48 | 244 / 415 (470 / 530) |
+| Returning, 1800 on an account at 1400 | 58 | 306 (369) |
 
 On real people the same settings review none of 236 clean players at random, 51 fast improvers or 108 new accounts. The sim's people read
 higher because Stockfish weakens itself by choosing among its own top few moves: its play is an engine's 2nd or 3rd choice much of the
 time, the exact pattern the new check looks for, and its moves sit nearer the engine's best than any real player's in the same positions.
-Variants run to find what moves the sim (200 players, steady held-out people per 1,000): the old bars with the new check reviewing at 10,
+Variants run before the fixes to find what moves the sim (200 players, steady held-out people per 1,000): the old bars with the new check reviewing at 10,
 694; the new bars without it, 91; the new bars with it reviewing at 20, 115, at 10, 712; with it a watch only, 74. So the bars and the new
 check each move the sim, and neither moves real players.
 
 The sim's engine users at these settings: on every move, reviewed after one game 46% to 78% (were 26% to 63%); on 30% of moves at 1500,
-26% within 30 games (were 4%); on its 2nd or 3rd choice, 100% within 30 (were 3%). Its deep check's queue grows to about 1,260 sides a
-day at 500 players ($3.71 a day), because nearly all of its Stockfish people reach watch and every game at watch goes to the deep check;
+26% within 30 games (were 4%); on its 2nd or 3rd choice, 51% within 30 (were 3%), and all of them at watch within 5 games. That one fell
+from 100% with the review's fixes, which this run doesn't separate: as it climbs, its games read as anchored and count toward the watch
+only, as an honest improver's do (M2), and where the deep check read a game its numbers replace the devices' (S3). Its deep check's queue grows to about 1,310 sides a day at 500 players ($3.84 a
+day), because nearly all of its Stockfish people reach watch and every game at watch goes to the deep check;
 no real clean player reached watch, so the real queue grows with real watches only.
 
 ## Anchored improvers (the review's re-read)
@@ -306,7 +309,7 @@ The #1155 review's evidence gaps (its should 4), each said here; the re-read abo
   bars, so the games' and the fast path's bars were tested on about 175 of them: 0 reviewed, a 95% range of 0 to 21 per 1,000 (the 236
   together: 0 to 16). The 51 improvers and 108 new accounts add more within the range, but they were picked on purpose, not at random.
 - **The sim's engine-prepared players rose** from 415 to 907 per 1,000 reviewed at 2100 and from 735 to 980 at 1500 (`reports/fairplay-duel.md`).
-  They are the sim's Stockfish people (whose plain rows rose from 6 to 105 at these bars, above) with the strong engine's moves for the
+  They are the sim's Stockfish people (whose plain rows rose from 6 to 67 at these bars, above) with the strong engine's moves for the
   first 8 moves after the book in every game: the lower bars read the 8 prepared moves on top of play that already reads like an engine's
   2nd or 3rd choice. On real people (the re-read, above) eight prepared moves a game are reviewed 874 per 1,000 at the old bars and 942 at
   today's, so the sim's rise is mostly its people; four a game rise from 243 to 602, which is where the lowered bars bite.
