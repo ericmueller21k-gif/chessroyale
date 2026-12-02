@@ -712,6 +712,52 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect((await side(s.sql, after, "w")).L).toBe(Math.round(pre.r + a.rdTimes * pre.rd));
   });
 
+  it("Fable's point 5: an anchored side is priced at the top of their rating too, and a review reads it there (a watch before)", async () => {
+    using _ = enforcement("review");
+    const s = await setup();
+    const a = FAIRPLAY.duel.human.anchor;
+    // (Ann settled at 1700, her rating 50 games before 1500: read at 1770 for a watch, at 1820 for a review.)
+    await s.sql.run("INSERT INTO fairplay_duel_trail (user_id, trail) VALUES (?, ?)", s.ann.id, JSON.stringify(Array.from({ length: a.games }, () => [1500, 60])));
+    await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 1700, 60, 60, 30, 30, 0, ?)", s.ann.id, T0 - MIN);
+    const id = await agreed(s, line(930), T0);
+    const w = await side(s.sql, id, "w");
+    expect(w).toMatchObject({ L: 1500 + a.rdTimes * 60 + a.growth, T: 1700 + a.rdTimes * 60, A: 1500 });
+    expect(w.Thi).toBeUndefined();
+    // (Listed twice: at its level, then at the top of her rating; Bob's side once.)
+    const { sides } = await residentsHumanList(s.sql, 20);
+    const asks = sides.filter((x) => x.side === "w");
+    expect(asks.map((x) => x.level)).toEqual([w.L, w.T]);
+    expect(asks[1]!.plies).toEqual(asks[0]!.plies);
+    expect(sides.filter((x) => x.side === "b")).toHaveLength(1);
+    const at = (level: number) => residentHuman(s.sql, { game: id, side: "w", level, prices: Object.fromEntries(asks[0]!.plies.map((p) => [p.ply, [RARE[0], RARE[1], RARE[0]]])) }, T0 + 2 * MIN);
+    // (Priced at her level alone: a watch, held there while the top's prices wait; nothing a review reads.)
+    expect(await at(w.L)).toEqual({ ok: true, done: false });
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("watch");
+    expect((await residentsHumanList(s.sql, 20)).sides.filter((x) => x.side === "w").map((x) => x.level)).toEqual([w.T]);
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: w.T + 1, prices: {} }, T0 + 2 * MIN)).toMatchObject({ ok: false, status: 409 });
+    // (Priced at the top too: kept apart, and the review reads it there.)
+    expect(await at(w.T)).toEqual({ ok: true, done: false });
+    const priced = await side(s.sql, id, "w");
+    expect(priced.ht.L).toBe(w.T);
+    expect(Object.keys(priced.ht.v)).toEqual(Object.keys(priced.h.v));
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 3 * MIN }))!;
+    expect(d.duel!.reasons.join(" ")).toMatch(/one game reads as an engine's: .* against a person at 1820/);
+    // (The deep check asks for the top too, and keeps its prices there beside its level's.)
+    await checkDuelGames(s.sql, s.ann.id);
+    const list = (await residentsDeepList(s.sql, 20, T0 + 3 * MIN)) as { sides: { game: string; side: "w" | "b"; level: number; top?: number; plies: { ply: number }[] }[] };
+    const ds = list.sides.find((x) => x.game === id && x.side === "w")!;
+    expect(ds).toMatchObject({ level: w.L, top: w.T });
+    const fens = duelPositions(line(930));
+    const scores = Object.fromEntries(ds.plies.map((p) => [String(p.ply), [...new Set([line(930)[p.ply]!, ...legalMoves(fens[p.ply]!)])].slice(0, 4).map((m, i) => [m, i === 0 ? 0.56 : 0.5 - i / 100])]));
+    const chances = Object.fromEntries(ds.plies.map((p) => [String(p.ply), [RARE[0], RARE[1], RARE[0]]]));
+    expect(await residentDeep(s.sql, { game: id, side: "w", level: w.L, scores, prices: chances, topPrices: chances }, T0 + 4 * MIN)).toEqual({ ok: true, done: true });
+    const read = await side(s.sql, id, "w");
+    expect(read.dht).toMatchObject({ L: w.T });
+    expect(Object.keys(read.dht.v).length).toBe(read.dm.length);
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
+  });
+
   it("V2: past Maia's range one game reviews from its own bar; a new account seeded high isn't past it (N1)", async () => {
     const s = await setup();
     await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
