@@ -11,7 +11,9 @@ import {
   expectedScore,
   firstGetsWhite,
   glickoUpdate,
+  isNewAccount,
   ladderRating,
+  lossToNew,
   mayBeTop,
   mulberry32,
   newRankedRecord,
@@ -387,6 +389,44 @@ describe("pairing by the hidden rating", () => {
     expect(pairUp([on("a", "u1", null), on("b", "u2", null)], now)).toHaveLength(1);
     // An odd one out waits.
     expect(pairUp([e("a", "u1", 1500, now), e("b", "u2", 1500, now), e("c", "u3", 1500, now)], now)).toHaveLength(1);
+  });
+});
+
+describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)", () => {
+  const N = RANKED_1V1.newAccounts;
+  it("a loss to an account with fewer than `games` rated games costs `lossShare` of its rank points; a gain never changes", () => {
+    expect(isNewAccount(N.games - 1)).toBe(true);
+    expect(isNewAccount(N.games)).toBe(false);
+    expect(lossToNew(-20, { games: N.games - 1 })).toBe(-Math.floor(20 * N.lossShare));
+    expect(lossToNew(-15, { games: 0 })).toBe(-Math.floor(15 * N.lossShare));
+    expect(Object.is(lossToNew(-1, { games: 0 }), 0)).toBe(true);
+    expect(lossToNew(-20, { games: N.games })).toBe(-20);
+    expect(lossToNew(18, { games: 0 })).toBe(18);
+    // Through a game: the same loss against a new account and an established one of the same rating.
+    const me: RankedRecord = { rating: 1600, rd: 60, games: 40, wins: 20, losses: 20, draws: 0, ladder: 1000, lastAt: 0 };
+    const opp = (games: number): RankedRecord => ({ rating: 1600, rd: 60, games, wins: 0, losses: 0, draws: 0, ladder: games >= 5 ? 1000 : null, lastAt: 0 });
+    const full = rankedGame(me, opp(40), 0, 0).change.points!;
+    const fresh = rankedGame(me, opp(3), 0, 0).change.points!;
+    expect(full).toBeLessThan(0);
+    expect(fresh).toBe(-Math.floor(-full * N.lossShare));
+    // (The hidden rating moves as Glicko says, the opponent's deviation weighing it: not this rule's.)
+    expect(rankedGame(me, opp(3), 0, 0).next.rating).toBe(rankedGame(me, opp(40), 0, 0).next.rating);
+  });
+
+  it("new pairs with new across a wider gap; an established player meets a new one only when neither has their own kind in range, after crossAfterMs", () => {
+    const now = 1_000_000;
+    const e = (id: string, rating: number, games: number | undefined, waited = 0) => ({ id, uid: id, rating, rd: 60, at: now - waited, games });
+    const ids = (p: [{ id: string }, { id: string }][]) => p.map(([x, y]) => [x.id, y.id]);
+    // A new account (5 games) 120 points from an established player and 400 from another new account: the new one, at once.
+    expect(ids(pairUp([e("n1", 1500, 5, 1000), e("est", 1620, 40), e("n2", 1900, 6)], now))).toEqual([["n1", "n2"]]);
+    // Two new accounts beyond even the wider range wait; an established player in range waits too, until crossAfterMs.
+    expect(pairUp([e("n1", 1500, 5), e("est", 1550, 40)], now)).toEqual([]);
+    expect(pairUp([e("n1", 1500, 5, N.crossAfterMs - 1), e("est", 1550, 40)], now)).toEqual([]);
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40)], now))).toEqual([["n1", "est"]]);
+    // After the wait, still not one who has their own kind in range: the established player meets the established one.
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40), e("est2", 1560, 40)], now))).toEqual([["est", "est2"]]);
+    // Tickets with no games (from before Dec 2) pair as established players, as before.
+    expect(ids(pairUp([e("a", 1500, undefined), e("b", 1550, undefined)], now))).toEqual([["a", "b"]]);
   });
 });
 

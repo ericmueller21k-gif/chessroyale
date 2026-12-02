@@ -39,6 +39,7 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   SQUADS,
+  RANK_PROTECTION_LINE,
   SUPPORT_EMAIL,
   TIERS,
   XP,
@@ -155,6 +156,7 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
   - A real person reviews the case before anyone is banned.
   - A banned player can't come back with a new account.
   - Every ban can be appealed.
+- **Rank Protection.** ${RANK_PROTECTION_LINE}
 - **Nothing is pay-to-win.** Everything you can earn or buy is cosmetic.
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).

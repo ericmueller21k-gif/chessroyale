@@ -584,7 +584,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       }
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
-      const { player, rating, rd, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
+      const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;
       // (The first answer also carries the hidden rating, rounded: the bot a player may choose meets them there.)
@@ -597,7 +597,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
       const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
-      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       return json({ ...first, botRating: Math.round(rating) });
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);

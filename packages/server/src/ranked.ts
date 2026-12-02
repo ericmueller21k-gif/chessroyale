@@ -51,7 +51,7 @@ export const streakAfter = (streak: number, score: number): number => (score >= 
 /**
  * A player joining the queue, as the server reads them (never the app's word): their account's name (filtered, as a
  * lobby seat's), what they wear (the locker; `admin`: an admin's, admin copies included), their rank, their hidden
- * rating (and its deviation now) for pairing, and their colors in their last ranked games (`colors`, newest first: who
+ * rating (and its deviation now) and rated games (Rank Protection: a new account meets new accounts first) for pairing, and their colors in their last ranked games (`colors`, newest first: who
  * gets White, core's firstGetsWhite; read with the ticket, so pairing reads nothing).
  */
 export async function duelEntrant(
@@ -59,7 +59,7 @@ export async function duelEntrant(
   user: Pick<User, "id" | "name">,
   now = Date.now(),
   admin = false,
-): Promise<{ player: DuelPlayerView; rating: number; rd: number; colors: SeatColor[] }> {
+): Promise<{ player: DuelPlayerView; rating: number; rd: number; games: number; colors: SeatColor[] }> {
   // (The colors' read alongside the others; one that fails is no history: a coin flip, as before Nov 25.)
   const colors = recentColors(sql, user.id).catch((): SeatColor[] => []);
   const { record } = await rankedRecordOf(sql, user.id);
@@ -67,7 +67,7 @@ export async function duelEntrant(
     .then((l) => l.look)
     .catch(() => ({}));
   const { rating, rd } = ratingNow(record, now);
-  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), colors: await colors };
+  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), games: record.games, colors: await colors };
 }
 
 /** A player's color in each of their last ranked games (colorHistoryGames), newest first: "w" where they had White. */

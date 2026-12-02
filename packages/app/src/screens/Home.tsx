@@ -33,7 +33,7 @@ import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, mustSignInToPlayOnline } from "../account.ts";
 import { isPaused, useServerStatus } from "../status.ts";
-import { ChatNotice } from "../components/ChatNotice.tsx";
+import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
@@ -1011,6 +1011,8 @@ export function HomeScreen({
       )}
       {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
       <ChatNotice />
+      {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
+      <PointsBackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp} />
       {chatSheet && !computer && <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />}

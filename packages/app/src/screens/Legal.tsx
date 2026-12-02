@@ -141,10 +141,12 @@ export function Privacy() {
           <p>
             Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1 and 50 v 50 ranks
             and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
-            each time you left a ranked game early. Games against a bot, and games called off before the first moves, aren't kept.
+            each time you left a ranked game early. When an opponent is banned for cheating and we give you back the rank points you lost
+            to them, we keep when it happened, the mode and how many points (never who it was). Games against a bot, and games called
+            off before the first moves, aren't kept.
           </p>
         }
-        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, and balancing the game."
+        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, giving back points lost to cheaters, and balancing the game."
         kept={
           <>
             with your account. A ranked 1 v 1 game usually {RANKED_1V1.gamesKeepDays} days, and longer only while a fair-play review or

@@ -291,10 +291,22 @@ export const ratingNow = (r: RankedRecord, now: number, s: Settings = RANKED_1V1
   rd: r.lastAt === null ? r.rd : rdAfterIdle(r.rd, (now - r.lastAt) / DAY, s),
 });
 
+/** An account still new to ranked (Rank Protection, RANKED_1V1.newAccounts): fewer than `games` rated games. */
+export const isNewAccount = (games: number, s: Settings = RANKED_1V1): boolean => games < s.newAccounts.games;
+
+/**
+ * Rank Protection (Eric, Dec 2: "new accounts don't budge your rating as much if you lose"): rank points lost to a new account
+ * (isNewAccount: smurfs and fresh cheaters are new accounts) cost `newAccounts.lossShare` of them, rounded toward nothing lost. Gains
+ * and draws that gain stay as they are.
+ */
+export function lossToNew(points: number, opp: Pick<RankedRecord, "games">, s: Settings = RANKED_1V1): number {
+  return points < 0 && isNewAccount(opp.games, s) ? 0 - Math.floor(-points * s.newAccounts.lossShare) : points;
+}
+
 /**
  * One rated game for one player: `score` 1, ½ or 0 against `opp` (the opponent's record before the game). The hidden
  * rating moves (Glicko-1), then the ladder: in placements nothing shows until the last of them places the player from
- * the hidden rating; after them, the game's rank points, never below Wood 5 0.
+ * the hidden rating; after them, the game's rank points (a loss to a new account: lossToNew), never below Wood 5 0.
  */
 export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, now: number, s: Settings = RANKED_1V1): { next: RankedRecord; change: RankChange } {
   const mine = ratingNow(me, now, s);
@@ -311,7 +323,7 @@ export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, n
       placed = true;
     }
   } else {
-    points = pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s);
+    points = lossToNew(pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s), opp, s);
     ladder = Math.max(0, ladder + points);
   }
   const next: RankedRecord = { rating: hidden.rating, rd: hidden.rd, games, ...counts, ladder, lastAt: now };
@@ -336,6 +348,8 @@ export interface PairingEntry {
   rd?: number;
   at: number;
   device?: string | null;
+  /** Their rated games before this one (Rank Protection: under RANKED_1V1.newAccounts.games, a new account). Missing: established. */
+  games?: number;
 }
 
 /** Two entries that may never meet: the same account (two tabs), or the same device (two accounts on one phone). */
@@ -345,20 +359,39 @@ const sameOwner = (a: PairingEntry, b: PairingEntry) => a.uid === b.uid || (!!a.
  * Who plays whom now: the longest-waiting first, each with the closest rating within range (the longer wait's
  * range), never their own account nor another account on their own device, and only where `may` says two may meet (the
  * server's: fair play's silent pool). Everyone left over keeps waiting.
+ *
+ * Rank Protection (Eric, Dec 2: "we try to avoid pairing proven accounts with new ones. New pairs with new even if rank disparity is
+ * higher between them"; RANKED_1V1.newAccounts): a new account (isNewAccount) meets another new one within the range plus `widen`, and
+ * an established player another established one within the range. A new account and an established one meet only when neither has
+ * anyone of their own kind in range now and the longer wait is `crossAfterMs` or more.
  */
 export function pairUp<T extends PairingEntry>(entries: readonly T[], now: number, s: Settings = RANKED_1V1, may: (a: T, b: T) => boolean = () => true): [T, T][] {
   const waiting = [...entries].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   const taken = new Set<string>();
   const pairs: [T, T][] = [];
+  const fresh = (e: T) => e.games !== undefined && isNewAccount(e.games, s);
+  // (Whether two may meet now, and how far apart their ratings are; null: not now.)
+  const gapOf = (a: T, b: T, cross: boolean): number | null => {
+    if (b === a || taken.has(b.id) || sameOwner(a, b) || !may(a, b) || (fresh(a) !== fresh(b)) !== cross) return null;
+    const waited = now - Math.min(a.at, b.at);
+    if (cross && waited < s.newAccounts.crossAfterMs) return null;
+    const gap = Math.abs(a.rating - b.rating);
+    const range = pairRange(waited, Math.max(a.rd ?? 0, b.rd ?? 0), s) + (!cross && fresh(a) ? s.newAccounts.widen : 0);
+    return gap > range ? null : gap;
+  };
+  const closest = (a: T, cross: boolean, ok: (b: T) => boolean = () => true): T | null => {
+    let best: T | null = null;
+    let bestGap = Infinity;
+    for (const b of waiting) {
+      const gap = gapOf(a, b, cross);
+      if (gap !== null && gap < bestGap && ok(b)) [best, bestGap] = [b, gap];
+    }
+    return best;
+  };
   for (const a of waiting) {
     if (taken.has(a.id)) continue;
-    let best: T | null = null;
-    for (const b of waiting) {
-      if (b === a || taken.has(b.id) || sameOwner(a, b) || !may(a, b)) continue;
-      const gap = Math.abs(a.rating - b.rating);
-      if (gap > pairRange(now - Math.min(a.at, b.at), Math.max(a.rd ?? 0, b.rd ?? 0), s)) continue;
-      if (!best || gap < Math.abs(a.rating - best.rating)) best = b;
-    }
+    // (Their own kind first; else the other kind, only someone with nobody of their own kind in range either.)
+    const best = closest(a, false) ?? closest(a, true, (b) => closest(b, false) === null);
     if (!best) continue;
     taken.add(a.id);
     taken.add(best.id);
