@@ -25,21 +25,29 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     pooling within `againDays` (90) of any release goes to a person instead (never released on its own; a note in the log).
   - **Its events:** `anticheat_events`, one `undone` per ranked game a release undid (the opponent and the rank points it moved), one
     `confirmed` per ban (from the pool, locked or not) and one `lifted` per ban lifted. Rank Protection (below) reads `undone`.
-- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md);
-  `rank-protection.ts`, table `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag,
-  the pool, evasion or a guest's merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a
-  ranked match we still keep: 1 v 1's games (the other side's stored `white_points`/`black_points` below 0), and 50 v 50's results of
-  the same match (its lobby code, within `crowdMatchMs`) that finished behind them with `rp` below 0; Squads once its rank is recorded.
-  Not a banned opponent, nor a game they played in the silent pool (pooled since before it, or an `undone` event: a release puts that
-  back). One row a player and match (the key), so a second ban decision, two cheaters in one match or a retry pay nothing more. Paid
-  (`payPointsBack`: the row marked with its try's nonce, then the ladder and peak up by its points, and a pooled player's saved rank
-  too) right after the review page's ban, and on the 15-minute schedule until done; `PAUSE_POINTS_BACK` holds the paying. Exactly the
-  stored points (a leave's fee included); the hidden rating, the record and placements stay as played. A ban lifted keeps what was paid
-  and forgets what wasn't (`forgetOwed`, also when a kept case is decided any way but a ban, review or the pool). An account deleted
-  while its case is open lists its opponents as it goes (`pointsBackErase`), paid if a person bans it. The player's next home visit
-  shows "A recent opponent was found playing unfairly. You've been given back N rank points." once (per mode when more than one; the
-  chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`, `POST /api/me/points-back` up to the notice's `upTo`). The case
-  page shows the total given back and what waits. The download has each give-back's time, mode and points.
+- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
+  the review's fixes [2026-12-02-rank-protection-fixes.md](../decisions/2026-12-02-rank-protection-fixes.md); `rank-protection.ts`, table
+  `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag, the pool, evasion or a guest's
+  merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a ranked match, at any age (a 1 v 1
+  game past 30 days keeps a slim row with its points: ranked.md): 1 v 1's games (the other side's stored `white_points`/`black_points`
+  below 0, the ladder's real change since the Wood floor is in the points; and a placement game they lost, `pre`'s games below the
+  placements, for `placementLoss`, 50), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
+  banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
+  Squads once its rank is recorded. Not a banned opponent, nor a game they played in the silent pool (pooled since before it, or an
+  `undone` event: a release puts that back). One row a player, match and banned player (the unique key), so two banned players in one
+  match each give back their own, and a second ban decision or a retry pays nothing more. The 15-minute schedule lists again
+  (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result
+  written after the ban is paid too. Paid (`payPointsBack`: each row marked with its try's nonce, then the ladder and peak up by its
+  points, and a pooled player's saved rank too; `payChunk` (25) rows to a D1 batch with one read back, `payBatch` (50) a run, a failed
+  batch a row at a time) right after the review page's ban, and at the end of the 15-minute schedule until done; a row waits while its
+  player has no rank in that mode yet (in placements). `PAUSE_POINTS_BACK` holds the paying, never the listing. The hidden rating, the
+  record and placements stay as played. A ban lifted keeps what was paid and forgets what wasn't (`forgetOwed`, also when a kept case is
+  decided any way but a ban, review or the pool). A release restores the pool's saved rank from its row inside the release's own batch,
+  so a give-back paid meanwhile stays. An account deleted while its case is open lists its opponents as it goes (`pointsBackErase`),
+  paid if a person bans it. The player's next home visit shows "A recent opponent was found playing unfairly. You've been given back N
+  rank points." once (per mode when more than one; the chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`,
+  `POST /api/me/points-back` up to the notice's `upTo`). The case page shows the total given back and what waits. The download has each
+  give-back's time, mode and points.
   - Only 1 v 1 pool games lock or release, the mode the pool sim measured: a player pooled by the crowd who never plays 1 v 1 keeps a
     person's Release. Players pooled before Dec 2 adopt a row on their next pool game. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
@@ -352,7 +360,9 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost
   game's points, once; a won game nothing; a second ban decision or a retry nothing more; lifted keeps them; never a flag, the pool or
-  evasion; the kill switch; banned opponents and pool games; 50 v 50; the notice once; the case page; the download and deleting) and app
+  evasion; the kill switch; banned opponents and pool games; any age; the Wood floor; placements; the re-listing; two runs at once; the
+  batches; a release meanwhile; 50 v 50's pair share, party and two banned players; the notice once; the case page; the download and
+  deleting) and app
   `points-back.test.ts` (the notice's line).
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident after the wait; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers

@@ -23,7 +23,7 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
   });
 
-  it("Chess first is the director's text for Eric (Dec 1), about 250 words and Rank Protection's (Dec 2), and names no engine or signal", () => {
+  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
     expect(words(t)).toBeLessThanOrEqual(350);

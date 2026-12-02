@@ -11,3 +11,6 @@ accounts with new ones."
   mid-case lists its opponents as it goes.
 - **New accounts** (under 10 rated games): a loss to one costs half. They meet each other first (+300 range), others only after 20 s
   with neither's own kind near. Sim: established players' games against them fall from 31% to 0.8% (busy) for +3 s of wait.
+
+The review of #1143 changed some of these calls the same day (placements, 50 v 50, the half loss, games past 30 days):
+[2026-12-02-rank-protection-fixes.md](2026-12-02-rank-protection-fixes.md).

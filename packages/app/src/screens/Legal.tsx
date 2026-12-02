@@ -162,9 +162,11 @@ export function Privacy() {
         why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, giving back points lost to cheaters, and balancing the game."
         kept={
           <>
-            with your account. A ranked 1 v 1 game usually {RANKED_1V1.gamesKeepDays} days, and longer only while a fair-play review or
-            a ban appeal of a player in it is open. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your
-            ranks go and your results stay without your name (below).
+            with your account. A ranked 1 v 1 game's moves and think times usually {RANKED_1V1.gamesKeepDays} days, and longer only while
+            a fair-play review or a ban appeal of a player in it is open. The rest of the game's record (who played it, when, how it ended,
+            the rank points it moved and the hidden ratings it started from) stays with your account, so we can give back points you lost
+            to a player we ban later. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your ranks go and your
+            results stay without your name (below).
           </>
         }
       />
