@@ -4351,9 +4351,12 @@ export const PAYMENTS = {
   /**
    * A closed account (the 2nd chargeback; the design's section 4 and call 5): its data is kept `keepDays` days so an admin's Reopen
    * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
+   * Once they pass, the Worker's 15-minute schedule erases it as "Delete account" erases it (account-data.ts eraseClosed, Dec 2):
+   * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits.
    */
   closed: {
     keepDays: 90,
+    erasePerRun: 5,
   },
   /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
   admin: {

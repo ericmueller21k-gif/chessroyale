@@ -12,9 +12,15 @@
  *     when, the account) when it changed something, and does nothing a second time: Refund everything (purchases.ts refundEverything:
  *     every purchase in full, counted as one refund toward the hold), Refund in full (one purchase: support's email path), Lift hold,
  *     Reopen (a closed account within PAYMENTS.closed.keepDays days of its closing). A button that doesn't apply shows greyed with why.
+ *   - **Download and Erase** for a closed or banned account (Dec 2, docs/decisions/2026-12-02-closed-accounts.md; beside Reopen, and on
+ *     fair play's case page): it can't sign in to Settings, so it emails support for its data. Download gives the file "Download my
+ *     data" gives (support emails it to the verified owner); Erase deletes it at once as "Delete account" does (account-data.ts
+ *     deleteAccount, an EraseBy: refused if it's no longer closed or banned). Both logged with the admin.
  */
 import { PAYMENTS, heldAt } from "@chessroyale/core";
-import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, userFromToken, type Sql, type Stmt } from "./accounts.ts";
+import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
+import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, userFromToken, type Sql, type Stmt, type User } from "./accounts.ts";
+import { liveHub } from "./live-hub.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
 import { cond, newId } from "./ledger.ts";
@@ -44,6 +50,9 @@ export const PAY_LINES = {
   countedBefore: "It doesn't count toward the hold: an earlier Refund everything of the same purchases counted.",
   deletedMeanwhile: "The account was deleted while the refunds went through, so nothing counts toward a hold.",
   unknown: "Choose an action on this page.",
+  dataOpen: "Only for a closed or banned account, which can't sign in. An open account downloads and deletes its own data in Settings.",
+  dataGone: "The account was deleted: nothing of it is left to download or erase.",
+  eraseChanged: "Nothing was erased: the account is no longer closed or banned.",
 } as const;
 
 // ---------------- The actions ----------------
@@ -125,6 +134,119 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);
   return done ? "Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again." : (reopenRefusal(u.closed_at, now) ?? PAY_LINES.notClosed);
+}
+
+// ---------------- A closed or banned account's data ----------------
+
+/** What Download and Erase go by: the account (null: deleted), closed when and why, and whether fair play banned it. */
+interface DataState {
+  user: User | null;
+  closedAt: number | null;
+  closedReason: string | null;
+  banned: boolean;
+}
+
+async function dataState(sql: Sql, userId: string): Promise<DataState> {
+  const user = userId === DELETED_ID ? null : await getUser(sql, userId);
+  if (!user) return { user: null, closedAt: null, closedReason: null, banned: false };
+  const row = await sql.first<{ closed_at: number | null; closed_reason: string | null; banned: number }>(
+    "SELECT closed_at, closed_reason, EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?1 AND status = 'banned') AS banned FROM users WHERE id = ?1",
+    userId,
+  );
+  return { user, closedAt: row?.closed_at ?? null, closedReason: row?.closed_reason ?? null, banned: row?.banned === 1 };
+}
+
+/** Why Download and Erase don't apply (shown greyed with it), or null: a closed or banned account. */
+export function dataRefusal(s: Pick<DataState, "user" | "closedAt" | "banned">): string | null {
+  if (!s.user) return PAY_LINES.dataGone;
+  return s.closedAt === null && !s.banned ? PAY_LINES.dataOpen : null;
+}
+
+/**
+ * Download for a closed or banned account: the file "Download my data" gives (account-data.ts accountDownload; `hub`: the live hub's
+ * part, its global chat lines), for support to email to the account's verified owner. Logged with the admin (it changes nothing, but it
+ * hands out everything kept about a person), so the owner's next download shows it too. Answers the file, or why not.
+ */
+export async function adminDownload(
+  sql: Sql,
+  by: string,
+  userId: string,
+  now: number,
+  hub?: (id: string) => Promise<Record<string, unknown>>,
+): Promise<{ file: Record<string, unknown> } | { message: string }> {
+  const s = await dataState(sql, userId);
+  const why = dataRefusal(s);
+  if (why) return { message: why };
+  const was = s.closedAt !== null ? `closed ${day(s.closedAt)}` : "banned";
+  await sql.batch([adminLogRow(by, userId, "download", `the account's data (${was}), for its owner`, now, cond("1"))]);
+  const extra = hub ? await hub(userId).catch((e: unknown) => void console.error(`download: the live hub's part is missing (${String(e)})`)) : undefined;
+  return { file: await accountDownload(sql, s.user!, now, extra ?? {}) };
+}
+
+/**
+ * Erase a closed or banned account now (the same path as "Delete account": account-data.ts deleteAccount, an EraseBy whose guard is
+ * "still closed or banned", with its payments_log row in the same batch). A banned one keeps fair play's file while the ban stands, as
+ * Delete account keeps it; sales records stay, naming nobody. `forget`: the live hub forgets it (chat lines, presence). Answers what
+ * happened, and whether it was erased.
+ */
+export async function eraseAccount(sql: Sql, by: string, userId: string, now: number, forget?: (id: string) => Promise<unknown>): Promise<{ erased: boolean; keptFairPlay: boolean; message: string }> {
+  // (Read, then the batch, whose guard refuses it if the account changed since: read again and tried once more, as a spend is.)
+  for (let attempt = 0; ; attempt++) {
+    const s = await dataState(sql, userId);
+    const why = dataRefusal(s);
+    if (why) return { erased: false, keptFairPlay: false, message: attempt && s.user ? PAY_LINES.eraseChanged : why };
+    const was = [s.closedAt !== null ? `closed ${day(s.closedAt)} (${s.closedReason ?? "no reason recorded"})` : "", s.banned ? "banned" : ""].filter(Boolean).join(", ");
+    const erasedBy: EraseBy = {
+      by,
+      why: "an admin erased the account",
+      guard: cond("closed_at IS NOT NULL OR EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status = 'banned')", userId),
+      action: "erase",
+      detail: `${was}: erased at once, as Delete account erases it`,
+    };
+    let kept: boolean;
+    try {
+      kept = (await deleteAccount(sql, s.user!, now, { erasedBy })).keptFairPlay;
+    } catch (e) {
+      // (Refused by its guard: reopened, the ban lifted, erased by another press or the schedule, or its case changed meanwhile.)
+      if (attempt) throw e;
+      continue;
+    }
+    await forget?.(userId)?.catch((e: unknown) => console.error(`account erased, but the live hub kept its chat lines and presence (${String(e)})`));
+    const fair = kept ? " Fair play's file on it stays (its case, log, hashed identities and device markers)." : "";
+    return { erased: true, keptFairPlay: kept, message: `Erased ${s.user!.name}'s account, as Delete account erases it. Its sales records stay, naming nobody.${fair}` };
+  }
+}
+
+/**
+ * Download and Erase as the pages show them (the Payments tab's account page, beside Reopen, and fair play's case page): each asked
+ * first, greyed with why when the account isn't closed or banned. `from`: the page, so Erase goes back to it.
+ */
+export async function dataActions(sql: Sql, userId: string, from: "payments" | "fairplay"): Promise<string> {
+  const s = await dataState(sql, userId);
+  const why = dataRefusal(s);
+  const name = s.user?.name ?? DELETED_NAME;
+  const back = `<input type="hidden" name="from" value="${from}">`;
+  const keeps = s.banned ? " Fair play's file on it stays while the ban stands." : "";
+  return `${action(
+    userId,
+    "download",
+    "Download data",
+    "",
+    why,
+    `Download everything kept about ${name}? It's the file Download my data gives. Support emails it only to the account's verified owner. The download is logged with your name.`,
+    "The file Download my data gives, for support to email to the account's verified owner.",
+    back,
+  )}
+${action(
+  userId,
+  "erase",
+  "Erase",
+  "ban",
+  why,
+  `Erase ${name}'s account now? Everything is erased as Delete account erases it, and it can't be reopened. Sales records stay, naming nobody.${keeps}`,
+  `Erases it now, as Delete account does.${s.closedAt !== null ? " It can't be reopened after." : ""}${keeps}`,
+  back,
+)}`;
 }
 
 // ---------------- Find ----------------
@@ -390,6 +512,7 @@ ${action(
 )}
 ${action(id, "lift-hold", "Lift hold", "clear", !u ? PAY_LINES.deleted : held ? null : PAY_LINES.notHeld, `Lift ${name}'s hold now? The count stays at ${num(u?.refund_count ?? 0)}, so their next refund or chargeback starts a new hold.`, "The hold ends now. The count stays, so their next refund or chargeback starts a new one.")}
 ${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened before ${when(u.closed_at + KEEP_DAYS * DAY)} UTC.` : "")}
+${await dataActions(sql, id, "payments")}
 </div>`;
 
   const purchaseRows = purchases.map((p) => {
@@ -440,6 +563,27 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
     const form = await request.formData();
     const act = String(form.get("action") ?? "");
     const typed = String(form.get("order") ?? "");
+    const fromFairPlay = form.get("from") === "fairplay";
+    // Download and Erase (a closed or banned account): the file itself, or back to the page it came from with what happened; once the
+    // account is gone, its Payments page is too, so the list (fair play's case page stays while its file is kept).
+    if (act === "download" || act === "erase") {
+      let note: string;
+      if (act === "download") {
+        const hub = env.LIVE ? async (uid: string) => ({ globalChat: (await liveHub(env as Required<Pick<AdminEnv, "LIVE">>).accountData(uid)).globalChat }) : undefined;
+        const r = await adminDownload(sql, by, id, now, hub);
+        if ("file" in r)
+          return new Response(JSON.stringify(r.file, null, 2), {
+            headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="hunchess-data-${id}-${day(now)}.json"` },
+          });
+        note = r.message;
+      } else note = (await eraseAccount(sql, by, id, now, env.LIVE ? (uid) => liveHub(env as Required<Pick<AdminEnv, "LIVE">>).forgetAccount(uid) : undefined)).message;
+      const q = new URLSearchParams({ note });
+      const there = fromFairPlay
+        ? await sql.first("SELECT 1 AS ok FROM users WHERE id = ?1 UNION ALL SELECT 1 FROM fairplay_cases WHERE user_id = ?1 LIMIT 1", id)
+        : await sql.first("SELECT 1 AS ok FROM users WHERE id = ?", id);
+      const page = !there ? "/admin/payments" : fromFairPlay ? `/admin/fairplay/case/${id}` : `/admin/payments/account/${id}`;
+      return Response.redirect(`${url.origin}${page}?${q}`, 303);
+    }
     let note: string;
     if (act === "refund-all") note = await refundAll(sql, by, id, now, send);
     else if (act === "refund-order") {
