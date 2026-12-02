@@ -1,0 +1,319 @@
+{
+ "screen": "god-king-banner",
+ "size": "wide-2048x1152",
+ "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+ "window": {
+  "w": 2048,
+  "h": 1152
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 564,
+  "y": 63,
+  "w": 1024,
+  "h": 1024,
+  "ofShortSide": 0.89,
+  "ofHeight": 0.89,
+  "ofWidth": 0.5
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble",
+   "text": "The board is set. Let the reckoning begin.",
+   "box": {
+    "x": 1808,
+    "y": 809,
+    "w": 180,
+    "h": 66
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
+  }
+ ],
+ "banners": [
+  {
+   "el": "div.fight-banner.king-cut",
+   "box": {
+    "x": 564,
+    "y": 63,
+    "w": 1024,
+    "h": 1024
+   }
+  }
+ ],
+ "main": {
+  "x": 52,
+  "y": 0,
+  "w": 1945,
+  "h": 1152
+ },
+ "phase": "reveal",
+ "moved": {
+  "board": {
+   "before": [
+    577,
+    63,
+    1024,
+    1024
+   ],
+   "during": [
+    564,
+    63,
+    1024,
+    1024
+   ]
+  },
+  "dock": {
+   "before": [
+    577,
+    1093,
+    1024,
+    34
+   ],
+   "during": [
+    564,
+    1093,
+    1024,
+    34
+   ]
+  },
+  "around": {
+   "div.board.hb": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     564,
+     63,
+     1024,
+     1024
+    ]
+   },
+   "div.power-board": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     564,
+     63,
+     1024,
+     1024
+    ]
+   },
+   "div.timer-bar": {
+    "before": [
+     577,
+     57,
+     1024,
+     6
+    ],
+    "during": null
+   },
+   "div.timer-bar.below": {
+    "before": [
+     577,
+     1087,
+     1024,
+     6
+    ],
+    "during": null
+   },
+   "div.board-wrap": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     564,
+     63,
+     1024,
+     1024
+    ]
+   },
+   "div.board-row": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     538,
+     63,
+     1077,
+     1024
+    ]
+   },
+   "div.boss-bar.has-char": {
+    "before": [
+     577,
+     6,
+     1024,
+     49
+    ],
+    "during": [
+     564,
+     6,
+     1024,
+     49
+    ]
+   },
+   "div.gm-tools": {
+    "before": [
+     1629,
+     21,
+     340,
+     28
+    ],
+    "during": [
+     1601,
+     21,
+     340,
+     28
+    ]
+   },
+   "div.board-area": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     538,
+     63,
+     1077,
+     1024
+    ]
+   },
+   "div.boss-dock.dk-pawn": {
+    "before": [
+     577,
+     1093,
+     1024,
+     34
+    ],
+    "during": [
+     564,
+     1093,
+     1024,
+     34
+    ]
+   },
+   "section.mv-side": {
+    "before": [
+     1629,
+     63,
+     340,
+     682
+    ],
+    "during": [
+     1601,
+     63,
+     340,
+     439
+    ]
+   },
+   "div.tower-space": {
+    "before": [
+     244,
+     0,
+     305,
+     1152
+    ],
+    "during": [
+     284,
+     0,
+     240,
+     1152
+    ]
+   },
+   "div.screen.game": {
+    "before": [
+     549,
+     0,
+     1420,
+     1152
+    ],
+    "during": [
+     524,
+     0,
+     1473,
+     1152
+    ]
+   },
+   "div.arena": {
+    "before": [
+     244,
+     0,
+     1793,
+     1152
+    ],
+    "during": [
+     284,
+     0,
+     1713,
+     1152
+    ]
+   },
+   "nav.fd-side": {
+    "before": [
+     12,
+     0,
+     232,
+     1152
+    ],
+    "during": [
+     52,
+     0,
+     232,
+     1152
+    ]
+   },
+   "div.gm-main": {
+    "before": [
+     244,
+     0,
+     1793,
+     1152
+    ],
+    "during": [
+     284,
+     0,
+     1713,
+     1152
+    ]
+   },
+   "div.gm-frame.gm-labels": {
+    "before": [
+     12,
+     0,
+     2025,
+     1152
+    ],
+    "during": [
+     52,
+     0,
+     1945,
+     1152
+    ]
+   }
+  }
+ }
+}

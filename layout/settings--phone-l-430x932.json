@@ -1,0 +1,37 @@
+{
+ "screen": "settings",
+ "size": "phone-l-430x932",
+ "url": "http://localhost:8788/settings",
+ "window": {
+  "w": 430,
+  "h": 932
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 1883,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 430,
+    "h": 2815
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 430,
+  "h": 2815
+ },
+ "phase": null
+}

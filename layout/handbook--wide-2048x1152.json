@@ -1,0 +1,37 @@
+{
+ "screen": "handbook",
+ "size": "wide-2048x1152",
+ "url": "http://localhost:8788/handbook",
+ "window": {
+  "w": 2048,
+  "h": 1152
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 15807,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 2048,
+    "h": 16959
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 2048,
+  "h": 16959
+ },
+ "phase": null
+}

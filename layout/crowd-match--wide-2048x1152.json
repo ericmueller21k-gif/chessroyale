@@ -1,0 +1,40 @@
+{
+ "screen": "crowd-match",
+ "size": "wide-2048x1152",
+ "url": "http://localhost:8788/lobby/TZ5F2?nolanding&debug&pace=quick&pool=lsvhsipp",
+ "window": {
+  "w": 2048,
+  "h": 1152
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [
+  {
+   "el": "aside.tower-side",
+   "hidesY": 464,
+   "hidesX": 0
+  }
+ ],
+ "board": {
+  "x": 632,
+  "y": 44,
+  "w": 1056,
+  "h": 1056,
+  "ofShortSide": 0.92,
+  "ofHeight": 0.92,
+  "ofWidth": 0.52
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 32,
+  "y": 0,
+  "w": 1984,
+  "h": 1152
+ },
+ "phase": "play"
+}

@@ -1,0 +1,60 @@
+{
+ "screen": "boss-start",
+ "size": "tablet-1024x1366",
+ "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+ "window": {
+  "w": 1024,
+  "h": 1366
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "canvas.boss-char-sprite",
+   "box": {
+    "x": -19,
+    "y": 486,
+    "w": 105,
+    "h": 104
+   },
+   "past": "left"
+  }
+ ],
+ "scrollers": [],
+ "board": {
+  "x": 96,
+  "y": 121,
+  "w": 464,
+  "h": 464,
+  "ofShortSide": 0.45,
+  "ofHeight": 0.34,
+  "ofWidth": 0.45
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble",
+   "text": "A good opening is half a crown.",
+   "box": {
+    "x": 710,
+    "y": 405,
+    "w": 250,
+    "h": 52
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
+  }
+ ],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": "play"
+}

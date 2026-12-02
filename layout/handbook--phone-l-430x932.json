@@ -1,0 +1,37 @@
+{
+ "screen": "handbook",
+ "size": "phone-l-430x932",
+ "url": "http://localhost:8788/handbook",
+ "window": {
+  "w": 430,
+  "h": 932
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 21427,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 430,
+    "h": 22359
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 430,
+  "h": 22359
+ },
+ "phase": null
+}

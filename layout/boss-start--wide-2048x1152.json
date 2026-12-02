@@ -1,0 +1,49 @@
+{
+ "screen": "boss-start",
+ "size": "wide-2048x1152",
+ "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+ "window": {
+  "w": 2048,
+  "h": 1152
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 577,
+  "y": 63,
+  "w": 1024,
+  "h": 1024,
+  "ofShortSide": 0.89,
+  "ofHeight": 0.89,
+  "ofWidth": 0.5
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble",
+   "text": "Every crowd needs a champion. Today, I'm yours.",
+   "box": {
+    "x": 1815,
+    "y": 786,
+    "w": 146,
+    "h": 95
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
+  }
+ ],
+ "banners": [],
+ "main": {
+  "x": 12,
+  "y": 0,
+  "w": 2025,
+  "h": 1152
+ },
+ "phase": "play"
+}
