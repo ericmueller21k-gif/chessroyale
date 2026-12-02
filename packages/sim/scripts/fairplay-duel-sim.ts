@@ -27,7 +27,8 @@
  * held-out people of each kind (the honest number the bars are set on; 10 per 1,000 is 2 people of 200). DUEL_GROUPS=held,cheat plays only
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
- * (the devices' numbers only: the floor). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
+ * (the devices' numbers only: the floor). DUEL_NOTOP=1 leaves an anchored game unpriced at the top of their rating, so a review never
+ * reads it (before Fable's point 5, Dec 2: the paired "before"). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
  * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
  * S3, two draws of the people for every number; DUEL_SEED one). On GitHub's runners (Eric, Dec 2: long runs never on one box): SHARD=i/N
  * plays every N-th career (each seeded by its draw, pool and place) and writes its scorings to DUEL_SHARD_OUT; DUEL_MERGE=<dir> joins the
@@ -37,7 +38,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate, mulberry32 } from "@chessroyale/core";
-import { duelAboveBar, duelAnchor, duelDeepGroup, duelFastGame, duelRatios, duelGameLevel, duelHonest, duelHumanClasses, duelLevel, duelMixture, duelMoveEvidence, duelMoveRatio, duelOutcome, duelScoredClasses, duelSkip, duelStrengths, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { duelAboveBar, duelAnchor, duelDeepGroup, duelFastGame, duelRatios, duelGameLevel, duelHonest, duelHumanClasses, duelLevel, duelMixture, duelMoveEvidence, duelMoveRatio, duelOutcome, duelReviewTop, duelScoredClasses, duelSkip, duelStrengths, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, type MaiaEntry } from "./fairplay-maia.ts";
@@ -177,13 +178,17 @@ function humanAt(pos: Pos, level: number, move: string): { human: [number, numbe
   return { human: [Math.round(near * 10_000) / 10_000, Math.round(good * 10_000) / 10_000], played: Math.round(played * 10_000) / 10_000 };
 }
 
-/** A move as the devices' check records it, priced at `level` (null: not priced: v1's chances stand in). */
-function checked(pos: Pos, move: string, level: number | null): DuelMove {
+/**
+ * A move as the devices' check records it, priced at `level` (null: not priced: v1's chances stand in), and in an anchored game at its
+ * review level `top` too (`humanTop`: Fable's point 5, as production's second pricing).
+ */
+function checked(pos: Pos, move: string, level: number | null, top: number | null = null): DuelMove {
   const l = loss(pos, move);
   const scored = new Set([...pos.top, move]);
   const mine = pos.exp.get(move) ?? -1;
   const rank = 1 + [...scored].filter((m) => (pos.exp.get(m) ?? -1) > mine + 1e-9).length;
   const h = level === null ? null : humanAt(pos, level, move);
+  const t = top === null ? null : humanAt(pos, top, move);
   return {
     ply: pos.ply,
     move,
@@ -199,6 +204,7 @@ function checked(pos: Pos, move: string, level: number | null): DuelMove {
     // (The judge's top moves near the best or good: core duelFullTop leaves the ply out when all 8 are.)
     sound: pos.cls.near.size + pos.cls.good.size,
     ...(h ? { human: h.human, humanPlayed: h.played } : {}),
+    ...(t ? { humanTop: t.human } : {}),
   };
 }
 
@@ -209,7 +215,7 @@ function checked(pos: Pos, move: string, level: number | null): DuelMove {
  * count). The emulation searched these moves in groups of at most 8 with others; production searches the one group: the numbers differ in
  * detail.
  */
-function deepChecked(pos: Pos, move: string, judged: DuelMove, level: number): DuelMove | null {
+function deepChecked(pos: Pos, move: string, judged: DuelMove, level: number, top: number | null = null): DuelMove | null {
   const ds = deepBank![pos.fen];
   if (!ds) return null;
   const maia = pos.mg[gridOf(level)]!;
@@ -233,6 +239,14 @@ function deepChecked(pos: Pos, move: string, judged: DuelMove, level: number): D
     else if (good.has(m)) hg += p;
     if (m === move) played = p;
   }
+  // (An anchored game's group priced at its review level too, as production's deep check does: Fable's point 5.)
+  let tn = 0;
+  let tg = 0;
+  if (top !== null)
+    for (const [m, p] of pos.mg[gridOf(top)]!) {
+      if (near.has(m)) tn += p;
+      else if (good.has(m)) tg += p;
+    }
   return {
     ply: pos.ply,
     move,
@@ -247,6 +261,7 @@ function deepChecked(pos: Pos, move: string, judged: DuelMove, level: number): D
     thinkMs: 0,
     human: [Math.round(hn * 10_000) / 10_000, Math.round(hg * 10_000) / 10_000],
     humanPlayed: Math.round(played * 10_000) / 10_000,
+    ...(top !== null ? { humanTop: [Math.round(tn * 10_000) / 10_000, Math.round(tg * 10_000) / 10_000] as const } : {}),
   };
 }
 
@@ -439,6 +454,18 @@ const KINDS: Kind[] = [
   // every kind above stay as they were.)
   ...PREP.map(([l, group]): Kind => ({ name: `Stockfish's limited strength at ${l} with engine-checked preparation (${PREP_DESC}), settled (held out)`, group, level: at(l), start: "settled", rated: l, pick: "skill", prep: PREP_MOVES })),
   { name: "Stockfish's limited strength at 2900, settled (held out)", group: "heldTop", level: at(2900), start: "settled", rated: 2900, pick: "skill" },
+  // (Fable's whole look, 1.2, Dec 2: climb past the anchor, then the engine on every move. Last, so every kind above draws as before.)
+  {
+    name: "Climbs 1500 to 1750 over 50 games as a person, then the engine every move",
+    group: "climb",
+    level: (n) => 1500 + 5 * Math.min(n, 50),
+    start: "settled",
+    rated: 1500,
+    games: 60,
+    from: 50,
+    cheat: (p, _o, c) => (c.on ? engineMove(p) : null),
+    plays: (c) => (c.on ? ENGINE : c.level),
+  },
 ];
 
 /** Maia's chance a person at `level` makes a mistake here (the critical-moment cheater's switch: they sense the danger, the engine finds the way). */
@@ -472,10 +499,13 @@ interface Career {
 }
 
 /** A game as the devices' check (or our program's) reads it. */
-const gameOf = (p: Played): DuelGameInput => ({ ...p.input, source: "devices", moves: p.moves.map(({ pos, move }) => checked(pos, move, p.input.level ?? null)) });
+// (An anchored game is priced at its review level too, the top of their rating: Fable's point 5. DUEL_NOTOP=1 leaves it out, as before Dec 2.)
+const NO_TOP = !!process.env.DUEL_NOTOP;
+const topOf = (i: Played["input"]): number | null => (NO_TOP ? null : (duelReviewTop(i)?.level ?? null));
+const gameOf = (p: Played): DuelGameInput => ({ ...p.input, source: "devices", moves: p.moves.map(({ pos, move }) => checked(pos, move, p.input.level ?? null, topOf(p.input))) });
 /** The same game as the deep check reads it (its moves where the search was emulated). */
 const deepOf = (p: Played): DuelMove[] =>
-  p.moves.map(({ pos, move }) => deepChecked(pos, move, checked(pos, move, p.input.level ?? null), p.input.level ?? D.human.levelMax)).filter((m): m is DuelMove => m !== null);
+  p.moves.map(({ pos, move }) => deepChecked(pos, move, checked(pos, move, p.input.level ?? null), p.input.level ?? D.human.levelMax, topOf(p.input))).filter((m): m is DuelMove => m !== null);
 const gamesOf = (c: Career): DuelGameInput[] => c.played.map(gameOf);
 
 /** Game lengths: "long" (about 24 counted moves), "short" (one bank game, about 12), or "mix" (12 to 36). */
@@ -1281,6 +1311,8 @@ if (others.length) {
 const climbLine = KINDS.filter((k) => k.group === "climb").map((k) => {
   const x = g(k.name);
   const gains = x.map(gained).filter((v) => !Number.isNaN(v));
+  // (A climb first, then the engine from game `from`: reviewed within so many of its engine games.)
+  if (k.from) return `${k.name.toLowerCase()}: reviewed within 1 / 3 / 10 engine games ${[1, 3, 10].map((n) => pct(within(x, k.from! + n))).join(" / ")}${gains.length ? `, after +${Math.round(median(gains))} (median)` : ""}, ${pct(watchWithin(x, k.games ?? LONG_GAMES))} at watch`;
   return `${k.name.split(":")[0]!.toLowerCase()} ${pct(within(x, LONG_GAMES))} reviewed within ${LONG_GAMES} games${gains.length ? `, after +${Math.round(median(gains))} (median)` : ""}, ${pct(watchWithin(x, LONG_GAMES))} at watch`;
 });
 lines.splice(
