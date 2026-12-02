@@ -153,6 +153,21 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   answer on every `/api/*` route, ends that session and marks the browser; the app then shows only the ban screen (the line). The
   whole device is banned (Eric, Nov 13): a marked browser gets the ban answer on every route, sign-in's included, whatever session
   it carries (another account's is ended). The sign-in routes run without a session. A lifted ban signs in as before.
+- **A closed account** (payments PR 9, the 2nd chargeback; [payments.md](payments.md)): its sessions end as it closes, and its sign-in is
+  refused after the ban's check (`closedSignIn`): by email, 403 with "This account is closed. Questions: support@hunchess.com"; by
+  Google, back with `?signin=closed` and the same line. Unlike a ban, the device isn't marked: another account signs in on it. A closed
+  account's session counts for nothing anywhere: `userFromToken` and presence's `cachedUserId` (the town chat's reader, friends online,
+  the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
+  the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
+  session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
+  Settings, so the privacy page says it emails support for its data; an admin's **Download data** and **Erase** (the Payments tab and fair
+  play's case page, for a closed or banned account; Dec 2) give support the file "Download my data" gives, or erase it as Delete account
+  does. Others see a closed account as a deleted one (no profile, in nobody's friends lists or search, off the ladders, "Deleted account"
+  in 1 v 1 games), and after `PAYMENTS.closed.keepDays` (90) days the Worker's schedule erases it as Delete account erases it
+  (`eraseClosed`; [payments.md](payments.md)). **Reopen** (PR 10, the admins' Payments tab; [payments.md](payments.md)):
+  within `PAYMENTS.closed.keepDays` (90) days of the closing, an admin clears `closed_at` and `closed_reason`, so the account signs in
+  again by email and Google (nothing else to undo: its sessions ended as it closed). Its chargebacks stay counted, so another one closes it
+  again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
 - **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take
@@ -182,7 +197,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     start; deleting removes all three. Drops older than 30 days go on the Worker's schedule.
   - **Ranked 1 v 1** (store `ranked1v1`: `ranked_1v1`, `ranked_1v1_games`; [ranked.md](ranked.md), "Data stored"):
     the download has the rank and the player's kept games (the opponent by name); deleting removes the rank and makes
-    the player "deleted" in their opponents' games. A guest's rank moves to the account on sign-in only if the account
+    the player "deleted" in their opponents' games, and their side's rank points and hidden rating (`pre`) go once a game is slim
+    (at once in one already slim; Dec 2, the delta review of #1143). A guest's rank moves to the account on sign-in only if the account
     has none.
   - **The ledger** (store `ledger`: `ledger`, `ledger_accounts`; `ledger.ts`, Nov 6): the download has every change to the balances;
     deleting closes each balance in it and drops the account's random ledger id, so its rows stay naming nobody (append-only).
@@ -192,6 +208,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     account's (sales records, for tax), their unspent coins closed in the ledger, a refund's comment erased, and with no key left that
     joins them to the ledger (a purchase's `ref` set to NULL, a refund given a random op id). A guest can't buy; a
     guest's merge would move any rows with their ledger legs. (Nothing is sold yet; the privacy page's lines come with PR 8.)
+  - **An erase that isn't the player's** (Dec 2): an admin's Erase of a closed or banned account and the schedule's erase of a closed one
+    after its 90 days run the same `deleteAccount`, with an `EraseBy`: its `payments_log` row first in the batch, which refuses the whole
+    batch if the account no longer qualifies or its fair-play case changed since the read; fair play's log names the admin or `schedule`.
   - **Every table is accounted for:** each is in a store in `ACCOUNT_STORES` (`account-data.ts`) or listed in
     `NO_ACCOUNT_DATA`. `account-data.test.ts` fails on a table in neither, from the schema or any `CREATE TABLE` in
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import openings from "../data/openings.json";
-import { SQUADS, matchSignals, mulberry32, skipReason, type FairMove, type SquadsSettings } from "@chessroyale/core";
+import { SQUADS, mulberry32, type SquadsSettings } from "@chessroyale/core";
+import { matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { START_FEN, type MoveScore, type Opening } from "../src/index.ts";
 import {
   MERC_ITEMS,

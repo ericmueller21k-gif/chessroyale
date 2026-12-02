@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ITEM_DEFS, mulberry32, modeSettings, type FairMove } from "@chessroyale/core";
+import { ITEM_DEFS, RANKED_1V1, mulberry32, modeSettings, pairUp } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import { DUEL_PROTOCOL } from "@chessroyale/chess/duel";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { forgetAccessKeys } from "../src/access.ts";
@@ -11,6 +12,7 @@ import { RESIDENTS_PAUSED, residentsPaused } from "../src/kill-switches.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { forgetTopPlaces, topPlace } from "../src/ranked-schema.ts";
+import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
 import { BEAT_MAX_BYTES, SEED_MAX, handleResidents, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -251,6 +253,45 @@ describe("residents: on rankings, as anyone", () => {
     expect(await topPlace(sql, 3100, T0)).toBe(1);
     expect(await topPlace(sql, 3000, T0)).toBe(2);
     expect((await searchPlayers(sql, ids[0]!, "Mossy", true)).map((p) => p.id)).toEqual([res.id]);
+  });
+});
+
+describe("residents: a changed label is its 1 v 1 rating, once (Dec 2, the residents' spread)", () => {
+  it("a resident moved up the spread has its first ranked game paired and rated at its new label, not its old earned rating", async () => {
+    const { sql, call } = await world();
+    const signIn = async (label: number, before: number) => {
+      const res = (await call("POST", {}, { name: "Mossy Bishop", label, before }, { access: RESIDENTS_CLIENT }))!;
+      expect(res.status).toBe(200);
+      return ((await res.json()) as ResidentAnswer).id;
+    };
+    // Before Dec 2: a bell resident at 1,200 with an earned rating of 1,480 over 50 games. Its label unchanged: nothing written.
+    const id = await signIn(1200, 1200);
+    await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1480, 60, 50, 26, 24, 0, 1300, ?)", id, T0);
+    await signIn(1200, 1200);
+    expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 1480, rd: 60 });
+    const user = (await getUser(sql, id))!;
+    const honest = { id: "h", uid: "h", rating: 1500, rd: 60, at: T0, device: null };
+    const ticket = async () => ({ id: "r", uid: id, ...(await duelEntrant(sql, user, T0)), at: T0, device: null });
+    // (At its earned 1,480 it meets an honest 1,500 at once: a 2,700-strength player taking their points, if left there.)
+    expect(pairUp([honest, await ticket()], T0)).toHaveLength(1);
+    // Moved to 2,700 on the spread: its 1 v 1 rating is the label, as uncertain as a placement's; its games, results and ladder stay.
+    await signIn(2700, 1200);
+    expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 2700, rd: RANKED_1V1.rating.startRd, games: 50, wins: 26, ladder: 1300 });
+    const t = await ticket();
+    expect(t.rating).toBe(2700);
+    // Paired at the label: not with the 1,500 at once, with a 2,600 at once; and its game is rated from 2,700 (the record the game reads).
+    expect(pairUp([honest, t], T0)).toHaveLength(0);
+    expect(pairUp([{ ...honest, rating: 2600 }, t], T0)).toHaveLength(1);
+    // Once: its next sign-in with the same label leaves the rating its games have earned since.
+    await sql.run("UPDATE ranked_1v1 SET rating = 2650, rd = 200 WHERE user_id = ?", id);
+    await signIn(2700, 1200);
+    expect((await rankedRecordOf(sql, id)).record).toMatchObject({ rating: 2650, rd: 200 });
+    // A resident new to 1 v 1 that's moved: its first game starts at the label too (no row yet: the label, not the 1,500 start).
+    const fresh = (await (await call("POST", {}, { name: "Quiet Rook", label: 2400, before: 1100 }, { access: RESIDENTS_CLIENT }))!.json()) as ResidentAnswer;
+    expect((await rankedRecordOf(sql, fresh.id)).record).toMatchObject({ rating: 2400, rd: RANKED_1V1.rating.startRd, games: 0 });
+    // A label the route can't take is ignored.
+    await call("POST", {}, { name: "Quiet Rook", label: 99999, before: 1100 }, { access: RESIDENTS_CLIENT });
+    expect((await rankedRecordOf(sql, fresh.id)).record.rating).toBe(2400);
   });
 });
 

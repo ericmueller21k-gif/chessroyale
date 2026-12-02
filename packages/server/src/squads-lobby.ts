@@ -1,6 +1,6 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, shuffle, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
-import type { FairMove } from "@chessroyale/core";
+import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
 import { Chess } from "chess.js";
 import {
@@ -127,6 +127,7 @@ import {
 import { seatName } from "./text-filter.ts";
 import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
+import type { ModeSeat } from "./lobby.ts";
 
 /**
  * One Squads lobby's logic, independent of Cloudflare (docs/areas/squads.md, "The server"): seats and parties, the
@@ -337,10 +338,18 @@ export interface SquadsReward {
    */
   failedAt?: number;
   /**
-   * When it was queued: while its person has a pick waiting for fair play's judge (SquadsCore.fairOpen), it waits for it up to
-   * SQUADS_LOBBY.fairHoldMs from then (squads-do.ts writeRewardQueue), so a match's last half's picks go in with the result.
+   * When it was queued, which is when the placement was decided (or the leave taken). While its person has a pick waiting for fair
+   * play's judge (SquadsCore.fairOpen), it waits for it up to SQUADS_LOBBY.fairHoldMs from then (squads-do.ts writeRewardQueue), so a
+   * match's last half's picks go in with the result. It's also its results row's time and its mode rank's (mode ranks PR 4: a retry's
+   * time never counts). Missing on a reward queued before Dec 2: written at the write's time.
    */
   queuedAt?: number;
+  /**
+   * Written, all but its Squads rank (mode ranks PR 4; the review of #1116, S1): its XP, coins, crates and results row went in at once,
+   * the row waiting for its rank (results.rank_wait), and it stays queued for its rank alone, written once its place can be compared
+   * with every other squad's (squads-do.ts writeRewardQueue, squadsSettled).
+   */
+  rankOnly?: true;
 }
 
 export type SquadsTimer = "fill" | "begin" | "voteEnd" | "voteNext" | "bracket";
@@ -376,6 +385,12 @@ export interface SquadsRecord {
   timer: { kind: SquadsTimer; at: number } | null;
   /** Signed-in people's accounts, by player id (results and rewards go there). */
   accounts: Record<string, string>;
+  /**
+   * The mode ranks (PR 4, Nov 30; server mode-ranks.ts): in a ranked Squads lobby while they're recorded, each person's Squads record as
+   * read when they took their seat (by player id; once, never an app's word): their squad's strength, the other squads' expected
+   * results, the level their squad's fill bots play at (fill) and the level a bot plays at in their seat (botAct).
+   */
+  modes?: Record<string, ModeSeat>;
   /**
    * Devices that can take bot work: speed (nodes/s), strikes for wrong answers, jobs given. `fairStrikes`: wrong answers to fair play's
    * work, which stop only its fair-play work (at botWork.strikes), never the bots' (the review's m1).
@@ -507,6 +522,16 @@ export function squadsClosing(r: SquadsRecord, connected: boolean, life = LOBBY_
   if (r.phase === "waiting") return { at: r.activeAt + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: r.activeAt + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
+}
+
+/**
+ * The level a bot plays a seat at: a bot's own; a person's whose Squads record a ranked lobby read (SquadsRecord.modes), at that person's
+ * level (Eric, Nov 9: a leaver's seat "a bot at their level"; core leaverBotSkill), whether they left or missed three in a row; anyone
+ * else's, replacementBotSkill (botSkillOf).
+ */
+export function seatBotSkill(p: SquadPlayer, modes: SquadsRecord["modes"], s: SquadsSettings = SQUADS): number {
+  const seat = p.isBot ? undefined : modes?.[p.id];
+  return seat ? leaverBotSkill(seat.rating) : botSkillOf(p, s);
 }
 
 /** Whether these parties (their sizes) can all be placed in one lobby's squads (formSquads keeps parties whole). */
@@ -734,7 +759,7 @@ export class SquadsCore {
 
   connect(
     token: string | undefined,
-    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge },
+    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null },
   ): { ok: true; playerId: string } | { ok: false; message: string; ended?: true; left?: SquadsLeft } {
     const now = this.io.now();
     this.r.activeAt = now;
@@ -796,6 +821,9 @@ export class SquadsCore {
       ...(opts.admin ? { admin: true as const } : {}),
     });
     if (opts.userId) this.r.accounts[id] = opts.userId;
+    // The mode ranks (PR 4): their Squads record as squads-do.ts read it for this seat, kept before the fill below (its bots' level reads
+    // it). A new seat is taken only while waiting, so never once the bracket has begun; one per account (a second tab takes this seat).
+    if (opts.modeSeat && opts.userId && !Object.entries(this.r.accounts).some(([pid, uid]) => uid === opts.userId && this.r.modes?.[pid])) (this.r.modes ??= {})[id] = opts.modeSeat;
     this.resendTo(id);
     this.sendAll((to) => (to === id ? null : { t: "lobby", lobby: this.lobbyView(id) }));
     // Full, or (someone the matchmaker promised a seat, arriving late) the fill time has passed: it fills now.
@@ -995,7 +1023,7 @@ export class SquadsCore {
     }
     const used = new Set(squads.flatMap((sq) => sq.players.filter((p) => p.isBot).map((p) => p.id)));
     this.r.bots = roster.filter((b) => used.has(b.id));
-    this.r.squads = squads;
+    this.r.squads = this.r.modes ? squads.map((sq) => this.rankedFill(sq, now)) : squads;
     this.r.phase = "filled";
     this.r.filledAt = now;
     this.r.solos = [];
@@ -1674,7 +1702,7 @@ export class SquadsCore {
         }
       }
     }
-    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? botSkillOf(p, this.s) : this.s.replacementBotSkill, this.s);
+    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? seatBotSkill(p, this.r.modes, this.s) : this.s.replacementBotSkill, this.s);
     const cands = candidatesFrom(top, this.s);
     const rng = squadsRng(m.seed, m.key, m.turn, m.half, board, "bot", bot);
     const partner = d.partner ? (half.inputs.choices[d.partner] ?? null) : null;
@@ -2030,11 +2058,14 @@ export class SquadsCore {
     );
   }
 
-  /** Their result is written: placed (their squad's, or resigning) and no longer waiting in the queue. */
+  /**
+   * Their result is written: placed (their squad's, or resigning) and no longer waiting in the queue. A `rankOnly` entry doesn't count:
+   * its reward and picks are written, only its rank waits (the delta review's N1).
+   */
   private resultWritten(id: string): boolean {
     const sq = this.squadOf(id);
     const placed = (!!sq && this.r.placed[sq.id] !== undefined) || this.human(id)?.leftAs?.how === "resigned";
-    return placed && !this.r.rewardQueue.some((r) => r.playerId === id);
+    return placed && !this.r.rewardQueue.some((r) => r.playerId === id && !r.rankOnly);
   }
 
   // ---------------- A match's end ----------------
@@ -2104,6 +2135,20 @@ export class SquadsCore {
     delete lm.arm;
     this.touch(lm);
     this.sendAll((id) => this.matchMessage(lm, id, true));
+  }
+
+  /**
+   * A ranked lobby's squad as it fills (the mode ranks, PR 4; Risks 2 of docs/ideas/mode-ranks.md): its fill bots play at its people's
+   * level (core squadFillBotSkill: their mean Squads rating through the bot curve), so the squad plays at the level its people's ratings
+   * say and no bot's draw reaches anyone's rank. A squad with no person whose record was read keeps its bots' own draws.
+   */
+  private rankedFill(sq: Squad, now: number): Squad {
+    const people = sq.players.flatMap((p) => {
+      const seat = p.isBot ? undefined : this.r.modes?.[p.id];
+      return seat ? [{ id: p.id, record: { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt } }] : [];
+    });
+    const skill = squadFillBotSkill({ people }, now);
+    return skill === null ? sq : { ...sq, players: sq.players.map((p) => (p.isBot ? { ...p, skill } : p)) };
   }
 
   /** Squads whose placement the bracket has just decided: rewards for their people (once each). */
@@ -2256,6 +2301,8 @@ export class SquadsCore {
       }
       delete this.r.accounts[id];
       delete this.r.devices[id];
+      // (Their Squads record as read: read again if they come back, to a new seat.)
+      if (this.r.modes) delete this.r.modes[id];
       this.io.send(id, { t: "left" });
       this.io.close?.(id);
       this.sendAll({ t: "lobby", lobby: this.lobbyView(null) });

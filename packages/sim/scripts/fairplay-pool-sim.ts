@@ -22,10 +22,17 @@
  *
  * POOL_PLAYERS (default 3000), POOL_DAYS (21), POOL_DRAWS (seeds, comma-separated), POOL_RUNS (which runs: see RUNS; each writes
  * <run>.<seeds>.json to POOL_DIR), POOL_REPORT=1 (only the report, merging every file in POOL_DIR), POOL_OUT (the report's path;
- * POOL_OUT=- prints only). The report's numbers ran on GitHub Actions, one runner a run and seed (a temporary workflow, pool-sim.yml at 732146ca).
+ * POOL_OUT=- prints only). SHARD=i/N (batch.yml): plays only every N-th of the runs' (run, seed) pairs, each to <run>.<seed>.json.
+ *
+ * Real games' length (the #1139 review's M2): each game's counted moves are drawn from real Lichess games through the game's own judge
+ * (packages/sim/data/duel-counted.json, from duel-short-games.ts; reports/duel-short-games.md), the bank's longer game cut there, so
+ * resignations, quick losses and decided games come as often as they do in real play. POOL_SHORT=0: the bank's games whole (12 to 36
+ * counted moves), as the first runs had them. The report's numbers ran on GitHub Actions, one runner a run and seed (a temporary workflow, pool-sim.yml at 732146ca; the
+ * rerun on the shipped rules at c191d0ce on claude/anticheat-unify).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { FAIRPLAY, RANKED_1V1, duelAnchor, duelLevel, duelSkip, glickoUpdate, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
+import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type AntiCheatSettings, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
 export interface PoolPos {
@@ -161,6 +168,8 @@ export interface RunOpts {
   reviewDays: number;
   /** Prepared players' moves from memory left out, as the unify design's "theory skipped" would. */
   theory?: boolean;
+  /** The release's counted moves a solid game needs (FAIRPLAY.anticheat.release.minCounted when left out). */
+  minCounted?: number;
   cheatShare: number;
   /** No pool at all (a review changes nothing about who they play): the counterfactual for ratings. */
   noPool?: boolean;
@@ -171,6 +180,13 @@ export function runPool(lib: PoolLib): void {
   const DAYS = Number(process.env.POOL_DAYS ?? 21);
   const DRAWS = (process.env.POOL_DRAWS ?? "2101,2102,2103").split(",").map(Number);
   const { rng, gauss } = lib;
+  // (Real games' counted moves, a side's share at 0 to 29 and 30+: drawn per game, the bank's game cut there. POOL_SHORT=0: whole.)
+  const SHORT = process.env.POOL_SHORT === "0" ? null : (JSON.parse(readFileSync(`${lib.root}packages/sim/data/duel-counted.json`, "utf8")) as { share: number[] }).share;
+  const countedTarget = (): number => {
+    let u = rng();
+    for (let k = 0; k < SHORT!.length - 1; k++) if ((u -= SHORT![k]!) < 0) return k;
+    return Infinity;
+  };
   const clip = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
   const lerp = (base: number, share: number) => base + share * (ENGINE - base);
   const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
@@ -301,6 +317,14 @@ export function runPool(lib: PoolLib): void {
       const engine = prepared ?? (cheat ? cheat(pos, mine, ctx) : null);
       moves.push({ pos, move: engine ?? mine });
     });
+    // (Real games' length: the game ends before its (target + 1)th counted move, as a resignation, a quick loss or a decided game does.)
+    const target = SHORT && !resigned ? countedTarget() : Infinity;
+    if (target < Infinity) {
+      const checked = lib.gameOf({ moves, input: { id: "", at, score: null, rating, opp: null, rd, level, above, anchor: null } }).moves;
+      let n = 0;
+      const cut = checked.findIndex((m) => duelSkip(m) === null && n++ === target);
+      if (cut >= 0) moves.length = cut;
+    }
     const strength = mode === "harder" ? ENGINE : mode === "off" ? ownLevel : k.plays ? k.plays(ctx, ownLevel) : ownLevel;
     return { played: { moves, input: { id: `g${p.n}`, at, score: null, rating, opp: null, rd, level, above, anchor: then?.r ?? null } }, strength, resigned };
   }
@@ -320,9 +344,9 @@ export function runPool(lib: PoolLib): void {
     lib.setSeed(seed);
     const ps = population(o.cheatShare);
     const byId = ps;
-    const dLock = lib.withSet(
-      `fast.one=${D.fast.one * o.lockX},fast.two=${D.fast.two * o.lockX},levels.review=${D.levels.review * o.lockX},above.review.start=${D.above.review.start * o.lockX},above.deep.start=${D.above.deep.start * o.lockX}`,
-    );
+    // (The shipped rules, Dec 2: core anticheat's duelLockSettings and poolRead, at this run's lock and release number.)
+    const dLock = duelLockSettings(o.lockX, D);
+    const shipped = { ...FAIRPLAY.anticheat, lockTimes: o.lockX, release: { ...FAIRPLAY.anticheat.release, games: o.R, minCounted: o.minCounted ?? FAIRPLAY.anticheat.release.minCounted } } as AntiCheatSettings;
     const daily: Daily[] = [];
     const deepOf = (rec: Rec) => (rec.deep ??= lib.deepOf(rec.played));
     const asInput = (rec: Rec, deep: boolean): DuelGameInput => (deep ? { ...rec.input, deep: deepOf(rec) } : rec.input);
@@ -446,7 +470,8 @@ export function runPool(lib: PoolLib): void {
               // (An engine user playing their own moves in the pool, to get out or to lose, is "clean"; one still using the engine there is "cheat".)
               me.poolVs.push(opp ? (opp.kind.honest ? "honest" : (opp.kind.gamer && opp.kind.gamer !== "cycle") || opp.poolMode === "off" ? "clean" : "cheat") : "resident");
               me.poolGames.push(rec);
-              if (me.poolGames.length > D.windowGames) me.poolGames.shift();
+              // (As many as the server reads for the release, FAIRPLAY.anticheat.release.read: short ones are passed over.)
+              if (me.poolGames.length > FAIRPLAY.anticheat.release.read) me.poolGames.shift();
             } else {
               const delta = me.r.rating - old;
               if (opp) me.normalLog.push({ opp: opp.id, delta });
@@ -475,18 +500,20 @@ export function runPool(lib: PoolLib): void {
           } else if (p.phase === "pool" && p.reviewDay === null) {
             const games = p.poolGames.map((r) => asInput(r, true));
             const rating = o.read === "frozen" ? p.snapshot!.rating : p.r.rating;
-            const vc = duelLevel(games, rating, now, dLock);
-            if (vc.level === "review") {
-              lock(p, day, "evidence");
-              continue;
-            }
-            if (p.poolPlayed >= o.R) {
-              if (o.release === "count") release(p, day);
-              else {
-                const counted = p.poolGames.filter((r) => r.input.moves.filter((m) => duelSkip(m) === null).length >= D.fast.minCounted).length;
-                const clean = counted >= Math.min(o.R, D.windowGames) && duelLevel(games, rating, now, D).level === "none";
-                if (clean) release(p, day);
+            if (o.release === "clean") {
+              // The lock, then the release after the newest R pool games, each solid and clean together: the server's own rules.
+              const read = poolRead(games, rating, now, { again: false, locked: false, mode: "1v1" }, 0, shipped, D);
+              if (read.action === "lock") {
+                lock(p, day, "evidence");
+                continue;
               }
+              if (read.action === "release") release(p, day);
+            } else {
+              if (duelLevel(games, rating, now, dLock).level === "review") {
+                lock(p, day, "evidence");
+                continue;
+              }
+              if (p.poolPlayed >= o.R) release(p, day);
             }
           }
         }
@@ -511,6 +538,7 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "lock25", lockX: 2.5 },
     { ...base, name: "lock3", lockX: 3 },
     { ...base, name: "theory", theory: true },
+    { ...base, name: "min8", theory: true, minCounted: 8 },
     { ...base, name: "R7", R: 7 },
     { ...base, name: "R8", R: 8 },
     { ...base, name: "R9", R: 9 },
@@ -523,6 +551,18 @@ export function runPool(lib: PoolLib): void {
   const only = process.env.POOL_RUNS ? new Set(process.env.POOL_RUNS.split(",")) : null;
   const dir = process.env.POOL_DIR ?? `${lib.root}packages/sim/.pool-runs/`;
   mkdirSync(dir, { recursive: true });
+  // (On GitHub's runners, SHARD=i/N: every N-th (run, seed) pair, each to its own file; POOL_REPORT=1 merges them afterwards.)
+  const shard = process.env.SHARD && !process.env.POOL_REPORT ? (process.env.SHARD.split("/").map(Number) as [number, number]) : null;
+  if (shard) {
+    const pairs = RUNS.filter((r) => !only || only.has(r.name)).flatMap((o) => DRAWS.map((seed) => ({ o, seed })));
+    for (const { o, seed } of pairs.filter((_, i) => i % shard[1] === shard[0])) {
+      const t0 = Date.now();
+      const { ps, daily } = run(o, seed);
+      writeFileSync(`${dir}${o.name}.${seed}.json`, JSON.stringify({ o, ps: ps.map(rowOf), daily: [daily] }));
+      console.log(`${o.name} ${seed}: ${Math.round((Date.now() - t0) / 1000)} s`);
+    }
+    return;
+  }
   for (const o of RUNS.filter((r) => !only || only.has(r.name))) {
     if (process.env.POOL_REPORT) break;
     const t0 = Date.now();
@@ -547,7 +587,7 @@ export function runPool(lib: PoolLib): void {
     const parts = files.filter((f) => f.startsWith(`${o.name}.`)).map((f) => JSON.parse(readFileSync(dir + f, "utf8")) as One);
     if (parts.length) results.set(o.name, { o: parts[0]!.o, ps: parts.flatMap((x) => x.ps), daily: parts.flatMap((x) => x.daily) });
   }
-  report(results, PLAYERS, DAYS, DRAWS, lib.root);
+  report(results, PLAYERS, DAYS, DRAWS, lib.root, SHORT);
 }
 
 /** A player as the report reads them (no games kept). */
@@ -577,7 +617,7 @@ function wilson(a: number, n: number): string {
   return `${(1000 * Math.max(0, c - h)).toFixed(1)} to ${(1000 * (c + h)).toFixed(1)}`;
 }
 
-function report(results: Results, players: number, days: number, draws: number[], root: string): void {
+function report(results: Results, players: number, days: number, draws: number[], root: string, short: number[] | null): void {
   const L: string[] = [];
   const main = results.get("main");
   if (!main) {
@@ -608,6 +648,7 @@ function report(results: Results, players: number, days: number, draws: number[]
     lock25: "The same, the lock at 2.5 times today's bars",
     lock3: "The same, the lock at 3 times today's bars",
     theory: "As proposed, with prepared players' moves from memory left out (theory skipped)",
+    min8: "Theory skipped, a solid game 8+ counted moves (the crowd's own bar) instead of 12",
     R7: "As proposed, released after 7 clean games",
     R8: "As proposed, released after 8 clean games",
     R9: "As proposed, released after 9 clean games",
@@ -621,7 +662,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   L.push("# The silent pool and the lock: a simulated launch population (HunChess AntiCheat)");
   L.push("");
   L.push(
-    `Generated by \`packages/sim/scripts/fairplay-pool-sim.ts\` (run inside the 1 v 1 sim: \`POOL=1 npx tsx packages/sim/scripts/fairplay-duel-sim.ts\`; on GitHub Actions, one runner a run and seed). ${players.toLocaleString("en-US")} players, ${(100 * main.o.cheatShare).toFixed(0)}% of them engine users, play ranked 1 v 1 for ${days} days; ${draw} populations drawn (seeds ${draws.join(", ")}) and pooled, ${(players * draw).toLocaleString("en-US")} players and ${sum(main.ps.map((p) => p.n)).toLocaleString("en-US")} games in the proposed run. Every game is played and scored as \`reports/fairplay-duel.md\` describes, with today's bars (\`FAIRPLAY.duel\`). The design is the director's \`notes/briefs/anticheat-unify.md\`; the lock is Eric's (Dec 2).`,
+    `Generated by \`packages/sim/scripts/fairplay-pool-sim.ts\` (run inside the 1 v 1 sim: \`POOL=1 npx tsx packages/sim/scripts/fairplay-duel-sim.ts\`; on GitHub's runners through batch.yml, a shard a run and seed). ${players.toLocaleString("en-US")} players, ${(100 * main.o.cheatShare).toFixed(0)}% of them engine users, play ranked 1 v 1 for ${days} days; ${draw} populations drawn (seeds ${draws.join(", ")}) and pooled, ${(players * draw).toLocaleString("en-US")} players and ${sum(main.ps.map((p) => p.n)).toLocaleString("en-US")} games in the proposed run. Every game is played and scored as \`reports/fairplay-duel.md\` describes, with today's bars (\`FAIRPLAY.duel\`). The design is the director's \`notes/briefs/anticheat-unify.md\`; the lock is Eric's (Dec 2).`,
   );
   L.push("");
   L.push("## In short");
@@ -800,7 +841,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   L.push("");
   L.push("| Run | Honest pooled per 1,000 (prepared players included) | Honest pooled twice | Honest released (median pool games, days) | Honest sent to a person | Engine users locked or sent to a person | Release gamers locked or sent to a person | Release gamers free at the end | Release gamers' normal games after a release (mean) |");
   L.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-  for (const n of ["main", "R7", "R8", "R9", "count", "cleanSame", "live", "heavy", "nopool"]) {
+  for (const n of ["main", "theory", "min8", "R7", "R8", "R9", "count", "cleanSame", "live", "heavy", "nopool"]) {
     const r = results.get(n);
     if (!r) continue;
     const h = honestOf(r.ps);
@@ -837,7 +878,10 @@ function report(results: Results, players: number, days: number, draws: number[]
     `- **Play:** each player plays about 2 games a day on average (from 0.3 to 10, log-normal). Every two hours the players online are paired by rating (within ${NORMAL_GAP}); a pooled player meets another pooled player within ${POOL_GAP} of their rating, or else a resident at their rating that plays as strong as that rating. Results come from Elo's expected score between the two players' strengths that game (an engine user on every move plays at ${ENGINE}); ratings move by Glicko-1 as ranked's do.`,
   );
   L.push(
-    `- **Detection** is today's: \`duelLevel\` over the newest 10 games after every game, the deep check reading every game once a player is at watch. A review verdict pools them. In the pool every game is deep-checked and read at the rating they had when pooled. **The lock** is a review verdict over their newest 10 pool games at ${main.o.lockX} times today's bars (the fast path, the games and past Maia's range alike); a locked player stays pooled until a person decides ${main.o.reviewDays} days later, and the sim assumes the person removes an engine user and clears an honest player. **Released** (proposed): after ${main.o.R} pool games, each with ${D.fast.minCounted} or more counted moves, whose verdict over the newest 10 is below watch. A second pooling within ${AGAIN_DAYS} days goes to a person, as a lock does. A release restores their rating and starts their normal reading afresh, from the top of their rating then.`,
+    `- **Detection** is today's: \`duelLevel\` over the newest 10 games after every game, the deep check reading every game once a player is at watch. A review verdict pools them. In the pool every game is deep-checked and read at the rating they had when pooled. **The lock** is a review verdict over their newest 10 pool games at ${main.o.lockX} times today's bars (the fast path, the games and past Maia's range alike); a locked player stays pooled until a person decides ${main.o.reviewDays} days later, and the sim assumes the person removes an engine user and clears an honest player. **Released** (proposed): once the newest ${main.o.R} solid pool games (each with ${FAIRPLAY.anticheat.release.minCounted} or more counted moves; shorter ones passed over) read below watch together. A second pooling within ${AGAIN_DAYS} days goes to a person, as a lock does. A release restores their rating and starts their normal reading afresh, from the top of their rating then.`,
+  );
+  L.push(
+    `- **Game length:** ${short ? `each game's counted moves are drawn from real Lichess games through the game's own judge (\`reports/duel-short-games.md\`: ${(100 * short.slice(0, FAIRPLAY.anticheat.release.minCounted).reduce((a, b) => a + b, 0)).toFixed(0)}% of sides have fewer than ${FAIRPLAY.anticheat.release.minCounted}), the bank's longer game cut there` : "the bank's games whole (12 to 36 counted moves): no short games"}. The release reads the newest ${main.o.R} solid pool games (${FAIRPLAY.anticheat.release.minCounted}+ counted moves each), passing short ones over.`,
   );
   L.push(
     `- **The release gamers** know the moment they're pooled (the worst case: nobody tells them, though they might guess from their opponents) and copy the engine on every move otherwise: one plays its own moves while pooled, one resigns each pool game five moves after the book, one plays as a person 600 points weaker to lose. A fourth doesn't know and cycles: three games with the engine, then ten without.`,

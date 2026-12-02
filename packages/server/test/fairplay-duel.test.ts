@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, duelDeepGroup } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { duelDeepGroup } from "@chessroyale/anticheat";
 import { DUEL_ENGINE_BUILD, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { legalMoves, type HumanUciEngine } from "@chessroyale/chess";
 import { readFileSync } from "node:fs";

@@ -26,16 +26,18 @@
  * report, a friend action, a shop or locker write) can still leave a row that points at nothing (the decision file's
  * known gaps).
  */
-import { DELETED_ID, identityHashes, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { PAYMENTS } from "@chessroyale/core";
+import { DELETED_ID, getUser, identityHashes, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
-import { eraseMoves, ledgerDownload } from "./ledger.ts";
+import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
 import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
+import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -43,6 +45,10 @@ export interface EraseContext {
   /** The account is banned, in review or in the engine pool: fair play's file on it stays (with these hashed identities). */
   keepFairPlay: boolean;
   identities: [kind: string, hash: string][];
+  /** Who erased it, for fair play's log: "player" (Delete account), "admin:<email>" or "schedule" (an EraseBy's). */
+  by: string;
+  /** Why, for fair play's log. */
+  why: string;
 }
 
 /** One store's part of an account: its share of the download, and what deleting the account does to it. */
@@ -62,9 +68,9 @@ const DAY = 86_400_000;
 
 /** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
 const RESULT_COLUMNS =
-  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
+  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
+const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 
 export const ACCOUNT_STORES: AccountStore[] = [
   {
@@ -75,18 +81,28 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => (u.email ? [stmt("DELETE FROM email_codes WHERE email = ?", u.email)] : []),
   },
   {
+    // Rank Protection's points back (rank-protection.ts): each time rank points were given back to the player (when, the mode, how
+    // many; never the match or whose ban it was). Deleting: they go. Before the results and ranked games below lose the account's name:
+    // an account fair play keeps the case of (banned, in review or pooled) lists what its opponents lost to it, paid if a person bans it.
+    name: "rankProtection",
+    tables: ["rank_protection"],
+    export: (sql, u) => pointsBackDownload(sql, u.id),
+    erase: (u, { now, keepFairPlay }) => pointsBackErase(u.id, keepFairPlay, now),
+  },
+  {
     name: "results",
     tables: ["results"],
     export: (sql, u) => all(sql, `SELECT ${RESULT_COLUMNS} FROM results WHERE user_id = ? ORDER BY played_at, id`, u.id),
     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
-    // game's id) or the player (the rating, a 50 v 50's rank points).
+    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' count and party), and no rank
+    // still to come (`rank_wait`).
     erase: (u) => [
       stmt(
         `INSERT INTO results (user_id, ${KEPT_RESULT})
          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL
+           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL
          FROM results WHERE user_id = ? ORDER BY random()`,
         DELETED_ID,
         u.id,
@@ -206,10 +222,11 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
-    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. Deleting: both are sales records,
-    // kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (above), the refunds here, without the comment.
+    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
+    // (PR 10's log: what and when, never who). Deleting: both are sales records, kept for tax as DELETED_ID's, naming nobody: the purchases
+    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day.
     name: "purchases",
-    tables: ["purchases", "refunds"],
+    tables: ["purchases", "refunds", "payments_log"],
     export: (sql, u) => purchasesDownload(sql, u.id),
     erase: (u) => refundsErase(u.id, DELETED_ID),
   },
@@ -232,18 +249,19 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // Friends, requests, blocks, invites and the caps' counts (friends.ts; docs/areas/accounts.md, "Data stored by
     // friends"). The settings are on the account (users.allow_invites, hide_online). Who has blocked the player isn't
-    // in the download, as the app never shows it either.
+    // in the download, as the app never shows it either. A closed account's name isn't given, as for an opponent in ranked's
+    // games (ranked.ts rankedDownload): it's seen as a deleted one (Dec 2). Its rows stay, as they're still kept.
     name: "friends",
     tables: ["friends", "friend_requests", "blocks", "invites", "friend_limits"],
     export: async (sql, u) => {
       const named = (q: string) => all(sql, q, u.id);
       return {
-        friends: await named("SELECT f.friend_id AS id, u.name, f.since FROM friends f LEFT JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? ORDER BY f.since"),
-        requestsSent: await named("SELECT r.to_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.to_id WHERE r.from_id = ? ORDER BY r.at"),
-        requestsReceived: await named("SELECT r.from_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.at"),
-        blocked: await named("SELECT b.blocked_id AS id, u.name, b.at FROM blocks b LEFT JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? ORDER BY b.at"),
-        invitesSent: await named("SELECT i.to_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.to_id WHERE i.from_id = ?"),
-        invitesReceived: await named("SELECT i.from_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.from_id WHERE i.to_id = ?"),
+        friends: await named("SELECT f.friend_id AS id, u.name, f.since FROM friends f LEFT JOIN users u ON u.id = f.friend_id AND u.closed_at IS NULL WHERE f.user_id = ? ORDER BY f.since"),
+        requestsSent: await named("SELECT r.to_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.to_id AND u.closed_at IS NULL WHERE r.from_id = ? ORDER BY r.at"),
+        requestsReceived: await named("SELECT r.from_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.from_id AND u.closed_at IS NULL WHERE r.to_id = ? ORDER BY r.at"),
+        blocked: await named("SELECT b.blocked_id AS id, u.name, b.at FROM blocks b LEFT JOIN users u ON u.id = b.blocked_id AND u.closed_at IS NULL WHERE b.user_id = ? ORDER BY b.at"),
+        invitesSent: await named("SELECT i.to_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.to_id AND u.closed_at IS NULL WHERE i.from_id = ?"),
+        invitesReceived: await named("SELECT i.from_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.from_id AND u.closed_at IS NULL WHERE i.to_id = ?"),
         limits: await named("SELECT kind, window_start, n FROM friend_limits WHERE user_id = ?"),
       };
     },
@@ -303,32 +321,36 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag, the 1 v 1 level and its rating trail) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
-    // says so). The boss results guard's go with the account whatever its case (fairplay-bosses.ts: never a ban or the pool's).
+    // battles and flag, the 1 v 1 level and its rating trail, the silent pool's row and Rank Protection's events) are left out, as they'd
+    // show how cheating is found: a person answers a request for them (the privacy policy says so). The boss results guard's go with the
+    // account whatever its case (fairplay-bosses.ts: never a ban or the pool's). The pool's row and the events (HunChess AntiCheat,
+    // fairplay-pool.ts) outlive the account with its case (banned, in review or pooled: a person can still decide it, and a ban's points
+    // back still reach the players it beat); otherwise they go, and another player's event names nobody in its place.
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "anticheat_pool", "anticheat_events"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
     }),
-    erase: (u, { now, keepFairPlay, identities }) => {
+    erase: (u, ctx) => {
+      const { now, keepFairPlay, identities } = ctx;
       const gone = [
         ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
       ];
-      if (!keepFairPlay) return [...gone, ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id))];
+      if (!keepFairPlay)
+        return [
+          ...gone,
+          ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_pool", "anticheat_events"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+          stmt("UPDATE anticheat_events SET opp = NULL WHERE opp = ?", u.id),
+        ];
       // Banned, in review or pooled: the file outlives the account, with its identities as they are now (each in its own row;
       // a ban's are already there), so a new account made with one is caught (banCheck).
       return [
         ...gone,
         ...identities.map(([kind, hash]) => stmt("INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) VALUES (?, ?, ?, ?)", kind, hash, u.id, now)),
-        stmt(
-          "INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, 'account deleted', 'player', ?)",
-          u.id,
-          now,
-          "the player deleted their account; its case, log, hashed identities and device markers are kept",
-        ),
+        stmt("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, 'account deleted', ?, ?)", u.id, now, ctx.by, `${ctx.why}; its case, log, hashed identities and device markers are kept`),
       ];
     },
   },
@@ -373,22 +395,148 @@ export async function accountDownload(sql: Sql, user: User, now: number, extra: 
 }
 
 /**
- * Deletes an account: every store's statements, then the account and its sessions (signed out on every device), in
- * one batch, so it's all or nothing. What stays and why: this file's header.
- *
- * TODO(payments PR 9, the refunds UI): before this, the app's delete confirmation offers the refundable amount back (purchases.ts
- * refundable; the design's section 2, "Delete account first offers the refundable amount back"). Today nothing can be bought, so there
- * is never any to offer.
+ * An erase that isn't the player's own Delete account (Dec 2, docs/decisions/2026-12-02-closed-accounts.md): an admin's Erase of a
+ * closed or banned account (payments-admin.ts eraseAccount), or the schedule's of an account closed PAYMENTS.closed.keepDays days ago
+ * (eraseClosed). The same delete path, with its own first statement: the payments_log row (`action`, `detail`: days only, never a time
+ * of day), written only while the account still meets `guard` (SQL on its users row) and its fair-play case is as read; otherwise the
+ * row's `by` is NULL, which the table refuses, so the whole batch is refused and nothing changes (a Reopen, a ban lifted or the account
+ * erased meanwhile). The row then becomes the shared deleted account's with only its day, as every payments_log row of the account does
+ * (purchases.ts refundsErase, later in the same batch).
  */
-export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean } = {}): Promise<{ keptFairPlay: boolean }> {
-  const status = (await caseOf(sql, user.id))?.status;
+export interface EraseBy {
+  /** "admin:<email>" or "schedule": in the payments_log row and fair play's log. */
+  by: string;
+  /** Why, in fair play's log when its file is kept ("an admin erased the account", say). */
+  why: string;
+  guard: Cond;
+  action: string;
+  detail: string;
+}
+
+/** The erase's first statement (EraseBy): its log row, or the batch refused. */
+function eraseGuard(userId: string, status: string | null, e: EraseBy, now: number): Stmt {
+  return stmt(
+    `INSERT INTO payments_log (at, by, user_id, action, detail)
+     SELECT ?, CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ? AND (${e.guard.sql})) AND (SELECT status FROM fairplay_cases WHERE user_id = ?) IS ? THEN ? END, ?, ?, ?`,
+    now,
+    userId,
+    ...e.guard.params,
+    userId,
+    status,
+    e.by,
+    userId,
+    e.action,
+    e.detail,
+  );
+}
+
+/**
+ * Deletes an account: every store's statements, then the account and its sessions (signed out on every device), in
+ * one batch, so it's all or nothing. What stays and why: this file's header. `erasedBy`: an admin's or the schedule's erase (EraseBy),
+ * refused (it throws, nothing changed) when the account no longer meets its guard.
+ */
+export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean; erasedBy?: EraseBy } = {}): Promise<{ keptFairPlay: boolean }> {
+  const status = (await caseOf(sql, user.id))?.status ?? null;
   // (`purgeFairPlay`: a test account, deleted by an admin's call (test-accounts.ts): its case was never evidence about a person.)
   const keepFairPlay = !opts.purgeFairPlay && (status === "banned" || status === "review" || status === "pool");
-  const ctx: EraseContext = { now, keepFairPlay, identities: keepFairPlay ? await identityHashes(user) : [] };
+  const e = opts.erasedBy;
+  const ctx: EraseContext = {
+    now,
+    keepFairPlay,
+    identities: keepFairPlay ? await identityHashes(user) : [],
+    by: e?.by ?? "player",
+    why: e?.why ?? "the player deleted their account",
+  };
   await sql.batch([
+    ...(e ? [eraseGuard(user.id, status, e, now)] : []),
     ...ACCOUNT_STORES.flatMap((s) => s.erase(user, ctx)),
     stmt("DELETE FROM users WHERE id = ?", user.id),
     stmt("DELETE FROM sessions WHERE user_id = ?", user.id),
   ]);
   return { keptFairPlay: keepFairPlay };
+}
+
+const KEEP_DAYS = PAYMENTS.closed.keepDays;
+/** SQL on a users row: closed PAYMENTS.closed.keepDays days or more before ?, the moment Reopen stops (payments-admin.ts reopen's guard). */
+const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
+/**
+ * A failed scheduled erase's mark (the review of #1154, S2): one payments_log row per account, its `op_id` this and the account's id,
+ * its `at` the last failure. The schedule tries accounts without one first, then the ones whose last failure is oldest, so a few that
+ * keep failing never hold up the rest. Visible on the account's page and in the morning digest (alerts.ts). The erase that finally
+ * succeeds keeps it with the account's other payments_log rows (purchases.ts refundsErase: the deleted account's, its day only, no
+ * op_id), so a mark left means the account is still waiting.
+ */
+export const ERASE_FAILED_OP = "erasefail:";
+
+/** A failed scheduled erase's mark (ERASE_FAILED_OP), written or moved to `now`, while the account is still there and due. */
+const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
+  sql.run(
+    `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
+     SELECT ?, 'schedule', ?, 'erase failed', ?, ? || ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND ${PAST_KEEP})
+     ON CONFLICT (op_id) DO UPDATE SET at = excluded.at`,
+    now,
+    id,
+    `${KEEP_DAYS} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
+    ERASE_FAILED_OP,
+    id,
+    id,
+    cutoff,
+  );
+
+/**
+ * Closed accounts whose PAYMENTS.closed.keepDays days have passed (the payments design's call 5: "data kept 90 days for a Reopen, then
+ * erased"), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
+ * run, each in its own batch (one transaction), so a run stays well inside D1's limits. The oldest closing first, but an account whose
+ * erase failed before goes after every other one due (ERASE_FAILED_OP), so one that keeps failing never holds up the rest, in a run or
+ * across runs. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
+ * once). A banned one keeps fair play's file while the ban stands, as Delete account keeps it. `forget`: the live hub forgets the
+ * account (its chat lines and presence), as Delete account's route has it do. Answers how many this run erased, and how many failed: each
+ * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
+ */
+export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
+  const cutoff = now - KEEP_DAYS * DAY;
+  const due = await sql.all<{ id: string }>(
+    `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
+     WHERE ${PAST_KEEP} ORDER BY COALESCE(f.at, 0), u.closed_at, u.id LIMIT ?`,
+    ERASE_FAILED_OP,
+    cutoff,
+    PAYMENTS.closed.erasePerRun,
+  );
+  let erased = 0;
+  let fails = 0;
+  const forgetIt = (id: string) => forget?.(id)?.catch((e: unknown) => console.error(`closed account erased, but the live hub kept its chat lines and presence (${String(e)})`));
+  for (const { id } of due) {
+    const user = await getUser(sql, id);
+    if (!user) continue;
+    const erasedBy: EraseBy = {
+      by: "schedule",
+      why: `erased ${KEEP_DAYS} days after it was closed`,
+      guard: cond(PAST_KEEP, cutoff),
+      action: "erase",
+      detail: `${KEEP_DAYS} days after its closing: erased as Delete account erases it`,
+    };
+    // (Refused by its guard, or its answer lost: reopened meanwhile (skipped); erased meanwhile (gone: by this batch whose answer was
+    // lost, another run or an admin, so the live hub forgets it anyway, and the run whose answer came back counts it); or its fair-play
+    // case changed since the read (tried once more, from a fresh read). Failing again while still due: counted, marked and passed over.)
+    let outcome: "erased" | "gone" | "reopened" | "failed" | null = null;
+    for (let attempt = 0; !outcome; attempt++) {
+      try {
+        await deleteAccount(sql, user, now, { erasedBy });
+        outcome = "erased";
+      } catch (e) {
+        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, cutoff, id);
+        if (!row) outcome = "gone";
+        else if (!row.due) outcome = "reopened";
+        else if (attempt) {
+          outcome = "failed";
+          fails++;
+          failed?.(e);
+          await markFailed(sql, id, now, cutoff).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
+        }
+      }
+    }
+    if (outcome === "erased") erased++;
+    if (outcome === "erased" || outcome === "gone") await forgetIt(id);
+  }
+  return { erased, failed: fails };
 }

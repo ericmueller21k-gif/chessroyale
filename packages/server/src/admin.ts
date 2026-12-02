@@ -9,7 +9,8 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
@@ -19,6 +20,8 @@ import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
+import { dataActions } from "./payments-admin.ts";
+import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
 
 export interface AdminEnv extends AccountEnv {
   /**
@@ -182,6 +185,22 @@ export interface PoolRow {
    */
   release: "suggest" | "twice" | null;
   poolings: number;
+  /**
+   * HunChess AntiCheat (fairplay-pool.ts): when the lock came (pooled until a person removes them; a person reviews them for a ban), and
+   * whether this is a second pooling within FAIRPLAY.anticheat.againDays of a release (a person decides; no automatic release).
+   */
+  locked: number | null;
+  again: boolean;
+  /**
+   * The detection that pooled them (fairplay-pool.ts): "1v1" and "crowd" release on their own by that mode's rule; null is a person's to
+   * release (a pooling from a review, evasion, a row adopted from before Dec 2, or no row). The #1139 delta review's D6.
+   */
+  mode: "1v1" | "crowd" | null;
+  /**
+   * Pooled by the crowd: whether its one look is done (their first FAIRPLAY.release.lookAt pool matches all deep-checked, fairplay.ts
+   * crowdPoolAct). Still pooled past it, they're a person's to release (the #1139 delta 2 review's n1).
+   */
+  looked: boolean;
 }
 
 /**
@@ -195,10 +214,11 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
   const who = `WITH p AS (SELECT c.user_id, c.updated_at, COALESCE((SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = c.user_id AND l.action = 'pool'), c.updated_at) AS since
     FROM fairplay_cases c WHERE c.status = 'pool'${paged ? " AND c.user_id > ?" : ""} ORDER BY ${paged ? "c.user_id" : "c.updated_at DESC, c.user_id"} LIMIT ?)`;
   const whoArgs = [...(paged ? [opts.after] : []), opts.limit ?? 200];
-  const cases = await sql.all<{ user_id: string; updated_at: number; since: number; reason: string | null; by: string | null; name: string; rating: number | null; r1: number | null; r1games: number | null }>(
-    `${who} SELECT p.user_id, p.updated_at, p.since, c.reason, COALESCE(u.name, ?) AS name, u.rating, r.rating AS r1, r.games AS r1games,
+  const cases = await sql.all<{ user_id: string; updated_at: number; since: number; reason: string | null; by: string | null; name: string; rating: number | null; r1: number | null; r1games: number | null; locked: number | null; again: number | null; mode: string | null }>(
+    `${who} SELECT p.user_id, p.updated_at, p.since, c.reason, COALESCE(u.name, ?) AS name, u.rating, r.rating AS r1, r.games AS r1games, ap.locked_at AS locked, ap.again, ap.mode,
        (SELECT l.by FROM fairplay_log l WHERE l.user_id = p.user_id AND l.action = 'pool' ORDER BY l.at DESC, l.id DESC LIMIT 1) AS by
-     FROM p JOIN fairplay_cases c ON c.user_id = p.user_id LEFT JOIN users u ON u.id = p.user_id LEFT JOIN ranked_1v1 r ON r.user_id = p.user_id`,
+     FROM p JOIN fairplay_cases c ON c.user_id = p.user_id LEFT JOIN users u ON u.id = p.user_id LEFT JOIN ranked_1v1 r ON r.user_id = p.user_id
+       LEFT JOIN anticheat_pool ap ON ap.user_id = p.user_id`,
     ...whoArgs,
     DELETED_NAME,
   );
@@ -248,8 +268,18 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
     `${who} SELECT l.user_id, COUNT(*) AS n FROM fairplay_log l JOIN p ON p.user_id = l.user_id WHERE l.action IN ('pool', 'guest pool') GROUP BY l.user_id`,
     ...whoArgs,
   );
+  // (The crowd's one look: whether each crowd pooling's first `release.lookAt` pool matches are all deep-checked, as crowdPoolAct reads them.)
+  const looks = await sql.all<{ user_id: string; n: number; done: number }>(
+    `${who}, f AS (
+       SELECT m.user_id, m.deep_done, ROW_NUMBER() OVER (PARTITION BY m.user_id ORDER BY m.played_at, m.id) AS nth
+       FROM fairplay_matches m JOIN p ON p.user_id = m.user_id JOIN anticheat_pool ap ON ap.user_id = m.user_id WHERE ap.mode = 'crowd' AND m.played_at > ap.since
+     ) SELECT user_id, COUNT(*) AS n, SUM(deep_done = 1) AS done FROM f WHERE nth <= ? GROUP BY user_id`,
+    ...whoArgs,
+    FAIRPLAY.release.lookAt,
+  );
   const by = <T extends { user_id: string }>(rows: T[]) => new Map(rows.map((r) => [r.user_id, r]));
   const poolingsOf = by(poolings);
+  const looksOf = by(looks);
   const onlineOf = by(online);
   const duelsOf = by(duels);
   const rows = cases.map((c): PoolRow => {
@@ -281,6 +311,10 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
       },
       release: null,
       poolings: poolingsOf.get(c.user_id)?.n ?? 1,
+      locked: c.locked,
+      again: c.again === 1,
+      mode: c.mode === "1v1" || c.mode === "crowd" ? c.mode : null,
+      looked: (looksOf.get(c.user_id)?.done ?? 0) >= FAIRPLAY.release.lookAt,
     };
   });
   const rowOf = new Map(rows.map((r) => [r.userId, r]));
@@ -311,7 +345,7 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
     if (m.perf !== null) perfs.set(m.user_id, [...(perfs.get(m.user_id) ?? []), m.perf]);
   }
   for (const [id, ps] of perfs) rowOf.get(id)!.inPool.avgPerf = Math.round(ps.reduce((a, b) => a + b, 0) / ps.length);
-  for (const r of rows) r.release = r.poolings >= 2 ? "twice" : looksHuman(inPoolOf.get(r.userId) ?? [], r.poolings) ? "suggest" : null;
+  for (const r of rows) r.release = r.poolings >= 2 || r.again ? "twice" : r.locked !== null ? null : looksHuman(inPoolOf.get(r.userId) ?? [], r.poolings) ? "suggest" : null;
   const updated = new Map(cases.map((c) => [c.user_id, c.updated_at]));
   return rows.sort((a, b) => (paged ? (a.userId < b.userId ? -1 : 1) : updated.get(b.userId)! - updated.get(a.userId)! || (a.userId < b.userId ? -1 : 1)));
 }
@@ -321,22 +355,26 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
  * ("Release?"), however big the pool. The digest and the pool tab read it, so the quiet ones past the tab's latest 200 are never left
  * out (the review of #1088, N1).
  */
-export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[] }> {
+export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[]; locked: string[] }> {
   const suggest: string[] = [];
+  // (HunChess AntiCheat's lock: pooled until a person removes them, for a person to review for a ban.)
+  const locked: string[] = [];
   let count = 0;
   let after = "";
   for (;;) {
     const page = await poolPlayers(sql, { limit: size, after });
     count += page.length;
     suggest.push(...page.filter((p) => p.release === "suggest").map((p) => p.userId));
-    if (page.length < size) return { count, suggest };
+    locked.push(...page.filter((p) => p.locked !== null).map((p) => p.userId));
+    if (page.length < size) return { count, suggest, locked };
     after = page.at(-1)!.userId;
   }
 }
 
 /**
  * The morning digest's fair-play line (alerts.ts): the boss results guard's flags (new in the last 24 hours listed) and the pooled players
- * who look human now ("Release?": a person's to decide on their page, never automatic), each a link to their page on the review page.
+ * who look human now ("Release?": a person's to decide on their page; the crowd's own pooling has its one automatic look, fairplay.ts
+ * crowdPoolAct), each a link to their page on the review page.
  * Only ids and our own words: nothing a player wrote.
  */
 export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
@@ -351,7 +389,7 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const human = pool.suggest;
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.count}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
@@ -482,6 +520,8 @@ export interface CaseDetail {
   duels: DuelEvidence[];
   /** Their 1 v 1 level now, from their checked games since the case's last decision (core duelLevel; null: a resident, or a deleted account). */
   duel: DuelVerdict | null;
+  /** Rank Protection's points back from their ban (rank-protection.ts): given back so far, to how many players in how many matches, and what waits. */
+  pointsBack: { points: number; players: number; matches: number; waiting: number };
 }
 
 /** Everything about one case: the player, reports, each match's signals and judged picks, the log and appeals. */
@@ -528,6 +568,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   const theCase = kept ?? (await caseOf(sql, userId));
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
   const duel = await duelEvidence(sql, userId);
+  const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: !!(u.email || u.google_sub), email: opts.email ? u.email : null, onlineMatches: online },
@@ -556,6 +597,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     sameDevice,
     duels: duel.games,
     duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel) : null,
+    pointsBack,
   };
 }
 
@@ -608,6 +650,8 @@ export async function handleAdmin(
     if (m && m[2] && request.method === "POST") {
       const b = (await request.json().catch(() => ({}))) as { decision?: unknown; reason?: unknown; notice?: unknown };
       const r = await decide(sql, m[1]!, b.decision, by, b.reason, now, { notice: b.notice, mail });
+      // (A ban's points back, listed in its write: paid now, or by the schedule. rank-protection.ts.)
+      if (r.ok && r.status === "banned") await payPointsBackNow(sql, env, now);
       return r.ok ? json({ ok: true, status: r.status, by }) : json({ message: r.message }, r.status);
     }
     return json({ message: "Not found" }, 404);
@@ -656,6 +700,7 @@ export async function handleAdmin(
         action === "appeal"
           ? await decideAppeal(sql, Number(form.get("appeal")), form.get("outcome"), by, form.get("reply"), now, mail)
           : await decide(sql, m[1]!, action, by, form.get("reason"), now, { notice: form.get("notice"), mail });
+      if (r.ok && "status" in r && r.status === "banned") await payPointsBackNow(sql, env, now);
       note = r.ok ? "Done." : r.message;
     }
     return Response.redirect(`${url.origin}/admin/fairplay/case/${m[1]}?note=${encodeURIComponent(note)}`, 303);
@@ -664,7 +709,8 @@ export async function handleAdmin(
   if (cm) {
     const d = await caseDetail(sql, cm[1]!, { email: true, lines: true });
     const bosses = d ? { flag: await bossFlagOf(sql, cm[1]!), battles: await bossBattles(sql, cm[1]!, 0, BOSS_PAGE_BATTLES) } : null;
-    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!)) : notFound();
+    // (Download and Erase for a closed or banned account, as on the Payments tab: payments-admin.ts dataActions.)
+    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay")), "fairplay") : notFound();
   }
   // The engine pool's download, a file a page (?after=<userId>): pooled players, the evidence and how they do in the pool (JSON, no emails).
   if (url.pathname === "/admin/fairplay/pool.json") {
@@ -694,7 +740,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels));
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels), "fairplay");
   }
   return notFound();
 }
@@ -728,8 +774,19 @@ export function policy() {
 
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const when = (t: number | null | undefined) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "");
-/** An admin page (fair play's, ops'): server-rendered, light and dark, never framed or indexed. */
-export const adminPage = (title: string, body: string) =>
+/** The admin pages with a tab in the bar on top (PR 10): fair play's review and payments, side by side. */
+export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"] } as const;
+/** The bar of admin tabs, `tab` the one open (bold, not a link). */
+const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
+  `<nav class="tabs">${Object.entries(ADMIN_TABS)
+    .map(([k, [name, href]]) => (k === tab ? `<b>${esc(name)}</b>` : `<a href="${href}">${esc(name)}</a>`))
+    .join("")}</nav>`;
+
+/**
+ * An admin page (fair play's, payments', ops'): server-rendered, light and dark, never framed or indexed. `tab`: the page's tab in the bar
+ * on top (fair play's and payments'; the ops page has none). A form with `data-confirm` asks first (the browser's own confirm).
+ */
+export const adminPage = (title: string, body: string, tab?: keyof typeof ADMIN_TABS) =>
   new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title)} · HunChess</title><style>
@@ -744,7 +801,9 @@ td.wrap{white-space:normal;min-width:180px}.pill{display:inline-block;border-rad
 form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text],textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);flex:1 1 260px}
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
-</style></head><body><main>${body}</main></body></html>`,
+nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
+button:disabled{opacity:.45;cursor:default}
+</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script>document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" } },
   );
 
@@ -758,24 +817,37 @@ export const RELEASE_LINES = {
   twice: "Pooled twice: a person decides from the whole history.",
 } as const;
 
+/**
+ * The pool tab's "Pooled by" column: the detection that pooled them and whether its rule still releases them, or a person (the #1139 delta
+ * review's D6). Locked, pooled again (1 v 1: within `againDays` of a release; the crowd: any second pooling, core looksHuman) or past the
+ * crowd's one look, they're a person's (its delta 2 review's n1).
+ */
+function pooledBy(p: Pick<PoolRow, "mode" | "locked" | "again" | "poolings" | "looked">): string {
+  if (!p.mode) return "A person releases them";
+  const who = p.mode === "1v1" ? "1 v 1" : "The crowd";
+  const crowd = p.mode === "crowd";
+  const why = p.locked !== null ? "locked" : p.again || (crowd && p.poolings >= 2) ? "pooled again" : crowd && p.looked ? "its one look is done" : null;
+  return why ? `${who} (${why}: a person releases them)` : `${who} (released on its own)`;
+}
+
 function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: string[]; suggest?: string[] }): string {
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   const row = (p: PoolRow) => {
     const i = p.inPool;
     const hint = poolHint(p);
-    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td class="wrap">${esc(p.why)}</td>
+    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td>${pooledBy(p)}</td><td class="wrap">${esc(p.why)}</td>
 <td>${p.rating ?? "–"} · 1 v 1 ${p.rating1v1 ?? "–"}</td><td>${p.games}</td>
 <td>${p.evidence.atBar} of ${p.evidence.matches} at the bar · ${pct(p.evidence.deepMatch, p.evidence.deepChecked)} of ${p.evidence.deepChecked} near the engine's best · best ${p.evidence.bestPerf ?? "–"} · pooled at ${p.evidence.pooledPerf ?? "–"}</td>
-<td class="wrap">${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>
+<td class="wrap">${p.locked !== null ? `<b class="banned">Locked ${when(p.locked)}: a person reviews them for a ban</b><br>` : ""}${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>
 <td><form method="post" action="/admin/fairplay/case/${esc(p.userId)}"><button class="clear" name="action" value="release">Release</button></form></td></tr>`;
   };
   const size = FAIRPLAY.pool.exportPage;
   const files = ids.length ? Array.from({ length: Math.ceil(ids.length / size) }, (_, f) => `<a href="/admin/fairplay/pool.json${f ? `?after=${encodeURIComponent(ids[f * size - 1]!)}` : ""}">${f * size + 1}–${Math.min(ids.length, (f + 1) * size)}</a>`).join(" · ") : "";
   return `<h2>Engine pool (${ids.length})</h2>
-<p class="muted">Detection's ban level on two matches or more (one opens a review), or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other or bots, in every queue, and see nothing different. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
+<p class="muted">HunChess AntiCheat's silent pool: 1 v 1's review level; the crowd's ban level on two matches or more (one opens a review); or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other, residents (1 v 1, as soon as anyone would) or bots, in every queue, and see nothing different. Their 1 v 1 pool games are deep-checked first: past ${FAIRPLAY.anticheat.lockTimes} times the review bars, or a pool match at the crowd's ban level, they're <b>locked</b> (only a person takes them out; their own moves are no longer scored). Pooled by 1 v 1, they're released on their own after ${FAIRPLAY.anticheat.release.games} pool games of ${FAIRPLAY.anticheat.release.minCounted}+ counted moves that read clean together (shorter ones passed over); pooled by the crowd, if their first ${FAIRPLAY.release.lookAt} pool matches look human now (one look; after it, "Release?" below is yours); either way their 1 v 1 rating is put back. Pooled from a review, by evasion or before Dec 2, and a second pooling within ${FAIRPLAY.anticheat.againDays} days of a release, are for a person. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
 ${suggest.length ? `<p><b class="cleared">${esc(RELEASE_LINES.suggest)}</b> ${suggest.length}: ${suggest.map((id) => `<a href="/admin/fairplay/case/${esc(id)}">${esc(id.slice(0, 8))}</a>`).join(" · ")}</p>` : ""}
-<div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
-${pool.length ? pool.map(row).join("") : `<tr><td colspan="8" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
+<div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Pooled by</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
+${pool.length ? pool.map(row).join("") : `<tr><td colspan="9" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
 }
 
 /** The review page's tab for the boss results guard's flags, and how many battles a player's page lists. */
@@ -875,7 +947,7 @@ ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decisi
 const DUEL_TAB = "1v1";
 /** A bar past Maia's range as text: "17 over one game, 2.5 more for each game after". */
 const aboveBar = (b: { start: number; step: number }) => `${b.start} over one game and ${b.step} more for each game after`;
-const DUEL_ABOUT = `Every ranked 1 v 1 game is checked. Both players' devices score its moves after the opening once it ends, and a player's moves come from the other player's device, checked against their own. Any move the two didn't agree on (one never sent its numbers, they differ, or they ran different builds), and every move in a game against a resident, is scored by our residents' program on the same build. Where a device's numbers differ from ours on the same build, ours stand, and the game shows it with each device's app version${FAIRPLAY.duel.disputeWatch === null ? "; it's never scored, since an honest phone can differ in ways the build doesn't name" : `; in games against ${FAIRPLAY.duel.disputeWatch} different opponents it puts a player at watch`}. Then the human-move check: our residents' program prices every move with Maia-3, a model of how people at each level play, at the level the player was going in (the lower of their rating now and ${FAIRPLAY.duel.human.anchor.games} games ago plus ${FAIRPLAY.duel.human.anchor.growth}, both read generously; after a person's decision on their case, at least the top of their rating then, unless they've dropped below it since). Where the judge's top ${FAIRPLAY.duel.human.fullTop} moves were all sound, our program scores Maia's other likely moves itself before pricing. Evidence is how much likelier their moves are from someone using an engine on part of their moves than from that person (the engine share it reads is "p"; critical moments, where a person at that level usually goes wrong, have their own share). The evidence alone decides. Over their newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days), the strongest run of ${FAIRPLAY.duel.minRun} or more: a watch from ${FAIRPLAY.duel.levels.watch}, a review from ${FAIRPLAY.duel.levels.review} (their rank held). A game read below their rating because of where they were ${FAIRPLAY.duel.human.anchor.games} games before (anchored, as an honest improver's often is) counts toward a watch only. One game can be enough: evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row. A player whose rating with two settled deviations is past the top of Maia's range (${FAIRPLAY.duel.human.levelMax}; from about ${FAIRPLAY.duel.human.levelMax - FAIRPLAY.duel.human.anchor.rdTimes * RANKED_1V1.rating.minRd}) is measured against a weaker person than they are, so those games count only toward their own bars, every run of them in a row: a review from ${aboveBar(FAIRPLAY.duel.above.review)} on the devices' numbers, or ${aboveBar(FAIRPLAY.duel.above.deep)} when the deep check read each of them; a watch from ${aboveBar(FAIRPLAY.duel.above.watch)}. The deep check (the full network on our residents' host) reads reported games and the new games of a player at watch or review. Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the higher level stands. Strength against their rating, results, the climb, mistakes against those a person at their level makes, think time at critical moments and page switches are shown for you to weigh and never scored. Never a ban: a person decides.`;
+const DUEL_ABOUT = `Every ranked 1 v 1 game is checked. Both players' devices score its moves after the opening once it ends, and a player's moves come from the other player's device, checked against their own. Any move the two didn't agree on (one never sent its numbers, they differ, or they ran different builds), and every move in a game against a resident, is scored by our residents' program on the same build. Where a device's numbers differ from ours on the same build, ours stand, and the game shows it with each device's app version${FAIRPLAY.duel.disputeWatch === null ? "; it's never scored, since an honest phone can differ in ways the build doesn't name" : `; in games against ${FAIRPLAY.duel.disputeWatch} different opponents it puts a player at watch`}. Then the human-move check: our residents' program prices every move with Maia-3, a model of how people at each level play, at the level the player was going in (the lower of their rating now and ${FAIRPLAY.duel.human.anchor.games} games ago plus ${FAIRPLAY.duel.human.anchor.growth}, both read generously; after a person's decision on their case, at least the top of their rating then, unless they've dropped below it since). Where the judge's top ${FAIRPLAY.duel.human.fullTop} moves were all sound, our program scores Maia's other likely moves itself before pricing. Evidence is how much likelier their moves are from someone using an engine on part of their moves than from that person (the engine share it reads is "p"; critical moments, where a person at that level usually goes wrong, have their own share). The evidence alone decides. Over their newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days), the strongest run of ${FAIRPLAY.duel.minRun} or more: a watch from ${FAIRPLAY.duel.levels.watch}, a review from ${FAIRPLAY.duel.levels.review} (their rank held). A game read below their rating because of where they were ${FAIRPLAY.duel.human.anchor.games} games before (anchored, as an honest improver's often is) counts toward a watch only. One game can be enough: evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row. A player whose rating with two settled deviations is past the top of Maia's range (${FAIRPLAY.duel.human.levelMax}; from about ${FAIRPLAY.duel.human.levelMax - FAIRPLAY.duel.human.anchor.rdTimes * RANKED_1V1.rating.minRd}) is measured against a weaker person than they are, so those games count only toward their own bars, every run of them in a row: a review from ${aboveBar(FAIRPLAY.duel.above.review)} on the devices' numbers, or ${aboveBar(FAIRPLAY.duel.above.deep)} when the deep check read each of them; a watch from ${aboveBar(FAIRPLAY.duel.above.watch)}. The deep check (the full network on our residents' host) reads reported games and the new games of a player at watch or review. Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the higher level stands. The 2nd/3rd check reads the same moves within Maia's range against someone who plays the engine's 2nd or 3rd choice, which the main check reads as a strong person: a watch from ${FAIRPLAY.duel.second.watch}, a review from ${FAIRPLAY.duel.second.review} over the games not anchored (an anchored game counts toward its watch only). Hard finds (moves near the engine's best past move ${Math.round(FAIRPLAY.duel.finds.from / 2)} where a person at their level rarely finds one, against how many such a person finds: z) and timing (how their think time follows the position's difficulty, against clean players' at their speed: a score) are ${FAIRPLAY.duel.finds.watch === null && FAIRPLAY.duel.timing.watch === null ? "shown for you to weigh and never flag" : "shown, and flag a watch past their bars"}. The list puts reviews first, then each level's strongest reason furthest past its bar. Strength against their rating, results, the climb, mistakes against those a person at their level makes, think time at critical moments and page switches are shown for you to weigh and never scored. Never a ban: a person decides.`;
 
 /** A 1 v 1 level's numbers in one line. */
 function duelNumbers(sg: DuelVerdict["signals"] | null): string {
@@ -891,13 +963,20 @@ function duelNumbers(sg: DuelVerdict["signals"] | null): string {
     : "";
   const anchored = sg.anchoredGames || sg.anchored ? ` · <b>${sg.anchoredGames ?? 1}</b> games read below their rating (anchored: toward a watch only)` : "";
   const m = sg.mistakes;
-  return `evidence <b>${sg.evidence}</b>${sg.reviewEvidence !== sg.evidence ? ` (${sg.reviewEvidence} over the games a review reads)` : ""} over ${sg.runGames} games${sg.read === "deep" ? " (the deep check's read)" : ""}${human}${fast}${above}${anchored}${disputes} · ${pct(sg.best, sg.counted)} of ${sg.counted} moves near the engine's best · hard finds ${sg.hardFinds}/${sg.hard} · facts: strength ${sg.perf ?? "–"} (their rating shows ${sg.expected ?? "–"}) · results ${sg.points}/${sg.rated} (expected ${sg.expectedPoints}${sg.z === null ? "" : `, z ${sg.z}`}) · rating ${sg.from ?? "–"} → ${sg.to ?? "–"}${sg.unexplained === null ? "" : ` (${sg.unexplained} past what a person improves)`} · mistakes ${m ? `${m.made} against ${m.expected} a person makes${m.z === null ? "" : ` (z ${m.z})`}` : "–"} · page switches ${sg.away ?? 0} · ${sg.deep ?? 0} of ${sg.games} games read by the deep check`;
+  // (Dec 2, real games: the 2nd/3rd check, hard finds and timing; rows written before them have none. The #1155 review's S1.)
+  const sec = sg.second ? ` · 2nd/3rd choice <b>${sg.second.evidence}</b> over ${sg.second.moves} moves${sg.second.reviewEvidence !== undefined && sg.second.reviewEvidence !== sg.second.evidence ? ` (${sg.second.reviewEvidence} over the games a review reads)` : ""} (watch ${FAIRPLAY.duel.second.watch}, review ${FAIRPLAY.duel.second.review}, p ${share(sg.second.p)})` : "";
+  const rf = sg.rareFinds;
+  const finds = rf ? ` · hard finds past move ${Math.round(FAIRPLAY.duel.finds.from / 2)}: ${rf.finds} against ${rf.expected} a person finds${rf.z === null ? "" : ` (z ${rf.z})`} over ${rf.moves} moves` : "";
+  const t = sg.timing;
+  const timing = t ? ` · timing ${t.score} over ${t.moves} moves (long thinks against loss ${t.rho ?? "–"}, instant moves ${t.fast === null ? "–" : share(t.fast)}, recaptures ${t.recap ?? "–"}× their usual time)` : "";
+  const top = sg.strongest ? `the strongest reason: <b>${esc(sg.strongest.by)}</b> ${sg.strongest.evidence} against ${sg.strongest.bar} · ` : "";
+  return `${top}evidence <b>${sg.evidence}</b>${sg.reviewEvidence !== sg.evidence ? ` (${sg.reviewEvidence} over the games a review reads)` : ""} over ${sg.runGames} games${sg.read === "deep" ? " (the deep check's read)" : ""}${human}${fast}${above}${anchored}${disputes} · ${pct(sg.best, sg.counted)} of ${sg.counted} moves near the engine's best · hard finds ${sg.hardFinds}/${sg.hard} · facts: strength ${sg.perf ?? "–"} (their rating shows ${sg.expected ?? "–"}) · results ${sg.points}/${sg.rated} (expected ${sg.expectedPoints}${sg.z === null ? "" : `, z ${sg.z}`}) · rating ${sg.from ?? "–"} → ${sg.to ?? "–"}${sg.unexplained === null ? "" : ` (${sg.unexplained} past what a person improves)`} · mistakes ${m ? `${m.made} against ${m.expected} a person makes${m.z === null ? "" : ` (z ${m.z})`}` : "–"} · page switches ${sg.away ?? 0} · ${sg.deep ?? 0} of ${sg.games} games read by the deep check${sec}${finds}${timing}`;
 }
 
-/** The 1 v 1 tab: players at watch or review, the highest evidence first. */
+/** The 1 v 1 tab: players at watch or review, reviews first, then the strongest reason furthest past its bar (duelFlagList). */
 function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
   const row = (r: (typeof rows)[number]) =>
-    `<tr><td><a href="/admin/fairplay/case/${esc(r.userId)}">${esc(r.name ?? DELETED_NAME)}</a></td><td class="${r.level === "review" ? "review" : "watch"}">${esc(r.level)}</td><td>${r.score}</td><td class="${esc(r.status ?? "")}">${esc(r.status ?? "no case")}</td><td class="wrap">${duelNumbers(r.signals)}</td><td>${when(r.at)}</td></tr>`;
+    `<tr><td><a href="/admin/fairplay/case/${esc(r.userId)}">${esc(r.name ?? DELETED_NAME)}</a></td><td class="${r.level === "review" ? "review" : "watch"}">${esc(r.level)}</td><td>${r.signals?.strongest ? `${r.signals.strongest.evidence} <span class="muted">(${esc(r.signals.strongest.by)}, the bar ${r.signals.strongest.bar})</span>` : r.score}</td><td class="${esc(r.status ?? "")}">${esc(r.status ?? "no case")}</td><td class="wrap">${duelNumbers(r.signals)}</td><td>${when(r.at)}</td></tr>`;
   return `<p class="muted">${esc(DUEL_ABOUT)}</p>
 <div class="card scroll"><table><tr><th>Player</th><th>1 v 1 level</th><th>Evidence</th><th>Case</th><th>Signals</th><th>Updated</th></tr>
 ${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
@@ -945,7 +1024,14 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   return `<div class="card">${head}<br>${by}${counts}${lies}${wait}${duelReadHtml("The judge's numbers", c)}${g.deep ? duelReadHtml("The deep check (the full network on our residents' host)", g.deep) : ""}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }): string {
+/** Rank Protection's line on a case (rank-protection.ts): the points their ban gave back, and any still waiting (the next run pays them). */
+function pointsBackCard(p: CaseDetail["pointsBack"]): string {
+  if (!p.matches && !p.waiting) return "";
+  const waiting = p.waiting ? ` · <b>${p.waiting} more waiting</b> (paid by the next run; PAUSE_POINTS_BACK holds them)` : "";
+  return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
+}
+
+function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   const decision = `<form class="row" method="post">
@@ -976,11 +1062,13 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in (Google)") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· ${esc(c.reason)} · updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}` : ""}</div>
 ${appealForm}
+${pointsBackCard(d.pointsBack)}
 ${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post"><input type="text" name="reason" placeholder="Reason (optional)"><button class="clear" name="action" value="release">Release</button></form></div>` : ""}
 <h2>Decide</h2>${decision}
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
 <p class="muted">The button also sends their 20 newest 1 v 1 games (below) to the deep check on our residents' host, ahead of everything else; each takes a few minutes, and its read shows on the game once it's done.</p>
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
+${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports

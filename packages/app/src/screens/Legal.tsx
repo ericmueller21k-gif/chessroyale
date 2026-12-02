@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, RANKED_1V1, SUPPORT_EMAIL } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, dollars } from "@chessroyale/core";
+import { countryNames } from "../handbook/content.ts";
 
 /**
- * The privacy policy and the terms of service, the HunChess Handbook's last two sections (screens/Handbook.tsx; /privacy and /terms
- * open the Handbook at them, /copyright at the terms' copyright line: Eric, Dec 1): drafts written from what
+ * The privacy policy, the terms of service and Contact, the HunChess Handbook's last sections (screens/Handbook.tsx; /privacy, /terms and
+ * /contact open the Handbook at them, /copyright at the terms' copyright line: Eric, Dec 1; the terms' Buying coins and Contact came with
+ * payments PR 11, Dec 2: docs/decisions/2026-12-02-payments-public-pages.md): drafts written from what
  * the code does; the legal calls are ours (Eric, Nov 30: no lawyer needed; docs/decisions/2026-11-30-legal-calls.md). Plain words, short
  * sections. Numbers that live in settings.ts are read from there; the cookie lifetimes are the server's (api.ts,
  * accounts.ts). A PR that changes what the game stores changes these words too.
@@ -11,7 +13,10 @@ import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, RANKED_1V1, 
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "October 16, 2026";
+export const UPDATED = "December 2, 2026";
+
+/** How long a sale's record is kept after its account is deleted, in years (tax records; the decision of Dec 2, payments PR 11). */
+export const SALES_KEEP_YEARS = 7;
 
 /** The report sheet's reason for a name or icon. */
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
@@ -42,7 +47,8 @@ function DraftList() {
       <h4>To decide before it's final (admins only)</h4>
       <ol>
         <li>
-          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box (Eric).
+          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, and a phone number for
+          Contact, which Canada's provinces ask a seller online to give (Eric).
         </li>
         <li>
           <strong>The contact address:</strong> {CONTACT}, one address for everything (Eric, Oct 17). It has to reach a real
@@ -61,8 +67,9 @@ function DraftList() {
           with the US Copyright Office ($6, renewed every 3 years) (Eric).
         </li>
         <li>
-          <strong>Real-money purchases:</strong> none today. The countries are decided (the payments design: the US and Canada first,
-          never Belgium); the refund and consumer-law sections come with the purchases themselves.
+          <strong>Real-money purchases:</strong> none sold yet. Buying coins, the refund policy, prices and Contact are written (Dec 2).
+          Before purchases open: Stripe's email receipts on, and
+          Quebec: coin packs aren't sold there until these pages and the coin screen are in French (Eric's OK; the decision of Dec 2).
         </li>
         <li>
           <strong>EU and UK players:</strong> the legal bases are below ("Why we're allowed to"); transfers under the Standard
@@ -152,17 +159,21 @@ export function Privacy() {
         title="Matches, ratings and ranks"
         what={
           <p>
-            Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1 and 50 v 50 ranks
-            and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
-            each time you left a ranked game early. Games against a bot, and games called off before the first moves, aren't kept.
+            Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1, 50 v 50 and Squads
+            ranks and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
+            each time you left a ranked game early. When an opponent is banned for cheating and we give you back the rank points you lost
+            to them, we keep when it happened, the mode and how many points (never who it was). Games against a bot, and games called
+            off before the first moves, aren't kept.
           </p>
         }
-        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, and balancing the game."
+        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, giving back points lost to cheaters, and balancing the game."
         kept={
           <>
-            with your account. A ranked 1 v 1 game usually {RANKED_1V1.gamesKeepDays} days, and longer only while a fair-play review or
-            a ban appeal of a player in it is open. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your
-            ranks go and your results stay without your name (below).
+            with your account. A ranked 1 v 1 game's moves and think times usually {RANKED_1V1.gamesKeepDays} days, and longer only while
+            a fair-play review or a ban appeal of a player in it is open. The rest of the game's record (who played it, when, how it ended,
+            the rank points it moved and the hidden ratings it started from) stays with your account, so we can give back points you lost
+            to a player we ban later. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your ranks go and your
+            results stay without your name (below).
           </>
         }
       />
@@ -171,6 +182,29 @@ export function Privacy() {
         what={<p>Your items, coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them.</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
         kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
+      />
+      <Item
+        title="Purchases"
+        what={
+          <p>
+            If you buy coins: each purchase, with its pack, price and tax, when you bought it, its order number, how many of its coins
+            you haven't spent, and whether it was refunded or charged back. Stripe's reference for the payment and your card's country,
+            never your card number. Each refund and chargeback, the note you wrote with a refund, and the items you returned. Which age
+            group you're in for buying (under {PAYMENTS.buyers.minAge}, {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, or{" "}
+            {PAYMENTS.buyers.adultAge} or older) and when you told us, never your birth date. How many refunds and chargebacks you've had,
+            whether buying is paused on your account or the account is closed, how often you tapped Buy while it was paused, and
+            whether you hid the coin screen's heads-up.
+          </p>
+        }
+        why="to sell you coins and refund them, keep to the monthly limit for players under 18, stop refunds and chargebacks from being abused, and keep the sales records tax law asks for."
+        kept={
+          <>
+            with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years, under
+            one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
+            chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
+            {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it.
+          </>
+        }
       />
       <Item
         title="The Battle Tower"
@@ -300,6 +334,10 @@ export function Privacy() {
         <li>
           <strong>Resend</strong> sends our emails, so it gets your email address and the message.
         </li>
+        <li>
+          <strong>Stripe</strong> takes payments for coins on its own page, once purchases open. It gets your card details and what
+          else you enter there, and tells us whether the payment went through, the tax and your card's country.
+        </li>
       </ul>
       <p>
         We share data only when the law requires it, and never sell it or share it for advertising. For EU and UK players, your data
@@ -329,6 +367,10 @@ export function Privacy() {
           <strong>Delete it:</strong> Settings → Delete account (below), or email <Mail />.
         </li>
         <li>
+          <strong>If your account is closed or banned,</strong> you can't sign in to Settings, so email <Mail /> from the account's email
+          address to get a copy of its data or to delete it, and a person answers. We send the copy only to that address.
+        </li>
+        <li>
           <strong>Object or restrict:</strong> ask us to stop or limit a use of your data, such as one based on our legitimate interest.
         </li>
         <li>
@@ -346,14 +388,19 @@ export function Privacy() {
         </li>
         <li>
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
-          so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
+          so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
+          rating in each of those games go when its moves do. The record of
           changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
           played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
-          the day's game stays used.
+          the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
           email or Google id and the browser identifiers stay, so a new account can't get around it.
+        </li>
+        <li>
+          <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and
+          then delete it the same way. Until then, other players see it as a deleted account.
         </li>
         <li>
           <strong>Backups</strong> of our database are kept for up to 30 days, and after that what you deleted is gone from them too.
@@ -403,8 +450,9 @@ export function Terms() {
         <li>No second accounts to get around a ban, and no arranging results with other players.</li>
         <li>Don't exploit bugs. Report them.</li>
         <li>
-          We check online moves for engine help, and an account under review is held off the rankings. A banned account can't sign
-          in or play at all. Borderline cases go to a person, and you can appeal a ban at <Mail />.
+          We check online moves for engine help, and an account under review is held off the rankings. While we look into an account,
+          matchmaking may pair it with other players we suspect of cheating. A banned account can't sign in or play at all. Borderline
+          cases go to a person, and you can appeal a ban at <Mail />.
         </li>
       </ul>
 
@@ -428,8 +476,42 @@ export function Terms() {
         <li>They have no cash value and can't be sold, traded or exchanged for money, in the game or outside it.</li>
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
         <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
-        <li>Today items are earned or free and never bought with real money. If that changes, these terms will cover purchases first.</li>
+        <li>
+          Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else costs coins.
+        </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
+      </ul>
+
+      {/* (Payments PR 11, Dec 2: who may buy, the pause, chargebacks and closing, word for word with the code: core's buyAnswer,
+          purchases.ts chargeback and closedSignIn. docs/decisions/2026-12-02-payments-public-pages.md.) */}
+      <h3 id="hb-buying">Buying coins</h3>
+      <ul>
+        <li>
+          Coins you buy are the same as coins you earn, with no cash value. Their prices are in{" "}
+          <a href="#hb-prices">Coins and prices</a>, and the <a href="#hb-refunds">refund policy</a> is part of these terms.
+        </li>
+        <li>
+          To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}. If
+          you're {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, you can spend up to {dollars(PAYMENTS.buyers.minorCapCents)}{" "}
+          before tax in each calendar month. The first time you buy, we ask your birth month and year and keep only which of these
+          groups you're in, and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.
+        </li>
+        <li>You can have one checkout open at a time. Stripe takes the payment, and we never see your card number.</li>
+        <li>We may pause buying on an account without giving a reason, as the refund policy's pause does.</li>
+        <li>
+          Please ask us for a refund before going to your bank. It's quicker, and every chargeback costs us a fee. We never contest a
+          chargeback. Its coins come off your balance, even ones you've spent, so your balance can go below zero, and the coins you earn
+          pay that back before you can spend again. After a first chargeback, the game shows you a message. A second closes the account.
+        </li>
+        <li>
+          If you charged back because we didn't deliver your coins or didn't refund what we owed you, it doesn't count against you.
+          Email <Mail /> and we'll reopen the account or lift the pause.
+        </li>
+        <li>
+          A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
+          {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. Questions
+          about a closed account go to <Mail />.
+        </li>
       </ul>
 
       <h3>Names and drawn icons</h3>
@@ -502,6 +584,35 @@ export function Terms() {
       <h3>Contact</h3>
       <p>
         <Mail />
+      </p>
+    </>
+  );
+}
+
+/**
+ * Contact (payments PR 11, Dec 2): the one address, what to put in an email, and who we are. The postal address and phone are Eric's
+ * to give (`<Blank>`; never his home address or cell: the repo is public). Canada's provinces ask a seller online for both.
+ */
+export function Contact() {
+  return (
+    <>
+      <p>
+        Email <Mail /> about anything: a purchase, a refund, your account, a ban, your data or these pages. A person reads and answers
+        every email.
+      </p>
+      <ul>
+        <li>
+          <strong>About a purchase,</strong> give its order number (it's in Purchases) and what went wrong.
+        </li>
+        <li>
+          <strong>About your account,</strong> write from the email address you sign in with, or tell us you sign in with Google.
+        </li>
+        <li>
+          <strong>Never send</strong> your card number or a sign-in code. We'll never ask for them.
+        </li>
+      </ul>
+      <p>
+        HunChess LLC, <Blank>postal address</Blank>, <Blank>phone</Blank>.
       </p>
     </>
   );

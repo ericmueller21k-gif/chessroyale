@@ -205,6 +205,18 @@ describe("boss powers online", () => {
     expect(L.core.fairMoves("p1").map((m) => !!m.power)).toEqual([false, true, true, true, false]);
   });
 
+  it("fair play's picks: a board's legal moves are counted only where a person picked, so a board nobody picked can't fail the round (the #1139 review's n2)", () => {
+    const L = raid({});
+    crowdMove(L);
+    const before = L.core.fairMoves("p1").length;
+    const r = L.last("p1", "round")!;
+    // (A board only a bot picked, whose position chess.js can't read: before, counting its legal moves threw out of the round.)
+    const report = { boards: [{ boardId: 9, fenBefore: "not a position", scored: [], result: { players: [{ playerId: "bot-1", move: "e2e4", loss: 0, roundScore: 0 }] } }] };
+    expect(r).toBeTruthy();
+    expect(() => (L.core as unknown as { noteFair(r: unknown, m: Map<number, string | null>): void }).noteFair(report, new Map())).not.toThrow();
+    expect(L.core.fairMoves("p1")).toHaveLength(before);
+  });
+
   it("Boingo: his pies kept off by both sides, his splat mark the same for everyone; the funhouse: the host plays the crowd's move once (unscored), the same for everyone, then the board turned for all", () => {
     const L = raid({ bossId: "clown", bossPowerTest: "funhouse" });
     crowdMove(L);

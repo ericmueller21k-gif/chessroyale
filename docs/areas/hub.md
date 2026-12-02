@@ -292,7 +292,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Friends** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md); the rules and data on [accounts.md](accounts.md)):
   - **The friends page** (`/friends`, `screens/Friends.tsx`; Eric, Nov 11, [decision](../decisions/2026-11-11-friends-page.md): it replaced the Nov 9
     pop-up): Back, a search box (names starting with what's typed, any case, from 2 characters, 250 ms after typing stops: `GET /api/friends/search`,
-    public fields only, banned, test accounts and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
+    public fields only, banned, test accounts, closed accounts (seen as deleted ones, Dec 2) and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
     the page (icon, name, level; a tap opens their profile, where Add Friend is), **Private lobby** ("Make one or join with a code": Play with friends'
     sheet), **Online** (each with what they're doing: the app's live line says `?doing=`, core's `ACTIVITIES`,
     kept in the live hub's memory beside "in a match"; Invite) and **Offline** ("Last online 2h ago", Invite greyed), then invites and friend

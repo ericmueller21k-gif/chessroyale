@@ -1060,8 +1060,20 @@ export async function endGaps(page: Page, root: string) {
   }, root);
 }
 
-/** One frame of a crate opening, as `watchOpening` records it. */
-export type OpeningFrame = { t: number; x: number | null; opening: boolean; banner: boolean; room: number | null };
+/**
+ * One frame of a crate opening, as `watchOpening` records it. `line`: the gold line's opacity. `rise`: on the frames the item shows over
+ * the box, the item's middle and the box's top and bottom (client px).
+ */
+export type OpeningFrame = {
+  t: number;
+  x: number | null;
+  opening: boolean;
+  banner: boolean;
+  room: number | null;
+  line: number | null;
+  rise: { y: number; top: number; bottom: number } | null;
+  shown: boolean;
+};
 
 /**
  * Records a crate opening frame by frame (Dec 2, Eric on a boss crate's: "it should function the same";
@@ -1075,14 +1087,28 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
     (window as unknown as { __opening: typeof rec }).__opening = rec;
     const t0 = performance.now();
     const sample = () => {
-      const track = document.querySelector<HTMLElement>(".cox-stage:not(.cox-ahead) .cox-track.sharp");
+      const stage = ".cox-stage:not(.cox-ahead)";
+      const track = document.querySelector<HTMLElement>(`${stage} .cox-track.sharp`);
+      const line = document.querySelector<HTMLElement>(`${stage} .cox-line`);
       const room = (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? null;
+      const item = document.querySelector<HTMLElement>(`${stage} .cox-item`);
+      const box = document.querySelector<HTMLElement>(`${stage} .cox-box`);
+      const body = document.querySelector<HTMLElement>(`${stage} .cox-box-body`);
+      let rise = null;
+      if (item && box && body && Number(getComputedStyle(item).opacity) > 0.01 && Number(getComputedStyle(box).opacity) > 0.5 && Number(getComputedStyle(body).opacity) > 0.5) {
+        const i = item.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        rise = { y: Math.round(i.top + i.height / 2), top: Math.round(b.top), bottom: Math.round(b.bottom) };
+      }
       rec.frames.push({
         t: Math.round(performance.now() - t0),
         x: track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : null,
         opening: document.querySelector(".cox-status")?.textContent === "Opening…",
         banner: !!document.querySelector(".fischer-stage"),
         room,
+        line: line ? Number(getComputedStyle(line).opacity) : null,
+        rise,
+        shown: !!track && !document.querySelector(`${stage}.cox-wait`),
       });
     };
     const tick = () => {
@@ -1106,14 +1132,27 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
 }
 
 /**
- * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip drawn and still under "Opening…" from the
- * layer's first frame, then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
+ * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip laid out, unseen, under "Opening…" from the
+ * layer's first frame; shown once everything is in and held still `stillMs` from its first frame shown; then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
  * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
+ * (Dec 2, Eric on a series crate's: "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md.) The gold
+ * line shows one brightness from the first frame until the spin (it was drawn bright, then dimmed as the strip was set up), and the
+ * item's rise begins inside its box (it came down from above the strip).
  */
-export function expectOpeningStart(frames: OpeningFrame[], pullPx: number) {
+export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: { pullPx: number; stillMs: number }) {
   const at = (f: OpeningFrame) => `at ${f.t} ms: ${JSON.stringify(f)}`;
   expect(frames.length, "frames recorded").toBeGreaterThan(30);
   expect(frames[0], "its first frame: the strip drawn and at rest, under Opening…").toMatchObject({ x: 0, opening: true });
+  // (Until the spin: its own glow starts with it.)
+  const still = frames.slice(0, Math.max(1, frames.findIndex((f) => f.x !== null && f.x < 0)));
+  for (const f of still) expect(f.line!, `the line as on the first frame until the spin ${at(f)}`).toBeCloseTo(frames[0]!.line!, 2);
+  // (Shown only once everything is in, then still for the same beat every time before its pull-back: Eric, Dec 2, "a consistent feel".)
+  const up = frames.find((f) => f.shown);
+  const moves = frames.find((f) => f.x !== null && f.x !== 0);
+  expect(up && moves && moves.t - up.t, `the strip still ${stillMs} ms from its first frame shown ${up && at(up)} to its first move ${moves && at(moves)}`).toBeGreaterThanOrEqual(stillMs - 20);
+  expect(moves!.t - up!.t, `…and no longer ${at(moves!)}`).toBeLessThanOrEqual(stillMs + 250);
+  const rise = frames.find((f) => f.rise);
+  if (rise) expect(rise.rise!.y >= rise.rise!.top && rise.rise!.y <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
   for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);
   // (The first strip only: Transcendent's banner and its second strip come after it stops.)
   const banner = frames.findIndex((f) => f.banner);

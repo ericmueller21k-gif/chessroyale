@@ -23,6 +23,10 @@ import {
   CRATES,
   CRATE_BONUS,
   MYTHIC_CRATE,
+  BUY_LINES,
+  PAYMENTS,
+  dollars,
+  SHOP,
   bonusOddsLine,
   fischerOdds,
   itemDef,
@@ -40,6 +44,7 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   SQUADS,
+  RANK_PROTECTION_TEXT,
   SUPPORT_EMAIL,
   TIERS,
   XP,
@@ -62,6 +67,7 @@ import {
 import { clockLabel, defaultClock } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "./markdown.ts";
 import { powersLine } from "../power-words.ts";
+import { COIN_WORDS, count, gamesOfPlay, price } from "../payments.ts";
 
 /** Everything the Handbook quotes. The defaults are the game's; tests pass changed ones. */
 export interface HandbookSources {
@@ -88,6 +94,10 @@ export interface HandbookSources {
   playCoins: typeof PLAY_COINS;
   quests: typeof QUESTS;
   leaving: { awayMs: number };
+  /** Buying coins: the packs, who may buy, refunds and the pause (PAYMENTS). */
+  payments: typeof PAYMENTS;
+  /** A crate key's price in coins (SHOP.prices.key). */
+  keyPrice: number;
 }
 
 export const HANDBOOK_DEFAULTS: HandbookSources = {
@@ -113,6 +123,8 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   playCoins: PLAY_COINS,
   quests: QUESTS,
   leaving: LEAVING,
+  payments: PAYMENTS,
+  keyPrice: SHOP.prices.key,
 };
 
 // ---------------- Numbers as words ----------------
@@ -156,6 +168,10 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
   - A real person reviews the case before anyone is banned.
   - A banned player can't come back with a new account.
   - Every ban can be appealed.
+- **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
+  - ${RANK_PROTECTION_TEXT.cheaters}
+  - ${RANK_PROTECTION_TEXT.newPairs}.
+  - ${RANK_PROTECTION_TEXT.newLosses.charAt(0).toUpperCase()}${RANK_PROTECTION_TEXT.newLosses.slice(1)}.
 - **Nothing is pay-to-win.** Everything you can earn or buy is cosmetic.
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
@@ -319,7 +335,7 @@ function crates(src: HandbookSources): HandbookSection {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn, and nothing is sold for real money.
+**Everything here is cosmetic.** Items dress your pawn. Crates, keys and items cost coins, and only coins can be bought with real money (see [Coins and prices](#prices)).
 
 - **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
 - **Boss battles can give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
@@ -366,9 +382,64 @@ function xp(src: HandbookSources): HandbookSection {
   };
 }
 
-/** The Handbook's own sections, in order (the privacy policy and the terms follow them on the screen). */
+/** A country's name as the terms say it, from its code (PAYMENTS.buyers.countries). */
+const COUNTRY_NAMES: Readonly<Record<string, string>> = { US: "the United States", CA: "Canada" };
+export const countryNames = (codes: readonly string[]) => list(codes.map((c) => COUNTRY_NAMES[c] ?? c), "or");
+
+/**
+ * Coins and prices (payments PR 11): the coin packs as the coin screen sells them, what a key costs, and, while `PAYMENTS.live` is off,
+ * that they aren't on sale yet. Who may buy is the terms' (`#buying`), said once there.
+ */
+function prices(src: HandbookSources): HandbookSection {
+  const P = src.payments;
+  const rows = P.packs.map((p) => `| ${count(p.coins)} | ${price(p.cents)} | about ${n(gamesOfPlay(p.coins), "game")} of play |`).join("\n");
+  return {
+    id: "prices",
+    title: "Coins and prices",
+    body: `
+${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when purchases open.\n"}
+| Coins | Price | Or earn them in |
+|---|---|---|
+${rows}
+
+- **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
+- **A crate key costs ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}.** Everything in the shop is priced in coins, and coin packs are the only thing sold for real money.
+- **${COIN_WORDS.headsUp}**
+- **Who can buy coins** is in the [terms](#buying).
+`,
+  };
+}
+
+/**
+ * The refund policy (payments PR 11; the design's section 3, PR 9's rules: core's refundOffer and REFUND_LINES, the coin screen's
+ * words). Part of the terms. Every number from PAYMENTS.
+ */
+function refunds(src: HandbookSources): HandbookSection {
+  const P = src.payments;
+  const H = P.hold;
+  const nth = (k: number) => `${k}${k % 10 === 1 && k !== 11 ? "st" : k % 10 === 2 && k !== 12 ? "nd" : k % 10 === 3 && k !== 13 ? "rd" : "th"}`;
+  return {
+    id: "refunds",
+    title: "Refunds",
+    body: `
+**You can refund coins you bought and haven't spent for ${n(P.refundDays, "day")} after you buy them, with no questions asked.** Open **Purchases** from the coin line on your profile or from Settings, and tap **Refund** on the purchase.
+
+- **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
+- **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
+- **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back.
+- **After a refund, you can tell us what we could do better** in an optional box.
+- **Deleting your account** offers your refundable coins back first.
+- **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.
+- **After a ${nth(H.after)} refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${n(H.days, "day")},** and each one after that starts the ${n(H.days, "day")} again. The game gives no reason, and Buy just says "${BUY_LINES.held}" You can still earn and spend coins, and we still refund by email.
+- **Chargebacks, and what they mean for your account,** are in the [terms](#buying).
+`,
+  };
+}
+
+/** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), bosses(src), fairPlay(src), crates(src), xp(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
 }
 
 /**
@@ -383,10 +454,11 @@ export const CREDITS = `
 - **Music and chess sounds:** all original, made for HunChess. Every theme is written note by note, and every chess sound is built from scratch in code. No AI music generators, and nothing copied from anyone else's music.
 `;
 
-/** The two legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's and /terms'). */
+/** The legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's, /terms' and /contact's). */
 export const LEGAL_SECTIONS = [
   { id: "privacy", title: "Privacy policy" },
   { id: "terms", title: "Terms of service" },
+  { id: "contact", title: "Contact" },
 ] as const;
 
 /** The line under the title. */
@@ -394,7 +466,7 @@ export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the ru
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];
-  /** The contents: every section, the Handbook's own and the two legal ones. */
+  /** The contents: every section, the Handbook's own and the legal ones. */
   toc: { id: string; title: string }[];
   credits: Block[];
 }
@@ -404,8 +476,8 @@ export function handbookPage(src: HandbookSources = HANDBOOK_DEFAULTS): Handbook
   return { sections, toc: [...sections.map(({ id, title }) => ({ id, title })), ...LEGAL_SECTIONS], credits: parse(CREDITS) };
 }
 
-/** Every anchor the page's own sections have (theirs and their headings'), the legal sections', and the credits'. */
-export const handbookAnchors = (page: HandbookPage) => [...page.sections.flatMap((s) => [s.id, ...anchorsOf(s.blocks)]), ...LEGAL_SECTIONS.map((s) => s.id), "copyright", "credits"];
+/** Every anchor the page's own sections have (theirs and their headings'), the legal sections' (and the terms' own), and the credits'. */
+export const handbookAnchors = (page: HandbookPage) => [...page.sections.flatMap((s) => [s.id, ...anchorsOf(s.blocks)]), ...LEGAL_SECTIONS.map((s) => s.id), "copyright", "buying", "credits"];
 
 /** The Handbook's own sections as plain text (for review, and the word count). */
 export function handbookPlainText(src: HandbookSources = HANDBOOK_DEFAULTS): string {

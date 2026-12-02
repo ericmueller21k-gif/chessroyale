@@ -13,7 +13,8 @@
  * container instance ("fairplay-1", fairplay-engine.ts), so a match's re-checks never wait behind it.
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
-import { FAIRPLAY, matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 
@@ -131,7 +132,8 @@ interface QueueRow {
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
- * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's).
+ * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
+ * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts).
  */
 export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number } = {}): Promise<{ searches: number; matches: number }> {
   const dp = FAIRPLAY.deep;
@@ -141,7 +143,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const watched = `(c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")})`;
   const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
-     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1)
+     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)
      ORDER BY CASE WHEN c.status = 'review' OR ${watched} THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),

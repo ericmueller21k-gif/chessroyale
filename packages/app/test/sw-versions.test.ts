@@ -95,7 +95,7 @@ function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>
   };
   return {
     fetched,
-    install: () => fire("install", {}),
+    install: (fields: object = {}) => fire("install", fields),
     activate: () => fire("activate", {}),
     loaded: () => fire("message", { data: { type: "brc-loaded" } }),
     get: (path: string) => fire("fetch", { request: { method: "GET", mode: "no-cors", url: ORIGIN + path } }),
@@ -271,6 +271,22 @@ describe("the precache keeps only the file itself (Nov 28, the review of phase 1
     await expect(sw.install()).rejects.toThrow(/precache: \/engine\/x\.js 204/);
     expect(await (await (await store.open(b)).match(APP))!.text()).toBe("app");
     expect(sw.fetched).toEqual([APP, "/engine/x.js"]);
+  });
+});
+
+describe("the API passes this worker by (Dec 2: the town's heartbeat kept an old worker from letting go after a deploy)", () => {
+  it("as it installs, the worker routes every /api/ request straight to the network, where the browser can (Chrome's static routes)", async () => {
+    const routes: unknown[] = [];
+    await worker(V("a"), new FakeCaches(), []).install({ addRoutes: async (r: unknown) => void routes.push(r) });
+    expect(routes).toEqual([[{ condition: { urlPattern: "/api/*" }, source: "network" }]]);
+  });
+  it("a browser without routes, or one that refuses them, still installs, and the fetch handler lets the API pass", async () => {
+    for (const addRoutes of [undefined, () => Promise.reject(new TypeError("no")), () => { throw new TypeError("no"); }]) {
+      const sw = worker(V("a"), new FakeCaches(), [], () => new Response("ok"), [], ["/x.js"]);
+      await expect(sw.install({ addRoutes })).resolves.toBeNull();
+      expect(sw.fetched).toEqual(["/x.js"]);
+      expect(await sw.get("/api/town/here")).toBeNull();
+    }
   });
 });
 

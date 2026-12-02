@@ -35,7 +35,8 @@ export const RANKED_SCHEMA = [
     streak INTEGER NOT NULL DEFAULT 0
   )`,
   // Each ranked game (never an aborted one): its moves (UCI) and each move's thinking time (ms), kept
-  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban). `checked`: fair play's
+  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban); then the row is slimmed
+  // and kept with the account (ranked.ts purgeDuelGames: who, when, the result, the points; Rank Protection's any age). `checked`: fair play's
   // checks of each side's moves, by side (fairplay-duel.ts; its other columns: RANKED_COLUMNS). `nonce`: the recording that wrote it (a game is recorded once).
   // `white_points`, `black_points`: the rank points it moved for each side (null in placements, for a side fair play held,
   // and for games recorded before Oct 28, 2026).
@@ -81,6 +82,8 @@ export const RANKED_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_white ON ranked_1v1_games (white_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_black ON ranked_1v1_games (black_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_ended ON ranked_1v1_games (ended_at)`,
+  // (The 30-day slimming reads only the games it hasn't slimmed yet: ranked.ts purgeDuelGames; Dec 2, the review of #1143, 1.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_full ON ranked_1v1_games (ended_at) WHERE moves != ''`,
 ];
 
 /** Columns added after the table first shipped on a test server (accounts.ts adds them to a table made before). */
@@ -128,13 +131,14 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
 
 /**
  * SQL: the accounts no ranking shows (a list of ids): banned players, players under fair-play review (fairplay.ts's eligibleForRanked:
- * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED) and test accounts
- * (test-accounts.ts). Read from their own few rows (fairplay_cases' status, users_test), never a scan. The season ladder (ladder.ts) and
+ * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED), test accounts
+ * (test-accounts.ts) and closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md).
+ * Read from their own few rows (fairplay_cases' status, users_test, users_closed), never a scan. The season ladder (ladder.ts) and
  * the top tiers' place (topPlace) both leave out exactly these, so a place on the ladder and the tier it gives always agree. A left-out
  * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). (Residents count: real-looking players by design.)
  */
 // (Never a NULL in it: a TEXT primary key may hold one in SQLite, and one NULL would make every `NOT IN` unknown, the ladder empty.)
-export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL)`;
+export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE closed_at IS NOT NULL AND id IS NOT NULL)`;
 
 /** SQL: how many shown ladders there are (no bound values): every ladder (placements done), less the few left out (LEFT_OUT's). */
 export const SHOWN_ALL_SQL = `SELECT (SELECT COUNT(*) FROM ranked_1v1 WHERE ladder IS NOT NULL)
@@ -209,13 +213,14 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     ),
     sql.all<{ ended_at: number; white_id: string; black_id: string; result: string; white_points: number | null; black_points: number | null; name: string | null; email: string | null }>(
       `SELECT g.ended_at, g.white_id, g.black_id, g.result, g.white_points, g.black_points, u.name, u.email FROM ranked_1v1_games g
-       LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
+       LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
        WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
       userId,
       RECENT_GAMES,
     ),
   ]);
-  const opponentOf = (g: (typeof games)[number]) => (g.white_id === userId ? g.black_id : g.white_id);
+  // (An opponent since deleted, or closed (seen as a deleted one, Dec 2: the read finds no name for it), is the shared deleted account.)
+  const opponentOf = (g: (typeof games)[number]) => (g.name === null ? DELETED : g.white_id === userId ? g.black_id : g.white_id);
   const adminIds = new Set(games.filter((g) => admins(g)).map(opponentOf));
   const peak = row && row.games >= RANKED_1V1.placements.games ? (row.peak ?? row.ladder) : null;
   const [looks, rank, peakRank] = await Promise.all([

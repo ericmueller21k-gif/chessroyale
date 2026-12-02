@@ -137,6 +137,9 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   boss_tokens: "user_id boss n",
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
+  anticheat_events: "id at kind user_id game opp points detail",
+  rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
+  anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
   engine_calls: "user_id day n",
@@ -166,6 +169,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   meta: "key value",
   ops_errors: "fingerprint hour source kind message version count first_seen last_seen sample",
   ops_reports: "id at kind account version note diag",
+  payments_log: "id at by user_id action detail op_id",
   purchases: "session_id ref user_id pack coins remaining cents tax_cents payment_intent card_country status refunded_cents created_at paid_at",
   quest_days: "user_id day week reroll_day nonce",
   quest_games: "user_id game attempt at",
@@ -179,7 +183,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   reports: "id reporter target reason at match line line_at",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
-    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp",
+    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
   series_crates: "user_id crate n",
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",
@@ -187,7 +191,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };
@@ -372,7 +376,7 @@ describe("delete my account", () => {
     expect(await count(sql, "fairplay_devices WHERE user_id = ?", a.id)).toBe(1);
     expect(await sql.first("SELECT action, by FROM fairplay_log WHERE user_id = ? ORDER BY id DESC LIMIT 1", a.id)).toEqual({ action: "account deleted", by: "player" });
     // Only fair play's file names her; her words and the evidence are gone.
-    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"])).length).toBe(0);
+    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_events"])).length).toBe(0);
     expect(await count(sql, "fairplay_appeals WHERE user_id = ?", a.id)).toBe(0);
     expect(await count(sql, "fairplay_matches WHERE user_id = ?", a.id)).toBe(0);
     // A new account with her email (normalized: a +tag) is banned again; a new account on her device goes to review.

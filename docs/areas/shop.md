@@ -5,7 +5,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 
 ## How it works today
 
-- **No shop for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): the shop icon, the side menu's Shop & crates and the profile's Open locker show greyed and open the sign-up prompt (so does your pawn, in color); every write under `/api/shop/`, `/api/locker/` and `/api/buy/` refuses a guest with the sign-up line.
+- **No shop for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): the shop icon, the side menu's Shop & crates, the profile's Open locker and its coin line, and Settings → Purchases show greyed and open the sign-up prompt (so does your pawn, in color); every write under `/api/shop/`, `/api/locker/` and `/api/buy/` refuses a guest with the sign-up line.
 
 - **Nothing here changes how a match is played or scored.** Everything is cosmetic.
 - **Its kill switch** (`PAUSE_SHOP`, [ops.md](ops.md) "Kill switches"): while it's set, the Shop and Crates tabs say
@@ -16,6 +16,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Light the free starter) and chat packs (not equipped: you use every pack you own). Prices in coins (God King effects `SHOP.godKing`, 300-400; chat packs `QUICK_CHAT.packPrices`, 100-150; both since Nov 18); `SHOP_FREE` is
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
+- **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
+  the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
+  then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).
 - **Earning coins: play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the payments design's
   section 6, PR 2 of its build): every counted game pays coins with its XP, the same rules and the same batch (`PLAY_COINS` in
   settings.ts, core's `play-coins.ts`, server `play-coins.ts` via `xp.ts grantXp`; the storage and guards: [accounts.md](accounts.md),
@@ -51,6 +54,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   gesture close it (one history step of its own: App.tsx's popstate asks `layerTakesPop` first); no key reaches the screen under
   it (a capture-phase guard), and the pop-ups inside it (the delete dialog, the gambling warning, the shop's note) take their own Escape
   in the capture phase too. Its opener owns it: when that screen goes, so does the layer.
+- **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
+  the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen".
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). **Look only: no purchase is wired**; a price tapped shows the pop-up "Buying opens soon." (Stripe and coin
   purchases come next; who may buy coins is decided on the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "Everything in the shop is 50% off during beta." (from `SHOP.discount`). Then the **special
@@ -95,8 +100,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   ledger op (`bonusLegs`; a retry answers the stored item and bonus, `openedBonus`). **A bonus crate never rolls a bonus** (Eric: "you
   can't just keep crating into other crates"): it's held under its crate's id with a `bonus:` prefix (`series_crates` "bonus:winter-1",
   a `boss_crates` row "bonus:boss-tiger"; no migration: the ledger, a guest's sign-in, erasing and the download carry it as any crate);
-  holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's page:
-  "You have 2 (1 bonus)". **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
+  holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's row
+  in the Crates tab: "You have 2 (1 bonus)" (on the crate's page until Dec 2). **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
   `crate-open/`, `BonusCard` in Crates.tsx; its beats `BONUS` in `timeline.ts`): "BONUS!", the crate (a boss crate's with its token),
   its name, "+1 crate key", OK (back to the item's card; the item's stage dims and its buttons are inert meanwhile and `BONUS.calmMs`,
   300 ms, after OK, so a double tap on OK, which sits over "Open another", opens nothing; the dialog takes the focus and gives it back to
@@ -138,7 +143,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The Mythic Crate** (Nov 27; [2026-11-27-banana-suit-prize.md](../decisions/2026-11-27-banana-suit-prize.md); core's `MYTHIC_CRATE`, look `mythic`):
   every opening a Transcendent spin over the series crates' Legendary (80) and Mythic (20) items, the Banana Suit `MYTHIC_CRATE_ODDS.bananaSuit`
   (2) of the Mythic share (`CrateDef.prize`, `fischerOdds`). Held in `series_crates` ("mythic") and opened with a key by `openCrate`; not in
-  `CRATES`, so no reward or bonus gives it. The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (never behind "Show unowned": nothing hidden), its page saying none can be earned yet; its page and the FAQ show its odds; admins'
+  `CRATES`, so no reward or bonus gives it. The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (behind "Show unowned" since Dec 2, as every crate you don't hold), its page saying none can be earned yet; its page and the FAQ show its odds; admins'
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:
   [2026-11-01-rides-v2.md](../decisions/2026-11-01-rides-v2.md)): items in the `ride` slot, one at a time, that your pawn sits on,
@@ -218,8 +223,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     the same way normal crate animations work"; [2026-11-02-nov2-fixes-b.md](../decisions/2026-11-02-nov2-fixes-b.md)): the Crates tab
     lists the boss crates under **"Boss crates"**, below the others, its boss's token on the crate's corner, its blurb and **"You have
     2"**. Beside the title, **"Show unowned"** (Eric, Nov 24, his exception to "nothing hidden"; [decision](../decisions/2026-11-24-quests-gap.md),
-    `boss-crate-rows.ts`): unchecked by default, only the ones you hold (none: "You have no boss crates yet. Check Show unowned to see them
-    all."); checked, every one, greyed with **"You have none"** at none (a tap still shows what's inside); remembered on this device. Its page says **"You have 2."** or
+    `boss-crate-rows.ts`): unchecked by default, only the ones you hold (since Dec 2 the box covers every crate you don't hold, see the
+    Crates tab's order); checked, every one, greyed with **"You have none"** at none (a tap still shows what's inside); remembered on this device. Its page says **"You have 2."** or
     **"You have none. Babur's shop in the town sells it."**; **"▶ Open"** (greyed at none; no test switches for these) opens it with the
     Crates tab's own strip, unwrap, Fischer Random and reveal, from the crate's own pool (`BOSS_CRATES`); "▶ Open another" greys when none
     is left. The locker's `bossCrates` (crate id → how many). **Opening** (`POST /api/locker/open {crate}` with a boss crate's id:
@@ -237,13 +242,25 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     counts the drops).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
-- **A crate's page** (Nov 27; [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): "▶ Open" sits right under the crate, its box's width (a Welcome Crate's too); a tap on an openable crate's art asks "Open this crate?" first (`Confirm`, MatchMenu; Cancel, Escape or a tap outside closes it, Open starts the opening as the button does); "Colors and purity" opens by default and stays closed once closed (`hunchess-crate-colors-closed`). Test: `e2e/shop.spec.ts` ("a crate page (Nov 27)").
+- **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
+  Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
+  Welcome Crate's) is a dark stage in the crate's own color (`ROOM_TINT`, `BOSS_ROOM_TINT` in Crates.tsx; the same in light mode): the
+  crate's art, larger, with a spotlight, rays, a glow and three twinkling sparkles (`RoomStage`, CSS only), "‹ Crates" in its corner; the
+  name; a gold "▶ Open · 1 key" ("▶ Open" for a boss crate), greyed with its reason under the label when it can't open (no "You have N":
+  the Crates tab's rows say it); **What's inside** (`CrateInside`): a row per tier (its boxes, then the Transcendent spin), each with its
+  gem, chance and item count, a tap opening its items beneath as tiles by tier then name (a spin's tiles each say their chance, as they
+  aren't even), a tile's tap the preview; then two closed rows, "Bonus crates · 25%" (opening to the bonus odds line, the
+  Handbook's words) and "Colors and purity". Every section starts closed and nothing is
+  stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first. Closed, it fits a
+  390 × 844 phone and, with a smaller stage under 760 px of height, a 360 × 740 one. The Welcome Crate's page keeps its rides list under
+  the stage. Test: `e2e/shop.spec.ts` ("a crate page (Dec 2)").
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
   [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: Keys × N and Crates × N; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
-  now."); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; the series
-  crates you don't hold, greyed with a padlock; "Boss crate choice" greyed with none to choose; with the box checked, the boss crates you
-  don't hold); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
+  now."); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; with the box
+  checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
+  choice" greyed at none, the boss crates; unchecked, those are hidden and one line says "Check Show unowned to see the crates you don't
+  have." Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
   reveal seen; its page and its ride stay.
 - **The HunChess Welcome Crate** (Eric, Nov 6; [2026-11-06-welcome-crate.md](../decisions/2026-11-06-welcome-crate.md); core's
@@ -311,9 +328,12 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   layer over the screen it came from (`OpenLayer`): the whole phone screen, or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening
-  over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
+  over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). A crate's
+  page doesn't draw its odds again under it (`CrateOdds`, memoized); the stage reads its sizes before its animations exist and its
+  light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
-  down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th), still and sharp while the answer comes, first pulls back
+  down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; the first strip only, silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.
   Then the winning tier's box drops in, shakes (light leaking from its lid), and its lid bursts off with a beam in the item's tier color;
@@ -418,6 +438,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   can't pass; test a tool many times in a row on its own result.
 - A crate opening is watched frame by frame from every place it opens (its page, a shop's "Open now", the claw machine), and nothing
   under it draws while it's up (`crate-open/cover.ts`; `watchOpening` and `expectOpeningStart` in e2e/helpers.ts). Dec 2.
+- Read an element's size before animating it: a paused animation with a delay already holds its first keyframe (the box read 340 px up).
+  An element's CSS is its animation's first frame, or it flashes as the animation is made. Dec 2.
 
 **Chat packs off (Nov 8, `CHAT_PACKS_SHOP` in settings.ts = false).** The shop has no Chat packs tab and nothing is for sale
 (its Shop tab reads "Nothing is for sale right now."). The quick-chat picker offers only the free default lines. Owned packs

@@ -57,7 +57,9 @@ describe("the table and its column (the migration)", () => {
     const { sql, db, user } = await setup();
     const ann = await user("Ann");
     await recordResult(sql, ann, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "ABCDE" }, T0, { since: T0 - 1 });
-    // A database from before: results without rp, no ranked_modes, the schema's version not yet this one.
+    // A database from before: results without rp (nor Rank Protection's index on it, Dec 2), no ranked_modes, the schema's version not
+    // yet this one.
+    db.exec("DROP INDEX results_lobby_rp");
     db.exec("ALTER TABLE results DROP COLUMN rp");
     db.exec("DROP TABLE ranked_modes");
     db.exec("DELETE FROM meta WHERE key = 'schema'");
@@ -68,6 +70,7 @@ describe("the table and its column (the migration)", () => {
     expect(await results(sql, ann)).toEqual([{ lobby: "ABCDE", rp: null, held: 0 }]);
     const indexes = (await sql.all<{ name: string }>("PRAGMA index_list(ranked_modes)")).map((i) => i.name);
     expect(indexes).toContain("ranked_modes_board");
+    expect((await sql.all<{ name: string }>("PRAGMA index_list(results)")).map((i) => i.name)).toContain("results_lobby_rp");
     expect(schemaParts.COLUMNS.some((c) => c.table === "results" && c.column === "rp")).toBe(true);
   });
 

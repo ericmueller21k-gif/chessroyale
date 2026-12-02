@@ -1,4 +1,4 @@
-import { RANKED_1V1, rankSteps, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, RANK_PROTECTION_LINE, rankSteps, type RankView } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RankEmblem } from "./RankEmblem.tsx";
@@ -50,6 +50,10 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
       <p class="rk-line">
         Each division is {RANKED_1V1.pointsPerDivision} RP. The top two are the top {RANKED_1V1.topTiers.map((t) => t.top).sort((a, b) => b - a).join(" and top ")} players from {RANKED_1V1.topFloor} RP.
         Each rank's Elo is a rough approximation.
+      </p>
+      {/* (Rank Protection, Eric's line: core support.ts. Above the list, which alone scrolls.) */}
+      <p class="rk-line rk-protect">
+        <b>Rank Protection.</b> {RANK_PROTECTION_LINE}
       </p>
       <ol class="rk-list" ref={list}>
         {rankSteps()

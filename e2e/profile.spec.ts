@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { ITEM_DEFS, rankView } from "@chessroyale/core";
-import { asServerAdmin, giveCrates, giveItems, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
@@ -512,4 +512,261 @@ test.describe("your account not loading (Nov 20)", () => {
     await reloaded;
     await expect(notice).toHaveCount(1, { timeout: 5_000 });
   });
+});
+
+/**
+ * Buying coins (payments PR 7, Dec 2; screens/Coins.tsx, docs/decisions/2026-12-02-coin-screen.md): the coin count in the shop opens
+ * the coin screen; its heads-up comes first each time until "Don't show this again" is ticked, then never; the packs greyed by the
+ * server's lines (a tap shows the line); the band question at the first Buy, the stand-in checkout (Stripe's page until PR 8), the
+ * first purchase's one-time pop-up; and your profile's "Total coins N · Refundable N", which opens Purchases with each order number.
+ */
+test("buying coins: the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
+  test.setTimeout(90_000);
+  await asSignedIn(page, "coins");
+  await page.goto("/shop");
+  const pill = page.locator(".shop-coins-buy");
+  const before = Number((await pill.innerText()).replace(/\D/g, ""));
+  const headsUp = page.locator(".coin-heads-up");
+  // Not now: back to the shop; asked again next time.
+  await pill.click();
+  await expect(headsUp).toContainText("Everything in HunChess can be earned by playing.");
+  await headsUp.getByRole("button", { name: "Not now" }).click();
+  await expect(page.locator(".screen.shop")).toBeVisible();
+  await pill.click();
+  await expect(headsUp).toBeVisible();
+  // Ticked: never again (stored on the account: after a reload too).
+  await headsUp.getByLabel("Don't show this again").check();
+  await headsUp.getByRole("button", { name: "Continue" }).click();
+  await expect(headsUp).toHaveCount(0);
+  await page.reload();
+  await pill.click();
+  const packs = page.locator(".coins-pack");
+  await expect(packs).toHaveCount(5);
+  // (The answer is in once the packs are tappable: the band question due, every pack is.)
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
+  await expect(headsUp).toHaveCount(0);
+  await expect(packs.first()).toContainText("or about 6 games of play");
+
+  // The band question, then the stand-in checkout, then the one-time pop-up.
+  await packs.first().locator(".coins-buy").click();
+  const band = page.locator(".coin-band");
+  await expect(band).toContainText("Before you buy coins: when were you born?");
+  await band.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await band.getByLabel("Birth year", { exact: true }).selectOption(String(new Date().getFullYear() - 30));
+  await band.getByRole("button", { name: "Continue" }).click();
+  const checkout = page.locator(".coin-checkout");
+  await expect(checkout).toContainText("200 coins for $1.99");
+  await checkout.getByRole("button", { name: "Pay $1.99" }).click();
+  await expect(page.locator(".coin-first")).toContainText("Your coins are in. Your refundable balance is always in your profile.");
+  await page.locator(".coin-first").getByRole("button", { name: "OK" }).click();
+  const shown = () => page.locator(".coins-page .shop-coins").innerText().then((t) => Number(t.replace(/\D/g, "")));
+  await expect.poll(shown).toBe(before + 200);
+  // A second purchase: no pop-up.
+  await packs.nth(1).locator(".coins-buy").click();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Pay $4.99" }).click();
+  await expect(page.locator(".coins-lead")).toHaveText("520 coins added.");
+  await expect(page.locator(".coin-first")).toHaveCount(0);
+  await expect.poll(shown).toBe(before + 720);
+
+  // Packs greyed per the server's line (16-17 with $10 left this month: the three dearest), each still tappable for its line.
+  const leftLine = "Monthly limit for players under 18: $10 left.";
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        line: null,
+        askBand: false,
+        held: false,
+        leftCents: 1000,
+        headsUp: false,
+        packs: [
+          { id: "coins-200", coins: 200, cents: 199, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: leftLine },
+          { id: "coins-6000", coins: 6000, cents: 4999, line: leftLine },
+        ],
+      },
+    }),
+  );
+  const box = await page.locator(".coins-packs").boundingBox();
+  await page.locator(".coins-page .fd-back").click();
+  await pill.click();
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
+  // (Greyed, never removed: the packs keep their box.)
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  // (aria-disabled, so Playwright won't tap it unforced; a finger can, and the tap shows why.)
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText(leftLine);
+  await expect(page.locator(".coin-checkout")).toHaveCount(0);
+  await page.unroute("**/api/buy");
+
+  // The server's packs, never the app's (review M2): a deploy changed the first pack (250 coins for $2.49) and dropped the last; this
+  // app is older. The screen draws the server's coins and price, the checkout too, and the dropped pack stays in its place, greyed.
+  const changed = { line: null, askBand: false, held: false, leftCents: null, headsUp: false };
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        ...changed,
+        packs: [
+          { id: "coins-200", coins: 250, cents: 249, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: null },
+        ],
+      },
+    }),
+  );
+  await page.locator(".coins-page .fd-back").click();
+  await pill.click();
+  const firstPack = page.locator(".coins-pack[data-pack='coins-200']");
+  await expect(firstPack).toContainText("250 coins");
+  await expect(firstPack.locator(".coins-buy")).toHaveText("$2.49");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  await firstPack.locator(".coins-buy").click();
+  await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
+  await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Cancel" }).click();
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText("That coin pack isn't sold.");
+  await page.unroute("**/api/buy");
+
+  // The profile's line, and Purchases with each order number.
+  await page.goto("/profile");
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText(`Total coins ${(before + 720).toLocaleString("en-US")} · Refundable 720`);
+  await line.click();
+  const rows = page.locator(".purchases-sheet .purchase-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("520 coins");
+  await expect(rows.first()).toContainText("$4.99");
+  await expect(rows.first()).toContainText("Paid");
+  await expect(rows.first().locator(".purchase-order code")).toHaveText(/^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/);
+  // The line's numbers come from one read; when it fails, both show "…", never a made-up 0 (review m3).
+  await page.route("**/api/buy/purchases", (route) => route.fulfill({ status: 500, json: { message: "Something went wrong." } }));
+  await page.reload();
+  await expect(line).toContainText("Total coins … · Refundable …");
+  await page.unroute("**/api/buy/purchases");
+});
+
+test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; the app's own card and buttons (Eric, Dec 2: no FF blue box); every row one height, 320 px too; held, Refund greyed; nothing moves", async ({ page }) => {
+  test.setTimeout(90_000);
+  const me = await asSignedIn(page, "refund");
+  await page.goto("/profile");
+  // Two purchases, through the stand-in checkout (the real rule and credit): the band answered first, as the coin screen does. The first
+  // aged past the 14 days, so its Refund is greyed with the longest reason (three lines at 320 px: the review's finding 8).
+  const origin = new URL(page.url()).origin;
+  const post = (path: string, data: unknown) => page.request.post(path, { headers: { origin, "content-type": "application/json" }, data });
+  expect((await post("/api/buy/band", { band: "18+" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  const days15 = 15 * 86_400_000;
+  await localSql(page, "UPDATE purchases SET paid_at = paid_at - ?, created_at = created_at - ? WHERE user_id = ?", days15, days15, me);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  await page.reload();
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText("Refundable 200");
+  await line.click();
+  const sheet = page.locator(".purchases-sheet");
+  const row = sheet.locator(".purchase-row").first();
+  const refund = row.locator(".purchase-refund");
+  await expect(refund).toHaveText("Refund $1.99 (200 coins)");
+  await expect(row.locator(".purchase-refund-line")).toContainText("You can refund the coins you haven't spent until");
+  const old = sheet.locator(".purchase-row").nth(1);
+  await expect(old.locator(".purchase-refund")).toHaveAttribute("aria-disabled", "true");
+  await expect(old.locator(".purchase-refund-line")).toHaveText("Coins can be refunded for 14 days after you buy them. For anything else, email support@hunchess.com.");
+  const rowBox = await row.boundingBox();
+  // Every row one height, refundable or not, at this width and at 320 px (where the past-14-days line takes three lines).
+  const heights = () => sheet.locator(".purchase-row").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+  const oneHeight = async () => {
+    // (Once the sheet's own slide-in has ended: rows read mid-slide differ by a fraction of a pixel.)
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const at = page.viewportSize()!;
+    for (const width of [at.width, 320]) {
+      await page.setViewportSize({ width, height: at.height });
+      const h = await heights();
+      expect(new Set(h).size, `rows at ${width} px: ${h.join(", ")}`).toBe(1);
+    }
+    await page.setViewportSize(at);
+  };
+  await oneHeight();
+  // The item returns: none bought with coins yet (the coin shop is free while testing), and both returns left.
+  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back.");
+  await expect(sheet.locator(".purchases-returns-empty")).toHaveText("Items you buy with coins show here.");
+
+  // The confirmation: Cancel changes nothing.
+  await refund.click();
+  const ask = page.locator(".purchase-refund-ask");
+  await expect(ask).toContainText("Refund this purchase?");
+  await expect(ask).toContainText("You'll get $1.99 back the way you paid, and 200 coins come off your balance.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await refund.click();
+  // The app's own card and buttons (Eric, Dec 2: "keep our normal color scheme ... we don't want the blue there"): no FF window, no ▶,
+  // each button in the app's font with no hard pixel shadow (finding 5's doubled labels).
+  const plain = async (moment: typeof ask) => {
+    await expect(moment).toHaveClass(/\bfd-sheet\b/);
+    await expect(moment.locator(".ff-window, .ff-button")).toHaveCount(0);
+    await expect(moment).not.toContainText("▶");
+    for (const b of await moment.getByRole("button").all()) {
+      const look = await b.evaluate((el) => ({ font: getComputedStyle(el).fontFamily, shadow: getComputedStyle(el).textShadow }));
+      expect(look.font).toMatch(/^"?Archivo/);
+      expect(look.shadow).toBe("none");
+    }
+  };
+  await plain(ask);
+  await ask.getByRole("button", { name: "Refund" }).click();
+
+  // The message, Eric's words; Submit greyed until there's text; then the thanks.
+  const done = page.locator(".purchase-refunded");
+  await expect(done).toContainText("$1.99 is on its way back to you.");
+  await expect(done).toContainText(
+    "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
+  );
+  const submit = done.getByRole("button", { name: "Submit" });
+  await expect(submit).toBeDisabled();
+  await plain(done);
+  // (Measured once its entrance, the app sheet's slide-in, has ended: a box read mid-slide is off by a fraction of a pixel.)
+  await done.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const doneBox = await done.boundingBox();
+  await done.getByLabel("Your comment (optional)").fill("More bosses, please.");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(done.locator(".coin-dialog-msg")).toHaveText("Thanks! We read every one.");
+  await expect(submit).toBeDisabled();
+  expect((await done.boundingBox())?.height).toBe(doneBox?.height);
+  await done.getByRole("button", { name: "Close" }).click();
+  await expect(done).toHaveCount(0);
+
+  // The row: refunded, its Refund greyed with the reason under it, the same height; the line's refundable is 0.
+  await expect(row.locator(".purchase-status")).toHaveText("Refunded");
+  await expect(refund).toHaveText("Refund");
+  await expect(refund).toHaveAttribute("aria-disabled", "true");
+  await expect(row.locator(".purchase-refund-line")).toHaveText("This purchase has been refunded.");
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
+  expect((await row.boundingBox())?.height).toBe(rowBox?.height);
+  await oneHeight();
+  // A greyed Refund's tap opens nothing.
+  await refund.click({ force: true });
+  await expect(ask).toHaveCount(0);
+  // Escape closes the sheet (no moment over it).
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(line).toContainText("Refundable 0");
+
+  // Held (the 3rd refund or a chargeback; Eric, Dec 2: "abuse quietly greys refunds"): a new purchase's Refund is greyed with the hold's
+  // line, shown and never hidden, and its row keeps the one height.
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  await localSql(page, "UPDATE users SET hold_until = ? WHERE id = ?", Date.now() + 86_400_000, me);
+  await page.reload();
+  await line.click();
+  const held = sheet.locator(".purchase-row").first();
+  await expect(held.locator(".purchase-refund")).toHaveText("Refund");
+  await expect(held.locator(".purchase-refund")).toHaveAttribute("aria-disabled", "true");
+  await expect(held.locator(".purchase-refund-line")).toHaveText("Refunds aren't available on this account. Email support@hunchess.com with the order number.");
+  // And the line counts none refundable while held (the 200 just bought are unspent), so it never points to a greyed Refund.
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
+  await oneHeight();
 });
