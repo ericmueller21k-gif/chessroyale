@@ -1,7 +1,9 @@
-# Delta review: PR #1130's fixes (`82bcf7c0..3595980b`)
+# Delta review: PR #1130's fixes (`82bcf7c0..f2f8c24e`)
 
 Read-only, full lane. **All eight fixes hold. Nothing is High or Medium; there are two Lows.** Locally: `guest-limits.test.ts` 18/18,
 server and app typecheck clean, landing's "the email boxes" e2e passes (phone). CI was still running at review time; chess passed.
+`f2f8c24e` (the director's) changes only the test: `front-door.spec.ts`'s signed-in Settings sections now include EMAIL before TESTING. That
+matches `Settings.tsx`, guards no eric.md rule, and is listed in the PR body.
 
 **Revert probes.** Each one fails the new test. **1:** with the old erase back, "deleting the guest's account doesn't give the day back"
 fails. **6:** without `!holds`, "a seated guest back after the XP day turns" fails. **2, server:** with the check's boxes ignored, 3 email
