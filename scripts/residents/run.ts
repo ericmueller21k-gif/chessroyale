@@ -44,7 +44,8 @@ import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
 import { profilesFor } from "./profiles.ts";
-import { QueueGate, Resident, Stats, type State, type World } from "./resident.ts";
+import { QueueGate } from "./gate.ts";
+import { Resident, Stats, type State, type World } from "./resident.ts";
 import { Scheduler } from "./schedule.ts";
 
 // ---------------- Options ----------------
