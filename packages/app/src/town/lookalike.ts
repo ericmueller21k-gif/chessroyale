@@ -17,6 +17,7 @@ import {
   awning, box, character, cornice, doorAt, flatRoof, flowerBox, gable, gableRoof, MAT, paletteOf, quadF, sideArt, SQ, vaultRoof, WARM, windowAt,
   type Colourway, type Face, type Mat, type Piece, type TownBox,
 } from "./town-kit.ts";
+import { shopFront } from "./shop-front.ts";
 
 /** A look-alike's recipe: its seed (every choice), its width (px), its height class and, at a corner, which side is a second front. */
 export interface LookSpec {
@@ -37,6 +38,8 @@ export interface LookSpec {
   floors?: number;
   /** Free-standing (a skyline tower): windows on both sides, not party walls. */
   free?: boolean;
+  /** The town's shop (Dec 2, shop-front.ts): drawn as the storefront, at this width and depth. */
+  store?: boolean;
 }
 
 // ---- The colours (dark, mid, light): warm cartoon walls, roofs, doors and awnings.
@@ -102,6 +105,7 @@ const cache = new Map<string, { box: TownBox; parts: LookParts }>();
 
 /** The look-alike for a recipe (made once a recipe). */
 export function lookalike(spec: LookSpec): TownBox {
+  if (spec.store) return shopFront(spec);
   return lookalikeWith(spec).box;
 }
 export function lookalikeWith(spec: LookSpec): { box: TownBox; parts: LookParts } {
