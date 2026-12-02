@@ -1372,8 +1372,8 @@ share: stalls of 2 to 4 s on every rerun of the shard, and longer ones now and t
 **How it was found:** a probe asked the server for `/api/status` every 100 ms beside the real specs, and `/proc` was sampled every half
 second for each process's CPU, state and priority. During each stall the server's thread was runnable and barely ran. Raising its
 nice alone did nothing in the container (it counts only inside the session's group); dropping Chromium's own boosts made it worse;
-raising the session's group fixed it. The same files in Playwright's image on GitHub's runners gave CI's numbers.
+raising the server's session group fixed it locally, and lowering the browsers fixed it on CI too. The same files in Playwright's image on GitHub's runners gave CI's numbers.
 
-**The fix:** run as root, the server starts above the browsers (its session's group and its nice at -10). Giving CI's container
-SYS_NICE so the same could take there was tried and dropped: Chromium used it too, and a page's own script went unanswered for 55 s.
-CI's shorter stalls stay open. docs/decisions/2026-12-02-e2e-server-autogroup.md.
+**The fix:** Chromium starts a step below the server, at nice +10 and in a session group at +10, which needs no privilege. Raising
+the server instead was tried first and dropped: on CI it needs SYS_NICE, Chromium used that too, and a page's own script went
+unanswered for 55 s. docs/decisions/2026-12-02-e2e-server-autogroup.md.

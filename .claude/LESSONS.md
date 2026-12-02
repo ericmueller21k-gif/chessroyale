@@ -430,8 +430,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A server starved by the browsers beside it** (Dec 2, [story](../docs/history/lessons.md#a-server-starved-by-the-browsers-beside-it-dec-2-2026)):
   - A test that failed waiting on the server (home not drawn, a fetch slow, "recovered on attempt 2" in the job log) is first read as
     the server's CPU: probe its answer time beside the specs and sample its CPU from `/proc`, before touching the test or the app.
-  - The e2e server keeps its place above the browsers in a helper's container (playwright.config.ts); a change to how it's started
-    keeps it there. Never give CI's browsers SYS_NICE: Chromium then raises its own threads and starved a page's script for 55 s.
+  - The browsers run a step below the e2e server (`e2e/browser-nice.sh`, playwright.config.ts); a change to how either starts keeps
+    it so. Lower the browsers, never raise the server: raising needs SYS_NICE, and Chromium then raises its own threads too (a page's
+    script went unanswered for 55 s on CI).
 
 ## Eric's rules hold
 

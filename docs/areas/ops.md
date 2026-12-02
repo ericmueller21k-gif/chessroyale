@@ -113,9 +113,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     simulating Playwright's order (project by project, files by name, 2 workers). Inside a file the tests run in order. Each runner builds the app once (`E2E_PREBUILT=1` tells Playwright's web server to start
     wrangler without building again) and serves it with the same `wrangler dev` and test variables as locally
     (`playwright.config.ts`; first `e2e/dev-proxy-retry.mjs`, so wrangler's dev proxy sends a request again after a dropped
-    connection to the Worker whatever its method, not GET and HEAD only: Nov 14, the town beat's stray 500s). Run as root, the server starts
-    at nice -10 (its process and its session's autogroup; a no-op on CI's container, which has no SYS_NICE): two browsers drawing
-    the town held it off the CPU for seconds (Dec 2, [decision](../decisions/2026-12-02-e2e-server-autogroup.md)). A test tagged `@phone-only` (logic, server and flow; Nov 6) skips the desktop project (one way to run a test once: the tag, or a skip off the desktop, never both: ten online specs carried both and never ran, Nov 6-29);
+    connection to the Worker whatever its method, not GET and HEAD only: Nov 14, the town beat's stray 500s). Chromium starts through
+    `e2e/browser-nice.sh`, a step below the server (nice +10 and its autogroup +10; no privilege needed): two browsers drawing the town
+    held the server off the CPU for seconds (Dec 2, [decision](../decisions/2026-12-02-e2e-server-autogroup.md)). A test tagged `@phone-only` (logic, server and flow; Nov 6) skips the desktop project (one way to run a test once: the tag, or a skip off the desktop, never both: ten online specs carried both and never ran, Nov 6-29);
     layout, the board, home, desktop input (mouse drags, the wheel, arrow keys) and every guard test of `docs/rules/eric.md` run
     on both (Nov 10: long boss intros, room tours and town flows went phone-only). No spec file over about 6 minutes a project:
     split a long one in two (autochess, crowd; Nov 10). 2 workers per runner, as locally
