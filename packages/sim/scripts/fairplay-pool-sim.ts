@@ -22,7 +22,7 @@
  *
  * POOL_PLAYERS (default 3000), POOL_DAYS (21), POOL_DRAWS (seeds, comma-separated), POOL_RUNS (which runs: see RUNS; each writes
  * <run>.<seeds>.json to POOL_DIR), POOL_REPORT=1 (only the report, merging every file in POOL_DIR), POOL_OUT (the report's path;
- * POOL_OUT=- prints only). On GitHub Actions: .github/workflows/pool-sim.yml (temporary), one runner a run and seed.
+ * POOL_OUT=- prints only). The report's numbers ran on GitHub Actions, one runner a run and seed (a temporary workflow, pool-sim.yml at 732146ca).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, duelAnchor, duelLevel, duelSkip, glickoUpdate, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/core";
@@ -719,7 +719,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   if (lv) {
     const lh = honestOf(lv.ps).filter((p) => p.poolTimes > 0 && !isPrep(p));
     L.push(
-      `- **Read pool games at the rating they had when pooled.** Read at the rating in the pool instead, which falls as they lose, ${lockedEv(lh).length} honest players reached the lock (against ${lockedEv(hn).length}) and ${lh.filter((p) => p.phase === "pool").length} were still pooled at the end (against ${hn.filter((p) => p.phase === "pool").length}).`,
+      `- **Which rating pool games are read at made no real difference.** Read at the rating in the pool, which falls as they lose, instead of the rating they had when pooled, ${lockedEv(lh).length} honest players reached the lock (against ${lockedEv(hn).length}) and ${lh.filter((p) => p.phase === "pool").length} were still pooled at the end (against ${hn.filter((p) => p.phase === "pool").length}). The rating they had when pooled is the simpler one to keep, since it's the one a release restores.`,
     );
   }
   L.push("");
@@ -783,14 +783,15 @@ function report(results: Results, players: number, days: number, draws: number[]
   L.push("");
   L.push("## The lock's bar");
   L.push("");
-  L.push("| Run | Honest players locked (prepared players aside) | Prepared players locked | Engine users pooled who were locked | Pool games to the lock (median) | Switch-off engine users locked |");
+  L.push("| Run | Honest players locked (prepared players aside) | Prepared players locked | Pooled engine users still cheating there who were locked | Pool games to the lock (median) | Switch-off engine users locked |");
   L.push("| --- | --- | --- | --- | --- | --- |");
   for (const n of [...lockRuns, "theory"].filter((x) => results.has(x))) {
     const r = results.get(n)!;
     const h = honestOf(r.ps);
     const cp = cheatOf(r.ps).filter((p) => p.poolTimes > 0);
+    const still = cp.filter((p) => p.poolMode !== "off" && !p.gamer);
     const offs = cp.filter((p) => p.poolMode === "off");
-    L.push(`| ${label[n]} | ${lockedEv(h.filter((p) => !isPrep(p))).length} of ${h.filter((p) => !isPrep(p)).length.toLocaleString("en-US")} | ${lockedEv(h.filter(isPrep)).length} of ${h.filter(isPrep).length} | ${pc(lockedEv(cp).length, cp.length)} | ${f0(median(lockedEv(cp).map((p) => p.confirmedAt!)))} | ${pc(lockedEv(offs).length, offs.length)} |`);
+    L.push(`| ${label[n]} | ${lockedEv(h.filter((p) => !isPrep(p))).length} of ${h.filter((p) => !isPrep(p)).length.toLocaleString("en-US")} | ${lockedEv(h.filter(isPrep)).length} of ${h.filter(isPrep).length} | ${pc(lockedEv(still).length, still.length)} | ${f0(median(lockedEv(still).map((p) => p.confirmedAt!)))} | ${pc(lockedEv(offs).length, offs.length)} |`);
   }
   L.push("");
 
