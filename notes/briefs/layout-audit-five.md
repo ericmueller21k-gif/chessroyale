@@ -3,7 +3,7 @@
 Eric, Dec 2: "I don't know how many different screen sizes we have, or ratios ... we should be able to just fit everything within 4 to 5
 different known like ratios, even probably less ... cause now I have to go to mobile and see how this looks." Today he found: a God King
 banner shifting the whole page, a small results board with empty space, speech bubbles over faces, Dash's steal flying off the bottom.
-1. Define the five viewports (phone 390 × 844, phone landscape 844 × 390, tablet 1024 × 1366, laptop 1366 × 768, wide desktop 2048 ×
+1. Define the five viewports (small phone 360 × 740, phone 390 × 844, big phone 430 × 932, laptop 1366 × 768, wide desktop 2048 ×
    1152) in one place (e2e helpers or a `scripts/layout-stills.ts`) so every check and still uses them.
 2. A stills tool: `npm run stills:layout -- <out>` that opens every main screen at all five (home, town, a solo boss battle at its start
    and mid-power, the God King's play-move banner, results (win and loss), shop and crates, the coin pop-up, a crate opening, the

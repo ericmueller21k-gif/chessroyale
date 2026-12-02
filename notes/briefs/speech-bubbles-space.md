@@ -16,7 +16,7 @@ dock, `characters/*-lines.ts`), and Dash's steal (`characters/dash*`, effects).
 2. **Dash's steal:** the time he steals visibly leaves the player's clock, travels across the board and lands in his clock at the top,
    at every viewport (it never leaves the screen); the "+N"/"−N" next to the clocks is drawn at the clocks' own digit size.
 3. **Viewports** (Eric: "we should be able to just fit everything within 4 to 5 different known ratios"): use these five and say them in
-   the PR: phone 390 × 844, phone landscape 844 × 390, tablet 1024 × 1366, laptop 1366 × 768, wide desktop 2048 × 1152 (≈ Eric's). Stills
+   the PR: small phone 360 × 740, phone 390 × 844, big phone 430 × 932, laptop 1366 × 768, wide desktop 2048 × 1152 (≈ Eric's). Stills
    of each (a boss line, the God King's line, Dash's steal mid-flight) on `stills/bubbles-and-steal`.
 Watch the animation frame by frame (`npm run frames:boss`). Tests: one check in the boss smoke or Dash's spec that a line's bubble doesn't
 overlap its speaker's head box and stays on screen at two viewports; the steal's flight stays inside the window. Lane: boss lane (targeted
