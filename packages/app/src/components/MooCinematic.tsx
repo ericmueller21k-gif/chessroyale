@@ -15,7 +15,8 @@
  * Two pictures in one sheet (characters/moo-cinematic.png: the field's four frames, its stars twinkling, and the close-up's five,
  * normal to white eyes; drawn on claude/boss-art: scripts/boss-art/out/arena-moo-field and scripts/boss-art/moo-closeup), the field's
  * moon rising between the field's sky without it and its front, all three lifted from its pixels into one picture
- * (characters/moo-field-layers.png, scripts/lift-moo-field.py), his own sprite over the field, and opacities:
+ * (characters/moo-field-layers.png, scripts/lift-moo-field.py) and drawn together on the field's one canvas (Dec 2), his own sprite
+ * over the field, and opacities:
  * no filters. The light is the Hidden Boss's (recluse-light.ts), on one canvas the size of the screen drawn in its worker, off the
  * main thread, only while it's up. Everything from the moment's start, so a screen drawn
  * later carries on (a device that first sees it as it rejoins skips it: Moo.tsx, fullMoonMoment). While the field is up it takes
@@ -49,7 +50,6 @@ const CLOSE = [4, 5, 6, 7, 8];
 const SKY = [0, 1, 2, 3];
 const FRONT = [4, 5, 6, 7];
 const MOON_FRAME = 8;
-const LAYER_FRAMES = 9;
 /** Where he stands in the field (art pixels): the field was drawn with this patch clear for him. */
 const SPOT: readonly [number, number] = [100, 205];
 
@@ -174,23 +174,47 @@ function spotBox(): Box | null {
 }
 
 /**
- * The pictures fetched and decoded ahead, as his battle starts (Moo.tsx, prewarmMoo): never a blank first frame. The rising moon's
- * layers are drawn only once their picture has decoded (`layersReady`); a Full Moon that comes before then (a cold load, a slow
- * network) draws the field's own single picture for its whole rise instead, its moon already in place behind the hills, so no frame
- * ever shows the moon without the land over it.
+ * The pictures fetched ahead, as his battle starts (Moo.tsx, prewarmMoo): `src` once it can be drawn (loaded, then kept decoded as a
+ * bitmap, the Stranger's way: Stranger.tsx, sheetOf). The field is drawn on one canvas from them (`drawField`), every layer of a frame
+ * in one go, so the moon and the land always show on the same frame (Eric, Dec 2; docs/decisions/2026-12-02-moo-moon-sync.md).
  */
-let sheet: HTMLImageElement[] | null = null;
-let layersReady = false;
+type Pic = { src: CanvasImageSource | null };
+let pics: { sheet: Pic; layers: Pic } | null = null;
+function load(url: string): Pic {
+  const pic: Pic = { src: null };
+  const img = new Image();
+  img.onload = () => {
+    pic.src = img;
+    if (typeof createImageBitmap === "function") createImageBitmap(img).then((b) => (pic.src = b), () => undefined);
+  };
+  img.src = url;
+  return pic;
+}
 export function prewarmCinematic(): void {
-  if (sheet || typeof Image === "undefined") return;
-  sheet = [sheetUrl, layersUrl].map((src) => {
-    const im = new Image();
-    im.src = src;
-    const ok = im.decode ? im.decode() : new Promise<void>((res, rej) => ((im.onload = () => res()), (im.onerror = rej)));
-    if (src === layersUrl) ok.then(() => (layersReady = true)).catch(() => undefined);
-    else ok.catch(() => undefined);
-    return im;
-  });
+  if (pics || typeof Image === "undefined") return;
+  pics = { sheet: load(sheetUrl), layers: load(layersUrl) };
+}
+
+/**
+ * The field at one frame (`frame`), on its canvas (`cv`): its sky without the moon, the moon (`moon`: its box on the canvas)
+ * and its front, all from the layers' picture, or (`moon` null) the field's own picture with its moon in place. Nothing until the
+ * picture it needs can be drawn. Every layer is drawn here at once, and the canvas fades as one (its CSS opacity): the moon can't
+ * show before the land, or through it as the field fades in (Eric, Nov 20 and Dec 2: "it should really be making sure that they
+ * appear at the exact same moment").
+ */
+function drawField(cv: HTMLCanvasElement, frame: number, moon: { x: number; y: number; w: number; h: number } | null): boolean {
+  const g = cv.getContext("2d");
+  if (!g) return false;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.imageSmoothingEnabled = false;
+  const src = moon ? pics?.layers.src : pics?.sheet.src;
+  if (!src) return false;
+  if (moon) {
+    g.drawImage(src, SKY[frame]! * W, 0, W, H, 0, 0, cv.width, cv.height);
+    g.drawImage(src, MOON_FRAME * W + MOON.x, MOON.y, MOON.w, MOON.h, moon.x, moon.y, moon.w, moon.h);
+    g.drawImage(src, FRONT[frame]! * W, 0, W, H, 0, 0, cv.width, cv.height);
+  } else g.drawImage(src, FIELD[frame]! * W, 0, W, H, 0, 0, cv.width, cv.height);
+  return true;
 }
 
 /** A figure's scale at most this share of the area's height per art pixel: in a wide area the field's cover scale would make him giant. */
@@ -198,6 +222,8 @@ const FIG_MAX = 1 / 200;
 
 /** `name`: the boss's name, as his kit is found (bossKit). */
 export function MooCinematic({ at, name }: { at: number; name: string }) {
+  // (Its pictures asked for now if his battle's start hasn't already: a test link straight into the Full Moon.)
+  prewarmCinematic();
   const now = useFrameNow();
   const t = now - at;
   const on = t >= 0 && t < B.total;
@@ -239,12 +265,29 @@ export function MooCinematic({ at, name }: { at: number; name: string }) {
     else drawLight(f, moonLightBeats(), null, cv.current);
   });
   frame.current = null;
+  // The field's canvas, drawn as this frame commits (before it's painted), again only when what it shows has changed: its size, its
+  // frame, the moon's box, or the picture it waited for having arrived.
+  const fieldCv = useRef<HTMLCanvasElement>(null);
+  const fieldNow = useRef<{ frame: number; moon: { x: number; y: number; w: number; h: number } | null } | null>(null);
+  const fieldDrawn = useRef<{ cv: HTMLCanvasElement; key: string } | null>(null);
+  useLayoutEffect(() => {
+    const cv = fieldCv.current;
+    const f = fieldNow.current;
+    if (!cv || !f) return;
+    const key = `${cv.width}x${cv.height}:${f.frame}:${f.moon ? `${f.moon.x},${f.moon.y},${f.moon.w},${f.moon.h}` : "-"}`;
+    if (fieldDrawn.current?.cv === cv && fieldDrawn.current.key === key) return;
+    const drawn = drawField(cv, f.frame, f.moon);
+    fieldDrawn.current = drawn ? { cv, key } : null;
+    cv.dataset.pic = drawn ? (f.moon ? "layers" : "sheet") : "";
+    cv.dataset.moon = drawn && f.moon ? `${f.moon.x},${f.moon.y},${f.moon.w},${f.moon.h}` : "";
+  });
+  fieldNow.current = null;
   const kit = bossKit(name);
   // The board's box and his spot's, read each frame: a board re-mounted or a phone turned mid-cinematic is followed (review, #7).
   const rect = on ? boardOnScreen()?.getBoundingClientRect() : null;
   if (!rect || !rect.width || !kit) return null;
   const b = cineBeats();
-  if (t >= b.landed && layers.current?.at !== at) layers.current = { at, on: layersReady };
+  if (t >= b.landed && layers.current?.at !== at) layers.current = { at, on: !!pics?.layers.src };
   const layered = layers.current?.at === at && layers.current.on;
   // The area: the board and everything above it.
   const computer = onComputer();
@@ -259,12 +302,12 @@ export function MooCinematic({ at, name }: { at: number; name: string }) {
   };
   const field = place(cover);
   const close = area.w / area.h > 4 / 3 ? place(Math.min(area.w / W, area.h / H)) : field;
-  const pic = (frame: number, opacity: number, cls: string, r: typeof field, url = sheetUrl, frames = 9) =>
+  const pic = (frame: number, opacity: number, cls: string, r: typeof field) =>
     opacity > 0 && (
       <div
         class={`mo-pic ${cls}`}
         data-frame={frame}
-        style={{ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, opacity: String(opacity), backgroundImage: `url(${url})`, backgroundSize: `${r.w * frames}px ${r.h}px`, backgroundPosition: `${-frame * r.w}px 0` }}
+        style={{ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, opacity: String(opacity), backgroundImage: `url(${sheetUrl})`, backgroundSize: `${r.w * 9}px ${r.h}px`, backgroundPosition: `${-frame * r.w}px 0` }}
       />
     );
   // His figure: where he stands in the field, his feet kept inside the area and his scale capped, flying between there and his spot
@@ -284,11 +327,15 @@ export function MooCinematic({ at, name }: { at: number; name: string }) {
   // blind; review, #1 and #4. On the hops the board shows, and takes taps as ever.)
   const fieldUp = fieldOpacity(t) > 0;
   // The moon rising: the field's, lifted, its middle where the field's is (less `y`), in whole screen pixels, between the field's sky
-  // without it and its front (the hills, the barn, the grass), so it's always behind them. Its layers not decoded in time: the
-  // field's own picture, its moon in its end's place.
+  // without it and its front (the hills, the barn, the grass), so it's always behind them: all three drawn together on the field's one
+  // canvas (`drawField`). Its layers not loaded in time: the field's own picture, its moon in its end's place.
   const m = layered ? moonAt(t) : null;
   const ab = m && moonArtBox(m);
   const moonBox = ab && { x: Math.round(field.x + ab.x * k), y: Math.round(field.y + ab.y * k), w: Math.round(ab.w * k), h: Math.round(ab.h * k) };
+  // (The canvas at the screen's pixels, up to 2 a CSS pixel: the moon's box in them.)
+  const px = Math.min(2, Math.max(1, devicePixelRatio || 1));
+  const cvW = Math.round(field.w * px);
+  const cvH = Math.round(field.h * px);
   // The light: from the moon's middle in the field; from the moon's side of the close-up after the cut (under the white, unseen).
   if (lit) {
     const T = moonLightBeats();
@@ -305,17 +352,25 @@ export function MooCinematic({ at, name }: { at: number; name: string }) {
   }
   const litOn = litOpacity(t);
   const fieldFrame = Math.floor(Math.max(0, t) / FIELD_MS) % FIELD.length;
+  const fieldOn = fieldOpacity(t);
+  if (fieldOn > 0)
+    fieldNow.current = {
+      frame: fieldFrame,
+      moon: moonBox && { x: Math.round((moonBox.x - field.x) * px), y: Math.round((moonBox.y - field.y) * px), w: Math.round(moonBox.w * px), h: Math.round(moonBox.h * px) },
+    };
   return createPortal(
     <div class="mo-cine" data-t={Math.round(t)}>
       <div class={`mo-area${fieldUp ? " mo-block" : ""}`} style={{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.w}px`, height: `${area.h}px` }}>
-        {m ? pic(SKY[fieldFrame]!, fieldOpacity(t), "mo-field", field, layersUrl, LAYER_FRAMES) : pic(FIELD[fieldFrame]!, fieldOpacity(t), "mo-field", field)}
-        {moonBox && m!.opacity > 0 && (
-          <div
-            class="mo-bigmoon"
-            style={{ left: `${moonBox.x}px`, top: `${moonBox.y}px`, width: `${moonBox.w}px`, height: `${moonBox.h}px`, opacity: String(m!.opacity), backgroundImage: `url(${layersUrl})`, backgroundSize: `${(W * LAYER_FRAMES * moonBox.w) / MOON.w}px ${(H * moonBox.h) / MOON.h}px`, backgroundPosition: `${(-(MOON_FRAME * W + MOON.x) * moonBox.w) / MOON.w}px ${(-MOON.y * moonBox.h) / MOON.h}px` }}
+        {fieldOn > 0 && (
+          <canvas
+            ref={fieldCv}
+            class="mo-pic mo-field"
+            data-frame={fieldFrame}
+            width={cvW}
+            height={cvH}
+            style={{ left: `${field.x}px`, top: `${field.y}px`, width: `${field.w}px`, height: `${field.h}px`, opacity: String(fieldOn) }}
           />
         )}
-        {m && pic(FRONT[fieldFrame]!, fieldOpacity(t), "mo-front", field, layersUrl, LAYER_FRAMES)}
         {pic(CLOSE[closeFrame(t)]!, closeOpacity(t), "mo-close", close)}
         {litOn > 0 && (
           <div
