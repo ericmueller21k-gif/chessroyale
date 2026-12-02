@@ -184,6 +184,12 @@ export interface SquadsHuman {
   badge?: PlayerBadge;
   /** May use the test controls (an admin, or SQUADS_TEST where it's on). */
   test?: true;
+  /**
+   * An admin (ADMIN_EMAILS): the only people with the test controls in production, whose Cheat lines the server never hears of, so
+   * fair play never records their picks (squads-fair.ts). Where SQUADS_TEST gives everyone the controls (local and e2e) the rest are
+   * recorded as anywhere, so a test can see it.
+   */
+  admin?: true;
 }
 
 /** A party's seats here: its pass (from the party's own object), how many seats it holds, who has taken them. */
@@ -714,7 +720,7 @@ export class SquadsCore {
 
   connect(
     token: string | undefined,
-    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; v?: number; badge?: PlayerBadge },
+    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge },
   ): { ok: true; playerId: string } | { ok: false; message: string; ended?: true; left?: SquadsLeft } {
     const now = this.io.now();
     this.r.activeAt = now;
@@ -731,6 +737,7 @@ export class SquadsCore {
       if (opts.look !== undefined) existing.look = cleanLook(opts.look);
       if (opts.badge) existing.badge = opts.badge;
       if (opts.test) existing.test = true;
+      if (opts.admin) existing.admin = true;
       this.resendTo(existing.id);
       this.sendAll((id) => (id === existing.id ? null : { t: "lobby", lobby: this.lobbyView(null) }));
       // A matchmade lobby whose fill time came while nobody was here: it fills now.
@@ -772,6 +779,7 @@ export class SquadsCore {
       ...(opts.look !== undefined ? { look: cleanLook(opts.look) } : {}),
       ...(opts.badge ? { badge: opts.badge } : {}),
       ...(opts.test ? { test: true as const } : {}),
+      ...(opts.admin ? { admin: true as const } : {}),
     });
     if (opts.userId) this.r.accounts[id] = opts.userId;
     this.resendTo(id);
@@ -1686,8 +1694,9 @@ export class SquadsCore {
     const half = lm.half!;
     const now = this.io.now();
     const out = resolveHalf(lm.m, half.inputs, half.at, this.s);
-    // Fair play (squads-fair.ts): each board's people's picks, as the half stood (nothing is recorded in a lobby a test control touched).
-    const fair = this.r.test || this.r.testUsed ? [] : fairBoards(lm.m, half.inputs, half.at, half.picked ?? {}, (id) => !!this.human(id) && !this.testAllowed(id));
+    // Fair play (squads-fair.ts): each board's people's picks, as the half stood (nothing is recorded in a lobby a test control touched,
+    // nor an admin's picks: their Cheat lines never reach the server).
+    const fair = this.r.test || this.r.testUsed ? [] : fairBoards(lm.m, half.inputs, half.at, half.picked ?? {}, (id) => !!this.human(id) && !this.human(id)!.admin);
     const was = new Set(this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot).map((p) => p.id)));
     // Out of time (sudden death, or the bank ran out mid-half) is a miss on the record but not a no-show (the rules'
     // `timeouts`): a slow move never hands a seat to a bot. Unless the person isn't there at all (disconnected, no move):

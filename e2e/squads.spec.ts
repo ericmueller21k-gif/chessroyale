@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { squadsLegalMoves } from "@chessroyale/chess/squads";
+import type { FairMove } from "@chessroyale/core";
+import { localSql, test } from "./helpers.ts";
 import { PartyClient, SquadsClient, guestCookie } from "./squads-client.ts";
 
 /**
@@ -87,4 +89,44 @@ test("a test lobby straight at the final (SQUADS_TEST): its people play; Next ro
   expect(tess.results).not.toBeNull();
   expect(tess.placed).toMatchObject({ coins: 0, crates: 0, recorded: false });
   tess.close();
+});
+
+test("fair play (Dec 2): a real lobby's picks are judged on another player's device and written with the player's result; the review page shows the match as squads", async ({ baseURL, page }) => {
+  test.setTimeout(4 * 60_000);
+  const base = baseURL!;
+  const [ca, cb] = await Promise.all([guestCookie(base), guestCookie(base)]);
+  const res = await fetch(`${base}/api/squads/party?pool=fair-${run}`, { method: "POST", headers: { cookie: ca ?? "" } });
+  const { code } = (await res.json()) as { code: string };
+  const party = new PartyClient(base, "Ann", ca);
+  await party.join(code);
+  party.send({ t: "queue" });
+  await expect.poll(() => party.party?.placed?.lobby, { timeout: 20_000 }).toMatch(/^[A-Z2-9]{5}$/);
+  const { lobby, pass } = party.party!.placed!;
+  // One engine on both devices (any two honest devices answer alike): Ann plays its best every time; Bo, alone in his own party,
+  // only does the lobby's work (the bots', and the judge's of Ann's picks).
+  const top = async (fen: string, n: number) => [...squadsLegalMoves(fen)].sort().slice(0, n).map((move, i) => ({ move, expected: 0.6 - i * 0.02 }));
+  const ann = new SquadsClient({ base, name: "Ann", cookie: ca, play: true, engine: { topMoves: top }, thinkMs: [300, 600] });
+  const bo = new SquadsClient({ base, name: "Bo", cookie: cb, engine: { topMoves: top } });
+  await ann.join(lobby, pass);
+  await bo.join(lobby);
+  await ann.until(() => ann.stats.chosen >= 5, 180_000, "five of Ann's picks");
+  // (A moment for the last of them to be judged, then she resigns: her result is written as she leaves, her picks with it.)
+  await new Promise((r) => setTimeout(r, 2_000));
+  ann.send({ t: "leave" });
+  const me = (await (await fetch(`${base}/api/me`, { headers: { cookie: ca ?? "" } })).json()) as { user: { id: string } };
+  const rows = () => localSql<{ lobby: string; mode: string; moves: string }>(page, "SELECT lobby, mode, moves FROM fairplay_matches WHERE user_id = ?", me.user.id);
+  await expect.poll(async () => (await rows()).length, { timeout: 20_000 }).toBe(1);
+  const [row] = await rows();
+  const moves = JSON.parse(row!.moves) as FairMove[];
+  expect([row!.lobby, row!.mode]).toEqual([lobby, "squads"]);
+  expect(moves.length).toBeGreaterThanOrEqual(3);
+  // The engine's best every time, read with no crowd (her teammates aren't one), its numbers from the devices'.
+  for (const m of moves) expect(m).toMatchObject({ move: m.best, loss: 0, bestExp: 0.6, gap: 2, crowd: 0, crowdFound: 0, legal: squadsLegalMoves(m.fen).length });
+  const detail = await page.request.get(`/api/admin/fairplay/cases/${me.user.id}`, { headers: { authorization: "Bearer e2e-review-token-0123456789" } });
+  expect(detail.status()).toBe(200);
+  const body = (await detail.json()) as { matches: { lobby: string; mode: string; moves: { counted: boolean }[] }[] };
+  expect(body.matches[0]).toMatchObject({ lobby, mode: "squads" });
+  expect(body.matches[0]!.moves.some((m) => m.counted)).toBe(true);
+  for (const c of [ann, bo]) c.close();
+  party.close();
 });

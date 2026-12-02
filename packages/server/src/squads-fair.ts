@@ -37,8 +37,9 @@ export interface FairBoard {
 /**
  * The picks to record from a half before it's played (before resolveHalf), one FairBoard a duty with any. A person's pick is their
  * choice when they made it themselves (`picked`: the moves each person chose this half, each with when they first chose it, ms after
- * the half began); a bot's choice for their seat isn't theirs. `record`: whose picks are recorded (people, not those who may turn on
- * the test controls' Cheat lines). Teammates' first times come from `picked`, and a bot's from its one choice (`choices`, `at`).
+ * the half began); a bot's choice for their seat isn't theirs. `record`: whose picks are recorded (people, not admins: their test
+ * controls' Cheat lines never reach the server). Teammates' first times come from `picked`, and a bot's from its one choice (`choices`,
+ * `at`).
  */
 export function fairBoards(
   m: SquadsMatch,

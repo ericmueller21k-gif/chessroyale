@@ -52,6 +52,8 @@ interface Attached {
   pooled?: boolean | null;
   /** May use the test controls (an admin, or SQUADS_TEST on). */
   test?: boolean;
+  /** An admin (ADMIN_EMAILS): fair play never records their Squads picks (their Cheat lines never reach the server). */
+  admin?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
   /** Their badge in the turn order (a lobby's sockets only). */
@@ -82,8 +84,18 @@ async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<un
   const check = !guest && !!account && !seated(account.id) && !!env.DB ? await banCheck(d1Sql(env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
   const banned = !!check?.banned;
   const pooled = account ? (check ? !!check.pooled : null) : false;
-  const test = !guest && (env.SQUADS_TEST === "1" || isAdmin(secrets, account));
-  return { userId: account?.id, ...(account?.name ? { name: account.name } : {}), guest, banned, pooled, ...(test ? { test: true } : {}), ...(account?.resident === 1 ? { resident: true } : {}) };
+  const admin = !guest && isAdmin(secrets, account);
+  const test = admin || (!guest && env.SQUADS_TEST === "1");
+  return {
+    userId: account?.id,
+    ...(account?.name ? { name: account.name } : {}),
+    guest,
+    banned,
+    pooled,
+    ...(test ? { test: true } : {}),
+    ...(admin ? { admin: true } : {}),
+    ...(account?.resident === 1 ? { resident: true } : {}),
+  };
 }
 
 /**
@@ -411,6 +423,7 @@ export class SquadsLobby extends DurableObject<Env> {
         look: msg.look,
         userId: attached.userId,
         test: !!attached.test,
+        admin: !!attached.admin,
         v: msg.v,
         ...(attached.badge ? { badge: attached.badge } : {}),
       });

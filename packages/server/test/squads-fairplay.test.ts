@@ -188,11 +188,11 @@ describe("Squads fair play: Squads' own skips", () => {
     expect(L.core.fairMoves(q)[0]!.engineToken).toBeUndefined();
   }, 60_000);
 
-  it("someone who may use the test controls (their Cheat lines never reach the server) isn't recorded; their partner is", () => {
+  it("an admin (the test controls' Cheat lines, which never reach the server) isn't recorded; their partner is", () => {
     const { L, sol, duty, fen, choose } = pairsLobby();
     const [p, q] = duty.players as [string, string];
-    // (An admin, or SQUADS_TEST where it's on: as they connected.)
-    L.core.record.humans.find((h) => h.id === p)!.test = true;
+    // (An admin, as they connected.)
+    L.core.record.humans.find((h) => h.id === p)!.admin = true;
     const [x, y] = squadsLegalMoves(fen) as [string, string];
     choose(p, x);
     choose(q, y);
