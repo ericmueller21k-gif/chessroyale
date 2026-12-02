@@ -27,6 +27,8 @@ only pool until more games are played to confirm or auto release".
      the next threshold of near certainty, they are stuck there forever unless manually removed even if they turn it off." So: pool games
      keep being scored; past a near-certainty bar the player is **locked** in the pool (no auto-release, even after clean games); only a
      person can remove them. The case still goes to a person for a ban decision and the appeal stays open.
+   - **Once locked, stop scoring the locked player's own moves** (Eric, Dec 2: "it's effectively a black hole for them at that point. No
+     need to waste resources"). Their opponents' moves are still scored (an honest player pooled by mistake may be facing them).
    - Confirmation: the locked case is reviewed by a person for a ban (a ban is never automatic).
    - **Terms:** say plainly that matchmaking may pair players we suspect of cheating with each other (no signals named).
 4. One package (`packages/anticheat`, or the private repo if Eric has made it), one settings block, one case page showing every mode.

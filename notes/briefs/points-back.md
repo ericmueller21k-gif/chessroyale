@@ -35,3 +35,17 @@ on the review page, the opponent's notice); typecheck. No fuzz.
 privacy policy's line for the new record (in `Legal.tsx` or, if the Handbook has landed, its privacy section). PR body to
 `notes/pr-body.md` on your branch (under 40 lines). Don't open the PR or wait on CI. Commits end with only `Claude-Session: <your session
 URL>`, no model name. American English.
+
+**Rank Shield (Eric, Dec 2; folds into this job):** "some sort of rank guarantee - we promise all points lost through ill ways will be
+rewarded back, and so it paints it as a 'risk free' worry free way of playing, we could even add another layer that new accounts don't
+budge your rating as much if you lose, either because of cheating concerns or smurfing". Research (director, Dec 2): chess.com and
+Lichess both refund points lost to banned cheaters, with limits (Lichess: not for provisional ratings, reduced if you've climbed since,
+never more than 150; chess.com: recent games only, sometimes delayed or missed). So the promise is ours by being complete:
+1. **Every point lost to a player later confirmed as a cheater comes back:** no cap, no time limit, provisional or not (simplest rule:
+   the points lost in those games are added back; say if a cap is needed to stop inflation, with numbers).
+2. **Pool games are undone on release** (the AntiCheat pool; `notes/briefs/anticheat-unify.md`).
+3. **New accounts move your rating less when you lose to them** (smurfs and fresh cheaters): the rating math already damps games
+   against high-deviation opponents; make it explicit (e.g. a loss to an account with fewer than N rated games counts at a fraction),
+   with the sim's numbers.
+4. **A name and one plain line** for the Handbook's Chess first and the ranked screen: "Rank Shield" (director's pick; Eric may
+   rename), e.g. "Rank Shield: if you lose rating to a cheater, you get every point back." (`docs/rules/writing.md`).
