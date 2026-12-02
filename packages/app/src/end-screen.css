@@ -1156,4 +1156,9 @@
   .boss-results > .results-review > .breakdown.inline .bm-text {
     min-height: 48px;
   }
+  /* The 1 v 1's review (GameSteps) has only its title and the stepper around the board (no "Est. rating", no text under it), so its board
+     takes that room too, up to the chat under it (Dec 2, the layout sweep: it reserved the boss review's lines and left a band empty). */
+  .dv-end > .results-review > .breakdown.inline {
+    --bm-lines: calc(29px + 36px + 2 * var(--es-gap));
+  }
 }

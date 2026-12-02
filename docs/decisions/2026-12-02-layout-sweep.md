@@ -11,3 +11,11 @@ Eric, Dec 2: "for the majority of things we do want to set things to fit the siz
 - Left for Eric (four questions in the report): the Colosseum's flat board on a phone, where an end screen with little to show sits, the
   phone's sign-in box under the demo, and the 1 v 1 result's order on a phone. Moving the phone rules into `board-size.css` is listed as a
   bigger change, after the tablet work.
+
+## Eric's answers (Dec 2, 21:00)
+
+Q1 the Colosseum: as is. Q2 the short end screens: both in the middle (they already were; `endPage` in resign.spec.ts guards it). Q3: the
+sign-in box first on a phone and an upright tablet. Q4: the 1 v 1's result, the review before the chat. Then, at the director's word (Eric:
+the upright tablet stills "look like shit"), the tablet fix merged in and every screen re-shot at 1024 × 1366: the 1 v 1 result's review
+board now fills the room to the chat (it kept room for the boss review's lines). My call: sign-in and the 1 v 1 result on an upright tablet
+follow the phone's order, since a tablet takes the phone's layout.

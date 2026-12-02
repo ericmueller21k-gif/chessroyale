@@ -40,13 +40,13 @@ Board numbers are its width and its share of the window's short side.
 | results, tower result, review | fills | phones: the review board 91% of the width, under the fold by design; laptop 568 (73%), wide 952 (82%) | fixed: the board read `100vh` (F2) |
 | 50 v 50 match, Squads votes, game, watching | fills | phones 91 to 93%; laptop 584 (76%, width-bound by the scoreboard and the column), wide 1056 (91%) | no |
 | 1 v 1 game | fills | phones 91 to 93%; laptop 656 (85%), wide 1040 (90%) | no |
-| 1 v 1 results | fills (the board stays, the result beside it on a computer) | phones: the result, the chat, then the game's review; the page scrolls 437 to 559 px | question Q4 |
+| 1 v 1 results | fills (the board stays, the result beside it on a computer) | phones: the result, the chat, then the game's review; the page scrolls 437 to 559 px | Eric (Q4): the review before the chat; done |
 | 1 v 1 queue | centered | fits | no |
-| 50 v 50 end, Squads end (resigned) | centered | the 50 v 50's starts at the top, Squads' is in the middle | question Q2 |
+| 50 v 50 end, Squads end (resigned) | centered | both centered as one block (the 50 v 50's is taller, so it reaches nearer the top) | Eric (Q2): both in the middle; already so |
 | 50 v 50 lobby | fills (the seats) | fits every size (the audit's 57 px scroll on S is fixed) | no |
 | Squads party sheet, quests, coins pop-up | a sheet or dialog over home | fits | no |
-| Colosseum | fills (the 3D arena) with a small flat board | phones 216 to 275 px (60 to 63% of the width), a "Coming soon" chat under it | question Q1 |
-| sign-in | fills (a demo game and the sign-in box) | phones: the box is under the demo; the page scrolls 846 to 1029 px | question Q3 |
+| Colosseum | fills (the 3D arena) with a small flat board | phones 216 to 275 px (60 to 63% of the width), a "Coming soon" chat under it | Eric (Q1): keep as is |
+| sign-in | fills (a demo game and the sign-in box) | phones: the box is under the demo; the page scrolls 846 to 1029 px | Eric (Q3): the box first; done |
 | locker | fills (a column) | S: the six slot tabs wrapped, "Ride" alone on a second row | fixed (F3) |
 | shop, crates, crate page, settings, Handbook, terms, profiles, ladder, friends | content pages (a column; scrolling is their content) | wide: a column in the middle | Eric: fine as is |
 | crate opening and reveal | fills | the page behind scrolls 62 to 121 px; two `.color-odds` boxes below the fold on L | the audit's #8 (open) |
@@ -106,6 +106,33 @@ the tablet helper's branch (`claude/tablet-portrait`) lands first.
   first, or put the sign-in box first?
 - **Q4. The 1 v 1's result on a phone (`duel-result-win.png`):** the result, then the chat, then the game's review at the bottom
   (the page scrolls 437 to 559 px). Keep that order, or the review before the chat?
+
+## Eric's answers (Dec 2, 21:00) and what came of them
+
+- **Q1, the Colosseum on a phone:** keep it as is. No change.
+- **Q2, end screens with little to show:** both in the middle, like the main menu. They already are: every end page centers its stack as
+  one block (`.screen.es-screen`, `justify-content: safe center`). The 50 v 50's stack is taller (its XP, coins and quests), so it reaches
+  nearer the top; the room above and under it is within a few px at 390 × 844. No change; `e2e/resign.spec.ts`'s `endPage` already checks
+  both centered (to 30 px) on a phone and a laptop.
+- **Q3, sign-in on a phone:** the sign-in box first. On a phone and an upright tablet (`max-width: 899px`, which `media.ts` extends to an
+  upright touch screen) the title, then the sign-in box and the guest button, then the reel, then the questions (CSS `order`; the panes are
+  `display: contents` there). A computer and a tablet on its side keep the two panes. Check: `e2e/landing.spec.ts`, "demo loop": the reel
+  under the guest button.
+- **Q4, the 1 v 1's result on a phone:** the review before the chat: the result, the move by move, then the chat (`Duel.tsx`, the
+  phone's branch, which an upright tablet takes too). A computer keeps its right column. Check: `e2e/ranked-1v1.spec.ts`, "resigning,
+  then a flag": the chat under the review.
+
+## The upright tablet, every screen again (Dec 2, after the tablet fix, `claude/tablet-portrait`, merged here)
+
+All 45 screens re-shot at 1024 × 1366 (`tablet/` on `stills/layout-sweep`). Every game screen's board is 972 to 996 px, the window's width
+less the gutters; the boss, tower and results reviews fill the room under the result; the little-to-show pages (both end screens, the 1 v 1
+queue) are centered; content pages (shop, crates, settings, the Handbook, profiles) are a column that scrolls, as Eric left them. One was
+still wrong:
+- **The 1 v 1's result:** its review board was 352 px over an empty band of about 90 px above the chat. The review took the upright tablet's
+  boss rule (the board from the room left), but that rule keeps room for the boss review's lines ("Est. rating", three lines of text under
+  the board) that the 1 v 1's review doesn't have. Its own room now (title and stepper): a 436 px board reaching the chat, no scroll. Check:
+  the same 1 v 1 test, the end page at 1024 × 1366: the board over 400 px, within 24 px of the chat, nothing scrolls.
+- Sign-in on the upright tablet takes Q3's order too: the box first, at the window's width, the reel (480 px at most) under it.
 
 ## Not mine, seen in passing
 

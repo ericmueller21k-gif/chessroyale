@@ -63,7 +63,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Transcendent; the Hidden Boss), cut twice: a phone's portrait one (`/media/hunchess-reel.*`, 860 × 1544, the screen's whole width)
   and a computer's 16:9 one from 1024 px (`hunchess-reel-wide.*`, 1920 × 1080). Only one loads. From 1024 px the page fills the
   window and never scrolls: left, the title and the reel, as big as fits; right, a 380 px column (sign-in, then Questions), the
-  only part that scrolls (`.landing-stage` / `.landing-side`, display: contents below 1024 px). Remake: `scripts/reel/` then `scripts/encode-demo.sh`. [2026-11-11-landing-reel.md](../decisions/2026-11-11-landing-reel.md).
+  only part that scrolls (`.landing-stage` / `.landing-side`, display: contents below 1024 px). On a phone and an upright tablet the sign-in box comes first, under the title, then the guest button, the reel and the questions (Eric, Dec 2, the layout sweep's Q3; CSS `order`; check: `landing.spec.ts`, "demo loop"). Remake: `scripts/reel/` then `scripts/encode-demo.sh`. [2026-11-11-landing-reel.md](../decisions/2026-11-11-landing-reel.md).
 - **Home** (built from the approved mockups in `docs/mockups/front-door/`; the RANKED row and the Boss raid card, Eric,
   Oct 16, [docs/decisions/2026-10-16-home-ranked-row-and-boss-raid.md](../decisions/2026-10-16-home-ranked-row-and-boss-raid.md)):
   - **The RANKED row:** a small "RANKED" label over three buttons, a radio group: **50 v 50** ("Crowd chess"), **1 v 1**

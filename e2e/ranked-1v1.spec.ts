@@ -290,6 +290,23 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   }
   // Eric's spacing rule (Nov 25), phone 390 × 844: one gap between every container of the page, nothing stretched.
   await expectEvenGaps(white, ".screen.dv-end", "phone 390×844");
+  // The move by move before the chat (Eric, Dec 2, the layout sweep's Q4).
+  const top = (sel: string) => white.locator(sel).evaluate((e) => e.getBoundingClientRect().top);
+  expect(await top(".dv-end .dv-chat"), "the chat under the review").toBeGreaterThan(await top(".dv-end .results-review"));
+  // An upright tablet (the phone's layout at its width): the review's board fills the room down to the chat, nothing scrolls (it kept room
+  // for the boss review's lines: a 352 px board over an empty band, the layout sweep, Dec 2).
+  const phoneSize = white.viewportSize()!;
+  await white.setViewportSize({ width: 1024, height: 1366 });
+  await expect.poll(() => white.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: "tablet: no scroll" }).toBeLessThanOrEqual(0);
+  const t = await white.evaluate(() => {
+    const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+    const [board, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .dv-chat")];
+    return { board: board.width, band: chat.top - board.bottom, under: innerHeight - chat.bottom };
+  });
+  expect(t.band, `tablet: the board reaches the chat (${t.band.toFixed(0)} px between)`).toBeLessThanOrEqual(24);
+  expect(t.board, "tablet: the board bigger than the phone column's").toBeGreaterThan(400);
+  expect(t.under, "tablet: the chat in the window").toBeGreaterThanOrEqual(0);
+  await white.setViewportSize(phoneSize);
   expect(await leavesOf(white)).toMatchObject({ marks: 1 });
   expect(await leavesOf(black)).toMatchObject({ marks: 0 });
 

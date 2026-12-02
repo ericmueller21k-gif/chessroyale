@@ -4286,6 +4286,17 @@ button.history-label {
   gap: 12px;
   align-content: start;
 }
+/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
+   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
+@media (max-width: 899px) {
+  .demo-frame {
+    order: 1;
+  }
+  .landing .faq,
+  .landing-foot {
+    order: 2;
+  }
+}
 .landing-signin h2 {
   font-size: 18px;
 }

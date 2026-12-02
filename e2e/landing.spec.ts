@@ -89,6 +89,8 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // The demo loop is there and plays.
   const video = page.locator("video.demo-video");
+  // The sign-in box first, the reel under the guest button (Eric, Dec 2, the layout sweep's Q3).
+  expect((await video.boundingBox())!.y, "the reel under the sign-in and the guest button").toBeGreaterThan((await page.getByRole("button", { name: /as a guest$/ }).boundingBox())!.y);
   await expect(video).toBeVisible();
   expect((await page.request.get("/media/hunchess-reel.mp4")).status()).toBe(200);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
