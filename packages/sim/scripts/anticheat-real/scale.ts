@@ -22,10 +22,10 @@
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts read [tag]         # the numbers (tables-<tag>.md and read-<tag>.json in the cache)
  */
 import { spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
-import { createGunzip, gunzipSync, gzipSync } from "node:zlib";
+import { createGunzip, createGzip, gunzipSync, gzipSync } from "node:zlib";
 import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import {
   DUEL_TIMING_PARTS,
@@ -126,7 +126,7 @@ async function scan(): Promise<void> {
 }
 
 /** `index <dir>`: pass 1's sealed rows → rows.jsonl.gz, a line a player: [key, title, rows in time order]. Every range once. */
-function index(dir: string): void {
+async function index(dir: string): Promise<void> {
   const by = new Map<string, Row[]>();
   const titles = new Map<string, string>();
   const seen = new Set<number>();
@@ -147,12 +147,18 @@ function index(dir: string): void {
       for (const [key, t] of Object.entries(o.titles)) titles.set(key, t);
     }
   if (seen.size !== chunks && !process.env.SCALE_TEST) throw new Error(`pass 1 read ${seen.size} of ${chunks} ranges`);
-  const lines: string[] = [];
+  // (Written in pieces: the whole is past a string's limit.)
+  const gz = createGzip({ level: 6 });
+  const ws = createWriteStream(DIR + "rows.jsonl.gz");
+  gz.pipe(ws);
   for (const [key, rs] of by) {
     rs.sort((a, b) => a[0] - b[0] || a[6] - b[6] || a[7] - b[7]);
-    lines.push(JSON.stringify([key, titles.get(key) ?? "", rs]));
+    if (!gz.write(JSON.stringify([key, titles.get(key) ?? "", rs]) + "\n")) await new Promise((r) => gz.once("drain", r));
   }
-  writeFileSync(DIR + "rows.jsonl.gz", gzipSync(lines.join("\n") + "\n"));
+  await new Promise<void>((r) => {
+    ws.on("finish", () => r());
+    gz.end();
+  });
   console.log(`pass 1: ${chunks} ranges, ${kept} games kept, ${by.size} players (titled ${titles.size})`);
 }
 
@@ -1034,7 +1040,7 @@ if (process.argv[1]?.endsWith("scale.ts")) {
   const cmd = process.argv[2];
   if (cmd === "keys") console.log("SCALE_PUB=" + makeKeys(DIR));
   else if (cmd === "scan") await scan();
-  else if (cmd === "index") index(process.argv[3] ?? ".");
+  else if (cmd === "index") await index(process.argv[3] ?? ".");
   else if (cmd === "cands") await cands();
   else if (cmd === "labels") await labels();
   else if (cmd === "plan") await plan(process.argv[3] ?? "a", process.argv[4] === "retry");
