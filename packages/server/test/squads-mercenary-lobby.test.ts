@@ -40,6 +40,22 @@ describe("squads modes on the server: the Mode vote", () => {
     expect(L.last(eric, "lobby")!.lobby.wallets).toHaveLength(SQUADS.squadCount);
   });
 
+  it("a players' lobby never offers Mercenary: its card is Coming soon, a vote for it is refused, bots vote Classic (Dec 2)", () => {
+    const L = squadsLobby({ seed: 4, fillInMs: 0 });
+    const ann = L.join("Ann");
+    L.advance(FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000);
+    const vote = L.last(ann, "vote")!.vote;
+    expect(vote).toMatchObject({ id: "mode", index: 0, count: 3 });
+    expect(vote.votes.length).toBeGreaterThan(0);
+    expect(vote.votes.every((v) => v.option === 0)).toBe(true);
+    for (const option of [1, 2]) {
+      L.core.message(ann, { t: "vote", key: vote.key, option });
+      expect(L.last(ann, "voteCast")).toBeUndefined();
+    }
+    L.advance(3 * VOTE_MS);
+    expect(L.core.record.rules?.mode).toBe("classic");
+  });
+
   it("nobody voting is Classic: no wallets, no blocks", () => {
     const L = squadsLobby({ test: { start: 0 }, fillInMs: 0 });
     const eric = L.join("Eric", { test: true });

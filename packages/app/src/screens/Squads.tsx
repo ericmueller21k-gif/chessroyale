@@ -160,7 +160,8 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
   const lobby = client.lobby!;
   // The votes this lobby holds (a test lobby whose mode is set has no Mode vote), each found by its id, never by its
   // place: so a vote always shows its own options, in their one fixed order.
-  const all = squadsVotes();
+  // (Mercenary is on offer in a test lobby only, as on the server; players see its card as "Coming soon".)
+  const all = squadsVotes(undefined, !!lobby.test);
   const defs = vote.count < all.length ? all.filter((d) => d.id !== "mode") : all;
   const def = all.find((d) => d.id === vote.id) ?? defs[vote.index]!;
   const host: VoteHost = useMemo(
