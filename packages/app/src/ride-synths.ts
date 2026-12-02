@@ -261,75 +261,67 @@ function chirpRide(r: number): Buf {
   );
 }
 
-/** Moon's Ride (a sleepy puffy star now, with its fizz): a soft warm hum that breathes, and a few faint twinkles. */
+/**
+ * Moon's Ride (a sleepy puffy star now, with its fizz): its sparkle only (Eric, Dec 2: the hum under it "is so obnoxious. It should just
+ * not be there. Just the sparkly is enough"): six soft twinkles a second on a pentatonic run (D6 to C7), each with a little shimmer.
+ */
 function moonRide(r: number): Buf {
-  return loop(r, 21, (lay, next) => {
-    // (Whole hertz over exactly 1 s: it repeats with no seam. 220 against 221 beats once a second: the breath.)
-    const hum = tone(r, 1, () => 1, []).map((_, i) => {
-      const t = i / r;
-      const s = (f: number) => Math.sin(TAU * f * t);
-      return (
-        (0.35 * s(220) +
-          0.3 * s(221) +
-          0.5 * s(330) +
-          0.4 * s(440) +
-          0.3 * s(441) +
-          0.15 * s(660)) *
-        (0.8 + 0.2 * Math.cos(TAU * t))
-      );
-    });
-    lay(0, hum, 1);
-    // (Air round it: soft noise under 600 Hz, swelling with the hum.)
-    const air = lp(hiss(r, 1, next), r, 600).map(
-      (v, i) => v * (0.6 + 0.4 * Math.cos((TAU * i) / r)),
-    );
-    lay(0, air, 0.25);
-    for (const [at, f, g] of [
-      [0.12, 1568, 0.12],
-      [0.47, 2093, 0.1],
-      [0.8, 1760, 0.11],
-    ] as const)
+  /** Each twinkle: when (s) and its note (Hz). */
+  const twinkles = [
+    [0.02, 1568],
+    [0.18, 2093],
+    [0.35, 1318.5],
+    [0.52, 1760],
+    [0.68, 1174.7],
+    [0.85, 1568],
+  ] as const;
+  return loop(r, 21, (lay) => {
+    for (const [at, f] of twinkles)
       lay(
         at,
-        ring(r, f, 0.14, [
-          [1, 1],
-          [2, 0.15],
-          [3.01, 0.05],
-        ]),
-        g,
+        shape(
+          tone(r, 0.5, (t) => f * (1 + 0.004 * Math.sin(TAU * 7 * t)), [
+            [1, 1],
+            [2, 0.12],
+          ]),
+          r,
+          0.004,
+          0.11,
+        ),
+        1,
       );
   });
 }
 
 /**
  * Hollow's Smog (Eric, Dec 2: the bulb is gone, "replaced with the Cloud"; PR #1055: a small dark cloud of his board smoke, bobbing,
- * its billows churning, its wisps curling, a few tiny glints): a soft, gloomy whoosh that swells and settles once a second over a low
- * rumble, a quicker curl of smoke through it, and three faint glints (E minor: E6, G6, B6). No hum, no crackle.
+ * its billows churning, its wisps curling, a few tiny glints). Its first take "sounds just like a TV static" (Eric, Dec 2), so nothing
+ * here is hiss: a low, round rumble under 350 Hz (four poles: nothing bright left in it) that swells once a second like a slow breath,
+ * a gust through it as its filter opens to 450 Hz and closes, and three faint glints (E minor: E6, G6, B6).
  */
 function hollowSmog(r: number): Buf {
   return loop(r, 31, (lay, next) => {
-    // (Every swell and sweep is once or twice a second: it repeats with no seam.)
+    // (Every swell and gust is once a second: it repeats with no seam.)
     const swell = (t: number) => 0.5 - 0.5 * Math.cos(TAU * t);
+    const round = (x: Buf, f: number) => lp(lp(x, r, f), r, f);
     lay(
       0,
-      lp(hiss(r, 1, next), r, 220).map(
-        (v, i) => v * (0.7 + 0.3 * swell(i / r)),
+      round(hiss(r, 1, next), 350).map(
+        (v, i) => v * (0.55 + 0.45 * swell(i / r)),
       ),
-      0.8,
+      1,
     );
-    const billow = sweep(hiss(r, 1, next), r, (t) => 280 + 320 * swell(t), 0.8);
-    lay(
-      0,
-      billow.map((v, i) => v * (0.5 + 0.5 * swell(i / r))),
-      0.9,
-    );
-    const curl = sweep(
-      hiss(r, 1, next),
-      r,
-      (t) => 450 + 250 * Math.sin(TAU * 2 * t),
-      1.2,
-    );
-    lay(0, curl, 0.35);
+    // (The gust: a low-pass opening from 150 to 450 Hz and back (two poles, then two more at 450), its level with it.)
+    let a = 0;
+    let b = 0;
+    const gust = hiss(r, 1, next).map((v, i) => {
+      const t = i / r;
+      const k = 1 - Math.exp((-TAU * (150 + 300 * swell(t + 0.25))) / r);
+      a += k * (v - a);
+      b += k * (a - b);
+      return b * swell(t + 0.25);
+    });
+    lay(0, lp(lp(gust, r, 450), r, 450), 1.2);
     for (const [at, f] of [
       [0.21, 1318.5],
       [0.58, 1568],
@@ -341,33 +333,31 @@ function hollowSmog(r: number): Buf {
           [1, 1],
           [2.01, 0.1],
         ]),
-        0.06,
+        0.05,
       );
   });
 }
 
-/** Smudgy's Brush: it "won't stop signing its work in the air": a long stroke, one back, a flick (bristles' grain in each). */
+/**
+ * Smudgy's Brush: it "won't stop signing its work in the air". Two strokes, one up and one back, one on each square (Eric, Dec 2: no
+ * flick, "it can just go back and forth between the 2 strokes", at "the pace of you moving tile to tile"), the bristles' grain in each.
+ */
 function smudgyBrush(r: number): Buf {
-  const strokes = [
-    [0, 0.3, 700, 1700, 1],
-    [0.36, 0.26, 1600, 800, 0.9],
-    [0.72, 0.12, 900, 2200, 0.7],
-  ] as const;
-  return loop(r, 41, (lay, next) => {
-    for (const [at, secs, f0, f1, g] of strokes) {
-      // (The bristles: the noise's level held a few ms at a time, so it scratches a little.)
-      let held = 1;
-      const x = hiss(r, secs, next).map((v, i) => {
-        if (i % Math.floor(0.006 * r) === 0)
-          held = 0.55 + 0.45 * Math.abs(next());
-        return v * held;
-      });
-      const w = sweep(x, r, (t) => f0 * (f1 / f0) ** (t / secs), 1.4).map(
-        (v, i) => v * Math.sin((Math.PI * i) / x.length) ** 1.5,
-      );
-      lay(at, w, g);
-    }
-  });
+  const next = rng(41);
+  const stroke = (f0: number, f1: number) => {
+    const secs = 0.09;
+    // (The bristles: the noise's level held a few ms at a time, so it scratches a little.)
+    let held = 1;
+    const x = hiss(r, secs, next).map((v, i) => {
+      if (i % Math.floor(0.006 * r) === 0)
+        held = 0.55 + 0.45 * Math.abs(next());
+      return v * held;
+    });
+    return sweep(x, r, (t) => f0 * (f1 / f0) ** (t / secs), 1.4).map(
+      (v, i) => v * Math.sin((Math.PI * i) / x.length) ** 1.5,
+    );
+  };
+  return steps(r, [stroke(800, 1600), stroke(1500, 800)], 0.09);
 }
 
 /** Alfil's Howdah: a baby mammoth that plods: two soft heavy steps a second, the throne's wood creaking as it sways, a little bell. */
@@ -520,7 +510,7 @@ function folioCrane(r: number): Buf {
   });
 }
 
-/** Giraffe Gallop: long legs at a gallop (two strides a second, three hooves each), and its lit mane and horns: a low flame, crackling. */
+/** Giraffe Gallop: long legs at a gallop (two strides a second, three hooves each), on soft ground (Eric, Dec 2: no flame, "just the gallop sound is fine"). */
 function jeffersonGiraffe(r: number): Buf {
   return loop(r, 91, (lay, next) => {
     for (const s of [0, 0.5])
@@ -532,23 +522,10 @@ function jeffersonGiraffe(r: number): Buf {
         lay(s + late, thud(r, 380, 220, 0.018), g);
         lay(s + late, tick(r, next, 0.03, 1000, 2, 0.008), 0.6 * g);
       }
-    lay(
-      0,
-      lp(hiss(r, 1, next), r, 500).map(
-        (v, i) => v * (0.75 + 0.25 * Math.sin((TAU * 3 * i) / r)),
-      ),
-      0.35,
-    );
-    for (let j = 0; j < 9; j++)
-      lay(
-        (j + 0.5 + 0.4 * next()) / 9,
-        tick(r, next, 0.005, 2000 + 600 * (next() + 1), 2, 0.0015),
-        0.25 + 0.1 * next(),
-      );
   });
 }
 
-/** Rodeo Bull: bucking: a heavy stomp of both front hooves, a lighter one, a snort, a cowbell on his strap. */
+/** Rodeo Bull: bucking: a heavy stomp of both front hooves and a lighter one (Eric, Dec 2: no snort, no cowbell). */
 function rodeoBull(r: number): Buf {
   return loop(r, 101, (lay, next) => {
     for (const [at, g] of [
@@ -563,32 +540,6 @@ function rodeoBull(r: number): Buf {
         0.6 * g,
       );
     }
-    const x = hiss(r, 0.3, next);
-    const nose = bp(x, r, 550, 1.5);
-    const top = bp(x, r, 1500, 2);
-    lay(
-      0.68,
-      shape(
-        nose.map((v, i) => v + 0.5 * top[i]!),
-        r,
-        0.02,
-        0.09,
-      ),
-      1.6,
-    );
-    lay(
-      0,
-      lp(
-        ring(r, 540, 0.12, [
-          [1, 1],
-          [1.48, 0.7],
-          [2.1, 0.25],
-        ]),
-        r,
-        2500,
-      ),
-      0.1,
-    );
   });
 }
 
@@ -635,27 +586,28 @@ function logRoller(r: number): Buf {
   });
 }
 
-/** Pen Pony: a wooden knight from Wrangler's pens, in little hopping skips: a hollow wooden clip-clop on each square. */
+/**
+ * Pen Pony: a wooden knight from Wrangler's pens, in little hopping skips: a hollow wooden clip-clop on each square, as two coconut
+ * shells knocked on wood make it (Eric, Dec 2: the first take "sounds nothing like a wooden clop"). A knock (a click and 2 ms of
+ * noise) through the shell's hollow (its body, a mouth an octave under it, a little overtone), damped at once: a tock, never a ring.
+ */
 function penPony(r: number): Buf {
   const next = rng(131);
   const clop = (f: number) => {
-    const out = new Float64Array(n(r, 0.14));
-    lay(
-      out,
+    const hit = new Float64Array(n(r, 0.14));
+    hit[0] = 1;
+    for (let i = 1; i < n(r, 0.002); i++) hit[i] = 0.4 * next();
+    const body = bp(hit, r, f, 9);
+    const mouth = bp(hit, r, f / 2, 5);
+    const over = bp(hit, r, f * 1.6, 7);
+    return shape(
+      body.map((v, i) => v + 0.7 * mouth[i]! + 0.3 * over[i]!),
       r,
-      0,
-      ring(r, f, 0.03, [
-        [1, 1],
-        [2.3, 0.4],
-        [3.9, 0.12],
-      ]),
-      0.6,
+      0.0005,
+      0.016,
     );
-    lay(out, r, 0, thud(r, 220, 140, 0.02), 0.5);
-    lay(out, r, 0, tick(r, next, 0.01, 2000, 1.5, 0.002), 0.2);
-    return out;
   };
-  return steps(r, [clop(820), clop(640), clop(860), clop(600)], 0.14);
+  return steps(r, [clop(820), clop(560), clop(780), clop(520)], 0.14);
 }
 
 /** The rides made here, by item id. */
@@ -671,7 +623,7 @@ const MAKERS: Record<
   "riding-chirp": { kind: "steps", lengthS: 0.16, count: 4, make: chirpRide },
   "moon-ride": { kind: "loop", make: moonRide },
   "hollow-bulb": { kind: "loop", make: hollowSmog },
-  "smudgy-brush": { kind: "loop", make: smudgyBrush },
+  "smudgy-brush": { kind: "steps", lengthS: 0.09, count: 2, make: smudgyBrush },
   "alfil-howdah": { kind: "loop", make: alfilHowdah },
   "balloon-pup": { kind: "loop", make: balloonPup },
   "bigboy-buggy": { kind: "loop", make: bigboyBuggy },
