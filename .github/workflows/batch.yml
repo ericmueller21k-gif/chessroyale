@@ -9,10 +9,6 @@
 name: batch
 run-name: ${{ format('batch {0} {1} ({2} runners, {3})', inputs.job, inputs.args, inputs.shards, inputs.ref || github.ref_name) }}
 on:
-  # TEMPORARY (removed before the PR): the first real runs, before the file is on main.
-  push:
-    branches: [claude/sim-on-actions]
-    paths: [.github/workflows/batch.yml]
   workflow_dispatch:
     inputs:
       job:
@@ -49,8 +45,8 @@ jobs:
     steps:
       - id: p
         env:
-          JOB: ${{ inputs.job || 'fairplay-duel' }}
-          SHARDS: ${{ inputs.shards || '40' }}
+          JOB: ${{ inputs.job }}
+          SHARDS: ${{ inputs.shards }}
           PROCS: ${{ inputs.procs }}
         run: |
           n=${SHARDS:-40}
@@ -73,8 +69,8 @@ jobs:
       matrix:
         runner: ${{ fromJSON(needs.plan.outputs.list) }}
     env:
-      JOB: ${{ inputs.job || 'fairplay-duel' }}
-      ARGS: ${{ inputs.args || '400 30' }}
+      JOB: ${{ inputs.job }}
+      ARGS: ${{ inputs.args }}
       RUNNER: ${{ matrix.runner }}
       RUNNERS: ${{ needs.plan.outputs.runners }}
       PROCS: ${{ needs.plan.outputs.procs }}
@@ -112,8 +108,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      JOB: ${{ inputs.job || 'fairplay-duel' }}
-      ARGS: ${{ inputs.args || '400 30' }}
+      JOB: ${{ inputs.job }}
+      ARGS: ${{ inputs.args }}
       SHARDS_DIR: shards
       OUT: report
     steps:
