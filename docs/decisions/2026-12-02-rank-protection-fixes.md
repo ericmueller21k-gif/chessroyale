@@ -20,7 +20,8 @@ The review of #1143 (branch `review/rank-protection`, `review.md`) found nine th
 5. **Newcomers.** The half loss applies only when the loser is established. A placement game lost to a banned player gives back
    `RANK_PROTECTION.placementLoss`, paid once the player is placed (a row waits while its player has no rank in that mode). **Call:** a flat
    50, since re-placing without that game would mean replaying every placement game. Measured with core's `rankedGame`: one placement lost
-   to a fresh cheater instead of scoring as expected places a newcomer 53 RP lower on average (median 46, middle 80% 16 to 100). The sim
+   to a fresh cheater instead of scoring as expected places a newcomer 53 RP lower on average (median 46, middle 80% 16 to 100). (The
+   delta review replaced the flat 50 the same day with an amount from the game's odds: 2026-12-02-rank-protection-delta.md.) The sim
    now plays a new account's first 10 games as one session, keeps new accounts at about 8% of entries, draws returning players from
    established ones only, and reports honest newcomers' games against smurfs and cheaters (`reports/rank-protection.md`, 240 h a run on
    GitHub). Busy queue, off → on: established players' games against new accounts 8.1% → 1.1%, their 90th-percentile wait 6 → 7 s, new
@@ -30,7 +31,7 @@ The review of #1143 (branch `review/rank-protection`, `review.md`) found nine th
 6. **Two runs at once:** a test where a run's due list goes stale while another pays; it fails if either guard is removed.
 7. **Late writes:** the 15-minute run lists again (INSERT OR IGNORE) what every ban a person decided in the last 24 hours owes.
 8. **Run size:** 25 give-backs to a D1 batch with one read back, 50 a run, at the end of the schedule; a failed batch is paid a row at a
-   time. About 160 statements a run, well under D1's 1,000 an invocation.
+   time. Up to about 260 statements a run with the re-listing (up to 50 bans, 2 statements each), well under D1's 1,000 an invocation.
 9. **A release meanwhile:** `closePool` restores the pool's saved rank from the pool row inside its own batch, before the DELETE.
 
 10 (who it was is inferable from exact refunds) is inherent: no change. The Handbook keeps Eric's full Rank Protection line; its

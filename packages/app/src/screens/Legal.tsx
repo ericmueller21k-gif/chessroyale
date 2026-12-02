@@ -350,7 +350,8 @@ export function Privacy() {
         </li>
         <li>
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
-          so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
+          so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
+          rating in each of those games go when its moves do. The record of
           changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
           played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
           the day's game stays used.

@@ -32,7 +32,7 @@ Share of established players' games against a new account, and the rank points e
 
 ## Honest newcomers' first games
 
-What new-meets-new costs honest newcomers in their first 10 games: the share of those games against smurfs and fresh cheaters, the rank points lost to each per 1,000 of their games (after placements), and the placement games lost to each per 1,000 (a placement loss lowers the placed rank; Rank Protection gives back 50 for one lost to a banned player). The share of all entries that were new accounts' shows the mix holds.
+What new-meets-new costs honest newcomers in their first 10 games: the share of those games against smurfs and fresh cheaters, the rank points lost to each per 1,000 of their games (after placements), and the placement games lost to each per 1,000 (a placement loss lowers the placed rank; Rank Protection gives back up to 100 for one lost to a banned player, by the game's odds). The share of all entries that were new accounts' shows the mix holds.
 
 | Queue | Rules | New accounts' share of entries | Their games vs smurfs | vs fresh cheaters | RP lost to smurfs | to cheaters | Placements lost to smurfs | to cheaters |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,13 +45,13 @@ What new-meets-new costs honest newcomers in their first 10 games: the share of 
 
 ## Points back after the cheaters' bans
 
-The rank points everyone lost to the fresh cheaters, and 50 for each placement game lost to one, which Rank Protection gives back once a person bans them, beside all the rank points the games moved (gains and losses).
+The rank points everyone lost to the fresh cheaters, and for each placement game lost to one up to 100 by the game's odds (2 × 100 × the loser's expected score), which Rank Protection gives back once a person bans them, beside all the rank points the games moved (gains and losses).
 
 | Queue | Rules | Cheaters | Points given back | of them for placements | Per cheater | Share of all rank points moved |
 | --- | --- | --- | --- | --- | --- | --- |
-| Busy (1 a second) | off | 432 | 94,865 | 5,400 | 220 | 0.7% |
-| Busy (1 a second) | on | 450 | 140,549 | 85,100 | 312 | 1.0% |
-| Middling (1 every 5 s) | off | 80 | 15,298 | 1,450 | 191 | 0.6% |
-| Middling (1 every 5 s) | on | 82 | 17,328 | 8,600 | 211 | 0.7% |
-| Quiet (1 every 20 s) | off | 20 | 3,597 | 600 | 180 | 0.7% |
-| Quiet (1 every 20 s) | on | 15 | 2,379 | 1,100 | 159 | 0.5% |
+| Busy (1 a second) | off | 432 | 94,995 | 5,530 | 220 | 0.7% |
+| Busy (1 a second) | on | 450 | 122,388 | 66,939 | 272 | 0.9% |
+| Middling (1 every 5 s) | off | 80 | 15,068 | 1,220 | 188 | 0.6% |
+| Middling (1 every 5 s) | on | 82 | 13,920 | 5,192 | 170 | 0.6% |
+| Quiet (1 every 20 s) | off | 20 | 3,196 | 199 | 160 | 0.6% |
+| Quiet (1 every 20 s) | on | 15 | 1,507 | 228 | 100 | 0.3% |

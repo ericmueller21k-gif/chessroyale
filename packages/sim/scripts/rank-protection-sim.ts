@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { RANKED_1V1, RANK_PROTECTION, expectedScore, mulberry32, pairUp, rankedGame, ratingNow, type RankedRecord } from "@chessroyale/core";
+import { RANKED_1V1, RANK_PROTECTION, expectedScore, mulberry32, pairUp, placementBack as placementBackOf, rankedGame, ratingNow, type RankedRecord } from "@chessroyale/core";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const HOURS = Number(process.argv[2] ?? 8);
@@ -151,8 +151,8 @@ function run(rate: number, on: boolean, seed: number) {
         }
         if (opp.kind === "cheater" && me.kind !== "cheater") {
           if (pts !== null && pts < 0) pointsBack += -pts;
-          // (A placement game lost: RANK_PROTECTION.placementLoss once placed.)
-          if (pts === null && sc === 0) placementBack += RANK_PROTECTION.placementLoss;
+          // (A placement game lost: core placementBack of the game's odds from both records before it, as the server's `pre`.)
+          if (pts === null && sc === 0) placementBack += placementBackOf(expectedScore({ rating: me.rec.rating, rd: me.rec.rd }, { rating: opp.rec.rating, rd: opp.rec.rd }));
         }
       }
       a.rec = ga.next;
@@ -224,7 +224,7 @@ lines.push(
   "",
   "## Honest newcomers' first games",
   "",
-  `What new-meets-new costs honest newcomers in their first ${N.games} games: the share of those games against smurfs and fresh cheaters, the rank points lost to each per 1,000 of their games (after placements), and the placement games lost to each per 1,000 (a placement loss lowers the placed rank; Rank Protection gives back ${RANK_PROTECTION.placementLoss} for one lost to a banned player). The share of all entries that were new accounts' shows the mix holds.`,
+  `What new-meets-new costs honest newcomers in their first ${N.games} games: the share of those games against smurfs and fresh cheaters, the rank points lost to each per 1,000 of their games (after placements), and the placement games lost to each per 1,000 (a placement loss lowers the placed rank; Rank Protection gives back up to ${RANK_PROTECTION.placementLoss} for one lost to a banned player, by the game's odds). The share of all entries that were new accounts' shows the mix holds.`,
   "",
 );
 lines.push("| Queue | Rules | New accounts' share of entries | Their games vs smurfs | vs fresh cheaters | RP lost to smurfs | to cheaters | Placements lost to smurfs | to cheaters |");
@@ -240,7 +240,7 @@ for (const r of results)
       `| ${r.name} | ${label} | ${f1((100 * x.seats.new) / Math.max(1, x.seats.new + x.seats.established))}% | ${f1((100 * x.fresh.vs.smurf) / g)}% | ${f1((100 * x.fresh.vs.cheater) / g)}% | ${per(x.fresh.lost.smurf)} | ${per(x.fresh.lost.cheater)} | ${per(x.fresh.placementLost.smurf)} | ${per(x.fresh.placementLost.cheater)} |`,
     );
   }
-lines.push("", "## Points back after the cheaters' bans", "", `The rank points everyone lost to the fresh cheaters, and ${RANK_PROTECTION.placementLoss} for each placement game lost to one, which Rank Protection gives back once a person bans them, beside all the rank points the games moved (gains and losses).`, "");
+lines.push("", "## Points back after the cheaters' bans", "", `The rank points everyone lost to the fresh cheaters, and for each placement game lost to one up to ${RANK_PROTECTION.placementLoss} by the game's odds (2 × ${RANK_PROTECTION.placementLoss} × the loser's expected score), which Rank Protection gives back once a person bans them, beside all the rank points the games moved (gains and losses).`, "");
 lines.push("| Queue | Rules | Cheaters | Points given back | of them for placements | Per cheater | Share of all rank points moved |");
 lines.push("| --- | --- | --- | --- | --- | --- | --- |");
 for (const r of results)

@@ -31,7 +31,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a ranked match, at any age (a 1 v 1
   game past 30 days keeps a slim row with its points: ranked.md): 1 v 1's games (the other side's stored `white_points`/`black_points`
   below 0, the ladder's real change since the Wood floor is in the points; and a placement game they lost, `pre`'s games below the
-  placements, for `placementLoss`, 50), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
+  placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
+  and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
   banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
   Squads once its rank is recorded. Not a banned opponent, nor a game they played in the silent pool (pooled since before it, or an
   `undone` event: a release puts that back). One row a player, match and banned player (the unique key), so two banned players in one
