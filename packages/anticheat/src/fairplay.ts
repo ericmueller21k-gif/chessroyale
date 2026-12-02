@@ -12,17 +12,7 @@
  * A player's recent summaries give their level (playerLevel): none, watch, review or ban. A flagged player's counted
  * moves are searched again later on the engine server (the deep re-check); a ban needs that confirmation.
  */
-import { FAIRPLAY } from "./settings.ts";
-import { lossForRating, ratingForLoss } from "./rating.ts";
-
-/** Where a banned player writes for more information (Eric, Nov 13): appeals come by email and a person answers them. */
-export const SUPPORT_EMAIL = "support@hunchess.com";
-/**
- * The one line a banned account sees (Eric, Nov 13: "Your account has been banned. For more information, email support."): on the ban
- * screen (the address a mailto link), in every answer the server gives a banned session or sign-in, and in the ban email.
- * docs/decisions/2026-11-13-ban-blocks-sign-in.md.
- */
-export const BANNED_LINE = `Your account has been banned. For more information, email ${SUPPORT_EMAIL}.`;
+import { FAIRPLAY, lossForRating, ratingForLoss } from "@chessroyale/core";
 
 /** One person's pick in one position, from the match's judged numbers. */
 export interface FairMove {
@@ -487,7 +477,9 @@ export type ReleaseInput = LevelInput & Partial<Pick<FairSummary, "deepExact" | 
  * N2), average a strength of `maxPerf` or under and an evidence of `maxEvidence` or under (averages, as sustained strength's: one match's
  * strength is noisy), with no more of the deep re-check's top 3 (`top3`) and no more engine-like picks (`like`) than honest players that
  * strong show; and none of `inPool` is at the one-match ban bar. Never on a second pooling (`poolings` 2 or more): a person decides from
- * the whole history. Only ever a suggestion for a person: nothing releases anyone by itself.
+ * the whole history. Two readers: the pool tab and the digest suggest it to a person for any pooled player (their newest matches), and
+ * the crowd's own pooling (HunChess AntiCheat, Dec 2) is released by it automatically, once, over their first `lookAt` pool matches
+ * (server fairplay.ts crowdPoolAct; the #1139 delta review's D2: a look after every match freed engine users the sim never did).
  */
 export function looksHuman(
   inPool: readonly ReleaseInput[],

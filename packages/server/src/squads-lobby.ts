@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
-import type { FairMove } from "@chessroyale/core";
+import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
 import { Chess } from "chess.js";
 import {

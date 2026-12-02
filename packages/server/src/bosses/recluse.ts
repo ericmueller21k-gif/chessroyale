@@ -29,7 +29,8 @@
  * His phase 1 moves (child and man) stay the devices' (BOSS_CHECK); one no device answered in its window goes to the engine server
  * too (lobby.ts bossTimeout, Recluse1Ask: at his strength, never a random move; never in, no result for those fighting him).
  */
-import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2, type FairMove } from "@chessroyale/core";
+import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import {
   isChess960Fen,
   legalMoves,

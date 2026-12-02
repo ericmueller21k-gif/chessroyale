@@ -247,6 +247,8 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
   `src/node.ts`), the opening library (`data/openings.json`, built by `scripts/build-openings.ts`), the match runner
   (`src/runner.ts`), the lobby protocol (`src/protocol.ts`) and Squads' rules (`src/squads/`, imported as
   `@chessroyale/chess/squads`; see `docs/areas/squads.md`).
+- `packages/anticheat`: HunChess AntiCheat, one block for every PvP mode: each mode's adapter, the scorer, the outcomes (watch, the
+  silent pool, the lock, release, a person's review) and their settings. See `docs/areas/fairplay.md`.
 - `packages/sim`: bot simulation that writes `reports/playtest.md`; `scripts/calibrate-rating.ts` fits the engine-rating
   curve (`packages/core/src/rating-curve.ts`, report in `reports/rating-calibration.md`) against Stockfish's UCI_Elo.
 - `packages/app`: the web app (Vite + Preact, our own board in `src/board/`, Stockfish in Web Workers). Screens in `src/screens/`;

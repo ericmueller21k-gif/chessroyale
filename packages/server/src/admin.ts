@@ -9,7 +9,8 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
@@ -182,6 +183,22 @@ export interface PoolRow {
    */
   release: "suggest" | "twice" | null;
   poolings: number;
+  /**
+   * HunChess AntiCheat (fairplay-pool.ts): when the lock came (pooled until a person removes them; a person reviews them for a ban), and
+   * whether this is a second pooling within FAIRPLAY.anticheat.againDays of a release (a person decides; no automatic release).
+   */
+  locked: number | null;
+  again: boolean;
+  /**
+   * The detection that pooled them (fairplay-pool.ts): "1v1" and "crowd" release on their own by that mode's rule; null is a person's to
+   * release (a pooling from a review, evasion, a row adopted from before Dec 2, or no row). The #1139 delta review's D6.
+   */
+  mode: "1v1" | "crowd" | null;
+  /**
+   * Pooled by the crowd: whether its one look is done (their first FAIRPLAY.release.lookAt pool matches all deep-checked, fairplay.ts
+   * crowdPoolAct). Still pooled past it, they're a person's to release (the #1139 delta 2 review's n1).
+   */
+  looked: boolean;
 }
 
 /**
@@ -195,10 +212,11 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
   const who = `WITH p AS (SELECT c.user_id, c.updated_at, COALESCE((SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = c.user_id AND l.action = 'pool'), c.updated_at) AS since
     FROM fairplay_cases c WHERE c.status = 'pool'${paged ? " AND c.user_id > ?" : ""} ORDER BY ${paged ? "c.user_id" : "c.updated_at DESC, c.user_id"} LIMIT ?)`;
   const whoArgs = [...(paged ? [opts.after] : []), opts.limit ?? 200];
-  const cases = await sql.all<{ user_id: string; updated_at: number; since: number; reason: string | null; by: string | null; name: string; rating: number | null; r1: number | null; r1games: number | null }>(
-    `${who} SELECT p.user_id, p.updated_at, p.since, c.reason, COALESCE(u.name, ?) AS name, u.rating, r.rating AS r1, r.games AS r1games,
+  const cases = await sql.all<{ user_id: string; updated_at: number; since: number; reason: string | null; by: string | null; name: string; rating: number | null; r1: number | null; r1games: number | null; locked: number | null; again: number | null; mode: string | null }>(
+    `${who} SELECT p.user_id, p.updated_at, p.since, c.reason, COALESCE(u.name, ?) AS name, u.rating, r.rating AS r1, r.games AS r1games, ap.locked_at AS locked, ap.again, ap.mode,
        (SELECT l.by FROM fairplay_log l WHERE l.user_id = p.user_id AND l.action = 'pool' ORDER BY l.at DESC, l.id DESC LIMIT 1) AS by
-     FROM p JOIN fairplay_cases c ON c.user_id = p.user_id LEFT JOIN users u ON u.id = p.user_id LEFT JOIN ranked_1v1 r ON r.user_id = p.user_id`,
+     FROM p JOIN fairplay_cases c ON c.user_id = p.user_id LEFT JOIN users u ON u.id = p.user_id LEFT JOIN ranked_1v1 r ON r.user_id = p.user_id
+       LEFT JOIN anticheat_pool ap ON ap.user_id = p.user_id`,
     ...whoArgs,
     DELETED_NAME,
   );
@@ -248,8 +266,18 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
     `${who} SELECT l.user_id, COUNT(*) AS n FROM fairplay_log l JOIN p ON p.user_id = l.user_id WHERE l.action IN ('pool', 'guest pool') GROUP BY l.user_id`,
     ...whoArgs,
   );
+  // (The crowd's one look: whether each crowd pooling's first `release.lookAt` pool matches are all deep-checked, as crowdPoolAct reads them.)
+  const looks = await sql.all<{ user_id: string; n: number; done: number }>(
+    `${who}, f AS (
+       SELECT m.user_id, m.deep_done, ROW_NUMBER() OVER (PARTITION BY m.user_id ORDER BY m.played_at, m.id) AS nth
+       FROM fairplay_matches m JOIN p ON p.user_id = m.user_id JOIN anticheat_pool ap ON ap.user_id = m.user_id WHERE ap.mode = 'crowd' AND m.played_at > ap.since
+     ) SELECT user_id, COUNT(*) AS n, SUM(deep_done = 1) AS done FROM f WHERE nth <= ? GROUP BY user_id`,
+    ...whoArgs,
+    FAIRPLAY.release.lookAt,
+  );
   const by = <T extends { user_id: string }>(rows: T[]) => new Map(rows.map((r) => [r.user_id, r]));
   const poolingsOf = by(poolings);
+  const looksOf = by(looks);
   const onlineOf = by(online);
   const duelsOf = by(duels);
   const rows = cases.map((c): PoolRow => {
@@ -281,6 +309,10 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
       },
       release: null,
       poolings: poolingsOf.get(c.user_id)?.n ?? 1,
+      locked: c.locked,
+      again: c.again === 1,
+      mode: c.mode === "1v1" || c.mode === "crowd" ? c.mode : null,
+      looked: (looksOf.get(c.user_id)?.done ?? 0) >= FAIRPLAY.release.lookAt,
     };
   });
   const rowOf = new Map(rows.map((r) => [r.userId, r]));
@@ -311,7 +343,7 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
     if (m.perf !== null) perfs.set(m.user_id, [...(perfs.get(m.user_id) ?? []), m.perf]);
   }
   for (const [id, ps] of perfs) rowOf.get(id)!.inPool.avgPerf = Math.round(ps.reduce((a, b) => a + b, 0) / ps.length);
-  for (const r of rows) r.release = r.poolings >= 2 ? "twice" : looksHuman(inPoolOf.get(r.userId) ?? [], r.poolings) ? "suggest" : null;
+  for (const r of rows) r.release = r.poolings >= 2 || r.again ? "twice" : r.locked !== null ? null : looksHuman(inPoolOf.get(r.userId) ?? [], r.poolings) ? "suggest" : null;
   const updated = new Map(cases.map((c) => [c.user_id, c.updated_at]));
   return rows.sort((a, b) => (paged ? (a.userId < b.userId ? -1 : 1) : updated.get(b.userId)! - updated.get(a.userId)! || (a.userId < b.userId ? -1 : 1)));
 }
@@ -321,22 +353,26 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
  * ("Release?"), however big the pool. The digest and the pool tab read it, so the quiet ones past the tab's latest 200 are never left
  * out (the review of #1088, N1).
  */
-export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[] }> {
+export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[]; locked: string[] }> {
   const suggest: string[] = [];
+  // (HunChess AntiCheat's lock: pooled until a person removes them, for a person to review for a ban.)
+  const locked: string[] = [];
   let count = 0;
   let after = "";
   for (;;) {
     const page = await poolPlayers(sql, { limit: size, after });
     count += page.length;
     suggest.push(...page.filter((p) => p.release === "suggest").map((p) => p.userId));
-    if (page.length < size) return { count, suggest };
+    locked.push(...page.filter((p) => p.locked !== null).map((p) => p.userId));
+    if (page.length < size) return { count, suggest, locked };
     after = page.at(-1)!.userId;
   }
 }
 
 /**
  * The morning digest's fair-play line (alerts.ts): the boss results guard's flags (new in the last 24 hours listed) and the pooled players
- * who look human now ("Release?": a person's to decide on their page, never automatic), each a link to their page on the review page.
+ * who look human now ("Release?": a person's to decide on their page; the crowd's own pooling has its one automatic look, fairplay.ts
+ * crowdPoolAct), each a link to their page on the review page.
  * Only ids and our own words: nothing a player wrote.
  */
 export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
@@ -351,7 +387,7 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const human = pool.suggest;
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.count}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
@@ -771,24 +807,37 @@ export const RELEASE_LINES = {
   twice: "Pooled twice: a person decides from the whole history.",
 } as const;
 
+/**
+ * The pool tab's "Pooled by" column: the detection that pooled them and whether its rule still releases them, or a person (the #1139 delta
+ * review's D6). Locked, pooled again (1 v 1: within `againDays` of a release; the crowd: any second pooling, core looksHuman) or past the
+ * crowd's one look, they're a person's (its delta 2 review's n1).
+ */
+function pooledBy(p: Pick<PoolRow, "mode" | "locked" | "again" | "poolings" | "looked">): string {
+  if (!p.mode) return "A person releases them";
+  const who = p.mode === "1v1" ? "1 v 1" : "The crowd";
+  const crowd = p.mode === "crowd";
+  const why = p.locked !== null ? "locked" : p.again || (crowd && p.poolings >= 2) ? "pooled again" : crowd && p.looked ? "its one look is done" : null;
+  return why ? `${who} (${why}: a person releases them)` : `${who} (released on its own)`;
+}
+
 function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: string[]; suggest?: string[] }): string {
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   const row = (p: PoolRow) => {
     const i = p.inPool;
     const hint = poolHint(p);
-    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td class="wrap">${esc(p.why)}</td>
+    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td>${pooledBy(p)}</td><td class="wrap">${esc(p.why)}</td>
 <td>${p.rating ?? "–"} · 1 v 1 ${p.rating1v1 ?? "–"}</td><td>${p.games}</td>
 <td>${p.evidence.atBar} of ${p.evidence.matches} at the bar · ${pct(p.evidence.deepMatch, p.evidence.deepChecked)} of ${p.evidence.deepChecked} near the engine's best · best ${p.evidence.bestPerf ?? "–"} · pooled at ${p.evidence.pooledPerf ?? "–"}</td>
-<td class="wrap">${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>
+<td class="wrap">${p.locked !== null ? `<b class="banned">Locked ${when(p.locked)}: a person reviews them for a ban</b><br>` : ""}${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>
 <td><form method="post" action="/admin/fairplay/case/${esc(p.userId)}"><button class="clear" name="action" value="release">Release</button></form></td></tr>`;
   };
   const size = FAIRPLAY.pool.exportPage;
   const files = ids.length ? Array.from({ length: Math.ceil(ids.length / size) }, (_, f) => `<a href="/admin/fairplay/pool.json${f ? `?after=${encodeURIComponent(ids[f * size - 1]!)}` : ""}">${f * size + 1}–${Math.min(ids.length, (f + 1) * size)}</a>`).join(" · ") : "";
   return `<h2>Engine pool (${ids.length})</h2>
-<p class="muted">Detection's ban level on two matches or more (one opens a review), or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other or bots, in every queue, and see nothing different. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
+<p class="muted">HunChess AntiCheat's silent pool: 1 v 1's review level; the crowd's ban level on two matches or more (one opens a review); or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other, residents (1 v 1, as soon as anyone would) or bots, in every queue, and see nothing different. Their 1 v 1 pool games are deep-checked first: past ${FAIRPLAY.anticheat.lockTimes} times the review bars, or a pool match at the crowd's ban level, they're <b>locked</b> (only a person takes them out; their own moves are no longer scored). Pooled by 1 v 1, they're released on their own after ${FAIRPLAY.anticheat.release.games} pool games of ${FAIRPLAY.anticheat.release.minCounted}+ counted moves that read clean together (shorter ones passed over); pooled by the crowd, if their first ${FAIRPLAY.release.lookAt} pool matches look human now (one look; after it, "Release?" below is yours); either way their 1 v 1 rating is put back. Pooled from a review, by evasion or before Dec 2, and a second pooling within ${FAIRPLAY.anticheat.againDays} days of a release, are for a person. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
 ${suggest.length ? `<p><b class="cleared">${esc(RELEASE_LINES.suggest)}</b> ${suggest.length}: ${suggest.map((id) => `<a href="/admin/fairplay/case/${esc(id)}">${esc(id.slice(0, 8))}</a>`).join(" · ")}</p>` : ""}
-<div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
-${pool.length ? pool.map(row).join("") : `<tr><td colspan="8" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
+<div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Pooled by</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
+${pool.length ? pool.map(row).join("") : `<tr><td colspan="9" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
 }
 
 /** The review page's tab for the boss results guard's flags, and how many battles a player's page lists. */

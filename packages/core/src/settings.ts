@@ -5472,9 +5472,55 @@ export const FAIRPLAY = {
     matches: 10,
     maxPerf: 2200,
     maxEvidence: 4,
+    /**
+     * The crowd's automatic release looks once (the #1139 delta review's D2; server fairplay.ts crowdPoolAct): "Looks human now" over
+     * their first `lookAt` pool matches only, a fixed set, so it reads them once (when all are deep-checked). The sim on GitHub's runners
+     * (reports/fairplay-release.md: 1,000 a kind, 60 matches, the lock after each): a look after every match freed 465 and 554 per 1,000
+     * of the part-time engine users (20 to 40% of moves) within 60 matches; one look, 87 and 91; every other engine kind 0 either way.
+     * Honest players and Maia's strong people: 330 to 886 per 1,000 at the one look; the rest wait for a person (the pool tab's "Release?"
+     * reads their newest `matches`), and kept in, 6 per 1,000 of Maia 2600 (likeliest move) and 1 of Honest 2700 were locked within 60
+     * matches (a person reviews them, never a ban by itself).
+     */
+    lookAt: 20,
     watchDays: 30,
     top3: { at2000: 0.705, per100: 0.0169, over: 0.12 },
     like: { top3: -1.5, evidence: 0.04, at2000: -1.055, per100: 0.0202, over: 0.07 },
+  },
+  /**
+   * HunChess AntiCheat (Eric, Dec 2; docs/decisions/2026-12-02-anticheat-unify.md; the numbers: reports/anticheat-pool.md): one record per
+   * player across modes, each mode read by its own measured bars, the strongest outcome taken (1 v 1's review level pools; the crowd's ban
+   * level pools, its review goes to a person). Outcomes: none, watch, the silent pool, then the lock (a person reviews for a ban) or an
+   * automatic release. Every number of the pool is here, so the real-games job's result is a settings change.
+   */
+  anticheat: {
+    /**
+     * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
+     * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
+     * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
+     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
+     * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
+     * player locked at 2. Past Maia's range only the starting
+     * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
+     * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
+     */
+    lockTimes: 2,
+    /**
+     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
+     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
+     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
+     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
+     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
+     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
+     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
+     * that share (40: 82%).
+     */
+    release: { games: 10, minCounted: 12, read: 60 },
+    /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
+    againDays: 90,
+    // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
+    // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
   },
   /**
    * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we

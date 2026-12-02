@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { pieceAt } from "@chessroyale/chess";
 import { squadsLegalMoves } from "@chessroyale/chess/squads";
-import { MODE_RANKS, skipReason, type FairMove } from "@chessroyale/core";
+import { MODE_RANKS } from "@chessroyale/core";
+import { skipReason, type FairMove } from "@chessroyale/anticheat";
 import { localSql, test } from "./helpers.ts";
 import { PartyClient, SquadsClient, guestCookie } from "./squads-client.ts";
 
