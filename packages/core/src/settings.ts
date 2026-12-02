@@ -5791,9 +5791,12 @@ export const FAIRPLAY = {
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; core duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
-     * `mix` of the chances (the rest the person's). Its bars are set on real clean players (reports/anticheat-real.md).
+     * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` (with `minGames`
+     * solid games). The bars are set on real clean players (reports/anticheat-real.md).
      */
-    second: { mix: 0.9 },
+    second: { mix: 0.9, watch: 999, review: 999 },
+    /** Hard finds (Dec 2, real games; core duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score). */
+    finds: { from: 30, watch: 999 },
     /**
      * Timing (Dec 2, real games; core duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
@@ -5808,6 +5811,8 @@ export const FAIRPLAY = {
       minScored: 30,
       minRecaptures: 6,
       minSlow: 8,
+      /** A watch from this score (never a review: timing alone never puts anyone in review). */
+      watch: 999,
       clean: {
         bullet: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
         blitz: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },

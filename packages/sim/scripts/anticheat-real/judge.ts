@@ -34,7 +34,7 @@ import type { Label, PlayerTotals } from "./labels.ts";
 export const GAMES = 30;
 const CLEAN_MIN = 30;
 /** Games judged for a marked-and-gone player and for a marked player still seen (catch within 10 games is the target). */
-const MARKED_GAMES = Number(process.env.MARKED_GAMES ?? 20);
+const MARKED_GAMES = Number(process.env.MARKED_GAMES ?? 12);
 const MARKED_SEEN_GAMES = Number(process.env.MARKED_SEEN_GAMES ?? 12);
 const MARKED_MIN = 10;
 /** Clean players judged per rating band (their first game's rating), and the bands. */

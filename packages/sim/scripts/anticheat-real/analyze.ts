@@ -125,25 +125,58 @@ export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
 }
 
 /** The level after each game (duelLevel over the games so far), the first game index at watch and at review. */
-export function replay(inputs: DuelGameInput[]): { levels: string[]; watch: number | null; review: number | null; fastMax: number; runMax: number; aboveMax: number | null } {
-  const levels: string[] = [];
-  let watch: number | null = null;
-  let review: number | null = null;
-  let fastMax = 0;
-  let runMax = 0;
-  // (Past Maia's range: the strongest run's evidence less its review bar, the highest over the games; null: no run there.)
-  let aboveMax: number | null = null;
+/** What duelLevel read after each game: the level and every number the bars compare. */
+export interface Step {
+  level: string;
+  /** The fast path's evidence on the one-game scale (its evidence less its bar plus fast.one), the run's over the games a review reads. */
+  fast: number;
+  run: number;
+  /** Past Maia's range: the strongest run's evidence less its review bar (null: none there). */
+  above: number | null;
+  /** Dec 2's checks as duelLevel read them over the window (null: fewer than minGames solid games, where they don't flag). */
+  second: number | null;
+  findsZ: number | null;
+  timing: number;
+}
+export interface Replay {
+  steps: Step[];
+  levels: string[];
+  watch: number | null;
+  review: number | null;
+  fastMax: number;
+  runMax: number;
+  aboveMax: number | null;
+}
+export function replay(inputs: DuelGameInput[]): Replay {
+  const steps: Step[] = [];
   for (let k = 0; k < inputs.length; k++) {
     const v = duelLevel(inputs.slice(0, k + 1), inputs[k]!.rating, inputs[k]!.at + 1000);
-    levels.push(v.level);
-    if (v.level !== "none" && watch === null) watch = k;
-    if (v.level === "review" && review === null) review = k;
-    fastMax = Math.max(fastMax, (v.signals.fast?.evidence ?? 0) - (v.signals.fast?.bar ?? D.fast.one) + D.fast.one);
-    runMax = Math.max(runMax, v.signals.reviewEvidence);
-    const a = v.signals.aboveRun;
-    if (a) aboveMax = Math.max(aboveMax ?? -Infinity, a.evidence - a.bar);
+    const g = v.signals;
+    const solid = g.solid >= D.minGames;
+    steps.push({
+      level: v.level,
+      fast: (g.fast?.evidence ?? 0) - (g.fast?.bar ?? D.fast.one) + D.fast.one,
+      run: g.reviewEvidence,
+      above: g.aboveRun ? g.aboveRun.evidence - g.aboveRun.bar : null,
+      second: solid ? g.second.evidence : null,
+      findsZ: solid ? g.rareFinds.z : null,
+      timing: g.timing.score,
+    });
   }
-  return { levels, watch, review, fastMax, runMax, aboveMax };
+  const first = (f: (x: Step) => boolean) => {
+    const i = steps.findIndex(f);
+    return i < 0 ? null : i;
+  };
+  const aboves = steps.map((x) => x.above).filter((x): x is number => x !== null);
+  return {
+    steps,
+    levels: steps.map((x) => x.level),
+    watch: first((x) => x.level !== "none"),
+    review: first((x) => x.level === "review"),
+    fastMax: Math.max(0, ...steps.map((x) => x.fast)),
+    runMax: Math.max(0, ...steps.map((x) => x.run)),
+    aboveMax: aboves.length ? Math.max(...aboves) : null,
+  };
 }
 
 /** The outcome of a scored move by the judge's numbers (0 near the best, 1 good, 2 a mistake). */
@@ -362,7 +395,8 @@ function windows(p: Player): { t10: DuelTiming; tWindows: DuelTiming[] } {
 
 function readPlayer(p: Player, games: { side: Side; moves: DuelMove[]; judged: Judged[] }[]): Omit<Row, "p"> {
   return {
-    replay: replay(games.map((g) => gameInput(g.side, g.moves))),
+    // (Replayed once timing's clean means are known: main.)
+    replay: { steps: [], levels: [], watch: null, review: null, fastMax: 0, runMax: 0, aboveMax: null },
     timing: judgeTiming(games, p.speed),
     ...windows(p),
     shape: rankShape(games),
@@ -397,7 +431,7 @@ function main(): void {
   params.bullet = params.blitz!;
   const T = FAIRPLAY.duel.timing as { clean: Record<string, { mean: readonly number[]; sd: readonly number[] }> };
   for (const sp of ["bullet", "blitz", "rapid"]) T.clean[sp] = { mean: params[sp]!.mean, sd: params[sp]!.sd };
-  for (const r of rows) Object.assign(r, windows(r.p));
+  for (const r of rows) Object.assign(r, windows(r.p), { replay: replay(r.p.games.map((g) => gameInput(g.side, allMoves(g.side, g.judged)))) });
   const clean = rows.filter((r) => r.p.group === "clean");
   const full = clean.filter((r) => r.p.games.length >= 30);
   const marked = (g: Group) => rows.filter((r) => r.p.group === g);
@@ -515,12 +549,37 @@ function main(): void {
     say(`| ${name} | ${a.auc.toFixed(2)} (${a.n}) | ${c.auc.toFixed(2)} (${c.n}) | ${b.auc.toFixed(2)} (${b.n}) | ${median(clean.map(fx)).toFixed(2)} | ${median(marked("gone").map(fx)).toFixed(2)} |`);
   }
   say();
+  // Dec 2's checks as duelLevel reads them (bars off in the settings until set here): each clean player's highest over their 30 games;
+  // a marked player's highest within their first 10. A bar: the fit half's clean players' `q` quantile of their highest.
+  const hi = (r: Row, f: (x: Step) => number | null, upTo = Infinity) => {
+    const x = r.replay.steps.slice(0, upTo).map(f).filter((v): v is number => v !== null && Number.isFinite(v));
+    return x.length ? Math.max(...x) : NaN;
+  };
+  const checks: [string, (x: Step) => number | null][] = [
+    ["2nd/3rd choice (evidence over the window)", (x) => x.second],
+    ["hard finds (z over the window)", (x) => x.findsZ],
+    ["timing (score over the window)", (x) => x.timing],
+  ];
+  say("| Dec 2 check | Clean fit half: 90th / 99th / highest | Bar (fit half's highest) | Clean held out over it (30 games) | Gone within 10 over it | Gone with results far above | Marked, still seen |");
+  say("| --- | --- | --- | --- | --- | --- | --- |");
+  const barsOut: Record<string, number> = {};
+  for (const [name, f] of checks) {
+    const fitHi = fitFull.map((r) => hi(r, f)).filter(Number.isFinite);
+    const bar = fitHi.length ? Math.max(...fitHi) : NaN;
+    barsOut[name] = bar;
+    const over = (R: Row[], upTo = Infinity) => {
+      const x = R.map((r) => hi(r, f, upTo)).filter(Number.isFinite);
+      return x.length ? `${pct(x.filter((v) => v > bar).length / x.length)} (${x.length})` : "–";
+    };
+    say(`| ${name} | ${fitHi.length ? `${quantile(fitHi, 0.9).toFixed(1)} / ${quantile(fitHi, 0.99).toFixed(1)} / ${bar.toFixed(1)}` : "–"} | ${Number.isFinite(bar) ? bar.toFixed(1) : "–"} | ${over(heldClean)} | ${over(gone10, 10)} | ${over(up10, 10)} | ${over(seen10, 10)} |`);
+  }
+  say();
   // Engine users planted on the held-out clean players' positions.
   const held = full.filter((r) => r.p.split === 1);
   say(`Engine users planted on ${held.length} held-out clean players' real positions (the judge's own best stands in for their engine):`);
   say();
-  say("| Kind | Reviewed within 1 game | 3 | 5 | 10 | 2nd/3rd mixture median | Clean median |");
-  say("| --- | --- | --- | --- | --- | --- | --- |");
+  say(`| Kind | Reviewed within 1 game | 3 | 5 | 10 | 2nd/3rd mixture median | Clean median | Over the 2nd/3rd bar (${(barsOut["2nd/3rd choice (evidence over the window)"] ?? NaN).toFixed(1)}) within 10 | Over the hard-finds bar within 10 |`);
+  say("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   const plantedRows: Record<string, number[]> = {};
   KINDS.forEach((kind, ki) => {
     const rs = held.map((r, i) => {
@@ -529,7 +588,8 @@ function main(): void {
     });
     plantedRows[kind.name] = rs.map((x) => x.e23);
     const within = (k: number) => rs.filter((x) => x.rep.review !== null && x.rep.review < k).length / Math.max(1, rs.length);
-    say(`| ${kind.name} | ${(100 * within(1)).toFixed(0)}% | ${(100 * within(3)).toFixed(0)}% | ${(100 * within(5)).toFixed(0)}% | ${(100 * within(10)).toFixed(0)}% | ${median(rs.map((x) => x.e23)).toFixed(1)} | ${median(held.map((r) => rankShape(r.p.games.slice(0, 10).map((g) => ({ side: g.side, judged: g.judged, moves: g.judged.map((j) => duelMove(g.side, j)).filter((m): m is DuelMove => !!m) }))).e23)).toFixed(1)} |`);
+    const overBar = (name: string, f: (x: Step) => number | null) => pct(rs.filter((x) => x.rep.steps.some((st) => (f(st) ?? -Infinity) > (barsOut[name] ?? Infinity))).length / Math.max(1, rs.length));
+    say(`| ${kind.name} | ${(100 * within(1)).toFixed(0)}% | ${(100 * within(3)).toFixed(0)}% | ${(100 * within(5)).toFixed(0)}% | ${(100 * within(10)).toFixed(0)}% | ${median(rs.map((x) => x.e23)).toFixed(1)} | ${median(held.map((r) => rankShape(r.p.games.slice(0, 10).map((g) => ({ side: g.side, judged: g.judged, moves: g.judged.map((j) => duelMove(g.side, j)).filter((m): m is DuelMove => !!m) }))).e23)).toFixed(1)} | ${overBar("2nd/3rd choice (evidence over the window)", (x) => x.second)} | ${overBar("hard finds (z over the window)", (x) => x.findsZ)} |`);
   });
   writeFileSync(CACHE + "tables.md", lines.join("\n") + "\n");
   writeFileSync(

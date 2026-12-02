@@ -23,7 +23,10 @@ import {
   duelMixture,
   duelMoveRatio,
   duelOutcome,
+  duelSecondChances,
+  duelSecondRatio,
   duelSkip,
+  duelTiming,
   mixtureFit,
   type DuelDeepCandidate,
   type DuelGameInput,
@@ -524,5 +527,66 @@ describe("the deep check's order", () => {
       c({ won: true, opp: 2000, endedAt: 2 }),
     ]);
     expect(order.map((x) => x.endedAt)).toEqual([1, 50, 10, 4, 5, 2, 3]);
+  });
+});
+
+describe("an engine's 2nd or 3rd choice (Dec 2, real games; Fable's idea 3)", () => {
+  const person = [0.5, 0.3, 0.2] as const;
+  it("the outcome of the judge's 2nd and 3rd best moves from the check's own counts, half each, mixed with the person's chances", () => {
+    // (Two moves near the best, five sound: the 2nd is near the best, the 3rd good.)
+    const q = duelSecondChances({ near: 2, sound: 5, legal: 30 }, person)!;
+    const w = d.second.mix;
+    expect(q[0]).toBeCloseTo(w * 0.5 + (1 - w) * 0.5);
+    expect(q[1]).toBeCloseTo(w * 0.5 + (1 - w) * 0.3);
+    expect(q[2]).toBeCloseTo((1 - w) * 0.2);
+    // (Only one sound move: both are mistakes.)
+    expect(duelSecondChances({ near: 1, sound: 1, legal: 30 }, person)![2]).toBeCloseTo(w + (1 - w) * 0.2);
+    // (Two legal moves: only the 2nd exists.)
+    expect(duelSecondChances({ near: 1, sound: 2, legal: 2 }, person)![1]).toBeCloseTo(w + (1 - w) * 0.3);
+  });
+
+  it("not known for a pick from before the classes were kept, nor without Maia's prices", () => {
+    expect(duelSecondChances({ near: 1, legal: 30 }, person)).toBeNull();
+    expect(duelSecondRatio(move(20, 3, { sound: 5 }), 1620)).toBeNull();
+  });
+
+  it("a good-but-not-best move where the 2nd and 3rd choices are good reads toward it; the best where they aren't reads away", () => {
+    expect(duelSecondRatio(move(20, 3, { sound: 5, near: 1, ...plain }), 1620)!).toBeGreaterThan(1);
+    expect(duelSecondRatio(move(20, 0, { sound: 5, near: 1, ...plain }), 1620)!).toBeLessThan(1);
+  });
+});
+
+describe("timing: time against quality, each player their own control (Dec 2, real games; Fable's idea 1)", () => {
+  /** A game of n moves past move 8 with time to think: think time and loss per move from `f(i)`. */
+  const timed = (n: number, f: (i: number) => { t: number; loss: number; recapture?: boolean }): DuelGameInput =>
+    game(0, [], {
+      speed: "blitz",
+      moves: Array.from({ length: n }, (_, i) => {
+        const x = f(i);
+        return move(16 + 2 * i, x.loss, { thinkMs: x.t * 1000, clockMs: 120_000, ...(x.recapture ? { recapture: true, best: "a2a3" } : {}) });
+      }),
+    });
+  it("a person: long thinks end worse (rho > 0), quick recaptures, some instant moves", () => {
+    const g = timed(120, (i) => ({ t: i % 10 === 0 ? 0.5 : 2 + (i % 7) * 3, loss: (i % 7) * 2, recapture: i % 15 === 0 }));
+    const t = duelTiming([g]);
+    expect(t.moves).toBe(120);
+    expect(t.rho!).toBeGreaterThan(0.5);
+    expect(t.longMinusShort!).toBeGreaterThan(0);
+    expect(t.fast!).toBeCloseTo(0.1, 1);
+    expect(t.recap!).toBeLessThan(1);
+  });
+
+  it("a relay: the same time on every move whatever it is, the slow ones no worse", () => {
+    const g = timed(120, (i) => ({ t: 6 + (i % 3), loss: (i * 7) % 5, recapture: i % 15 === 0 }));
+    const t = duelTiming([g]);
+    expect(Math.abs(t.rho!)).toBeLessThan(0.3);
+    expect(t.fast).toBe(0);
+  });
+
+  it("moves in time trouble or before move 9 aren't read, and too few moves leave a part unread", () => {
+    const g = timed(80, (i) => ({ t: 3, loss: i % 4 }));
+    const short = { ...g, moves: g.moves.map((m) => ({ ...m, clockMs: 5_000 })) };
+    expect(duelTiming([short]).moves).toBe(0);
+    expect(duelTiming([{ ...g, moves: g.moves.slice(0, 20) }])).toMatchObject({ moves: 20, rho: null, cv: null, score: 0 });
   });
 });
