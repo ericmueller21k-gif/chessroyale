@@ -36,5 +36,5 @@ the audit's, apart from content merged since then (the Handbook's length, the sh
 - No check in `docs/rules/eric.md` is changed or removed.
 
 ### Ran here
-`npm run typecheck`, the new unit test and `ci-select.test.ts`, and `e2e/boss-dock.spec.ts`'s row test (phone project, all ten sizes) all
+`npm run typecheck`, the new unit test and `ci-select.test.ts`, and `e2e/boss-dock.spec.ts`'s row test (phone project, all nine sizes) all
 pass. The layout stills were shot at the tablet, the phone and the laptop.
