@@ -380,7 +380,7 @@ export async function rankedDownload(sql: Sql, userId: string): Promise<unknown>
     games: await sql.all(
       `SELECT CASE WHEN g.white_id = ?1 THEN 'white' ELSE 'black' END AS color, u.name AS opponent, g.control, g.result, g.reason, g.moves, g.times,
          g.started_at, g.ended_at, CASE WHEN g.white_id = ?1 THEN g.white_points ELSE g.black_points END AS points
-       FROM ranked_1v1_games g LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
+       FROM ranked_1v1_games g LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
        WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at`,
       userId,
     ),

@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PAYMENTS } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { PAYMENTS, RANKED_1V1 } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { esc, handleAdmin } from "../src/admin.ts";
 import { decide } from "../src/fairplay.ts";
+import { FRIEND_TEXT, block, friendsOnline, friendsState, searchPlayers, sendInvite, sendRequest } from "../src/friends.ts";
+import { forgetLadderTops, ladderTop } from "../src/ladder.ts";
+import { forgetTopPlaces, rankedSummary } from "../src/ranked-schema.ts";
+import { rankedDownload } from "../src/ranked.ts";
 import { PAY_LINES, eraseAccount, handlePaymentsAdmin, reopen } from "../src/payments-admin.ts";
 import { answerBand, chargeback, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -344,5 +348,112 @@ describe("Download and Erase for a closed or banned account (the Payments tab an
     expect((await w.post(eve.id, { action: "download" }, await w.cookie(pat)))!.status).toBe(404);
     expect(await exists(w.sql, eve.id)).toBe(true);
     expect(await logRows(w.sql, "download")).toEqual([]);
+  });
+});
+
+describe("others see a closed account as a deleted one (the design's words): profiles, friends, leaderboards, match history", () => {
+  /** Two players, Ann and the soon-closed Bo, who know each other every way: friends, a request each way, an invite, a block, a ranked game. */
+  async function pair() {
+    const w = await world();
+    const ann = await signedIn(w.sql, "ann@example.com");
+    const bo = await closedLater(w.sql, "bo@example.com");
+    const cy = await signedIn(w.sql, "cy@example.com");
+    const du = await signedIn(w.sql, "du@example.com");
+    const ed = await signedIn(w.sql, "ed@example.com");
+    // Ann and Bo friends (each asked the other); Bo asked Cy and invited her to a lobby; Ed asked Bo; Du blocked Bo.
+    expect(await sendRequest(w.sql, ann.id, bo.id, false, T0)).toMatchObject({ ok: true });
+    expect(await sendRequest(w.sql, bo.id, ann.id, false, T0 + 1)).toMatchObject({ ok: true });
+    expect(await sendRequest(w.sql, bo.id, cy.id, false, T0 + 2)).toMatchObject({ ok: true });
+    expect(await sendRequest(w.sql, ed.id, bo.id, false, T0 + 3)).toMatchObject({ ok: true });
+    await w.sql.run("INSERT INTO invites (from_id, to_id, kind, code, at, expires_at) VALUES (?, ?, 'lobby', 'ABCDE', ?, ?)", bo.id, cy.id, T0, T0 + 30 * DAY);
+    expect(await block(w.sql, du.id, bo.id, T0 + 5)).toMatchObject({ ok: true });
+    // Ranked: both on the ladder, and a game between them.
+    for (const [u, ladder] of [
+      [ann, 1500],
+      [bo, 1600],
+    ] as const)
+      await w.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1500, 80, ?, 5, 5, 0, ?)", u.id, RANKED_1V1.placements.games + 5, ladder);
+    await w.sql.run(
+      "INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points) VALUES ('g1', ?, ?, '5+0', '1-0', 'mate', '', '', ?, ?, 'n', 12, -12)",
+      ann.id,
+      bo.id,
+      T0,
+      T0 + 60_000,
+    );
+    forgetLadderTops();
+    forgetTopPlaces();
+    return { ...w, ann, bo, cy, du, ed };
+  }
+  /** A signed-in account that will be closed (its two chargebacks come later: closeNow). */
+  const closedLater = (sql: Sql, email: string) => signedIn(sql, email, T0 - 10);
+  /** Closed now, as the 2nd chargeback closes it (the columns PR 9's batch sets). */
+  const closeNow = (sql: Sql, id: string) => sql.run("UPDATE users SET chargebacks = 2, closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", T0 + DAY, id);
+  /** Everything Ann, Cy and Du see of the others. */
+  async function seen(w: Awaited<ReturnType<typeof pair>>) {
+    forgetLadderTops();
+    forgetTopPlaces();
+    const strip = (f: Awaited<ReturnType<typeof friendsState>>) => ({ friends: f.friends.map((x) => x.name), requests: f.requests.map((x) => x.name), sent: f.sent.map((x) => x.name), invites: f.invites.map((x) => x.name), blocked: f.blocked.map((x) => x.name) });
+    return {
+      profile: (await publicProfile(w.sql, w.bo.id, T0 + 2 * DAY))?.name ?? null,
+      ann: strip(await friendsState(w.sql, w.ann.id, T0 + 2 * DAY)),
+      annOnline: Object.keys(await friendsOnline(w.sql, w.ann.id, T0 + 2 * DAY)),
+      cy: strip(await friendsState(w.sql, w.cy.id, T0 + 2 * DAY)),
+      du: strip(await friendsState(w.sql, w.du.id, T0 + 2 * DAY)),
+      ed: strip(await friendsState(w.sql, w.ed.id, T0 + 2 * DAY)),
+      search: (await searchPlayers(w.sql, w.cy.id, "bo", false)).map((p) => p.name),
+      ladder: (await ladderTop(w.sql)).rows.map((r) => [r.name, r.place]),
+      total: (await ladderTop(w.sql)).total,
+      annGames: (await rankedSummary(w.sql, w.ann.id)).recent.map((g) => g.opponent),
+      annDownload: ((await rankedDownload(w.sql, w.ann.id)) as { games: { opponent: string | null }[] }).games.map((g) => g.opponent),
+    };
+  }
+
+  it("closed: everything a deleted account shows (no profile, out of every list and the search, off the ladder, 'Deleted account' in games); reopened: back", async () => {
+    const w = await pair();
+    const open = await seen(w);
+    expect(open).toMatchObject({
+      profile: "bo",
+      ann: { friends: ["bo"], requests: [], sent: [] },
+      annOnline: [w.bo.id],
+      cy: { requests: ["bo"], invites: ["bo"] },
+      du: { blocked: ["bo"] },
+      ed: { sent: ["bo"] },
+      search: ["bo"],
+      ladder: [
+        ["bo", 1],
+        ["ann", 2],
+      ],
+      total: 2,
+      annGames: [{ id: w.bo.id, name: "bo", look: {} }],
+      annDownload: ["bo"],
+    });
+    // Closed: as a deleted account would be. (A deleted Bo: its twin below.)
+    await closeNow(w.sql, w.bo.id);
+    const closedView = await seen(w);
+    const gone = {
+      profile: null,
+      ann: { friends: [], requests: [], sent: [], invites: [], blocked: [] },
+      annOnline: [],
+      cy: { friends: [], requests: [], sent: [], invites: [], blocked: [] },
+      du: { friends: [], requests: [], sent: [], invites: [], blocked: [] },
+      ed: { friends: [], requests: [], sent: [], invites: [], blocked: [] },
+      search: [],
+      ladder: [["ann", 1]],
+      total: 1,
+      annGames: [{ id: "deleted", name: "Deleted account", look: null }],
+      annDownload: [null],
+    };
+    expect(closedView).toEqual(gone);
+    // Nothing reaches it: a friend request, an invite or a block, each as to an account that's gone.
+    expect(await sendRequest(w.sql, w.du.id, w.bo.id, false, T0 + 2 * DAY)).toEqual({ ok: false, message: FRIEND_TEXT.noPlayer, status: 404 });
+    expect(await sendInvite(w.sql, w.ann.id, w.bo.id, "lobby", "FGHJK", false, T0 + 2 * DAY)).toMatchObject({ ok: false });
+    expect(await block(w.sql, w.ann.id, w.bo.id, T0 + 2 * DAY)).toEqual({ ok: false, message: FRIEND_TEXT.noPlayer, status: 404 });
+    // The same as when the account is deleted for real: the views match.
+    const user = (await w.sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", w.bo.id))!;
+    await reopen(w.sql, ERIC, w.bo.id, T0 + 2 * DAY);
+    const reopened = await seen(w);
+    expect(reopened).toEqual(open);
+    await deleteAccount(w.sql, user, T0 + 2 * DAY);
+    expect(await seen(w)).toEqual(gone);
   });
 });

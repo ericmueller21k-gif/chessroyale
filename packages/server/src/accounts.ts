@@ -365,6 +365,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_name_signed ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
   // (The few test accounts, so 1 v 1's top places leave them out without scanning the table: ranked-schema.ts, topPlace.)
   `CREATE INDEX IF NOT EXISTS users_test ON users (id) WHERE test = 1`,
+  // (Closed accounts (payments PR 9; a few), so the rankings leave them out (ranked-schema.ts LEFT_OUT) and the schedule finds those past
+  // their 90 days (account-data.ts eraseClosed) without scanning the table.)
+  `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
@@ -1346,7 +1349,8 @@ export function raidStats(rows: ResultRow[]): RaidStats {
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
-    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ?",
+    // (A closed account is seen as a deleted one, Dec 2: no profile, as for an id that's gone.)
+    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ? AND closed_at IS NULL",
     userId,
   );
   if (!u) return null;
