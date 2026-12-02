@@ -608,6 +608,9 @@ function read(dir: string): void {
     const sample = [...honest.flatMap((h) => h.list)].filter((_, i) => i % 3 === 0);
     const bad = sample.filter((c) => firstReviewFull(c, v) !== firstReview(L1(c), v)).length;
     say(`Proof (${v.name}): duelLevel itself agrees with this read on ${sample.length - bad} of ${sample.length} careers.`);
+    // (At watch or review, by duelLevel itself: a watch only sends their new games to the deep check first.)
+    const watched = (list: DuelGameInput[][], d: DuelSettings) => list.filter((c) => c.some((_, t) => duelLevel(c.slice(0, t + 1), c[t]!.rating, c[t]!.at + 1000, d).level !== "none")).length;
+    say(`At watch or review any time in their games, today → ${v.name}: ${honest.slice(0, 4).map((h) => `${h.name} ${watched(h.list, settingsOf(OFF))} → ${watched(h.list, settingsOf(v))} of ${h.list.length}`).join("; ")}.`);
   }
   mkdirSync(DIR, { recursive: true });
   writeFileSync(DIR + "read.md", L.join("\n") + "\n");
