@@ -55,6 +55,7 @@ import {
   showsPurity,
   pickableBossCrates,
   bonusOddsLine,
+  CRATE_BONUS,
   bonusPool,
   frameClass,
   type BonusRoll,
@@ -774,6 +775,10 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const [askOpen, setAskOpen] = useState(false);
   // "Colors and purity" starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page).
   const [colorsOpen, setColorsOpen] = useState(false);
+  // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
+  // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
+  const [bonusOpen, setBonusOpen] = useState(false);
+  const bonusCrates = bonusPool(admin).length;
   // (The opening's sounds made ahead in the sound worker as its page opens, once sound is on: before the Open's tap.)
   useEffect(() => warmCrateSounds(), []);
   // Escape closes the pop-up, and only it: captured here so the shop's own Escape (back) doesn't also run.
@@ -837,8 +842,21 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       )}
       <CrateInside crate={crate} onPeek={openPeek} />
       {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
-      <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
-      <details class="odds-more" open={colorsOpen}>
+      <details class="odds-more odds-bonus" open={bonusOpen}>
+        <summary
+          onClick={(e) => {
+            e.preventDefault();
+            setBonusOpen(!bonusOpen);
+          }}
+        >
+          <span>{bonusCrates > 0 && CRATE_BONUS.chance > 0 ? `Bonus crates · ${pct(CRATE_BONUS.chance)}` : "Bonus crates"}</span>
+          <span class="tier-chev" aria-hidden="true">
+            ›
+          </span>
+        </summary>
+        <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
+      </details>
+      <details class="odds-more odds-colors" open={colorsOpen}>
         <summary
           onClick={(e) => {
             e.preventDefault();

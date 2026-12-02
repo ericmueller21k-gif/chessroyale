@@ -13,4 +13,6 @@ Calls made:
 - A Transcendent spin's tiles each show their chance, because those items aren't equally likely; a box's row says "each".
 - Each boss crate's tint is chosen here (`BOSS_ROOM_TINT`); a new boss crate without one gets the series blue.
 - The Welcome Crate's page gets the room and stage but keeps its rides list, since it has a single kind of prize.
+- The bonus crate's odds paragraph sits in its own closed row, "Bonus crates · 25%", under the tiers (the director, on the stills:
+  five lines of small print mid-page pushed Colors and purity to the screen's edge). The words are unchanged.
 - At 360 × 740 the page fits closed with a smaller stage, Open and rows (only for windows under 760 px tall).

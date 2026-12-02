@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, presentItems, shopPrice } from "@chessroyale/core";
+import { CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, presentItems, shopPrice } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady } from "./helpers.ts";
 
 /**
@@ -2158,12 +2158,14 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   const row = page.locator('.crate-row[data-crate="beta-001"]');
   await expect(row).toContainText("You have 5");
   const tiers = page.locator(".tier-row");
-  const colors = page.locator(".odds-more");
+  const colors = page.locator(".odds-colors");
+  const bonus = page.locator(".odds-bonus");
   const allClosed = async (when: string) => {
     await expect(tiers, when).toHaveCount(5);
     expect(await tiers.evaluateAll((els) => els.map((e) => e.getAttribute("aria-expanded"))), `${when}: every tier closed`).toEqual(Array(5).fill("false"));
     await expect(page.locator(".tier-items"), `${when}: no tiles`).toHaveCount(0);
     await expect(colors, `${when}: Colors and purity closed`).toHaveJSProperty("open", false);
+    await expect(bonus, `${when}: Bonus crates closed`).toHaveJSProperty("open", false);
   };
   await row.click();
   await allClosed("on arrival");
@@ -2173,7 +2175,7 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   // Closed, it all fits (the test switches under it are e2e's own, never a player's): nothing below the screen, nothing sideways.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const fit = await page.evaluate(() => ({
-    bottom: document.querySelector(".odds-more")!.getBoundingClientRect().bottom + window.scrollY,
+    bottom: document.querySelector(".odds-colors")!.getBoundingClientRect().bottom + window.scrollY,
     h: window.innerHeight,
     sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
@@ -2206,6 +2208,11 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
     await page.locator('.tier-row[data-tier="fischer"]').click();
     await colors.locator("summary").click();
     await expect(colors).toHaveJSProperty("open", true);
+    // (The bonus crate's odds in their own row, Dec 2: "Bonus crates · 25%", opening to the same words as the Handbook's.)
+    await expect(bonus.locator("summary")).toHaveText(`Bonus crates · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
+    await bonus.locator("summary").click();
+    await expect(bonus.locator(".crate-bonus-odds")).toBeVisible();
+    await expect(bonus.locator(".crate-bonus-odds")).toContainText("chance of a bonus crate");
     // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
     const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
     expect(chips).toHaveLength(PURITY_BANDS.length);

@@ -244,7 +244,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   name; a gold "▶ Open · 1 key" ("▶ Open" for a boss crate), greyed with its reason under the label when it can't open (no "You have N":
   the Crates tab's rows say it); **What's inside** (`CrateInside`): a row per tier (its boxes, then the Transcendent spin), each with its
   gem, chance and item count, a tap opening its items beneath as tiles by tier then name (a spin's tiles each say their chance, as they
-  aren't even), a tile's tap the preview; the bonus crate's line; "Colors and purity", closed. Every section starts closed and nothing is
+  aren't even), a tile's tap the preview; then two closed rows, "Bonus crates · 25%" (opening to the bonus odds line, the
+  Handbook's words) and "Colors and purity". Every section starts closed and nothing is
   stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first. Closed, it fits a
   390 × 844 phone and, with a smaller stage under 760 px of height, a 360 × 740 one. The Welcome Crate's page keeps its rides list under
   the stage. Test: `e2e/shop.spec.ts` ("a crate page (Dec 2)").
