@@ -20,7 +20,7 @@ rests, then walks 10, at the town's walking speed of one square every 90 ms. `so
 | 24.5 s | folio-crane.wav | Paper Crane | loop | Paper wings flapping three times a second: a soft whoosh, the fold's snap and the paper's crinkle. |
 | 28.0 s | jefferson-giraffe.wav | Giraffe Gallop | loop | Redone Dec 2: the gallop only (two strides a second, three hooves each). The flame is gone. |
 | 31.5 s | rodeo-bull.wav | Rodeo Bull | loop | Redone Dec 2: bucking stomps only, a heavy one and a lighter one. The snort and the cowbell are gone. |
-| 35.0 s | cheetah-shoes.wav | Cheetah Shoes | step | A quick, soft sneaker patter: one tap a square, left and right. |
+| 35.0 s | cheetah-shoes.wav | Cheetah Shoes | step | A quick, soft sneaker patter: one tap a square, left and right. Re-rendered Dec 2 at the shoes' own pace, 45 ms a square (twice the walk's), as the game plays them: the same taps, leveled for 22 a second. `all-rides.wav` still has the first take at 90 ms. |
 | 38.5 s | log-roller.wav | The Log Roller | loop | A hollow log rolling, its branch stub knocking round twice a second, and quick feet keeping it moving. |
 | 42.0 s | pen-pony.wav | Pen Pony | step | Redone Dec 2: a hollow wooden clip-clop on every square, made like two coconut shells knocked on wood: a short knock through the shell's hollow, damped at once so it never rings. |
 
