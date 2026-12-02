@@ -5490,13 +5490,8 @@ export const FAIRPLAY = {
     release: { games: 10, minCounted: 12, read: 60 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
-    /**
-     * The pool's ranked 1 v 1 matchmaking: pooled players are paired only with each other, or, once one has waited with nobody pooled in
-     * range, with a resident in range (residents.ts), as ranked's pairing widens with the wait (core pairUp). The wait is drawn per ticket
-     * from `residentAfterMs` [shortest, longest], about the wait a person has to meet a resident (residents are spaced so one is met within
-     * seconds): a fixed 15 s made every pooled search slower than anyone else's on the queue screen's counter (the #1139 review's M3).
-     */
-    residentAfterMs: [2_000, 8_000] as readonly [number, number],
+    // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
+    // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
   },
   /**
    * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we

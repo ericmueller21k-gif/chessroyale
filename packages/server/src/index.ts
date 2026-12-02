@@ -545,7 +545,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   if (!url.pathname.startsWith("/api/1v1/")) return null;
   const region = regionOf(request.cf as { continent?: unknown } | undefined);
   // (One queue, Dec 2: an account in fair play's silent pool is marked on its ticket, read from the account on every ask (mayPlay), and
-  // paired only with another pooled player or, after a wait, a resident (queue.ts poolMayMeet). `engine`: the pool's old queue, which
+  // paired only with another pooled player or a resident, at once (queue.ts poolMayMeet). `engine`: the pool's old queue, which
   // only Cancel still asks, for a ticket made there before.)
   const queue = async (engine: boolean) => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("ranked1v1", "default", await testPool(request, env, url, waitUntil), region, engine)), region ? { locationHint: REGION_HINT[region] } : undefined);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
