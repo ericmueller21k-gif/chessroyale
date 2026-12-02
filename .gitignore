@@ -23,5 +23,5 @@ scripts/boss-art/out/
 stills-out/
 packages/sim/.pool-runs/
 
-# The opening theory crawl's cache (build-theory.ts): the set is data/theory.json
+# The opening theory crawl's cache (build-theory.ts): the set is src/theory-data.ts, built from the committed data/theory-masters.txt.gz
 packages/chess/data/theory-cache/
