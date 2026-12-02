@@ -26,7 +26,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
 
 type Color = "w" | "b";
@@ -753,7 +753,19 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
   const level = verdict && verdict.level !== "none" ? verdict.level : null;
   if (level) cand.asked = 0;
   const tier = duelDeepTier(cand);
-  const reason = why ?? (cand.reported ? "reported, or the player is in review or the pool" : level ? `the player's 1 v 1 level: ${level}` : tier === 1 ? "an upset" : tier === 2 ? "a new or fast-rising account" : null);
+  const reason =
+    why ??
+    (cand.reported
+      ? "reported, or the player is in review or the pool"
+      : cand.linked
+        ? "the player is linked to a pooled account"
+        : level
+          ? `the player's 1 v 1 level: ${level}`
+          : tier === 1
+            ? "an upset"
+            : tier === 2
+              ? "a new or fast-rising account"
+              : null);
   if (!reason) return null;
   await want(sql, row.id, c, reason, tier);
   return tier;
@@ -805,6 +817,8 @@ function deepPlies(s: Stored, moves: readonly string[], c: Color): { ply: number
 interface Lookup {
   resident: Map<string, boolean>;
   status: Map<string, string>;
+  /** Linked to a pooled account (Fable 1.4, fairplay.ts LINKED_SQL): every game first. */
+  linked: Set<string>;
   rating: Map<string, number>;
   reported: Set<string>;
   rise: Map<string, number | null>;
@@ -816,12 +830,13 @@ async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
-  const cases = none ? [] : await sql.all<{ user_id: string; status: string }>(`SELECT user_id, status FROM fairplay_cases WHERE user_id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c")} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
   const reports = codes.length ? await sql.all<{ target: string; match: string }>(`SELECT DISTINCT target, match FROM reports WHERE match IN (${marks(codes.length)})`, ...codes) : [];
   return {
     resident: new Map(users.map((u) => [u.id, u.resident === 1])),
     status: new Map(cases.map((c) => [c.user_id, c.status])),
+    linked: new Set(cases.filter((c) => c.linked).map((c) => c.user_id)),
     rating: new Map(ratings.map((r) => [r.user_id, r.rating])),
     reported: new Set(reports.map((r) => `${r.target}:${r.match}`)),
     rise: new Map(),
@@ -841,7 +856,7 @@ async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?:
   // (A pooled player's games are deep-checked first, as a player in review's: HunChess AntiCheat, Dec 2.)
   const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review" || status === "pool";
   const stored = (parseJson<Checks>(row.checked) ?? {})[c];
-  const cand = { userId, reported, asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
+  const cand = { userId, reported, linked: l.linked.has(userId), asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
   // (The rise only when it could change the tier: one read a player, once a pass.)
   if (duelDeepTier(cand) === 3) {
     if (!l.rise.has(userId)) l.rise.set(userId, await riseOf(sql, userId, now, l.rating.get(userId)));

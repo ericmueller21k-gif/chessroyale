@@ -87,23 +87,51 @@ export interface CaseRow {
   openAppeal: boolean;
   /** Higher first: review before watch, then reports and scores. */
   priority: number;
+  /**
+   * Pooled this many days with no lock, `personAfterDays` or more (Fable 2: "pooled N days, no lock", first in the list, for a person to
+   * decide; null: not such a case).
+   */
+  pooledDays: number | null;
 }
 
-/** Open cases (review, watch, and bans with an open appeal), highest priority first. */
+/** When a pooled player went in (SQL over a case row `c`): the log's latest "pool" line, else the case's last change. */
+const POOLED_SINCE = (c: string) => `COALESCE((SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = ${c}.user_id AND l.action = 'pool'), ${c}.updated_at)`;
+
+/**
+ * Nobody sits pooled forever (Fable 2, FAIRPLAY.anticheat.personAfterDays), SQL over a case row `c`: pooled with no lock since `cutoff` or
+ * before. A person decides (never an automatic release): first in the open list, counted in the digest.
+ */
+const LONG_POOLED = (c: string, cutoff: number) =>
+  `(${c}.status = 'pool' AND NOT EXISTS (SELECT 1 FROM anticheat_pool ap WHERE ap.user_id = ${c}.user_id AND ap.locked_at IS NOT NULL) AND ${POOLED_SINCE(c)} <= ${Math.floor(cutoff)})`;
+const longCutoff = (now: number) => now - FAIRPLAY.anticheat.personAfterDays * DAY;
+
+/** The pooled players with no lock for `personAfterDays` or more (LONG_POOLED), the longest in first, with how many days. */
+export async function longPooled(sql: Sql, now: number): Promise<{ userId: string; days: number }[]> {
+  const rows = await sql.all<{ user_id: string; since: number }>(
+    `SELECT c.user_id, ${POOLED_SINCE("c")} AS since FROM fairplay_cases c WHERE ${LONG_POOLED("c", longCutoff(now))} ORDER BY since, c.user_id`,
+  );
+  return rows.map((r) => ({ userId: r.user_id, days: Math.floor((now - r.since) / DAY) }));
+}
+
 /** The case lists (the page's tabs, the API's `status`). */
 const LISTS = ["open", "review", "watch", "pool", "banned", "all"] as const;
 
+/**
+ * A case list, highest priority first: "open" is review, watch, bans with an open appeal and, first of all, pooled players with no lock
+ * after `personAfterDays` (the longest in first: Fable 2).
+ */
 export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[number] = "open", limit = 100): Promise<CaseRow[]> {
+  const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? "c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open')"
+      ? `c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open') OR ${long}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";
-  const rows = await sql.all<Case & { name: string }>(
+  const rows = await sql.all<Case & { name: string; since: number; long: number }>(
     // (A ban outlives a deleted account: it's listed as a deleted player.)
-    `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name FROM fairplay_cases c
-     LEFT JOIN users u ON u.id = c.user_id WHERE ${where} ORDER BY c.updated_at DESC LIMIT 500`,
+    `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name, ${POOLED_SINCE("c")} AS since, ${long} AS long
+     FROM fairplay_cases c LEFT JOIN users u ON u.id = c.user_id WHERE ${where} ORDER BY long DESC, c.updated_at DESC LIMIT 500`,
     DELETED_NAME,
     ...(status === "open" || status === "all" ? [] : [status]),
   );
@@ -136,9 +164,10 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
       matches: m?.n ?? 0,
       openAppeal: !!appeal,
       priority: (appeal ? 300 : 0) + (c.status === "review" ? 200 : c.status === "watch" ? 100 : 0) + 5 * cheating + (maxScore ?? 0),
+      pooledDays: c.long ? Math.floor((now - c.since) / DAY) : null,
     });
   }
-  return out.sort((a, b) => b.priority - a.priority || b.updatedAt - a.updatedAt).slice(0, limit);
+  return out.sort((a, b) => (b.pooledDays ?? -1) - (a.pooledDays ?? -1) || b.priority - a.priority || b.updatedAt - a.updatedAt).slice(0, limit);
 }
 
 /** One pooled player on the engine pool's list (docs/decisions/2026-11-10-engine-pool.md). */
@@ -211,7 +240,7 @@ export interface PoolRow {
 export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: string } = {}): Promise<PoolRow[]> {
   const paged = opts.after !== undefined;
   // Who (as every query below reads them), and since when: the log's latest "pool" line.
-  const who = `WITH p AS (SELECT c.user_id, c.updated_at, COALESCE((SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = c.user_id AND l.action = 'pool'), c.updated_at) AS since
+  const who = `WITH p AS (SELECT c.user_id, c.updated_at, ${POOLED_SINCE("c")} AS since
     FROM fairplay_cases c WHERE c.status = 'pool'${paged ? " AND c.user_id > ?" : ""} ORDER BY ${paged ? "c.user_id" : "c.updated_at DESC, c.user_id"} LIMIT ?)`;
   const whoArgs = [...(paged ? [opts.after] : []), opts.limit ?? 200];
   const cases = await sql.all<{ user_id: string; updated_at: number; since: number; reason: string | null; by: string | null; name: string; rating: number | null; r1: number | null; r1games: number | null; locked: number | null; again: number | null; mode: string | null }>(
@@ -372,9 +401,10 @@ export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number
 }
 
 /**
- * The morning digest's fair-play line (alerts.ts): the boss results guard's flags (new in the last 24 hours listed) and the pooled players
+ * The morning digest's fair-play line (alerts.ts): the boss results guard's flags (new in the last 24 hours listed), the pooled players
  * who look human now ("Release?": a person's to decide on their page; the crowd's own pooling has its one automatic look, fairplay.ts
- * crowdPoolAct), each a link to their page on the review page.
+ * crowdPoolAct) and those pooled with no lock for `personAfterDays` or more (Fable 2: a person decides), each a link to their page on the
+ * review page.
  * Only ids and our own words: nothing a player wrote.
  */
 export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
@@ -387,9 +417,11 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   ).map((r) => r.user_id);
   const pool = await poolRelease(sql);
   const human = pool.suggest;
+  const long = (await longPooled(sql, now)).map((p) => p.userId);
+  const days = FAIRPLAY.anticheat.personAfterDays;
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${long.length ? `; pooled ${days} days or more with no lock, for a person to decide, ${long.length}: ${some(long)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
@@ -639,7 +671,9 @@ export async function handleAdmin(
       const status = url.searchParams.get("status") ?? "open";
       if (!(LISTS as readonly string[]).includes(status)) return json({ message: `status must be ${LISTS.join(", ")}` }, 400);
       const cases = await openCases(sql, now, status as "open");
-      return json({ cases: reviewer ? cases.map((c) => ({ ...c, reason: noEmails(c.reason) })) : cases, policy: policy() });
+      // (The reviewer never decides a pooled case (fairplay.ts decide): its open list leaves out the ones pooled with no lock, a person's.)
+      const mine = reviewer && status === "open" ? cases.filter((c) => c.pooledDays === null) : cases;
+      return json({ cases: reviewer ? mine.map((c) => ({ ...c, reason: noEmails(c.reason) })) : cases, policy: policy() });
     }
     const m = url.pathname.match(/^\/api\/admin\/fairplay\/cases\/([A-Za-z0-9_-]{1,64})(\/decision)?$/);
     if (m && !m[2] && request.method === "GET") {
@@ -913,7 +947,7 @@ ${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(
 ${cases.length ? cases
     .map(
       (c) =>
-        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
+        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${c.pooledDays !== null ? `<b class="pool">pooled ${c.pooledDays} days, no lock</b>: a person decides<br>` : ""}${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
     )
     .join("") : `<tr><td colspan="8" class="muted">Nothing here.</td></tr>`}</table></div>`}
 <h2>Recent decisions</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Action</th><th>By</th><th>Reason</th></tr>

@@ -173,17 +173,19 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     await sql.run("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId);
     await refreshRating(sql, userId);
   }
-  if (status === "banned") {
-    // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards); their
-    // sign-in identities are kept so a new account made with them is banned too.
-    await sql.run("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId);
-    await sql.run("UPDATE users SET rating = NULL WHERE id = ?", userId);
+  if (status === "banned" || status === "pool") {
+    // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards). Banned or pooled: their
+    // sign-in identities are kept, so a new account made with them is banned too, or (pooled, Fable 1.4) watched as linked (banCheck).
+    if (status === "banned") {
+      await sql.run("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId);
+      await sql.run("UPDATE users SET rating = NULL WHERE id = ?", userId);
+    }
     const u = await getUser(sql, userId);
     for (const [kind, hash] of u ? await identityHashes(u) : []) {
       await sql.run("INSERT OR REPLACE INTO fairplay_identities (kind, hash, user_id, at) VALUES (?, ?, ?, ?)", kind, hash, userId, now);
     }
   } else if (before?.status === "banned" || ((before?.status === "review" || before?.status === "pool") && status !== before.status)) {
-    // (A ban lifted, or a review or a pool decided: an account deleted while in review or pooled kept its identities, account-data.ts.)
+    // (A ban lifted, or a review or a pool decided: their identities go. An account deleted while in review kept them, account-data.ts.)
     await sql.run("DELETE FROM fairplay_identities WHERE user_id = ?", userId);
   }
 }
@@ -208,21 +210,22 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 export const BANNED_MESSAGE = BANNED_LINE;
 
 /**
- * Which account owns this identity in fair play's kept identities (banned accounts', and those of accounts deleted while banned, in
- * review or pooled: account-data.ts), as `userId` should weigh it: an account cleared by a person or the reviewer leaves out the rows
+ * Which account owns this identity in fair play's kept identities (banned and pooled accounts' (setCase), and those of accounts deleted
+ * while banned, in review or pooled: account-data.ts), as `userId` should weigh it: an account cleared by a person or the reviewer leaves out the rows
  * that clearing weighed (written by then) and later evasion bans, which only repeat bans already weighed (so a cousin cleared of an
  * evasion ban stays cleared through a report, a watch or its closing, while a later real ban of an account with its identity catches
  * it: docs/decisions/2026-10-16-integrity-followups.md). Each owner has its own row; a banned one counts first. `userId` "" (an identity
  * with no account yet): every row counts. banCheck's and signInBan's one query.
  */
-async function identityOwner(sql: Sql, kind: string, hash: string, userId: string): Promise<{ user_id: string; status: string | null } | null> {
+async function identityOwner(sql: Sql, kind: string, hash: string, userId: string): Promise<{ user_id: string; status: string | null; live: number } | null> {
   // The account's last clearing by a person or the reviewer (a closing on its own, or an evasion review, isn't one).
   const cleared = `(SELECT MAX(at) FROM fairplay_log WHERE user_id = ?3 AND action = 'cleared' AND (by LIKE 'admin:%' OR by = 'reviewer'))`;
-  return sql.first<{ user_id: string; status: string | null }>(
-    `SELECT i.user_id, c.status FROM fairplay_identities i LEFT JOIN fairplay_cases c ON c.user_id = i.user_id
+  // (`live`: the owner's account is still there, a pooled one's since Fable 1.4; a deleted owner counts first after a banned one.)
+  return sql.first<{ user_id: string; status: string | null; live: number }>(
+    `SELECT i.user_id, c.status, EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id) AS live FROM fairplay_identities i LEFT JOIN fairplay_cases c ON c.user_id = i.user_id
      WHERE i.kind = ?1 AND i.hash = ?2 AND i.user_id != ?3
        AND (${cleared} IS NULL OR (i.at > ${cleared} AND (c.status IS NOT 'banned' OR c.decided_by IS NOT 'evasion')))
-     ORDER BY COALESCE(c.status, 'banned') = 'banned' DESC LIMIT 1`,
+     ORDER BY COALESCE(c.status, 'banned') = 'banned' DESC, live LIMIT 1`,
     kind,
     hash,
     userId,
@@ -296,8 +299,8 @@ export async function evasionAccount(
  * Whether an account may play online, checked when it asks to (PLAY, a new lobby, joining one). Banned: no (and a banned account
  * meets the ban gate first: ban-gate.ts). Also
  * catches evasion: an account signed in with a banned account's identity (the same normalized email or Google
- * account) is banned too; one seen on a device a banned account played from goes to review (families share devices).
- * `device`: the device marker cookie, recorded against the account.
+ * account) is banned too; one seen on a device a banned account played from goes to review (families share devices); one linked to a
+ * pooled account starts at watch (linkPooled, Fable 1.4). `device`: the device marker cookie, recorded against the account.
  */
 export async function banCheck(sql: Sql, user: User | null, device: string | null, now: number): Promise<{ banned: boolean; pooled?: boolean }> {
   if (!user) return { banned: false };
@@ -317,9 +320,11 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
   // (A resident, residents.ts: its device is recorded as anyone's, and nothing more. Evasion never bans, reviews or pools one, and it never
   // plays in the engine pool or its queues. `user.resident` comes with the session: userFromToken.)
   if (user.resident === 1) return { banned: false };
+  // (A pooled account's identity this one has too: the link below, Fable 1.4.)
+  let linked: string | null = null;
   for (const [kind, hash] of await identityHashes(user)) {
-    // (A banned account's identities, or those of an account deleted while banned or in review, as this account weighs them:
-    // identityOwner.)
+    // (A banned or pooled account's identities, or those of an account deleted while banned, in review or pooled, as this account weighs
+    // them: identityOwner.)
     const owner = await identityOwner(sql, kind, hash, user.id);
     const what = identityWord(kind);
     if (owner && bannedOwner(owner)) {
@@ -329,10 +334,13 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
     if (owner?.status === "review" && c?.status !== "review" && c?.status !== "cleared") {
       await raiseCase(sql, user.id, "review", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in review`, now);
     }
-    // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly.)
+    // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly. One still there: linked.)
     if (owner?.status === "pool" && !pooled && c?.status !== "cleared") {
-      await setCase(sql, user.id, "pool", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool`, now);
-      pooled = true;
+      if (owner.live) linked ??= `${LINKED} ${owner.user_id}: signed in with its ${what}`;
+      else {
+        await setCase(sql, user.id, "pool", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool`, now);
+        pooled = true;
+      }
     }
   }
   if (device && c?.status !== "review" && c?.status !== "cleared") {
@@ -344,7 +352,58 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
     );
     if (shared) await raiseCase(sql, user.id, "review", "evasion", `plays from a device banned account ${shared.user_id} played from`, now);
   }
+  if (!pooled) await linkPooled(sql, user, c, linked, now);
   return { banned: false, ...(pooled ? { pooled } : {}) };
+}
+
+/** How the line of an account linked to a pooled one starts (banCheck's; LINKED_SQL reads it). */
+export const LINKED = "linked to pooled account";
+
+/**
+ * SQL over a case row (`c`, its alias): a pooled player's possible new account, at watch (Fable 1.4, linkPooled): banCheck's line since the
+ * case's last decision (an automatic closing too, so a link that ended lets the watch close), and no person or the reviewer has decided on
+ * the account (they decide from then on). A guest's merged lines ("guest …") don't count: the account is weighed on its own.
+ */
+export const LINKED_SQL = (c: string) =>
+  `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log ll WHERE ll.user_id = ${c}.user_id AND ll.action IN ('watch', 'note') AND ll.by = 'evasion'
+     AND ll.reason LIKE '${LINKED}%' AND ll.at > COALESCE(${c}.decided_at, 0))
+   AND NOT EXISTS (SELECT 1 FROM fairplay_log lp WHERE lp.user_id = ${c}.user_id AND (lp.by LIKE 'admin:%' OR lp.by = 'reviewer')))`;
+
+/** Whether this account is linked to a pooled one now (LINKED_SQL). */
+export async function isLinked(sql: Sql, userId: string): Promise<boolean> {
+  return !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINKED_SQL("c")}`, userId));
+}
+
+/**
+ * A pooled player's possible new account (Fable 1.4: the pool follows the account): an account (or a guest) made after a pooled account
+ * went in and played from a device it played from (families share devices, so an older account never is), or one with a pooled account's
+ * sign-in identity (`identity`: a mailbox is one person's, however old the account), starts at watch with a line saying so. While linked
+ * (LINKED_SQL) every game of theirs is deep-checked first, at any hour (1 v 1's tier 0; the crowd's as a review's), and the crowd's review
+ * level pools them as 1 v 1's already does (actOn). Nothing on their screen differs. Once: a case already linked, or one a person or the
+ * reviewer has decided on, is left as it is; a case in review, pooled, banned or cleared too. Network addresses are never used (the
+ * privacy page: we never keep them; docs/decisions/2026-12-02-anticheat-new-account-link.md).
+ */
+async function linkPooled(sql: Sql, user: User, c: Case | null, identity: string | null, now: number): Promise<void> {
+  if (c && c.status !== "watch" && c.status !== "closed") return;
+  const device = identity
+    ? null
+    : await sql.first<{ user_id: string }>(
+        `SELECT o.user_id FROM fairplay_devices d JOIN fairplay_devices o ON o.device = d.device AND o.user_id != d.user_id
+           JOIN fairplay_cases pc ON pc.user_id = o.user_id AND pc.status = 'pool' LEFT JOIN anticheat_pool ap ON ap.user_id = o.user_id
+         WHERE d.user_id = ?1 AND ?2 > COALESCE(ap.since, pc.updated_at) LIMIT 1`,
+        user.id,
+        Number(user.created_at) || 0,
+      );
+  const why = identity ?? (device ? `${LINKED} ${device.user_id}: made after it was pooled, on a device it played from` : null);
+  if (!why) return;
+  const state = await sql.first<{ linked: number; person: number; status: string | null }>(
+    `SELECT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ?1 AND ${LINKED_SQL("c")}) AS linked,
+       EXISTS (SELECT 1 FROM fairplay_log WHERE user_id = ?1 AND (by LIKE 'admin:%' OR by = 'reviewer')) AS person,
+       (SELECT status FROM fairplay_cases WHERE user_id = ?1) AS status`,
+    user.id,
+  );
+  if (!state || state.linked || state.person || (state.status !== null && state.status !== "watch" && state.status !== "closed")) return;
+  await raiseCase(sql, user.id, "watch", "evasion", `${why} (a possible new account: deep-checked first, pooled at the review level)`, now);
 }
 
 // ---------------- Appeals ----------------
@@ -668,7 +727,9 @@ export async function recordFairPlay(
   // The deep re-check: a flagged match queues every match of theirs still kept (earlier ones can clear them). So does every match of a
   // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
   // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
-  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || c?.status === "pool") await queueDeep(sql, userId);
+  // And every match of an account linked to a pooled one (Fable 1.4, linkPooled), so its first match at the bar pools it.
+  const linked = c?.status === "watch" && (await isLinked(sql, userId));
+  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
   const aim = aimOf(verdict);
@@ -807,9 +868,9 @@ const caseRank = (s: CaseStatus | undefined): number => (s === "banned" ? 4 : s 
  * What detection does with a level, as far as FAIRPLAY.enforcement allows: "watch" only records (a watch case, its
  * log saying what the level would have done), "review" also opens reviews, "pool" sends a ban-level player to the engine pool
  * (quietly: no email), on one deep-checked match past every one-match bar or on the two-match path (Eric, Nov 11: "It's better we
- * put people in this queue than under"; docs/decisions/2026-11-11-near-best.md), "ban" bans them, except on sustained strength
- * (`path` "strength": the judges' numbers alone, no deep re-check), which opens a review instead (the review of #629, m1). Returns what
- * it did.
+ * put people in this queue than under"; docs/decisions/2026-11-11-near-best.md), and a review-level one linked to a pooled account
+ * (Fable 1.4, linkPooled), "ban" bans them, except on sustained strength (`path` "strength": the judges' numbers alone, no deep re-check),
+ * which opens a review instead (the review of #629, m1). Returns what it did.
  */
 async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: number, mail?: CaseMailer): Promise<Acted> {
   // (Pooled: the pool's own read first, HunChess AntiCheat: the lock on a pool match at the ban level, the crowd's release.)
@@ -825,6 +886,12 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   if (verdict.level === "watch" || mode === "watch") {
     await raiseCase(sql, userId, "watch", "detection", verdict.level === "watch" ? why : `level ${verdict.level}, not acted on (watch only): ${why}`, now);
     return "watch";
+  }
+  // (An account linked to a pooled one, at watch (Fable 1.4, linkPooled): the review level pools it, as 1 v 1's does, quietly; the crowd's
+  // one look may release it.)
+  if (verdict.level === "review" && mode === "pool" && (await isLinked(sql, userId))) {
+    await setCase(sql, userId, "pool", "detection", `level review (linked to a pooled account): ${why}`, now, null, "crowd");
+    return "pool";
   }
   if (verdict.level === "ban" && mode === "pool") {
     // (Already pooled: the new evidence goes in its log, raiseCase's note. Banned by a person: nothing more.)

@@ -5558,6 +5558,13 @@ export const FAIRPLAY = {
     release: { games: 10, minCounted: 12, read: 60 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
+    /**
+     * Nobody sits pooled forever (Fable 2, Dec 2): a pooled player with no lock after this many days goes to the top of the review page's
+     * open list ("pooled N days, no lock") and the morning digest counts them, for a person to decide. Never an automatic release. 14: about
+     * twice the median honest release (30 pool games, 6 days: reports/anticheat-pool.md), so a person sees the ones the releases missed
+     * while they still play.
+     */
+    personAfterDays: 14,
     // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
     // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
   },

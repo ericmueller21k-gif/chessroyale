@@ -16,7 +16,7 @@ import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
-import { RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
+import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 
 /** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs). */
 export const ENGINE_MOVES_MAX = 8;
@@ -127,8 +127,8 @@ interface QueueRow {
 
 /**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
- * flagged match or an open case), cases in review and players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) first and at
- * any hour, the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
+ * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
+ * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
@@ -139,8 +139,9 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
   const quiet = opts.all || offPeak(now);
-  // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.)
-  const watched = `(c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")})`;
+  // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.
+  // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
+  const watched = `((c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")}) OR (c.status IS NOT NULL AND ${LINKED_SQL("c")}))`;
   const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
      WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)
