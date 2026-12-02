@@ -16,7 +16,7 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  *     reward is granted while it's on (the result's XP box says so). Levels reached are paid at the next counted game after it.
  *   - "leave-penalties": ranked's leave rules (PAUSE_LEAVE_PENALTIES, Nov 9; LEAVES): no dodge or leave is charged or marked, and no
  *     lockout or delayed queue applies while it's on (if they misfire). Games play as usual.
- *   - "mode-ranks": 50 v 50's rank (PAUSE_MODE_RANKS, Nov 30; MODE_RANKS_LIVE): matches play and their results are kept, but no mode rank
+ *   - "mode-ranks": 50 v 50's and Squads' ranks (PAUSE_MODE_RANKS, Nov 30; MODE_RANKS_LIVE): matches play and their results are kept, but no mode rank
  *     is read, moved or shown while it's on (nobody's rank changes; a match ending meanwhile counts for nobody's rank).
  *   - "points-back": Rank Protection's points back (PAUSE_POINTS_BACK, Dec 2; server rank-protection.ts): a person's ban still lists
  *     what its opponents lost, but nothing is paid while it's on; it's all paid once it's off. Nothing in the app changes.

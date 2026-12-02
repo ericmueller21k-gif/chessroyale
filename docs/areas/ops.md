@@ -294,7 +294,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   level rewards and quests (no progress, no pay; the overlay says so); games play on, the XP box says "Rewards are paused for a moment.", levels reached are paid at the next game after it:
   [2026-11-09-xp-phase2-pause.md](../decisions/2026-11-09-xp-phase2-pause.md)), `PAUSE_LEAVE_PENALTIES` (Nov 9: ranked's leave
   rules, if they misfire: no dodge or leave is charged or marked, and no lockout or delayed queue applies; games play on;
-  [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 rank; no rank is read at a seat, moved by a
+  [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 and Squads ranks; no rank is read at a seat, moved by a
   result, or shown on the ladder, a profile or a result while it's on; matches and their results go on: [ranked.md](ranked.md), "Mode
   ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
   paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
