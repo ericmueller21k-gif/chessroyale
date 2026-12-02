@@ -265,3 +265,7 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **AntiCheat keeps going (Eric, Dec 2 morning):** "keep investing in the anti-cheat further until it's more polished ... as long as it's continuing to find improvements and it's working, then continue on." Work through Fable's whole-AntiCheat list (review/fable-anticheat-whole) in rounds, each measured; stop a line of work when it stops finding improvements.
 - **Canada/Quebec extras: not before launch (Eric, Dec 2):** no postal address/phone on Contact, no Quebec French requirement; act only if a province asks after launch.
 - **Phones are portrait only (Eric, Nov 11; restated Dec 2 after the director listed "phone landscape" as a test screen):** a phone held sideways shows the rotate screen (`#rotate-lock`). Never test or design for phone landscape. The five screens: small phone 360 × 740, phone 390 × 844, big phone 430 × 932, laptop 1366 × 768, wide desktop 2048 × 1152.
+- **Fit the window where it makes sense (Eric, Dec 2 evening).** Screens with a board or real content (endgame/results screens, 1 v 1
+  ranked, Squads, battles) size to the space they have; never a fixed px cap left over from an older layout. Screens with little to show
+  (the main menu) stay centered with empty room around them on a big desktop: that's fine. Upright tablets work like phones, bigger. When
+  unsure which a screen is, show Eric the stills and ask. Periodic layout sweep: `npm run stills:layout` at the six sizes.
