@@ -7,7 +7,7 @@ import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
-import { type FairMove } from "@chessroyale/anticheat";
+import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
@@ -4413,67 +4413,20 @@ export class LobbyCore {
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured
     // against real people alone. The review's m4, the director's call.)
     const residents = new Set(this.r.humans.filter((h) => h.resident).map((h) => h.id));
-    const sig = FAIRPLAY.signals;
+    // (HunChess AntiCheat's crowd adapter builds each person's pick, Dec 2: @chessroyale/anticheat crowdPicks.)
+    const boards: CrowdBoard[] = report.boards.map((b) => ({
+      fenBefore: b.fenBefore,
+      legal: legalMoves(b.fenBefore).length,
+      scored: b.scored,
+      ...(b.fairScored ? { fairScored: b.fairScored } : {}),
+      ...(b.power ? { power: true } : {}),
+      last: lastMoves.get(b.boardId) ?? null,
+      players: b.result.players,
+    }));
     let added = false;
-    for (const b of report.boards) {
-      const picked = b.result.players.filter((p) => people.has(p.playerId) && p.move && p.loss !== null);
-      // (The round's numbers, or the engine's own where a boss's judge changed them: `fairScored`.)
-      const scored = b.fairScored ?? b.scored;
-      const fairLoss = b.fairScored ? new Map(b.fairScored.map((x) => [x.move, x.loss])) : null;
-      const lossOf = (p: { move: string | null; loss: number | null }) => fairLoss?.get(p.move!) ?? p.loss!;
-      if (!picked.length || !scored.length) continue;
-      const best = scored[0]!;
-      const near = scored.filter((x) => x.loss <= sig.nearPoints).length;
-      const last = lastMoves.get(b.boardId) ?? null;
-      const legal = legalMoves(b.fenBefore).length;
-      const [, side, , , , full] = b.fenBefore.split(" ");
-      const ply = (Math.max(1, Number(full) || 1) - 1) * 2 + (side === "b" ? 1 : 0);
-      const everyone = picked.filter((p) => !p.usedPowerUp);
-      const real = everyone.filter((o) => !residents.has(o.playerId));
-      const tallyOf = (crowd: typeof everyone) => {
-        const tally = new Map<string, number>();
-        for (const o of crowd) tally.set(o.move!, (tally.get(o.move!) ?? 0) + 1);
-        return tally;
-      };
-      const [everyoneTally, realTally] = [tallyOf(everyone), tallyOf(real)];
-      for (const p of picked) {
-        const resident = residents.has(p.playerId);
-        const [crowd, tally] = resident ? [everyone, everyoneTally] : [real, realTally];
-        const others = crowd.filter((o) => o.playerId !== p.playerId);
-        // What the others picked, the most picked few (the crowd's rate for any move, read later).
-        const mine = crowd.includes(p) ? p.move! : null;
-        const picks = Object.fromEntries(
-          [...tally.entries()]
-            .map(([m, n]) => [m, n - (m === mine ? 1 : 0)] as const)
-            .filter(([, n]) => n > 0)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 6),
-        );
-        const pick = round.picks[p.playerId];
-        const move: FairMove = {
-          ply,
-          fen: b.fenBefore,
-          move: p.move!,
-          best: best.move,
-          loss: Math.round(lossOf(p) * 100) / 100,
-          bestExp: Math.round(best.expected * 1000) / 1000,
-          near,
-          gap: scored.length > 1 ? Math.round(scored[1]!.loss * 100) / 100 : null,
-          crowd: others.length,
-          crowdFound: others.filter((o) => lossOf(o) <= sig.foundLoss).length,
-          picks,
-          thinkMs: pick?.thinkMs ?? 0,
-          away: pick?.away ?? 0,
-          ...(pick?.premove ? { premove: true } : {}),
-          legal,
-          top: scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move),
-          ...(p.usedPowerUp ? { powerUp: true } : {}),
-          ...(b.power ? { power: true } : {}),
-          ...(last && best.move.slice(2, 4) === last.slice(2, 4) ? { recapture: true } : {}),
-        };
-        ((this.r.fair ??= {})[p.playerId] ??= []).push(move);
-        added = true;
-      }
+    for (const [id, moves] of crowdPicks(boards, people, residents, round.picks)) {
+      ((this.r.fair ??= {})[id] ??= []).push(...moves);
+      added = true;
     }
     if (added) this.r.fairV = (this.r.fairV ?? 0) + 1;
   }
