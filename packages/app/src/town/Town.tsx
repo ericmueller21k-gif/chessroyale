@@ -84,7 +84,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { PARK, TOWN_BOTS, COLISEUM_PLACE, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -121,7 +121,7 @@ const CHIP_FACE_PX = 92;
  * people), and its confirm.
  */
 export interface Card {
-  kind: "boss" | "home" | "coliseum" | "table" | "person";
+  kind: "boss" | "home" | "coliseum" | "table" | "person" | "shop";
   i: number;
   confirm: boolean;
   /** A table where two others are playing: its card offers to watch their game (Eric, Oct 27), not a seat. */
@@ -1255,7 +1255,7 @@ export function TownScreen({
   // The right column's top slot (a computer's frame): where the town's tools go.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
-  const label = card?.kind === "coliseum" ? COLISEUM_PLACE.name : card?.kind === "table" ? "Chess table" : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? `Challenge ${home.boss}?` : "Leave the town square?") : card!.kind === "boss" ? figureName(home) : home.name) : undefined;
+  const label = card?.kind === "coliseum" ? COLISEUM_PLACE.name : card?.kind === "shop" ? "Shop" : card?.kind === "table" ? "Chess table" : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? `Challenge ${home.boss}?` : "Leave the town square?") : card!.kind === "boss" ? figureName(home) : home.name) : undefined;
   /** A boss with an intro: "Fight" on its confirm. You and the boss walk to its door and in (once: a challenge already going is left alone). */
   const fight = (i: number) => {
     if (flow.current !== "town" || doorBusy.current) return;
@@ -1365,7 +1365,7 @@ export function TownScreen({
           <TownChat tone={inside?.room.def.chatTone} onSignIn={onSignIn && (() => askLeave("Sign in", onSignIn))} onGoTower={(!inside && noChallenge) || (inside?.room.def.home === "tower" && !inside.room.def.part) ? goTower : undefined} />
           {/* The card: over the boss's head or the home's top, its tail pointing there (placed every frame). Dark, with a gold border
               (Eric's mockup, Oct 28); a person's is one row at one size (`town-person`). */}
-          <div class={card?.kind === "person" ? "town-card town-person" : card?.kind === "home" && !card.confirm && home && shopOf(home.id) ? "town-card town-door" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
+          <div class={card?.kind === "person" ? "town-card town-person" : (card?.kind === "home" && !card.confirm && home && shopOf(home.id)) || card?.kind === "shop" ? "town-card town-door" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
             {/* A boss with an intro (every boss whose home has an inside, Nov 2: shops/challenge.ts): you fight it in its home, then come back here. */}
             {card && home && card.confirm && introOf(home.id) && (
               <>
@@ -1434,6 +1434,16 @@ export function TownScreen({
                   Shop
                 </button>
                 <div class="town-soon">Coming soon</div>
+              </>
+            )}
+            {/* The town's shop (Dec 2, shop-front.ts): "Shop" and "Go in", centered as a home's with its inside built; you walk to its door
+                and Shop & crates opens over the town, as the bar's button opens it. */}
+            {card?.kind === "shop" && (
+              <>
+                <h2>Shop</h2>
+                <button type="button" class="town-btn primary" onClick={() => ctl.current?.goShop(() => pages?.shop())}>
+                  Go in
+                </button>
               </>
             )}
             {/* The Colosseum's: raids with people start here (Eric's menu for them comes later); shown greyed, not hidden. */}
@@ -2130,6 +2140,8 @@ function startTown(
   let goingIn = -1;
   /** That walk is the town chat's "Go to the tower" (set with `goingIn`, so a walk elsewhere calls it off with it). */
   let goingClerk = false;
+  /** The shop's "Go in" sent you to its door (Dec 2): what opens Shop & crates once you stand there (null: none). */
+  let goingShop: (() => void) | null = null;
   /**
    * A boss's challenge (shops/challenge.ts): the boss walking to its door with you (its index in the bosses; -1: none), and where you
    * stood as you challenged it (the battle's "Back to town" brings you back there).
@@ -2348,6 +2360,12 @@ function startTown(
         onPlay(s, r.spriteFace(town.meet.bot));
       }
     }
+    // At the shop's door after its "Go in" (Dec 2): Shop & crates opens over the town.
+    if (goingShop && !town.you.walker.moving()) {
+      const open = goingShop;
+      goingShop = null;
+      open();
+    }
     // At a shop's door after its "Go in": the town zooms in on the door and you go in (TownScreen's goIn).
     if (goingIn >= 0 && !town.you.walker.moving()) {
       const h = HOMES[goingIn]!;
@@ -2554,7 +2572,7 @@ function startTown(
       cardW = cardEl.offsetWidth;
       cardH = cardEl.offsetHeight;
     }
-    if (!r.anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : "home", card.i, A)) {
+    if (!r.anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
       cardEl.style.visibility = "hidden";
       return;
     }
@@ -2659,6 +2677,12 @@ function startTown(
       key = "coliseum";
       target = { kind: "coliseum" };
       c = { kind: "coliseum", i: HOMES.length, confirm: false };
+    } else if (hit.kind === "shop" || (hit.kind === "square" && onShop(hit.c, hit.r))) {
+      // The shop (Dec 2; its front, or the ground before it): to its door, and its card. (Either means the town has one: SHOP_PLACE.)
+      const door = SHOP_PLACE!.door;
+      key = "shop";
+      target = { kind: "square", c: door.c, r: door.r };
+      c = { kind: "shop", i: 0, confirm: false };
     } else if (hit.kind === "table" || (hit.kind === "square" && (tableAt(hit.c, hit.r) || stoolAt(hit.c, hit.r))) || (hit.kind === "person" && hit.person.match && seated(hit.person))) {
       // A chess table (or one of its stools, or a player in a ranked game there): to its nearest free stool, to sit; and its card.
       const table = hit.kind === "table" ? hit.table : hit.kind === "person" ? seated(hit.person)! : (tableAt(hit.c, hit.r) ?? stoolAt(hit.c, hit.r))!;
@@ -2697,12 +2721,13 @@ function startTown(
     const hit = r.pick(x, y);
     if (hit?.kind !== "person" || !hit.person.you) return hit;
     const under = r.pick(x, y, true);
-    return under?.kind === "house" || (under?.kind === "square" && homeNear(under.c, under.r)) ? under : hit;
+    return under?.kind === "house" || under?.kind === "shop" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
   };
   /** Any walk of yours, a tap or the arrow keys: it stands you up, calls off a game you were walking to with a bot and a way into a shop. */
   const walkOff = () => {
     cancelMeet(town);
     goingIn = -1;
+    goingShop = null;
     if (challenging >= 0) {
       endChallenge();
       onChallengeOff();
@@ -2730,7 +2755,13 @@ function startTown(
     const rr = rowI(h.r + turned.dr);
     if (c < 0 || rr < 0) return;
     const home = plotAt[rr * TOWN_W + c];
-    const next: Card | null = home ? { kind: "home", i: HOMES.indexOf(home), confirm: false } : onColiseum(c, rr) ? { kind: "coliseum", i: HOMES.length, confirm: false } : null;
+    const next: Card | null = home
+      ? { kind: "home", i: HOMES.indexOf(home), confirm: false }
+      : onColiseum(c, rr)
+        ? { kind: "coliseum", i: HOMES.length, confirm: false }
+        : SHOP_PLACE && rr !== SHOP_PLACE.door.r && onShop(c, rr)
+          ? { kind: "shop", i: 0, confirm: false }
+          : null;
     const key = next ? `${next.kind}:${next.i}` : "";
     if (next && key !== keysAsked && !card) setCard(next);
     keysAsked = key;
@@ -2888,8 +2919,9 @@ function startTown(
 
   // A test hook (e2e, with the test switches on: test-switches.ts): where to tap a boss, a home or the Colosseum (its gate)
   // now, in the box.
-  const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
+  const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
+    if (kind === "shop") return testSwitchesAllowed() && r.tapPoint("shop", 0, out) ? out : null;
     if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && r.squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
     if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && r.tapSquareAt(id[0]!, id[1]!, out) ? out : null;
@@ -3605,6 +3637,20 @@ function startTown(
         if (!to || !walkWalker(town.you.walker, to)) return;
       goingIn = i;
       goingClerk = clerk;
+      follow = true;
+      glide = null;
+    },
+    /** The shop's "Go in" (Dec 2): you walk to its door (or stand there already), and `open` (Shop & crates) runs once you're there. */
+    goShop: (open: () => void) => {
+      if (!SHOP_PLACE) return;
+      setCard(null);
+      leaveClose();
+      cancelMeet(town);
+      town.you.sit = false;
+      const to = spotNear(town, town.you.walker, SHOP_PLACE.door, false);
+      if (!to || !walkWalker(town.you.walker, to)) return;
+      goingIn = -1;
+      goingShop = open;
       follow = true;
       glide = null;
     },

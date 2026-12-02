@@ -975,6 +975,19 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md).
 - e2e `town-street.spec.ts` ("the Battle Tower"), `battle-tower.spec.ts`. [2026-11-19-tower-building.md](../decisions/2026-11-19-tower-building.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md)
 
+## The shop (Dec 2; everyone's town)
+
+- **Front** (`shop-front.ts`, 95 x 157): an emerald storefront with a gold "SHOP" sign on a false front, two lit display windows (crates, a
+  boss crate, a pawn in a top hat, coins) and open double doors with an "OPEN" card. It stands on Colosseum Row's north side, the second
+  front west of Boingo's Funhouse. It is that row's look-alike drawn as the shop (`rows.ts` `RowSide.shop`, `LookSpec.store`), at the
+  look-alike's own width and depth, so no other front moves. Its lights are its sign's letters, the shop's back wall, its doorway and two
+  brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
+- **The place** (`world.ts` `SHOP_PLACE`, `onShop`): no boss, no figure, no floating name and no chip. A tap on its front, side or roof
+  (`render.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
+  ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and opens Shop & crates over
+  the town (`pages.shop`, the same as the bar's button). The test plan's copy of it is a plain front.
+- Test hooks: `__townAt("shop")`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
+
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
 
 - **Front** (`houses/chandy.ts`, 144 × 170): cypresses as tall as the row houses, a pond between going back to a far bank half way up

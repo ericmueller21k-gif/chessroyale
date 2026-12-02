@@ -53,7 +53,7 @@ import type { Baked } from "./baked.ts";
 import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
@@ -522,6 +522,7 @@ export type Hit =
   | { kind: "square"; c: number; r: number }
   | { kind: "house"; home: Home }
   | { kind: "coliseum" }
+  | { kind: "shop" }
   | { kind: "statue"; statue: Statue }
   | { kind: "table"; table: Table }
   | { kind: "boss"; boss: Boss }
@@ -4224,7 +4225,16 @@ export class Renderer {
   }
 
   /** Where a card points: over a boss's head or a place's top (`i`: its index in the homes, then the Colosseum), on screen (false: not drawn this frame). */
-  anchor(kind: "boss" | "home" | "table" | "person", i: number, out: { x: number; y: number }): boolean {
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop") {
+      // Over the shop's sign (the top of its front), or the box's top when its top is above it.
+      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+      if (!it?.on) return false;
+      out.x = it.fx;
+      out.y = it.y0 - 4;
+      if (out.y <= 0 && it.y1 > 0) out.y = 1;
+      return out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
+    }
     if (kind === "person") {
       // Over its name tag (`i`: its index in the people).
       const it = this.personItem(i);
@@ -4269,7 +4279,19 @@ export class Renderer {
    * tap lands on it: if something nearer stands over that point (a boss in front of its home, a bot at the gate), the
    * first point of a grid over its picture that a tap would hit. False if it isn't drawn or none is clear. (For tests.)
    */
-  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person", i: number, out: { x: number; y: number }): boolean {
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop") {
+      // Its upper floors' middle, or off it either side or lower if someone stands in front of that.
+      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+      if (!it?.on || it.faded) return false;
+      for (const v of [0.4, 0.3, 0.55])
+        for (const u of [0.5, 0.3, 0.7]) {
+          out.x = it.x0 + u * (it.x1 - it.x0);
+          out.y = it.y0 + v * (it.y1 - it.y0);
+          if (this.clearAt(out.x, out.y, (h) => h?.kind === "shop")) return true;
+        }
+      return false;
+    }
     if (kind === "person") {
       // Its body's middle, or higher or lower on it if something nearer stands in front; then off the middle, either side (Nov 14,
       // round 6: Glim called beside you stood half behind your pawn on a computer, its middle covered top to bottom, and read as not
@@ -4502,6 +4524,8 @@ export class Renderer {
         if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
         const home = b.home ? this.homes.find((o) => o.id === b.home) : null;
         if (home) return { kind: "house", home };
+        // (The shop's side or roof: the shop, Dec 2.)
+        if (!b.home && SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
         overFront = true;
         continue;
       }
@@ -4518,6 +4542,8 @@ export class Renderer {
         if (pr.kind === "piece" && this.propHit(it, x, y)) return { kind: "coliseum" };
         if (pr.kind === "front" && this.propHit(it, x, y)) {
           if (this.propBox[it.i]?.kind === "ring") return { kind: "coliseum" };
+          // (The shop's front, Dec 2: the shop.)
+          if (it.i === SHOP_PLACE?.prop) return { kind: "shop" };
           overFront = true;
         }
         continue;

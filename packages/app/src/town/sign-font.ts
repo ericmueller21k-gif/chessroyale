@@ -44,6 +44,8 @@ const SPACE = 2;
 export const LEADING = 2;
 
 const glyph = (ch: string) => GLYPHS[ch.toUpperCase()];
+/** A letter's rows ('#' lit), for art that paints words into its own pixels (the shop's sign, shop-front.ts). */
+export const glyphRows = (ch: string): readonly string[] | undefined => glyph(ch);
 
 /** A line's width in font pixels. */
 export function lineWidth(text: string): number {
