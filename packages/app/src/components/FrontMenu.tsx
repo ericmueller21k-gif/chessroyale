@@ -54,9 +54,9 @@ const crown = () => (
 );
 
 function Item({ label, icon, on, tip, tour, title, disabled, locked, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; onClick: () => void }) {
-  // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav).)
+  // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav), so not disabled.)
   return (
-    <button type="button" class={`fd-menu-item${on ? " on" : ""}${locked ? " guest-locked" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} aria-disabled={locked || undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`fd-menu-item${on ? " on" : ""}${locked ? " guest-locked" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
       <span class="fd-menu-icon">{icon}</span>
       <span>{label}</span>
     </button>

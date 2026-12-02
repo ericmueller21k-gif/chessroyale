@@ -99,10 +99,10 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
   // Sign in first, with no question (Eric, Nov 12): Google and the email code at once; Sign up below them.
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Birth month")).toHaveCount(0);
   const signUp = page.getByRole("button", { name: "Sign up", exact: true });
-  expect((await signUp.boundingBox())!.y).toBeGreaterThan((await page.getByLabel("Email").boundingBox())!.y);
+  expect((await signUp.boundingBox())!.y).toBeGreaterThan((await page.getByLabel("Email", { exact: true }).boundingBox())!.y);
   // Sign up asks the question in the same box, and back: nothing below moves, at this phone's width, the 428 x 746 baseline and 320.
   for (const size of [vp, { width: 428, height: 746 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(size);
@@ -220,7 +220,7 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, Party, rank
   // 50 v 50's Party: greyed, the prompt.
   await pickMode(page, "50 v 50");
   const party = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ });
-  await expect(party).toHaveAttribute("aria-disabled", "true");
+  await expect(party).toHaveClass(/\boff\b/);
   await party.click();
   await promptShown(page, "Party");
   // Ranked 1 v 1: PLAY greyed, the prompt.
@@ -259,7 +259,7 @@ test("a guest's one 50 v 50 a day (Dec 2): Solo queue first; once it's played, S
   const solo = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Solo queue/ });
   await solo.click();
   await promptShown(page, "Solo queue");
-  await expect(solo).toHaveAttribute("aria-disabled", "true");
+  await expect(solo).toHaveClass(/\boff\b/);
   await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
   const play = page.getByRole("button", { name: "PLAY", exact: true });
   await expect(play).toHaveClass(/guest-locked/);
@@ -299,19 +299,23 @@ test("Sign up's email boxes (Dec 2): under its ways in, the first ticked and the
   await expect(updates).toBeChecked();
   await expect(offers).not.toBeChecked();
   await offers.check();
-  await page.getByLabel("Email").fill("guest@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("guest@example.com");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect.poll(() => sent).toEqual([{ email: "guest@example.com", emails: { updates: true, offers: true } }]);
 });
 
 test("the sign-up prompt once after a guest's first finished game, then never again on this device", { tag: "@phone-only" }, async ({ page }) => {
-  test.setTimeout(3 * 60_000);
-  // (?mate=1: the boss mates you at once, so the battle ends in a move; Ginger is a guest's.)
-  await guestHome(page, `/?debug&pace=quick&mate=1&boss=${guestBosses()[0]}`);
+  test.setTimeout(4 * 60_000);
+  await guestHome(page);
   for (const first of [true, false]) {
+    // A Boss Battle (a guest's boss: random is one of them), resigned at once: a finished game.
     await openSoloBoss(page);
     await page.getByRole("main").getByRole("button", { name: "START" }).click();
-    await expect(page.locator(".results h1")).toHaveText("Defeat", { timeout: 120_000 });
+    await expect(page.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 90_000 });
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /^Resign/ }).click();
+    await expect(page.locator(".results h1")).toHaveText("You resigned", { timeout: 60_000 });
     await expect(prompt(page), "never over the result").toHaveCount(0);
     await page.getByRole("button", { name: "Home", exact: true }).click();
     if (first) await promptShown(page, "after the first game");

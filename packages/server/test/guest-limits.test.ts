@@ -180,12 +180,11 @@ describe("the daily 50 v 50 in the lobby (lobby-do.ts)", () => {
 });
 
 /** A browser on one device, its cookies kept between requests, against the account API with sign-in set up. */
-function phone(env: object) {
+function phone(env: object, fetcher = (async () => new Response("{}")) as unknown as typeof fetch) {
   const jar = new Map<string, string>();
   const call = async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (jar.size) headers.set("cookie", [...jar].map(([k, v]) => `${k}=${v}`).join("; "));
-    const fetcher = (async () => new Response("{}")) as unknown as typeof fetch;
     const res = (await handleAccountApi(new Request(origin + path, { ...init, headers }), env as never, fetcher))!;
     for (const c of res.headers.getSetCookie()) {
       const [pair, ...attrs] = c.split(";");
@@ -194,8 +193,8 @@ function phone(env: object) {
       else jar.set(k, v);
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const body: any = await res.json().catch(() => null);
-    return { status: res.status, body };
+    const body: any = res.status === 302 ? null : await res.json().catch(() => null);
+    return { status: res.status, body, ...(res.status === 302 ? { location: res.headers.get("location") } : {}) };
   };
   const post = (path: string, body: unknown = {}) => call(path, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });
   return { jar, call, post };
@@ -323,6 +322,21 @@ describe("email choices at sign-up", () => {
     const none = await signUp(undefined);
     expect(none.row).toEqual({ email_updates: null, email_offers: null });
     expect((none.done as { emails?: unknown }).emails).toEqual({ updates: true, offers: false });
+  });
+
+  it("Google: the boxes ride on its start (?emails=) and the account its callback makes keeps them", async () => {
+    const w = await world();
+    const claims = btoa(JSON.stringify({ sub: "g-ann", aud: "cid", email: "ann@gmail.com", email_verified: true }));
+    const google = (async () => new Response(JSON.stringify({ id_token: `x.${claims}.y` }))) as unknown as typeof fetch;
+    const p = phone({ ...w.env, GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" }, google);
+    await p.call("/api/me");
+    await p.post("/api/auth/age", { oldEnough: true });
+    const start = await p.call("/api/auth/google/start?next=/&emails=01");
+    expect(p.jar.get("hc_emails")).toBe("01");
+    const state = new URL((start as { location: string }).location).searchParams.get("state");
+    expect(((await p.call(`/api/auth/google/callback?state=${state}&code=c`)) as { location?: string }).location).toBe(`${origin}/?signin=google`);
+    expect(await w.sql.first("SELECT email_updates, email_offers FROM users WHERE google_sub = 'g-ann'")).toEqual({ email_updates: 0, email_offers: 1 });
+    expect(p.jar.has("hc_emails")).toBe(false);
   });
 
   it("changed in Settings (PATCH /api/me) by a signed-in account; a guest's change is ignored", async () => {

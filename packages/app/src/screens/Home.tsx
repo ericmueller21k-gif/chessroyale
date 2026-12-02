@@ -251,7 +251,6 @@ export function BossMenu({
                 class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
                 aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
-                aria-disabled={shut || undefined}
                 onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
                 <span class="br-icon" aria-hidden="true">
@@ -1277,7 +1276,8 @@ export function HomeScreen({
                 role="radio"
                 key={t.id}
                 aria-checked={!idle && option === t.id}
-                aria-disabled={idle || off || undefined}
+                // (A guest's locked option opens the sign-up prompt: greyed, but a tap that does something, so not aria-disabled.)
+                aria-disabled={idle || (off && !crowdGuest) || undefined}
                 class={`${option === t.id && !idle ? "on" : ""}${off ? " off" : ""}`}
                 title={off ? (crowdGuest && t.id === "default" ? GUEST_LINES.crowdUsed : "Online: sign in to play") : undefined}
                 onClick={() => pickType(t.id)}
@@ -1322,7 +1322,6 @@ export function HomeScreen({
       class={`fd-town${off}${onlineLocked ? " guest-locked" : ""}`}
       inert={searching}
       data-tour="chess-town"
-      aria-disabled={onlineLocked || undefined}
       title={onlineLocked ? GUEST_LINES.town : undefined}
       onClick={onChessTown}
       data-picture={TOWN_PICTURE.id}
@@ -1398,7 +1397,6 @@ export function HomeScreen({
             class={`fd-icon-btn fd-top-shop${onlineLocked ? " guest-locked" : ""}`}
             data-tour="shop"
             aria-label="Shop & crates"
-            aria-disabled={onlineLocked || undefined}
             title={onlineLocked ? GUEST_LINES.shop : undefined}
             onClick={onShop}
           >

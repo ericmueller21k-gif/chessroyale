@@ -80,7 +80,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   });
   expect(words).not.toMatch(/\d|old|young|age\b|adult|child|kid/i);
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
-  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
   // Nothing wider than the phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
@@ -96,7 +96,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
   await expect(page.locator(".or-line")).toHaveCount(0);
   // Sign in included (Nov 12): no email field, no Sign in or Sign up.
-  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Sign (in|up)$/ })).toHaveCount(0);
 
   // A reload (or the back button and back again) doesn't ask again; nor does the server let a new answer through.
@@ -151,19 +151,19 @@ test("Sign up: the question first, then the sign-up options; the account made ke
   await page.goto("/");
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
-  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
 
   // 13 exactly.
   await answer(page, thisMonth, now.getFullYear() - 13);
   await expect(page.getByRole("heading", { name: "Sign up to play online" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   expect((await api(page, "/api/auth/config")).body?.age).toBe("ok");
 
   const email = `age-${Date.now().toString(36)}@e2e.test`;
   const code = "424242";
   const at = await codeFor(page, email, code);
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill(code);
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
@@ -205,7 +205,7 @@ test("Sign in on a fresh browser (Eric, Nov 12): an account that answered signs 
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign up", exact: true })).toBeVisible();
   await codeFor(page, known, "135790");
-  await page.getByLabel("Email").fill(known);
+  await page.getByLabel("Email", { exact: true }).fill(known);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill("135790");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -220,7 +220,7 @@ test("Sign in on a fresh browser (Eric, Nov 12): an account that answered signs 
   await api(page, "/api/auth/logout", { method: "POST" });
   await page.reload();
   await codeFor(page, old, "246801");
-  await page.getByLabel("Email").fill(old);
+  await page.getByLabel("Email", { exact: true }).fill(old);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill("246801");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -244,7 +244,7 @@ test("Sign in, then the question, then the code no longer works (review of PR #6
   await page.goto("/");
   await d1Write(page, `INSERT INTO users (id, name, email, created_at, last_seen, age_ok_at) VALUES ('l${tag}', 'Lee', '${old}', 1, 1, NULL)`);
   await codeFor(page, old, "975310");
-  await page.getByLabel("Email").fill(old);
+  await page.getByLabel("Email", { exact: true }).fill(old);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill("975310");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -253,6 +253,6 @@ test("Sign in, then the question, then the code no longer works (review of PR #6
   await d1Write(page, `UPDATE email_codes SET expires_at = 1 WHERE email = '${old}'`);
   await answer(page, 6, 1990);
   await expect(page.getByText("That code didn't work", { exact: false })).toBeVisible();
-  await expect(page.getByLabel("Email")).toHaveValue(old);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(old);
   expect((await api(page, "/api/me")).body!.user.signedIn).toBe(false);
 });
