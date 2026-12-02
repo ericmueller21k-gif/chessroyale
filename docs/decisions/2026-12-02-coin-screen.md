@@ -10,6 +10,21 @@ Calls made here:
    the profile's line and the coin screen, as one sheet.
 3. **The checkout's stand-in** (`POST /api/buy/fake`, only where TEST_SWITCHES is on) runs the real rule and credit; `checkout()` in
    `packages/app/src/payments.ts` is the one function PR 8 replaces. Elsewhere its Pay button shows greyed.
-4. **Order number** = the purchase's ledger reference in capitals, in fours. Pending and expired checkouts aren't listed.
+4. **Order number** (changed by the review's M1, the director's call): the first 12 bytes of the checkout session's SHA-256, in capitals
+   and fours ("3F9A-0C21-…"). Support finds a purchase by it (`findOrder` in purchases.ts), a deleted account's kept sale too, since the
+   session stays on the kept row. **The ledger `ref` is never shown, emailed or sent to Stripe.** Deleting an account drops a kept sale's
+   `ref` so that nothing naming the buyer leads to its ledger rows, and an order number in our inbox or on Stripe's receipt would undo
+   that. Stripe already knows the session, so the number links nothing new. (The player's own data download still holds the `ref`, as it
+   holds the ledger rows it keys.) Pending and expired checkouts aren't listed.
 5. **"or about N games of play"** at 35 coins a game, "about 140 an hour" (`PAYMENTS.screen`). One line box above the packs is never
    empty: what a tap said, the account's line, the 16-17 money left, or "Tap a price to buy."
+6. **The packs are the server's** (review M2): once `GET /api/buy` answers, the screen draws its packs, with its coins and prices, in its
+   order, and the checkout shows the server's pack. The app's own packs are only the greyed placeholders while it loads. A pack the app
+   knows that the answer left out keeps its place, greyed, and a tap says "That coin pack isn't sold." So a cached app never shows a price
+   the server won't charge, and the box never shrinks.
+7. **Guests where sign-in is set up** (review m1): the profile's coin line and Settings → Purchases show greyed, and a tap opens the
+   sign-up prompt, as Open locker beside the line does. The server refused them already.
+8. **The profile's line** (review m3): both numbers come from one read of `/api/buy/purchases`; "…" while it loads or if it fails.
+9. **Refunds' words** (review m2): "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions
+   asked. You can also return up to 2 items in all that you bought with coins, and get those coins back." The 2 item returns are for the
+   account's whole life (Eric, Dec 2: "2 refunds per account").

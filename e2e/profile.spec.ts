@@ -520,7 +520,7 @@ test.describe("your account not loading (Nov 20)", () => {
  * server's lines (a tap shows the line); the band question at the first Buy, the stand-in checkout (Stripe's page until PR 8), the
  * first purchase's one-time pop-up; and your profile's "Total coins N · Refundable N", which opens Purchases with each order number.
  */
-test("buying coins: the heads-up until ticked away, packs greyed by the server's lines, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
+test("buying coins: the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
   test.setTimeout(90_000);
   await asSignedIn(page, "coins");
   await page.goto("/shop");
@@ -601,6 +601,38 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await expect(page.locator(".coin-checkout")).toHaveCount(0);
   await page.unroute("**/api/buy");
 
+  // The server's packs, never the app's (review M2): a deploy changed the first pack (250 coins for $2.49) and dropped the last; this
+  // app is older. The screen draws the server's coins and price, the checkout too, and the dropped pack stays in its place, greyed.
+  const changed = { line: null, askBand: false, held: false, leftCents: null, headsUp: false };
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        ...changed,
+        packs: [
+          { id: "coins-200", coins: 250, cents: 249, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: null },
+        ],
+      },
+    }),
+  );
+  await page.locator(".coins-page .fd-back").click();
+  await pill.click();
+  const firstPack = page.locator(".coins-pack[data-pack='coins-200']");
+  await expect(firstPack).toContainText("250 coins");
+  await expect(firstPack.locator(".coins-buy")).toHaveText("$2.49");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  await firstPack.locator(".coins-buy").click();
+  await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
+  await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Cancel" }).click();
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText("That coin pack isn't sold.");
+  await page.unroute("**/api/buy");
+
   // The profile's line, and Purchases with each order number.
   await page.goto("/profile");
   const line = page.locator(".profile-coin-line");
@@ -612,4 +644,9 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await expect(rows.first()).toContainText("$4.99");
   await expect(rows.first()).toContainText("Paid");
   await expect(rows.first().locator(".purchase-order code")).toHaveText(/^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/);
+  // The line's numbers come from one read; when it fails, both show "…", never a made-up 0 (review m3).
+  await page.route("**/api/buy/purchases", (route) => route.fulfill({ status: 500, json: { message: "Something went wrong." } }));
+  await page.reload();
+  await expect(line).toContainText("Total coins … · Refundable …");
+  await page.unroute("**/api/buy/purchases");
 });

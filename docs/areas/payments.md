@@ -10,10 +10,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then Play to earn, the packs (each "or about N games
   of play"; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
   at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), and the notes (refunds, the email
-  path). Your profile shows "Total coins N · Refundable N"; it, Settings → ACCOUNT and the coin screen open **Purchases** (`GET
-  /api/buy/purchases`: the coins, the refundable total, each paid purchase with its order number, the ledger reference, newest first).
-  **The checkout is a stand-in** until PR 8: `POST /api/buy/fake` (only where TEST_SWITCHES is on) records and credits at once through
-  `recordCheckout` and `creditPurchase`; the app's `checkout()` is the one function PR 8 replaces, and PR 8 deletes `fakeCheckout`.
+  path). **The packs are the server's** (`packRows`, review M2): once `GET /api/buy` answers, its packs with its coins and prices, and the
+  checkout gets the server's pack; the app's own only as greyed placeholders while loading; a pack the answer left out stays greyed in its
+  place. Your profile shows "Total coins N · Refundable N", both from one read of `GET /api/buy/purchases` ("…" while loading or failed);
+  it, Settings → ACCOUNT and the coin screen open **Purchases** (that read: the coins, the refundable total, each paid purchase with its
+  order number, newest first). A guest where sign-in is set up sees the line and Settings → Purchases greyed, and a tap opens the sign-up
+  prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
+  a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
+  M1). **The checkout is a stand-in** until PR 8: `POST /api/buy/fake` (only where TEST_SWITCHES is on) records and credits at once through
+  `recordCheckout` and `creditPurchase`; the app's `checkout()` is the one function PR 8 replaces, and PR 8 deletes the server's
+  `fakeCheckout`, the app's `FakeCheckout` and `COIN_WORDS.fake*` (each marked `TODO(payments PR 8)`).
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Not yet: Stripe (PR 8: the checkout, the webhook that credits), refunds, chargebacks and their messages, closing and its
   sign-in refusal (PR 9), the admin tab (PR 10), the public pages (PR 11; drafts in `docs/drafts/payments/`). Nothing calls the
@@ -123,8 +129,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- |
 | The rules, pure: packs, `spendPlan`, `refundableCoins`, `inRefundWindow`, `boughtOf`; who may buy: `buyAnswer`, `checkoutLine`, `BUY_LINES`, `capLine`, the bands (`buyBandOf`, `bandDue`, `bandAfter`), `buyMonthStart` | `packages/core/src/payments.ts` |
 | The tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
-| The coin screen, the heads-up, the band question, the stand-in checkout, Purchases, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packTap`, `checkout`) |
-| The heads-up's flag, `purchaseList`, `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
+| The coin screen, the heads-up, the band question, the stand-in checkout, Purchases, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packRows`, `packTap`, `checkout`) |
+| The heads-up's flag, `purchaseList`, `orderNumber`, `findOrder` (support's lookup), `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
 | `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap` (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
 | The `purchase` kind: `leg.purchase`, `spendLegs`, `HOLDINGS`, the merge and the erase | `packages/server/src/ledger.ts` |
@@ -163,10 +169,14 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   meanwhile), the draws' cap under D1's 100 values, the database's CHECK, refundable, the download and deleting (a deleted buyer's
   kept rows lead to no ledger row; paid after deleting: unclaimed), a guest's merge, the reconciliation and the backfill covering
   the kind.
-- `packages/server/test/coin-screen.test.ts` (PR 7): the heads-up's flag (from this site only, a guest's too), the stand-in checkout
-  (404 without TEST_SWITCHES; the rule's refusals, the cap; `first`), the Purchases list (newest first, its order numbers the refs,
-  refundable for 14 days, unpaid checkouts left out). `packages/app/test/coin-screen.test.ts`: each pack's tap from the server's
-  answer, held taps once a minute, the words (Eric's, word for word) and numbers. `e2e/profile.spec.ts`, "buying coins": the heads-up
+- `packages/server/test/coin-screen.test.ts` (PR 7): the heads-up's flag (from this site only; a guest's too where sign-in isn't set up,
+  refused where it is), the stand-in checkout (404 without TEST_SWITCHES; the rule's refusals, the cap; `first`), the Purchases list (newest
+  first, its order numbers from the sessions and never the refs, another account's never in it, refundable for 14 days, unpaid checkouts
+  left out), `findOrder` (typed any way; after the account is deleted). `packages/app/test/coin-screen.test.ts`: each pack's tap from the
+  server's answer, the server's packs drawn (`packRows`), held taps once a minute, the words (Eric's, word for word) and numbers.
+  `e2e/landing.spec.ts`, the guest where sign-in is set up: the profile's coin line and Settings → Purchases greyed, each opening the
+  sign-up prompt. `e2e/profile.spec.ts`, "buying coins": the server's packs and prices (in the checkout too, a dropped pack greyed), the
+  line's "…" when its read fails, the heads-up
   until ticked (after a reload too), the band, the stand-in checkout, the pop-up once, packs greyed per line in the same box, the
   profile's line and Purchases.
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's three:
