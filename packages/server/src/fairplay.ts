@@ -1056,8 +1056,9 @@ export async function purgeEvidence(sql: Sql, now: number, force = false): Promi
   purgedAt = now;
   const stale = await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases WHERE status = 'watch' AND updated_at < ? LIMIT 100", now - FAIRPLAY.evidenceDays * DAY);
   for (const { user_id } of stale) await setCase(sql, user_id, "closed", "auto", `nothing new in ${FAIRPLAY.evidenceDays} days`, now);
-  // (Read through the cases' status index: pooled and in-review cases only, each by its key and its log's.)
-  const gone = `SELECT c.user_id FROM fairplay_cases c WHERE c.status IN ('review', 'pool') AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = c.user_id)
+  // (Pooled and in-review cases only, through the cases' status index, each by its key and its log's: named, as with the table's
+  // statistics SQLite would read every case, closed ones too.)
+  const gone = `SELECT c.user_id FROM fairplay_cases c INDEXED BY fairplay_cases_status WHERE c.status IN ('review', 'pool') AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = c.user_id)
     AND EXISTS (SELECT 1 FROM fairplay_log d WHERE d.user_id = c.user_id AND d.action = 'account deleted' AND d.at <= ?)`;
   const ended = now - FAIRPLAY.deletedKeepDays * DAY;
   await sql.batch([stmt(`DELETE FROM fairplay_identities WHERE user_id IN (${gone})`, ended), stmt(`DELETE FROM fairplay_devices WHERE user_id IN (${gone})`, ended)]);

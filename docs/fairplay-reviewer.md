@@ -17,8 +17,8 @@ agree. Background: DECISIONS.md, "Fair play"; the numbers behind the thresholds:
 `GET /api/admin/fairplay/cases?status=open|review|watch|pool|banned|all`
 
 - `open` (the default): players in review or on watch, and bans with an appeal waiting. Highest priority first. Your `open` list leaves
-  out an account linked to a pooled one ("linked to pooled account …" in its reason or log) while that account is pooled: a person
-  decides those. Pooled players are never on it (they're the `pool` list).
+  out an account linked to a pooled one ("linked to pooled account …" in its reason or log) while that account is pooled (one deleted
+  while pooled: for 14 days after), whatever the linked account's status: a person decides those. Pooled players are never on it (they're the `pool` list).
 - Each case: `userId`, `name`, `status`, `reason` (why it's open), `cheatingReports` (different accounts, last 7 days),
   `reports` (all), `maxScore` and `matches` (last 30 days), `latestPerf`, `openAppeal`, `priority`.
 - Also `policy`: the thresholds in force.
