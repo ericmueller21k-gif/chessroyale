@@ -665,8 +665,10 @@ export async function recordFairPlay(
   // (A retry whose row went in on an earlier try, which stopped before the steps below: the level from what's stored, as relevel's, so a
   // person's decision since counts; then the same steps, both safe to repeat. The review of #610, m1.)
   if (!added) verdict = await levelNow(sql, userId, c, now);
-  // The deep re-check: a flagged match queues every match of theirs still kept (earlier ones can clear them).
-  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched) await queueDeep(sql, userId);
+  // The deep re-check: a flagged match queues every match of theirs still kept (earlier ones can clear them). So does every match of a
+  // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
+  // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
+  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || c?.status === "pool") await queueDeep(sql, userId);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
   const aim = aimOf(verdict);
@@ -851,10 +853,13 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
  * pooled player's matches since they were pooled at the ban level (playerLevel over those alone, not the evidence that pooled them) lock
  * them, as 1 v 1's lock does (any mode's pooling); and a player the crowd pooled (the row's `mode`) is released on their first pooling if
  * "Looks human now" says so of their first `release.lookAt` pool matches (core looksHuman, FAIRPLAY.release), as 1 v 1's release
- * (`setCase` "watch" by "anticheat": the closer watch follows). One look: the set is fixed, so it's read once, when those matches are all
- * deep-checked, as the sim measured; a look after every match freed 465 and 554 per 1,000 part-time engine users within 60 matches
- * against one look's 87 and 91 (the #1139 delta review's D2; reports/fairplay-release.md). Not out then: a person decides (the pool tab's
- * "Release?" still reads their newest matches).
+ * (`setCase` "watch" by "anticheat": the closer watch follows). One look: the set is fixed, so it's read once, when every one of those
+ * matches is deep-checked (every pool match is queued: recordFairPlay), as the sim measured; a look after every match freed 465 and 554 per
+ * 1,000 part-time engine users within 60 matches against one look's 87 and 91 (the #1139 delta review's D2; reports/fairplay-release.md).
+ * Before it, the lock over them as the sim ran it after each match (playerLevel over the first m at the m-th's time, for each m): a match
+ * at the ban level among the first ones, deep-checked after newer ones (the deep check goes newest first), still locks, though the lock
+ * after each match reads only the newest 20 by then (the delta 2 review's m1). Not out then: a person decides (the pool tab's "Release?"
+ * still reads their newest matches).
  */
 async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
@@ -865,14 +870,15 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
     pool.since,
   );
   const inPool = rows.map((r) => releaseInput(r, r.deep_done === 1));
-  const level = playerLevel(inPool.slice(0, 20), now, FAIRPLAY.levels);
-  if (level.level === "ban") {
+  const lock = async (level: LevelVerdict): Promise<"none" | "lock"> => {
     if (!(await lockPool(sql, userId, now))) return "none";
     const why = `locked in the pool (a pool match at the ban level): ${level.reasons.join("; ")}`;
     await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", why, now, userId);
     await logCase(sql, userId, "locked", "anticheat", `${why} (a person reviews them for a ban)`, now);
     return "lock";
-  }
+  };
+  const level = playerLevel(inPool.slice(0, 20), now, FAIRPLAY.levels);
+  if (level.level === "ban") return lock(level);
   if (pool.mode !== "crowd" || pool.again) return "none";
   const look = FAIRPLAY.release.lookAt;
   const first = await sql.all<HistoryRow & { deep_done: number | null }>(
@@ -881,9 +887,15 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
     pool.since,
     look,
   );
-  if (first.length < look) return "none";
+  // (Every one deep-checked first, then the lock over them as after each of them, the sim's: the delta 2 review's m1.)
+  if (first.length < look || first.some((r) => r.deep_done !== 1)) return "none";
+  const firstIn = first.map((r) => releaseInput(r, true));
+  for (let m = 1; m <= look; m++) {
+    const then = playerLevel(firstIn.slice(0, m), firstIn[m - 1]!.at + 1, FAIRPLAY.levels);
+    if (then.level === "ban") return lock(then);
+  }
   const poolings = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_log WHERE user_id = ? AND action IN ('pool', 'guest pool')", userId))?.n ?? 1;
-  if (!looksHuman(first.map((r) => releaseInput(r, r.deep_done === 1)), poolings)) return "none";
+  if (!looksHuman(firstIn, poolings)) return "none";
   await setCase(sql, userId, "watch", "anticheat", `released: looks human now (their first ${look} pooled matches)`, now);
   return "release";
 }

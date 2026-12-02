@@ -195,6 +195,11 @@ export interface PoolRow {
    * release (a pooling from a review, evasion, a row adopted from before Dec 2, or no row). The #1139 delta review's D6.
    */
   mode: "1v1" | "crowd" | null;
+  /**
+   * Pooled by the crowd: whether its one look is done (their first FAIRPLAY.release.lookAt pool matches all deep-checked, fairplay.ts
+   * crowdPoolAct). Still pooled past it, they're a person's to release (the #1139 delta 2 review's n1).
+   */
+  looked: boolean;
 }
 
 /**
@@ -262,8 +267,18 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
     `${who} SELECT l.user_id, COUNT(*) AS n FROM fairplay_log l JOIN p ON p.user_id = l.user_id WHERE l.action IN ('pool', 'guest pool') GROUP BY l.user_id`,
     ...whoArgs,
   );
+  // (The crowd's one look: whether each crowd pooling's first `release.lookAt` pool matches are all deep-checked, as crowdPoolAct reads them.)
+  const looks = await sql.all<{ user_id: string; n: number; done: number }>(
+    `${who}, f AS (
+       SELECT m.user_id, m.deep_done, ROW_NUMBER() OVER (PARTITION BY m.user_id ORDER BY m.played_at, m.id) AS nth
+       FROM fairplay_matches m JOIN p ON p.user_id = m.user_id JOIN anticheat_pool ap ON ap.user_id = m.user_id WHERE ap.mode = 'crowd' AND m.played_at > ap.since
+     ) SELECT user_id, COUNT(*) AS n, SUM(deep_done = 1) AS done FROM f WHERE nth <= ? GROUP BY user_id`,
+    ...whoArgs,
+    FAIRPLAY.release.lookAt,
+  );
   const by = <T extends { user_id: string }>(rows: T[]) => new Map(rows.map((r) => [r.user_id, r]));
   const poolingsOf = by(poolings);
+  const looksOf = by(looks);
   const onlineOf = by(online);
   const duelsOf = by(duels);
   const rows = cases.map((c): PoolRow => {
@@ -298,6 +313,7 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
       locked: c.locked,
       again: c.again === 1,
       mode: c.mode === "1v1" || c.mode === "crowd" ? c.mode : null,
+      looked: (looksOf.get(c.user_id)?.done ?? 0) >= FAIRPLAY.release.lookAt,
     };
   });
   const rowOf = new Map(rows.map((r) => [r.userId, r]));
@@ -786,15 +802,25 @@ export const RELEASE_LINES = {
   twice: "Pooled twice: a person decides from the whole history.",
 } as const;
 
-/** The pool tab's "Pooled by" column: which mode's rule releases them, or a person (the #1139 delta review's D6). */
-const POOL_MODES = { "1v1": "1 v 1 (released on its own)", crowd: "The crowd (released on its own)", none: "A person releases them" } as const;
+/**
+ * The pool tab's "Pooled by" column: the detection that pooled them and whether its rule still releases them, or a person (the #1139 delta
+ * review's D6). Locked, pooled again (1 v 1: within `againDays` of a release; the crowd: any second pooling, core looksHuman) or past the
+ * crowd's one look, they're a person's (its delta 2 review's n1).
+ */
+function pooledBy(p: Pick<PoolRow, "mode" | "locked" | "again" | "poolings" | "looked">): string {
+  if (!p.mode) return "A person releases them";
+  const who = p.mode === "1v1" ? "1 v 1" : "The crowd";
+  const crowd = p.mode === "crowd";
+  const why = p.locked !== null ? "locked" : p.again || (crowd && p.poolings >= 2) ? "pooled again" : crowd && p.looked ? "its one look is done" : null;
+  return why ? `${who} (${why}: a person releases them)` : `${who} (released on its own)`;
+}
 
 function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: string[]; suggest?: string[] }): string {
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   const row = (p: PoolRow) => {
     const i = p.inPool;
     const hint = poolHint(p);
-    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td>${POOL_MODES[p.mode ?? "none"]}</td><td class="wrap">${esc(p.why)}</td>
+    return `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${when(p.since)}${p.by && p.by !== "detection" ? ` <span class="pill">${esc(p.by)}</span>` : ""}</td><td>${pooledBy(p)}</td><td class="wrap">${esc(p.why)}</td>
 <td>${p.rating ?? "–"} · 1 v 1 ${p.rating1v1 ?? "–"}</td><td>${p.games}</td>
 <td>${p.evidence.atBar} of ${p.evidence.matches} at the bar · ${pct(p.evidence.deepMatch, p.evidence.deepChecked)} of ${p.evidence.deepChecked} near the engine's best · best ${p.evidence.bestPerf ?? "–"} · pooled at ${p.evidence.pooledPerf ?? "–"}</td>
 <td class="wrap">${p.locked !== null ? `<b class="banned">Locked ${when(p.locked)}: a person reviews them for a ban</b><br>` : ""}${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>

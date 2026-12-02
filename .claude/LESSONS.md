@@ -275,6 +275,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     files while a tab may still run it (`sw-template.js`, `prune`).
   - A test of the stale case runs the way players do, the service worker in charge (town.spec, "a deploy landed, the service worker
     in charge"): a test that blocks the worker only tests the fallback.
+- **A heartbeat that kept the old service worker** (Dec 2, [story](../docs/history/lessons.md#a-heartbeat-that-kept-the-old-service-worker-dec-2-2026)):
+  - Requests the service worker only passes on (the API) are routed past it as it installs (`routeApiPast`), never just returned from its
+    fetch handler: a handler is woken for every request of every tab, so a page that polls keeps it running, and after a deploy a worker
+    restarted by one request holds the new version up to 5 minutes.
+  - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
+    status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
 
 ## Tests
 

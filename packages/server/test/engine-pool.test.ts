@@ -169,6 +169,25 @@ describe("into the pool", () => {
     expect(await mode(fresh.id)).toEqual({ mode: "crowd" });
   });
 
+  it("every match of a pooled player is queued for the deep re-check, quiet ones too, past the level's window (the #1139 delta 2 review's P1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const p = await player(sql, "Pat");
+    // (Pooled by two engine matches, then 20 quiet ones (an honest match with no hard finds: a score under the queue's): the pooling's
+    // matches leave the level's window by the tenth.)
+    const quiet = plain.map((m) => ({ ...m, crowdFound: 24 }));
+    for (const [i, lobby] of ["AAAAA", "BBBBB"].entries()) await recordFairPlay(sql, p.id, { lobby, mode: "crowd", moves: bar }, T0 + i * 1000);
+    expect((await caseOf(sql, p.id))?.status).toBe("pool");
+    for (let i = 0; i < 20; i++) {
+      const r = await recordFairPlay(sql, p.id, { lobby: `Q${String.fromCharCode(65 + i)}QQQ`, mode: "crowd", moves: quiet }, T0 + (10 + i) * 1000);
+      expect(r.summary.score).toBeLessThan(FAIRPLAY.deep.queueScore);
+    }
+    expect((await caseOf(sql, p.id))?.status).toBe("pool");
+    const rows = await sql.all<{ lobby: string; deep_queued: number | null }>("SELECT lobby, deep_queued FROM fairplay_matches WHERE user_id = ? AND lobby LIKE 'Q%' ORDER BY played_at", p.id);
+    expect(rows).toHaveLength(20);
+    expect(rows.filter((r) => r.deep_queued !== 1).map((r) => r.lobby)).toEqual([]);
+  });
+
   it("sustained strength (Eric, Nov 11): five matches averaging past poolStrength pool with no deep re-check, whatever the top-move share; the pool list says which path", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
