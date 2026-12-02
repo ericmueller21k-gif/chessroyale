@@ -291,6 +291,13 @@ test("crates: the opening covers the whole phone screen or the computer's middle
     expect(size.strip, "the strip's share of the column").toBeGreaterThanOrEqual(0.6);
     expect(size.box, "the box's width (px)").toBeGreaterThanOrEqual(1.25 * 150);
   } else expect(size.k, "the phone's stage at its own size").toBe(1);
+  // The strip's middle on the layer's middle, phone and computer (Dec 2, the layout audit's item 8: it sat 30 to 45 px high).
+  const middles = (sel: string) =>
+    page.evaluate((sel) => {
+      const mid = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      return Math.round(mid(document.querySelector(sel)!) - mid(document.querySelector('[data-testid="crate-opening"]')!));
+    }, sel);
+  expect(Math.abs(await middles(".cox-reel-window")), "the strip's middle off the layer's (px)").toBeLessThanOrEqual(3);
   if (shots) {
     await expect(layer.locator(".cox-status")).toHaveText("");
     await page.waitForTimeout(1500);
@@ -303,10 +310,12 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   }
   const card = layer.locator(".reveal-card");
   await expect(card).toBeVisible({ timeout: 30_000 });
-  if (shots) {
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${shots}/${name}-4-card.png` });
-  }
+  // (The card forms round the item, then stands near the layer's middle. It hangs from a fixed line, where the item flies into its picture
+  // (measured before its words are known), so its middle follows its height: 30 px at most on a phone, 60 on a computer, where it's
+  // shorter for its width.)
+  await page.waitForTimeout(800);
+  expect(Math.abs(await middles(".cox-card")), "the card's middle off the layer's (px)").toBeLessThanOrEqual(cover.wide ? 60 : 30);
+  if (shots) await page.screenshot({ path: `${shots}/${name}-4-card.png` });
   await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
   // The page under it as it was: in the same place, scrolled the same, its count gone down by the one opened.

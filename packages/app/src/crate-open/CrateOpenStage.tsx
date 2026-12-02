@@ -64,6 +64,8 @@ const DESK_MAX = 1.5;
  * as the room round the stage allows (the layout audit's item 8, Dec 2).
  */
 const STAGE_FOCUS = 216;
+/** The foot of what's drawn on the stage (the box: `--box-top` 300 + 150, and its squash), in its own px; under it only light. */
+const STAGE_BODY = 460;
 /** On a computer the strip's window spans the middle column (less 10 px each side), up to this many tiles (TILE_STEP each). */
 const DESK_TILES = 7;
 
@@ -105,10 +107,13 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const box = el.querySelector<HTMLElement>(".cox-room")?.getBoundingClientRect();
       if (stages && box) {
         const lr = el.getBoundingClientRect();
-        const spare = Math.max(0, box.height - STAGE_H * fit);
-        const top = box.top + spare / 2;
+        const top = box.top + Math.max(0, box.height - STAGE_H * fit) / 2;
         const want = (lr.top + lr.bottom) / 2 - STAGE_FOCUS * fit - top;
-        stages.style.setProperty("--cox-shift", `${Math.round(Math.max(-spare / 2, Math.min(spare / 2, want)))}px`);
+        // (Its top no higher than the room's (under the title); the box's foot (STAGE_BODY) above the layer's padding. Only the light
+        // under the box, the stage's last 80 px, may pass the window's foot, where the layer cuts it.)
+        const up = box.top - top;
+        const down = lr.bottom - parseFloat(ps.paddingBottom) - (top + STAGE_BODY * fit);
+        stages.style.setProperty("--cox-shift", `${Math.round(Math.max(Math.min(0, up), Math.min(Math.max(0, down), want)))}px`);
       }
     };
     place();

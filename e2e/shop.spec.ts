@@ -1875,10 +1875,10 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md), look only: the line under the tabs, the special
  * offer (its tab, the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) with the discount's ribbon
  * and its full price struck through beside the discounted one (from SHOP), the gold clock on the limited ones only, whose tap opens its
- * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 5 (Dec 2; it was 4).
+ * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (phone 390 light and dark, top and scrolled; 320; the computer).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 5 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -1908,31 +1908,30 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   // The clock on the limited items only.
   await expect(page.locator(".shop-card:has(.shop-clock)")).toHaveCount(SHOP.limited.length);
   for (const id of ["boss", "hunchess", "key"]) await expect(page.locator(`.shop-card[data-offer="${id}"] .shop-clock`)).toHaveCount(0);
-  // 2 a row on a phone, 5 on a computer (Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row). On a computer,
-  // at the laptop's 1366 × 768 too, every card's pill and ribbon inside it, the ribbon clear of the clock, and the whole row in the window.
-  const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  const perRow = tops.filter((t) => t === tops[0]).length;
-  expect(perRow, "cards a row").toBe(computer ? 5 : 2);
+  // 2 a row on a phone; on a computer 5 where the cards' room is 540 px or more (the 1366 × 768 laptop), else 4 (this project's 1280 ×
+  // 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
+  // card's pill and ribbon inside it, the ribbon clear of the clock's icon, and the whole row in the window.
+  const perRow = () => cards.evaluateAll((els) => els.filter((e) => Math.round(e.getBoundingClientRect().top) === Math.round(els[0]!.getBoundingClientRect().top)).length);
+  expect(await perRow(), "cards a row").toBe(computer ? 4 : 2);
   if (computer) {
     const vp = page.viewportSize()!;
-    for (const size of [vp, { width: 1366, height: 768 }]) {
-      await page.setViewportSize(size);
-      const fit = await cards.evaluateAll((els) =>
-        els.flatMap((c) => {
-          const b = c.getBoundingClientRect();
-          const bad: string[] = [];
-          for (const sel of [".shop-price", ".shop-ribbon", ".shop-card-art", "strong"]) {
-            const r = c.querySelector(sel)!.getBoundingClientRect();
-            if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
-          }
-          const clock = c.querySelector(".shop-clock")?.getBoundingClientRect();
-          if (clock && clock.right > c.querySelector(".shop-ribbon")!.getBoundingClientRect().left) bad.push(`${c.getAttribute("data-offer")} ribbon over the clock`);
-          if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
-          return bad;
-        }),
-      );
-      expect(fit, `the five cards fit at ${size.width} × ${size.height}`).toEqual([]);
-    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    expect(await perRow(), "cards a row at 1366 × 768").toBe(5);
+    const fit = await cards.evaluateAll((els) =>
+      els.flatMap((c) => {
+        const b = c.getBoundingClientRect();
+        const bad: string[] = [];
+        for (const sel of [".shop-price", ".shop-ribbon", ".shop-card-art", "strong"]) {
+          const r = c.querySelector(sel)!.getBoundingClientRect();
+          if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+        }
+        const clock = c.querySelector(".shop-clock svg")?.getBoundingClientRect();
+        if (clock && clock.right > c.querySelector(".shop-ribbon")!.getBoundingClientRect().left) bad.push(`${c.getAttribute("data-offer")} ribbon over the clock`);
+        if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
+        return bad;
+      }),
+    );
+    expect(fit, "the five cards fit at 1366 × 768").toEqual([]);
     await page.setViewportSize(vp);
   }
   // The pop-ups: the clock's words, then a price's; nothing moves while either shows.

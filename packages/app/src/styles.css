@@ -6959,55 +6959,66 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 10px;
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  /* (Five a row, the key's card with the crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout
-     audit's item 12, Dec 2). The shop's column is 580 to 625 px on a computer, so each card is 108 to 117 px: its art, words, pill and
-     ribbon a step smaller to fit.) */
   .shop-cards {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .shop-cards .shop-card {
-    padding: 24px 5px 10px;
-  }
-  .shop-cards .shop-card-art {
-    width: 80px;
-    height: 74px;
-  }
-  .shop-cards .shop-card strong {
-    font-size: 15px;
-  }
-  .shop-cards .shop-card-line {
-    font-size: 12px;
-  }
-  .shop-cards .shop-price {
-    gap: 4px;
-    min-height: 34px;
-    padding: 4px 6px;
-    font-size: 15px;
-  }
-  .shop-cards .shop-price s {
-    font-size: 11px;
-  }
-  .shop-cards .shop-price .coin-icon {
-    width: 18px;
-    height: 18px;
-  }
-  .shop-cards .shop-ribbon {
-    padding: 3px 8px 3px 14px;
-    font-size: 11px;
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
-  }
-  .shop-cards .shop-clock {
-    width: 34px;
-    height: 34px;
-  }
-  .shop-cards .shop-clock svg {
-    width: 16px;
-    height: 16px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
   }
   .shop-offer {
     grid-template-columns: 40% 1fr;
     padding: 34px 28px 18px 16px;
+  }
+}
+.shop-cards-room {
+  container: shop-cards / inline-size;
+}
+/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
+   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
+   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 540px) {
+    .shop-cards {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shop-cards .shop-card {
+      padding: 24px 5px 10px;
+    }
+    .shop-cards .shop-card-art {
+      width: 80px;
+      height: 74px;
+    }
+    .shop-cards .shop-card strong {
+      font-size: 15px;
+    }
+    .shop-cards .shop-card-line {
+      font-size: 12px;
+    }
+    .shop-cards .shop-price {
+      gap: 4px;
+      min-height: 34px;
+      padding: 4px 6px;
+      font-size: 15px;
+    }
+    .shop-cards .shop-price s {
+      font-size: 11px;
+    }
+    .shop-cards .shop-price .coin-icon {
+      width: 18px;
+      height: 18px;
+    }
+    .shop-cards .shop-ribbon {
+      padding: 3px 8px 3px 14px;
+      font-size: 11px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
+    }
+    .shop-cards .shop-clock {
+      width: 34px;
+      height: 34px;
+    }
+    .shop-cards .shop-clock svg {
+      width: 16px;
+      height: 16px;
+    }
   }
 }
 .shop-card {
@@ -11699,13 +11710,23 @@ button.fd-logo {
       -webkit-line-clamp: 2;
       overflow: hidden;
     }
-    /* (Your name beside the pawn has about 120 px on a 360 px phone: it wraps onto more lines and shows whole, never cut (the layout
-       audit's item 14, Dec 2: "Layout St…"). A 16-character name of W's takes three lines; the card's height is its container's, so
-       nothing moves.) */
+    /* (Your name beside the pawn has about 115 px on a 360 px phone: it wraps and shows whole (the layout audit's item 14, Dec 2: "Layout
+       St…"). Sixteen M's, the widest a name can be, take three lines at 360 px; three is the most, so under 360 px only such a name ends
+       in "…". The card's height is its container's, so nothing moves.) */
     .fd-hero-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
       white-space: normal;
       overflow-wrap: anywhere;
-      text-overflow: clip;
+      line-height: 20px;
+    }
+  }
+  /* (A short card that isn't very short: the tag is centered in the room above "View profile" (bottom right), so a name on two or three
+     lines never meets its words.) */
+  @container fd-hero (min-height: 111px) and (max-height: 189px) {
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-bottom: 36px;
     }
   }
   /*

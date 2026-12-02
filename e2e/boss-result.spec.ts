@@ -152,6 +152,20 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
   expect(s.some((x) => x.stage === "on"), "no attack on a win").toBe(false);
   for (const x of s) expect(x.top, "the row where it first showed (nothing over it changes size)").toBe(s[0]!.top);
   for (const x of s) if (x.gap !== null) expect(x.gap, "16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+  // The small phone, 360 × 740 (Dec 2, the layout audit's item 4: the row was 352 px in a 332 px column and the page scrolled 6 px
+  // sideways): the row inside its column, nothing sideways, and Smudgy still 16 px from your pawn.
+  if (testInfo.project.name === "phone") {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(300);
+    const small = await page.evaluate(() => {
+      const row = document.querySelector(".results-duo")!.getBoundingClientRect();
+      const col = document.querySelector(".results-duo")!.parentElement!.getBoundingClientRect();
+      return { sideways: document.documentElement.scrollWidth - innerWidth, past: Math.max(0, Math.round(row.right - col.right)) };
+    });
+    expect(small, "360 × 740: the row in its column, no sideways scroll").toEqual({ sideways: 0, past: 0 });
+    const gap = (await duoSamples(page)).at(-1)!.gap!;
+    expect(gap, "360 × 740: 16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+  }
 });
 
 /**
