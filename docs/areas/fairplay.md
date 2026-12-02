@@ -345,8 +345,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
     earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).
-- **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`) and the reviewer's API `/api/admin/fairplay/*`
-  (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
+- **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`; a tab bar on top since Dec 2 leads to the Payments tab beside it,
+  [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
   reviewer never bans (409: a ban is a person's), decides appeals nor changes a ban, and
   reads no email: admins are "admin", typed addresses "[email]" (`forReviewer`; Nov 10). A player's page also has chat moderation's section (warn, chat
   ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation"), and a box on the list opens any

@@ -1000,6 +1000,10 @@
       "paths": ["packages/server/src/rank-protection.ts", "packages/app/src/components/ChatNotice.tsx"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
+    "the admins' Payments tab (Dec 2, payments PR 10: refunds, chargebacks, holds, closures, Find, Refund everything, Lift hold, Reopen)": {
+      "paths": ["packages/server/src/payments-admin.ts"],
+      "specs": ["e2e/fairplay.spec.ts"]
+    },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]

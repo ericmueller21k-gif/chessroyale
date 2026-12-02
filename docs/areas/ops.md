@@ -5,7 +5,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
 ## How it works today
 
 - **Hosting:** Cloudflare, on Eric's account (Workers Paid, $5/month, which Containers need): one Worker
-  (`chessroyale`) serves the built app and routes `/api/*`, `/admin/fairplay` and `/admin/ops`; Durable Objects for
+  (`chessroyale`) serves the built app and routes `/api/*` and the admin pages (`/admin/fairplay`, `/admin/payments`, `/admin/ops`:
+  every `/admin/*` path reaches the Worker first since Dec 2, so bots' scans of `/admin/...` are billed Worker requests, not free asset
+  hits; negligible at their rate); Durable Objects for
   each lobby (`Lobby`), the matchmaker (`Matchmaker`), the live hub (`LiveHub`), and Squads' lobbies and parties
   (`SquadsLobby`, `SquadsParty`); the engine server as a Container (`EngineServer`, `standard-2`, `max_instances` 2);
   D1 (`hunchess`) for accounts, results, the locker, fair play and budgets. The domain is hunchess.com.

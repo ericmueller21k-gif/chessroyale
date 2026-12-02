@@ -39,6 +39,7 @@ import { handleLadder } from "./ladder.ts";
 import { countCall, countRoute, opsStats, routeOf } from "./ops.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
+import { handlePaymentsAdmin } from "./payments-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
 import { pruneChatMod } from "./chat-mod.ts";
 import { e2eSql, e2eWorker, type E2eSqlEnv } from "./e2e-sql.ts";
@@ -187,8 +188,9 @@ export default {
 
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  // (The admin pages, fair play's and ops', are the Worker's own; everything else outside /api is the app.)
-  const admin = /^\/admin\/(fairplay|ops)(\/|$)/.test(url.pathname);
+  // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
+  // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
+  const admin = /^\/admin\/(fairplay|payments|ops)(\/|$)/.test(url.pathname);
   // (The Colosseum's hour of ambience, streamed: Range requests, which the asset server doesn't answer; ranged.ts.)
   const ranged = RANGED_ASSETS[url.pathname];
   if (ranged) return rangedAsset(request, rawEnv.ASSETS, ranged);
@@ -270,6 +272,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Fair play's review page and the automated reviewer's API (admins and the reviewer's token only).
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;
+    // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
+    const payments = await handlePaymentsAdmin(request, env);
+    if (payments) return payments;
     // The ops page and the health view (admins only; the health view's JSON also for scripts through Access).
     const ops = await handleOpsAdmin(request, env);
     if (ops) return ops;

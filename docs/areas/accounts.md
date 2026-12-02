@@ -160,7 +160,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
   the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
   session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
-  Settings, so the privacy page says it emails support for its data.
+  Settings, so the privacy page says it emails support for its data. **Reopen** (PR 10, the admins' Payments tab; [payments.md](payments.md)):
+  within `PAYMENTS.closed.keepDays` (90) days of the closing, an admin clears `closed_at` and `closed_reason`, so the account signs in
+  again by email and Google (nothing else to undo: its sessions ended as it closed). Its chargebacks stay counted, so another one closes it
+  again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
 - **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take

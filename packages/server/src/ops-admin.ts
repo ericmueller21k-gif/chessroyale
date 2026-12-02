@@ -10,7 +10,8 @@ import { ACTIVITY_LINES, FRIEND_BOTS, OPS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, userFromToken, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
-import { claimRefund, cleanOrder } from "./purchases.ts";
+import { cleanOrder } from "./purchases.ts";
+import { refundOrder } from "./payments-admin.ts";
 import { REPORT_KINDS, latestReports, reportById, topErrors, type ErrorRow, type ProblemsEnv, type ReportKind, type ReportRow } from "./problems.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { health, type Health } from "./health.ts";
@@ -100,8 +101,9 @@ async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> 
 
 /**
  * POST /api/admin/payments/refund {order} (an admin's session, from the site itself: the origin is checked; payments PR 9, the email
- * path): a purchase refunded in full by the order number a player emailed support (purchases.ts claimRefund). Answers {coins, cents,
- * sent}, or 409 with why not. PR 10's Payments tab puts a button on it.
+ * path): a purchase refunded in full by the order number a player emailed support (purchases.ts claimRefund's rule, through
+ * payments-admin.ts refundOrder, which writes it to the Payments tab's log with the admin). Answers {coins, cents, sent}, or 409 with why
+ * not. The Payments tab (PR 10) has the same as a button on each purchase.
  */
 async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
   if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
@@ -111,8 +113,10 @@ async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
   const admin = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
   if (!isAdmin(env, admin)) return notFound();
   const { order } = (await request.json().catch(() => ({}))) as { order?: unknown };
-  const r = typeof order === "string" ? await claimRefund(sql, order, now) : { ok: false as const, message: "Type the order number." };
-  // (Each support refund logged with the admin who made it and the order, as test-accounts.ts logs its changes: the design's section 5.)
+  const by = `admin:${admin!.email!.toLowerCase()}`;
+  const r = typeof order === "string" ? await refundOrder(sql, by, order, now) : { ok: false as const, message: "Type the order number." };
+  // (Each support refund logged with the admin who made it and the order: in the Payments tab's log (refundOrder), and here for the
+  // Worker's logs, as test-accounts.ts logs its changes: the design's section 5.)
   if (r.ok) console.log(`support refund of order ${cleanOrder(order as string)} by admin:${admin!.email}: ${r.coins} coins, ${r.cents} cents, ${r.sent ? "sent" : "pending"}`);
   return new Response(JSON.stringify(r.ok ? { coins: r.coins, cents: r.cents, sent: r.sent } : { message: r.message }), {
     status: r.ok ? 200 : 409,
