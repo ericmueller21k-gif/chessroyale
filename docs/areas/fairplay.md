@@ -132,12 +132,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step),
   [-simplify-review.md](../decisions/2026-12-01-duel-detection-simplify-review.md) (its review's fixes: differences never a watch, the deep
   read replacing the devices' in range, stale waits ended, two draws pooled), and
-  [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence).
+  [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence) and its review's follow-ups,
+  [2026-12-02-duel-detection-theory-followup.md](../decisions/2026-12-02-duel-detection-theory-followup.md).
   - **Opening theory is never scored** (Dec 1; chess `theory.ts`): a move played into a well-known position, every move before it too,
     is preparation. The set (`packages/chess/src/theory-data.ts`, built by `packages/chess/scripts/build-theory.ts` from the Lichess masters
     explorer's games up to a fixed month (`THEORY_DATA.until`), whose kept positions are committed in `data/theory-masters.txt.gz` so `pack`
     rebuilds it exactly, and our named openings' TSVs) holds every masters position reached by moves of 500 games or
-    more (`THEORY_DATA.bar`) and every position along a named line, about 14,900 in all, as 32-bit hashes. The hash's starting value
+    more (`THEORY_DATA.bar`) and every position along a named line, 14,887 in all, as 32-bit hashes. The hash's starting value
     (`THEORY_DATA.basis`) is chosen so no position one move outside the set matches a hash in it, so no game leaves theory unscored by
     chance. The first move into a position outside it counts, and so
     does everything after it, even a move back into a known one (`theoryPlies`). The book's 8 plies never count either way
