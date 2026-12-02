@@ -8450,29 +8450,6 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .crate-page > .btn {
   justify-self: start;
 }
-.crate-hero {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 14px;
-}
-.crate-hero-art {
-  width: 110px;
-  height: 110px;
-}
-.crate-hero strong {
-  font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 11px;
-  text-shadow: 2px 2px 0 #0b0b1a;
-}
-.crate-hero .small {
-  text-align: center;
-  opacity: 0.85;
-}
-.crate-hero .crate-held {
-  font-weight: 700;
-  opacity: 1;
-}
 /* The crate's Open button under its hero (Eric, Nov 27): the width of the hero and the rows, its height and text as before. */
 .crate-open-btn {
   display: block;
@@ -8498,6 +8475,329 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   place-items: center;
   padding: 16px;
   background: rgba(0, 0, 0, 0.45);
+}
+/*
+ * The crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): every crate's page as a dark stage in the crate's own
+ * color (--room, set by the page: the series' blue, the Mythic Crate's purple, the Welcome Crate's gold, each boss crate's own), the
+ * same in light and dark mode. Its own parts take the room's colors; the layers over it (the preview, the confirm, the opening, the
+ * gambling message) keep the app's.
+ */
+.crate-room {
+  gap: 10px;
+  padding: 0 12px 14px;
+  border-radius: 18px;
+  color: #eef0ff;
+  background:
+    radial-gradient(130% 50% at 50% 12%, color-mix(in srgb, var(--room) 92%, #fff) 0%, color-mix(in srgb, var(--room) 55%, #070814) 48%, #0a0b18 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.crate-room > :is(.crate-stage, .crate-title, .crate-open-btn, .crate-inside, .crate-bonus-odds, .odds-more, .test-switches, .welcome-crate-hero, .odds-list, p, h3) {
+  --text: #eef0ff;
+  --muted: #aab1e2;
+  --surface: rgba(255, 255, 255, 0.07);
+  --surface-2: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+/* The stage: a soft spotlight and faint rays behind the crate, a glow under it, three sparkles that twinkle (CSS only, no frame loop). */
+.crate-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 168px;
+  margin: 0 -12px;
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+}
+.stage-rays {
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 58%, rgba(255, 255, 255, 0.07) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle at 50% 58%, #000 12%, transparent 62%);
+  mask: radial-gradient(circle at 50% 58%, #000 12%, transparent 62%);
+}
+.stage-glow {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 230px;
+  height: 140px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--room) 40%, #bfe6ff 60%), transparent);
+  opacity: 0.55;
+}
+.stage-spark {
+  position: absolute;
+  color: #ffe9a8;
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: 0 0 6px #ffd24a;
+  animation: stage-twinkle 2.4s ease-in-out infinite;
+}
+.stage-spark.s1 {
+  left: calc(50% - 92px);
+  top: 46px;
+}
+.stage-spark.s2 {
+  left: calc(50% + 80px);
+  top: 74px;
+  animation-delay: -0.8s;
+}
+.stage-spark.s3 {
+  left: calc(50% + 52px);
+  top: 26px;
+  animation-delay: -1.6s;
+}
+@keyframes stage-twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-spark {
+    animation: none;
+  }
+}
+.crate-stage .crate-hero-art {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin-top: 18px;
+  filter: drop-shadow(0 10px 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px color-mix(in srgb, var(--room) 50%, #9fd8ff));
+}
+/* (A boss crate's art: its crate with its boss's token on the corner, as its row draws it, at the stage's size.) */
+.crate-stage .crate-row-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.crate-stage .crate-row-token {
+  width: 44px;
+  height: 44px;
+}
+.crate-stage .crate-back {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #eef0ff;
+}
+.crate-title {
+  margin: 0;
+  text-align: center;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  text-shadow: 2px 2px 0 #000;
+}
+.crate-title .crate-series {
+  display: inline;
+}
+.crate-title .crate-series::before {
+  content: "· ";
+}
+/* The Open (Dec 2): gold, standing out; its height fixed, so its reason (when it can't open) moves nothing. */
+.crate-room .crate-open-btn {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  height: 58px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  color: #2a1a00;
+  text-shadow: none;
+  font-size: 13px;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 24px rgba(255, 204, 77, 0.4);
+}
+.crate-room .crate-open-btn:disabled {
+  opacity: 1;
+  color: #c9cce0;
+  background: linear-gradient(#5a5e74, #43465a);
+  box-shadow: 0 4px 0 #2a2c3a;
+  cursor: default;
+}
+.crate-open-why {
+  font-family: system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* What's inside: a row per tier (its gem in the tier's color, its chance), each opening to its items' tiles under it. */
+.crate-inside {
+  display: grid;
+  gap: 6px;
+}
+.crate-inside-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 2px 0;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #cfd3ff;
+}
+.crate-inside-head span {
+  font-family: system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tier-row,
+.odds-more summary {
+  display: grid;
+  grid-template-columns: 24px 1fr auto 12px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tier-row {
+  border: 1px solid color-mix(in srgb, var(--tier) 40%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 20%, transparent) 0%, rgba(255, 255, 255, 0.05) 60%);
+  box-shadow: inset 3px 0 0 var(--tier);
+}
+.tier-gem {
+  justify-self: center;
+  width: 17px;
+  height: 17px;
+  transform: rotate(45deg);
+  border-radius: 4px;
+  background: var(--tier);
+  box-shadow: 0 0 10px var(--tier);
+}
+.tier-spin {
+  border-color: rgba(255, 210, 74, 0.6);
+  background: linear-gradient(90deg, rgba(255, 95, 162, 0.2), rgba(255, 210, 74, 0.2), rgba(127, 209, 255, 0.2));
+}
+.tier-spin .tier-gem {
+  background: conic-gradient(#ff5fa2, #ffd24a, #7fd1ff, #a78bfa, #ff5fa2);
+  box-shadow: 0 0 12px #ffd24a;
+}
+.tier-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.tier-text strong {
+  font-size: 15px;
+}
+.tier-line {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #c8ccf2;
+}
+.tier-pct {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.tier-chev {
+  color: #8f96cf;
+  font-size: 18px;
+  line-height: 1;
+}
+.tier-row.open .tier-chev,
+.odds-more[open] .tier-chev {
+  transform: rotate(90deg);
+}
+.tier-items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.crate-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: 48px auto;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-height: 86px;
+  box-sizing: border-box;
+  padding: 6px 3px 5px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #dfe2ff;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.crate-tile.frame-gold,
+.crate-tile.frame-diamond {
+  border-color: transparent;
+  background:
+    linear-gradient(#1b1d38, #1b1d38) padding-box,
+    var(--frame) border-box;
+}
+.crate-tile-art {
+  width: 48px;
+  height: 48px;
+}
+.crate-tile-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.crate-tile-pct {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffd866;
+}
+.crate-bonus-odds {
+  margin: 0 2px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.crate-room .odds-more summary {
+  grid-template-columns: 1fr 12px;
+  list-style: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 700;
+  color: #cfd3ff;
+}
+.crate-room .odds-more summary::-webkit-details-marker {
+  display: none;
+}
+.crate-room .odds-more > :not(summary) {
+  margin: 8px 2px 0;
+}
+/* The Welcome Crate's page in the room: its name and state under the stage, its rides below. */
+.crate-room .welcome-crate-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  box-shadow: none;
+  text-align: center;
+}
+.crate-room .welcome-crate-hero .crate-stage {
+  width: calc(100% + 24px);
+}
+.crate-room .welcome-progress {
+  font-weight: 700;
 }
 .odds-list {
   display: grid;

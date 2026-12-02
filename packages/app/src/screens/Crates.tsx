@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
+import { Fragment } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
@@ -148,24 +149,6 @@ function getUnseen(): Unseen | null {
     // Fall back to memory.
   }
   return unseenHere;
-}
-
-// "Colors and purity" opens by default; a player who closes it keeps it closed (Eric, Nov 27). Only the closed choice is stored.
-const COLORS_CLOSED_KEY = "hunchess-crate-colors-closed";
-function colorsClosedSaved(): boolean {
-  try {
-    return localStorage.getItem(COLORS_CLOSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function setColorsClosedSaved(closed: boolean) {
-  try {
-    if (closed) localStorage.setItem(COLORS_CLOSED_KEY, "1");
-    else localStorage.removeItem(COLORS_CLOSED_KEY);
-  } catch {
-    // No storage (private mode): it opens again next time, which is the default.
-  }
 }
 
 /** A crate by its id: the Crates tab's own (a series crate: one you hold opens with a crate key, Nov 9), or a boss's (bought in its shop, picked at a level or won, held until you open it). */
@@ -607,6 +590,142 @@ function AdminGrants() {
   );
 }
 
+/**
+ * The crate room's tint (Eric, Dec 2: the crate page as a dark crate room in the crate's own color; docs/decisions/2026-12-02-crate-page-v2.md):
+ * the series crates' blue, the Mythic Crate's purple, the Welcome Crate's gold, and each boss crate its boss's own. A boss crate not in
+ * the list (a new boss) gets the series blue until it's given one.
+ */
+const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296" };
+const BOSS_ROOM_TINT: Record<string, string> = {
+  tiger: "#a2541a",
+  gardener: "#2e7a3c",
+  alfil: "#8a6826",
+  bigboy: "#9a2c2c",
+  timber: "#6e4524",
+  dash: "#a0761a",
+  hollow: "#4c2a72",
+  pig: "#9a466a",
+  grex: "#22786a",
+  gingerbread: "#8c5224",
+  folio: "#36497e",
+  smudgy: "#4a505e",
+  clown: "#8a2a7c",
+  birdie: "#24689c",
+};
+const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? ROOM_TINT.beta) : ROOM_TINT[c.look]);
+
+/**
+ * The crate on its stage (Dec 2): a soft spotlight, faint rays, a glow and three twinkling sparkles behind the crate's real art, all
+ * CSS (no frame loop: Eric, Oct 14, simple beats flashy). The back button sits in its top left corner, the gambling ring over its right.
+ */
+function RoomStage({ art, onBack, onArt, className = "" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string }) {
+  return (
+    <div class={`crate-hero crate-stage${className}`}>
+      <span class="stage-rays" aria-hidden="true" />
+      <span class="stage-glow" aria-hidden="true" />
+      <span class="stage-spark s1" aria-hidden="true">
+        ✦
+      </span>
+      <span class="stage-spark s2" aria-hidden="true">
+        ✧
+      </span>
+      <span class="stage-spark s3" aria-hidden="true">
+        ✦
+      </span>
+      {onArt ? (
+        <button type="button" class="crate-hero-art crate-art-btn" aria-label="Open this crate" onClick={onArt}>
+          {art}
+        </button>
+      ) : (
+        <span class="crate-hero-art">{art}</span>
+      )}
+      <button type="button" class="btn btn-secondary btn-small crate-back" onClick={onBack}>
+        ‹ Crates
+      </button>
+    </div>
+  );
+}
+
+/** A crate's items in one row's grid: by tier, then name (Legendary before Mythic in a Transcendent spin). */
+const byTierThenName = (a: string, b: string) => tierIndex(a) - tierIndex(b) || itemDef(a)!.name.localeCompare(itemDef(b)!.name);
+
+/**
+ * What's inside a crate (Eric, Dec 2): one row per tier it holds (its supply boxes or presents, and the Transcendent spin), each with
+ * its gem in the tier's color, its chance and how many items it holds. A tap opens the tier's items beneath as tiles (each the item's
+ * own art and name; a tap on one previews it), and a second tap closes it. Every row starts closed and nothing is stored, so leaving
+ * the page closes them all again ("always reset when you get out of the page").
+ */
+function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem) => void }) {
+  const look = CRATE_LOOKS[crate.look];
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (tier: string) =>
+    setShown((s) => {
+      const next = new Set(s);
+      if (!next.delete(tier)) next.add(tier);
+      return next;
+    });
+  return (
+    <section class="crate-inside" aria-label="What's inside">
+      <h3 class="crate-inside-head">
+        What's inside <span>Tap a tier to see its items.</span>
+      </h3>
+      {liveStrip(crate).map(({ tier }) => {
+        const spin = tier === FISCHER;
+        const defs = (spin ? fischerOdds(crate).map((x) => x.item) : presentItems(crate, tier)).slice().sort(byTierThenName);
+        const chance = presentChance(crate, tier);
+        const n = defs.length;
+        const count = n === 1 ? "1 item" : `${n} items`;
+        const open = shown.has(tier);
+        return (
+          <Fragment key={tier}>
+            <button
+              type="button"
+              class={`tier-row${spin ? " tier-spin" : ""}${open ? " open" : ""}`}
+              style={{ "--tier": spin ? "#fbbf24" : tierInfo(tier as PresentTier).color }}
+              data-tier={tier}
+              aria-expanded={open}
+              onClick={() => toggle(tier)}
+            >
+              <span class="tier-gem" aria-hidden="true" />
+              <span class="tier-text">
+                <strong>{spin ? "Transcendent spin" : `${tierInfo(tier as PresentTier).name} ${look.box}`}</strong>
+                <span class="tier-line">{spin ? `${count} · Legendary or Mythic` : n > 1 ? `${count} · ${pct(chance / n)} each` : count}</span>
+              </span>
+              <span class="tier-pct">{pct(chance)}</span>
+              <span class="tier-chev" aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {open && (
+              <div class="tier-items" data-tier={tier}>
+                {defs.map((def) => {
+                  const d = itemDef(def)!;
+                  const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
+                  return (
+                    <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={`Preview ${d.name}`} onClick={() => onPeek(finish)}>
+                      <span class="crate-tile-art">
+                        <ItemArt def={def} finish={finish} />
+                      </span>
+                      <span class="crate-tile-name">{d.name}</span>
+                      {/* (A spin's items aren't equally likely, so each says its own chance; a box's are, its row says "each".) */}
+                      {spin && <span class="crate-tile-pct">{pct(itemChance(crate, def))}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+    </section>
+  );
+}
+
+/**
+ * A crate's page, the crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): the crate on its stage, its name, the gold
+ * Open (greyed with its reason when it can't open), what's inside by tier, the bonus crate's odds and Colors and purity, closed. With
+ * everything closed it fits a phone's screen.
+ */
 function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen; onBack: () => void }) {
   // A boss crate opens only one you hold (the server's, once each), never with a test switch; a series crate one you hold, with a key.
   const boss = isBossCrate(crate) ? crate : null;
@@ -637,13 +756,23 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           ? true
           : bonusParam || undefined;
   const bonusHeld = locker?.bonusCrates?.[crate.id] ?? 0;
-  // (How many of them are bonus ones: "You have 2 (1 bonus)". Nov 24.)
+  // (How many of them are bonus ones, in the pop-up a boss crate's tap asks: "You have 2 (1 bonus)". Nov 24.)
   const heldWords = `${held}${bonusHeld ? ` (${bonusHeld} bonus)` : ""}`;
+  // Why Open is greyed, on the button under its label (Dec 2: "You have N" is gone from the page, as the Crates tab shows it).
+  const why = canOpen
+    ? null
+    : boss
+      ? `You have none. ${possessive(tokenBossName(boss.boss))} shop in the town sells it.`
+      : !held
+        ? crate.id === MYTHIC_CRATE.id
+          ? "You have none. None can be earned yet: it will come with the shop's bundles."
+          : "You have none. Leveling up and the daily reward give you crates."
+        : `You need a crate key to open one: ${everyLevel(XP.levelRewardEvery)} gives you one.`;
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
   const [askOpen, setAskOpen] = useState(false);
-  // (Read once, on mount: the player's own taps change the open panel after that, never a re-render.)
-  const [colorsOpen, setColorsOpen] = useState(() => !colorsClosedSaved());
+  // "Colors and purity" starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page).
+  const [colorsOpen, setColorsOpen] = useState(false);
   // (The opening's sounds made ahead in the sound worker as its page opens, once sound is on: before the Open's tap.)
   useEffect(() => warmCrateSounds(), []);
   // Escape closes the pop-up, and only it: captured here so the shop's own Escape (back) doesn't also run.
@@ -664,10 +793,9 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     setOpening(true);
   };
   const look = CRATE_LOOKS[crate.look];
-  // Commonest first; Legendary and Mythic (Fischer Random) last.
-  const items = [...crate.items].sort((a, b) => tierIndex(a) - tierIndex(b));
+  const label = boss ? "▶ Open" : "▶ Open · 1 key";
   return (
-    <div class="crate-page">
+    <div class="crate-page crate-room" style={{ "--room": roomTint(crate) }}>
       {peek}
       {/* (The opening on its own layer over this page, which stays as it is under it: Nov 24.) */}
       {opening && (
@@ -679,42 +807,18 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         />
       )}
       <GamblingWarning />
-      <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
-        ‹ Crates
-      </button>
-      <div class="ff-window crate-hero">
-        {canOpen ? (
-          <button type="button" class="crate-hero-art crate-art-btn" aria-label="Open this crate" onClick={() => setAskOpen(true)}>
-            <look.Crate />
-          </button>
-        ) : (
-          <span class="crate-hero-art">
-            <look.Crate />
+      <RoomStage art={boss ? <BossCrateArt crate={boss} /> : <look.Crate />} onBack={onBack} onArt={canOpen ? () => setAskOpen(true) : undefined} />
+      <h2 class="crate-title">
+        <CrateName name={crate.name} />
+      </h2>
+      {/* (Greyed with its reason when it can't open: shown, not hidden. Its name is its label; the reason describes it.) */}
+      <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} aria-label={label} aria-describedby={why ? "crate-open-why" : undefined} onClick={startOpen}>
+        <span class="crate-open-label">{label}</span>
+        {why && (
+          <span class="crate-open-why" id="crate-open-why">
+            {why}
           </span>
         )}
-        <strong>
-          <CrateName name={crate.name} />
-        </strong>
-        <span class="small">{crate.blurb}</span>
-        {boss ? (
-          <span class="small crate-held" data-held={held}>
-            {held ? `You have ${heldWords}.` : `You have none. ${possessive(tokenBossName(boss.boss))} shop in the town sells it.`}
-          </span>
-        ) : (
-          <span class="small crate-held" data-held={held} data-keys={keys}>
-            {!held
-              ? crate.id === MYTHIC_CRATE.id
-                ? "You have none. None can be earned yet: it will come with the shop's bundles."
-                : "You have none. Leveling up and the daily reward give you crates."
-              : !keys
-                ? `You have ${heldWords}. You need a crate key to open one: ${everyLevel(XP.levelRewardEvery)} gives you one.`
-                : `You have ${heldWords}, and ${keys} ${keys === 1 ? "key" : "keys"}.`}
-          </span>
-        )}
-      </div>
-      {/* (Greyed with none to open, or a series crate with no key: shown, not hidden. Full width, under the crate: Eric, Nov 27.) */}
-      <button type="button" class="ff-button crate-open-btn" disabled={!canOpen} onClick={startOpen}>
-        {boss ? "▶ Open" : "▶ Open · uses 1 key"}
       </button>
       {askOpen && (
         <div class="crate-confirm-overlay" onClick={() => setAskOpen(false)}>
@@ -730,83 +834,20 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           />
         </div>
       )}
-      <h3 class="ff-title">{look.boxes}</h3>
-      <p class="small muted">
-        {liveStrip(crate).every((x) => x.tier === FISCHER)
-          ? "Every one opens to a Transcendent spin: a Legendary or Mythic item."
-          : `The crate holds a ${look.box} for each tier, in its color. A ${look.box} opens to one of its tier's items, each as likely as the others.`}
-      </p>
-      <div class="odds-list">
-        {liveStrip(crate).map(({ tier }) => {
-          if (tier === FISCHER)
-            return (
-              <div key={tier} class="odds-row" style={{ "--tier": "#fbbf24" }}>
-                <span class="odds-art">
-                  <TranscendentArt />
-                </span>
-                <span class="odds-text">
-                  <strong>Transcendent</strong>
-                  <span class="odds-tier">{liveStrip(crate).every((x) => x.tier === FISCHER) ? "Legendary or Mythic" : "A second spin: Legendary or Mythic"}</span>
-                </span>
-                <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
-              </div>
-            );
-          const t = tierInfo(tier);
-          const n = presentItems(crate, tier).length;
-          return (
-            <div key={tier} class="odds-row" style={{ "--tier": t.color }}>
-              <span class="odds-art">
-                <look.Box color={t.color} />
-              </span>
-              <span class="odds-text">
-                <strong>
-                  {t.name} {look.box}
-                </strong>
-                <span class="odds-tier">{n === 1 ? "1 item" : `${n} items, ${pct(presentChance(crate, tier) / n)} each`}</span>
-              </span>
-              <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
-            </div>
-          );
-        })}
-      </div>
+      <CrateInside crate={crate} onPeek={openPeek} />
       {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
-      <p class="small muted crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
-      <h3 class="ff-title">Possible items</h3>
-      <div class="odds-list">
-        {items.map((def) => {
-          const d = itemDef(def)!;
-          const t = tierInfo(d.tier);
-          const special = d.tier === "legendary" || d.tier === "mythic";
-          const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
-          return (
-            <button type="button" key={def} class="odds-row odds-item" style={{ "--tier": t.color }} aria-label={`Preview ${d.name}`} onClick={() => openPeek(finish)}>
-              <span class={`odds-art${frameClass(d.tier)}`}>
-                <ItemArt def={def} finish={finish} />
-                <PeekIcon />
-              </span>
-              <span class="odds-text">
-                <strong>{d.name}</strong>
-                <span class="odds-tier">
-                  {t.name} · {SLOT_NAMES[d.slot]}
-                  {special ? " · Transcendent only" : ""}
-                </span>
-              </span>
-              <span class="odds-pct">{pct(itemChance(crate, def))}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* (Saved as it's tapped, not in the details' toggle event: that one comes a moment later, and leaving the page first lost the
-          choice: main's run 45954591183.) */}
+      <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
       <details class="odds-more" open={colorsOpen}>
         <summary
           onClick={(e) => {
             e.preventDefault();
             setColorsOpen(!colorsOpen);
-            setColorsClosedSaved(colorsOpen);
           }}
         >
-          Colors and purity
+          <span>Colors and purity</span>
+          <span class="tier-chev" aria-hidden="true">
+            ›
+          </span>
         </summary>
         <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny ✨ (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
         <div class="color-odds">
@@ -853,22 +894,25 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   const [peek, openPeek] = usePeek();
   useEffect(() => warmCrateSounds(), []);
   return (
-    <div class="crate-page welcome-page">
+    <div class="crate-page crate-room welcome-page" style={{ "--room": ROOM_TINT.hunchess }}>
       {peek}
       {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => setOpening(false)} />}
-      <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
-        ‹ Crates
-      </button>
-      <div class={`ff-window crate-hero welcome-crate-hero ${row.state}${welcomeHeld(row) ? " locked level-locked" : ""}`}>
-        <span class="crate-hero-art">
-          <HunchessCrateArt />
-          {(row.state === "locked" || welcomeHeld(row)) && (
-            <span class="welcome-lock">
-              <Padlock />
-            </span>
-          )}
-        </span>
-        <strong>Welcome Crate {row.n}</strong>
+      {/* (The crate room as every crate's page, Dec 2: the stage, then its name and state in its gold and black.) */}
+      <div class={`welcome-crate-hero ${row.state}${welcomeHeld(row) ? " locked level-locked" : ""}`}>
+        <RoomStage
+          art={
+            <>
+              <HunchessCrateArt />
+              {(row.state === "locked" || welcomeHeld(row)) && (
+                <span class="welcome-lock">
+                  <Padlock />
+                </span>
+              )}
+            </>
+          }
+          onBack={onBack}
+        />
+        <h2 class="crate-title">Welcome Crate {row.n}</h2>
         <span class="small welcome-thanks">{WELCOME_TEXT.thanks}</span>
         <NotTradeable />
         <WelcomeMeter row={row} />
