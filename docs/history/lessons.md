@@ -1357,3 +1357,11 @@ held install made it happen every time: 12 of 12 stuck before the fix.
 **The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
 16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
 
+
+## A God King move that moved the whole page (Dec 2, 2026)
+
+Eric, on a computer: when the God King played a move, the side menu, the board and his dock all moved, and the move list shrank. The Nov 26
+frame (`bf-frame`) was meant for "every screen of the battle", and each screen opts in with its own class. Boss alone's plain move never
+reaches the crowd's reveal, so the screen his move (and his Last Stand) plays in was missed, and no test drove that path on a computer.
+**The fix:** the reveal takes the frame; `e2e/formats.spec.ts` drives his move at 1920 × 1080 and compares every frame's boxes with the
+first. docs/decisions/2026-12-02-gk-banner-no-shift.md.
