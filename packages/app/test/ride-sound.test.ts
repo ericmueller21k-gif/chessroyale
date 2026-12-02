@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RIDE_SOUND, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
+import { readFileSync } from "node:fs";
+import { ITEM_DEFS, RIDE_SOUND, hunchessBase, type RideLoopSound, type RideStepSound } from "@chessroyale/core";
 
 // The audio graph, faked (as music.test.ts fakes it): what was started, and every move of the loop's gain and speed.
 type Call = [string, ...number[]];
@@ -465,5 +466,99 @@ describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold 
   it("the gold dozer's loop plays while it moves, as the dozer's", () => {
     move("sawyer-dozer-hunchess", 100);
     expect(playing()).toHaveLength(1);
+  });
+});
+
+/**
+ * Every ride sounds (Eric, Dec 2: "get sound bites for all the [riders] that don't have any yet"; docs/decisions/2026-12-02-ride-sounds-all.md).
+ * Each file is read as the game plays it and held to the loudest Eric has OK'd, with nothing harsh above 6 kHz.
+ */
+describe("every ride has a sound (Dec 2)", () => {
+  /** Made and heard, but waiting for Eric's second listen (Dec 2: he'll listen again): silent until he OKs them, never missing. */
+  const WAITING = ["riding-chirp", "alfil-howdah", "balloon-pup", "bigboy-buggy", "folio-crane"];
+  const RIDES = ITEM_DEFS.filter((d) => d.slot === "ride" && !hunchessBase(d.id)).map((d) => d.id);
+  /**
+   * The loudest Eric has OK'd, measured from the files (dBFS): the Dozer's RMS -20.1 and peak -3.8, the pogo's RMS -19.9 and loudest
+   * 30 ms -14.0 (each a hair over, for rounding).
+   */
+  const CAP = { rmsDb: -19.8, loud30Db: -13.9, peakDb: -3.7 };
+  const db = (v: number) => 20 * Math.log10(Math.max(v, 1e-9));
+
+  /** A 16-bit mono WAV's samples and rate (its "data" chunk, wherever it sits). */
+  function readWav(id: string): { rate: number; x: Float64Array } {
+    const b = readFileSync(new URL(`../public/sounds/rides/${id}.wav`, import.meta.url));
+    let at = 12;
+    let rate = 0;
+    while (at + 8 <= b.length) {
+      const tag = b.toString("ascii", at, at + 4);
+      const size = b.readUInt32LE(at + 4);
+      if (tag === "fmt ") {
+        expect([b.readUInt16LE(at + 8), b.readUInt16LE(at + 10), b.readUInt16LE(at + 22)], `${id}: 16-bit mono PCM`).toEqual([1, 1, 16]);
+        rate = b.readUInt32LE(at + 12);
+      }
+      if (tag === "data") return { rate, x: Float64Array.from({ length: size / 2 }, (_, i) => b.readInt16LE(at + 8 + 2 * i) / 32768) };
+      at += 8 + size + (size % 2);
+    }
+    throw new Error(`${id}: no data`);
+  }
+  /** A 2-pole high-pass at `f` Hz (the cookbook's), run twice: what's left over 6 kHz. */
+  function highs(x: Float64Array, rate: number, f: number): Float64Array {
+    const w = (2 * Math.PI * f) / rate;
+    const c = Math.cos(w);
+    const al = Math.sin(w) / Math.SQRT2;
+    const [b0, b1, b2, a0, a1, a2] = [(1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al];
+    let y = x;
+    for (let pass = 0; pass < 2; pass++) {
+      const out = new Float64Array(y.length);
+      for (let i = 0; i < y.length; i++) out[i] = (b0 * y[i]! + b1 * (y[i - 1] ?? 0) + b2 * (y[i - 2] ?? 0) - a1 * (out[i - 1] ?? 0) - a2 * (out[i - 2] ?? 0)) / a0;
+      y = out;
+    }
+    return y;
+  }
+  const energy = (x: Float64Array) => x.reduce((s, v) => s + v * v, 0);
+
+  it("every ride in crates.ts has an entry in RIDE_SOUND, or waits for Eric; a waiting one has none yet", () => {
+    expect(RIDES.length).toBeGreaterThan(15);
+    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !WAITING.includes(id)), "rides with no sound").toEqual([]);
+    expect(WAITING.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "waiting, yet no ride or already wired").toEqual([]);
+    expect(Object.keys(RIDE_SOUND.rides).filter((id) => !RIDES.includes(id)), "a sound for no ride").toEqual([]);
+  });
+
+  it("every ride's file is there in the game's shape, no louder than the loudest Eric has OK'd, with nothing harsh over 6 kHz", () => {
+    for (const [id, s] of Object.entries(RIDE_SOUND.rides)) {
+      if (s.kind === "loop" && s.synth) continue;
+      const { rate, x } = readWav(id);
+      const secs = x.length / rate;
+      // (What's heard: a loop's loop, or a steps file's one-shots.)
+      const heard = s.kind === "loop" ? x.subarray(Math.round(RIDE_LOOP.start * rate), Math.round(RIDE_LOOP.end * rate)) : x;
+      if (s.kind === "loop") expect(secs, `${id}: room for its loop`).toBeGreaterThanOrEqual(RIDE_LOOP.end);
+      else expect(Math.max(...s.boings) + s.lengthS, `${id}: its boings in its file`).toBeLessThanOrEqual(secs + 1e-3);
+      const win = Math.round(0.03 * rate);
+      let loud = 0;
+      for (let i = 0; i + win <= heard.length; i += win >> 1) loud = Math.max(loud, energy(heard.subarray(i, i + win)) / win);
+      const level = { rmsDb: db(Math.sqrt(energy(heard) / heard.length)), loud30Db: db(Math.sqrt(loud)), peakDb: db(Math.max(...heard.map(Math.abs))) };
+      expect(level.rmsDb, `${id}: RMS`).toBeLessThanOrEqual(CAP.rmsDb);
+      expect(level.loud30Db, `${id}: loudest 30 ms`).toBeLessThanOrEqual(CAP.loud30Db);
+      expect(level.peakDb, `${id}: peak`).toBeLessThanOrEqual(CAP.peakDb);
+      // (The sled's bells are the one ride whose highs are the point: it plays round the softening, `bright`.)
+      if (!(s.kind === "loop" && s.bright)) expect(energy(highs(heard, rate, 6000)) / energy(heard), `${id}: share over 6 kHz`).toBeLessThan(0.01);
+    }
+  });
+
+  it("the brush's stroke plays from its step's start (`on: \"start\"`), each square's the other stroke", () => {
+    const brush = RIDE_SOUND.rides["smudgy-brush"] as RideStepSound;
+    expect(brush.on).toBe("start");
+    vi.useRealTimers();
+    warmRideSound("smudgy-brush");
+    return settle().then(() => {
+      vi.useFakeTimers({ now: 0 });
+      rideSoundForTests(() => Date.now());
+      for (let i = 0; i < 3; i++) {
+        const t0 = ctx.currentTime;
+        rideStep("smudgy-brush", Date.now(), TOWN_FEEL.youStepMs);
+        expect(ctx.sources.at(-1)!.started).toEqual([t0, brush.boings[i % 2], brush.lengthS]);
+        pass(TOWN_FEEL.youStepMs);
+      }
+    });
   });
 });

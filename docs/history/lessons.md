@@ -1357,3 +1357,23 @@ held install made it happen every time: 12 of 12 stuck before the fix.
 **The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
 16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
 
+
+## A server starved by the browsers beside it (Dec 2, 2026)
+
+**What happened:** main's run on cbd12ee6 went red on a retry-only pass of `live-window.spec.ts:24`: PLAY wasn't on home 5 s after the
+page opened. Home was waiting for the local server, which took 4.7 s to answer anything in that window and then dropped its
+connections. Nov 11's batch had seen the same stall fail three autochess tests in a row and left it unread.
+
+**Why:** the e2e server shares the machine's CPU with two browsers, and a page drawing the town (WebGL, drawn on the CPU) takes most
+of it. In a helper's container Linux splits the CPU between sessions before threads, and Playwright gives each browser a session of its
+own, so the server sat ready to run with no CPU at all for up to 16 s. On CI the container has one cgroup and the server got a thin
+share: stalls of 2 to 4 s on every rerun of the shard, and longer ones now and then.
+
+**How it was found:** a probe asked the server for `/api/status` every 100 ms beside the real specs, and `/proc` was sampled every half
+second for each process's CPU, state and priority. During each stall the server's thread was runnable and barely ran. Raising its
+nice alone did nothing in the container (it counts only inside the session's group); dropping Chromium's own boosts made it worse;
+raising the server's session group fixed it locally, and lowering the browsers fixed it on CI too. The same files in Playwright's image on GitHub's runners gave CI's numbers.
+
+**The fix:** Chromium starts a step below the server, at nice +10 and in a session group at +10, which needs no privilege. Raising
+the server instead was tried first and dropped: on CI it needs SYS_NICE, Chromium used that too, and a page's own script went
+unanswered for 55 s. docs/decisions/2026-12-02-e2e-server-autogroup.md.
