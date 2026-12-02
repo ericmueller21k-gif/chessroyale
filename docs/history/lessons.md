@@ -1378,6 +1378,14 @@ raising the server's session group fixed it locally, and lowering the browsers f
 the server instead was tried first and dropped: on CI it needs SYS_NICE, Chromium used that too, and a page's own script went
 unanswered for 55 s. docs/decisions/2026-12-02-e2e-server-autogroup.md.
 
+## A God King move that moved the whole page (Dec 2, 2026)
+
+Eric, on a computer: when the God King played a move, the side menu, the board and his dock all moved, and the move list shrank. The Nov 26
+frame (`bf-frame`) was meant for "every screen of the battle", and each screen opts in with its own class. Boss alone's plain move never
+reaches the crowd's reveal, so the screen his move (and his Last Stand) plays in was missed, and no test drove that path on a computer.
+**The fix:** the reveal takes the frame; `e2e/formats.spec.ts` drives his move at 1920 × 1080 and compares every frame's boxes with the
+first. docs/decisions/2026-12-02-gk-banner-no-shift.md.
+
 ## A 15-second wait raced by the test (Dec 2, 2026)
 
 **What happened:** `town-chat.spec.ts:1075` failed on 3 of 6 of GitHub's runners after #1158. A "too soon" try showed no gray line, or

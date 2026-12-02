@@ -439,6 +439,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 
 ## Eric's rules hold
 
+- **A God King move that moved the whole page** (Dec 2, [story](../docs/history/lessons.md#a-god-king-move-that-moved-the-whole-page-dec-2-2026)):
+  - A class every screen of a mode shares (`bf-frame`) goes on every screen that mode's phases can show: list them from the router
+    (App.tsx's phase switch), not from the common path. A rare path (a power, a reveal) is a screen too.
+  - "Nothing shifts" is checked through the moment itself: the boxes of the side menu, the board and the dock, every frame, against the first.
+
 - **A boss's sounds are its own** (Nov 18, [story](../docs/history/lessons.md#chandy-played-other-bosses-sounds-nov-18-2026)):
   - A boss never plays a sound from another boss's pack, not even as a placeholder: a placeholder ships. Until its own pack
     exists, a cue is silent or the app's own (the soft `pop`). Its own sound is named after its pack (`chandy…`) **and** made
