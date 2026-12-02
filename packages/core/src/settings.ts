@@ -4225,6 +4225,16 @@ export const SQUADS_LOBBY = {
 export const GOD_KING_SHOP = false;
 
 /**
+ * The God King's Last Stand warning, as the blundered move lands (the red "??"): ours, made in code (app: `god-king-sounds.ts`). It
+ * replaced a CC0 8-bit alarm and copies its four warbling beeps over an impact, with the harsh top taken out (Eric, Dec 2: "turn it to
+ * about half of the volume it is now ... a little obnoxiously loud"; "They should just be trying to match what we already have").
+ * - `sound`: "W4", the faithful copy (Eric, Dec 2: "W4 is good", of W4, W5 a touch rounder and W6 a touch lower).
+ * - `level`: its loudness, where 1 is half the old alarm's as the ear weighs it (6 dB down), a little under a move's knock. Louder or
+ *   softer: this one number (0.7 is 3 dB down).
+ */
+export const GOD_KING_WARN: { readonly sound: "W4"; readonly level: number } = { sound: "W4", level: 1 };
+
+/**
  * The shop's Chat packs tab (Eric, Nov 8: "the chat packs go away"). Off hides the tab and every pack in the shop, and the
  * quick-chat picker offers only the free default lines. Nothing is deleted: owned packs still send (their lines work for
  * whoever has them), and the server keeps its records and purchase code.
