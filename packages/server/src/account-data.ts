@@ -35,6 +35,7 @@ import { eraseMoves, ledgerDownload } from "./ledger.ts";
 import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
+import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -72,6 +73,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // The latest code sent to the account's email (never the code itself, only that one was sent).
     export: async (sql, u) => (u.email ? await sql.first("SELECT email, sent_at, expires_at, attempts FROM email_codes WHERE email = ?", u.email) : null),
     erase: (u) => (u.email ? [stmt("DELETE FROM email_codes WHERE email = ?", u.email)] : []),
+  },
+  {
+    // Rank Protection's points back (rank-protection.ts): each time rank points were given back to the player (when, the mode, how
+    // many; never the match or whose ban it was). Deleting: they go. Before the results and ranked games below lose the account's name:
+    // an account fair play keeps the case of (banned, in review or pooled) lists what its opponents lost to it, paid if a person bans it.
+    name: "rankProtection",
+    tables: ["rank_protection"],
+    export: (sql, u) => pointsBackDownload(sql, u.id),
+    erase: (u, { now, keepFairPlay }) => pointsBackErase(u.id, keepFairPlay, now),
   },
   {
     name: "results",

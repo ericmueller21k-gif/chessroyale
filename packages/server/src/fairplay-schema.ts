@@ -137,6 +137,26 @@ export const FAIRPLAY_SCHEMA = [
     detail TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS anticheat_events_kind ON anticheat_events (kind, at)`,
+  // (Rank Protection's listing asks whether a release undid one player's game: rank-protection.ts.)
+  `CREATE INDEX IF NOT EXISTS anticheat_events_user ON anticheat_events (user_id, kind, game)`,
+  // Rank Protection's points back (Dec 2; rank-protection.ts): one row per player and ranked match they lost rank points in to a player
+  // a person banned. Listed in the ban's own write (or as a kept case's account is deleted), paid once (`paid_at`, the paying try's
+  // `nonce`), shown to the player once (`seen_at`). `points`: what they lost there (0 once paid if they had no ladder to give it to).
+  // `cheater`: the banned account (for the case page's total; never shown to the player, never in their download).
+  `CREATE TABLE IF NOT EXISTS rank_protection (
+    user_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    match TEXT NOT NULL,
+    points INTEGER NOT NULL,
+    cheater TEXT,
+    listed_at INTEGER NOT NULL,
+    paid_at INTEGER,
+    nonce TEXT,
+    seen_at INTEGER,
+    PRIMARY KEY (user_id, mode, match)
+  )`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_cheater ON rank_protection (cheater)`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_due ON rank_protection (listed_at) WHERE paid_at IS NULL`,
 ];
 
 const DAY = 86_400_000;
@@ -205,6 +225,10 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
       from,
     ),
     s("DELETE FROM anticheat_pool WHERE user_id = ?", from),
+    // (Rank Protection's give-backs, rank-protection.ts: the guest's become the account's, one a match; a ban's list names the account.)
+    s("UPDATE OR IGNORE rank_protection SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM rank_protection WHERE user_id = ?", from),
+    s("UPDATE rank_protection SET cheater = ?1 WHERE cheater = ?2", to, from),
     s("INSERT OR IGNORE INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT device, ?1, first_seen, last_seen FROM fairplay_devices WHERE user_id = ?2", to, from),
     s("DELETE FROM fairplay_devices WHERE user_id = ?", from),
     s("UPDATE reports SET reporter = ?1 WHERE reporter = ?2", to, from),

@@ -138,6 +138,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
   anticheat_events: "id at kind user_id game opp points detail",
+  rank_protection: "user_id mode match points cheater listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at snap level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",

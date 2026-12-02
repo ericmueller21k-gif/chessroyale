@@ -27,6 +27,7 @@ import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, 
 import { forgetBanChecks } from "./ban-cache.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, banEvent, closePool, openPool, poolOf } from "./fairplay-pool.ts";
+import { forgetOwed, listOwed } from "./rank-protection.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
@@ -110,6 +111,11 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   if (out) reason = reason.startsWith(RELEASED) ? reason : reason ? `${RELEASED}: ${reason}` : RELEASED;
   // (A watch by anyone else isn't a decision: it keeps looking with the evidence it has, docs/fairplay-reviewer.md.)
   const decided = by !== "detection" && by !== "reports" && (status !== "watch" || out);
+  // Rank Protection (rank-protection.ts): a person's ban lists what each opponent lost to them, in this write, so it's never lost (paid
+  // by the caller and the schedule). A case decided any way but a ban, a review or the pool forgets what's listed and not paid yet (a
+  // ban lifted: what was paid stays paid).
+  const open = (c: CaseStatus | undefined) => c === "banned" || c === "review" || c === "pool";
+  const owed: Stmt[] = status === "banned" && by.startsWith("admin:") ? listOwed(userId, now) : open(before?.status) && !open(status) ? [forgetOwed(userId)] : [];
   if (before) {
     const update = stmt(
       `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,
@@ -119,10 +125,11 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       ...(decided ? [now, by] : []),
       userId,
     );
-    if (before.status === "banned" && status !== "banned") await sql.batch([...closeAppeals(userId, by, reason, notice || APPEAL_LIFTED, now), update]);
+    if (before.status === "banned" && status !== "banned") await sql.batch([...closeAppeals(userId, by, reason, notice || APPEAL_LIFTED, now), update, ...owed]);
+    else if (owed.length) await sql.batch([update, ...owed]);
     else await sql.run(update.sql, ...update.params);
   } else {
-    await sql.run(
+    const insert = stmt(
       "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
       userId,
       status,
@@ -132,6 +139,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       decided ? now : null,
       decided ? by : null,
     );
+    if (owed.length) await sql.batch([insert, ...owed]);
+    else await sql.run(insert.sql, ...insert.params);
   }
   await logCase(sql, userId, status, by, reason, now);
   // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool (a second pooling within againDays of a release:

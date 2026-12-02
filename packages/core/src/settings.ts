@@ -3898,6 +3898,16 @@ export const RANKED_1V1 = {
    */
   match: { startRange: 100, perSecond: 10, perRd: 1, maxRange: 1000 },
   /**
+   * Rank Protection's new accounts (Eric, Dec 2: "new accounts don't budge your rating as much if you lose ... we try to avoid pairing
+   * proven accounts with new ones. New pairs with new even if rank disparity is higher between them"; docs/decisions/2026-12-02-rank-
+   * protection.md; numbers reports/rank-protection.md). An account with fewer than `games` rated games is new (smurfs and fresh cheaters
+   * are new accounts). A loss to a new account costs `lossShare` of its rank points (the hidden rating moves as ever: Glicko already
+   * weighs a game against an unsure rating less). In the queue (core pairUp) two new accounts meet within the usual range plus `widen`;
+   * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
+   * `crossAfterMs` or more.
+   */
+  newAccounts: { games: 10, lossShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
    * goes to the larger (Black games − White games) over each player's last `recentGames` ranked games; a tie, to the one who had
@@ -4024,6 +4034,16 @@ export const MODE_RANKS = {
  * switch PAUSE_MODE_RANKS still rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md.
  */
 export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+
+/**
+ * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a
+ * person bans a player for unfair play, everyone who lost rank points to them in a ranked match gets those points back, once a match.
+ *   - `crowdMatchMs`: a 50 v 50 result is in the banned player's match when it has their lobby code and ended within this long of
+ *     theirs (a code is free again once its lobby closes, so the time tells two matches apart);
+ *   - `payBatch`: the give-backs one run pays at most (the rest wait for the next run: the ban's own, then the 15-minute schedule).
+ * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
+ */
+export const RANK_PROTECTION = { crowdMatchMs: 3 * 3_600_000, payBatch: 200 };
 
 /**
  * Leaving ranked games early (phase L1, 1 v 1; Eric, Nov 9: "Quitting during time control. Yeah, that's fine. Quitting

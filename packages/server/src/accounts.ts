@@ -58,6 +58,7 @@ import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend } from "./purchases.ts"
 import { isBlockedText, isReservedName } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
+import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
 import type { ChatBlock } from "@chessroyale/chess";
 
 export interface Sql {
@@ -362,6 +363,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
+  // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
+  `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,
   // Solo results stopped counting for ranking (Oct 16, 2026: their rating is the browser's word, and the ones from
   // before Oct 7 were stored with ranked NULL, which counted). The accounts that have one get their rating again from
   // their online results; only those, so it's cheap each time the schema changes
@@ -1069,6 +1073,8 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** Your chat ban in force and a moderator's notice you haven't seen (chat-mod.ts); missing when neither. */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
+  /** Rank Protection (rank-protection.ts): rank points given back since you last looked, by mode (the notice shows once). */
+  pointsBack?: PointsBackNotice;
   /** Chat is on for this account (its opt-in, users.chat_on; off by default, and always for a guest: theirs is on the device). */
   chatOn: boolean;
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
@@ -1091,7 +1097,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
-  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves] = await Promise.all([
+  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; rating: number | null; played_at: number; ranked: number | null; held: number | null }>(
         "SELECT mode, online, placement, players, team_won, rating, played_at, ranked, held FROM results WHERE user_id = ? ORDER BY played_at DESC",
@@ -1105,6 +1111,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     rankedSummary(sql, user.id, admins),
     xpOf(sql, user.id),
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
+    pointsBackNotice(sql, user.id).catch(() => null),
   ]);
   const stats = (rs: typeof rows): ModeStats => ({
     matches: rs.length,
@@ -1133,6 +1140,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       playedAt: r.played_at,
     })),
     ...(chatMod ? { chatMod } : {}),
+    ...(pointsBack ? { pointsBack } : {}),
     chatOn,
   };
 }
