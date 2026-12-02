@@ -4665,6 +4665,19 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
+ * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
+ * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
+ */
+export const GUEST = {
+  /** The first this many bosses in the boss menu's order (playableBosses, roster order) are a guest's. */
+  bosses: 3,
+  /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
+   *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
+  keepDays: 2,
+} as const;
+
+/**
  * The engine server's two open routes (server/index.ts; the outside review of Nov 10, finding 4): POST /api/engine/score (a solo
  * game's close calls) and GET /api/engine/ping (waking it as a solo game starts). Only for an account (signed in, where sign-in is
  * set up), at most `perAccountDaily` calls an account a UTC day (counted in D1: server/engine-calls.ts; not yet measured against a

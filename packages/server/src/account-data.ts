@@ -35,6 +35,7 @@ import { eraseMoves, ledgerDownload } from "./ledger.ts";
 import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
+import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -162,6 +163,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     tables: ["engine_calls"],
     export: async (sql, u) => ({ today: await all(sql, "SELECT day, n FROM engine_calls WHERE user_id = ? ORDER BY day", u.id) }),
     erase: (u) => [stmt("DELETE FROM engine_calls WHERE user_id = ?", u.id)],
+  },
+  {
+    // A guest's one public 50 v 50 a day (guest-crowd.ts, Dec 2): the days it played one, in which lobby and when (kept GUEST.keepDays).
+    name: "guestCrowd",
+    tables: ["guest_crowd"],
+    export: async (sql, u) => ({ days: await guestCrowdDownload(sql, u.id) }),
+    erase: (u) => guestCrowdDeletes(u.id),
   },
   {
     // Quests (quests.ts, Nov 9, phase 3): your dailies and weekly (which, when dealt and finished, the target), each game that moved

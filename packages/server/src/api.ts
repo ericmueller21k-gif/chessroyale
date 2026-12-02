@@ -25,8 +25,9 @@ import { hiddenRoomResponse } from "./hidden-room-api.ts";
 import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
+import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { answerBand, buyStatus, heldTap } from "./purchases.ts";
-import { XP, AGE_GATE, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
+import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -38,6 +39,8 @@ import {
   equipItem,
   markAgeOk,
   answeredSignIn,
+  emailChoicesOf,
+  setEmailChoices,
   profile,
   publicProfile,
   randomToken,
@@ -152,6 +155,12 @@ export function ageAnswer(request: Request): "ok" | "under" | null {
  */
 const ageOk = () => cookie(AGE_COOKIE, "ok", AGE_GATE.answerMinutes * 60);
 /**
+ * Sign up's email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md), carried with the age answer to the sign-in that makes the
+ * account ("10": account email yes, offers no), as long as the answer lasts. HttpOnly; the account keeps them (setEmailChoices).
+ */
+const EMAILS_COOKIE = "hc_emails";
+const emailsCookie = (v: string) => cookie(EMAILS_COOKIE, v, AGE_GATE.answerMinutes * 60);
+/**
  * Every sign-in step starts here (null: go ahead): a device that answered "too young" can't sign in at all, new account or not
  * (the email would be a child's), at any step. One that hasn't answered may start a sign-in (Eric, Nov 12: "log in without
  * having to select an age if you already have an account"); it finishes only into an account that has answered
@@ -167,6 +176,12 @@ const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
 export const isSignedIn = (user: User | null) => !!(user && (user.email || user.google_sub));
 export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can play solo against bots.";
+/**
+ * A guest where sign-in is set up (Dec 2: guest.ts, docs/decisions/2026-12-02-guest-limits.md): the shop, Chess Town, the Battle Tower and
+ * all but a guest's bosses are refused, each with its line and `signUp` (the app opens the sign-up prompt).
+ */
+export const limitedGuest = (env: AccountEnv, user: User | null) => signInRequired(env) && !isSignedIn(user);
+export const signUpFirst = (message: string) => json({ message, signUp: true }, 403);
 /** A guest's answer from the quests' routes, where sign-in is set up (Nov 9, phase 3). */
 export const SIGN_IN_FOR_QUESTS = "Sign in for quests.";
 
@@ -330,7 +345,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // there, each with their "zzz" (town-here-api.ts; the away rule, TOWN_AFK). No session lookup past the cached ones.
   if (path === "/api/town/here" && request.method === "POST") {
     if (!env.LIVE) return json({ others: [] });
-    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }) }, now);
+    // (`guestsOut`: where sign-in is set up a guest has no town, Dec 2: refused with the sign-up line.)
+    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), guestsOut: signInRequired(env) }, now);
   }
 
   // POST /api/town/hidden: a device at the Hidden Boss's room in the town (hidden-room-api.ts: the room's four, its request, the start
@@ -378,6 +394,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (answered) {
       await markAgeOk(sql, user.id, now);
       headers.append("set-cookie", cookie(AGE_COOKIE, "", 0));
+      // (Sign up's email choices, carried with the answer: kept only by an account that never made them.)
+      const emails = emailChoicesOf(readCookie(request, EMAILS_COOKIE));
+      if (emails) await setEmailChoices(sql, user.id, emails, true);
+      if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
     }
     if (!token || current?.id !== user.id) {
       if (token) await endSession(sql, token);
@@ -393,6 +413,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker.
   if (path === "/api/me" && request.method === "GET") {
+    // (A guest where sign-in is set up: whether this device or guest played today's 50 v 50, Dec 2. A read that fails: not played; PLAY's
+    // lobby still decides.)
+    const guestAnswer = async (u: User) =>
+      limitedGuest(env, u) ? { guest: { crowdPlayed: await guestCrowdPlayed(sql, { uid: u.id, device: readCookie(request, DEVICE_COOKIE) }, now).catch(() => false) } } : {};
     const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
     if (!readCookie(request, DEVICE_COOKIE)) headers.append("set-cookie", cookie(DEVICE_COOKIE, randomToken(16), 400 * 86_400));
     // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss before your results are read (xp.ts): the app's load
@@ -408,13 +432,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
-      const me = await profile(sql, current, admins, { ...leaves, after: settled });
-      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
+      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled }), guestAnswer(current)]);
+      return new Response(JSON.stringify({ ...me, ...guest, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    return new Response(JSON.stringify(await profile(sql, g.user, admins, leaves)), { headers });
+    const [me, guest] = await Promise.all([profile(sql, g.user, admins, leaves), guestAnswer(g.user)]);
+    return new Response(JSON.stringify({ ...me, ...guest }), { headers });
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----
@@ -431,9 +456,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/auth/age" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown; emails?: { updates?: unknown; offers?: unknown } };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
-    if (b.oldEnough && ageAnswer(request) !== "under") return json({ age: "ok" }, 200, { "set-cookie": ageOk() });
+    if (b.oldEnough && ageAnswer(request) !== "under") {
+      // (Sign up's two email boxes, Dec 2: kept for the sign-in that makes the account. Anything but two booleans: none.)
+      const e = b.emails;
+      const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
+      headers.append("set-cookie", ageOk());
+      if (e && typeof e.updates === "boolean" && typeof e.offers === "boolean") headers.append("set-cookie", emailsCookie(`${e.updates ? 1 : 0}${e.offers ? 1 : 0}`));
+      return new Response(JSON.stringify({ age: "ok" }), { status: 200, headers });
+    }
     if (current && !isSignedIn(current)) await resetNameAndIcon(sql, current.id);
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
@@ -464,8 +496,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
-    // (An answer starts its time again, so it outlasts the code.)
-    return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    // (An answer starts its time again, so it outlasts the code; sign up's email choices with it.)
+    if (ageAnswer(request) !== "ok") return json({ ok: true });
+    const again = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
+    again.append("set-cookie", ageOk());
+    const choices = readCookie(request, EMAILS_COOKIE);
+    if (emailChoicesOf(choices)) again.append("set-cookie", emailsCookie(choices!));
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: again });
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
@@ -517,8 +554,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const headers = new Headers({ location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`, "cache-control": "no-store" });
     headers.append("set-cookie", cookie(STATE_COOKIE, state, 600));
     headers.append("set-cookie", cookie(NEXT_COOKIE, safeNext(url.searchParams.get("next")), 600));
-    // (An answer starts its time again, so it outlasts the trip to Google.)
+    // (An answer starts its time again, so it outlasts the trip to Google; sign up's email choices with it.)
     if (ageAnswer(request) === "ok") headers.append("set-cookie", ageOk());
+    const choices = readCookie(request, EMAILS_COOKIE);
+    if (ageAnswer(request) === "ok" && emailChoicesOf(choices)) headers.append("set-cookie", emailsCookie(choices!));
     return new Response(null, { status: 302, headers });
   }
   if (path === "/api/auth/google/callback" && request.method === "GET") {
@@ -572,13 +611,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // Nov 7) is kept for a signed-in account only: a guest's stays on its device.
   if (path === "/api/me" && request.method === "PATCH") {
     if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: "Guests play under the default name and icon." }, 403);
-    const body = (await request.json().catch(() => ({}))) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
     // (A name with a slur or a hate term in it: text-filter.ts.)
     if (typeof body.name === "string" && isBlockedText(String(body.name).slice(0, 64))) return json({ message: NAME_NOT_ALLOWED }, 400);
     // ("HunChess" in a name: staff only, Eric Nov 27.)
     if (typeof body.name === "string" && isReservedName(String(body.name).slice(0, 64)) && !admins(current)) return json({ message: NAME_RESERVED }, 400);
     if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: "Pick white or black." }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
+    // (The email choices, Dec 2: a signed-in account's, either or both.)
+    const e = body.emails;
+    if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
     const updated = await updateProfile(sql, current.id, body);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
@@ -620,6 +662,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true }, 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
   }
 
+  // A guest where sign-in is set up has no shop (Dec 2, guest.ts): every buy, equip, open, pick and play under the shop, the locker and
+  // buying coins is refused with the sign-up line. (The reads answer as ever: a guest's empty shop.)
+  if (request.method === "POST" && (path.startsWith("/api/shop/") || path.startsWith("/api/locker/") || path.startsWith("/api/buy/")) && limitedGuest(env, current)) return signUpFirst(GUEST_LINES.shop);
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
@@ -886,6 +931,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // saved as an account's. Solo resting (PAUSE_SOLO): no new run or floor; one under way still answers, finishes or stops. The bosses
   // resting are never dealt.
   if (path === "/api/tower" || path.startsWith("/api/tower/")) {
+    // (A guest where sign-in is set up: no Battle Tower, Dec 2: refused with the sign-up line, nothing read or dealt.)
+    if (limitedGuest(env, current)) return signUpFirst(GUEST_LINES.tower);
     // (A party copy played alone whose party floor's room has gone without its result: let go, free. The room is asked: tower.ts settleStale.)
     const lobbies = (env as { LOBBIES?: DurableObjectNamespace<import("./lobby-do.ts").Lobby> }).LOBBIES;
     const lobbyGone: LobbyGone | undefined = lobbies ? async (f) => (f.lobby ? !(await lobbies.get(lobbies.idFromName(f.lobby)).holdsTowerFloor(f.id)) : null) : undefined;
@@ -903,6 +950,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown })
       | null;
     if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
+    // (A guest's Boss Battle against a boss beyond a guest's (Dec 2, guest.ts): never recorded, timed or counted. The battle itself is
+    // played on the device; the app greys those bosses.)
+    if (b.mode === "boss" && typeof b.bossId === "string" && limitedGuest(env, current) && !guestMayMeet(b.bossId)) return signUpFirst(GUEST_LINES.boss);
     const timed = await endSoloGame(sql, current.id, b.game, now);
     // (An app from before XP sends no moves: NULL, as for every result from before.)
     const moves = typeof b.moves === "number" && Number.isFinite(b.moves) ? Math.max(0, Math.min(10_000, Math.round(b.moves))) : null;
