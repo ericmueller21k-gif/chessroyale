@@ -23,6 +23,7 @@
       "packages/server/src/ranked.ts",
       "e2e/helpers.ts",
       "e2e/boss-battle.ts",
+      "e2e/viewports.ts",
       "packages/app/src/net.ts",
       "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
