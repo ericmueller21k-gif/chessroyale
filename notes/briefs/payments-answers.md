@@ -74,3 +74,11 @@ Still open (round 3 calls 1-3): play coins in every mode; 1 crate a level; the l
 ## Eric, Nov 18 ~04:45 UTC (round 6)
 "everything with the payment stuff sounds like you've already answered it ... seems good how you have it" -> the design v2's six calls
 approved. Stripe account: "later this week" (test mode first). More boss updates coming from Eric.
+
+## Eric, Dec 2 (for PR 7 and PR 9)
+A one-time heads-up on Buy coins with "don't display this again"; the coin screen says everything is free to earn, don't spend what you
+can't afford to lose, cosmetic with no value, purchases support running the game and are appreciated. **Refunds: "we'll just give
+everyone 2"** no-questions returns (Riot-style: return an item bought with coins, get the coins back), beside the 14-day refund of unspent
+bought coins. **Chargebacks:** no button; the line says to email support@hunchess.com with the order number, "we incur a small fee ...
+please don't abuse it"; a refund requested that way can be processed without a manual review (later: a helper reads the request, checks
+the ledger and refunds through Stripe); abuse quietly greys refunds (the hold, built in PR 6). PR 9 builds the 2 returns and the email path.
