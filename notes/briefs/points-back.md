@@ -59,3 +59,12 @@ We never want you to feel like you lost ranked points unfairly (add this line bu
   > **Rank Protection.** If you lose rating to a player we later confirm was cheating, you get every point back. New accounts are paired
   > with other new accounts whenever possible, even across a bigger rating gap, and if you do lose to a new account, it costs you fewer
   > points. Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.
+
+**Dec 2 update (the director): build it on HunChess AntiCheat.** #1139 (`claude/anticheat-unify`, not merged yet, under review) adds
+`packages/anticheat` and the hook this job pays out from: `anticheat_events` with `undone` (each pool game a release undid), `confirmed`
+(each ban) and `lifted`. Branch `claude/rank-protection` from `origin/claude/anticheat-unify`; merge origin/main in once #1139 lands.
+Name it **Rank Protection** everywhere players see it, with Eric's line (in `notes/briefs/points-back.md` above, or the summary:
+"If you lose rating to a player we later confirm was cheating, you get every point back. New accounts are paired with other new accounts
+whenever possible, even across a bigger rating gap, and if you do lose to a new account, it costs you fewer points. Every ranked point
+you lose should be lost fairly, and if it wasn't, we give it back."). Every mode with ranked points, not only 1 v 1. Any sim runs on
+GitHub Actions (batch.yml if on main, else a temporary workflow on your branch, removed before you finish), never your box.
