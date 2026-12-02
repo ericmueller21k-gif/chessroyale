@@ -1,5 +1,7 @@
 1 v 1 fair play: opening theory is never evidence (brief `notes/briefs/duel-detection-theory.md`). FULL lane, on top of #1127.
 
+**Numbers pending:** the sim numbers below were run before #1127's review fixes were merged in (S2's in-range deep read changes the prep rows). The pooled, paired rerun on the merged code replaces them.
+
 **Honest players, held out** (per 1,000 reviewed within 30 games, 95% range; one run, seed 1201, paired with the same run counting from the book, `DUEL_NOTHEORY=1`, in brackets):
 - Engine-checked preparation (8 moves after the book: masters' lines while the game is in theory, then the engine's): **1500 783 (749 to 814) [885]; 2100 580 (540 to 619) [795]; 2600 31.7 (20.4 to 48.9) [90.0]**.
 - Steady 1500 to 2100, settled and new: **10.3 (7.3 to 14.6) [9.7]**. Improving 1300 to 1800: 35.0 [33.3]; 1500 to 1800: 60.0 [60.0]; returning 1800 on 1400: 95.0 [93.3]; seeded 2000 at 2100: 10.0 [10.0].

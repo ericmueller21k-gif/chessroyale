@@ -9,8 +9,8 @@
  * of the moves an engine's, critical moments with their own share. Every move read is agreed: both devices on the same build, or our
  * residents' program (Dec 1, simplified: no side is left alone), or the deep check. The evidence alone decides: one game (or two in a row)
  * through the fast path, the strongest run of the newest games over the games, and past Maia's range each run of the newest games there
- * against its own bar. A game the deep check read is read twice, as the devices' numbers and as the deep check's, and the higher level
- * stands.
+ * against its own bar. Within Maia's range the deep check's numbers replace the devices' for the games it read; past it a game it read is
+ * read twice, as the devices' numbers and as its own, and the higher level stands (`deep.inRange`; the #1127 review's S2).
  */
 import { FAIRPLAY, RANKED_1V1 } from "./settings.ts";
 import { matchPerf, nearBest, skipReason, type FairMove, type SkipReason } from "./fairplay.ts";
@@ -66,8 +66,8 @@ export interface DuelGameInput {
   moves: readonly DuelMove[];
   source: DuelSource;
   /**
-   * The deep check's moves (the full network on our residents' host; Dec 1, simplified), priced: the game is also read with these, and
-   * the higher level of the two reads stands (the devices' read still counts: the #1126 review's S4).
+   * The deep check's moves (the full network on our residents' host; Dec 1, simplified), priced: within Maia's range they replace the
+   * devices' (`deep.inRange`, the #1127 review's S2); past it the game is also read with these, and the higher level stands (#1126's S4).
    */
   deep?: readonly DuelMove[];
   /** Their result (1, ½, 0), and their and the opponent's hidden ratings before the game (null: not known, an older game). */
@@ -664,10 +664,14 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
     }
   }
   const lv = d.levels;
-  const review = (solidReview >= d.minGames && run.review.evidence >= lv.review) || fastCross || aboveReview;
-  const watch = (solid >= d.minGames && run.all.evidence >= lv.watch) || (solidReview >= d.minGames && run.review.evidence >= lv.watch) || fastWatch || aboveWatch;
-  const level: DuelLevel = review ? "review" : watch ? "watch" : "none";
-  return { read, ratios, fg, solid, run, fast, fastCross, aboveAt, aboveRun, aboveReview, aboveWatch, level };
+  // (Within Maia's range, and past it: kept apart, since the deep read stands in for the devices' within the range and is weighed beside
+  // them past it. The #1127 review's S2.)
+  const inReview = (solidReview >= d.minGames && run.review.evidence >= lv.review) || fastCross;
+  const inWatch = (solid >= d.minGames && run.all.evidence >= lv.watch) || (solidReview >= d.minGames && run.review.evidence >= lv.watch) || fastWatch;
+  const inLevel: DuelLevel = inReview ? "review" : inWatch ? "watch" : "none";
+  const aboveLevel: DuelLevel = aboveReview ? "review" : aboveWatch ? "watch" : "none";
+  const level: DuelLevel = RANK[inLevel] >= RANK[aboveLevel] ? inLevel : aboveLevel;
+  return { read, ratios, fg, solid, run, fast, fastCross, aboveAt, aboveRun, aboveReview, aboveWatch, inLevel, aboveLevel, level };
 }
 
 const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
@@ -683,8 +687,8 @@ const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T"
  *     row with `fast.two` (an anchored game: a watch).
  *   - **Past Maia's range** (`above`, V2): every run of their games there in a row against its own bar (`above.review`, `above.deep` when
  *     the deep check read each of them; `above.watch`); at watch there, the newest game it hasn't read goes to it (`deepFirst`).
- * A game the deep check read is read twice, as the devices' numbers and as its own, and the higher level stands (the devices' read still
- * counts: the #1126 review's S4). Lies by a player's device against `disputeWatch` different opponents: a watch. Accuracy, results, the
+ * Within the range the deep check's numbers replace the devices' for the games it read (`deep.inRange`, the #1127 review's S2); past it a
+ * game it read is read twice, and the higher level stands (the devices' read still counts: the #1126 review's S4). A device's numbers that differed from our program's: a fact, a watch only when `disputeWatch` is on. Accuracy, results, the
  * climb, mistakes against those a person makes and page switches are facts on the case page, never points.
  */
 export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
@@ -694,10 +698,17 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     .slice(0, d.windowGames);
   const dev = readGames(recent, false, d);
   const dp = recent.some((g) => g.deep?.length) ? readGames(recent, true, d) : null;
+  // (Which read decides: within Maia's range the deep check's numbers replace the devices' for the games it read (`deep.inRange`
+  // "replace", the #1127 review's S2), past it the higher of the two stands (#1126's S4). `r` is the read that made the level, for the
+  // signals and reasons.)
+  const inR = !dp ? dev : d.deep.inRange === "replace" ? dp : RANK[dp.inLevel] > RANK[dev.inLevel] ? dp : dev;
+  const aboveR = dp && RANK[dp.aboveLevel] > RANK[dev.aboveLevel] ? dp : dev;
   const disputes = new Set(recent.filter((g) => (g.disputed ?? 0) > 0 || (g.caused ?? 0) > 0).map((g) => g.oppId ?? g.id ?? String(g.at))).size;
-  const lied = disputes >= d.disputeWatch;
-  const r = dp && RANK[dp.level] > RANK[dev.level] ? dp : dev;
-  const level: DuelLevel = r.level === "none" && lied ? "watch" : r.level;
+  // (Never a watch while `disputeWatch` is off: the #1127 review's S1. A fact for a person either way.)
+  const lied = d.disputeWatch !== null && disputes >= d.disputeWatch;
+  const r = RANK[aboveR.aboveLevel] > RANK[inR.inLevel] ? aboveR : inR;
+  const decided: DuelLevel = RANK[aboveR.aboveLevel] > RANK[inR.inLevel] ? aboveR.aboveLevel : inR.inLevel;
+  const level: DuelLevel = decided === "none" && lied ? "watch" : decided;
   // Facts for a person, never points (Dec 1, simplified): strength against what their rating shows, results, the climb, mistakes.
   const losses = recent.flatMap((g) => countedMoves(g).map((m) => m.loss));
   const perf = matchPerf(losses);
@@ -711,11 +722,11 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const z = rated.length >= d.minGames && variance > 0 ? round2((points - expectedPoints) / Math.sqrt(variance)) : null;
   const from = recent[0]?.anchor ?? null;
   const unexplained = from !== null && rating !== null ? Math.round(rating - from - d.human.anchor.growth) : null;
-  const flat = r.ratios.flat();
-  const mistakes = duelMistakes(r.ratios.flatMap((rs) => rs.filter((x) => !x.above)));
+  const flat = inR.ratios.flat();
+  const mistakes = duelMistakes(inR.ratios.flatMap((rs) => rs.filter((x) => !x.above)));
   const away = recent.reduce((t, g) => t + g.moves.reduce((s, m) => s + (m.away ?? 0), 0), 0);
-  const aboveGames = r.fg.filter((g) => g.above).length;
-  const anchoredGames = r.fg.filter((g) => g.anchored).length;
+  const aboveGames = inR.fg.filter((g) => g.above).length;
+  const anchoredGames = inR.fg.filter((g) => g.anchored).length;
   const anchored = recent.length ? duelGameAnchored(recent[0]!, d) : false;
   // (At watch past Maia's range, short of a review: the newest game there the deep check hasn't read, once a watch: none while one has.)
   const deepFirst =
@@ -727,14 +738,14 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       : [];
   const signals: DuelVerdict["signals"] = {
     games: recent.length,
-    solid: r.solid,
+    solid: inR.solid,
     counted: losses.length,
-    evidence: r.run.all.evidence,
-    reviewEvidence: r.run.review.evidence,
-    runGames: r.run.games,
-    p: r.run.all.p,
-    pCrit: r.run.all.pCrit,
-    crit: r.run.all.crit,
+    evidence: inR.run.all.evidence,
+    reviewEvidence: inR.run.review.evidence,
+    runGames: inR.run.games,
+    p: inR.run.all.p,
+    pCrit: inR.run.all.pCrit,
+    crit: inR.run.all.crit,
     finds: flat.filter((x) => x.find).length,
     priced: flat.length,
     level: recent.length ? duelGameLevel(recent[0]!, d) : null,
@@ -757,25 +768,25 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     above: aboveGames,
     anchoredGames,
     anchored,
-    fast: r.fast && { evidence: r.fast.evidence, bar: r.fast.bar, counted: r.fast.counted, games: r.fast.games, level: r.fast.level, p: r.fast.p },
-    aboveRun: r.aboveRun && { evidence: r.aboveRun.evidence, bar: r.aboveRun.bar, watch: r.aboveRun.watch, games: r.aboveRun.games, counted: r.aboveRun.counted, deep: r.aboveRun.deep, p: r.aboveRun.p },
+    fast: inR.fast && { evidence: inR.fast.evidence, bar: inR.fast.bar, counted: inR.fast.counted, games: inR.fast.games, level: inR.fast.level, p: inR.fast.p },
+    aboveRun: aboveR.aboveRun && { evidence: aboveR.aboveRun.evidence, bar: aboveR.aboveRun.bar, watch: aboveR.aboveRun.watch, games: aboveR.aboveRun.games, counted: aboveR.aboveRun.counted, deep: aboveR.aboveRun.deep, p: aboveR.aboveRun.p },
     disputes,
   };
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const h = d.human;
   const reasons = [
-    `1 v 1: ${recent.length} games (${r.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${r.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
-    ...(r.fastCross && r.fast
-      ? [`${r.fast.games === 1 ? "one game reads" : "two games in a row read"} as an engine's: evidence ${r.fast.evidence} over ${r.fast.counted} counted moves (the bar ${r.fast.bar}), against a person at ${r.fast.level}, an engine's on ${Math.round(100 * r.fast.p)}% of moves (ended ${r.fast.at.map((i) => when(recent[i]!.at)).join(", ")} UTC)`]
+    `1 v 1: ${recent.length} games (${inR.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${inR.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
+    ...(inR.fastCross && inR.fast
+      ? [`${inR.fast.games === 1 ? "one game reads" : "two games in a row read"} as an engine's: evidence ${inR.fast.evidence} over ${inR.fast.counted} counted moves (the bar ${inR.fast.bar}), against a person at ${inR.fast.level}, an engine's on ${Math.round(100 * inR.fast.p)}% of moves (ended ${inR.fast.at.map((i) => when(recent[i]!.at)).join(", ")} UTC)`]
       : []),
     ...(aboveGames ? [`${aboveGames} of these games ${aboveGames === 1 ? "is" : "are"} read past the top of Maia's range (${h.levelMax}): measured against a weaker person than they are, they count only toward their own bars, which grow with the number of games in a row`] : []),
-    ...(r.aboveReview && r.aboveRun
-      ? [`${r.aboveRun.games === 1 ? "one game" : `${r.aboveRun.games} games in a row`} past Maia's range ${r.aboveRun.games === 1 ? "reads" : "read"} as an engine's: evidence ${r.aboveRun.evidence} over ${r.aboveRun.counted} counted moves (the bar ${r.aboveRun.bar}${r.aboveRun.deep ? ", the deep check's" : ""}), an engine's on ${Math.round(100 * r.aboveRun.p)}% of moves (ended ${r.aboveRun.at.map((i) => when(recent[i]!.at)).join(", ")} UTC)`]
+    ...(aboveR.aboveReview && aboveR.aboveRun
+      ? [`${aboveR.aboveRun.games === 1 ? "one game" : `${aboveR.aboveRun.games} games in a row`} past Maia's range ${aboveR.aboveRun.games === 1 ? "reads" : "read"} as an engine's: evidence ${aboveR.aboveRun.evidence} over ${aboveR.aboveRun.counted} counted moves (the bar ${aboveR.aboveRun.bar}${aboveR.aboveRun.deep ? ", the deep check's" : ""}), an engine's on ${Math.round(100 * aboveR.aboveRun.p)}% of moves (ended ${aboveR.aboveRun.at.map((i) => when(recent[i]!.at)).join(", ")} UTC)`]
       : []),
     ...(deepFirst.length ? ["their newest game past Maia's range goes to the deep check, which tells an engine's moves from a strong player's far better than the devices' numbers"] : []),
     ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
-    ...(lied ? [`their device's numbers differed from our program's on the same build (their device lied) in games against ${disputes} different opponents`] : []),
-    `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving`,
+    ...(lied ? [`their device's numbers differed from our program's on the same build in games against ${disputes} different opponents`] : []),
+    `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving${disputes && !lied ? `; their device's numbers differed from our program's on the same build in games against ${disputes} different opponents` : ""}`,
   ];
   return { level, score: signals.evidence, reasons: level === "none" ? [] : reasons, signals, deepFirst };
 }

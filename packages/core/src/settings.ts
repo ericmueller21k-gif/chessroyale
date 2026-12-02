@@ -5696,11 +5696,13 @@ export const FAIRPLAY = {
      */
     expect: { at1500: 1765, per100: 39 },
     /**
-     * A device whose numbers for a ply differ from our residents' program's on the same build lied (two honest answers on one build are
-     * identical). Lies in games against this many different opponents: a watch (the review of #1120, M1). Charged only to the device's
-     * owner: the program's own numbers say which device it was.
+     * A device whose numbers for a ply differ from our residents' program's on the same build: in games against this many different
+     * opponents, a watch. Off (null) since the #1127 review's S1: our program's numbers replace any difference, so a lie gains a cheater
+     * nothing, while an honest device can differ in ways the build doesn't name (an ARM phone, a page whose engine file was updated under
+     * it). The case page shows each difference with the device's app version; turn this back on once real phones' logs show no honest
+     * mismatch. Charged only to the device's owner: the program's own numbers say which device it was.
      */
-    disputeWatch: 2,
+    disputeWatch: null as number | null,
     /**
      * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
      * human-move evidence over its priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a
@@ -5786,9 +5788,13 @@ export const FAIRPLAY = {
      * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
      * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
      * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
-     * waiting: the devices' numbers stand.
+     * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
+     * launch nearly every account is new, so tier 2 outgrows the host, and an old backlog mustn't hide newer games; the schedule ends them).
+     * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
+     * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
+     * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
   },
 } as const;
 

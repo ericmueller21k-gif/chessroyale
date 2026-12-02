@@ -87,6 +87,8 @@ interface Stored {
   t?: number;
   sd?: 1;
   x?: { own: number; theirs: number };
+  /** The app versions the devices named (`own`: the mover's, `theirs`: the other player's), kept for a person (the #1127 review's N1). */
+  a?: { own?: string; theirs?: string };
   dm?: DuelPacked[];
   dh?: Prices;
   dat?: number;
@@ -114,6 +116,8 @@ export interface DuelCheck {
   sameDevice?: boolean;
   /** Plies a device's numbers differed from our program's on, on the same build: the mover's own, and the other player's. */
   lies?: { own: number; theirs: number };
+  /** The app versions the devices named: the mover's (`own`) and the other player's (`theirs`). */
+  apps?: { own?: string; theirs?: string };
   /** The deep check's moves (priced when it posted them), and when. */
   deep?: DuelMove[];
   deepAt?: number;
@@ -163,6 +167,7 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
     want: s.want ?? null,
     sameDevice: !!s.sd,
     ...(s.x ? { lies: s.x } : {}),
+    ...(s.a ? { apps: s.a } : {}),
     ...(deep ? { deep, deepAt: s.dat ?? s.at } : {}),
   };
 }
@@ -666,7 +671,8 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
       }
     }
     if (builds) n.builds = builds;
-    checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want: n.missing ? WANT_MISSING : null, ...(shared ? { sd: 1 as const } : {}), ...(x.own || x.theirs ? { x } : {}) };
+    const apps = { ...(j.a?.[c] ? { own: j.a[c] } : {}), ...(j.a?.[other(c)] ? { theirs: j.a[other(c)] } : {}) };
+    checks[c] = { src: resident[other(c)] ? "resident" : "devices", done: true, at: now, m, n, want: n.missing ? WANT_MISSING : null, ...(shared ? { sd: 1 as const } : {}), ...(x.own || x.theirs ? { x } : {}), ...(apps.own || apps.theirs ? { a: apps } : {}) };
   }
   // The human-move check's level for each person's side (who they were going in: their rating trail; never below the top of their rating
   // at a person's last decision but never above their rating's top now, S2 and N4; past Maia's range, its own bars, V2).
@@ -963,6 +969,7 @@ function counted(sql: Sql): { sql: Sql; used: () => number } {
  */
 export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number }> {
   const d = FAIRPLAY.duel;
+  await endStaleWaits(sql, now);
   await sql.run(
     `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
      AND white_id IN (SELECT id FROM users WHERE resident = 1) AND black_id IN (SELECT id FROM users WHERE resident = 1)`,
@@ -984,6 +991,28 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
     }
   }
   return { settled };
+}
+
+/**
+ * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
+ * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and the games
+ * of a player at watch or review wait until they're read, whatever tier their side stored (a report or a case can come after the game
+ * settled: the delta review's D2; the same test as the deep list's first query). Three statements a run; the last touches only rows whose
+ * every waiting side was at tier 2 or 3 (N-b).
+ */
+export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+  const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
+  for (const c of ["w", "b"] as const) {
+    await sql.run(
+      `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
+       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch'))`,
+      before,
+    );
+  }
+  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 2 AND ended_at < ?`, before);
 }
 
 /**
