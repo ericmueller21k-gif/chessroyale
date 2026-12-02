@@ -13639,8 +13639,8 @@ a.fd-row-link {
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
    the text ellipsed if it is too long, so the board under it never moves. */
-/* An upright tablet (the phone's layout at its full width): the review's board no wider than the result's column above it (the XP box,
-   380 px), so the page is one column and fits the window (media.ts). */
+/* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
+   column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
   .breakdown.inline {
     width: min(calc(100vw - 32px), 380px);

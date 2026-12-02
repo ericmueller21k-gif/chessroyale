@@ -16,7 +16,11 @@ the same as mobile?" The wide desktop stays as it is ("the wide desktop is fine"
   the God King's moments, 50 v 50, Squads' game and votes) have the board across the window less the gutters and the dock under it. The front
   door's pages (home, the shop, the profile, the crowd lobby) keep the phone's widest column, 560 px in the middle, as their stacked phone
   pages are made for it. Squads' tiny boards keep the phone's largest size (as at 560 px), so the strip over the board stays a phone's height.
-  The result screen is one column, its review board no wider than the XP box (380 px), so it fits with no scroll.
+  The result screen is one column from the window's top. Its review board takes the room it has (the director, after Eric asked twice
+  that day "why aren't you doing it based on the available height"): the width less the gutters or the height left under the result less
+  the review's lines, whichever is smaller (508 px with Ginger, 492 with the Dragon; 380 px in the first round). The result above it takes
+  the end page's gaps at 8 and 4 px there instead of 12 and 6; nothing is hidden or made smaller. The rest is the boss's figure (about 200 px),
+  the coin strip and the two stacked buttons (Eric's rule, Nov 25), so the board stays under 600 px on a 1024 × 1366 tablet.
 - **Measured:** the built CSS's rules that match at 360, 390 and 430 px phones, the laptop, the wide desktop, 1280 × 800, a sideways tablet and
   a 960 × 1080 mouse window are the same rules as before, to the rule. At 1024 × 1366 the board is 996 px (97% of the width, was 45%) in a
   boss battle and 50 v 50, 972 px in Squads, with nothing cut off and no scroll. At 768 × 1024 upright the board is 694 px (was 532), so
