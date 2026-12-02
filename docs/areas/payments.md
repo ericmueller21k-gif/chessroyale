@@ -5,15 +5,19 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 ## How it works today
 
-- **The coin screen** (PR 7, Dec 2; [2026-12-02-coin-screen.md](../decisions/2026-12-02-coin-screen.md); `screens/Coins.tsx`, the app's
-  `payments.ts`): the shop's coin count opens it. A heads-up comes first at every visit until its "Don't show this again" is ticked
-  (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then Play to earn, the packs (each "or about N games
-  of play"; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
-  at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), and the notes (refunds, the email
-  path). **The packs are the server's** (`packRows`, review M2): once `GET /api/buy` answers, its packs with its coins and prices, and the
+- **The coin pop-up** (PR 7, Dec 2, made a pop-up the same day: [2026-12-02-coin-screen.md](../decisions/2026-12-02-coin-screen.md),
+  [2026-12-02-coin-shop-popup.md](../decisions/2026-12-02-coin-shop-popup.md); `screens/Coins.tsx` `CoinsPopup`, the app's `payments.ts`):
+  the shop's coin count opens it over the shop, most of the screen, in the crate room's blue (light mode too), a layer (`PageLayer`): its ✕,
+  Escape, a tap outside and the back gesture close it. A heads-up comes first at every visit until its "Don't show this again" is ticked
+  (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then your coins, one Play to earn line, the line box, the
+  packs as cards (each "or about N games of play"; **Best value** on the pack with the most coins per dollar among those on sale and a
+  "+N%" chip against the pack giving the fewest, both computed: `bestValue`, `morePercent`; no "Most popular" until real sales give it a
+  basis; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
+  at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), the tax line, and one bottom line:
+  "Refunds and chargebacks ›" (the Handbook at Refunds: `onHandbook`, else `/refunds` in a new tab) and "Your purchases ›". **The packs are the server's** (`packRows`, review M2): once `GET /api/buy` answers, its packs with its coins and prices, and the
   checkout gets the server's pack; the app's own only as greyed placeholders while loading; the rows keep the app's order, a pack the
   answer left out greyed in its place, then any pack only the server sells (the delta review's n1). Your profile shows "Total coins N · Refundable N", both from one read of `GET /api/buy/purchases` ("…" while loading or failed);
-  it, Settings → ACCOUNT and the coin screen open **Purchases** (that read: the coins, the refundable total, each paid purchase with its
+  it, Settings → ACCOUNT and the coin pop-up open **Purchases** (that read: the coins, the refundable total, each paid purchase with its
   order number, newest first). A guest where sign-in is set up sees the line and Settings → Purchases greyed, and a tap opens the sign-up
   prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
   a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
@@ -35,7 +39,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   guarded on it too (Eric, Dec 2: "abuse quietly greys refunds (the hold)"); support's email path still refunds. **The refund flow's
   moments** (Refund?, the refund message, Return?, the chargeback notice) are the app's normal card (`RefundCard`, Coins.tsx: `fd-sheet`,
   the sign-up prompt's look, light and dark) with its normal buttons, never the FF window (Eric, Dec 2: "keep our normal color scheme
-  ... we don't want the blue there"). The coin screen's own moments (PR 7) keep `CoinDialog`.
+  ... we don't want the blue there"). The coin pop-up's own moments (PR 7) keep `CoinDialog`, the same plain card.
 - **Item returns** (PR 9; Eric, Dec 2: "we'll just give everyone 2"; `returnItem`, `itemReturns`): Purchases lists the coin shop items you
   bought with coins and still have (never one got free, a starter or an admin's copy) and how many returns are left
   (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item}: one op `return:<buy op>` takes the item (and off
@@ -67,7 +71,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   while the ban stands, as Delete account keeps it. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
   is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
   hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts.
-- **The email path** (PR 9; Eric, Dec 2): the coin screen's line asks players to email support with their order number. Support refunds
+- **The email path** (PR 9; Eric, Dec 2): the Handbook's Refunds chapter asks players to email support with their order number. Support refunds
   that purchase in full, any age, no review: **`POST /api/admin/payments/refund`** {order} (admins only, ops-admin.ts; `claimRefund`): all
   its money not refunded yet and all its coins not taken back (spent ones too, below zero if they must), `refunded`, kind `claim`, one
   count toward the hold, op `claim:<ref>`; a deleted account's kept sale: the money and the record. Each one is logged with the admin's
@@ -233,7 +237,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- |
 | The rules, pure: packs, `spendPlan`, `refundableCoins`, `inRefundWindow`, `boughtOf`; refunds: `refundOffer`, `taxBack`, `cleanComment`, `REFUND_LINES`, `returnsLeftLine`; who may buy: `buyAnswer`, `checkoutLine`, `BUY_LINES`, `capLine`, the bands (`buyBandOf`, `bandDue`, `bandAfter`), `buyMonthStart` | `packages/core/src/payments.ts` |
 | Refunds and returns: `refundCoins`, `refundComment`, `SendRefund`/`standInRefund` (the money seam PR 8 swaps), `itemReturns`, `returnItem`, `itemReturned`, `shopOpId`, `chargeback`, `chargebackNoticeSeen`, `closedSignIn`, `claimRefund`; the tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
-| The coin screen, the heads-up, the band question, the stand-in checkout, Purchases (its Refunds, the refund message, item returns), the chargeback message, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packRows`, `packTap`, `checkout`) |
+| The coin pop-up, the heads-up, the band question, the stand-in checkout, Purchases (its Refunds, the refund message, item returns), the chargeback message, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packRows`, `packTap`, `checkout`) |
 | The heads-up's flag, `purchaseList`, `orderNumber`, `findOrder` (support's lookup), `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
 | `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap`, `POST /api/buy/refund`, `/api/buy/refund/comment`, `/api/buy/return`, `/api/buy/notice`, a closed account's sign-in refused (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
