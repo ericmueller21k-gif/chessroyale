@@ -16,7 +16,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, mulberry32, type DuelGameInput, type DuelMove } from "@chessroyale/core";
 import { duelPositions } from "@chessroyale/chess/duel";
-import { CACHE, groupOf, type Group, type Speed } from "./common.ts";
+import { CACHE, MONTH, groupOf, type Group, type Speed } from "./common.ts";
 import { BANDS, MISTAKE_LEVELS, bandOf, maiaChance, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { auc, catchAt, mean, median, per1000, quantile, sd } from "./stats.ts";
@@ -33,6 +33,9 @@ export interface Player {
   band: number;
   speed: Speed;
   rating: number;
+  /** Their rating's rise from their first judged game to their last; whether the account was made in the month. */
+  rise: number;
+  isNew: boolean;
   games: { side: Side; judged: Judged[] }[];
 }
 
@@ -78,7 +81,9 @@ export function loadPlayers(): Player[] {
     }
     if (!games.length) continue;
     const s0 = sides[0]!;
-    out.push({ key, group, split: s0.split, title: s0.title, band: bandOf(median(sides.map((s) => s.rating))), speed: speedName(s0.tc), rating: median(sides.map((s) => s.rating)), games });
+    const created = labels[key]?.created ?? 0;
+    const monthStart = Date.parse(`${MONTH}-01T00:00:00Z`);
+    out.push({ key, group, split: s0.split, title: s0.title, band: bandOf(median(sides.map((s) => s.rating))), speed: speedName(s0.tc), rating: median(sides.map((s) => s.rating)), rise: games[games.length - 1]!.side.rating - games[0]!.side.rating, isNew: created >= monthStart, games });
   }
   return out;
 }
@@ -97,7 +102,7 @@ export function duelMove(s: Side, j: Judged): DuelMove | null {
 }
 
 export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
-  return { at: s.at * 1000, moves, source: "devices", score: s.score, rating: s.rating, opp: s.opp, rd: RD, level: s.level, above: s.above, anchor: s.then, id: s.g };
+  return { at: s.at * 1000, moves, source: "devices", score: s.score, rating: s.rating, opp: s.opp, rd: s.rd ?? RD, level: s.level, above: s.above, anchor: s.then, id: s.g };
 }
 
 /** The level after each game (duelLevel over the games so far), the first game index at watch and at review. */
@@ -318,6 +323,23 @@ function main(): void {
   const marked = (g: Group) => rows.filter((r) => r.p.group === g);
   say(`players read: clean ${clean.length} (${full.length} with all 30 games judged), marked and gone ${marked("gone").length}, marked ${marked("marked").length}`);
   say();
+  // What a game gives the check: the player's plies past the book and theory, those already decided, and those counted and priced.
+  say("| Moves a game (the player's own) | Clean | Marked and gone | Marked, still seen |");
+  say("| --- | --- | --- | --- |");
+  const perGame = (R: Row[], f: (g: Player["games"][number]) => number) => {
+    const x = R.flatMap((r) => r.p.games.map(f));
+    return x.length ? mean(x).toFixed(1) : "–";
+  };
+  const pastTheory = (g: Player["games"][number]) => g.judged.length;
+  const decided = (g: Player["games"][number]) => g.judged.filter((j) => j.decided || (j.m && (j.m.bestExp >= 1 - FAIRPLAY.signals.decided || j.m.bestExp <= FAIRPLAY.signals.decided))).length;
+  const counted = (g: Player["games"][number]) => g.judged.map((j) => duelMove(g.side, j)).filter((m) => m && duelSkip(m) === null).length;
+  for (const [label, f] of [
+    ["Past the book and theory", pastTheory],
+    ["Of them decided (the judge's 0.97 either way)", decided],
+    ["Counted and priced", counted],
+  ] as const)
+    say(`| ${label} | ${perGame(clean, f)} | ${perGame(marked("gone"), f)} | ${perGame(marked("marked"), f)} |`);
+  say();
   // Today's level: clean players' reviews and watches; by band.
   say("| Clean players (30 games) | Players | Reviewed per 1,000 (95% range) | At watch or review per 1,000 |");
   say("| --- | --- | --- | --- |");
@@ -325,6 +347,9 @@ function main(): void {
   cleanRow("All", full);
   for (let b = 0; b < BANDS.length - 1; b++) cleanRow(`${BANDS[b]}–${BANDS[b + 1]}`, full.filter((r) => r.p.band === b && !r.p.title));
   cleanRow("Titled", full.filter((r) => r.p.title));
+  cleanRow("Improvers (150+ over their 30 games)", full.filter((r) => r.p.rise >= 150));
+  cleanRow("New accounts (made in the month)", full.filter((r) => r.p.isNew));
+  cleanRow("Past Maia's range (rating + 120 over 2500)", full.filter((r) => r.p.games.some((g) => g.side.above)));
   say();
   say("| Marked players | Players (10+ games) | Reviewed within 1 game | 3 | 5 | 10 | all their games (up to 30) | At watch or review within 10 |");
   say("| --- | --- | --- | --- | --- | --- | --- | --- |");

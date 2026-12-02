@@ -138,9 +138,9 @@ interface Row {
 
 async function main(): Promise<void> {
   const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
-  const GAMES_EACH = 30;
+  const GAMES_EACH = Number(process.env.TIMING_GAMES ?? 40);
   const acc = new Map<string, { moves: TMove[]; games: number; ratings: number[]; title: string }>();
-  const files = readdirSync(CACHE).filter((f) => /^games-\d+\.jsonl\.gz$/.test(f)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+  const files = readdirSync(CACHE).filter((f) => /^games-\d+\.jsonl\.gz$/.test(f)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0])).slice(0, Number(process.env.TIMING_FILES ?? 1e9));
   for (const file of files) {
     const rl = createInterface({ input: createReadStream(CACHE + file).pipe(createGunzip()), crlfDelay: Infinity });
     for await (const line of rl) {

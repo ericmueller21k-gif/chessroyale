@@ -21,13 +21,13 @@ import { createGunzip } from "node:zlib";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { Chess } from "chess.js";
-import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, duelAnchor } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, duelAnchor, glickoUpdate } from "@chessroyale/core";
 import { HumanUciEngine, runQuickJob, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { duelJudgeJob, duelJudgePlies, duelMoveFromReport, duelPositions, type DuelScored } from "@chessroyale/chess/duel";
 import { maiaProcess } from "../../src/maia-process.ts";
 import { priceSide } from "../../../../scripts/residents/human-price.ts";
-import { CACHE, fnv1a, groupOf, speedOf, splitOf, type GameRec, type Group, type Speed } from "./common.ts";
+import { CACHE, MONTH, fnv1a, groupOf, speedOf, splitOf, type GameRec, type Group, type Speed } from "./common.ts";
 import type { Label, PlayerTotals } from "./labels.ts";
 
 /** Games a side's player is read over, and the fewest a clean or a marked player needs. */
@@ -75,6 +75,8 @@ export interface Side {
   then: number | null;
   level: number;
   above: boolean;
+  /** The deviation the level was read with (a new account's narrows game by game). */
+  rd: number;
   moves: string[];
   /** Each ply's think time (ms, from the clocks: the clock before, less after, plus the increment) and clock left before it (s). */
   think: number[];
@@ -185,10 +187,16 @@ async function extract(mode: string): Promise<void> {
     }
   }
   const out: string[] = [];
-  const rd = RANKED_1V1.rating.minRd;
+  // A new account (made in the month) is read as HunChess reads one: its deviation from `startRd`, narrowed game by game as Glicko does
+  // (core glickoUpdate); everyone else's settled (`minRd`).
+  const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+  const monthStart = Date.parse(`${MONTH}-01T00:00:00Z`);
+  const R = RANKED_1V1.rating;
   for (const [key, list] of seq) {
     const p = want.get(key)!;
     list.sort((a, b) => a.rec[1] - b.rec[1]);
+    const isNew = (labels[key]?.created ?? 0) >= monthStart;
+    let rdNow: number = isNew ? R.startRd : R.minRd;
     // (A marked player's first MARKED_GAMES: catch within 10 games is what's asked; a clean player's first GAMES.)
     list.slice(0, p.group === "clean" ? GAMES : p.group === "gone" ? MARKED_GAMES : MARKED_SEEN_GAMES).forEach(({ rec, side }, n) => {
       const uci = toUci(rec[11].split(" "));
@@ -206,7 +214,8 @@ async function extract(mode: string): Promise<void> {
       const rating = side === "w" ? rec[5] : rec[6];
       const thenRec = n >= FAIRPLAY.duel.human.anchor.games ? list[n - FAIRPLAY.duel.human.anchor.games]! : null;
       const then = thenRec ? (thenRec.side === "w" ? thenRec.rec[5] : thenRec.rec[6]) : null;
-      const a = duelAnchor({ r: rating, rd }, then === null ? null : { r: then, rd });
+      const rd = rdNow;
+      const a = duelAnchor({ r: rating, rd }, then === null ? null : { r: then, rd: R.minRd });
       const s: Side = {
         key,
         group: p.group,
@@ -223,6 +232,7 @@ async function extract(mode: string): Promise<void> {
         then,
         level: a.level,
         above: a.above,
+        rd,
         moves: uci,
         think,
         clock,
@@ -230,6 +240,7 @@ async function extract(mode: string): Promise<void> {
         term: rec[10],
       };
       out.push(JSON.stringify(s));
+      if (isNew) rdNow = glickoUpdate({ rating, rd: rdNow }, { rating: s.opp, rd: R.minRd }, s.score).rd;
     });
   }
   // (A fixed random order of players, so every slot's share and any partial run are spread over the groups and bands.)
