@@ -61,7 +61,8 @@ cp "$SHARDS_DIR"/shard-*.log "$OUT/logs/" 2>/dev/null || true
 merge_secs=0
 if [ -n "$merge_var" ]; then
   start=$(date +%s)
-  env "$merge_var=$SHARDS_DIR" "${cmd[@]}" "${args[@]}" 2>&1 | tee "$OUT/merge.log"
+  # (The merge holds every career, as one box does: 400 players need more than Node's default heap. A runner has 16 GB.)
+  env NODE_OPTIONS="--max-old-space-size=${MERGE_HEAP_MB:-12288}" "$merge_var=$SHARDS_DIR" "${cmd[@]}" "${args[@]}" 2>&1 | tee "$OUT/merge.log"
   merge_secs=$(( $(date +%s) - start ))
   keep_reports "$OUT"
 else

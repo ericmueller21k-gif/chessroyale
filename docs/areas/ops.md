@@ -155,6 +155,33 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
+- **Batch jobs on GitHub Actions** (Dec 2; Eric: "One machine? Don't we have 40 on GitHub"; `.github/workflows/batch.yml`,
+  `scripts/batch.sh`): sims run on GitHub's runners, never on a helper's box. Started by hand only (never on a push or a PR).
+  Inputs: `job` (`fairplay-duel`, `squads`, `playtest`, or a script path), `shards` (runners, default 40), `procs` (shards per
+  runner: 4 for the duel sim, which is one thread, else 1), `ref`, `args` (the script's arguments) and `env` (`KEY=VALUE;…`).
+  Each runner plays its shards (`SHARD=i/N`) and uploads them; `merge` writes the report the job writes today, uploads it as
+  the `report` artifact (with every shard's log) and puts its first lines and the timings on the run's page.
+  - **The sims' hooks:** the duel sim seeds every career by its pool and place, so a shard plays its careers exactly as one
+    box does. Shards write each career's scores (`DUEL_SHARD_OUT`), and `DUEL_MERGE=<dir>` replays every career (about a
+    fifth of the time) and reads the scores back, so the merged report is byte for byte one box's (checked at 20 and 400
+    players). Squads seeds every lobby by its place already: `SQUADS_SIM_SHARD_OUT` and `SQUADS_SIM_MERGE`. The engine's
+    hash carries between searches, so a squads number can move slightly between any two runs. `playtest` doesn't shard and
+    runs whole on one runner; a script path gets `SHARD=i/N` and each runner's changed `reports/` files are kept.
+  - **Starting one** (REST only; dispatch works once the file is on `main`, for any `ref`):
+    ```sh
+    gh api -X POST repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/dispatches \
+      -f ref=main -f 'inputs[job]=fairplay-duel' -f 'inputs[args]=400 30' -f 'inputs[ref]=<your branch>' \
+      -f 'inputs[env]=DUEL_HELD_X=3'
+    # the run: the newest on the workflow
+    gh api 'repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/runs?event=workflow_dispatch&per_page=1' \
+      --jq '.workflow_runs[0] | .id, .status, .html_url'
+    # wait: timeout 590 bash -c 'until gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id> --jq .status | grep -q completed; do sleep 30; done'
+    # the report: its artifact's id, then the zip
+    gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id>/artifacts --jq '.artifacts[] | select(.name=="report") | .id'
+    gh api repos/ericmueller21k-gif/chessroyale/actions/artifacts/<artifact id>/zip > report.zip && unzip -o report.zip -d report
+    ```
+  - **Size and limits:** standard runners only (free for the public repository). The account ran 37 jobs at once on Dec 2;
+    any more queue, and a running e2e on main shares the same pool. A runner has 4 cores and 16 GB; jobs stop at 5 hours.
 - **Schema at runtime:** D1 tables are made by the Worker (`CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE` migrations
   that tolerate re-runs), so a deploy needs no migration step: once per instance, 4 round trips after a schema change
   (134 a statement at a time before Nov 10), 1 on a current database ([accounts.md](accounts.md), "The database").
