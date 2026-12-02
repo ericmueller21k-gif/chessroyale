@@ -25,4 +25,3 @@ packages/sim/.pool-runs/
 
 # The opening theory crawl's cache (build-theory.ts): the set is data/theory.json
 packages/chess/data/theory-cache/
-packages/sim/.pool-runs/
