@@ -188,7 +188,7 @@
     },
     "The Battle Tower's solo play (Nov 19, PR 10; PR 11b: no screen in the flow, Tower.tsx kept unused): a floor's battle (the split bar, the run's strip, the stacked figures), its result, the floor kept on the device and rejoined; the town's tower (its clerk's card, the elevator, the floor room's walk-in)": {
       "paths": ["packages/app/src/tower.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts"],
-      "specs": ["e2e/battle-tower.spec.ts", "e2e/town-street.spec.ts", "e2e/tower-party.spec.ts"]
+      "specs": ["e2e/battle-tower.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "The Battle Tower's party (Nov 20, PR 12): the clerk's three ways (Solo, Invite friends, Open party), the party's seats, plan, READY and START, the town chat's party line and its Join, everyone walking into the floor room, a party floor's match and result, a copy played on alone": {
       "paths": ["packages/app/src/tower-party.ts", "packages/app/src/tower-plan.ts"],
@@ -738,7 +738,7 @@
     },
     "the town square (/town)": {
       "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
-      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "away in the town (the zzz, out to home after 10 minutes, the server's town presence)": {
       "paths": ["e2e/town-afk.spec.ts", "packages/server/src/town-here.ts", "packages/server/src/town-here-api.ts", "packages/app/src/components/AwayNote.tsx"],
@@ -762,11 +762,11 @@
     },
     "the Hidden Boss's walk-up (Nov 13: the building in the town, the hall, the landing and his room, the stairs between them)": {
       "paths": ["packages/app/src/town/houses/recluse.ts", "packages/app/src/town/shops/recluse-*.ts"],
-      "specs": ["e2e/town-street.spec.ts", "e2e/hidden-boss-room.spec.ts"]
+      "specs": ["e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/hidden-boss-room.spec.ts"]
     },
     "the Hidden Boss's room challenge (Nov 13: four at most in his room, the request's count, the locked door, the summoning, his fight of four, the admin's test bots and online trophy)": {
       "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
-      "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts"]
+      "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {
       "paths": ["packages/server/src/claw.ts", "packages/app/src/town/shops/boingo-art.ts", "packages/app/src/town/shops/claw-cabinet.ts", "packages/app/src/town/kit/models/claw-cabinet.ts"],
@@ -811,7 +811,7 @@
     },
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
       "paths": ["packages/app/src/music.ts", "packages/app/public/music/**"],
-      "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/zebra-home.spec.ts"]
+      "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/zebra-home.spec.ts"]
     },
     "ride sounds (Nov 14): your ride's moving loop in the town and its rooms": {
       "paths": ["packages/app/src/ride-sound.ts", "packages/app/public/sounds/rides/**"],

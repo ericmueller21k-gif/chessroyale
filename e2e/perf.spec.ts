@@ -703,7 +703,7 @@ test("Chess Town on a slow phone: a first visit and a second both load the build
   // (Phase 3: 1,530, with one painting a roof and no wall again a step darker; 2,250 until then.)
   expect(first.n, "pictures the loading screen put in place").toBeGreaterThan(1400);
   // The second loads the same files (the service worker's kept copies): every picture's pixels, and what the GPU holds for each, the first's.
-  // (That the GPU holds the build's own pixels, picture by picture: e2e/town-street.spec.ts, "the town loads the build's baked pictures".
+  // (That the GPU holds the build's own pixels, picture by picture: e2e/town-street-load.spec.ts, "the town loads the build's baked pictures".
   // That the build's are the painting code's: packages/app/test/town-bake.test.ts. Until phase 1c a third visit painted them here.)
   const two = await visit();
   expect(two.pics.baked, "the second visit loads the baked pictures").toBe(true);
