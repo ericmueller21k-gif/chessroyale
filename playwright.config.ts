@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -35,24 +36,41 @@ const ADMINS = [["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], [
   .flatMap(([who, file]) => ["phone", "desktop"].map((project) => `${who}-admin-${file}-${project}@e2e.test`))
   .join(",");
 
+/**
+ * The browsers run a step below the local server (Dec 2, docs/decisions/2026-12-02-e2e-server-autogroup.md): Chromium starts through
+ * `e2e/browser-nice.sh`, at nice +10 and in a scheduler group (autogroup) at +10. Two browsers drawing the town starved the server at the
+ * same priority, for 2 to 4 s on CI and up to 16 s in a helper's container (where Linux shares the CPU between sessions first and each
+ * browser has its own): replies stalled, the dev proxy dropped them, and whatever test waited failed (live-window:24 on main). Lowering
+ * the browsers needs no privilege; raising the server needs SYS_NICE, which Chromium then used to raise its own threads and starved a
+ * page's script (tried on CI and dropped). The real server never shares a player's CPU. Linux only; elsewhere Chromium starts as usual.
+ */
+function niceChromium(): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  try {
+    const { registry } = createRequire(import.meta.url)("playwright-core/lib/server/registry/index");
+    const real: string | undefined = registry.findExecutable("chromium-headless-shell")?.executablePath("javascript");
+    if (!real || !existsSync(real)) return undefined;
+    process.env.E2E_REAL_CHROMIUM = real;
+    return join(import.meta.dirname, "e2e", "browser-nice.sh");
+  } catch (e) {
+    console.warn(`playwright.config.ts: Chromium starts at the server's priority (no headless shell found: ${String(e).slice(0, 120)})`);
+    return undefined;
+  }
+}
+const BROWSER_NICE = niceChromium();
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", ...(BROWSER_NICE ? { launchOptions: { executablePath: BROWSER_NICE } } : {}) },
   webServer: {
     // The real Worker and Durable Objects, run locally by wrangler, serving the built app.
     // (Without the engine server container, so the phones' own re-checks are what's tested; see DEPLOY.md.)
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
     // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
-    // (As root, the server starts above the browsers: its session's autogroup and its own nice at -10. Two browsers drawing the town
-    // starved it: replies stalled for seconds and the dev proxy then dropped them, failing whatever test waited (live-window:24 on
-    // main, Dec 2). In a helper's container Linux shares the CPU between sessions first, and Playwright gives each browser its own, so
-    // the autogroup is what counts there (stalls of up to 16 s); CI's container has its own cgroup and no SYS_NICE, so neither takes there
-    // (and granting SYS_NICE let Chromium starve its own pages: the decision). Silent where it isn't allowed. Cloudflare's servers never share a player's CPU.
-    // docs/decisions/2026-12-02-e2e-server-autogroup.md.)
-    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && ${process.getuid?.() === 0 ? "{ echo -10 > /proc/self/autogroup; renice -n -10 -p $$; } >/dev/null 2>&1; " : ""}npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
+    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,
