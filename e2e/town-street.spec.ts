@@ -413,6 +413,22 @@ test("the Hidden Boss's walk-up: its door, the hall, up two flights to his room,
  * the clerk's card ("Clerk") starts your climb (Start, "Start over" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
  * and Go out at the glass doors brings you back to the street. `STILLS=<dir>` writes the stills for the PR.
  */
+test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in opens Shop & crates over the town", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const card = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
+  expect(await you(page)).toEqual([0, 39]);
+  await expect(card.getByRole("heading")).toHaveText("Shop");
+  await expect(card.getByRole("button")).toHaveText(["Go in"]);
+  await card.getByRole("button", { name: "Go in" }).click();
+  // (The menu's Shop & crates, its own tab row: the same page the town's bar opens.)
+  await expect(page.getByRole("tab", { name: "Shop", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(card).toBeHidden();
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
 test("the Battle Tower: its door opens the lobby, the clerk's card offers Start, and back out", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
