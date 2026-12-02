@@ -41,7 +41,7 @@ import { median, per1000, quantile } from "./stats.ts";
 const D = FAIRPLAY.duel;
 const A = D.human.anchor;
 const R = RANKED_1V1.rating;
-const DIR = CACHE + "slow/";
+const DIR = process.env.SLOW_DIR ?? CACHE + "slow/";
 /** The run's private key (anchored.ts keys). */
 const KEY = process.env.SLOW_KEY ?? CACHE + "anchored/key.pem";
 const PLAN = ROOT + "packages/sim/data/anticheat-real-batch/slow-plan.json.gz";
@@ -477,14 +477,6 @@ function withResults(inputs: DuelGameInput[], gain: number, seed: number): DuelG
   });
 }
 
-const wilson = (k: number, n: number): string => {
-  if (!n) return "–";
-  const z = 1.96;
-  const p = k / n;
-  const c = (p + (z * z) / (2 * n)) / (1 + (z * z) / n);
-  const h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n);
-  return `${Math.round(1000 * Math.max(0, c - h))} to ${Math.round(1000 * Math.min(1, c + h))}`;
-};
 const within = (first: (number | null)[], n: number) => first.filter((x) => x !== null && x < n).length;
 
 function read(dir: string): void {
@@ -539,7 +531,7 @@ function read(dir: string): void {
   for (const v of vs) {
     say(`| ${v.name} | ${honest.map((h) => {
       const k = h.list.filter((c) => firstReview(L1(c), v) !== null).length;
-      return `${per1000(k, h.list.length)} (${wilson(k, h.list.length)})`;
+      return per1000(k, h.list.length);
     }).join(" | ")} |`);
   }
   say();
@@ -607,7 +599,7 @@ function read(dir: string): void {
     const first = list.map((c) => firstReview(L1(c.inputs), OFF));
     const anchored = list.reduce((t, c) => t + c.inputs.filter((g) => duelGameAnchored(g, D)).length, 0);
     const runMax = list.map((c) => Math.max(0, ...c.inputs.map((_, t) => duelLevel(c.inputs.slice(0, t + 1), c.inputs[t]!.rating, c.inputs[t]!.at + 1000, settingsOf(OFF)).signals.reviewEvidence)));
-    say(`- ${list.length} players who ${name} (${list.reduce((t, c) => t + c.inputs.length, 0)} games, ${anchored} anchored; their climb's median ${median(list.map((c) => c.climb))}, highest ${Math.max(0, ...list.map((c) => c.climb))}): reviewed ${within(first, 999)} (${per1000(within(first, 999), list.length)} per 1,000, 95% range ${wilson(within(first, 999), list.length)}); their highest run over the games a review reads ${Math.max(0, ...runMax).toFixed(1)}, median ${median(runMax).toFixed(1)}.`);
+    say(`- ${list.length} players who ${name} (${list.reduce((t, c) => t + c.inputs.length, 0)} games, ${anchored} anchored; their climb's median ${median(list.map((c) => c.climb))}, highest ${Math.max(0, ...list.map((c) => c.climb))}): reviewed ${within(first, 999)} (per 1,000 and its 95% range: ${per1000(within(first, 999), list.length)}); their highest run over the games a review reads ${Math.max(0, ...runMax).toFixed(1)}, median ${median(runMax).toFixed(1)}.`);
   }
   say();
   // ---- The proof of the lean read: duelLevel itself on a sample, for the variants asked ----
