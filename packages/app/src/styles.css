@@ -25590,7 +25590,7 @@ body.mo-on .mm-scrim {
 /* ---- The boss screens: the move list, and the panel it shares with the scoreboard (Eric, Oct 25;
    docs/decisions/2026-10-25-board-layout.md; components/MovePanel.tsx) ---- */
 
-/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes. */
+/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes (a phone's panel in the light theme: below, Dec 2). */
 .mv-box {
   min-height: 0;
   overflow: hidden;
