@@ -618,7 +618,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     this device's Stockfish paused, Maia loaded alone, at most `loadGateMs`; the same `maiaAllowed` rule; Stockfish at the
     bot's rating until Maia is ready, or if it can't run), then the bot game's vote (Bullet, Blitz or Rapid) and its clock;
     Maia plays at the bot's rating. Colors at random. Casual: "Casual game", no rank change, no coins, nothing sent to the
-    server. The gear has Leave (before the first moves) or Resign.
+    server. The gear has Leave (before the first moves) or Resign. A draw offer is answered within about a second (the bot game's
+    rule, [ranked.md](ranked.md), "The bot game"; Dec 2).
   - **Back to town**: the result's "Back to town", the back button, or a reload (the game's address is
     `/town?at=<table>.<stool>.<bot>`, a step of its own in the history) open the town with you on your stool at that table
     and the bot across, its card closed (`createTown`'s `seat`); the bot gets up and wanders off after

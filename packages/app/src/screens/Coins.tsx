@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
-import { BackButton } from "../components/FrontDoor.tsx";
+import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { play } from "../sound.ts";
@@ -11,6 +11,7 @@ import { useAccount } from "./Profile.tsx";
 import {
   COIN_WORDS,
   answerBuyBand,
+  bestValue,
   chargebackSeen,
   checkout,
   count,
@@ -20,8 +21,10 @@ import {
   heldTapDue,
   loadBuy,
   loadPurchases,
+  morePercent,
   packRows,
   packTap,
+  pileSize,
   playLine,
   price,
   profileLine,
@@ -40,22 +43,17 @@ import {
 } from "../payments.ts";
 
 /**
- * A small FF window over the page (the crates' style), for the coin screen's moments: the heads-up, the band question, the checkout and
- * the first purchase's pop-up. Escape is its `onEscape`, heard in a layout effect (an Escape as it opens isn't lost: LESSONS.md, Nov 11).
+ * The coin pop-up's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
+ * refund flow's (`fd-sheet`, in the middle of the screen, light and dark mode), with its normal buttons. Never the FF window: Eric, Dec 2,
+ * of the refund boxes "the Final Fantasy style blue box ... keep our normal color scheme", and the next morning "I thought we were going
+ * to get rid of all those blue boxes that had to do with the coin, like purchases and stuff". Escape is its `onEscape`, heard in a layout
+ * effect (an Escape as it opens isn't lost: LESSONS.md, Nov 11).
  */
 export function CoinDialog({ id, title, label, onEscape, children }: { id: string; title?: string; label: string; onEscape: () => void; children: ComponentChildren }) {
-  useLayoutEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onEscape());
-    addEventListener("keydown", key, true);
-    return () => removeEventListener("keydown", key, true);
-  }, [onEscape]);
   return (
-    <div class="locker-dialog-back coin-dialog-back">
-      <div class={`ff-window locker-dialog coin-dialog ${id}`} role="dialog" aria-modal="true" aria-label={label}>
-        {title && <h2 class="ff-title">{title}</h2>}
-        {children}
-      </div>
-    </div>
+    <RefundCard id={`coin-dialog ${id}`} title={title} label={label} onEscape={onEscape}>
+      {children}
+    </RefundCard>
   );
 }
 
@@ -95,11 +93,11 @@ function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: (
         <input type="checkbox" checked={never} onChange={(e) => setNever(e.currentTarget.checked)} />
         {COIN_WORDS.dontShow}
       </label>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={() => done(onContinue)}>
-          ▶ Continue
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" autoFocus onClick={() => done(onContinue)}>
+          Continue
         </button>
-        <button type="button" class="ff-button small" onClick={() => done(onNotNow)}>
+        <button type="button" class="fd-btn" onClick={() => done(onNotNow)}>
           Not now
         </button>
       </div>
@@ -145,11 +143,11 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={busy || !month || !year} onClick={answer}>
-          ▶ Continue
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy || !month || !year} onClick={answer}>
+          Continue
         </button>
-        <button type="button" class="ff-button small" onClick={onCancel}>
+        <button type="button" class="fd-btn" onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -185,11 +183,11 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={!on || busy} onClick={pay}>
-          ▶ Pay {price(pack.cents)}
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={!on || busy} onClick={pay}>
+          Pay {price(pack.cents)}
         </button>
-        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -200,13 +198,17 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
 type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "checkout"; pack: BuyPack } | { kind: "first" } | null;
 
 /**
- * The coin screen (payments PR 7, Dec 2; the design's section 10): "Play to earn" first, then the packs, each with "or about N games of
- * play" and its Buy greyed with the server's line when it can't be bought (a tap shows the line), then the notes. Opened from the coin
- * count in the shop. The heads-up comes first until it's ticked away. Every pack is drawn from the first frame (greyed while the answer
- * loads), and each box keeps its size, so nothing moves as it arrives. Once it's in, the packs are the server's, with its coins and
- * prices (payments.ts packRows; review M2).
+ * The coin pop-up (Eric, Dec 2: "I don't even honestly think it needs its own page ... a whole screen pop up with an X in the top right
+ * ... the same blue style that you did for the crates ... a best value type of thing ... all the text at the bottom ... just make it one
+ * line"; docs/decisions/2026-12-02-coin-shop-popup.md). Opened from the shop's coin count: most of the screen over it, in the crate room's
+ * blue in light mode too. A layer (PageLayer): its ✕, Escape, a tap outside it and the phone's or browser's back gesture close it.
+ * Inside: your coins, one Play to earn line, the line box (the account's line, the month's money left or what a tap said), the packs as
+ * cards (each with "or about N games of play"; Best value and "+N%" computed from the packs on sale), the tax line, then one line: the
+ * Handbook's Refunds chapter and Purchases. Every pack is drawn from the first frame (greyed while the answer loads) and each box keeps its
+ * size, so nothing moves as it arrives; a greyed pack stays in its place and a tap shows its line. Its serious moments (the heads-up, the
+ * band question, the checkout, the first purchase's pop-up, Purchases) are the app's plain card over it.
  */
-export function CoinsScreen({ onBack }: { onBack: () => void }) {
+export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHandbook?: (section: string) => void }) {
   const { profile } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
   const [status, setStatus] = useState<BuyAnswer | null>(null);
@@ -240,99 +242,123 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
       setMoment({ kind: "checkout", pack: t.pack });
     }
   };
+  const close = () => (play("menuClose"), onClose());
   // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
   const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? COIN_WORDS.tapPrice : "Loading…");
+  const rows = packRows(status);
+  // (Best value and the chips from the packs on sale: the server's once it answers, so a pack it doesn't sell is never Best value.)
+  const sold = status ? status.packs : PAYMENTS.packs;
+  const best = bestValue(sold);
   return (
-    <div class="fd-page coins-page">
-      <header class="fd-page-head">
-        <BackButton onClick={onBack} />
-        <h1>Coins</h1>
-        <span class="shop-coins" aria-label={`${coins} coins`}>
-          <Coin size={26} /> {count(coins)}
-        </span>
-      </header>
-
-      <section class="fd-section">
-        <h2 class="fd-label">PLAY TO EARN</h2>
-        <div class="fd-panel coins-earn">
-          <p class="fd-sub">{earnLine()}</p>
-        </div>
-      </section>
-
-      <section class="fd-section">
-        <h2 class="fd-label">COIN PACKS</h2>
-        <p class="coins-lead" role="status">
-          {lead}
-        </p>
-        <div class="coins-packs">
-          {packRows(status).map(({ pack: p, greyed }) => (
-            <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}`} data-pack={p.id}>
-              <Coin size={32} />
-              <div class="coins-pack-text">
-                <strong>{count(p.coins)} coins</strong>
-                <span>{playLine(p.coins)}</span>
-              </div>
-              <button type="button" class="fd-btn small coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
-                {price(p.cents)}
-              </button>
-            </div>
-          ))}
-        </div>
-        <p class="fd-note coins-tax">Prices are in US dollars, before any sales tax.</p>
-      </section>
-
-      <section class="fd-section coins-notes">
-        <p>{COIN_WORDS.notes}</p>
-        <h2 class="fd-label">{COIN_WORDS.refundsTitle.toUpperCase()}</h2>
-        <p>{COIN_WORDS.refunds}</p>
-        <h2 class="fd-label">{COIN_WORDS.problemTitle.toUpperCase()}</h2>
-        <p>{COIN_WORDS.problem}</p>
-        <button type="button" class="fd-row-link" onClick={() => setPurchases(true)}>
-          Your purchases and their order numbers ›
-        </button>
-      </section>
-
-      {moment?.kind === "headsUp" && <HeadsUp onContinue={() => setMoment(null)} onNotNow={onBack} />}
-      {moment?.kind === "band" && (
-        <BandQuestion
-          onCancel={() => setMoment(null)}
-          onAnswer={(s) => {
-            setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));
-            // (The new answer decides, as a tap would: its line, or the checkout with its pack.)
-            const t = packTap(s, moment.pack);
-            if (t.kind === "checkout") setMoment({ kind: "checkout", pack: t.pack });
-            else {
-              if (t.kind === "line") setNote(t.line);
-              setMoment(null);
-            }
-          }}
-        />
-      )}
-      {moment?.kind === "checkout" && (
-        <FakeCheckout
-          pack={moment.pack}
-          onCancel={() => setMoment(null)}
-          onPaid={(r) => {
-            play("menuSelect");
-            setNote(`${count(r.coins)} coins added.`);
-            setMoment(r.first ? { kind: "first" } : null);
-            // (The 16-17 band's money left changed: asked again.)
-            void loadBuy().then((s) => setStatus(s), () => undefined);
-          }}
-        />
-      )}
-      {moment?.kind === "first" && (
-        <CoinDialog id="coin-first" label="Your coins are in" onEscape={() => setMoment(null)}>
-          <p>{COIN_WORDS.firstPurchase}</p>
-          <div class="locker-dialog-actions">
-            <button type="button" class="ff-button small" autoFocus onClick={() => setMoment(null)}>
-              ▶ OK
+    <PageLayer see label="Coins" testid="coins-layer" onClose={onClose}>
+      <div class="coins-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+        <div class="coins-pop">
+          <div class="coins-pop-head">
+            <h2 class="ff-title">COINS</h2>
+            <button type="button" class="ff-button coins-x" aria-label="Close" onClick={close}>
+              ✕
             </button>
           </div>
-        </CoinDialog>
-      )}
-      {purchases && <PurchasesSheet onClose={() => setPurchases(false)} />}
-    </div>
+          <div class="coins-balance">
+            <span class="coins-count" aria-label={`${count(coins)} coins`}>
+              <Coin size={40} /> {count(coins)}
+            </span>
+            <p class="coins-earn">{earnLine()}</p>
+          </div>
+          <p class="coins-lead" role="status">
+            {lead}
+          </p>
+          <div class="coins-packs">
+            {rows.map(({ pack: p, greyed }, i) => {
+              const more = morePercent(p, sold);
+              // (A phone's last card alone on its row is the wide one, whichever is Best value, so a new Best value never moves a card.)
+              const wide = i === rows.length - 1 && rows.length % 2 === 1;
+              return (
+                <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}${p.id === best ? " best" : ""}${wide ? " wide" : ""}`} data-pack={p.id}>
+                  {p.id === best && <span class="coins-ribbon">BEST VALUE</span>}
+                  {more !== null && <span class="coins-more">+{more}%</span>}
+                  <span class={`coins-pile n${pileSize(p.coins)}`} aria-hidden="true">
+                    {Array.from({ length: pileSize(p.coins) }, (_, i) => (
+                      <Coin key={i} size={40} />
+                    ))}
+                  </span>
+                  <div class="coins-pack-text">
+                    <span class="coins-pack-n">
+                      <strong>{count(p.coins)}</strong> coins
+                    </span>
+                    <span class="coins-pack-play">{playLine(p.coins)}</span>
+                  </div>
+                  <button type="button" class="coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
+                    {price(p.cents)}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <p class="coins-tax">Prices are in US dollars, before any sales tax.</p>
+          {/* (One line, two links: refunds are done in Purchases, which the Handbook can't list, so it stays one tap away.) */}
+          <div class="coins-foot">
+            <a
+              class="coins-foot-link coins-refunds-link"
+              href="/refunds"
+              target={onHandbook ? undefined : "_blank"}
+              rel="noopener"
+              onClick={(e) => {
+                if (!onHandbook) return;
+                e.preventDefault();
+                play("menuSelect");
+                onHandbook("refunds");
+              }}
+            >
+              Refunds and chargebacks ›
+            </a>
+            <button type="button" class="coins-foot-link coins-purchases-link" onClick={() => (play("menuSelect"), setPurchases(true))}>
+              Your purchases ›
+            </button>
+          </div>
+        </div>
+        {moment?.kind === "headsUp" && <HeadsUp onContinue={() => setMoment(null)} onNotNow={onClose} />}
+        {moment?.kind === "band" && (
+          <BandQuestion
+            onCancel={() => setMoment(null)}
+            onAnswer={(s) => {
+              setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));
+              // (The new answer decides, as a tap would: its line, or the checkout with its pack.)
+              const t = packTap(s, moment.pack);
+              if (t.kind === "checkout") setMoment({ kind: "checkout", pack: t.pack });
+              else {
+                if (t.kind === "line") setNote(t.line);
+                setMoment(null);
+              }
+            }}
+          />
+        )}
+        {moment?.kind === "checkout" && (
+          <FakeCheckout
+            pack={moment.pack}
+            onCancel={() => setMoment(null)}
+            onPaid={(r) => {
+              play("menuSelect");
+              setNote(`${count(r.coins)} coins added.`);
+              setMoment(r.first ? { kind: "first" } : null);
+              // (The 16-17 band's money left changed: asked again.)
+              void loadBuy().then((s) => setStatus(s), () => undefined);
+            }}
+          />
+        )}
+        {moment?.kind === "first" && (
+          <CoinDialog id="coin-first" label="Your coins are in" onEscape={() => setMoment(null)}>
+            <p>{COIN_WORDS.firstPurchase}</p>
+            <div class="refund-card-actions">
+              <button type="button" class="fd-btn primary" autoFocus onClick={() => setMoment(null)}>
+                OK
+              </button>
+            </div>
+          </CoinDialog>
+        )}
+        {purchases && <PurchasesSheet onClose={() => setPurchases(false)} />}
+      </div>
+    </PageLayer>
   );
 }
 

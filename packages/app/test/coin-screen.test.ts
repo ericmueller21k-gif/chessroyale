@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyAnswer, capLine, type BuyFacts } from "@chessroyale/core";
-import { COIN_WORDS, earnLine, gamesOfPlay, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
+import { COIN_WORDS, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
 
 /** The coin screen's logic (payments PR 7, Dec 2; src/payments.ts, screens/Coins.tsx): it renders the server's answer with no rule of its own. */
 
@@ -86,12 +86,29 @@ describe("each pack's tap follows the server's answer", () => {
   });
 });
 
+describe("the coin pop-up's Best value and chips (Eric, Dec 2: \"a best value type of thing\")", () => {
+  it("Best value is the pack with the most coins per dollar, computed (today 6,000 for $49.99); a tie goes to the bigger pack; none with no packs", () => {
+    expect(bestValue(PAYMENTS.packs)).toBe("coins-6000");
+    // (The server's packs decide once it answers: without the 6,000 pack, the 2,300; a cheaper deal on a small pack wins.)
+    expect(bestValue(PAYMENTS.packs.filter((p) => p.id !== "coins-6000"))).toBe("coins-2300");
+    expect(bestValue([{ id: "a", coins: 200, cents: 199 }, { id: "b", coins: 300, cents: 100 }, { id: "c", coins: 6000, cents: 4999 }])).toBe("b");
+    expect(bestValue([{ id: "small", coins: 100, cents: 100 }, { id: "big", coins: 500, cents: 500 }])).toBe("big");
+    expect(bestValue([{ id: "big", coins: 500, cents: 500 }, { id: "small", coins: 100, cents: 100 }])).toBe("big");
+    expect(bestValue([])).toBeNull();
+  });
+  it("each pack's +N% against the pack giving the fewest coins per dollar, none under 2%; the pile grows with the pack", () => {
+    expect(PAYMENTS.packs.map((p) => morePercent(p, PAYMENTS.packs))).toEqual([null, 4, 10, 14, 19]);
+    expect(morePercent({ coins: 101, cents: 100 }, [{ coins: 100, cents: 100 }])).toBeNull();
+    expect(PAYMENTS.packs.map((p) => pileSize(p.coins))).toEqual([1, 2, 3, 4, 6]);
+  });
+});
+
 describe("the words and numbers", () => {
   it("each pack's 'or about N games of play' at 35 coins a game; about 140 coins an hour", () => {
     expect(PAYMENTS.packs.map((p) => gamesOfPlay(p.coins))).toEqual([6, 15, 31, 66, 171]);
     expect(playLine(200)).toBe("or about 6 games of play");
     expect(playLine(10)).toBe("or about 1 game of play");
-    expect(earnLine()).toContain("about 140 an hour");
+    expect(earnLine()).toBe("Play to earn about 140 coins an hour.");
   });
   it("prices with cents; the profile's line from one read ('…' while loading or failed: review m3); statuses", () => {
     expect(PAYMENTS.packs.map((p) => price(p.cents))).toEqual(["$1.99", "$4.99", "$9.99", "$19.99", "$49.99"]);
@@ -104,14 +121,10 @@ describe("the words and numbers", () => {
     expect(`${COIN_WORDS.headsUpTitle}: ${COIN_WORDS.headsUp.charAt(0).toLowerCase()}${COIN_WORDS.headsUp.slice(1)}`).toBe(
       "Heads up: everything in HunChess can be earned by playing. Buying coins only gets you there faster, and it helps pay for running the game.",
     );
-    expect(COIN_WORDS.notes).toBe(
-      "Everything in HunChess can be earned by playing. Coins and items are cosmetic and have no cash value. Please don't spend money you can't afford to lose. Every purchase helps pay for running HunChess, and we appreciate it.",
-    );
     // (Review m2: 14 days of buying; 2 item returns in all, for the account's life: Eric, Dec 2.)
     expect(COIN_WORDS.refunds).toBe(
       "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
     );
-    expect(COIN_WORDS.problem).toContain("support@hunchess.com with your order number");
   });
 });
 

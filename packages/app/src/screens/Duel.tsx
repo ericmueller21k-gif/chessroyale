@@ -2,7 +2,7 @@ import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { other, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { Board } from "../components/Board.tsx";
@@ -366,6 +366,17 @@ const modeLine = (line: string | null) => (
   </span>
 );
 
+/**
+ * Your draw offer went without a draw (they declined it, or moved and let it lapse): true until your next move, so its place says
+ * "<name> declined the draw" as it said "Draw offered" (Eric, Dec 2: a decline that showed nothing looked like a game locked waiting).
+ */
+function useDeclined(offered: boolean, over: boolean, mine: number): boolean {
+  const seen = useRef<{ offered: boolean; mine: number | null }>({ offered: false, mine: null });
+  if (offered) seen.current = { offered: true, mine: null };
+  else if (seen.current.offered) seen.current = { offered: false, mine };
+  return !over && seen.current.mine === mine;
+}
+
 function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string }) {
   const computer = useMedia(COMPUTER_LAYOUT);
   const wide = useMedia(MOUSE_LAYOUT);
@@ -386,6 +397,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
   const placed = (account().profile?.ranked1v1?.rank.ladder ?? null) !== null;
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
+  const declined = useDeclined(snap.drawOffer === you, over, mine);
   const exit: MatchExit | null = over
     ? null
     : abortable
@@ -473,8 +485,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </div>
     ) : (
       <div class="dv-actions">
-        {snap.drawOffer === you ? (
-          <p class="muted dv-draw-sent">Draw offered</p>
+        {snap.drawOffer === you || declined ? (
+          <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
         ) : (
           <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
             Offer a draw
@@ -532,8 +544,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
             </button>
           </div>
         )}
-        {!over && snap.drawOffer === you && <p class="muted dv-draw-sent">Draw offered</p>}
-        {!over && snap.phase === "play" && snap.drawOffer === null && (
+        {!over && (snap.drawOffer === you || declined) && <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>}
+        {!over && snap.phase === "play" && snap.drawOffer === null && !declined && (
           <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={!snap.canOffer[you]} onClick={() => session.draw()}>
             Offer a draw
           </button>
