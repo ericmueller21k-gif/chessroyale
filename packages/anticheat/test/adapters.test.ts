@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acCounted, asDuelInput, crowdGame, crowdPicks, duelGame, duelLevel, type CrowdBoard, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { FAIRPLAY } from "@chessroyale/core";
+import { acCounted, asDuelInput, crowdGame, crowdPicks, duelGame, duelLevel, squadsPick, type CrowdBoard, type DuelGameInput, type DuelMove, type SquadsPickBoard } from "../src/index.ts";
 
 const move = (ply: number, over: Partial<DuelMove> = {}): DuelMove => ({ ply, move: "e2e4", best: "e2e4", loss: 0, rank: 1, bestExp: 0.55, gap: 6, near: 1, legal: 30, thinkMs: 4000, ...over });
 
@@ -98,5 +99,48 @@ describe("the crowd adapter (the lobby's noteFair)", () => {
     expect(g.moves[1]).toMatchObject({ by: "server", best: "d2d4", loss: 1.5, rank: 2, crowd: { n: 2, found: 1 } });
     expect(g.moves[0]!.by).toBe("devices");
     expect(acCounted(g.moves)).toHaveLength(2);
+  });
+});
+
+describe("the Squads adapter (the recording job's, #1129)", () => {
+  const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 12";
+  const top = [
+    { move: "f1b5", expected: 0.6 },
+    { move: "d2d4", expected: 0.55 },
+    { move: "b1c3", expected: 0.5 },
+  ];
+  const board = (over: Partial<SquadsPickBoard> = {}): SquadsPickBoard => ({ fen, legal: 27, last: "b8c6", picks: [{ move: "d2d4" }, { move: "a2a3" }], ...over });
+
+  it("records a pick against the board's best (the judge's or a teammate's pick), with no crowd", () => {
+    const m = squadsPick(board(), { move: "d2d4", thinkMs: 4_200.4 }, top, {});
+    expect(m).toMatchObject({ ply: 22, move: "d2d4", best: "f1b5", loss: 5, bestExp: 0.6, near: 1, gap: 5, crowd: 0, crowdFound: 0, thinkMs: 4_200, away: 0, legal: 27, top: ["f1b5", "d2d4", "b1c3"] });
+    // (A pick outside the top scored from the position after it.)
+    expect(squadsPick(board(), { move: "a2a3", thinkMs: 1 }, top, { a2a3: 0.3 })).toMatchObject({ move: "a2a3", loss: 30 });
+    // (A teammate's pick better than the judge's best is the board's best.)
+    expect(squadsPick(board(), { move: "f1b5", thinkMs: 1 }, top, { a2a3: 0.7 })).toMatchObject({ best: "a2a3", loss: 10 });
+  });
+
+  it("an unscored pick outside the top is a lower bound: recorded only when it's surely a miss; no top moves, nothing", () => {
+    expect(squadsPick(board(), { move: "a2a3", thinkMs: 1 }, top, {})).toMatchObject({ move: "a2a3", loss: 10 });
+    const flat = top.map((t) => ({ ...t, expected: 0.6 }));
+    expect(squadsPick(board(), { move: "a2a3", thinkMs: 1 }, flat, {})).toBeNull();
+    expect(squadsPick(board(), { move: "d2d4", thinkMs: 1 }, [], {})).toBeNull();
+  });
+
+  it("Squads' skips go in with the pick and read back as the record's: a token's lines, a teammate's pick first, a block's turn", () => {
+    const token = squadsPick(board(), { move: "f1b5", thinkMs: 1, engineToken: true }, top, {})!;
+    const copied = squadsPick(board(), { move: "d2d4", thinkMs: 1, teammate: true }, top, {})!;
+    const blocked = squadsPick(board({ power: true }), { move: "d2d4", thinkMs: 1 }, top, {})!;
+    const plain = squadsPick(board(), { move: "d2d4", thinkMs: 1 }, top, {})!;
+    const g = crowdGame("ann", "squads", false, "SQUAD", 5_000, 1500, [token, copied, blocked, plain]);
+    expect(g.moves.map((m) => [m.mode, m.skip, m.crowd?.n])).toEqual([
+      ["squads", "engineToken", 0],
+      ["squads", "teammate", 0],
+      ["squads", "bossPower", 0],
+      ["squads", null, 0],
+    ]);
+    expect(acCounted(g.moves)).toHaveLength(1);
+    expect(squadsPick(board({ last: "c5b5" }), { move: "d2d4", thinkMs: 1 }, top, {})).toMatchObject({ recapture: true });
+    expect(FAIRPLAY.deep.candidates).toBeGreaterThanOrEqual(3);
   });
 });

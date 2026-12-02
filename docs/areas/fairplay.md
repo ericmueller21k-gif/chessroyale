@@ -8,7 +8,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **HunChess AntiCheat** (Eric, Dec 2; [2026-12-02-anticheat-unify.md](../decisions/2026-12-02-anticheat-unify.md); settings
   `FAIRPLAY.anticheat`; numbers `reports/anticheat-pool.md`): fair play's one block, `packages/anticheat`. Each mode's adapter turns its
   human moves into one standard record (`record.ts`, `adapters.ts`: 1 v 1's checked sides; the crowd's round picks, which the lobby's
-  `noteFair` builds with `crowdPicks`), the scorers read them (1 v 1's human-move mixture; the crowd's signals), and one record per player
+  `noteFair` builds with `crowdPicks`; Squads' half picks, which `squads-fair.ts` `fairMoveOf` builds with `squadsPick`), the scorers read them (1 v 1's human-move mixture; the crowd's signals), and one record per player
   decides (`decide.ts`): each mode by its own measured bars, the strongest outcome taken (1 v 1's review level pools; the crowd's ban level
   pools and its review goes to a person). Outcomes: none, watch, **the silent pool**, then **the lock** or an **automatic release**:
   - **Pooled** quietly (`setCase` opens the pool's row, `fairplay-pool.ts`: when, a second pooling, the lock, their 1 v 1 record then).

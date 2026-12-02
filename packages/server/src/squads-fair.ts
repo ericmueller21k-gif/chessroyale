@@ -8,8 +8,7 @@
  * Squads shows a squad's picks live to the squad). Squads has no premoves and no crowd: the people deciding a move are teammates who
  * see each other's picks, so the record has no crowd, as 1 v 1's has none.
  */
-import { FAIRPLAY } from "@chessroyale/core";
-import { foundBest, type FairMove } from "@chessroyale/anticheat";
+import { squadsPick, type FairMove } from "@chessroyale/anticheat";
 import { applyMove, gameEnd, type MoveScore } from "@chessroyale/chess";
 import { halfDuties, movesAllowed, placedAssists, squadsLegalMoves, type HalfInputs, type Side, type SquadsMatch } from "@chessroyale/chess/squads";
 
@@ -92,49 +91,11 @@ export function positionAfter(fen: string, move: string): { fen: string } | { ex
 /** The mover's expected score after their move, from the side to move's top moves in the position after it. */
 export const expectedFromAfter = (top: readonly MoveScore[]): number | null => (top.length ? 1 - Math.max(...top.map((m) => m.expected)) : null);
 
-const round = (x: number, places: number) => Math.round(x * 10 ** places) / 10 ** places;
-
 /**
- * A pick as fair play records it, once the judge's numbers are in: `top` its top moves in the position, `after` each pick outside them
- * that was scored (the mover's expected score). As 50 v 50's: the best is the highest of the judge's best and the board's picks, every
- * scored move's loss in points from it. A pick outside the top moves with no score of its own (the position after it went unjudged, or
- * judged only by devices that can't stand for this person) is below every top move, so the lowest of them is a lower bound on its loss
- * (the review's M1: dropping it would drop misses more often than finds). It's recorded only when that bound is a miss: a top list that
- * flat (or that short) can't tell a miss from a find, so it's left out, as is a pick with no top moves. Null: not recorded.
+ * A pick as fair play records it, once the judge's numbers are in (HunChess AntiCheat's Squads adapter, `squadsPick`, with this board's
+ * legal moves counted by Squads' own rules): `top` its top moves in the position, `after` each pick outside them that was scored. Null:
+ * not recorded.
  */
 export function fairMoveOf(b: FairBoard, pick: FairPick, top: readonly MoveScore[], after: Readonly<Record<string, number>>): FairMove | null {
-  if (!top.length) return null;
-  const expectedAfter = new Map(top.map((m) => [m.move, m.expected] as const));
-  for (const [move, e] of Object.entries(after)) if (!expectedAfter.has(move)) expectedAfter.set(move, e);
-  const bound = !expectedAfter.has(pick.move);
-  const mine = expectedAfter.get(pick.move) ?? Math.min(...top.map((m) => m.expected));
-  const picks = b.picks.flatMap((p) => (expectedAfter.has(p.move) ? [expectedAfter.get(p.move)!] : []));
-  const high = Math.max(...top.map((m) => m.expected), ...picks);
-  const scored = [...expectedAfter]
-    .map(([move, expected]) => ({ move, expected, loss: Math.max(0, (high - expected) * 100) }))
-    .sort((a, b) => b.expected - a.expected);
-  const best = scored[0]!;
-  const loss = round(Math.max(0, (high - mine) * 100), 2);
-  if (bound && foundBest({ loss })) return null;
-  const [, side, , , , full] = b.fen.split(" ");
-  return {
-    ply: (Math.max(1, Number(full) || 1) - 1) * 2 + (side === "b" ? 1 : 0),
-    fen: b.fen,
-    move: pick.move,
-    best: best.move,
-    loss,
-    bestExp: round(best.expected, 3),
-    near: scored.filter((x) => x.loss <= FAIRPLAY.signals.nearPoints).length,
-    gap: scored.length > 1 ? round(scored[1]!.loss, 2) : null,
-    crowd: 0,
-    crowdFound: 0,
-    thinkMs: Math.round(pick.thinkMs),
-    away: 0,
-    legal: squadsLegalMoves(b.fen).length,
-    top: scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move),
-    ...(pick.engineToken ? { engineToken: true } : {}),
-    ...(pick.teammate ? { teammate: true } : {}),
-    ...(b.power ? { power: true } : {}),
-    ...(b.last && best.move.slice(2, 4) === b.last.slice(2, 4) ? { recapture: true } : {}),
-  };
+  return squadsPick({ ...b, legal: squadsLegalMoves(b.fen).length }, pick, top, after);
 }

@@ -11,8 +11,9 @@ engine users still cheating there: 92% locked (median 4 pool games); 68% of all 
 on the shipped code matches the first report exactly on the same seeds. `reports/anticheat-pool.md`, "Rerun on the shipped rules".
 
 **What changed**
-- `packages/anticheat`: the scorers moved from core (fair play's signals, 1 v 1's level, the boss results guard), the standard move record
-  and the 1 v 1 and crowd adapters (the lobby's `noteFair` builds picks with `crowdPicks`), and the decision (`decide.ts`).
+- `packages/anticheat`: the scorers moved from core (fair play's signals, 1 v 1's level, the boss results guard), the standard move record,
+  the 1 v 1, crowd and Squads adapters (`noteFair` builds picks with `crowdPicks`, Squads' `fairMoveOf` with `squadsPick`; #1129 merged
+  in), and the decision (`decide.ts`).
 - 1 v 1's review level pools quietly. The pool's row (`anticheat_pool`) keeps when they went in, a second pooling, the lock and their 1 v 1
   record then. Pool games are deep-checked first and read at the level they had. The lock comes at 2 times the review bars: a person
   reviews them for a ban, and their own moves are never scored again (1 v 1 treats them as a resident; the crowd's deep re-check skips
@@ -22,9 +23,8 @@ on the shipped code matches the first report exactly on the same seeds. `reports
   players we suspect of cheating. The pool tab and the digest name locked players.
 - Rank Protection's hook: `anticheat_events` holds `undone` (each pool game a release undid), `confirmed` (each ban) and `lifted`.
 - Calls: each mode keeps its own bars; only 1 v 1 pool games lock or release; the 50 v 50 score stays (the decision note).
-- Squads' adapter waits for #1129.
 
-**Tests:** anticheat `adapters.test.ts`, `decide.test.ts`; server "the silent pool" (7 tests), the pool's pairing in `duel-queue.test.ts`;
+**Tests:** anticheat `adapters.test.ts` (1 v 1, crowd, Squads), `decide.test.ts`; server "the silent pool" (7 tests), the pool's pairing in `duel-queue.test.ts`;
 e2e `fairplay.spec.ts` "silent pool in ranked 1 v 1" (local: pass), and the cheating account and engine pool tests (local: pass).
 
 **Checks changed (old → new):**

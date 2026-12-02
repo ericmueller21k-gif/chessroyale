@@ -2,11 +2,12 @@
  * HunChess AntiCheat's adapters (Dec 2): each mode's own moves or picks in, the standard record out (record.ts), so one scorer and one
  * decision read every mode. Ranked 1 v 1: a checked side of a game (the devices', our residents' program's or the deep check's numbers,
  * priced by Maia). 50 v 50 and raids: a round's picks, measured against the other real people picking in the same position (the lobby's
- * noteFair calls `crowdPicks`). Squads: its recording's picks, when that lands.
+ * noteFair calls `crowdPicks`). Squads: a half's picks with the judge's numbers from other parties' devices (server squads-fair.ts
+ * `fairMoveOf` calls `squadsPick`; docs/decisions/2026-12-02-squads-fairplay.md). The read side for both: `crowdGame`.
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelSkip, type DuelGameInput, type DuelMove, type DuelSource } from "./duel-fairplay.ts";
-import type { FairMove } from "./fairplay.ts";
+import { foundBest, type FairMove } from "./fairplay.ts";
 import { acSkipOf, type AcGame, type AcMode, type AcMove, type AcSource } from "./record.ts";
 
 // ---------------- Ranked 1 v 1 ----------------
@@ -209,6 +210,75 @@ export function crowdPicks(boards: readonly CrowdBoard[], people: ReadonlySet<st
     }
   }
   return out;
+}
+
+// ---------------- Squads: a half's picks ----------------
+
+/** A Squads board's position this half, as the recording has it (server squads-fair.ts FairBoard, its legal moves counted). */
+export interface SquadsPickBoard {
+  fen: string;
+  legal: number;
+  /** The move played before this position (recaptures); null at the board's start. */
+  last: string | null;
+  /** Blocks took some legal moves away this half (as a boss power's turn: never counted). */
+  power?: true;
+  /** Every person's pick on the board this half (the board's best is the highest of the judge's best and these). */
+  picks: readonly { move: string }[];
+}
+
+/** One person's Squads pick: think time, a Stockfish token's lines on their screen, a teammate's same pick made first. */
+export interface SquadsPickFacts {
+  move: string;
+  thinkMs: number;
+  engineToken?: true;
+  teammate?: true;
+}
+
+const round = (x: number, places: number) => Math.round(x * 10 ** places) / 10 ** places;
+
+/**
+ * The Squads adapter (the recording job's, #1129, moved in): a pick as fair play records it, once the judge's numbers are in. `top`: the
+ * board's top moves (the mover's expected score after each); `after`: each pick outside them that was scored. As 50 v 50's: the best is
+ * the highest of the judge's best and the board's picks, every scored move's loss in points from it. A pick outside the top moves with no
+ * score of its own is below every top move, so the lowest of them is a lower bound on its loss (the review's M1); it's recorded only when
+ * that bound is a miss, since a top list that flat (or short) can't tell a miss from a find. No crowd: teammates see each other's picks.
+ * Null: not recorded.
+ */
+export function squadsPick(b: SquadsPickBoard, pick: SquadsPickFacts, top: readonly { move: string; expected: number }[], after: Readonly<Record<string, number>>): FairMove | null {
+  if (!top.length) return null;
+  const expectedAfter = new Map(top.map((m) => [m.move, m.expected] as const));
+  for (const [move, e] of Object.entries(after)) if (!expectedAfter.has(move)) expectedAfter.set(move, e);
+  const bound = !expectedAfter.has(pick.move);
+  const mine = expectedAfter.get(pick.move) ?? Math.min(...top.map((m) => m.expected));
+  const picks = b.picks.flatMap((p) => (expectedAfter.has(p.move) ? [expectedAfter.get(p.move)!] : []));
+  const high = Math.max(...top.map((m) => m.expected), ...picks);
+  const scored = [...expectedAfter]
+    .map(([move, expected]) => ({ move, expected, loss: Math.max(0, (high - expected) * 100) }))
+    .sort((x, y) => y.expected - x.expected);
+  const best = scored[0]!;
+  const loss = round(Math.max(0, (high - mine) * 100), 2);
+  if (bound && foundBest({ loss })) return null;
+  const [, side, , , , full] = b.fen.split(" ");
+  return {
+    ply: (Math.max(1, Number(full) || 1) - 1) * 2 + (side === "b" ? 1 : 0),
+    fen: b.fen,
+    move: pick.move,
+    best: best.move,
+    loss,
+    bestExp: round(best.expected, 3),
+    near: scored.filter((x) => x.loss <= FAIRPLAY.signals.nearPoints).length,
+    gap: scored.length > 1 ? round(scored[1]!.loss, 2) : null,
+    crowd: 0,
+    crowdFound: 0,
+    thinkMs: Math.round(pick.thinkMs),
+    away: 0,
+    legal: b.legal,
+    top: scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move),
+    ...(pick.engineToken ? { engineToken: true } : {}),
+    ...(pick.teammate ? { teammate: true } : {}),
+    ...(b.power ? { power: true } : {}),
+    ...(b.last && best.move.slice(2, 4) === b.last.slice(2, 4) ? { recapture: true } : {}),
+  };
 }
 
 /** One stored crowd pick as the standard record (the judges' numbers; the deep re-check's, when it searched it, are the server's). */
