@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { engineTop, test, watchFor, bossAloneFromHome, openBossRaid, submitMove } from "./helpers.ts";
+import { chooseMove, engineMove, goesOn, phase, powers, submit, yourMove } from "./boss-battle.ts";
 import { MUSIC } from "@chessroyale/core";
 
 /**
@@ -10,8 +11,6 @@ import { MUSIC } from "@chessroyale/core";
  * on, each wave's squares shadowed 3 turns ahead, a pawn its fire reaches the first time charred (Eric, Nov 20; the test
  * switch aims the crowd's share at its pieces). And the admins' test trigger.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const banner = (p: Page, text: string) => p.locator(".fight-banner.power-cut", { hasText: text });
 
 /**
@@ -19,11 +18,11 @@ const banner = (p: Page, text: string) => p.locator(".fight-banner.power-cut", {
  * `step`: onto a burning tile when one's in reach), else the engine's best allowed move. Returns the move and the
  * squares where a pawn was left to burn.
  */
-async function play(page: Page, opts: { leave?: boolean; step?: boolean } = {}) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await page.waitForTimeout(300);
+async function playTurn(page: Page, opts: { leave?: boolean; step?: boolean } = {}) {
+  await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
-  const { fen, top } = await engineTop(page);
+  const ranked = await engineTop(page);
+  const { fen } = ranked;
   const { fire, allowed } = await page.evaluate(() => {
     const m = (window as any).match;
     return { fire: (m.boss?.powers?.fire ?? []) as { square: string; stage: number }[], allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
@@ -31,16 +30,7 @@ async function play(page: Page, opts: { leave?: boolean; step?: boolean } = {}) 
   const chess = new Chess(fen);
   // Never a move that ends the game: the test watches the candle's waves through turn 13, and the engine's best moves
   // can mate him before then (docs/decisions/2026-10-15-flaky-e2e-batch.md).
-  const goesOn = (mv: string) => {
-    const after = new Chess(fen);
-    after.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] });
-    return !after.isGameOver();
-  };
-  const legal = chess
-    .moves({ verbose: true })
-    .map((mv) => mv.from + mv.to + (mv.promotion ?? ""))
-    .filter((mv) => (!allowed || allowed.includes(mv)) && goesOn(mv));
-  const best = top.map((t) => t.move).find((mv) => legal.includes(mv)) ?? null;
+  const lasts = (mv: string) => goesOn(fen, mv);
   const mine = (sq: string) => {
     const pc = chess.get(sq as never);
     return !!pc && pc.color === chess.turn() && pc.type !== "k";
@@ -49,10 +39,10 @@ async function play(page: Page, opts: { leave?: boolean; step?: boolean } = {}) 
   const ablaze = fire.filter((t) => t.stage >= 3 && mine(t.square) && chess.get(t.square as never)?.type === "p").map((t) => t.square);
   const burning = fire.filter((t) => t.stage < 3).map((t) => t.square);
   let move: string | undefined;
-  // (Leave the piece: the best move that doesn't take it off, if the engine's is one; else any quiet one.)
-  if (opts.leave && ablaze.length) move = best && !ablaze.includes(best.slice(0, 2)) ? best : legal.find((mv) => !ablaze.includes(mv.slice(0, 2)) && !chess.get(mv.slice(2, 4) as never));
-  if (!move && opts.step) move = legal.find((mv) => burning.includes(mv.slice(2, 4)) && chess.get(mv.slice(0, 2) as never)?.type !== "k");
-  move ??= best ?? legal[0];
+  // (Leave the piece: the engine's best move that doesn't take it off; else a quiet one that doesn't: engineMove.)
+  if (opts.leave && ablaze.length) move = await engineMove(page, { wait: false, engine: ranked, keep: (mv) => lasts(mv) && !ablaze.includes(mv.slice(0, 2)) });
+  if (!move && opts.step) move = chooseMove(fen, { allowed, keep: (mv, m) => lasts(mv) && burning.includes(m.to) && m.piece !== "k" }) ?? undefined;
+  move ??= await engineMove(page, { wait: false, engine: ranked, keep: lasts });
   const left = opts.leave && move ? ablaze.filter((sq) => !move!.startsWith(sq)) : [];
   // (A burn shows for a moment as the boss's turn begins: watched for from before the move, so it's never missed. So does
   // a char, the candle's first hit on a piece.)
@@ -64,11 +54,7 @@ async function play(page: Page, opts: { leave?: boolean; step?: boolean } = {}) 
         charLine: { selector: ".boss-dock-status", text: /Charred! One more burns (it|them)|burnt, \w+ charred/ },
       })
     : null;
-  await page.evaluate((mv) => {
-    const m = (window as any).match;
-    if (m.phase.kind === "play" && mv) m.submit(mv);
-  }, move ?? null);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
+  await submit(page, move, undefined, 20_000);
   return { move, left, burn };
 }
 
@@ -163,19 +149,20 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Grex");
   await expect(page.locator(".rage-meter")).toBeVisible();
 
-  await play(page);
+  await playTurn(page);
   // As the second turn begins: SPARKLER! (a tile on your half, at its first stage, counting 3), then RAGE!.
   await expect(banner(page, "SPARKLER!")).toBeVisible({ timeout: 30_000 });
   // (His name on the banner is Grex, never his old Grex.)
   await expect(banner(page, "SPARKLER!").locator(".kc-label")).toHaveText("Grex");
-  // (Eric, Nov 28: one face for his name, the title and its line; the title's lines one size, inside the words' share.)
+  // (Eric, Nov 29: the old look, his name in the pixel face and the title in the heavy italic; Nov 28's fit: the title's lines one
+  // size, inside the words' share.)
   const look = await banner(page, "SPARKLER!").evaluate((b) => {
     const face = (s: string) => getComputedStyle(b.querySelector(s)!).fontFamily;
     const words = b.querySelector<HTMLElement>(".kc-words")!;
     const lines = [...b.querySelectorAll<HTMLElement>(".kc-line")];
-    return { faces: new Set([face(".kc-label"), face(".kc-text"), face(".fb-sub")]).size, sizes: new Set(lines.map((l) => getComputedStyle(l).fontSize)).size, widest: Math.max(...lines.map((l) => l.scrollWidth)), room: words.clientWidth, share: parseFloat(getComputedStyle(words).maxWidth) };
+    return { name: face(".kc-label"), title: face(".kc-text"), sizes: new Set(lines.map((l) => getComputedStyle(l).fontSize)).size, widest: Math.max(...lines.map((l) => l.scrollWidth)), room: words.clientWidth, share: parseFloat(getComputedStyle(words).maxWidth) };
   });
-  expect(look.faces, "one face").toBe(1);
+  expect([look.name, look.title], "the pixel name, the heavy italic title").toEqual([expect.stringContaining("Press Start 2P"), expect.stringContaining("Arial Black")]);
   expect(look.sizes, "the title's lines one size").toBe(1);
   expect(look.widest, "each line inside the words").toBeLessThanOrEqual(look.room + 1);
   expect(look.room, "the words inside their share").toBeLessThanOrEqual(look.share + 1);
@@ -189,7 +176,7 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
   await expect(page.locator(`.power-board .pw-fire[data-square="${p2.fire[0].square}"] .pw-count`)).toHaveText("3");
 
   // Step onto it if a piece can (the God King's warning, once a match).
-  await play(page, { step: true });
+  await playTurn(page, { step: true });
   // The Roman candle: its banner, Grex on the middle of the board, the row of pips in his boss card filling as he fires.
   await expect(banner(page, "ROMAN CANDLE!")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".pm-rex")).toBeVisible({ timeout: 5_000 });
@@ -231,7 +218,7 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
     // (The match can end early: a mate.)
     await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/play|results/);
     if ((await phase(page)) !== "play") break;
-    const r = await play(page, { leave: !leftOne || !charredOne });
+    const r = await playTurn(page, { leave: !leftOne || !charredOne });
     if (r.left.length) {
       // It burns as the boss's turn begins (unless it shields the king: then its tile fizzles): flames over its square,
       // the countdown at 0, the dock says so.
@@ -305,20 +292,31 @@ test("a raid's reveal draws the char marks as they were before the fire: a piece
   await page.evaluate(() => {
     const w = window as any;
     w.__rev = {};
+    // (And every boss turn's fire, read on its frames, not caught by the test's poll: a quick turn passed between two polls on a busy
+    // machine, main run 46203929380. LESSONS: a test never waits to catch a moment live.)
+    w.__fire = {};
     const tick = () => {
       const m = w.match;
       if (m?.phase.kind === "reveal" && m.boss) {
         const seen = (w.__rev[m.boss.crowdMoves] ??= []);
         for (const e of document.querySelectorAll(".hb-board piece.pw-charred")) if (!seen.includes((e as HTMLElement).dataset.square)) seen.push((e as HTMLElement).dataset.square);
       }
+      if (m?.phase.kind === "boss" && m.boss) w.__fire[m.boss.crowdMoves] = JSON.parse(JSON.stringify(m.boss.powers?.burnt ?? []));
       if (m?.phase.kind !== "results") requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   type Burn = { turn: number; square: string; piece?: string; charred?: string; hits?: number };
-  let checked = 0;
+  // Read afterward from what the frames kept: each boss turn's chars against the reveal before it.
+  const chars = () =>
+    page.evaluate(() => {
+      const w = window as any;
+      return Object.entries(w.__fire as Record<string, Burn[]>).flatMap(([turn, burnt]) =>
+        burnt.filter((b) => b.turn === Number(turn) && b.charred && (b.hits ?? 1) === 1).map((b) => ({ turn: Number(turn), square: b.square, rev: (w.__rev as Record<number, string[]>)[Number(turn)] ?? null })),
+      );
+    });
   const stopAt = Date.now() + 5 * 60_000;
-  while (Date.now() < stopAt && !checked && (await phase(page)) !== "results") {
+  while (Date.now() < stopAt && !(await chars()).length && (await phase(page)) !== "results") {
     const k = await phase(page);
     if (k === "play") {
       await page
@@ -330,19 +328,16 @@ test("a raid's reveal draws the char marks as they were before the fire: a piece
           if (m.phase.kind === "play" && m.phase.board.fen === fen) m.submit(top.move);
         })
         .catch(() => undefined);
-    } else if (k === "boss") {
-      // The fire this turn: a piece charred the first time was never drawn charred on the reveal before it.
-      const s = await page.evaluate(() => ({ turn: (window as any).match.boss.crowdMoves as number, burnt: ((window as any).match.boss.powers?.burnt ?? []) as Burn[], rev: (window as any).__rev as Record<number, string[]> }));
-      const chars = s.burnt.filter((b) => b.turn === s.turn && b.charred && (b.hits ?? 1) === 1);
-      if (chars.length) {
-        expect(s.rev[s.turn], `the reveal of turn ${s.turn} was watched`).toBeTruthy();
-        for (const b of chars) expect(s.rev[s.turn], `${b.square}, charred by turn ${s.turn}'s fire, drawn charred on its reveal`).not.toContain(b.square);
-        checked++;
-      }
     }
     await page.waitForTimeout(150);
   }
-  expect(checked, "a piece left on the candle's fire was charred").toBeGreaterThan(0);
+  // The fire's first chars: each was never drawn charred on the reveal before it.
+  const found = await chars();
+  expect(found.length, "a piece left on the candle's fire was charred").toBeGreaterThan(0);
+  for (const c of found) {
+    expect(c.rev, `the reveal of turn ${c.turn} was watched`).toBeTruthy();
+    expect(c.rev, `${c.square}, charred by turn ${c.turn}'s fire, drawn charred on its reveal`).not.toContain(c.square);
+  }
 });
 
 test("on a computer the dock is under the board at every width, the board and dock on screen, the God King beside it", async ({ page }) => {
@@ -405,7 +400,7 @@ test("an admin's test trigger against Ginger, pressed during your turn: the bliz
   expect((await powers(page)).allowed).toBeNull();
   // (The blizzard's and a thaw's banners are up for 1.3 s, Oct 16: watched for from before they can appear.)
   const blizzard = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /BLIZZARD!/ } });
-  await play(page);
+  await playTurn(page);
   await expect.poll(async () => (await blizzard.seen()).banner, { timeout: 30_000 }).toBe(true);
   await expect(banner(page, "RAGE!")).toHaveCount(0);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
@@ -413,25 +408,25 @@ test("an admin's test trigger against Ginger, pressed during your turn: the bliz
   expect((await powers(page)).allowed.length).toBeGreaterThan(0);
   // Under way through its three turns (Oct 12): the thaw, then the ice gone.
   const thawing = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /THAWING!/ } });
-  await play(page);
+  await playTurn(page);
   await expect.poll(async () => (await thawing.seen()).banner, { timeout: 30_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect(btn).toHaveAccessibleName("Ultimate under way (testing)");
   const thawed = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /THAWED!/ } });
-  await play(page);
+  await playTurn(page);
   await expect.poll(async () => (await thawed.seen()).banner, { timeout: 30_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect(btn).toHaveAccessibleName("Ultimate under way (testing)");
   expect((await powers(page)).allowed).toBeNull();
   // Over as the next turn begins: the meter emptied (filling again), the trigger ready, and the blizzard comes again.
-  await play(page);
+  await playTurn(page);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect(btn).toHaveAccessibleName("Trigger ultimate (testing)");
   expect((await powers(page)).rage).toBeLessThan(0.5);
   await btn.click();
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   const again = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /BLIZZARD!/ } });
-  await play(page);
+  await playTurn(page);
   await expect.poll(async () => (await again.seen()).banner, { timeout: 30_000 }).toBe(true);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   expect((await powers(page)).ults).toBe(2);
@@ -443,7 +438,7 @@ test("an admin's test trigger against Boingo, pressed while the boss thinks: the
   await page.goto("/?debug&clock=40&bossMoves=6&boss=clown");
   await bossAloneFromHome(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await play(page);
+  await playTurn(page);
   await expect(page.locator(".boss-screen .ult-test")).toBeVisible({ timeout: 10_000 });
   await page.locator(".boss-screen .ult-test").click();
   // (Pressed before its move: the funhouse as your turn begins; pressed as its move landed: the turn after.)
@@ -451,7 +446,7 @@ test("an admin's test trigger against Boingo, pressed while the boss thinks: the
   const fun = banner(page, "FUNHOUSE!");
   for (let i = 0; i < 2 && !(await fun.isVisible()); i++) {
     if (await fun.waitFor({ timeout: 15_000 }).then(() => true, () => false)) break;
-    if ((await phase(page)) === "play") await play(page);
+    if ((await phase(page)) === "play") await playTurn(page);
   }
   await expect(fun).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");

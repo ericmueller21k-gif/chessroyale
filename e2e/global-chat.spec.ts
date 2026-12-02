@@ -229,7 +229,9 @@ async function goIntoCircus(p: Page) {
       else (window as unknown as { __townGlide?: (to: string) => void }).__townGlide?.("tiger");
     });
   }
-  await expect.poll(() => homeAt(p, "tiger")).not.toBeNull();
+  // (Up to 20 s, as town.spec's toBabur: the glide lands, then the circus's district loads and is drawn; on a busy runner that took
+  // over the default 5 s: main's run on fdc901ea, Dec 1.)
+  await expect.poll(() => homeAt(p, "tiger"), { message: "Babur's Circus comes into view (the glide landed)", timeout: 20_000 }).not.toBeNull();
   const card = p.getByRole("dialog", { name: "Babur's Circus", exact: true });
   // (The tap on the frame its point came from: `tapInTown`, Nov 14.)
   await tapInTown(p, "home", "tiger", card);

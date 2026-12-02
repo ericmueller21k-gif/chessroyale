@@ -8,7 +8,7 @@
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
 import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
-import { N, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -88,8 +88,8 @@ export const LOT = 4;
 export const ARENA = 5;
 /** (The street town, the north edge round) A wall's or a plinth's square on the plaza: paved, not walked on. */
 export const WALL = 6;
-/** Each square's ground (index r * N + c). */
-export const groundAt = new Uint8Array(N * N);
+/** Each square's ground (index r * TOWN_W + c). */
+export const groundAt = new Uint8Array(TOWN_W * TOWN_D);
 
 /** A chess table: its square (solid) and its two stools (walkable), west and east of it, facing each other across it. */
 export interface Table {
@@ -117,13 +117,15 @@ export interface Prop {
   table: number;
   /** A front's building, its index in STREET_BUILDINGS (street.ts); -1 for anything else. */
   lot?: number;
+  /** (The test plan: plan.ts `doublePlan`) A plan's prop of a later copy: its picture goes under that copy's name (pictures.ts). */
+  copy?: number;
 }
 const tables: Table[] = [];
 const props: Prop[] = [];
 /** Squares something in the park stands on (walked round). */
-const parkSolid = new Uint8Array(N * N);
+const parkSolid = new Uint8Array(TOWN_W * TOWN_D);
 /** The street town's lamps' squares: a boss passes one in its own wander box (round it, in front), never stopping there. */
-const lampSq = new Uint8Array(N * N);
+const lampSq = new Uint8Array(TOWN_W * TOWN_D);
 /**
  * The street town (Nov 5): its ground, its park's tables, the fountain and every prop (trees, benches, lamps, the gardens' hedges,
  * bushes, beds and sheds) as the plan has them (street.ts). Walked round: the trees, benches, lamps, tables, sheds and the
@@ -133,16 +135,16 @@ const lampSq = new Uint8Array(N * N);
 {
   groundAt.set(STREET_GROUND);
   for (const t of STREET_TABLES) tables.push({ i: tables.length, c: t.c, r: t.r, stools: [{ c: t.c - 1, r: t.r }, { c: t.c + 1, r: t.r }] });
-  for (const f of STREET_FOUNTAIN) parkSolid[f.r * N + f.c] = 1;
+  for (const f of STREET_FOUNTAIN) parkSolid[f.r * TOWN_W + f.c] = 1;
   for (const p of STREET_PROPS) {
     const c = wrapI(Math.round(p.x));
     const r = wrapI(Math.round(p.y));
     // (The fountain's square is its front left one, as in today's park.)
     const sq = p.kind === "fountain" ? { c: Math.floor(p.x), r: Math.ceil(p.y) } : { c, r };
     const table = p.kind === "table" ? tables.findIndex((t) => t.c === c && t.r === r) : -1;
-    if (p.kind === "tree" || p.kind === "bench" || p.kind === "lamp" || p.kind === "table" || p.kind === "shed") parkSolid[sq.r * N + sq.c] = 1;
-    if (p.kind === "lamp") lampSq[sq.r * N + sq.c] = 1;
-    props.push({ kind: p.kind, c: sq.c, r: sq.r, x: p.x, y: p.y, v: p.v, table });
+    if (p.kind === "tree" || p.kind === "bench" || p.kind === "lamp" || p.kind === "table" || p.kind === "shed") parkSolid[sq.r * TOWN_W + sq.c] = 1;
+    if (p.kind === "lamp") lampSq[sq.r * TOWN_W + sq.c] = 1;
+    props.push({ kind: p.kind, c: sq.c, r: sq.r, x: p.x, y: p.y, v: p.v, table, ...(p.copy ? { copy: p.copy } : {}) });
   }
   // The everyday buildings' fronts, each on its lot's front line, centred on the lot. Seam Avenue's own (facing west) need round 3's
   // turn of the camera: till then each stands in facing the camera as every other front does, on its lot's south edge
@@ -458,9 +460,9 @@ export function spriteAnim(p: Person, now: number): SpriteAnim {
   return p.walker.moving() ? "walk" : "idle";
 }
 
-/** Which home stands on each square (index r * N + c), or null. */
-export const plotAt: (Home | null)[] = new Array(N * N).fill(null);
-for (const h of HOMES) for (let dr = -h.hd; dr <= h.hd; dr++) for (let dc = -h.hw; dc <= h.hw; dc++) plotAt[wrapI(h.cy + dr) * N + wrapI(h.cx + dc)] = h;
+/** Which home stands on each square (index r * TOWN_W + c), or null. */
+export const plotAt: (Home | null)[] = new Array(TOWN_W * TOWN_D).fill(null);
+for (const h of HOMES) for (let dr = -h.hd; dr <= h.hd; dr++) for (let dc = -h.hw; dc <= h.hw; dc++) plotAt[wrapI(h.cy + dr) * TOWN_W + wrapI(h.cx + dc)] = h;
 
 /**
  * A square you can stand on: not a home's plot, not the Colosseum's ground, nothing in the park standing on it (a stool is a square
@@ -472,7 +474,7 @@ export const walkable = (c: number, r: number): boolean => {
   const cc = colI(c);
   // (Off the world: past the street town's north or south edge.)
   if (rr < 0 || cc < 0) return false;
-  const k = rr * N + cc;
+  const k = rr * TOWN_W + cc;
   return groundAt[k]! <= GRASS && !parkSolid[k];
 };
 /** Whether square (c, r) is in a boss's wander box (the street town: its square's middle inside; its foot stays inside). */
@@ -503,7 +505,7 @@ export function homeNear(c: number, r: number): Home | null {
   const cc = colI(c);
   const rr = rowI(r);
   if (cc < 0 || rr < 0) return null;
-  const on = plotAt[rr * N + cc];
+  const on = plotAt[rr * TOWN_W + cc];
   if (on) return on;
   let best: Home | null = null;
   let bestD = Infinity;
@@ -530,15 +532,15 @@ const DIRS = [
  * `from` to the nearest square that `isGoal` takes, through squares `ok` takes.
  */
 export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok: (c: number, r: number) => boolean): Sq[] | null {
-  const start = from.r * N + from.c;
-  const prev = new Int32Array(N * N).fill(-1);
+  const start = from.r * TOWN_W + from.c;
+  const prev = new Int32Array(TOWN_W * TOWN_D).fill(-1);
   prev[start] = start;
   const q = [start];
   let found = -1;
   for (let qi = 0; qi < q.length; qi++) {
     const k = q[qi]!;
-    const c = k % N;
-    const r = (k - c) / N;
+    const c = k % TOWN_W;
+    const r = (k - c) / TOWN_W;
     if (k !== start && isGoal(c, r)) {
       found = k;
       break;
@@ -547,7 +549,7 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
       const nc = colI(c + dc);
       const nr = rowI(r + dr);
       if (nc < 0 || nr < 0) continue;
-      const nk = nr * N + nc;
+      const nk = nr * TOWN_W + nc;
       if (prev[nk] !== -1 || !ok(nc, nr)) continue;
       prev[nk] = k;
       q.push(nk);
@@ -555,7 +557,7 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
   }
   if (found < 0) return null;
   const path: Sq[] = [];
-  for (let k = found; k !== start; k = prev[k]!) path.push({ c: k % N, r: (k - (k % N)) / N });
+  for (let k = found; k !== start; k = prev[k]!) path.push({ c: k % TOWN_W, r: (k - (k % TOWN_W)) / TOWN_W });
   return path.reverse();
 }
 
@@ -1117,19 +1119,19 @@ export function taken(t: Town, c: number, r: number, except: Walker | null): boo
 
 /** Steps from `from` to every square (-1: no way there), around the homes; people don't block. */
 export function stepsFrom(from: Sq, ok: (c: number, r: number) => boolean = walkable): Int16Array {
-  const d = new Int16Array(N * N).fill(-1);
-  const start = from.r * N + from.c;
+  const d = new Int16Array(TOWN_W * TOWN_D).fill(-1);
+  const start = from.r * TOWN_W + from.c;
   d[start] = 0;
   const q = [start];
   for (let qi = 0; qi < q.length; qi++) {
     const k = q[qi]!;
-    const c = k % N;
-    const r = (k - c) / N;
+    const c = k % TOWN_W;
+    const r = (k - c) / TOWN_W;
     for (const [dc, dr] of DIRS) {
       const nc = colI(c + dc);
       const nr = rowI(r + dr);
       if (nc < 0 || nr < 0) continue;
-      const nk = nr * N + nc;
+      const nk = nr * TOWN_W + nc;
       if (d[nk] !== -1 || !ok(nc, nr)) continue;
       d[nk] = d[k]! + 1;
       q.push(nk);
@@ -1158,7 +1160,7 @@ export function spotNear(t: Town, w: Walker, at: Sq, beside: boolean, ok?: (c: n
         const c = colI(at.c + dc);
         const r = rowI(at.r + dr);
         if (c < 0 || r < 0) continue;
-        const s = d[r * N + c]!;
+        const s = d[r * TOWN_W + c]!;
         if (s < 0 || s >= bestD || !walkable(c, r) || taken(t, c, r, w) || (ok && !ok(c, r))) continue;
         best = { c, r };
         bestD = s;
@@ -1183,8 +1185,8 @@ export function destFor(t: Town, w: Walker, target: Target): Sq | null {
     let best: Sq | null = null;
     let bestK = Infinity;
     for (const s of APRON) {
-      const k = Math.round(Math.hypot(s.c - GATE_X, s.r - GATE_Y) * 1000) * 1000 + d[s.r * N + s.c]!;
-      if (d[s.r * N + s.c]! >= 0 && k < bestK && !taken(t, s.c, s.r, w)) {
+      const k = Math.round(Math.hypot(s.c - GATE_X, s.r - GATE_Y) * 1000) * 1000 + d[s.r * TOWN_W + s.c]!;
+      if (d[s.r * TOWN_W + s.c]! >= 0 && k < bestK && !taken(t, s.c, s.r, w)) {
         best = s;
         bestK = k;
       }
@@ -1216,15 +1218,15 @@ export function destFor(t: Town, w: Walker, target: Target): Sq | null {
     const d = stepsFrom(w.here());
     let best: Sq | null = null;
     for (const s of target.table.stools) {
-      const k = d[s.r * N + s.c]!;
-      if (k >= 0 && !taken(t, s.c, s.r, w) && (!best || k < d[best.r * N + best.c]!)) best = s;
+      const k = d[s.r * TOWN_W + s.c]!;
+      if (k >= 0 && !taken(t, s.c, s.r, w) && (!best || k < d[best.r * TOWN_W + best.c]!)) best = s;
     }
     return best ?? spotNear(t, w, target.table, true);
   }
   // A statue: its viewing square, or (someone stands there) the nearest free square beside it.
   if (target.kind === "statue") return spotNear(t, w, target.statue, false);
-  if (plotAt[target.r * N + target.c]) {
-    const h = plotAt[target.r * N + target.c]!;
+  if (plotAt[target.r * TOWN_W + target.c]) {
+    const h = plotAt[target.r * TOWN_W + target.c]!;
     return destFor(t, w, { kind: "home", home: h });
   }
   return spotNear(t, w, { c: target.c, r: target.r }, false);
@@ -1335,7 +1337,7 @@ function streetRoam(t: Town, b: Boss): void {
       const c = colI(x);
       const r = rowI(y);
       if (c < 0 || r < 0) continue;
-      if ((c !== rest.c || r !== rest.r) && walkable(c, r) && d[r * N + c]! > 0 && !taken(t, c, r, w)) targets.push({ c, r });
+      if ((c !== rest.c || r !== rest.r) && walkable(c, r) && d[r * TOWN_W + c]! > 0 && !taken(t, c, r, w)) targets.push({ c, r });
     }
   if (!targets.length) return;
   const far = pick(t, targets);
@@ -1344,7 +1346,7 @@ function streetRoam(t: Town, b: Boss): void {
   if (out && back) w.go([...out, ...back]);
 }
 /** A square a home's boss may walk over in the street town: its wander box's, walkable or a lamp's (it passes those, never stopping). */
-export const bossWalks = (h: Home, c: number, r: number): boolean => inWander(h, c, r) && (walkable(c, r) || !!lampSq[wrapI(r) * N + wrapI(c)]);
+export const bossWalks = (h: Home, c: number, r: number): boolean => inWander(h, c, r) && (walkable(c, r) || !!lampSq[wrapI(r) * TOWN_W + wrapI(c)]);
 
 function botsWander(t: Town, now: number): void {
   const f = TOWN_FEEL;
@@ -1384,10 +1386,10 @@ function botsWander(t: Town, now: number): void {
  * persist there"): the park with its tables, the walk and the Colosseum's apron, as wide as the park, off the bosses'
  * roaming ground.
  */
-export const inSquare = (c: number, r: number): boolean => rowI(r) >= 0 && colI(c) >= 0 && SQUARE_AREA[rowI(r) * N + colI(c)] === 1;
-const SQUARE_AREA = new Uint8Array(N * N);
+export const inSquare = (c: number, r: number): boolean => rowI(r) >= 0 && colI(c) >= 0 && SQUARE_AREA[rowI(r) * TOWN_W + colI(c)] === 1;
+const SQUARE_AREA = new Uint8Array(TOWN_W * TOWN_D);
 // The street town (Nov 5): the bots walk the streets, the sidewalks and the park, never a boss's wander box (so never a door square).
-for (let k = 0; k < N * N; k++) if (groundAt[k]! <= GRASS && !HOMES.some((h) => bossGround(h, k % N, Math.floor(k / N)))) SQUARE_AREA[k] = 1;
+for (let k = 0; k < TOWN_W * TOWN_D; k++) if (groundAt[k]! <= GRASS && !HOMES.some((h) => bossGround(h, k % TOWN_W, Math.floor(k / TOWN_W)))) SQUARE_AREA[k] = 1;
 
 /**
  * A bot's door: a sidekick's is its boss's home's (the middle of its front: its plot's front row, where the bosses start
@@ -1622,6 +1624,24 @@ function pickLines(t: Town): void {
   }
 }
 
+/**
+ * One of the server's (a real player, or a ranked game's player at a table: `remote`) who has left the town: `home` until the server
+ * lists them again. The pictures made for them go with them (render.ts `forgetTags`, `forgetLook`). A bot at home is only taking
+ * its turn: it comes back out, and keeps its own.
+ */
+export const hasLeft = (p: Pick<Person, "remote" | "home">): boolean => !!p.remote && p.home;
+
+/**
+ * (render.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
+ * now (`failed`: its picture's maker threw, picture-service.ts `failedNow`). A failed one's line is given up: the next tick picks
+ * the boss another, and it says that one once its bubble is made. Until Nov 28 a boss waited for a failed bubble for the rest of
+ * the visit, saying nothing (the delta review of phase 2: a phone out of canvas memory for a moment).
+ */
+export function lineBubble(b: Boss, ready: boolean, failed: boolean): void {
+  b.lineReady = ready;
+  if (!ready && failed) b.nextLine = null;
+}
+
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */
 export function walkYou(t: Town, target: Target): boolean {
   const to = destFor(t, t.you.walker, target);
@@ -1672,11 +1692,11 @@ export function tableFor(t: Town, bot: Person): Meeting | null {
   for (const tb of TABLES) {
     const [s0, s1] = tb.stools;
     if (!freeFor(t, s0, t.you.walker, bot.walker) || !freeFor(t, s1, t.you.walker, bot.walker)) continue;
-    const y0 = dy[s0.r * N + s0.c]!;
-    const y1 = dy[s1.r * N + s1.c]!;
+    const y0 = dy[s0.r * TOWN_W + s0.c]!;
+    const y1 = dy[s1.r * TOWN_W + s1.c]!;
     const [yours, theirs] = y1 >= 0 && (y0 < 0 || y1 < y0) ? [s1, s0] : [s0, s1];
-    const a = dy[yours.r * N + yours.c]!;
-    const b = db[theirs.r * N + theirs.c]!;
+    const a = dy[yours.r * TOWN_W + yours.c]!;
+    const b = db[theirs.r * TOWN_W + theirs.c]!;
     if (a < 0 || b < 0 || a + b >= bestD) continue;
     bestD = a + b;
     best = { bot, table: tb, yours, theirs };

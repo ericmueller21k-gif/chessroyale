@@ -6,8 +6,7 @@ The Colosseum's sounds (packages/app/public/sounds/colosseum/; credits in its CR
   loud"), a gentle high-shelf cut so the clangs sound duller and farther, mono, 22.05 kHz, 40 kb/s CBR (about 18 MB
   for the hour: a constant bitrate so the game can start it anywhere with a Range request), and no cover image.
   Leveled as an ambient bed: its average 15 dB under a move, quiet enough to talk over.
-- cheer.mp3: a crowd erupting and settling (3.5 s, a queen taken): Gregor Quendel's strong cheering (CC BY 4.0) with
-  Sandermotions' applause (CC0).
+(The crowd's cheer for a queen taken, cheer.mp3, was removed on Dec 1, 2026: Eric, "it's just obnoxious after testing it".)
 
 The first round's candidates (our synthesized beds, clangs, gasp and boo) are in git history: commits 7ae46b82 and
 c02749b8.
@@ -15,8 +14,8 @@ c02749b8.
 Leveled as the game levels its sounds (piece-sounds.py's `loudness`: the loudest 30 ms through a phone speaker's
 200 Hz high-pass and the game's 6 kHz low-pass), relative to a move (sounds/move.mp3).
 
-    # the recordings in one folder (Gladiator.mp3 from Eric; the others' URLs are in SOURCES below):
-    python3 scripts/crowd-sounds.py --sources <dir> [ambient] [cheer] [--out <dir>]
+    # the recording in a folder (Gladiator.mp3, from Eric):
+    python3 scripts/crowd-sounds.py --sources <dir> [ambient] [--out <dir>]
     # Needs numpy, scipy and ffmpeg. The hour takes a few minutes and about 4 GB of memory.
 """
 import argparse, glob, math, os, subprocess, sys
@@ -128,19 +127,8 @@ def rms(x):
 # --- The recordings ---------------------------------------------------------------------------------------------
 
 # file name (as supplied or downloaded) -> where it is, who made it, its license (credits: sounds/colosseum/CREDITS.md).
-OGA = "https://opengameart.org/content/"
-QUENDEL = "Gregor Quendel - Crowd Cheering Sounds - "
 SOURCES = {
     "Gladiator.mp3": dict(title="Gladiator arena ambience", url="supplied by Eric (Oct 31, 2026)", author="", license="royalty free"),
-    "277021_sandermotions_applause-2.wav": dict(
-        title="applause-2", url="https://freesound.org/people/Sandermotions/sounds/277021/ (copy: "
-        "https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav)", author="Sandermotions", license="CC0 1.0"),
-    QUENDEL + "03 - Strong cheering - I.mp3": dict(
-        title="Free Crowd Cheering Sounds, 03 - Strong cheering - I", url=OGA + "free-crowd-cheering-sounds",
-        author="Gregor Quendel", license="CC BY 4.0"),
-    QUENDEL + "04 - Strong cheering - II - Short.mp3": dict(
-        title="Free Crowd Cheering Sounds, 04 - Strong cheering - II - Short", url=OGA + "free-crowd-cheering-sounds",
-        author="Gregor Quendel", license="CC BY 4.0"),
 }
 
 
@@ -149,25 +137,6 @@ def src(name, sr=SR):
     if not hits:
         sys.exit(f"{name} not found under {ARGS.sources}: {SOURCES[name]['url']}")
     return load(hits[0], sr)
-
-
-# --- The cheer --------------------------------------------------------------------------------------------------
-
-def cheer():
-    """
-    Gregor Quendel's strong cheering (a big crowd; CC BY 4.0): track 04 from just before its loudest, made to burst in
-    (a 0.12 s rise) and settle over three seconds, with track 03's peak under it a beat later and Sandermotions'
-    applause (CC0) for the hands. Leveled to a move.
-    """
-    dur = 3.5
-    n = int(dur * SR)
-    a = cut(src(QUENDEL + "04 - Strong cheering - II - Short.mp3"), 5.2, dur)
-    b = cut(src(QUENDEL + "03 - Strong cheering - I.mp3"), 6.4, dur)
-    c = cut(src("277021_sandermotions_applause-2.wav"), 1.2, dur)
-    mix = place(n, [(0.0, a / rms(a), 1.0), (0.08, b / rms(b), 0.6), (0.05, c / rms(c), 0.35)])
-    t = np.arange(n) / SR
-    mix *= np.exp(-np.clip(t - 1.0, 0, None) / 1.1)
-    return fade(filt(mix, "highpass", 150), 0.12, 0.4)
 
 
 # --- The ambient ------------------------------------------------------------------------------------------------
@@ -256,17 +225,7 @@ def main():
     out = ARGS.out or os.path.join(SOUNDS, "colosseum")
     os.makedirs(out, exist_ok=True)
     target = loudness(load(os.path.join(SOUNDS, "move.mp3")))
-    names = ARGS.names or ["cheer", "ambient"]
-    if "cheer" in names:
-        x = cheer()
-        path = os.path.join(out, "cheer.mp3")
-        x *= 10 ** ((target - loudness(x)) / 20)
-        encode(x, path)
-        x *= 10 ** ((target - loudness(load(path))) / 20)  # the mp3 shifts it a little: level what's heard, once more
-        if 20 * math.log10(np.abs(x).max()) > -1:
-            sys.exit("cheer: would clip")
-        encode(x, path)
-        print(f"cheer    {len(x) / SR:.2f} s  loudest 30 ms {loudness(load(path)):.1f} dB (move {target:.1f})  {os.path.getsize(path) // 1024} KB")
+    names = ARGS.names or ["ambient"]
     if "ambient" in names:
         sr = AMB_SR
         x = ambient()

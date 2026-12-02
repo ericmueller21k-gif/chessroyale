@@ -3,9 +3,11 @@ import { dashLobby } from "./bosses/dash.ts";
 import { chandyLobby } from "./bosses/chandy.ts";
 import { SERVER_LOST_MS, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
+import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, packParties, type FairMove } from "@chessroyale/core";
+import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
+import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
@@ -18,26 +20,17 @@ import {
   bossTurnShowMs,
   bossThinkMs,
   fireShows,
-  landedEarlyMs,
-  fullMoonMs,
-  gingerTurnMs,
-  zebraTurnMs,
-  bigboyTurnMs,
-  chandyTurnMs,
-  strangerTurnMs,
+  bossTurnHoldMs,
+  turnHoldKey,
   dodgeSeen,
   dodgeOver,
   popOffMs,
   popOffPending,
-  folioTurnMs,
-  sawyerTurnMs,
   birdieTurnMs,
   birdieImpactMs,
   powerWinShowMs,
   landsAfterHisMove,
-  PASS_WAIT,
-  powerMomentMs,
-  hopperStepKind,
+  stepIs,
   lastStandMs,
   queenSlain,
   legalMoves,
@@ -48,7 +41,8 @@ import {
   maskedFen,
   toSan,
   type BoardRound,
-  type WaterAsk,
+  type DueStep,
+  type NetBossStep,
   type HoopsAsk,
   type CreaseAsk,
   type StormAsk,
@@ -213,6 +207,8 @@ export interface Human {
   admin?: boolean;
   /** Its app plays a boss request's seed (hello's `seeded`): it may check the boss's moves, and have its own compared (BOSS_CHECK). */
   seeded?: true;
+  /** Its app answers a boss request's `step` (hello's `steps`): only such a device is asked one (never a tab left open across a deploy). */
+  steps?: true;
   /**
    * Its Maia is loaded (`maiaReady`; forgotten on a reconnect, which the app answers again, and when it says its Maia failed): it may
    * check his Maia moves, and as the host play them (N1).
@@ -220,6 +216,8 @@ export interface Human {
   maiaReady?: true;
   /** Maia's files are saved on it (its speed report): a phone may then be told to load Maia to check his moves (BOSS_CHECK.loaders). */
   maiaSaved?: true;
+  /** A touchscreen with a tablet-size screen (its speed report): fast enough, it checks and hosts like a computer (`computerLike`). */
+  tablet?: true;
   /**
    * A resident's seat (users.resident, as the Durable Object found on its hello; residents.ts): the host rule passes over it while a
    * real person is connected (pickHost), and a lobby of residents alone never asks the engine server (residentsOnly).
@@ -338,6 +336,16 @@ export interface LiveMatchBoard {
   ply: number;
 }
 
+/**
+ * A person's 50 v 50 record as the lobby keeps it for the mode ranks (LobbyRecord.modes; mode-ranks.ts modeSeatOf): what the other
+ * players' expected results need, as read when they took their seat.
+ */
+export interface ModeSeat {
+  rating: number;
+  rd: number;
+  lastAt: number | null;
+}
+
 export interface LobbyRecord {
   code: string;
   createdAt: number;
@@ -409,6 +417,12 @@ export interface LobbyRecord {
   /** Signed-in players' account ids (by player id), so results go on their profiles. */
   accounts?: Record<string, string>;
   /**
+   * The mode ranks (PR 3, Nov 30; mode-ranks.ts): in a public 50 v 50 while they're recorded, each person's 50 v 50 record as read when
+   * they took their seat (by player id; never a practice seat's, never an app's word): the other players' ratings as this match saw
+   * them, and the level a bot plays at in their seat if they leave (giveSeat).
+   */
+  modes?: Record<string, ModeSeat>;
+  /**
    * A Battle Tower party's floor's ends for its members' copies, waiting to be written (lobby-do.ts writeTowerEnds; server tower.ts
    * partyFloorWrite), one a member; `failedAt`: its first failed try (a crate's grant stops holding it up MATCH_SAVE.strictMinutes on).
    */
@@ -437,17 +451,17 @@ export interface LobbyRecord {
   bossKey?: string;
   bossStumble?: boolean;
   /**
-   * How the boss's own move is played (the runner's bossMoveKind: "best" is a power's follow-up its engine search
-   * scored, Wrangler's reply to the showdown's duel). "funhouse": the host plays the crowd's move for Boingo (his
-   * ultimate); "extra": it plays Hollow's extra move; "bounce": it picks Big Boy's Big Bounce; "tusks", "fuse" and
-   * "slam": it picks Alfil's cast (the pair), his fusion's square and his Slam's lift; "hop": which pawn of Chub & Chirp's hops.
-   * "carrots": Chub & Chirp's Carrot Patch cast (his whole turn; no host asked: the placement is the server's).
-   * "repaint": it picks Smudgy's Repaint pair (his whole turn). "water": it places the hippo gardener's watering (his whole turn).
-   * (The circus tiger's hoops come with his move: asked with it, the request's `hoops`.)
+   * How the boss's own move is played (the runner's bossMoveKind: "best" is a power's follow-up its engine search scored, Wrangler's
+   * reply to the showdown's duel); none while a step of his battle is asked (`step`). (The circus tiger's hoops come with his move:
+   * asked with it, the request's `hoops`.)
    */
-  bossKind?: "elo" | "stumble" | "stagger" | "best" | "funhouse" | "extra" | "bounce" | "tusks" | "fuse" | "slam" | "hop" | "carrots" | "repaint" | "water" | "queenlock";
-  /** Big Boy's Big Bounce, Alfil's fusion and Slam, the hopper's hop: the candidates the host was sent (the answer must be one of them). */
-  bounceCandidates?: string[];
+  bossKind?: ReturnType<MatchRunner["bossMoveKind"]>;
+  /**
+   * A step of his battle that isn't his move, asked of the host (the runner's nextStep; BossRules.steps): the request's `step` as sent
+   * (its ask worked out once), and `crowdMove` (BossStep.crowdMove: Boingo's funhouse, asked as his own move is). Its answer lands
+   * through the step's own checks (applyStep) and shows for the step's own time (stepShowMs).
+   */
+  step?: NetBossStep & { crowdMove?: true };
   /** The boss's move, held until it has "thought" long enough (your queen banner plays first), and when that is. */
   bossPending?: string;
   /** What came with that move (Wrangler's drag or showdown line-up), held with it. */
@@ -473,6 +487,8 @@ export interface LobbyRecord {
   birdieAt?: { turn: number; at: number };
   /** When Dash's pop-off or "Hang on" hold began (his thinking's start, server time), for that battle and crowd turn (DashView popOff.since). */
   popOffAt?: { key: string; at: number };
+  /** When his turn's first thinking began (a step's or his move's, server time), for that turn (turnHoldKey): his turn holds once from it. */
+  holdAt?: { key: string; at: number };
   bossIntroDone?: boolean;
   /**
    * The boss's brain for this battle, decided as it begins (bossBrainFor; BOSS_BRAIN): Maia (with its rating, and the
@@ -751,8 +767,8 @@ const BOSS_TIMEOUT_MS = 15_000;
 type BossExtras = { drag?: string; showdown?: string; outside?: boolean; beam?: string[]; balloon?: string; hoops?: string; crease?: string; storm?: string };
 /** A device's answer to a checked boss move: the move, what came with it, and `by` "maia" when Maia played it (else a fallback). */
 type BossAnswer = { move: string; extras: BossExtras; by?: "maia" };
-/** The boss's moves two devices play with one seed (checkBoss): his own (the brain's, a slip, a stagger, a power's best) and Boingo's funhouse move. */
-const CHECKED_BOSS_KINDS: ReadonlySet<string> = new Set(["elo", "stumble", "stagger", "best", "funhouse"]);
+/** His own move's kinds (the runner's bossMoveKind): a record's `bossKind` that's none of these is a step an older server asked (upgradeStep). */
+const OWN_MOVE_KINDS: ReadonlySet<string> = new Set(["elo", "stumble", "stagger", "best"]);
 
 /**
  * Longer when the host also works out Wrangler's showdown (a few seconds of line-ups on its engines, more on a phone:
@@ -763,12 +779,6 @@ const bossTimeoutMs = (asks: { showdown?: string; drag?: true } | null): number 
 
 /** The Hidden Boss's phase 2 boards won so far (its results, when it ends before every board is decided). */
 const phase2Won = (p: Recluse2Record): number => p.state.boards.filter((b) => b.result?.winner === "crowd").length;
-
-/** The hippo gardener's watering as the boss request asks it of the host (the roll kept on the runner), or nothing. */
-const waterAsk = (runner: MatchRunner): { water?: WaterAsk; waterAny?: true } => {
-  const water = runner.waterAsk();
-  return water ? { water, ...(runner.waterAny() ? { waterAny: true as const } : {}) } : {};
-};
 
 /**
  * The circus tiger's cast for the host to place after his move (the boss request's `hoops`), or nothing; and how much
@@ -814,6 +824,22 @@ export class LobbyCore {
       this.runner = MatchRunner.restore(record.runner, { settings: this.settings, rng, engines: [], library, clock: () => this.io.now() });
       if (record.winForm) this.runner.bossForceWin = true;
     }
+    this.upgradeStep();
+  }
+
+  /**
+   * A record stored by an older server (a deploy mid-battle) asked a step with its kind in `bossKind` (none of his own move's) and its
+   * candidates in `bounceCandidates`: it becomes the step the runner has due (`step`), its answer landing and its requests going out as
+   * a step's. Asked still (`bossKey`), or its answer held for the thinking minimum (`bossPending`: your queen banner, a burn): the step is
+   * still due, so the held answer lands as the step's, never as his move (the review's S1). Nothing else of the turn changes.
+   */
+  private upgradeStep() {
+    const old = this.record as LobbyRecord & { bossKind?: string; bounceCandidates?: unknown };
+    delete old.bounceCandidates;
+    if (!old.bossKind || OWN_MOVE_KINDS.has(old.bossKind)) return;
+    old.bossKind = undefined;
+    const due = this.record.phase === "boss" && (this.record.bossKey || this.record.bossPending !== undefined) ? this.runner?.nextStep() : null;
+    if (due) this.record.step = this.stepRequest(due);
   }
 
   /** Call after every event so the record can be stored. */
@@ -1141,24 +1167,44 @@ export class LobbyCore {
    * (residents still judge).
    */
   private pickHost(exclude?: string): string | null {
-    const here = this.r.humans.filter((h) => h.connected && h.id !== exclude);
+    const here = this.r.humans.filter((h) => h.connected && h.id !== exclude && this.canAnswer(h.id));
     const trusted = (h: Human) => !this.benched(h.id);
     // (Trusted people first, then trusted residents, then anyone: with no resident here, as ever, the trusted, else anyone.)
     const tiers = [here.filter((h) => trusted(h) && !h.resident), here.filter((h) => trusted(h) && h.resident), here.filter((h) => !h.resident), here];
     const candidates = tiers.find((t) => t.length) ?? [];
-    const computer = candidates.find((h) => h.device === "computer");
+    // (Computers first, then tablets fast enough (computerLike), then phones.)
+    const computer = candidates.find((h) => h.device === "computer") ?? candidates.find((h) => this.computerLike(h.id));
     return (computer ?? candidates[0])?.id ?? null;
   }
 
   /**
-   * The host for the engine work now: the current one, unless it's gone, was benched for wrong scores, or is a resident while a real
-   * person's trusted device is connected (pickHost).
+   * A computer, or a tablet whose speed check reached BOSS_CHECK.tabletNps (a touchscreen says "phone" at hello; its speed report
+   * says `tablet`): it hosts before a phone and may be told to load Maia to check his moves (moreLoaders). Eric, Nov 30.
+   */
+  private computerLike(id: string): boolean {
+    const h = this.human(id);
+    if (h?.device === "computer") return true;
+    return !!h?.tablet && (this.r.judges?.devices[id]?.nps ?? 0) >= BOSS_CHECK.tabletNps;
+  }
+
+  /**
+   * The host for the engine work now: the current one, unless it's gone, was benched for wrong scores, is a resident while a real
+   * person's trusted device is connected, or can't answer what's asked now (canAnswer); else pickHost's (none: null).
    */
   private hostNow(): string | null {
     const h = this.r.hostId;
     const passedOver = !!this.human(h ?? "")?.resident && this.r.humans.some((p) => p.connected && !p.resident && !this.benched(p.id));
-    if (h && this.human(h)?.connected && !this.benched(h) && !passedOver) return h;
-    return this.pickHost() ?? (h && this.human(h)?.connected ? h : null);
+    if (h && this.human(h)?.connected && !this.benched(h) && !passedOver && this.canAnswer(h)) return h;
+    return this.pickHost();
+  }
+
+  /**
+   * Whether a device can answer what's asked of the host now: while a step of his battle is asked (requestStep), only an app that answers
+   * steps (hello's `steps`; never a tab left open across a deploy, whose answer would be a move of his); anything else, any device. The
+   * one rule for every choice of host or checker (pickHost, hostNow, bossCheckers) and every request sent (sendBossRequest).
+   */
+  private canAnswer(id: string): boolean {
+    return !(this.r.phase === "boss" && this.r.bossKey && this.r.step) || !!this.human(id)?.steps;
   }
 
   // ---------------- Connections ----------------
@@ -1177,6 +1223,9 @@ export class LobbyCore {
     party: { pass?: unknown; seat?: unknown } = {},
     seeded = false,
     resident = false,
+    // (Its app answers steps, hello's `steps`: the Durable Object passes what the app said. Unsaid, it doesn't: a step is never sent to a
+    // device that might answer it with a move of his; a test of steps says it. The review's N4.)
+    steps = false,
   ) {
     this.r.activeAt = this.io.now();
     const byToken = token ? this.r.humans.find((h) => h.token === token) : undefined;
@@ -1199,10 +1248,15 @@ export class LobbyCore {
       // (Its app may have changed with a reload; its Maia went with the page: an app that still has it says so again.)
       if (seeded) existing.seeded = true;
       else delete existing.seeded;
+      if (steps) existing.steps = true;
+      else delete existing.steps;
       if (resident) existing.resident = true;
       else delete existing.resident;
       delete existing.maiaReady;
-      if (!this.r.hostId || !this.human(this.r.hostId)?.connected) this.r.hostId = existing.id;
+      // (No host here, or one that can't answer what's asked now (its seat taken over by a tab left open across a deploy, mid-step):
+      // chosen now, as hostNow chooses (this device, as a rule; never an old tab while a step is asked: the review's S2; the delta's d1);
+      // nobody can: as it was.)
+      if (!this.r.hostId || !this.human(this.r.hostId)?.connected || !this.canAnswer(this.r.hostId)) this.r.hostId = this.hostNow() ?? this.r.hostId;
       // (A real person back while a resident hosts: the host is chosen again now, so the work in flight goes to the person's device
       // below, and the resident's late answer isn't heard: scores and bossMove come from the host alone. The review's m1.)
       else if (!existing.resident && this.human(this.r.hostId)?.resident) {
@@ -1223,8 +1277,8 @@ export class LobbyCore {
       if (last) this.send(existing.id, last, false);
       this.resendHostWork();
       this.resendJudgeWork(existing.id);
-      // (Told to load Maia to check the boss's moves: told again, in case the reload lost it.)
-      if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && this.r.bossLoaders?.includes(existing.id) && existing.id !== this.r.hostId) this.io.send(existing.id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
+      // (Told to load Maia to check the boss's moves: told again, in case the reload lost it; not once his moves are over.)
+      if (this.r.bossBrain && this.r.bossIntroDone && !this.bossMovesOver() && this.r.bossLoaders?.includes(existing.id) && existing.id !== this.r.hostId) this.io.send(existing.id, { t: "bossBrain", brain: this.r.bossBrain, check: true });
       // Matchmade, and its time came while nobody was here (nothing started it): start now (bots fill the rest unless Bots off).
       if ((!this.r.timer || this.r.party) && this.dueToStart()) this.startMatch();
       return { ok: true as const, playerId: existing.id };
@@ -1265,6 +1319,7 @@ export class LobbyCore {
       ...(admin ? { admin: true } : {}),
       ...(seeded ? { seeded: true as const } : {}),
       ...(resident ? { resident: true as const } : {}),
+      ...(steps ? { steps: true as const } : {}),
     });
     if (userId) this.r.accounts = { ...(this.r.accounts ?? {}), [id]: userId };
     if (pl && admit) {
@@ -1328,6 +1383,8 @@ export class LobbyCore {
       const { [playerId]: _gone, ...rest } = this.r.accounts;
       this.r.accounts = rest;
     }
+    // (Their 50 v 50 record as read: read again if they come back, to a new seat.)
+    if (this.r.modes?.[playerId]) delete this.r.modes[playerId];
     if (this.r.hostId === playerId) this.r.hostId = this.pickHost(playerId);
     // A 50 v 50 party's member who leaves before the fill is out of its group: a friend left alone plays as a single (ranked,
     // no party line), and the seat in the group is open again for a return with the pass (held while its hold lasts).
@@ -1393,9 +1450,13 @@ export class LobbyCore {
     return !runner.alive().some((q) => q.id !== id && (!teams || q.colour === p.colour));
   }
 
-  /** A bot takes this seat from now on (a new id, and a bot's name nobody in the match has). */
+  /**
+   * A bot takes this seat from now on (a new id, and a bot's name nobody in the match has). A person whose 50 v 50 record the lobby read
+   * (a ranked 50 v 50: LobbyRecord.modes) leaves a bot at their level (Eric, Nov 9: core leaverBotSkill), not LEAVING.botSkill.
+   */
   private giveSeat(id: string) {
-    const bot = this.freshBot();
+    const seat = this.r.modes?.[id];
+    const bot = { ...this.freshBot(), ...(seat ? { skill: leaverBotSkill(seat.rating) } : {}) };
     this.runner!.handOver(id, bot);
     this.r.bots.push(bot);
   }
@@ -1729,7 +1790,8 @@ export class LobbyCore {
       else this.sendBossRequest(host);
     }
     // (A new host, or the host back after a reload: the battle's brain, so it loads Maia now.)
-    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results") this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
+    // (Not once his moves are over: his fall into phase 2 and phase 2 would load Maia again for nothing; the delta review of #1087, SF1.)
+    if (this.r.bossBrain && this.r.bossIntroDone && this.r.phase !== "results" && !this.bossMovesOver()) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
   }
 
   /**
@@ -1855,7 +1917,7 @@ export class LobbyCore {
       case "chatPrefs":
         return this.chatPrefs(playerId, msg.off, msg.muted, msg.typed);
       case "speed":
-        return this.speed(playerId, msg.nps, msg.maiaSaved === true);
+        return this.speed(playerId, msg.nps, msg.maiaSaved === true, msg.tablet === true);
       case "maiaReady": {
         // (Its Maia is loaded: it may check the boss's Maia moves, and as the host play them, BOSS_CHECK. `off`: it failed since, N1.)
         const h = this.human(playerId);
@@ -2188,8 +2250,8 @@ export class LobbyCore {
   }
 
   /**
-   * Sends the boss request to the host; his own move and the funhouse's also to a checker, with one seed for both (checkBoss). The
-   * checker's request has only what the move needs (his powers' extras are the host's alone).
+   * Sends the boss request to the host; his own move and a step that's the crowd's move (the funhouse) also to a checker, with one seed
+   * for both (checkBoss). The checker's request has only what the move needs (his powers' extras are the host's alone).
    */
   private askBoss(host: string | null) {
     this.checkBoss(host);
@@ -2198,14 +2260,15 @@ export class LobbyCore {
   }
 
   /**
-   * The boss's own move (or Boingo's funhouse move) is about to be asked for: a seed for it, and a checker to play it too (BOSS_CHECK;
+   * The boss's own move (or a step that's the crowd's move: Boingo's funhouse) is about to be asked for: a seed for it, and a checker to play it too (BOSS_CHECK;
    * the outside review of Nov 10, finding 2, and its review). Two honest devices with one seed give the same move, so a host can't
    * throw the battle. With nobody to ask (the host's app from before the seed, a party's battle, nobody else up to it), the host's
    * move plays alone and the match is unvouched (it pays as a solo game). His move is Maia's only with the host's Maia loaded (N1).
    */
   private checkBoss(host: string | null) {
     const kind = this.r.bossKind;
-    if (!kind || !CHECKED_BOSS_KINDS.has(kind)) return void (this.r.bossCheck = undefined);
+    // (His own move, or a step that's the crowd's move (BossStep.crowdMove); no other step.)
+    if (this.r.step ? !this.r.step.crowdMove : !kind) return void (this.r.bossCheck = undefined);
     const b = this.r.bossBrain;
     // (A battle's Maia that plays this move on Stockfish (runner.brainNow: Armored Birdie at Maia's top): no Maia move to check.)
     const brain = !!b && b.brain !== "stockfish" && (kind === "elo" || kind === "stumble") && this.runner!.brainNow(b.rating).rating !== null;
@@ -2227,12 +2290,12 @@ export class LobbyCore {
   /**
    * Devices that may check the boss's moves beside `host`: up to judging (connected, speed known, not benched), an app that plays the
    * seed (m2), outside the host's account and party (a Boss Battle party's battle is all one party: none), not `asked` already; for
-   * Maia's moves, with Maia loaded (`maiaReady`).
+   * Maia's moves, with Maia loaded (`maiaReady`); for a step, an app that answers steps (hello's `steps`).
    */
   private bossCheckers(host: string, asked: readonly string[], maia: boolean): JudgeCandidate[] {
     if (this.r.party) return [];
     const owner = this.r.accounts?.[host] ?? host;
-    return this.judgeDevices().filter((d) => !asked.includes(d.id) && d.owner !== owner && !!this.human(d.id)?.seeded && (!maia || !!this.human(d.id)?.maiaReady));
+    return this.judgeDevices().filter((d) => !asked.includes(d.id) && d.owner !== owner && !!this.human(d.id)?.seeded && (!maia || !!this.human(d.id)?.maiaReady) && this.canAnswer(d.id));
   }
 
   /**
@@ -2251,13 +2314,14 @@ export class LobbyCore {
 
   /**
    * On the Maia brain: `n` more devices told to load Maia to check his moves (BOSS_CHECK.loaders), drawn at random among those that
-   * may check and weren't told yet: computers, and phones whose Maia is saved already (no phone downloads it for this; E1).
+   * may check and weren't told yet: computers and tablets fast enough (computerLike), and phones whose Maia is saved already (no phone
+   * downloads it for this; E1).
    */
   private moreLoaders(host: string, n: number) {
     const brain = this.r.bossBrain;
     if (!brain || brain.brain === "stockfish") return;
     const told = (this.r.bossLoaders ??= []);
-    const pool = this.bossCheckers(host, [host], false).filter((d) => !told.includes(d.id) && !this.human(d.id)?.maiaReady && (d.kind === "computer" || !!this.human(d.id)?.maiaSaved));
+    const pool = this.bossCheckers(host, [host], false).filter((d) => !told.includes(d.id) && !this.human(d.id)?.maiaReady && (this.computerLike(d.id) || !!this.human(d.id)?.maiaSaved));
     for (let i = 0; i < n && pool.length; i++) {
       const [d] = pool.splice(Math.floor(this.jrng() * pool.length), 1);
       told.push(d!.id);
@@ -2274,11 +2338,11 @@ export class LobbyCore {
   private reaskBoss(host: string) {
     const c = this.r.bossCheck!;
     // (The move settled, its extras asked of the host (playChecked): asked of the host as it is now, in the time left.)
-    if (c.reask) return this.sendBossRequest(host, false, c.reask.move);
+    if (c.reask) return void this.sendBossRequest(host, false, c.reask.move);
     if (c.server) return;
-    if (!c.answers[host]) {
+    // (Asked only once it was sent the request: a device it can't go to (an old tab, a step) never counts as missing it. The review's S2.)
+    if (!c.answers[host] && this.sendBossRequest(host)) {
       if (!c.asked.includes(host)) c.asked.push(host);
-      this.sendBossRequest(host);
       // (A new host and no answer in yet: the host's whole window from now (D3), once a move for each device.)
       if (!(c.hosts ??= []).includes(host) && !Object.keys(c.answers).length) {
         c.hosts.push(host);
@@ -2302,11 +2366,16 @@ export class LobbyCore {
     return runner.boards.get(runner.state.boards[0]!)!.fen;
   }
 
-  /** A move the boss's turn may play: one the turn allows (the funhouse's: the crowd's), or one his rules play as another (Wrangler's long pull). */
+  /** The moves the turn may play now (null: any legal one): the crowd's, for a step that's its move (the funhouse); else his. */
+  private movesNow(): string[] | null {
+    return this.r.step?.crowdMove ? this.runner!.crowdAllowed() : this.runner!.bossAllowed();
+  }
+
+  /** A move the boss's turn may play: one the turn allows (a step that's the crowd's move: the crowd's), or one his rules play as another (Wrangler's long pull). */
   private bossMoveOk(move: string): boolean {
     const runner = this.runner!;
     const fen = this.bossFen();
-    if (this.r.bossKind === "funhouse") return (runner.crowdAllowed() ?? legalMoves(fen)).includes(move);
+    if (this.r.step?.crowdMove) return (this.movesNow() ?? legalMoves(fen)).includes(move);
     const legal = runner.bossAllowed() ?? legalMoves(fen);
     if (legal.includes(move)) return true;
     const boss = runner.state.boss;
@@ -2347,9 +2416,10 @@ export class LobbyCore {
     const c = this.r.bossCheck;
     if (!c || c.server || c.reask || this.r.phase !== "boss" || !this.r.bossKey) return;
     const ids = Object.keys(c.answers);
-    // (No seed (nobody to check it): two devices' answers would differ honestly. The first stands, as the host's alone.)
+    // (No seed (nobody to check it): two devices' answers would differ honestly. The first stands, as the host's alone. Its reason
+    // says which, for fair play's record of the battle (fairplay-bosses.ts): a party's, no device with Maia loaded, or nobody else.)
     if (!c.draw && ids.length) {
-      this.unvouch("the boss's move with no second device to check it");
+      this.unvouch(this.r.party ? "a party's battle: no second device to check the boss" : c.maia ? "no second device with Maia loaded to check the boss's move" : "the boss's move with no second device to check it");
       const one = c.answers[ids[0]!]!;
       return this.playBoss(one.move, one.extras);
     }
@@ -2378,7 +2448,7 @@ export class LobbyCore {
       this.sendBossRequest(next, true);
       return this.setTimer("bossTimeout", this.io.now() + this.checkMs());
     }
-    this.unvouch("the boss's move with no second device to check it");
+    this.unvouch("the checker didn't answer: the boss's move with no second device to check it");
     const one = c.answers[ids[0]!]!;
     this.playBoss(one.move, one.extras);
   }
@@ -2391,10 +2461,13 @@ export class LobbyCore {
     return BOSS_CHECK.waitMs + bossTimeoutMs(this.bossAsks()) - BOSS_TIMEOUT_MS + hoopsMs(this.runner);
   }
 
-  /** Each device asked that didn't answer missed it (once a move), but not one asked less than BOSS_CHECK.waitMs ago (D3). */
+  /**
+   * Each device asked that didn't answer missed it (once a move), but not one asked less than BOSS_CHECK.waitMs ago (D3), nor one that
+   * can't answer what's asked now (canAnswer: an old tab back in its seat mid-step, which the server no longer sends to; the delta's d1).
+   */
   private bossMissedAll(c: NonNullable<LobbyRecord["bossCheck"]>) {
     const now = this.io.now();
-    for (const id of c.asked) if (!c.answers[id] && !c.missed?.includes(id) && now - (c.at?.[id] ?? 0) >= BOSS_CHECK.waitMs) this.bossMissed(id);
+    for (const id of c.asked) if (this.canAnswer(id) && !c.answers[id] && !c.missed?.includes(id) && now - (c.at?.[id] ?? 0) >= BOSS_CHECK.waitMs) this.bossMissed(id);
   }
 
   /** A device asked for a checked boss move missed its window: replaced as checker next move; BOSS_CHECK.missStrikes misses, a strike. */
@@ -2434,8 +2507,8 @@ export class LobbyCore {
   }
 
   /**
-   * The engine server's search of two devices' different boss moves (his own move: his chances after it; the funhouse's, played for
-   * the crowd: the lower of the crowd's). The better for him plays, but for Maia's move against a fallback to Stockfish (a Maia
+   * The engine server's search of two devices' different boss moves (his own move: his chances after it; a step's that's the crowd's
+   * move, the funhouse's, played for the crowd: the lower of the crowd's). The better for him plays, but for Maia's move against a fallback to Stockfish (a Maia
    * move, one device's Maia late, not ready or failed: honest devices differ so): it plays, the battle's own brain, if it's within
    * BOSS_CHECK.maiaGap of the other (as four honest Maia moves in five; D1). A move BOSS_CHECK.throwLoss or more worse than the other
    * is a throw: its device gets a strike (not on a battle drawn looser: drawLooser). No answer: bossDefault's, unvouched.
@@ -2451,7 +2524,7 @@ export class LobbyCore {
       this.unvouch("two devices played the boss differently, and the engine server couldn't settle it");
       return this.playChecked(this.bossDefault(ia, ib));
     }
-    const sign = this.r.bossKind === "funhouse" ? -1 : 1;
+    const sign = this.r.step?.crowdMove ? -1 : 1;
     const better = sign * sa >= sign * sb ? ia : ib;
     const worse = better === ia ? ib : ia;
     const gap = Math.abs(sa - sb);
@@ -2470,15 +2543,21 @@ export class LobbyCore {
   /**
    * The soonest the boss's thinking may end (undefined: as soon as the host answers). You just took his queen: your
    * banner plays first (queenSlain: in the thinking straight after your move only, so Big Boy's bounce waits for it and
-   * his move after the bounce doesn't). Grex's fire has just burnt something: that plays first too.
+   * his move after the bounce doesn't). Grex's fire has just burnt something: that plays first too. His turn holds once (Nov 30): from
+   * its first thinking (holdAt), so his move after a step waits only what's left of it, as solo.
    */
   private thinkMinAt(): number | undefined {
     const view = this.runner!.bossView()!;
     const b = this.runner!.state.boss;
-    const burnt = fireShows(b);
+    const key = turnHoldKey(view);
+    const later = this.r.holdAt?.key === key;
+    if (!later) this.r.holdAt = { key, at: this.io.now() };
+    const since = this.io.now() - this.r.holdAt!.at;
+    const burnt = !later && fireShows(b);
     // (Alfil's pieces came down early after your move: their landing plays first too; so does Moo's Full Moon, his
     // transformation at the start of his turn, Ginger's Super Freeze and Sawyer's Saw Swap; the Stranger's block, a piece of his just taken.)
-    const own = landedEarlyMs(b) + fullMoonMs(view) + gingerTurnMs(view) + folioTurnMs(b) + popOffMs(b) + zebraTurnMs(b) + chandyTurnMs(b) + bigboyTurnMs(b) + sawyerTurnMs(view) + birdieTurnMs(view) + strangerTurnMs(view);
+    // (Every boss's own hold, summed in one place: bossTurnHoldMs, as solo asks it; a later thinking of the turn, what's left of it.)
+    const own = bossTurnHoldMs(view, b, since);
     // (Birdie's moments begin with this thinking: when, kept for every message of it, so a device rejoining carries them on. A second
     // thinking of the same turn, if any, keeps the first's.)
     const turn = view.powers?.turn ?? -1;
@@ -2505,26 +2584,26 @@ export class LobbyCore {
   /**
    * `checker` (BOSS_CHECK; the review's M2 and D2): a checker's request has only what the move needs (the long pull, the landing guard,
    * the race brain), unless the turn has his powers' extras (the drag, the showdown, Moo's lines, the balloon, the hoops, the Crease):
-   * then the whole request, so whichever device's move plays brings its own. Its brain only for a Maia move (D6).
+   * then the whole request, so whichever device's move plays brings its own. Its brain only for a Maia move (D6). False: not sent.
    */
-  private sendBossRequest(host: string, checker = false, only?: string) {
+  private sendBossRequest(host: string, checker = false, only?: string): boolean {
     const runner = this.runner!;
     const c = this.r.bossCheck;
+    const step = this.r.step;
+    // (A step only to an app that answers one (canAnswer): never a tab left open across a deploy, whose answer would be a move of his.
+    // Hosting picks such an app (pickHost, hostNow), else the step lands with its fallback with no engine.)
+    if (!this.canAnswer(host)) return false;
     // (When each device was first asked: one asked late isn't counted as missing it, D3.)
     if (c) (c.at ??= {})[host] ??= this.io.now();
     const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-    const funhouse = this.r.bossKind === "funhouse";
-    // (A pick among candidate positions, not a move: Big Boy's bounce, Alfil's cast, fusion and Slam, the hopper's hop;
-    // and the Carrot Patch's cast, which only asks the pass guard.)
     const kind = this.r.bossKind;
-    const pick = kind === "bounce" || kind === "tusks" || kind === "fuse" || kind === "slam" || kind === "hop" || kind === "carrots" || kind === "repaint" || kind === "water" || kind === "queenlock";
-    // A power limits the moves: the boss's (a pie), or the crowd's for the move Boingo plays for it.
-    const allowed = funhouse ? runner.crowdAllowed() : runner.bossAllowed();
+    // A power limits his moves (a pie). (A step's own limits are its ask's: the funhouse's, the crowd's moves.)
+    const allowed = step ? null : runner.bossAllowed();
     // (Wrangler's turn: his long pulls, a drag or the showdown to work out too, ordered by a seed of the turn's own.)
     const asks = this.bossAsks();
-    // (Alfil's Slam's pieces land as the crowd's turn after his move or his fusion begins: the host judges it with them
-    // down, the landing guard. Not with his cast: his move follows it, and is asked for on its own.)
-    const land = kind === "elo" || kind === "stumble" || kind === "stagger" || kind === "fuse" ? landsAfterHisMove(runner.state.boss) : null;
+    // (Alfil's Slam's pieces land as the crowd's turn after his move begins: the host judges it with them down, the landing guard.
+    // His fusion's are in its step's ask.)
+    const land = kind === "elo" || kind === "stumble" || kind === "stagger" ? landsAfterHisMove(runner.state.boss) : null;
     // (Chub & Chirp's Carrot Patch: his ordinary move in the race goes through his race brain, on the host's engine.)
     const race = kind === "elo" ? (runner.bossRace("elo")?.race ?? null) : null;
     // (Chandy's locks: his ordinary move steered toward them, the same on the host and a checker, as it decides the move.)
@@ -2537,12 +2616,12 @@ export class LobbyCore {
     // come with it). Decided once a turn, the same for a balloon that will pop.)
     const move = !bare && own;
     const balloon = move ? runner.balloonAsk() : null;
-    // (Only the boss's own moves are Maia's: the funhouse's move for the crowd, Hollow's extra move and Big Boy's bounce keep their
-    // own engine picks, and so does Wrangler's reply to the showdown's duel: the engine's best. His own move carries it only as a Maia
+    // (Only the boss's own moves are Maia's: a step (the funhouse's move for the crowd, Hollow's extra move, Big Boy's bounce) keeps its
+    // own engine pick, and so does Wrangler's reply to the showdown's duel: the engine's best. His own move carries it only as a Maia
     // move (checkBoss): not the share, the server's draw (D1), nor with the host's Maia not loaded (N1); to the host and a checker
     // alike (D6). The strike's goes to the host alone, for its note.)
     const mine = c && (kind === "elo" || kind === "stumble") ? c.maia : !checker;
-    const b = this.r.bossBrain && !funhouse && !pick && kind !== "extra" && kind !== "best" && mine && !only ? this.r.bossBrain : null;
+    const b = this.r.bossBrain && !step && kind !== "best" && mine && !only ? this.r.bossBrain : null;
     // (His brain for this move, the same as solo's (runner.brainNow): the Hidden Boss's child's rating now and the strength it stands
     // for; Armored Birdie's much stronger one, Stockfish at Maia's top.)
     const now = runner.brainNow(this.r.bossBrain?.rating ?? null);
@@ -2554,28 +2633,19 @@ export class LobbyCore {
       fen,
       elo: now.elo,
       nodes: this.settings.bossNodes,
-      ...(this.r.bossKind === "stumble" ? { stumble: true } : this.r.bossKind === "stagger" ? { stagger: true } : this.r.bossKind === "best" ? { best: true } : {}),
-      ...(funhouse ? { funhouse: true } : {}),
-      ...(this.r.bossKind === "extra" ? { extra: true } : {}),
-      ...(kind === "bounce" ? { bounce: this.r.bounceCandidates ?? [] } : {}),
-      // (His cast weighs its pairs' fusions as if they came now: the same pick as the fusion's.)
-      ...(kind === "tusks" || kind === "fuse" ? { fuse: this.r.bounceCandidates ?? [] } : {}),
-      ...(kind === "slam" ? { slam: this.r.bounceCandidates ?? [] } : {}),
-      ...(kind === "hop" ? { hop: this.r.bounceCandidates ?? [] } : {}),
-      ...(kind === "repaint" ? { repaint: this.r.bounceCandidates ?? [], ...(runner.repaintAny() ? { repaintAny: true as const } : {}) } : {}),
-      ...(kind === "water" ? waterAsk(runner) : {}),
+      ...(kind === "stumble" ? { stumble: true } : kind === "stagger" ? { stagger: true } : kind === "best" ? { best: true } : {}),
+      // (A step of his battle: whose, the kind due, his sheet's ask, the pass guard. The server never searches.)
+      ...(step ? { step: { boss: step.boss, kind: step.kind, ask: step.ask, ...(step.pass ? { pass: true as const } : {}) } } : {}),
       // (The circus tiger's hoops, due after this move: the host places them on the position after it; Folio's Crease line too.)
       ...(move ? hoopsAsk(runner) : {}),
       ...(move ? creaseAsk(runner) : {}),
       ...(move ? stormAsk(runner) : {}),
-      // (A step that spends his whole turn: the pass guard, on the host's engine. The server never searches.)
-      ...(kind === "fuse" || kind === "carrots" || kind === "queenlock" ? { pass: true as const } : {}),
       // (`only`: the move that plays, its extras asked of the host (playChecked, N2): that move alone, no long pull, no brain.)
-      ...(only ? { allowed: [only] } : allowed && !pick ? { allowed } : {}),
+      ...(only ? { allowed: [only] } : allowed ? { allowed } : {}),
       ...(brain ? { brain } : {}),
       ...(c?.share ? { share: true as const } : {}),
       ...(checker ? { check: true as const } : {}),
-      // (His own move and the funhouse's: the seed the host and the checker both play it with.)
+      // (His own move and a step that's the crowd's move: the seed the host and the checker both play it with.)
       ...(c?.draw ? { draw: c.draw } : {}),
       ...(asks ? { ...(asks.pull && !only ? { pull: asks.pull } : {}), ...(asks.legs && !only ? { legs: asks.legs } : {}), ...(asks.drag && !bare ? { drag: true as const } : {}), ...(asks.showdown && !bare ? { showdown: asks.showdown } : {}), seed: asks.seed } : {}),
       ...(land ? { land: land.map((x) => ({ ...x })) } : {}),
@@ -2584,6 +2654,7 @@ export class LobbyCore {
       ...(beam ? { beam } : {}),
       ...(balloon ? { balloon } : {}),
     });
+    return true;
   }
 
   /**
@@ -2600,186 +2671,34 @@ export class LobbyCore {
   }
 
   /**
-   * Big Boy's Big Bounce (at the start of his turn, after the crowd's move): everyone sees him get ready (thinking) while
-   * the host's engine scores the candidates (worked out here from the seed) and picks the new position; then the
-   * bounce plays for everyone, and he plays his move. No host engine anywhere: the bounces play and nothing moves.
+   * A step of his battle that isn't his move (the runner's nextStep; BossRules.steps: Big Boy's bounce, Alfil's Slam, Chandy's queen
+   * lock, Hollow's extra move, Boingo's funhouse...), at the start of his turn or as the crowd's turn begins. Everyone sees him get ready
+   * (thinking; at his turn's start your queen banner first, if it's up), but not over a step that's the crowd's move, while the host's
+   * engines answer the sheet's ask (worked out here, once); a step with nothing to ask lands at once. Its answer lands through the step's
+   * checks, then it shows (playBoss), then the next step or his move, or the crowd's turn. No host engine anywhere: its fallback.
    */
-  private requestBounce() {
+  private requestStep(due: DueStep) {
     this.sealPremoves();
     this.r.phase = "boss";
-    this.r.bossKey = `y-${++this.r.counter}`;
-    this.r.bossKind = "bounce";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.r.bounceCandidates = this.runner!.bounceCandidates();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Alfil's turn begins with a step (the Mammoth Slam, the fusion of his last cast, a new cast: the runner's
-   * alfilStep): everyone sees him get ready (thinking) while the host's engine picks the cast's pair, the fusion's
-   * square or the Slam's lift among the candidates (worked out here); a step with nothing to weigh needs no engine and
-   * lands at once (after your queen banner, if it's up). Then the step plays for everyone, and the next (another step,
-   * or his move; after the fusion, his move itself, the crowd's turn). No host engine anywhere: the cast's first pair,
-   * the fusion's first square, nothing lifts (the meter kept: the Slam comes again on his next turn).
-   */
-  private requestAlfil() {
-    const runner = this.runner!;
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `a-${++this.r.counter}`;
-    this.r.bossKind = runner.alfilStep()!;
-    this.r.bossMinAt = this.thinkMinAt();
-    this.r.bounceCandidates = runner.alfilCandidates();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    if (!runner.alfilNeedsEngine()) return this.playBoss("");
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Chub & Chirp's Leapfrog (at the start of his turn, after the crowd's move: the runner's hopDue): everyone sees him get
-   * ready (thinking) while the host's engine picks which pawn hops among the candidates (worked out here); one pawn
-   * alone needs no engine and hops at once (after your queen banner, if it's up), as their Pawn Bounce does (no candidates). Then the hop plays for everyone, and
-   * his move. No host engine anywhere: the first pawn that can hops.
-   */
-  private requestHop() {
-    const runner = this.runner!;
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `h-${++this.r.counter}`;
-    this.r.bossKind = "hop";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.r.bounceCandidates = runner.hopCandidates();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    if (!runner.hopNeedsEngine()) return this.playBoss("");
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Chub & Chirp's Carrot Patch (at the start of his turn after its warning, or the admins' trigger: the runner's
-   * carrotDue): everyone sees him get ready (thinking; your queen banner first, if it's up) while the host's engine checks
-   * the pass guard (the request's `pass`: PASS_WAIT when passing would lose real material); then the cast, his whole
-   * turn, worked out here (the placement is the position's and the seed's); then the crowd's turn, its moments (the
-   * cast's first) before the crowd's clock starts. The host's PASS_WAIT: no cast, the warning staying, and his move is
-   * asked for. Any other answer, or no host engine anywhere: the cast.
-   */
-  private requestCarrots() {
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `c-${++this.r.counter}`;
-    this.r.bossKind = "carrots";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Chandy's queen lock (at the start of his turn, his move meter's pick: the runner's queenLockDue): everyone sees him get ready
-   * (thinking) while the host's engine checks the pass guard (the request's `pass`: PASS_WAIT when passing would lose real
-   * material); then the aim, his whole turn; then the crowd's turn, its moments (the aim's first). PASS_WAIT: no aim, he moves.
-   */
-  private requestQueenLock() {
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `q-${++this.r.counter}`;
-    this.r.bossKind = "queenlock";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Smudgy's Repaint (at the start of his turn after its warning, or the admins' trigger: the runner's repaintDue):
-   * everyone sees him get ready (thinking; your queen banner first, if it's up) while the host's engine picks the pair
-   * among the candidates (worked out here: the position's and the rules'); then the Repaint, his whole turn, and the
-   * crowd's turn, its moments (the Repaint's first) before the crowd's clock starts. The host's "" (none in the band), or
-   * no host engine anywhere: no Repaint this turn (it waits for his next, the warning staying), and his move is asked for.
-   */
-  private requestRepaint() {
-    const runner = this.runner!;
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `r-${++this.r.counter}`;
-    this.r.bossKind = "repaint";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.r.bounceCandidates = runner.repaintCandidates();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * The hippo gardener's watering (at the start of his turn after its warning, or the admins' trigger: the runner's
-   * waterDue): the seeds are rolled here, from the server's clock (the count) and the battle's seed (the outcomes), and
-   * everyone sees him get ready (thinking; your queen banner first, if it's up) while the host's engines place them
-   * (waterFrom); then the watering, his whole turn, checked against the roll and the rules (waterCheck), and the crowd's
-   * turn, its moments (the watering's first) before the crowd's clock starts. The host's PASS_WAIT (the pass guard), "",
-   * anything else, or no host engine anywhere: no watering this turn (it waits for his next), and his move is asked for.
-   */
-  private requestWater() {
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `r-${++this.r.counter}`;
-    this.r.bossKind = "water";
-    this.r.bossMinAt = this.thinkMinAt();
-    this.runner!.waterAsk();
-    this.broadcast(this.bossMessage(0, { thinking: true }));
-    const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Hollow's extra move (the crowd failed Lights out): after his own move, he thinks again while the host's engine
-   * picks a quiet move that gains him only a little (extraMoveFrom); everyone sees it land with its banner, then the
-   * crowd's turn. No such move (or no engine anywhere): he skips it.
-   */
-  private requestExtra() {
-    this.sealPremoves();
-    this.r.phase = "boss";
+    // (`x-`: a step's key, as his extra move's was: e2e/hollow.spec.ts, a guard of Eric's rules, reads the host's answer by it.)
     this.r.bossKey = `x-${++this.r.counter}`;
-    this.r.bossKind = "extra";
-    this.r.bossMinAt = undefined;
-    this.broadcast(this.bossMessage(0, { thinking: true }));
+    this.r.bossKind = undefined;
+    this.r.bossMinAt = due.when === "hisTurn" ? this.thinkMinAt() : undefined;
+    this.r.step = this.stepRequest(due);
+    if (!due.step.crowdMove) this.broadcast(this.bossMessage(0, { thinking: true }));
+    if (this.r.step.ask === null) return this.playBoss("");
+    // (The host, or, when it's a tab left open across a deploy, another that answers steps: hostNow's canAnswer.)
     const host = this.hostNow();
-    this.r.hostId = host;
-    if (host) this.sendBossRequest(host);
-    this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
-  }
-
-  /**
-   * Boingo's funhouse (as it comes, the crowd's turn about to begin): the boss plays the crowd's move for it. The host's
-   * engine picks a weak but recoverable one (funhouseMoveFrom), everyone sees the same funhouse and move, then the boss
-   * replies.
-   */
-  private requestFunhouse() {
-    this.sealPremoves();
-    this.r.phase = "boss";
-    this.r.bossKey = `f-${++this.r.counter}`;
-    this.r.bossKind = "funhouse";
-    this.r.bossMinAt = undefined;
-    const host = this.hostNow();
+    // (Nobody here answers steps, only tabs left open across a deploy: its fallback now, as with no engine anywhere.)
+    if (!host && this.r.humans.some((h) => h.connected)) return this.noEngine();
     this.r.hostId = host;
     this.askBoss(host);
     this.setTimer("bossTimeout", this.io.now() + BOSS_TIMEOUT_MS);
+  }
+
+  /** The request's step for the step due: whose, its kind, his sheet's ask (worked out now, the same in every request of it), the pass guard. */
+  private stepRequest(due: DueStep): NonNullable<LobbyRecord["step"]> {
+    return { boss: due.boss, kind: due.kind, ask: this.runner!.stepAsk() ?? null, ...(stepIs(due.step.passGuard, due.kind) ? { pass: true as const } : {}), ...(due.step.crowdMove ? { crowdMove: true as const } : {}) };
   }
 
   private playBoss(move: string, extras: BossExtras = {}) {
@@ -2794,99 +2713,17 @@ export class LobbyCore {
     }
     this.r.bossPending = undefined;
     this.r.bossPendingExtras = undefined;
-    if (this.r.bossKind === "bounce") {
-      // The Big Bounce: the position the host picked (one of the candidates, else nothing moves); it plays out, then
-      // his move.
-      this.r.bossKind = undefined;
-      const picked = this.r.bounceCandidates?.includes(move) ? move : null;
-      this.r.bounceCandidates = undefined;
-      this.runner!.applyBounce(picked);
-      const until = this.io.now() + powerMomentMs([{ kind: "bounce" }]);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "tusks" || this.r.bossKind === "fuse" || this.r.bossKind === "slam") {
-      // Alfil's step (the host's pick, one of the candidates; else the cast's first pair, the fusion's first square, or nothing lifts):
-      // it plays out, then the next step or his move. His fusion is his move: the crowd's turn then begins as after
-      // his move (its moments, the fusion's first, play before the crowd's clock starts); one with no square fails
-      // with no moment, and he moves. Nothing came of it (a Slam that lifted nothing keeps the meter; a pick for a step
-      // that isn't his now, the admins' trigger having brought the Slam meanwhile, is dropped): no moment, straight on.
-      const asked = this.r.bossKind;
-      this.r.bossKind = undefined;
-      // (The fusion spends his whole turn: the host's PASS_WAIT, the pass guard, has it wait, and he moves.)
-      const picked = this.r.bounceCandidates?.includes(move) || (asked === "fuse" && move === PASS_WAIT) ? move : null;
-      this.r.bounceCandidates = undefined;
-      const step = this.runner!.applyAlfil(picked, null, asked);
-      const until = this.io.now() + (!this.runner!.bossToMove() ? bossTurnShowMs(this.runner!.bossView()) : step && step !== "fuse" ? powerMomentMs([{ kind: step }]) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "queenlock") {
-      // Chandy's queen lock: his whole turn spent aiming (the crowd's turn begins as after his move: its moments, the aim's). The
-      // host's PASS_WAIT (the pass guard: it waits, and he moves): straight on.
-      this.r.bossKind = undefined;
-      this.runner!.applyQueenLock(move === PASS_WAIT ? PASS_WAIT : null);
-      const until = this.io.now() + (!this.runner!.bossToMove() ? bossTurnShowMs(this.runner!.bossView()) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "carrots") {
-      // Chub & Chirp's cast: his whole turn (the crowd's turn begins as after his move: its moments, the cast's first).
-      // None due any more (nothing came of it), or the host's PASS_WAIT (the pass guard: it waits, and he moves):
-      // straight on.
-      this.r.bossKind = undefined;
-      this.runner!.applyCarrots(move === PASS_WAIT ? PASS_WAIT : null);
-      const until = this.io.now() + (!this.runner!.bossToMove() ? bossTurnShowMs(this.runner!.bossView()) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "repaint") {
-      // Smudgy's Repaint (the host's pick, one of the candidates): his whole turn (the crowd's turn begins as after his
-      // move: its moments, the Repaint's first). Anything else (none in the band, none due any more): no Repaint now, and
-      // straight on to his move.
-      this.r.bossKind = undefined;
-      const picked = this.r.bounceCandidates?.includes(move) ? move : null;
-      this.r.bounceCandidates = undefined;
-      this.runner!.applyRepaint(picked);
-      const until = this.io.now() + (!this.runner!.bossToMove() ? bossTurnShowMs(this.runner!.bossView()) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "water") {
-      // The hippo gardener's watering (the host's placement, checked): his whole turn (the crowd's turn begins as after his
-      // move: its moments, the watering's first). Anything else (PASS_WAIT, "", not a placement of this roll, none due any
-      // more): no watering now, and straight on to his move.
-      this.r.bossKind = undefined;
-      this.runner!.applyWater(move);
-      const until = this.io.now() + (!this.runner!.bossToMove() ? bossTurnShowMs(this.runner!.bossView()) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "hop") {
-      // Chub & Chirp's hop (the host's pick, one of the candidates; else the first), or their Pawn Bounce (no pick: it comes
-      // at once): it plays out, then his move. None due any more (nothing came of it): straight on to his move.
-      this.r.bossKind = undefined;
-      const picked = this.r.bounceCandidates?.includes(move) ? move : null;
-      this.r.bounceCandidates = undefined;
-      const hop = this.runner!.applyHop(picked);
-      const until = this.io.now() + (hop ? powerMomentMs([{ kind: hopperStepKind(hop) }]) : 0);
-      this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "extra") {
-      // His extra move: not the crowd's, so nothing is scored; its banner plays out, then the crowd's turn.
-      this.r.bossKind = undefined;
-      const played = this.runner!.applyExtraMove(move || null);
-      const until = this.io.now() + (played ? powerMomentMs([{ kind: this.runner!.extraMoveKind() }]) : 0);
-      if (played) this.broadcast(this.bossMessage(until));
-      return this.setTimer("nextRound", until);
-    }
-    if (this.r.bossKind === "funhouse") {
-      // The crowd's move, played by the boss: unscored; the funhouse plays out, then the boss replies.
-      this.r.bossKind = undefined;
-      this.runner!.applyFunhouse(move);
-      const until = this.io.now() + powerMomentMs([{ kind: "funhouse" }]);
-      this.broadcast(this.bossMessage(until));
+    const step = this.r.step;
+    if (step) {
+      // A step of his battle (not his move): the answer lands through the step's own checks (the candidates, the roll, the pass guard's
+      // PASS_WAIT; anything else, or "", its fallback with no engine; one no longer due is dropped). It shows for its own time
+      // (stepShowMs: his whole turn's show when it was his whole turn, its moment after that), then the next step or his move, or the
+      // crowd's turn. One after his move that came to nothing (his extra move skipped) shows nothing new: the crowd's turn follows.
+      this.r.step = undefined;
+      const runner = this.runner!;
+      const done = runner.applyStep(move, step.kind);
+      const until = this.io.now() + (done ? runner.stepShowMs(done) : 0);
+      if (!(done?.when === "crowdTurn" && done.result == null)) this.broadcast(this.bossMessage(until));
       return this.setTimer("nextRound", until);
     }
     // Chandy's first captures (chandy.teachCaptures): the crosshair locks onto the piece before his move shows (his point, while he
@@ -2925,6 +2762,7 @@ export class LobbyCore {
     if (c && Object.keys(c.answers).length) return this.settleBoss(true);
     // (Nobody answered a checked move: each device asked missed it.)
     if (c) this.bossMissedAll(c);
+    // (A step: only a device that answers steps, as every host is chosen: canAnswer.)
     const next = this.pickHost(this.r.hostId ?? undefined);
     // The Hidden Boss's own move (his room's fight, the Crowd's final), no device having answered it: never a random move, nor
     // another device's window on top (another 15 s for everyone, and two silent devices took turns forever): the engine server's, at
@@ -2951,11 +2789,16 @@ export class LobbyCore {
     // (The Hidden Boss with no engine server set up (local runs, the e2e suite, staging): the server's quick move, never a random one,
     // and the match unvouched, as his phase 2's quick move is.)
     if (this.hisOwnMove()) return this.hisQuick();
-    // Nobody can run the engine: the boss plays a random allowed move so the match can go on (in his funhouse, the
-    // crowd's: a random allowed one too). His extra move needs the engine to stay small: without one, he skips it.
-    const runner = this.runner!;
-    if (this.r.bossKind === "extra" || this.r.bossKind === "bounce" || this.r.bossKind === "tusks" || this.r.bossKind === "fuse" || this.r.bossKind === "slam" || this.r.bossKind === "hop" || this.r.bossKind === "carrots" || this.r.bossKind === "repaint" || this.r.bossKind === "water" || this.r.bossKind === "queenlock") return this.playBoss("");
-    const legal = (this.r.bossKind === "funhouse" ? runner.crowdAllowed() : runner.bossAllowed()) ?? legalMoves(runner.boards.get(runner.state.boards[0]!)!.fen);
+    this.noEngine();
+  }
+
+  /**
+   * Nobody can run the engine: the match goes on. A step lands with its fallback with no engine (the first pawn that can hops, nothing
+   * lifts, his extra move skipped: no answer); a move (his own, or a step's that's the crowd's move: the funhouse's) is a random allowed one.
+   */
+  private noEngine() {
+    if (this.r.step && !this.r.step.crowdMove) return this.playBoss("");
+    const legal = this.movesNow() ?? legalMoves(this.bossFen());
     this.playBoss(legal[Math.floor(this.rng() * legal.length)]!);
   }
 
@@ -3094,7 +2937,8 @@ export class LobbyCore {
         const host = this.hostNow();
         if (this.r.bossBrain && host) this.io.send(host, { t: "bossBrain", brain: this.r.bossBrain });
         // (Devices drawn to check his moves load it too: BOSS_CHECK.loaders. Once a battle: the Hidden Boss's adult form, after his
-        // child's, keeps the devices told at the child's intro, and more only as his moves need them (checkBoss).)
+        // child's, keeps the devices told at the child's intro; more only when a speed check comes in later while fewer than that
+        // are here (speed()), and as his moves need them (checkBoss).)
         if (host && !this.r.bossLoaders) this.moreLoaders(host, BOSS_CHECK.loaders);
         const until = this.io.now() + bossIntroTimeline(runner.boards.get(runner.state.boards[0]!)!.history.length, !!runner.boss.powers?.claimed, !!runner.boss.powers?.snack).total;
         this.broadcast({ ...this.bossMessage(until), intro: true } as Outgoing);
@@ -3131,17 +2975,12 @@ export class LobbyCore {
         }
         return this.finishMatch();
       }
-      // (Hollow's Lights out, Big Boy's Big Bounce, Alfil's steps, Chub & Chirp's Carrot Patch cast (his whole turn) and
-      // hop, Smudgy's Repaint and the hippo gardener's watering (each his whole turn) come at the start of his turn, before
-      // his move. The circus tiger's hoops come after his move, with it: requestBoss.)
-      if (runner.bossToMove()) return runner.lightsOutDue() ? hollowLobby.startLights(this.bossLobby) : runner.bounceDue() ? this.requestBounce() : runner.alfilStep() ? this.requestAlfil() : runner.carrotDue() ? this.requestCarrots() : runner.repaintDue() ? this.requestRepaint() : runner.waterDue() ? this.requestWater() : runner.hopDue() ? this.requestHop() : runner.queenLockDue() ? this.requestQueenLock() : this.requestBoss();
-      // (Dash's Scramble Rush, as the crowd's turn begins: the turn waits for it; Chandy's Dodge too.)
-      if (runner.rushDue()) return dashLobby.startRush(this.bossLobby);
-      if (runner.dodgeDue()) return chandyLobby.startDodge(this.bossLobby);
-      // (A failed Lights out or Scramble Rush: his extra move, after his own and before the crowd's turn.)
-      if (runner.extraMoveDue()) return this.requestExtra();
-      // (Boingo's funhouse: his move for the crowd, as its turn begins.)
-      if (runner.funhouseDue()) return this.requestFunhouse();
+      // (His battle's steps that aren't his move (BossRules.steps, the runner's nextStep), the first due: at the start of his turn, before
+      // his move, or as the crowd's turn begins, before it's dealt. A timed one is the server's to time (bosses/index.ts); any other is
+      // asked of the host. Then his move, or the crowd's turn. The circus tiger's hoops come after his move, with it: requestBoss.)
+      const due = runner.nextStep();
+      if (due) return due.step.timed ? TIMED_STEPS[due.kind]!(this.bossLobby) : this.requestStep(due);
+      if (runner.bossToMove()) return this.requestBoss();
     }
     if (this.r.augmentVotes) {
       // Crowd augments: the cut's vote sets the move clock from now on.
@@ -3841,12 +3680,35 @@ export class LobbyCore {
   }
 
   /** A device's speed check (nodes per second). */
-  private speed(playerId: string, nps: unknown, maiaSaved = false) {
+  private speed(playerId: string, nps: unknown, maiaSaved = false, tablet = false) {
     const h = this.human(playerId);
     if (!h || typeof nps !== "number" || !Number.isFinite(nps) || nps <= 0) return;
     if (maiaSaved) h.maiaSaved = true;
+    // (Its own word with each speed report, so a seat taken back on another device is what that device says.)
+    if (tablet) h.tablet = true;
+    else delete h.tablet;
     const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0 });
     d.nps = Math.round(Math.max(10_000, Math.min(this.jcfg.maxNps ?? JUDGES.maxNps, nps)));
+    // (On the Maia brain, a speed check in after his battle began (a device that joined just before the start) missed the start's
+    // draw of loaders: drawn now while fewer than BOSS_CHECK.loaders of those told are still here to check (at a time: told devices
+    // gone, or one that hosts now, don't count), so his first moves can be checked, not unvouched. None once his moves are over.)
+    const told = this.r.bossLoaders;
+    const host = this.r.hostId;
+    if (!told || !host || this.bossMovesOver()) return;
+    const here = told.filter((id) => id !== host && !!this.human(id)?.connected).length;
+    if (here < BOSS_CHECK.loaders) this.moreLoaders(host, BOSS_CHECK.loaders - here);
+  }
+
+  /**
+   * His moves are over, so no device is told to load Maia to check them: from the Hidden Boss's fall into phase 2 (its record,
+   * `recluse2`, set as the fall begins) through phase 2 (the engine server's moves, never a device's), a battle ended for good (a
+   * boss beaten, his fall's hold; Birdie's train ride to his win) and the results. Not the Hidden Boss's child beaten: his adult
+   * form's moves follow, checked by the same devices.
+   */
+  private bossMovesOver(): boolean {
+    if (this.r.phase === "results" || this.r.recluse2 || this.r.winShown) return true;
+    const b = this.runner?.boss;
+    return !!b?.result && !(b.form === "child" && b.result === "crowd");
   }
 
   /** Who may send the Crowd bots' early picks this round: the host, or (many judges) a judge of the board. */
@@ -4551,67 +4413,21 @@ export class LobbyCore {
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured
     // against real people alone. The review's m4, the director's call.)
     const residents = new Set(this.r.humans.filter((h) => h.resident).map((h) => h.id));
-    const sig = FAIRPLAY.signals;
+    // (HunChess AntiCheat's crowd adapter builds each person's pick, Dec 2: @chessroyale/anticheat crowdPicks. A board's legal moves only
+    // where a person picked, as before the adapter: a board nobody picked can't fail the round. The #1139 review's n2.)
+    const boards: CrowdBoard[] = report.boards.map((b) => ({
+      fenBefore: b.fenBefore,
+      legal: b.result.players.some((p) => people.has(p.playerId) && p.move) ? legalMoves(b.fenBefore).length : 0,
+      scored: b.scored,
+      ...(b.fairScored ? { fairScored: b.fairScored } : {}),
+      ...(b.power ? { power: true } : {}),
+      last: lastMoves.get(b.boardId) ?? null,
+      players: b.result.players,
+    }));
     let added = false;
-    for (const b of report.boards) {
-      const picked = b.result.players.filter((p) => people.has(p.playerId) && p.move && p.loss !== null);
-      // (The round's numbers, or the engine's own where a boss's judge changed them: `fairScored`.)
-      const scored = b.fairScored ?? b.scored;
-      const fairLoss = b.fairScored ? new Map(b.fairScored.map((x) => [x.move, x.loss])) : null;
-      const lossOf = (p: { move: string | null; loss: number | null }) => fairLoss?.get(p.move!) ?? p.loss!;
-      if (!picked.length || !scored.length) continue;
-      const best = scored[0]!;
-      const near = scored.filter((x) => x.loss <= sig.nearPoints).length;
-      const last = lastMoves.get(b.boardId) ?? null;
-      const legal = legalMoves(b.fenBefore).length;
-      const [, side, , , , full] = b.fenBefore.split(" ");
-      const ply = (Math.max(1, Number(full) || 1) - 1) * 2 + (side === "b" ? 1 : 0);
-      const everyone = picked.filter((p) => !p.usedPowerUp);
-      const real = everyone.filter((o) => !residents.has(o.playerId));
-      const tallyOf = (crowd: typeof everyone) => {
-        const tally = new Map<string, number>();
-        for (const o of crowd) tally.set(o.move!, (tally.get(o.move!) ?? 0) + 1);
-        return tally;
-      };
-      const [everyoneTally, realTally] = [tallyOf(everyone), tallyOf(real)];
-      for (const p of picked) {
-        const resident = residents.has(p.playerId);
-        const [crowd, tally] = resident ? [everyone, everyoneTally] : [real, realTally];
-        const others = crowd.filter((o) => o.playerId !== p.playerId);
-        // What the others picked, the most picked few (the crowd's rate for any move, read later).
-        const mine = crowd.includes(p) ? p.move! : null;
-        const picks = Object.fromEntries(
-          [...tally.entries()]
-            .map(([m, n]) => [m, n - (m === mine ? 1 : 0)] as const)
-            .filter(([, n]) => n > 0)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 6),
-        );
-        const pick = round.picks[p.playerId];
-        const move: FairMove = {
-          ply,
-          fen: b.fenBefore,
-          move: p.move!,
-          best: best.move,
-          loss: Math.round(lossOf(p) * 100) / 100,
-          bestExp: Math.round(best.expected * 1000) / 1000,
-          near,
-          gap: scored.length > 1 ? Math.round(scored[1]!.loss * 100) / 100 : null,
-          crowd: others.length,
-          crowdFound: others.filter((o) => lossOf(o) <= sig.foundLoss).length,
-          picks,
-          thinkMs: pick?.thinkMs ?? 0,
-          away: pick?.away ?? 0,
-          ...(pick?.premove ? { premove: true } : {}),
-          legal,
-          top: scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move),
-          ...(p.usedPowerUp ? { powerUp: true } : {}),
-          ...(b.power ? { power: true } : {}),
-          ...(last && best.move.slice(2, 4) === last.slice(2, 4) ? { recapture: true } : {}),
-        };
-        ((this.r.fair ??= {})[p.playerId] ??= []).push(move);
-        added = true;
-      }
+    for (const [id, moves] of crowdPicks(boards, people, residents, round.picks)) {
+      ((this.r.fair ??= {})[id] ??= []).push(...moves);
+      added = true;
     }
     if (added) this.r.fairV = (this.r.fairV ?? 0) + 1;
   }
@@ -4753,6 +4569,20 @@ export class LobbyCore {
    */
   private partied(id: string): boolean {
     return !CROWD_PARTY.ranked && Object.values(this.r.crowdParties ?? {}).some((p) => p.ids.length >= 2 && p.ids.includes(id));
+  }
+
+  /**
+   * The mode ranks (PR 3): a person's 50 v 50 record as the Durable Object read it when they took their seat (lobby-do.ts; only in a
+   * public 50 v 50 while the ranks are recorded). Kept once, from their first seat; never a practice seat's (a tester's power-ups).
+   * Checked again here, after the Durable Object's read (#1111's review, N2): only while the match hasn't begun (a seat taken as it
+   * starts keeps none), and one record per account (two first hellos of one account at once, two tabs, keep the first).
+   */
+  keepModeSeat(playerId: string, seat: ModeSeat | null): void {
+    const h = this.human(playerId);
+    if (!seat || !h || h.practice || this.r.phase !== "lobby" || this.r.modes?.[playerId]) return;
+    const account = this.r.accounts?.[playerId];
+    if (account && Object.entries(this.r.accounts ?? {}).some(([pid, uid]) => uid === account && this.r.modes?.[pid])) return;
+    (this.r.modes ??= {})[playerId] = seat;
   }
 
   ranked(): boolean {

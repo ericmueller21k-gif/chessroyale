@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, legalMoves, sanLineToUci, type EngineLike, type Opening } from "../src/index.ts";
+import { dueKind, landDue, playDue, startLightsOut } from "./steps-lib.ts";
 
 /**
  * Every boss's ultimate, again and again (Eric, Oct 11: a rage meter that fills again after each one). Each boss is
@@ -65,23 +66,23 @@ describe("every boss's ultimate, again and again (Wrangler's once)", () => {
         const pulled = r.triggerUltimate();
         if (underWay) expect(pulled).toBe(false);
         if (r.bossToMove()) {
-          if (r.lightsOutDue()) {
-            const test = r.startLightsOut();
+          if (dueKind(r) === "lightsout") {
+            const test = startLightsOut(r);
             tests.push({ at: test.at, seed: test.seed });
-            r.finishLightsOut({});
+            landDue(r, "lightsout", {});
           }
-          if (r.bounceDue()) await r.playBounce();
+          if (dueKind(r) === "bounce") await playDue(r, "bounce");
           look();
           await r.playBoss();
           look();
           continue;
         }
-        if (r.extraMoveDue()) {
-          await r.playExtraMove();
+        if (dueKind(r) === "extra") {
+          await playDue(r, "extra");
           continue;
         }
-        if (r.funhouseDue()) {
-          await r.playFunhouse();
+        if (dueKind(r) === "funhouse") {
+          await playDue(r, "funhouse");
           continue;
         }
         r.deal();

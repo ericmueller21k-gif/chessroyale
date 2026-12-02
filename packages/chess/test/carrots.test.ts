@@ -57,6 +57,8 @@ import {
   type NetBoss,
   type Opening,
 } from "../src/index.ts";
+import { hopperBattle } from "../src/bosses/hopper.ts";
+import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Chub & Chirp's ultimate, the Carrot Patch (Eric's sheet, Oct 18; docs/decisions/2026-10-18-carrot-patch.md): the cast
@@ -151,17 +153,20 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     expect(r.boards.get(0)!.history).toEqual(CARROT_TEST_MOVES.w);
     expect(r.boss!.powers!.warnAt).toBe(1);
     expect(r.boss!.powers!.events.map((e) => e.kind)).toContain("warn");
-    expect(r.carrotDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await crowd(r, "d2d4");
     expect(r.bossToMove()).toBe(true);
-    expect(r.carrotDue()).toBe(true);
-    // (The cast is his whole turn: no hop before it.)
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBe("carrots");
+    // (The cast is his whole turn: no hop before it, by the hop's own rule as well as his sheet's order, nor after it.)
+    expect(hopperBattle.due(battleOf(r))).toBe(false);
+    expect(landDue(r, "carrots", null)).not.toBeNull();
+    expect(r.bossToMove()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     // Without the switch, nothing comes before the meter fills (no warning on the first turns).
     const plain = raid();
     expect(plain.boss!.powers!.warnAt).toBeUndefined();
     await crowd(plain);
-    expect(plain.carrotDue()).toBe(false);
+    expect(dueKind(plain)).toBeNull();
   });
 
   it("only Chub & Chirp's ultimate and Birdie's fall are once a battle", () => {
@@ -172,9 +177,9 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     const r = raid();
     expect(r.triggerUltimate()).toBe(true);
     await crowd(r);
-    expect(r.carrotDue()).toBe(true);
+    expect(dueKind(r)).toBe("carrots");
     expect(r.boss!.powers!.warnAt).toBeUndefined();
-    expect(r.applyCarrots()).not.toBeNull();
+    expect(landDue(r, "carrots", null)).not.toBeNull();
     const p = r.boss!.powers!;
     expect(p.ultNext).toBeUndefined();
     expect(p.ults).toBe(1);
@@ -185,8 +190,9 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     for (let t = 0; t < 6 && !r.stageComplete(); t++) {
       await crowd(r);
       if (r.stageComplete()) break;
-      expect(r.carrotDue()).toBe(false);
-      if (r.hopDue()) await r.playHop();
+      // (The cast is first on his sheet: any step due now is another.)
+      expect(dueKind(r)).not.toBe("carrots");
+      if (dueKind(r) === "hop") await playDue(r, "hop");
       if (r.bossToMove()) await r.playBoss();
       expect(rageOf(r.boss)).toBeNull();
       expect(r.boss!.powers!.ults).toBe(1);
@@ -200,7 +206,7 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     const before = fenOf(r);
     expect(before.split(" ")[3]).toBe("d3");
     const plies = r.boards.get(0)!.history.length;
-    const patch = r.applyCarrots()!;
+    const patch = landDue(r, "carrots", null)!;
     const board = r.boards.get(0)!;
     const after = board.fen;
     expect(after.split(" ")).toEqual([before.split(" ")[0], "w", "-", "-", "0", "31"]);
@@ -222,7 +228,7 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     const quiet = from("4k3/8/8/8/2p5/8/3P4/4K3 w - - 7 30", { patch: { bossPowerTest: "carrotpatch" } });
     await crowd(quiet, "e1f1");
     expect(fenOf(quiet).split(" ")[4]).toBe("8");
-    quiet.applyCarrots();
+    landDue(quiet, "carrots", null);
     expect(fenOf(quiet).split(" ").slice(4)).toEqual(["8", "31"]);
   });
 
@@ -230,13 +236,13 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     const r = from("4k3/8/8/8/8/8/8/R3K3 w - - 0 30", { patch: { bossPowerTest: "carrotpatch" } });
     await crowd(r, "a1a8");
     expect(r.bossToMove()).toBe(true);
-    expect(r.carrotDue()).toBe(false);
-    expect(r.applyCarrots()).toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.applyStep(null, "carrots")).toBeNull();
     await r.playBoss();
     expect(r.boss!.powers!.warnAt).toBe(1);
     expect(r.boss!.powers!.carrots).toBeUndefined();
     await crowd(r, legalMoves(fenOf(r)).find((m) => m.startsWith("e1"))!);
-    expect(r.carrotDue()).toBe(!kingAttacked(fenOf(r), "b"));
+    expect(dueKind(r) === "carrots").toBe(!kingAttacked(fenOf(r), "b"));
   });
 });
 
@@ -356,8 +362,8 @@ describe("the Carrot Patch: the race", () => {
   it("his Leapfrog hop landing on one pulls it for him (its event just before the hop's, so the hop's screen stays its own); the hop counts toward his two as ever", async () => {
     const r = racing("4k3/8/8/4p3/4P3/8/8/K7 w - - 0 30", ["e3", "a5", "h5", "c8", "h1"]);
     await crowd(r, "a1b1");
-    expect(r.hopDue()).toBe(true);
-    const hop = r.applyHop(null)!;
+    expect(dueKind(r)).toBe("hop");
+    const hop = landDue(r, "hop", null)!;
     expect(hop.to).toBe("e3");
     expect(carrots(r).pulls).toEqual([{ square: "e3", by: "boss", at: 1, hop: true }]);
     const events = r.boss!.powers!.events;
@@ -745,7 +751,7 @@ describe("the Carrot Patch with the other rules", () => {
     expect(r.callStrike("h0").struck).toBe(true);
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
     expect(r.boss!.staggerNext).toBe(true);
-    r.applyCarrots();
+    landDue(r, "carrots", null);
     expect(r.boss!.staggerNext).toBe(true);
     await crowd(r);
     expect(r.bossMoveKind()).toBe("stagger");
@@ -770,9 +776,9 @@ describe("the Carrot Patch with the other rules", () => {
     // (Your rook takes his queen on d5; the cast is due: the thinking before it is the one straight after your move.)
     const r = from("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 30", { patch: { bossPowerTest: "carrotpatch" } });
     await crowd(r, "d1d5");
-    expect(r.carrotDue()).toBe(true);
+    expect(dueKind(r)).toBe("carrots");
     expect(queenSlain(r.bossView()!)).toBe(true);
-    r.applyCarrots();
+    landDue(r, "carrots", null);
     expect(r.bossToMove()).toBe(false);
     await crowd(r, "e1d2");
     expect(queenSlain(r.bossView()!)).toBe(false);
@@ -898,11 +904,11 @@ describe("the Carrot Patch: the ground rules, over many battles (a fuzz, as #273
         const move = pull.length && rng() < 0.4 ? pull[Math.floor(rng() * pull.length)]! : allowed[Math.floor(rng() * allowed.length)]!;
         await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
         if (r.isOver() || r.stageComplete()) break;
-        if (r.carrotDue()) {
-          r.applyCarrots();
+        if (dueKind(r) === "carrots") {
+          landDue(r, "carrots", null);
           counts.casts = (counts.casts ?? 0) + 1;
         } else {
-          if (r.hopDue()) await r.playHop();
+          if (dueKind(r) === "hop") await playDue(r, "hop");
           if (r.bossToMove()) await r.playBoss();
         }
         const board = r.boards.get(0)!;

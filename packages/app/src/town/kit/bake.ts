@@ -49,31 +49,6 @@ export function rampColors(r: Ramps): Set<string> {
   return new Set(Object.values(r).flatMap((x) => x.map((c) => c.toLowerCase())));
 }
 
-/** A palette one step along its ramps (each color's own derived ramp). */
-export function stepPalette(pal: Readonly<Record<string, string>>, step: Step): Record<string, string> {
-  if (step === 0) return { ...pal };
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(pal)) out[k] = rampOf(v)[step + 1]!;
-  return out;
-}
-/** A picture with its palette (its looks', its frames' own changes) one step along the ramps: a wall in shade, as palette colors. */
-const stepped = new WeakMap<Character, Map<Step, Character>>();
-export function stepChar(ch: Character, step: Step): Character {
-  if (step === 0) return ch;
-  let m = stepped.get(ch);
-  if (!m) stepped.set(ch, (m = new Map()));
-  let s = m.get(step);
-  if (!s) {
-    const anims = Object.fromEntries(
-      Object.entries(ch.anims).map(([name, an]) => [name, { ...an, frames: an.frames.map((f) => (f.pal ? { ...f, pal: stepPalette(f.pal, step) } : f)) }]),
-    );
-    const looks = ch.looks ? Object.fromEntries(Object.entries(ch.looks).map(([n, l]) => [n, stepPalette(l, step)])) : undefined;
-    s = { ...ch, id: `${ch.id}~${step}`, palette: stepPalette(ch.palette, step), ...(ch.halo ? { halo: rampOf(ch.halo)[step + 1] } : {}), ...(looks ? { looks } : {}), anims };
-    m.set(step, s);
-  }
-  return s;
-}
-
 // ---- A face's pixels.
 
 /** A face in its texture's plane: its corners (texels) and the box of whole texels it covers (from tx0, ty0, tw x th). */

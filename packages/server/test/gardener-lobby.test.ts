@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { PASS_WAIT, legalMoves, sanLineToUci, seedsAt, sideToMove, waterAnswer, waterCheck, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { PASS_WAIT, legalMoves, sanLineToUci, seedsAt, sideToMove, waterAnswer, waterCheck, type BoardScore, type MatchRunner, type Opening, type ServerMessage, type WaterAsk } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -11,6 +11,13 @@ import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
  */
 
 type Msg = ServerMessage;
+
+/** A step's candidates as a boss request asks them (its sheet's ask), when the step is one of these kinds; else (his own move, another step) none. */
+const asks = (m: Extract<Msg, { t: "bossRequest" }> | undefined, ...kinds: string[]): string[] | undefined =>
+  m?.step && kinds.includes(m.step.kind) ? (m.step.ask as { candidates?: string[] }).candidates : undefined;
+
+/** The hippo gardener's watering as a boss request asks it (its step's ask: the roll), or none. */
+const waterOf = (m: Extract<Msg, { t: "bossRequest" }> | undefined): WaterAsk | undefined => (m?.step?.kind === "water" ? (m.step.ask as { water: WaterAsk }).water : undefined);
 const hash = (s: string) => {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -24,7 +31,8 @@ function gardener(patch: Partial<Settings> = {}, players = ["P1", "P2"]) {
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId: "gardener", bossUnfinished: true, bossStumbleBelow: 0, bossPowerTest: "water", ...patch } as Settings;
   const core = new LobbyCore(newLobbyRecord("GARDN", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500);
+  // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
   const advance = (ms: number) => {
@@ -78,7 +86,7 @@ function untilWater(L: ReturnType<typeof gardener>) {
     if (L.runner().bossToMove()) {
       const req = L.asked()!;
       // (When it was asked: the server's clock then, the time the count was taken.)
-      if (req.water) return Object.assign(req, { at: L.now() });
+      if (waterOf(req)) return Object.assign(req, { at: L.now() });
       L.answer((req.allowed ?? legalMoves(req.fen))[0]!);
       continue;
     }
@@ -91,7 +99,7 @@ function untilWater(L: ReturnType<typeof gardener>) {
 function untilDue(L: ReturnType<typeof gardener>) {
   for (let i = 0; i < 6; i++) {
     if (L.runner().bossToMove()) {
-      if (L.runner().waterDue()) return;
+      if (L.runner().nextStep()?.kind === "water") return;
       const req = L.asked()!;
       L.answer((req.allowed ?? legalMoves(req.fen))[0]!);
       continue;
@@ -126,19 +134,19 @@ describe("the hippo gardener online", () => {
     expect(first.boss!.powers!.events).toContainEqual({ kind: "plantMany", turn: 1, seeds: 5 });
     expect(L.last("p2", "round")!.boss!.powers!.garden).toEqual(g);
     const req = untilWater(L);
-    expect(req.water!.kinds).toHaveLength(seedsAt(g, req.at).count);
-    expect(req.water!.kinds.length).toBeGreaterThan(5);
-    expect(req.waterAny).toBe(true);
+    expect(waterOf(req)!.kinds).toHaveLength(seedsAt(g, req.at).count);
+    expect(waterOf(req)!.kinds.length).toBeGreaterThan(5);
+    expect((req.step?.ask as { any?: boolean } | undefined)?.any).toBe(true);
     // (A pick of positions, not a move: no allowed moves, no brain.)
-    expect(req.allowed ?? req.brain ?? req.repaint).toBeUndefined();
+    expect(req.allowed ?? req.brain ?? asks(req, "repaint")).toBeUndefined();
   });
 
   it("the host's placement is his whole turn: checked, played, the crowd's turn after it with the watering's moment", async () => {
     const L = gardener({ bossSeedTest: 10 });
     const req = untilWater(L);
-    expect(req.water!.kinds).toHaveLength(10);
-    const { answer } = await waterAnswer([fakeEngine()], req.fen, req.water!, true);
-    const checked = waterCheck(req.fen, req.water!, answer)!;
+    expect(waterOf(req)!.kinds).toHaveLength(10);
+    const { answer } = await waterAnswer([fakeEngine()], req.fen, waterOf(req)!, true);
+    const checked = waterCheck(req.fen, waterOf(req)!, answer)!;
     expect(checked).not.toBeNull();
     L.answer(answer);
     const round = L.toRound();
@@ -146,7 +154,7 @@ describe("the hippo gardener online", () => {
     expect(sideToMove(round.board!.fen)).toBe(L.runner().boss!.crowdSide);
     const p = round.boss!.powers!;
     expect(p.garden!.waterings).toBe(1);
-    expect(p.garden!.water!.rolled).toEqual(req.water!.kinds);
+    expect(p.garden!.water!.rolled).toEqual(waterOf(req)!.kinds);
     expect(p.events.find((e) => e.kind === "water")!.growth).toEqual(p.garden!.water!.growth);
     expect(p.garden!.plants.map((x) => x.square).sort()).toEqual([...checked.plants].sort());
     for (const plant of p.garden!.plants) expect(plant.left).toBe(3);
@@ -164,25 +172,25 @@ describe("the hippo gardener online", () => {
       untilWater(L);
       L.answer(junk);
       const move = L.asked()!;
-      expect(move.water).toBeUndefined();
+      expect(waterOf(move)).toBeUndefined();
       expect(L.runner().boss!.powers!.garden!.wait).toBe(L.runner().boss!.crowdMoves);
       L.answer((move.allowed ?? legalMoves(move.fen))[0]!);
       L.crowdPlays();
-      expect(L.asked()!.water?.kinds).toHaveLength(4);
+      expect(waterOf(L.asked())?.kinds).toHaveLength(4);
     }
   });
 
   it("no host answers in time (the request's timeout, no other host): no watering now, and his move", () => {
     const L = gardener({ bossSeedTest: 3 }, ["P1"]);
     const req = untilWater(L);
-    expect(req.water!.kinds).toHaveLength(3);
+    expect(waterOf(req)!.kinds).toHaveLength(3);
     L.inbox.set("p1", []);
     // (The host never answers: past the timeout, the server's own fallback, "", and the watering waits a turn.)
     L.advance(16_000);
     expect(L.runner().boss!.powers!.garden!.wait).toBe(L.runner().boss!.crowdMoves);
     expect(L.runner().boss!.powers!.garden!.waterings).toBe(0);
     const move = L.last("p1", "bossRequest");
-    expect(move?.water).toBeUndefined();
+    expect(waterOf(move)).toBeUndefined();
   });
 
   it("a lobby restored mid-watering (the Durable Object woken) keeps the roll: the host's answer to it is played", async () => {
@@ -191,12 +199,12 @@ describe("the hippo gardener online", () => {
     const record = structuredClone(L.core.save());
     const restored = new LobbyCore(record, L.io, library, mulberry32(8), L.settings);
     const runner = (restored as unknown as { runner: MatchRunner }).runner;
-    expect(runner.waterAsk()!.kinds).toEqual(req.water!.kinds);
+    expect((runner.stepAsk() as { water: WaterAsk }).water.kinds).toEqual(waterOf(req)!.kinds);
     expect(runner.boss!.powers!.garden!.roll!.clock).toBe(req.at);
-    const { answer } = await waterAnswer([fakeEngine()], req.fen, req.water!, true);
+    const { answer } = await waterAnswer([fakeEngine()], req.fen, waterOf(req)!, true);
     restored.message("p1", { t: "bossMove", key: req.key, move: answer });
     expect(runner.boss!.powers!.garden!.waterings).toBe(1);
-    expect(runner.boss!.powers!.garden!.water!.rolled).toEqual(req.water!.kinds);
+    expect(runner.boss!.powers!.garden!.water!.rolled).toEqual(waterOf(req)!.kinds);
   });
 
   it("a roll with queens: asked and checked as any other; with all eight of his pawns on the board none can grow (nothing, dropped)", async () => {
@@ -205,11 +213,11 @@ describe("the hippo gardener online", () => {
     try {
       const L = gardener({ bossSeedTest: 2 });
       const req = untilWater(L);
-      expect(req.water!.kinds).toEqual(["q", "q"]);
-      const { answer } = await waterAnswer([fakeEngine()], req.fen, req.water!, true);
+      expect(waterOf(req)!.kinds).toEqual(["q", "q"]);
+      const { answer } = await waterAnswer([fakeEngine()], req.fen, waterOf(req)!, true);
       // (His queen and his eight pawns: a second queen is more than promotions could make.)
       expect(answer).toBe("none");
-      expect(waterCheck(req.fen, req.water!, "qe4")).toBeNull();
+      expect(waterCheck(req.fen, waterOf(req)!, "qe4")).toBeNull();
       L.answer(answer);
       const w = L.toRound().boss!.powers!.garden!.water!;
       expect(w.growth.map((g) => [g.kind, g.dropped])).toEqual([
@@ -230,9 +238,9 @@ describe("the hippo gardener online", () => {
     const at = stage(L, KNIGHT);
     const req = L.asked()!;
     expect(req.fen).toBe(at.fen);
-    expect(req.water!.regrow).toBe("n");
+    expect(waterOf(req)!.regrow).toBe("n");
     const answer = `gn${at.sq("h6")}`;
-    expect(waterCheck(req.fen, req.water!, answer)).not.toBeNull();
+    expect(waterCheck(req.fen, waterOf(req)!, answer)).not.toBeNull();
     L.answer(answer);
     const w = L.toRound().boss!.powers!.garden!.water!;
     expect(w.growth.filter((g) => g.regrow)).toEqual([{ kind: "n", square: at.sq("h6"), regrow: true }]);
@@ -241,7 +249,7 @@ describe("the hippo gardener online", () => {
     // (Nothing of his hangs: none named, and a host's regrowth is no placement of this watering: it waits, and his move.)
     const Q = gardener({ bossSeedTest: 2 });
     const quiet = untilWater(Q);
-    expect(quiet.water!.regrow).toBeUndefined();
+    expect(waterOf(quiet)!.regrow).toBeUndefined();
     Q.answer(`gn${quiet.fen.split(" ")[1] === "b" ? "h6" : "h3"}`);
     expect(Q.runner().boss!.powers!.garden!.waterings).toBe(0);
     expect(Q.runner().boss!.powers!.garden!.wait).toBe(Q.runner().boss!.crowdMoves);

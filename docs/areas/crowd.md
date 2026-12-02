@@ -4,6 +4,8 @@ Lane: the director (the match screens are the director's; other lanes add to the
 The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine.md).
 
 ## How it works today
+
+- **A guest's one 50 v 50 a day** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Solo queue for a guest where sign-in is set up, once per device and XP day; then Solo queue and PLAY grey with "Sign up to play more today". Party needs an account; Bots stay open. [accounts.md](accounts.md), "What a guest may play".
 - **Its queue while you browse** (Nov 10; [matchmaking.md](matchmaking.md), "Stepping out of a lobby"; home's rows: [hub.md](hub.md)): the 50 v 50
   lobby's Exit with "Keep me in the queue" keeps your seat as you look around ("Searching · 50 v 50", "Solo queue · 37 of 100"); the lobby
   filling takes you in. Home's Start with bots ("Play bots?", Yes) leaves the queue for you and 99 bots at once, at your last Bot level.
@@ -157,6 +159,10 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   the winner, then the winner's banner; each result shows `voteResultSeconds` (4.2 s since Eric's Oct 15 "every banner a
   second longer"; was 3.2). `?speed=bullet|blitz|rapid` skips the vote for tests (old ids map over: normal → rapid, variable →
   blitz; an unknown id gets Blitz).
+- **Between the votes nobody walks back** (Eric, Nov 28; [2026-11-28-vote-reset-pop.md](../decisions/2026-11-28-vote-reset-pop.md)): the pawns
+  stay in their zones through the result; as the next vote opens each is drawn anew on its side and fades in (`.vote-pawn.fresh`,
+  `vote-fade-in`), yours first, all in by `VOTE_RESET.spreadMs` (1.5 s). Reduced motion: all there at once. Squads' votes too.
+  Guard: `e2e/votes.spec.ts`, "the vote board…" (a per-frame record: no pawn moves but into a zone; all 100 in by 1.5 s).
 - **The vote cards fill upward** (Eric, Nov 26; [2026-11-26-vote-card-fill.md](../decisions/2026-11-26-vote-card-fill.md)): no bar;
   each card's fill rises from its foot to its share of all the votes (`.vote-card-fill`, a `translateY` transition), the count at its foot, the box
   unchanged; phone and computer. Guard: `e2e/vote-hint.spec.ts`, "50 v 50's vote (Eric, Nov 26)…".
@@ -367,14 +373,14 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
   brilliance on raw), `cut-ties.test.ts` (ties go through, what's owed carries, the endings' sizes, the last cut's
   tie-break, 50 v 50's teams, the boss's tied strike), `packages/chess/test/exchange.test.ts`
   (the exchange check: hanging, a missed capture, a gambit, en passant, promotion, a capture with check; two judges
-  agree), `runner.test.ts` (Classic's boards with ties kept in), `packages/app/test/faq.test.ts`. Sim:
+  agree), `runner.test.ts` (Classic's boards with ties kept in), `packages/app/test/internal-handbook.test.ts`. Sim:
   `packages/sim/scripts/opening-allowance.ts` (the calibration, `reports/opening-allowance.md`).
 - The rework: unit `packages/core/test/crowd-rework.test.ts` (each pick mode, the schedule to the 1 v 1, the carry,
   rounds of 2 and 1 a side, the relief from 5 picks, the places, best player, the move limit), `votes.test.ts` (the pick vote),
   `cut-ties.test.ts` (cuts by keep: ties, what's owed, a short side), `crowd-bot-spread.test.ts` (Strong over bots' picks);
   `packages/chess/test/crowd.test.ts` ("the 50 v 50 rework (C2)": to move 60, a mate on a cut's move, who left),
   `packages/server/test/lobby.test.ts` ("the 50 v 50 rework online"), `resign.test.ts` ("the 50 v 50 rework (C2)").
-  The screens (C3): unit `packages/app/test/results-rows.test.ts` ("the 50 v 50 rework's words"), `faq.test.ts` ("the 50 v 50
+  The screens (C3): unit `packages/app/test/results-rows.test.ts` ("the 50 v 50 rework's words"), `internal-handbook.test.ts` ("the 50 v 50
   rework (C3)…"); e2e `crowd.spec.ts` (the top bar's "34 v 34 next"; "online, once you're out…": the out view, the foot fixed from
   cut to cut, spectating after the break; the full match's podium at 320 / 390 / 1280).
 - 50 v 50's bots and played move: unit `packages/core/test/crowd-bot-spread.test.ts` (a team at lobby ratings never all
@@ -386,7 +392,7 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
   AFK rule": the line at 390 and 320 px, the removal).
 - 50 v 50's scoring: unit `packages/core/test/crowd-scoring.test.ts` (the cap's shape and its stages, pieces uncapped,
   the shared relief's thresholds, streaks and their start and ramp, a miss, rare finds and the switch, the bubble grace
-  and what carries, 2 decimals), `packages/app/test/faq.test.ts`; e2e `e2e/crowd-scoring.spec.ts` (the fire's tiers,
+  and what carries, 2 decimals), `packages/app/test/internal-handbook.test.ts`; e2e `e2e/crowd-scoring.spec.ts` (the fire's tiers,
   steady rows and no spill at 320 and 1280, reduced motion; the shoutout and its bonus, the board still);
   `reports/crowd-scoring.md` (its sims retired with the old 50 v 50 in C4).
 - A raid's scoring: unit `packages/core/test/raid-scoring.test.ts` (raids on and Boss alone off, the cap by crowd move,
@@ -396,7 +402,7 @@ time controls themselves are in the vote data (`PREGAME_VOTES` in `votes.ts`).
 - The start vote: unit `packages/core/test/votes.test.ts` (its cards, default, patches, `?start=`), `packages/chess/test/opening-vote.test.ts`
   (each start's board, seeded, the balance window, a Freestyle game through the runner, castling both ways, the snapshot),
   `packages/server/test/lobby.test.ts` ("the start vote online": Freestyle and Random opening, castling, a lobby that
-  sleeps), `packages/app/test/board-logic.test.ts`, `faq.test.ts`; e2e `e2e/opening-vote.spec.ts`.
+  sleeps), `packages/app/test/board-logic.test.ts`, `internal-handbook.test.ts`; e2e `e2e/opening-vote.spec.ts`.
 - Unit: `packages/core/test/match.test.ts`, `scoring.test.ts`, `votes.test.ts`, `brilliance.test.ts`,
   `packages/chess/test/crowd.test.ts`, `runner.test.ts`, `replay-cache.test.ts`, `long-match.test.ts`. The clock vote:
   `votes.test.ts` (each time control, the bank math, the calibration), `crowd.test.ts` (the runner) and

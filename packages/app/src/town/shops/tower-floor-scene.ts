@@ -17,9 +17,9 @@ import type { FxDraw, RoomFx } from "./ShopRoom.tsx";
 import { sideWalls } from "./side-walls.ts";
 import { SHOP_TOWER_FLOOR_ARROW_PALETTE, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_STOOL_PALETTE, SHOP_TOWER_FLOOR_TABLE_PALETTE, SHOP_TOWER_FLOOR_WALL_H, towerFloorWallGrid } from "./tower-floor-art.ts";
 import { BOSS_ZEBRA } from "./zebra-don.ts";
-import { FLOOR_TABLE, STRANGER_ENTRANCE, TOWER_FLOOR_FEEL, arrowBlink, bossAt, floorArrow, mateAt, piecesAt, type BossNow, type FloorMode, type FloorTimes } from "./tower-floor.ts";
+import { FLOOR_TABLE, STRANGER_ENTRANCE, TOWER_FLOOR_FEEL, arrowBlink, bossAt, farewellAt, floorArrow, mateAt, piecesAt, type BossNow, type FarewellNow, type FarewellTimes, type FloorMode, type FloorTimes } from "./tower-floor.ts";
 import { STRANGER } from "../../characters/stranger.ts";
-import { STRANGER_FLOOR_LINES } from "../../characters/stranger-lines.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES } from "../../characters/stranger-lines.ts";
 import { paintBubble } from "./bubble.ts";
 import { PAWN_FOOT, pawnImage } from "../render.ts";
 import { PARTY_COLORS } from "../../board/logic.ts";
@@ -53,6 +53,12 @@ export interface FloorScript {
    * animation, and his drawing's box on the room's canvas.
    */
   entrance?: { line: string | null; anim: string; x: number; y: number; w: number; h: number };
+  /**
+   * His farewell (the Stranger's, the first time he's beaten: tower-floor.ts STRANGER_FAREWELL), while the server has it pending: its own
+   * clock (`t0`, from the room's first frame; null until then: he stands on his mark), its beats, and him as drawn last (the scene writes
+   * it, the tests read it): his line up, where he stands (squares), how much shows, his drawing's box on the room's canvas.
+   */
+  farewell?: { t0: number | null; times: FarewellTimes; drawn?: { line: string | null; c: number; r: number; a: number; face: number; walking: boolean; x: number; y: number; w: number; h: number } };
 }
 
 /**
@@ -107,6 +113,7 @@ function tableArt() {
 const pt = newPt();
 const at = (d: FxDraw, c: number, r: number) => proj(d.v, c - d.camX, d.camY - r, 0, pt);
 const now1: BossNow = { c: 0, r: 0, a: 0, walking: false };
+const bye: FarewellNow = { c: 0, r: 0, a: 0, walking: false, face: 1, line: null };
 
 /**
  * The floor arrow's outline (Nov 21): (across, forward) in squares from its middle, forward toward the door: its shaft's tail, the head's
@@ -166,8 +173,8 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       d.g.imageSmoothingEnabled = false;
       d.g.drawImage(T.leg, pt.x - (T.ch.foot[0] - T.leg.width) * k, pt.y - T.ch.foot[1] * k, T.leg.width * k, T.leg.height * k);
       s.board = { x: pt.x, y: pt.y - (T.ch.foot[1] - 8) * k };
-      // (The pieces come up as everyone's on their marks; after a match the board's set again.)
-      const pieces = s.mode === "fight" && s.times ? piecesAt(t(now), s.times) : 1;
+      // (The pieces come up as everyone's on their marks (none before the walk-in: his farewell first); after a match the board's set again.)
+      const pieces = s.mode !== "fight" ? 1 : s.times ? piecesAt(t(now), s.times) : 0;
       paintTable(d.g, d.v, FLOOR_TABLE.c - d.camX, d.camY - FLOOR_TABLE.r, SHOP_TOWER_FLOOR_TABLE_PALETTE, "facing", 1, pieces);
     },
   };
@@ -264,6 +271,44 @@ export function towerFloorFx(s: FloorScript): RoomFx {
     },
   });
   const mates = [0, 1, 2].map(mateFig);
+  // His farewell: his figure loaded with the room (made now, never as he first shows), his place this frame by its clock.
+  if (s.farewell) figOf("stranger");
+  const byeAt = (now: number) => {
+    const f = s.farewell!;
+    return farewellAt(f.t0 === null ? 0 : now - f.t0, f.times, bye);
+  };
+  /** His figure this frame (his farewell): at rest, his turn (flipped through his middle), his walk out with the walkers' bob, fading at the door. */
+  const farewellFig = {
+    z: 0,
+    draw: (d: FxDraw, now: number) => {
+      const f = figOf("stranger");
+      if (!f || !s.farewell) return;
+      const b = byeAt(now);
+      const drawn = (s.farewell.drawn ??= { line: null, c: 0, r: 0, a: 0, face: 1, walking: false, x: 0, y: 0, w: 0, h: 0 });
+      drawn.a = b.a;
+      if (b.a <= 0 || !at(d, b.c, b.r)) return void (drawn.line = null);
+      const u = now % f.loop;
+      let j = 0;
+      while (j < f.ends.length - 1 && u >= f.ends[j]!) j++;
+      const h = f.squares * pt.k;
+      const w = (h * f.ch.w) / f.ch.h;
+      const hop = b.walking ? Math.abs(Math.sin((now / TOWN_FEEL.youStepMs) * Math.PI)) * 0.06 * pt.k : 0;
+      const g = d.g;
+      g.save();
+      g.globalAlpha = b.a;
+      g.fillStyle = "rgba(14,16,20,0.28)";
+      g.beginPath();
+      g.ellipse(pt.x, pt.y, w * 0.28, pt.k * 0.12, 0, 0, Math.PI * 2);
+      g.fill();
+      g.imageSmoothingEnabled = false;
+      // (His turn: his figure narrowed through his middle and flipped, held flipped as he walks.)
+      g.translate(pt.x, 0);
+      g.scale(Math.abs(b.face) < 0.3 ? Math.sign(b.face || 1) * 0.3 : b.face, 1);
+      g.drawImage(f.frames[j]!, -(f.ch.foot[0] / f.ch.w) * w, pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h);
+      g.restore();
+      Object.assign(drawn, { line: b.line === null ? null : STRANGER_FAREWELL_LINES[b.line]!, c: b.c, r: b.r, face: b.face, walking: b.walking, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h });
+    },
+  };
   /** Reduced motion asked for as the room loads: the arrow held, full, not blinking. */
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const shown = (s.arrow ??= { on: false, to: "top", x: 0, y: 0, a: 0 });
@@ -328,6 +373,12 @@ export function towerFloorFx(s: FloorScript): RoomFx {
   return {
     // (His own entrance's line, in the town's speech bubble just over his head: over the room, as a challenge's line is.)
     over: (d) => {
+      // (His farewell's line, the same bubble over his head as he stands and as he walks out.)
+      const fw = s.farewell?.drawn;
+      if (fw?.line && fw.a > 0) {
+        const k = fw.h / STRANGER.h;
+        paintBubble(d.g, d.W, fw.line, fw.x + STRANGER.foot[0] * k, fw.y + (STRANGER.foot[1] - STRANGER_ROOM.head) * k, STRANGER_ROOM.head * k);
+      }
       const e = s.mode === "fight" && s.times?.entrance ? s.entrance : null;
       if (!e?.line) return;
       const k = e.h / STRANGER.h;
@@ -342,6 +393,15 @@ export function towerFloorFx(s: FloorScript): RoomFx {
           bosses[i]!.z = b.r;
           list.push(bosses[i]!);
         }
+      // (Never beside a floor's bosses: once its walk-in has begun (its times set), he isn't drawn.)
+      if (s.farewell && !s.times && byeAt(now).a > 0) {
+        farewellFig.z = bye.r;
+        list.push(farewellFig);
+      } else if (s.farewell?.drawn) {
+        // (Gone: as drawn last, nothing.)
+        s.farewell.drawn.a = 0;
+        s.farewell.drawn.line = null;
+      }
       for (let i = 0; i < (s.mates?.length ?? 0) && i < 3; i++) {
         mates[i]!.z = mateAt(i, s.mode === "fight" ? (s.times ?? null) : null, t(now), now1).r;
         list.push(mates[i]!);

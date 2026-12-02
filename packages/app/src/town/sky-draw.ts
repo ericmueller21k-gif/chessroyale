@@ -7,7 +7,7 @@
  * light tops and shaded bases, a few sizes, some wisps; spread across the sky with gaps between them, never on the
  * horizon. They drift slowly and shift a little as you walk (parallax); the sun and moon shift less.
  */
-import { clamp, N, type View } from "./camera.ts";
+import { clamp, TOWN_W, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { LOOKS, SKY_STOPS, look, mixRGB, type Look, type SkyWeights } from "./sky.ts";
 import type { Ctx } from "./paint.ts";
@@ -288,7 +288,7 @@ export class SkyPainter {
     // The sun or the moon: one place in the world, low over the horizon, swinging only a little as you walk round (dawn's
     // sun rises on the other side of the sky from where dusk's sets).
     const R = clamp(Math.min(W, H) * f.sunSize, 22, 80);
-    const swing = Math.sin((2 * Math.PI * camX) / N) * W * f.sunParallax * 0.5;
+    const swing = Math.sin((2 * Math.PI * camX) / TOWN_W) * W * f.sunParallax * 0.5;
     const sy = v.hy + R * f.sunLow;
     for (const l of LOOKS) {
       if (w[l] < 0.01) continue;

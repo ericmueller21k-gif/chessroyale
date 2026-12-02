@@ -171,7 +171,7 @@ describe("the plan from themes.json", () => {
   });
 });
 
-describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", () => {
+describe("the town's music fetched ahead (Nov 29: the town's own only; a boss's as you challenge him)", () => {
   const ALL = ["/music/grex-intro.mp3", "/music/grex-loop.mp3", "/music/bigboy-loop.mp3", "/music/zebra-intro.mp3", "/music/zebra-loop.mp3"];
   const TOWN = ["/music/town-loop.mp3", "/music/town-solo-a.mp3", "/music/town-solo-b.mp3"];
   beforeEach(() => {
@@ -181,7 +181,7 @@ describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", (
     setMusicOn(true);
   });
 
-  it("every theme's pieces, each once; the town's loading leaves the Hidden Boss's out (fetched as his fight starts)", () => {
+  it("every theme's pieces, each once, but those skipped (a fight's later themes fetched ahead: fetchAhead)", () => {
     const his = ["/music/recluse-house-loop.mp3", "/music/recluse-phase2-intro.mp3", "/music/recluse-phase2-loop.mp3", "/music/recluse-beaten-intro.mp3", "/music/recluse-phase3-intro.mp3", "/music/recluse-phase3-loop.mp3"];
     expect(musicFiles(THEMES)).toEqual([...ALL, ...his]);
     expect(musicFiles(THEMES, Object.values(RECLUSE_MUSIC))).toEqual(ALL);
@@ -196,18 +196,17 @@ describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", (
     await preloadMusic();
     expect(preFetched).toEqual([]);
   });
-  it("fetches every piece once, decodes none, the share rising to 1; a failed piece is fetched again next time, the rest not", async () => {
-    failOnce.add("/music/bigboy-loop.mp3");
+  it("fetches the town's pieces once and no boss's (Eric, Nov 29), decodes none, the share rising to 1; a failed piece is fetched again next time, the rest not", async () => {
+    failOnce.add("/music/town-solo-a.mp3");
     const shares: number[] = [];
     await preloadMusic((s) => shares.push(s));
-    // (The town's own first, Nov 15: its theme, then its solos in their order; the bosses' after.)
-    expect(preFetched.slice(0, 3)).toEqual(TOWN);
-    expect(preFetched.sort()).toEqual([...TOWN, ...ALL].sort());
+    // (The town's own, Nov 15: its theme, then its solos in their order. No boss's: his as you challenge him.)
+    expect(preFetched).toEqual(TOWN);
     expect(files, "nothing decoded").toEqual([]);
-    expect(shares).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => n / 8));
+    expect(shares).toEqual([1, 2, 3].map((n) => n / 3));
     preFetched.length = 0;
     await preloadMusic();
-    expect(preFetched).toEqual(["/music/bigboy-loop.mp3"]);
+    expect(preFetched).toEqual(["/music/town-solo-a.mp3"]);
     preFetched.length = 0;
     await preloadMusic();
     expect(preFetched).toEqual([]);

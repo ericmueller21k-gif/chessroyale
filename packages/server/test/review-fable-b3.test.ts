@@ -5,8 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, mulberry32, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { legalMoves, runJudgeJob, type BoardScore, type EngineLike, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { BOSS_CHECK, BOSS_POWERS, CROWD_KNOCKOUTS, DEFAULT_SETTINGS, HIDDEN_ROOM, JUDGES, RAID_SETTINGS, modeSettings, mulberry32, type JudgeConfig, type Settings } from "@chessroyale/core";
+import { legalMoves, runJudgeJob, type BoardScore, type EngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 
@@ -71,7 +71,7 @@ const fixed: EngineLike = {
   scoreMovesAt: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: worth(fen, move) })),
 };
 
-function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?: Partial<Settings>; judgeSeed?: number } = {}) {
+function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?: Partial<Settings>; judgeSeed?: number; base?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const asks: ServerScoreRequest[] = [];
@@ -87,7 +87,7 @@ function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?
     },
     library,
     mulberry32(7),
-    { ...DEFAULT_SETTINGS, boardIntroSeconds: 0, ...RAID_SETTINGS, raidOpening: true, ...opts.settings },
+    { ...DEFAULT_SETTINGS, boardIntroSeconds: 0, ...(opts.base ?? { ...RAID_SETTINGS, raidOpening: true }), ...opts.settings },
   );
   const all = <T extends Msg["t"]>(id: string, t: T) => (inbox.get(id) ?? []).filter((m) => m.t === t) as Extract<Msg, { t: T }>[];
   const last = <T extends Msg["t"]>(id: string, t: T) => all(id, t).at(-1);
@@ -175,6 +175,41 @@ function answer(L: ReturnType<typeof raid>, key: string, reqs: { id: string; r: 
 const allowedOf = (r: Extract<Msg, { t: "bossRequest" }>) => r.allowed ?? legalMoves(r.fen);
 /** The boss's last move as everyone was sent it. */
 const played = (L: ReturnType<typeof raid>, id = "p1") => L.last(id, "boss")?.boss.lastMove?.move;
+
+/**
+ * The match on its own clock until `done` (never the results): `ids` pick the first legal move, the host (`p1`) scores every move
+ * alike with every bot on the first (hostScores' greedy bots are too slow for a Crowd's 97), and answers his moves (Maia's, honest).
+ */
+function playUntil(L: ReturnType<typeof raid>, ids: string[], done: () => boolean) {
+  for (let i = 0; i < 5000 && !done(); i++) {
+    expect(L.core.record.phase).not.toBe("results");
+    const round = L.core.record.round;
+    for (const id of ids) {
+      const r = L.last(id, "round");
+      if (L.core.record.phase === "play" && round && r?.key === round.key && r.board && !round.picks[id]) L.core.message(id, { t: "pick", key: r.key, move: legalMoves(r.board.fen)[0]! });
+    }
+    for (const req of L.take("p1", "scoreRequest")) {
+      const boards: BoardScore[] = req.jobs.map((j) => {
+        const legal = legalMoves(j.fen);
+        return { boardId: j.boardId, bestMove: legal[0]!, bestExpected: 0.5, expectedAfter: Object.fromEntries(legal.map((m) => [m, 0.5])), botPicks: Object.fromEntries(j.bots.map((b) => [b.id, legal[0]!])), botThinkMs: {} };
+      });
+      L.core.message("p1", { t: "scores", key: req.key, boards });
+    }
+    const key = L.core.record.bossKey;
+    for (const r of L.take("p1", "bossRequest")) if (r.key === key) L.core.message("p1", { t: "bossMove", key, move: honestMove(r.fen, allowedOf(r)), by: "maia" });
+    L.serve();
+    L.advance(Math.max(1, (L.core.nextAlarm ?? L.now() + 1000) - L.now()));
+  }
+  expect(done()).toBe(true);
+}
+/** A computer's reload: gone, then back on its seat. */
+function reload(L: ReturnType<typeof raid>, id: string) {
+  const h = L.core.record.humans.find((x) => x.id === id)!;
+  L.core.disconnect(id);
+  L.core.connect(h.token, h.name, "computer", false, 1500, undefined, undefined, null, null, false, {}, true);
+}
+/** What `id` was told to load Maia to check (taken). */
+const told = (L: ReturnType<typeof raid>, id: string) => L.take(id, "bossBrain").filter((m) => m.check);
 
 describe("review of PR #611 (BOSS_CHECK), turned around", () => {
   it("M1: the host drops after answering; the new host (the checker) is compared with its answer, kept by device: a different move goes to the engine server, the better plays, vouched", () => {
@@ -381,6 +416,190 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     L.core.message("p4", { t: "maiaReady" });
     const next = nextBossTurn(L, ["p1", "p2", "p3", "p4"]);
     expect(next.reqs.map((x) => x.id).sort()).toEqual(["p1", "p4"]);
+  });
+
+  it("Tablets (Eric, Nov 30): one whose speed check reaches BOSS_CHECK.tabletNps is told to load Maia to check, as a computer; a slow tablet and a fast phone without Maia saved never", () => {
+    const L = raid({ server: true });
+    join(L, "Host", "computer");
+    join(L, "FastTab", "phone");
+    join(L, "SlowTab", "phone");
+    join(L, "Phone", "phone");
+    ready(L, ["p1"], true);
+    L.core.message("p2", { t: "speed", nps: BOSS_CHECK.tabletNps, tablet: true });
+    L.core.message("p3", { t: "speed", nps: BOSS_CHECK.tabletNps - 1, tablet: true });
+    L.core.message("p4", { t: "speed", nps: 2_000_000 });
+    L.core.message("p1", { t: "maiaReady" });
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    expect(L.core.record.bossBrain?.brain).toMatch(/^maia/);
+    // (Two to draw, BOSS_CHECK.loaders; only the fast tablet may be.)
+    expect(L.core.record.bossLoaders).toEqual(["p2"]);
+    expect(L.take("p2", "bossBrain")).toEqual([expect.objectContaining({ check: true })]);
+    for (const id of ["p3", "p4"]) expect(L.take(id, "bossBrain")).toEqual([]);
+    // Its Maia loads: it checks his moves with the host.
+    L.core.message("p2", { t: "maiaReady" });
+    const { reqs } = nextBossTurn(L, ["p1", "p2", "p3", "p4"]);
+    expect(reqs.map((x) => x.id).sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("Tablets (Eric, Nov 30): a fast tablet hosts before a phone; a slow one doesn't; a computer first", () => {
+    const L = raid();
+    join(L, "Host", "phone");
+    join(L, "Phone", "phone");
+    join(L, "SlowTab", "phone");
+    join(L, "FastTab", "phone");
+    join(L, "Laptop", "computer");
+    L.core.message("p2", { t: "speed", nps: 2_000_000 });
+    L.core.message("p3", { t: "speed", nps: BOSS_CHECK.tabletNps - 1, tablet: true });
+    L.core.message("p4", { t: "speed", nps: BOSS_CHECK.tabletNps, tablet: true });
+    L.core.message("p5", { t: "speed", nps: 300_000 });
+    expect(L.core.record.hostId).toBe("p1");
+    // (The host gone: a computer first, then the fast tablet, then the first phone, the slow tablet among them.)
+    L.core.disconnect("p1");
+    expect(L.core.record.hostId).toBe("p5");
+    L.core.disconnect("p5");
+    expect(L.core.record.hostId).toBe("p4");
+    L.core.disconnect("p4");
+    expect(L.core.record.hostId).toBe("p2");
+    // (A speed report without `tablet` (a seat taken back on a phone) is a phone again.)
+    const tab = L.core.record.humans.find((h) => h.id === "p4")!;
+    L.core.connect(tab.token, tab.name, "phone", false, 1500, undefined, undefined, null, null, false, {}, true);
+    L.core.message("p4", { t: "speed", nps: BOSS_CHECK.tabletNps });
+    L.core.disconnect("p2");
+    expect(L.core.record.hostId).toBe("p3");
+  });
+
+  it("E1: a speed check in after his battle began (joined just before the start) is told to load Maia then, and checks his first move; a phone without it, never", () => {
+    const L = raid({ server: true });
+    join(L, "Host", "computer");
+    join(L, "Late", "computer");
+    join(L, "Phone", "phone");
+    ready(L, ["p1"], true);
+    L.core.message("p1", { t: "maiaReady" });
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    // (The battle began before the others' speed checks: nobody to draw.)
+    expect(L.core.record.bossIntroDone).toBe(true);
+    expect(L.core.record.bossBrain?.brain).toMatch(/^maia/);
+    expect(L.core.record.bossLoaders).toEqual([]);
+    L.core.message("p3", { t: "speed", nps: 300_000 });
+    L.core.message("p2", { t: "speed", nps: 800_000 });
+    expect(L.take("p3", "bossBrain")).toEqual([]);
+    expect(L.take("p2", "bossBrain")).toEqual([expect.objectContaining({ check: true })]);
+    L.core.message("p2", { t: "maiaReady" });
+    // His first move: the host and the late computer, one seed; the two agree: vouched.
+    const { key, reqs } = nextBossTurn(L, ["p1", "p2", "p3"]);
+    expect(reqs.map((x) => x.id).sort()).toEqual(["p1", "p2"]);
+    expect(reqs.every((x) => typeof x.r.draw === "number" && x.r.draw === reqs[0]!.r.draw && !!x.r.brain)).toBe(true);
+    // (The host scored the crowd's rounds alone here (judging off): only his move's word is under test.)
+    L.core.record.unvouched = undefined;
+    const move = honestMove(reqs[0]!.r.fen, allowedOf(reqs[0]!.r));
+    answer(L, key, reqs, () => ({ move, by: "maia" }));
+    expect(played(L)).toBe(move);
+    expect(L.core.record.unvouched).toBeUndefined();
+  });
+
+  it("S2 (the review of #1087): both devices told at the start gone, a late computer's speed check tells it (BOSS_CHECK.loaders at a time), and it checks his first move", () => {
+    const L = raid({ server: true });
+    join(L, "Host", "computer");
+    join(L, "A", "computer");
+    join(L, "B", "computer");
+    join(L, "Late", "computer");
+    ready(L, ["p1"]);
+    ready(L, ["p2", "p3"], true);
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    expect([...L.core.record.bossLoaders!].sort()).toEqual(["p2", "p3"]);
+    // (Both close their tabs before his first move.)
+    L.core.disconnect("p2");
+    L.core.disconnect("p3");
+    L.core.message("p4", { t: "speed", nps: 800_000 });
+    expect(L.take("p4", "bossBrain")).toEqual([expect.objectContaining({ check: true })]);
+    // (Its second speed check tells nobody more: it's here and told.)
+    L.core.message("p4", { t: "speed", nps: 800_000 });
+    expect(L.take("p4", "bossBrain")).toEqual([]);
+    L.core.message("p4", { t: "maiaReady" });
+    const { key, reqs } = nextBossTurn(L, ["p1", "p4"]);
+    expect(reqs.map((x) => x.id).sort()).toEqual(["p1", "p4"]);
+    L.core.record.unvouched = undefined;
+    const move = honestMove(reqs[0]!.r.fen, allowedOf(reqs[0]!.r));
+    answer(L, key, reqs, () => ({ move, by: "maia" }));
+    expect(played(L)).toBe(move);
+    expect(L.core.record.unvouched).toBeUndefined();
+  });
+
+  it("S1 / P1 (the review of #1087): nobody told to load Maia to check once his moves are over: the Hidden Boss's fall into phase 2 and phase 2, a speed check or a reload; in his child's fall, told (his adult form follows)", () => {
+    // (The Crowd's boss final as it was before the 50 v 50 rework, its cuts emptied: today's Crowd has no final (crowdCuts), so
+    // this is the one way outside a party (which has no checkers) to meet him with phase 2 after.)
+    const L = raid({ server: true, base: { ...modeSettings("crowd", { augments: false }), finalFormat: "boss", knockoutsPerStage: CROWD_KNOCKOUTS.boss, crowdCuts: [] } });
+    join(L, "Host", "computer");
+    join(L, "Told", "computer");
+    join(L, "Late", "computer");
+    ready(L, ["p1"]);
+    L.core.message("p1", { t: "start" });
+    const runner = () => (L.core as unknown as { runner: MatchRunner }).runner;
+    const until = (done: () => boolean) => playUntil(L, ["p1", "p2", "p3"], done);
+    const rejoin = (id: string) => reload(L, id);
+    const tells = (id: string) => told(L, id);
+    until(() => !!L.core.record.bossIntroDone);
+    expect(runner().boss).toMatchObject({ id: HIDDEN_ROOM.boss, form: "child" });
+    expect(L.core.record.bossBrain?.brain).toMatch(/^maia/);
+    expect(L.core.record.bossLoaders).toEqual([]);
+    // The child beaten (the admin's 🏆): in his fall, his moves aren't over (his adult form follows), so a speed check is told.
+    until(() => L.core.record.phase === "play");
+    expect(L.core.winFormTrigger("p1", true)).toBe(true);
+    until(() => !!runner().boss?.result);
+    expect(runner().boss).toMatchObject({ form: "child", result: "crowd" });
+    L.core.message("p2", { t: "speed", nps: 800_000 });
+    expect(tells("p2")).toHaveLength(1);
+    // His adult form: a told device's reload is told again.
+    until(() => !!L.core.record.bossIntroDone && runner().boss?.form === undefined);
+    rejoin("p2");
+    expect(tells("p2")).toHaveLength(1);
+    // The adult beaten: his fall into phase 2 (phase still "boss", his phase 2's record set), then phase 2. Nobody is told.
+    until(() => L.core.record.phase === "play");
+    expect(L.core.winFormTrigger("p1", true)).toBe(true);
+    until(() => !!L.core.record.recluse2);
+    expect(L.core.record.phase).toBe("boss");
+    expect(L.core.record.bossLoaders).toEqual(["p2"]);
+    L.core.message("p3", { t: "speed", nps: 800_000 });
+    expect(tells("p3")).toEqual([]);
+    rejoin("p2");
+    expect(tells("p2")).toEqual([]);
+    L.advance(L.core.record.recluse2!.cutAt - L.now());
+    expect(L.core.record.phase).toBe("phase2");
+    rejoin("p2");
+    L.core.message("p3", { t: "speed", nps: 800_000 });
+    expect([...tells("p2"), ...tells("p3")]).toEqual([]);
+    // SF1 (the delta review of #1087): nor the host's own brain, re-sent to a host back after a reload or a new one.
+    const brains = () => ["p1", "p2", "p3"].flatMap((id) => L.take(id, "bossBrain"));
+    brains();
+    rejoin("p1");
+    rejoin("p2");
+    expect(brains()).toEqual([]);
+  });
+
+  it("S1 (the review of #1087): nor in a beaten boss's fall before the results (the Hidden Boss in a raid, no phase 2 after)", () => {
+    const L = raid({ server: true, settings: { bossId: HIDDEN_ROOM.boss, bossHidden: true, recluseChild: false } });
+    join(L, "Host", "computer");
+    join(L, "Told", "computer");
+    join(L, "Late", "computer");
+    ready(L, ["p1"]);
+    ready(L, ["p2"], true);
+    L.core.message("p1", { t: "start" });
+    const runner = () => (L.core as unknown as { runner: MatchRunner }).runner;
+    playUntil(L, ["p1", "p2", "p3"], () => L.core.record.phase === "play");
+    expect(runner().boss).toMatchObject({ id: HIDDEN_ROOM.boss });
+    expect(L.core.record.bossLoaders).toEqual(["p2"]);
+    expect(told(L, "p2")).toHaveLength(1);
+    expect(L.core.winFormTrigger("p1", true)).toBe(true);
+    playUntil(L, ["p1", "p2", "p3"], () => !!runner().boss?.result);
+    // (His fall's hold: the board stands, the results next.)
+    expect(L.core.record.phase).toBe("boss");
+    expect(L.core.record.recluse2).toBeUndefined();
+    L.core.message("p3", { t: "speed", nps: 800_000 });
+    reload(L, "p2");
+    expect([...told(L, "p2"), ...told(L, "p3")]).toEqual([]);
   });
 
   it("m2: an app from before the seed never checks; a host from before it plays alone (unvouched)", () => {

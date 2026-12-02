@@ -31,9 +31,9 @@ export function InstallCard() {
             <strong>Share</strong> in Safari, then <strong>Add to Home Screen</strong>. It opens full screen, like an app.
           </>
         ) : live ? (
-          "Its own window and icon, no browser bars."
+          "It gets its own window and icon, without the browser's bars."
         ) : (
-          "To install, open HunChess in Chrome or Edge. On a Mac in Safari: File, then Add to Dock."
+          "To install, open HunChess in Chrome or Edge. In Safari on a Mac, choose File, then Add to Dock."
         )}
       </p>
     </section>

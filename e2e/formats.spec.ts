@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOARD_SEL, engineTop, named, soloFromHome, submitMove, test, bossAloneFromHome, pickMode } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
 /** page.evaluate that shrugs off a dropped execution context (seen under heavy load while the page carries on). */
 async function safely<T>(f: () => Promise<T>, fallback: T): Promise<T> {
@@ -10,7 +11,6 @@ async function safely<T>(f: () => Promise<T>, fallback: T): Promise<T> {
     throw e;
   }
 }
-const phase = (p: Page) => safely(() => p.evaluate(() => (window as any).match?.phase.kind ?? "none"), "none");
 
 /** Plays as a strong human (the engine's move, or a planned bot pick if the engine is slow) until the results. */
 async function playToResults(page: Page, seen: Set<string>, minutes: number) {
@@ -337,7 +337,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   await expect(page.locator(`.ls-card .mini ${BOARD_SEL.arrowLine}`).first()).toBeAttached();
 });
 
-test("Play now: players land in the same lobby, the count climbs, bots fill it and the votes begin", { tag: "@phone-only" }, async ({ browser }) => {
+test("Play now: players land in the same lobby, the count climbs, bots fill it and the votes begin", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   const pages = await Promise.all([0, 1].map(async () => (await browser.newContext({ viewport: { width: 420, height: 860 } })).newPage()));

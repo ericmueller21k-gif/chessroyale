@@ -1,5 +1,5 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { asSignedIn, settled, tapInTown, test } from "./helpers.ts";
+import { asSignedIn, settled, tapInTown, test, townReady } from "./helpers.ts";
 
 /**
  * The town square on a computer (Oct 29, Eric; docs/decisions/2026-10-29-town-on-computer.md, docs/areas/town-square.md): in the front
@@ -21,7 +21,9 @@ const nearBox = (a: Box | null, b: Box, tol: number, what: string) => {
 };
 /** `a` lies inside `b` (a pixel's give). */
 const inside = (a: Box, b: Box) => a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[0] + a[2] <= b[0] + b[2] + 1 && a[1] + a[3] <= b[1] + b[3] + 1;
-const ready = (p: Page) => p.locator("canvas.town-canvas[data-ready='1']").waitFor();
+// (The shared wait for a fresh town load (40 s): this spec's own copy waited the default 15 s and a busy runner's fresh context
+// took longer, main's run after #1089.)
+const ready = (p: Page) => townReady(p);
 const onlyComputer = () => test.skip(test.info().project.name !== "desktop", "a computer's window: the desktop project");
 
 /** The bar's parts and the box's, measured. */

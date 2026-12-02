@@ -309,4 +309,9 @@ export const GINGER_UI = {
       ],
     };
   },
+  turnMoments: (b) => gingerMoments(b),
+  // (His ice: its crack, thin ice and thaw.)
+  prewarm: (ch) => {
+    if (ch.id === "gingerbread") prewarmGinger();
+  },
 } satisfies BossUi;

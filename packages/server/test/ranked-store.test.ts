@@ -402,7 +402,7 @@ describe("the tables", () => {
 });
 
 describe("keeping, the profile and the account", () => {
-  it("games go after RANKED_1V1.gamesKeepDays, unless a player in them has a case open or an appeal of a ban waiting", async () => {
+  it("games are slimmed after RANKED_1V1.gamesKeepDays (their moves go; who, when, the result and the points stay: Rank Protection's any age), unless a player in them has a case open or an appeal of a ban waiting", async () => {
     const { sql, a, b } = await setup();
     const c = (await createGuest(sql, T0, "Cy")).user;
     const d = (await createGuest(sql, T0, "Di")).user;
@@ -419,11 +419,69 @@ describe("keeping, the profile and the account", () => {
     await setCase(sql, f.id, "banned", "admin:x", "test", T0);
     expect(await appeal(sql, f.id, "I didn't use an engine, honestly.", T0)).toEqual({ ok: true });
     const later = T0 + 6 * MIN + RANKED_1V1.gamesKeepDays * 86_400_000 + 1;
+    const full = async () => (await duelGamesOf(sql, b.id)).filter((g) => g.moves !== "").map((g) => g.id).sort();
+    const before = await sql.all("SELECT id, white_id, black_id, result, ended_at, white_points, black_points, pre FROM ranked_1v1_games ORDER BY id");
     await purgeDuelGames(sql, later - 2);
-    expect(await duelGamesOf(sql, b.id)).toHaveLength(5);
+    expect(await full()).toHaveLength(5);
     await purgeDuelGames(sql, later);
-    // A banned player with no appeal waiting: their games go like anyone's.
-    expect((await duelGamesOf(sql, b.id)).map((g) => g.id).sort()).toEqual(["appeal", "review", "watch"]);
+    // A banned player with no appeal waiting: their games are slimmed like anyone's.
+    expect(await full()).toEqual(["appeal", "review", "watch"]);
+    expect(await duelGamesOf(sql, b.id)).toHaveLength(5);
+    expect(await sql.all("SELECT id, white_id, black_id, result, ended_at, white_points, black_points, pre FROM ranked_1v1_games ORDER BY id")).toEqual(before);
+    expect(await sql.first("SELECT moves, times, away, checked, judged, server_wait, human_wait, fair_at IS NOT NULL AS settled FROM ranked_1v1_games WHERE id = 'old'")).toEqual({
+      moves: "",
+      times: "",
+      away: null,
+      checked: null,
+      judged: null,
+      server_wait: 0,
+      human_wait: 0,
+      settled: 1,
+    });
+    // (Each run reads only the games not slimmed yet.)
+    const plan = (await sql.all<{ detail: string }>("EXPLAIN QUERY PLAN UPDATE ranked_1v1_games SET moves = '' WHERE moves != '' AND ended_at < 1")).map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/ranked_1v1_games_full/);
+  });
+
+  it("a deleted account's side of its games keeps nothing of its own once slim: its rank points and its part of `pre` go as a game is slimmed, and at once in one already slim; the opponent's side stays (the delta review of #1143, 1)", async () => {
+    const { sql, a, b } = await setup();
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    // (All three placed, so each game stores both sides' rank points.)
+    for (const u of [a, b, c]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1600, 60, 40, 20, 20, 0, 1000, ?)", u.id, T0);
+    const DAY = 86_400_000;
+    const keep = RANKED_1V1.gamesKeepDays * DAY;
+    // Ann's old game with Bob (slim before she deletes), her recent one with Cy (still whole), and Bob's with Cy (nobody deleted).
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old", endedAt: T0 + 6 * MIN }), notHeld);
+    await purgeDuelGames(sql, T0 + 6 * MIN + keep + 1);
+    await recordDuel(sql, game(c.id, a.id, "1-0", { id: "recent", endedAt: T0 + keep + 10 * MIN }), notHeld);
+    await recordDuel(sql, game(b.id, c.id, "0-1", { id: "others", endedAt: T0 + keep + 20 * MIN }), notHeld);
+    const row = (id: string) =>
+      sql.first<{ white_id: string; black_id: string; white_points: number | null; black_points: number | null; pre: string | null; moves: string }>(
+        "SELECT white_id, black_id, white_points, black_points, pre, moves FROM ranked_1v1_games WHERE id = ?",
+        id,
+      );
+    const side = async (id: string) => {
+      const r = (await row(id))!;
+      return { ...r, pre: r.pre === null ? null : (JSON.parse(r.pre) as Record<string, unknown>) };
+    };
+    const before = { old: await side("old"), recent: await side("recent"), others: await side("others") };
+    expect(before.old).toMatchObject({ moves: "", white_points: expect.any(Number), black_points: expect.any(Number) });
+    expect(Object.keys(before.old.pre!).sort()).toEqual(["b", "w"]);
+    await deleteAccount(sql, a, T0 + keep + 30 * MIN);
+    // Already slim: her side (White) is cleared at once; Bob's stays as it was.
+    expect(await side("old")).toEqual({ ...before.old, white_id: DELETED_ID, white_points: null, pre: { b: before.old.pre!.b } });
+    // Still whole (fair play may still check Cy against it): only the name goes for now.
+    expect(await side("recent")).toEqual({ ...before.recent, black_id: DELETED_ID });
+    // Slimmed: her side (Black) goes with the moves; Cy's stays. A game without her is slimmed as ever.
+    await purgeDuelGames(sql, T0 + 2 * keep + 30 * MIN);
+    expect(await side("recent")).toEqual({ ...before.recent, black_id: DELETED_ID, moves: "", black_points: null, pre: { w: before.recent.pre!.w } });
+    expect(await side("others")).toEqual({ ...before.others, moves: "" });
+    // Bob and Cy still see each game, with their own points.
+    expect((await profile(sql, b)).ranked1v1!.recent.map((g) => [g.opponent.id, g.points])).toEqual([
+      [c.id, before.others.white_points],
+      [DELETED_ID, before.old.black_points],
+    ]);
+    expect((await profile(sql, c)).ranked1v1!.recent.map((g) => g.points)).toEqual([before.others.black_points, before.recent.white_points]);
   });
 
   it("the profile (yours and anyone's) shows the rank and the record; a banned player's shows none", async () => {
@@ -436,10 +494,10 @@ describe("keeping, the profile and the account", () => {
     expect((await publicProfile(sql, b.id, T0))!.ranked1v1).toBeNull();
   });
 
-  it("the queue's read of a player: their account's name, their look, their rank and hidden rating (with its deviation)", async () => {
+  it("the queue's read of a player: their account's name, their look, their rank and hidden rating (with its deviation), and their rated games (Rank Protection's new accounts)", async () => {
     const { sql, a } = await setup();
     const e = await duelEntrant(sql, a);
-    expect(e).toEqual({ player: { uid: a.id, name: "Ann", look: {}, rank: rankView(null) }, rating: 1500, rd: RANKED_1V1.rating.startRd, colors: [] });
+    expect(e).toEqual({ player: { uid: a.id, name: "Ann", look: {}, rank: rankView(null) }, rating: 1500, rd: RANKED_1V1.rating.startRd, games: 0, colors: [] });
   });
 
   it("the queue's read of a player's colors (Nov 25): their last ranked games, newest first, only their own; a failed read is none", async () => {

@@ -10,31 +10,41 @@
  * Nothing here allocates once a view is made: projections write into a point the caller owns.
  */
 import { TOWN_FEEL, type CamSet } from "./feel.ts";
-import PLAN from "./street-plan.json" with { type: "json" };
+import { PLAN_D, PLAN_W } from "./plan.ts";
 
 /**
- * The world is N x N squares, its plan's (the street town, the north edge round, Nov 5: 54, grown 8 rows south for Meadow Street and so
- * 8 columns east too). It wraps east-west only (round 4: `WRAP`). (The old town, everyone's but admins' until Nov 13: 46, both ways.)
+ * The world is TOWN_W squares west to east and TOWN_D south to north, its plan's (the street town, the north edge round, Nov 5: 54 x 54, grown 8
+ * rows south for Meadow Street and so 8 columns east too; the test plan, phase 4's job D: twice as wide, plan.ts). It wraps east-west
+ * only (round 4: `WRAP`). (The old town, everyone's but admins' until Nov 13: 46, both ways.)
  */
-export const N: number = PLAN.size;
+export const TOWN_W: number = PLAN_W;
+export const TOWN_D: number = PLAN_D;
+/** Today's town's side (its plan is a square): the tests'. The town's own code reads `TOWN_W` and `TOWN_D`. */
+export const N: number = TOWN_W;
+/**
+ * The most squares a view spans across the way the world wraps (half of it each side of the camera): a square is seen once. Today's
+ * town (54) is narrower than the camera's reach across (58 to 66 squares), so this is what ends its view at the sides; a wider town's
+ * view ends at the rim.
+ */
+const SPAN = TOWN_W;
 
 /**
  * Which ways the world wraps. The street town (Nov 5, round 4; Eric: "the Colosseum sits at the top centre, at the north edge ... nothing
  * is behind it"): east-west only, as its plan's `wrap` switch says (world.ts sets it as the town loads).
- * North of row N - 1 and south of row 0 is off the world: nothing stands or walks there.
+ * North of row TOWN_D - 1 and south of row 0 is off the world: nothing stands or walks there.
  */
 export const WRAP = { ew: true, ns: true };
 
-/** Into [0, N). */
-export const wrapI = (v: number): number => ((v % N) + N) % N;
-/** Into [-N/2, N/2): the shortest way round. */
-export const wrapF = (v: number): number => ((((v + N / 2) % N) + N) % N) - N / 2;
+/** Into [0, TOWN_W): a column the way round (a row too, while the world is no deeper than it's wide: a row in the world is itself). */
+export const wrapI = (v: number): number => ((v % TOWN_W) + TOWN_W) % TOWN_W;
+/** Into [-TOWN_W/2, TOWN_W/2): the shortest way round east-west (a north-south offset inside the world is itself). */
+export const wrapF = (v: number): number => ((((v + TOWN_W / 2) % TOWN_W) + TOWN_W) % TOWN_W) - TOWN_W / 2;
 /** An east-west offset the shortest way round (when the world wraps that way), and a north-south one. */
 export const wrapFX = (v: number): number => (WRAP.ew ? wrapF(v) : v);
-export const wrapFY = (v: number): number => (WRAP.ns ? wrapF(v) : v);
-/** A column into [0, N) (wrapping east-west; -1 off the world when it doesn't), and a row (-1 off the world: north or south of it). */
-export const colI = (c: number): number => (WRAP.ew ? wrapI(c) : c >= 0 && c < N ? c : -1);
-export const rowI = (r: number): number => (WRAP.ns ? wrapI(r) : r >= 0 && r < N ? r : -1);
+export const wrapFY = (v: number): number => (WRAP.ns ? ((((v + TOWN_D / 2) % TOWN_D) + TOWN_D) % TOWN_D) - TOWN_D / 2 : v);
+/** A column into [0, TOWN_W) (wrapping east-west; -1 off the world when it doesn't), and a row into [0, TOWN_D) (-1 off the world: north or south of it). */
+export const colI = (c: number): number => (WRAP.ew ? wrapI(c) : c >= 0 && c < TOWN_W ? c : -1);
+export const rowI = (r: number): number => (WRAP.ns ? ((r % TOWN_D) + TOWN_D) % TOWN_D : r >= 0 && r < TOWN_D ? r : -1);
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
 /** A projected point: screen x, y (CSS pixels in the box), k = pixels per square there, and its depth. */
@@ -212,7 +222,7 @@ export function setView(v: View, W: number, H: number, zoom: number, mag = 1, oy
   // Where the ground passes over the curve, straight ahead: the world's rim is there or nearer.
   let best = Infinity;
   let bz = 0;
-  for (let dz = 0; dz < N / 2; dz += 0.25) if (proj(v, 0, dz, 0, tmp) && tmp.y < best) ((best = tmp.y), (bz = dz));
+  for (let dz = 0; dz < Math.min(TOWN_W, TOWN_D) / 2; dz += 0.25) if (proj(v, 0, dz, 0, tmp) && tmp.y < best) ((best = tmp.y), (bz = dz));
   v.rim = Math.min(bz, P.rim * (1 + f.zoomOutRim * zoom));
   v.rimX = P.rimX;
   v.hy = proj(v, 0, v.rim, 0, tmp) ? tmp.y : H * 0.2;
@@ -360,7 +370,7 @@ export function forEachSquare(
 }
 
 // Each row's far and near edges, one vertex per column boundary: x, y and whether it projected.
-const MAXV = N + 8;
+const MAXV = SPAN + 8;
 const fx = new Float64Array(MAXV);
 const fy = new Float64Array(MAXV);
 const nx = new Float64Array(MAXV);
@@ -371,14 +381,14 @@ const quad: Quad = new Float64Array(8);
 function scanRow(v: View, camX: number, camY: number, ru: number, visit: (c: number, r: number, cu: number, ru: number, q: Quad) => boolean | void): boolean {
   const zf = ru + 0.5 - camY;
   const zn = ru - 0.5 - camY;
-  if (zn > N / 2 - 1 || zf < -N / 2 + 1) return false;
+  if (zn > SPAN / 2 - 1 || zf < -SPAN / 2 + 1) return false;
   if (zn > v.rim) return false; // beyond the rim
   if (!proj(v, 0, zn, 0, ta)) return false;
   const kn = ta.k;
   if (ta.y - 40 > v.H && proj(v, 0, zf, 0, tb) && tb.y > v.H) return false; // below the bottom of the box
   const zc = zn <= 0 && zf >= 0 ? 0 : Math.min(Math.abs(zn), Math.abs(zf));
   const Lrim = Math.sqrt(Math.max(0, v.rim * v.rim - zc * zc)) * v.rimX + 1.5;
-  const L = Math.min(N / 2 - 1, (v.W / 2 + Math.abs(v.ox) + 40) / kn + 1.5, Lrim);
+  const L = Math.min(SPAN / 2 - 1, (v.W / 2 + Math.abs(v.ox) + 40) / kn + 1.5, Lrim);
   const c0 = Math.floor(camX - L);
   const c1 = Math.ceil(camX + L);
   const n = c1 - c0 + 2;
@@ -415,14 +425,14 @@ function scanRow(v: View, camX: number, camY: number, ru: number, visit: (c: num
 }
 
 // The turned camera's squares (the street town's, Nov 5, round 3): a grid of the corners round the focus, each square from its four.
-const TG = N + 2;
+const TG = SPAN + 2;
 const gx = new Float64Array(TG * TG);
 const gy = new Float64Array(TG * TG);
 const gz = new Float64Array(TG * TG);
 const gok = new Uint8Array(TG * TG);
-const tSq = new Int32Array(N * N * 2);
-const tDz = new Float64Array(N * N);
-const tOrder = new Int32Array(N * N);
+const tSq = new Int32Array(SPAN * SPAN * 2);
+const tDz = new Float64Array(SPAN * SPAN);
+const tOrder = new Int32Array(SPAN * SPAN);
 const tq = { dx: 0, dz: 0 };
 /**
  * forEachSquare's way when the camera is turned off north (the street town's turn): the squares within the rim round the focus, each
@@ -430,7 +440,7 @@ const tq = { dx: 0, dz: 0 };
  * quarter turn has them. Near first (sorted by depth) for picking; otherwise in no order (the ground's fills are by color).
  */
 function turnedSquares(v: View, camX: number, camY: number, nearFirst: boolean, visit: (c: number, r: number, cu: number, ru: number, q: Quad) => boolean | void): boolean {
-  const R = Math.min(N / 2 - 1, Math.ceil(v.rim * Math.max(1, v.rimX)) + 2);
+  const R = Math.min(SPAN / 2 - 1, Math.ceil(v.rim * Math.max(1, v.rimX)) + 2);
   const c0 = Math.round(camX) - R;
   const r0 = Math.round(camY) - R;
   const n = 2 * R + 1;
@@ -529,7 +539,7 @@ export function pickSquare(v: View, camX: number, camY: number, x: number, y: nu
 /** How many rows show between the bottom of the box and the horizon, straight ahead. */
 export function rowsInView(v: View): number {
   let n = 0;
-  for (let k = -12; k < N; k++) {
+  for (let k = -12; k < SPAN; k++) {
     const z = 0.5 + k;
     if (z > v.rim) break;
     if (proj(v, 0, z, 0, tmp) && tmp.y < v.H) n++;

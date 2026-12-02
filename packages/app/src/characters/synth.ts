@@ -16,7 +16,13 @@ export function soundCache(id: string): Map<string, Float32Array> {
   return c;
 }
 
-/** The game's old move sample's level (measured with ffmpeg before it was replaced, Oct 12): peak -3.9 dBFS, mean -21.3 dBFS. */
+/**
+ * The reference move's level, which every synthesized sound is leveled and checked against (peaks under half of it, means
+ * under it): peak -3.9 dBFS, mean -21.3 dBFS, measured with ffmpeg on the classic knock of Oct 2 to Dec 1, 2026. A fixed
+ * reference, not today's file: our own knock (Dec 1) is as loud (the same mean, the same loudest 30 ms) but less spiky
+ * (peak -5.2 dBFS), so against these numbers every sound keeps the level it had beside a move.
+ * docs/decisions/2026-12-01-sound-reference.md.
+ */
 export const MOVE_PEAK = 0.64;
 export const MOVE_MEAN_DB = -21.3;
 

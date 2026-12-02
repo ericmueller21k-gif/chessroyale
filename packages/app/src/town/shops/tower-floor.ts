@@ -61,6 +61,117 @@ export const STRANGER_ENTRANCE = { stepMs: 620, beatMs: 350, readMs: 3000, gapMs
 /** The boss whose own entrance a floor plays: the Stranger on a floor of his alone; null: the floor's usual walk-in. */
 export const ownEntrance = (bosses: readonly string[]): "stranger" | null => (bosses.length === 1 && bosses[0] === "stranger" ? "stranger" : null);
 
+/**
+ * His farewell (Eric, Nov 27: "when you beat the Stranger for the first time and it goes back to the lobby, I want him to still be there
+ * ... until he stands there and says something like 'I hope you don't think that was my real strength', and then pauses for a second,
+ * and then as he turns and walks out ... he goes down the other way, the way we exit, and right before he disappears at the door, he
+ * says 'I'm looking forward to our next battle.'"), from the floor room's first frame, about 10 s: on the boss's mark from the start,
+ * his first line (`leadMs` in, up `sayMs`), a beat (`beatMs`), he turns (`turnMs`: his figure flipped, as a turn), then walks round the
+ * table's east side (`FAREWELL_PATH`, `stepMs` a square) to just inside the way down, says his second line as he gets there
+ * (`ahead` before), and steps out through it, fading, over the line's last `outMs`. Reduced motion: he stands on his mark, says both
+ * lines (`stillGapMs` between) and fades. Its lines: characters/stranger-lines.ts STRANGER_FAREWELL_LINES.
+ */
+export const STRANGER_FAREWELL = { leadMs: 500, sayMs: 2500, beatMs: 1000, turnMs: 250, stepMs: 380, ahead: 400, outMs: 700, stillGapMs: 600 } as const;
+/**
+ * His way out (squares): from the boss's mark round the table's east side (column 6.3: his figure whole in a phone's view), past your mark,
+ * to where he says his last line, as near the way down as a phone shows him whole (its view ends about row 8.1); then a step on toward it
+ * (`FAREWELL_OUT`), fading out as he takes it, gone before the view's edge.
+ */
+export const FAREWELL_PATH: readonly At[] = [
+  { c: 4.5, r: 2.0 },
+  { c: 6.3, r: 2.6 },
+  { c: 6.3, r: 6.6 },
+  { c: 5.3, r: 7.9 },
+];
+export const FAREWELL_OUT: At = { c: 5.05, r: 8.1 };
+const PATH_LEN = FAREWELL_PATH.slice(1).reduce((n, p, i) => n + Math.hypot(p.c - FAREWELL_PATH[i]!.c, p.r - FAREWELL_PATH[i]!.r), 0);
+
+/** His farewell's beats (ms from its start): each line from, to; the turn; the walk; the end (gone). */
+export interface FarewellTimes {
+  say: readonly (readonly [from: number, to: number])[];
+  turn: number;
+  walk: number;
+  door: number;
+  out: number;
+  end: number;
+}
+export function farewellTimes(still: boolean, E = STRANGER_FAREWELL): FarewellTimes {
+  const first = [E.leadMs, E.leadMs + E.sayMs] as const;
+  if (still) {
+    const from = first[1] + E.stillGapMs;
+    const end = from + E.sayMs;
+    return { say: [first, [from, end]], turn: end, walk: end, door: end, out: end - E.outMs, end };
+  }
+  const turn = first[1] + E.beatMs;
+  const walk = turn + E.turnMs;
+  const door = walk + PATH_LEN * E.stepMs;
+  const from = door - E.ahead;
+  const end = from + E.sayMs;
+  return { say: [first, [from, end]], turn, walk, door, out: end - E.outMs, end };
+}
+
+/** What `whileShown` needs of the page (the document; a test's stand-in). */
+export interface Shown {
+  readonly hidden: boolean;
+  addEventListener(type: "visibilitychange", f: () => void): void;
+  removeEventListener(type: "visibilitychange", f: () => void): void;
+}
+/**
+ * A scene that must be seen to its end (his farewell: the server clears it only once it has played, the review of #1079): `play` starts it
+ * from its start and answers how to stop it. Played only while the page shows: hidden (another app, another tab), it stops; shown again,
+ * it plays again from the start (a timer that runs on behind a hidden tab never ends it unseen). Answers how to stop watching (and it).
+ */
+export function whileShown(page: Shown, play: () => () => void): () => void {
+  let stop: (() => void) | null = null;
+  const look = () => {
+    stop?.();
+    stop = page.hidden ? null : play();
+  };
+  page.addEventListener("visibilitychange", look);
+  look();
+  return () => {
+    page.removeEventListener("visibilitychange", look);
+    stop?.();
+    stop = null;
+  };
+}
+
+/** Him at `t` ms into his farewell: where (squares), how much shows (fading out at the door), walking, his turn (1 facing as before, -1 turned), his line up (null: none). */
+export interface FarewellNow extends BossNow {
+  face: number;
+  line: number | null;
+}
+export function farewellAt(t: number, times: FarewellTimes, out: FarewellNow): FarewellNow {
+  const line = times.say.findIndex(([from, to]) => t >= from && t < to);
+  out.line = line < 0 ? null : line;
+  out.a = t >= times.end ? 0 : t > times.out ? 1 - (t - times.out) / (times.end - times.out) : 1;
+  out.walking = false;
+  const m = FAREWELL_PATH[0]!;
+  // (Reduced motion: on his mark throughout.)
+  if (times.walk >= times.end) return Object.assign(out, { c: m.c, r: m.r, face: 1 });
+  out.face = t < times.turn ? 1 : t >= times.walk ? -1 : Math.cos((Math.PI * (t - times.turn)) / (times.walk - times.turn));
+  if (t < times.walk) return Object.assign(out, { c: m.c, r: m.r });
+  if (t >= times.out) {
+    // (Out through the way down as the line ends.)
+    const d = FAREWELL_PATH[FAREWELL_PATH.length - 1]!;
+    const u = Math.min(1, (t - times.out) / (times.end - times.out));
+    return Object.assign(out, { c: d.c + (FAREWELL_OUT.c - d.c) * u, r: d.r + (FAREWELL_OUT.r - d.r) * u, walking: u < 1 });
+  }
+  let left = Math.min(PATH_LEN, (t - times.walk) / STRANGER_FAREWELL.stepMs);
+  out.walking = left < PATH_LEN;
+  for (let i = 1; i < FAREWELL_PATH.length; i++) {
+    const a = FAREWELL_PATH[i - 1]!;
+    const b = FAREWELL_PATH[i]!;
+    const len = Math.hypot(b.c - a.c, b.r - a.r);
+    if (left <= len || i === FAREWELL_PATH.length - 1) {
+      const u = Math.min(1, left / len);
+      return Object.assign(out, { c: a.c + (b.c - a.c) * u, r: a.r + (b.r - a.r) * u });
+    }
+    left -= len;
+  }
+  return out;
+}
+
 /** The table: on the battle circle's middle. */
 export const FLOOR_TABLE: At = { c: 4.5, r: 4.5 };
 /** Your mark (south of the table, facing it, as a challenge's "facing" layout): the square you walk to, and the half square on. */
@@ -215,6 +326,8 @@ export function arrowBlink(t: number, still: boolean, out: { a: number; nudge: n
   return out;
 }
 
+/** Under the floor room's ways out while his farewell plays (greyed until he's gone: Nov 30). */
+export const BYE_WAIT = "The Stranger has something to say first.";
 /** The elevator's card in the floor room: up to the next floor once a floor's won; shut otherwise (greyed, nothing hidden). */
 export function upWords(mode: FloorMode, floor: number): { word: string; on: boolean; note: string | null } {
   if (mode === "won") return { word: `Up to floor ${floor + 1}`, on: true, note: null };

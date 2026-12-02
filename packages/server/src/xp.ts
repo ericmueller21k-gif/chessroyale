@@ -1,5 +1,6 @@
 import { BOSS_TIERS, SOLO_ABANDON, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
 import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./ledger.ts";
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
@@ -46,7 +47,8 @@ export const XP_SCHEMA = [
  * A solo game left after SOLO_ABANDON.minMoves of your own moves counts as a loss (Eric, Nov 22; settings.ts SOLO_ABANDON;
  * docs/decisions/2026-11-22-solo-abandon.md). `real_at`: when the device said its minMoves-th own move came (`markSoloGame`; NULL:
  * not yet, so nothing is ever recorded for it); with it, what its loss row needs that the server can't know (the device's word,
- * checked as /api/results checks a result's): the mode, the players, your team, the boss and its tier.
+ * checked as /api/results checks a result's): the mode, the players, your team, the boss and its tier, and how strong he plays (Boss
+ * alone's Maia, else his rating: `boss_level`, Nov 30, for fair play's boss results guard, fairplay-bosses.ts).
  */
 export const XP_COLUMNS = [
   { table: "solo_games", column: "real_at", type: "INTEGER" },
@@ -55,6 +57,7 @@ export const XP_COLUMNS = [
   { table: "solo_games", column: "team", type: "TEXT" },
   { table: "solo_games", column: "boss_id", type: "TEXT" },
   { table: "solo_games", column: "boss_elo", type: "INTEGER" },
+  { table: "solo_games", column: "boss_level", type: "INTEGER" },
 ];
 
 /**
@@ -89,11 +92,13 @@ export interface SoloReal {
   team: "w" | "b" | null;
   bossId: string | null;
   bossElo: number | null;
+  /** How strong the boss plays (Boss alone's Maia, else his rating): the guard weighs a left game's loss against it. */
+  bossLevel: number | null;
 }
 
 /** A mark's body as a SoloReal (null: no number of players). */
 export function soloRealOf(b: unknown): SoloReal | null {
-  const o = (b ?? {}) as { mode?: unknown; players?: unknown; team?: unknown; bossId?: unknown; bossElo?: unknown };
+  const o = (b ?? {}) as { mode?: unknown; players?: unknown; team?: unknown; bossId?: unknown; bossElo?: unknown; bossLevel?: unknown };
   if (typeof o.players !== "number" || !Number.isFinite(o.players)) return null;
   const mode = o.mode === "crowd" || o.mode === "boss" ? o.mode : "classic";
   return {
@@ -102,6 +107,7 @@ export function soloRealOf(b: unknown): SoloReal | null {
     team: o.team === "w" || o.team === "b" ? o.team : null,
     bossId: typeof o.bossId === "string" && bossDef(o.bossId) ? o.bossId : null,
     bossElo: mode === "boss" && typeof o.bossElo === "number" && BOSS_TIERS.includes(o.bossElo) ? o.bossElo : null,
+    bossLevel: mode === "boss" ? bossLevelOf(o.bossLevel) : null,
   };
 }
 
@@ -113,7 +119,7 @@ export function soloRealOf(b: unknown): SoloReal | null {
 export async function markSoloGame(sql: Sql, userId: string, game: unknown, real: SoloReal, now: number): Promise<boolean> {
   if (!soloGameKey(game)) return false;
   const row = await sql.first<{ id: string }>(
-    `UPDATE solo_games SET real_at = ?, mode = ?, players = ?, team = ?, boss_id = ?, boss_elo = ?
+    `UPDATE solo_games SET real_at = ?, mode = ?, players = ?, team = ?, boss_id = ?, boss_elo = ?, boss_level = ?
      WHERE user_id = ? AND id = ? AND real_at IS NULL AND (test_minutes IS NULL OR test_minutes <> ${SOLO_TESTED}) RETURNING id`,
     now,
     real.mode,
@@ -121,6 +127,7 @@ export async function markSoloGame(sql: Sql, userId: string, game: unknown, real
     real.team,
     real.bossId,
     real.bossElo,
+    real.bossLevel,
     userId,
     game,
   );
@@ -148,11 +155,18 @@ export interface AbandonWhich {
  * became real, no XP, nothing ranked; then (with `drop`) take it off. In one transaction with whatever comes after, the row is read
  * and taken off at once, so a result coming in meanwhile (endSoloGame) either took it first, and this records nothing, or finds it
  * gone. Never twice: the loss keeps the game's id (`results.solo_game`), and neither it nor a late result (recordResult's
- * `soloGame`) is written beside a row of the same game. A deleted account gets nothing (`users`).
+ * `soloGame`) is written beside a row of the same game. A deleted account gets nothing (`users`). A boss battle's loss goes to fair
+ * play's boss results guard too, first, under the same conditions (fairplay-bosses.ts ABANDONED_BOSS_BATTLE: the review of #1088, S4).
  */
 export function abandonStatements(userId: string, which: AbandonWhich, drop = false): Stmt[] {
   const { cond, params } = abandonWhere(userId, which);
   return [
+    st(
+      ABANDONED_BOSS_BATTLE(
+        `${cond("s.")} AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id) AND NOT EXISTS (SELECT 1 FROM results r WHERE r.user_id = s.user_id AND r.solo_game = s.id)`,
+      ),
+      ...params,
+    ),
     st(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, played_at, boss_elo, boss_id, ranked, held, abandoned, solo_game)
        SELECT s.user_id, s.mode, 0, s.players, s.players, s.team, CASE WHEN s.team IS NOT NULL OR s.mode = 'boss' THEN 0 END, s.real_at, s.boss_elo,
@@ -495,7 +509,7 @@ export function xpFromRow(r: { xp_before: number | null; xp_parts: string | null
 }
 
 /** How long a result screen may ask for its game's XP. */
-const ASK_WITHIN_MS = 2 * 3_600_000;
+export const ASK_WITHIN_MS = 2 * 3_600_000;
 
 /** Your XP from an online game (its lobby's code), as its result row keeps it: the result screen asks. Null: not written yet. */
 export async function gameXpOf(sql: Sql, userId: string, code: unknown, now: number): Promise<XpGrant | null> {

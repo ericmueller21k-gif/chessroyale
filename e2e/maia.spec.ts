@@ -1,8 +1,9 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { gunzipSync } from "node:zlib";
-import { Chess } from "chess.js";
+import { type Move } from "chess.js";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { phase, playQuiet } from "./boss-battle.ts";
 
 /**
  * The Maia boss (DECISIONS.md, "A human-like boss: Maia-3 for Ginger", Oct 11; "Every boss on Maia", Oct 12): for an
@@ -12,7 +13,6 @@ import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFr
  * Maia's moves come through the Maia box's worker, spoken to in text. Online, a second device plays each boss move too, with the
  * same seed (BOSS_CHECK), so it loads Maia as the host does.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
@@ -29,22 +29,8 @@ async function asAdmin(page: Page) {
   });
 }
 
-/** Waits for your move and plays a legal one (one a power allows). */
-async function play(page: Page, timeout = 60_000) {
-  await expect.poll(() => phase(page), { timeout }).toBe("play");
-  const { fen, allowed } = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
-  const legal = new Chess(fen)
-    .moves({ verbose: true })
-    .map((mv) => mv.from + mv.to + (mv.promotion ?? ""))
-    .filter((mv) => !allowed || allowed.includes(mv));
-  // (A quiet, safe-ish move: the God King's Last Stand isn't what's tested here.)
-  const move = legal.find((m) => /^[a-h]2[a-h][34]$/.test(m)) ?? legal[0]!;
-  await page.evaluate((mv) => (window as any).match.submit(mv), move);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
-}
+/** playQuiet's options here: a quiet, safe-ish move, a pawn's step off its second rank first (the God King's Last Stand isn't what's tested). */
+const SAFE = (timeout = 60_000) => ({ wait: { timeout, settle: false as const }, prefer: (m: Move) => /^[a-h]2[a-h][34]$/.test(m.lan), timeout: 20_000 });
 
 test("an admin's ?brain= link: Ginger on Maia with the full guard, on a phone; Maia's moves come through", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
@@ -67,7 +53,7 @@ test("an admin's ?brain= link: Ginger on Maia with the full guard, on a phone; M
   await expect.poll(() => page.evaluate(() => (window as any).match.brainLine as string), { timeout: 60_000 }).toMatch(/· ready$|Maia's/);
   const lines: string[] = [];
   for (let i = 0; i < 4 && (await phase(page)) !== "results"; i++) {
-    await play(page);
+    await playQuiet(page, SAFE());
     await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     // (The match's own line, which the debug line shows: read from the match, since a battle the boss has just won is
     // on its results, with no debug line to read. On CI, Oct 16, Ginger mated on the test's third move and the test
@@ -98,7 +84,7 @@ test("every boss is on Maia, no guard, by default for an admin (Boss alone, a ph
     await expect(debug, id).toContainText(/Maia \d+ · no guard/, { timeout: 30_000 });
     const lines: string[] = [];
     for (let i = 0; i < 3 && (await phase(page)) !== "results"; i++) {
-      await play(page);
+      await playQuiet(page, SAFE());
       await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
       // (What the brain did with the boss's move just played; the line itself goes with the battle's screen.)
       lines.push(await page.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
@@ -108,17 +94,38 @@ test("every boss is on Maia, no guard, by default for an admin (Boss alone, a ph
   }
 });
 
-test("an online raid on the Maia brain: the host's device plays Maia's move, the second device checks it (it loads Maia too), everyone gets the same one", { tag: "@phone-only" }, async ({ browser }) => {
+/** Every lobby message this page sends and receives (parsed). */
+function wiretap(p: Page) {
+  const sent: any[] = [];
+  const got: any[] = [];
+  p.on("websocket", (ws) => {
+    if (!ws.url().includes("/api/lobby/")) return;
+    const add = (to: any[]) => (f: { payload: string | Buffer }) => {
+      try {
+        to.push(JSON.parse(String(f.payload)));
+      } catch {}
+    };
+    ws.on("framesent", add(sent));
+    ws.on("framereceived", add(got));
+  });
+  return { sent, got };
+}
+
+test("an online raid on the Maia brain: the host's device plays Maia's move, the second device checks it (it loads Maia too), everyone gets the same one", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers both devices");
   test.setTimeout(5 * 60_000);
-  // (wrangler dev's MAIA_TEST counts everyone as an admin for the lobby's choice; only the admin's app may run Maia.)
+  // (wrangler dev's MAIA_TEST counts everyone as an admin for the lobby's choice; the host is an admin here for its debug line.)
+  // The checker is a computer: a phone loads Maia to check only if its files are saved already (no phone downloads it for this;
+  // E1, review-fable-b3.test.ts), so a fresh phone never checks his Maia moves.
   const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const guestCtx = await browser.newContext({ ...devices["iPhone 13"], browserName: undefined } as any);
+  const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const host = await hostCtx.newPage();
   const guest = await guestCtx.newPage();
   await asAdmin(host);
   const guestMaia: string[] = [];
   guest.on("request", (r) => r.url().includes("/engine/maia/") && guestMaia.push(r.url()));
+  const hostTap = wiretap(host);
+  const guestTap = wiretap(guest);
   await named(host, "Hosty");
   await named(guest, "Guesty");
   await host.goto("/?debug&pace=quick&mode=raid&boss=gingerbread&bossMoves=4&clock=40&laststand=0");
@@ -131,11 +138,16 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
   await host.getByRole("button", { name: /^Start with 2 players/ }).click();
   const debug = host.locator(".brain-debug");
   await expect(debug).toContainText(/Maia \d+ · no guard/, { timeout: 60_000 });
+  // The other device is told to load Maia to check his moves (BOSS_CHECK.loaders) as the battle begins, or as its speed check comes
+  // in if that's later (it joined just before the start); both are loaded before the crowd's first move, so his first move is checked.
+  await expect.poll(() => guestTap.got.some((m) => m.t === "bossBrain" && m.check === true), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => host.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""), { timeout: 60_000 }).toMatch(/· ready$/);
+  await expect.poll(() => guestTap.sent.some((m) => m.t === "maiaReady" && !m.off), { timeout: 60_000 }).toBe(true);
   const lines: string[] = [];
   for (let i = 0; i < 4; i++) {
     if ((await phase(host)) === "results") break;
-    await play(host, 90_000);
-    if ((await phase(guest)) === "play") await play(guest);
+    await playQuiet(host, SAFE(90_000));
+    if ((await phase(guest)) === "play") await playQuiet(guest, SAFE());
     await expect.poll(() => phase(host), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     lines.push(await host.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
     // Everyone gets the one move the host's Maia played.
@@ -143,9 +155,15 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
     await expect.poll(() => guest.evaluate(() => (window as any).match.boss?.lastMove?.move ?? null), { timeout: 10_000 }).toBe(played);
   }
   expect(lines.filter((l) => /Maia \d+ · no guard · Maia's #\d+ · \d+ ms/.test(l)).length, lines.join(" | ")).toBeGreaterThanOrEqual(1);
-  // The other device checks the boss's moves (BOSS_CHECK: the same request, the same seed): it loads Maia too, as the battle
-  // begins (it was told the battle's brain), and shows no debug line (not an admin).
+  // The other device checks the boss's moves (BOSS_CHECK: the same request, the same seed): it loaded Maia (its files fetched),
+  // played his move on it with the host's seed, and came to the host's move; it shows no debug line (not an admin).
   expect(guestMaia.length).toBeGreaterThan(0);
+  const answer = (sent: any[], key: string) => sent.find((m) => m.t === "bossMove" && m.key === key);
+  const checks = guestTap.got
+    .filter((m) => m.t === "bossRequest" && m.check === true && typeof m.draw === "number" && m.brain)
+    .map((m) => ({ key: m.key as string, guest: answer(guestTap.sent, m.key), host: answer(hostTap.sent, m.key) }));
+  const agreed = checks.filter((c) => c.guest?.by === "maia" && c.host?.by === "maia" && c.guest.move === c.host.move);
+  expect(agreed.length, JSON.stringify(checks)).toBeGreaterThanOrEqual(1);
   await expect(guest.locator(".brain-debug")).toHaveCount(0);
 });
 
@@ -238,7 +256,7 @@ test("the loading step: Stockfish's workers end, Maia loads alone behind \"Loadi
   console.log(`loading step: ${Math.round(to - from)} ms (files fetched first by the boss menu's prefetch, or by the step)`);
   const lines: string[] = [];
   for (let i = 0; i < 2 && (await phase(page)) !== "results"; i++) {
-    await play(page);
+    await playQuiet(page, SAFE());
     await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
     lines.push(await page.evaluate(() => ((window as any).match.brainLine as string | null) ?? ""));
   }
@@ -274,7 +292,7 @@ test("the loading step gives up when Maia can't load (its model missing): the ba
   // A phone hides the line (Eric, Oct 24): the whole reason is the 🐟 icon's title, nothing cut.
   await expect(debug).toBeHidden();
   await expect(page.locator(".engine-move")).toHaveAttribute("title", /failed: Stockfish \(load failed: model: HTTP 404\)/);
-  await play(page);
+  await playQuiet(page, SAFE());
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
   // The boss played Stockfish's move: the battle went on.
   expect(await page.evaluate(() => (window as any).match.boss.lastMove?.move ?? null)).toBeTruthy();
@@ -288,7 +306,7 @@ test("players meet Maia too (forPlayers on): no Brain picker and no debug line; 
   page.on("request", (r) => r.url().includes("/engine/maia/") && maiaFiles.push(r.url()));
   await page.goto("/?debug&clock=40&bossMoves=6&laststand=0");
   await bossAloneFromHome(page, "Ginger");
-  await play(page);
+  await playQuiet(page, SAFE());
   await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
   await expect(page.locator(".brain-debug")).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).match.brainLine)).toBeNull();
@@ -296,26 +314,28 @@ test("players meet Maia too (forPlayers on): no Brain picker and no debug line; 
   await expect.poll(() => maiaFiles.length, { timeout: 30_000 }).toBeGreaterThan(0);
 });
 
-test("the credits name Maia-3 and Stockfish, with the Maia box's license beside it and both engines' source to download", async ({ page }) => {
+test("the credits name Maia-3 and Stockfish, with both engines' source to download and every other notice one link away", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
-  // Settings → Handbook → Copyright, credits and licenses (Eric, Nov 6: the notices live in the Handbook now).
-  await page.goto("/faq#faq-credits");
-  const credit = page.locator("section").filter({ has: page.locator("#faq-credits") });
+  // The Handbook's terms → Credits and licenses (Eric, Nov 6: the notices live in the Handbook; Dec 1: three lines in its terms, the
+  // rest in /licenses/third-party.txt).
+  await page.goto("/handbook#hb-credits");
+  const credit = page.locator("section").filter({ has: page.locator("#hb-credits") });
   await expect(credit).toContainText("Maia-3");
   await expect(credit).toContainText("Stockfish");
   await expect(credit).not.toContainText("on request");
-  await expect(credit.getByRole("link", { name: "Maia-3" })).toHaveAttribute("href", "https://github.com/CSSLab/maia3");
+  await expect(credit.getByRole("link", { name: "licenses", exact: true })).toHaveAttribute("href", "/licenses/third-party.txt");
+  expect(await (await page.request.get("/licenses/third-party.txt")).text()).toContain("/engine/maia/LICENSE.txt");
   const licence = await page.request.get("/engine/maia/LICENSE.txt");
   expect(licence.ok()).toBe(true);
   expect(await licence.text()).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
   // The engines' complete source, served by the site itself (DECISIONS.md, "The Maia box's source on the site"): real
   // gzip files (not the app's page, which any unknown path gets), saved as they are, holding the source.
   const archives = [
-    { link: "source code", href: "/engine/maia/maia-box-source.tar.gz", holds: ["maia-box/src/worker.ts", "maia-box/scripts/convert.py", "maia-box/LICENSE", "maia-box/package-lock.json"] },
-    { link: "its source", href: "/engine/stockfish-source.tar.gz", holds: ["stockfish.js-19.0.0/Copying.txt", "stockfish.js-19.0.0/src/nn-61e7af4bb97d.nnue", "SOURCE-FOR-HUNCHESS.txt"] },
+    { href: "/engine/maia/maia-box-source.tar.gz", holds: ["maia-box/src/worker.ts", "maia-box/scripts/convert.py", "maia-box/LICENSE", "maia-box/package-lock.json"] },
+    { href: "/engine/stockfish-source.tar.gz", holds: ["stockfish.js-19.0.0/Copying.txt", "stockfish.js-19.0.0/src/nn-61e7af4bb97d.nnue", "SOURCE-FOR-HUNCHESS.txt"] },
   ];
   for (const a of archives) {
-    await expect(credit.getByRole("link", { name: a.link })).toHaveAttribute("href", a.href);
+    await expect(credit.locator(`a[href="${a.href}"]`)).toHaveText("source");
     const res = await page.request.get(a.href);
     expect(res.status(), a.href).toBe(200);
     expect(res.headers()["content-encoding"], a.href).toBeUndefined();
@@ -325,7 +345,7 @@ test("the credits name Maia-3 and Stockfish, with the Maia box's license beside 
     for (const path of a.holds) expect(tar, `${a.href}: ${path}`).toContain(path);
   }
   // A tap saves the file.
-  const [download] = await Promise.all([page.waitForEvent("download"), credit.getByRole("link", { name: "source code" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), credit.locator('a[href="/engine/maia/maia-box-source.tar.gz"]').click()]);
   expect(download.suggestedFilename()).toBe("maia-box-source.tar.gz");
   // The service worker never fetches them for the game (it precaches the engine, not its source).
   const sw = await (await page.request.get("/sw.js")).text();

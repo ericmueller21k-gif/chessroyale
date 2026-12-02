@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { PLAYER_COUNTS } from "@chessroyale/core";
 import { test, townReady, townTap } from "./helpers.ts";
 
 /**
@@ -98,7 +99,9 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
     await expect(c.locator(".col-clock")).toHaveText(/^\d:\d\d(\.\d)?$/);
   }
   await expect(page.locator(".col-turn")).toHaveText(/^Turn \d+$/);
-  await expect(page.locator(".col-viewers")).toHaveText(/^\d\.\dK$/);
+  // (The viewers' count: hidden while player counts are, Eric, Nov 29: PLAYER_COUNTS.)
+  if (PLAYER_COUNTS.show) await expect(page.locator(".col-viewers")).toHaveText(/^\d\.\dK$/);
+  else await expect(page.locator(".col-viewers")).toHaveCount(0);
   await expect(page.getByLabel("Last moves").locator("li")).toHaveCount(4);
   await expect(page.locator(".col-board")).toBeVisible();
   await expect(page.locator(".col-eval")).toBeVisible();
@@ -226,7 +229,7 @@ test("the gear's Pieces (Pixel by default): a tap steps Pixel, 3D, 2D and back, 
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
 
-test("sound: the gear's Ambient crowd noise (Normal by default; Normal, Low, Off: a lower gain each, paused at Off, kept through a reload) streams the arena's hour from a random point; each floor move plays its piece sound; a queen taken plays the crowd's cheer", async ({ page }) => {
+test("sound: the gear's Ambient crowd noise (Normal by default; Normal, Low, Off: a lower gain each, paused at Off, kept through a reload) streams the arena's hour from a random point; each floor move plays its piece sound; a queen taken plays no cheer", async ({ page }) => {
   test.setTimeout(150_000);
   const errors = watchErrors(page);
   const ranges: string[] = [];
@@ -279,8 +282,9 @@ test("sound: the gear's Ambient crowd noise (Normal by default; Normal, Low, Off
   const plies = (await state(page)).plies;
   await expect.poll(async () => (await state(page)).plies, { timeout: 60_000 }).toBeGreaterThan(plies + 1);
   await expect.poll(async () => (await log()).filter((l) => /^(move|capture|castle):running$/.test(l)).length, { message: "the floor's moves knock" }).toBeGreaterThan(0);
-  // A queen taken (the crowd's jump, as a capture sets it off): the cheer, under the game's sound.
+  // A queen taken (the crowd's jump, as a capture sets it off): no cheer (Eric, Dec 1), and nothing fetched for one.
   await page.evaluate(() => (window as unknown as Hooks).__colosseum.jump());
-  expect(await log()).toContain("colosseumCheer:running");
+  expect((await log()).filter((l) => /cheer/i.test(l))).toEqual([]);
+  expect(await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("cheer")).length)).toBe(0);
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });

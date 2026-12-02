@@ -36,12 +36,16 @@
  */
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
+import { humanLoop, humanStats } from "./human.ts";
+import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
 import { profilesFor } from "./profiles.ts";
-import { QueueGate, Resident, Stats, type State, type World } from "./resident.ts";
+import { QueueGate } from "./gate.ts";
+import { Resident, Stats, type State, type World } from "./resident.ts";
 import { Scheduler } from "./schedule.ts";
 
 // ---------------- Options ----------------
@@ -239,6 +243,10 @@ async function beat(last = false): Promise<void> {
     games: s.games,
     moves: s.moves,
     fallbackMoves: s.fallbackMoves,
+    // (Fair play's 1 v 1 check of games against people: judge.ts.)
+    judged: { games: judgeStats.games, plies: judgeStats.plies, msPerPly: judgeStats.plies ? Math.round(judgeStats.ms / judgeStats.plies) : null },
+    // (The human-move check's pricing: human.ts.)
+    priced: { sides: humanStats.sides, plies: humanStats.plies, msPerPly: humanStats.plies ? Math.round(humanStats.ms / humanStats.plies) : null },
     sessions: s.sessions,
     errors: s.errors,
     maia: world.engine.ready(),
@@ -322,6 +330,16 @@ if (!(await world.engine.start())) fail("Maia didn't load: residents play Maia's
   log(`signed in ${world.residentIds.size} of ${residents.length} residents (${made} new)${failures.length ? `; failed: ${failures.slice(0, 5).join(", ")}${failures.length > 5 ? ` and ${failures.length - 5} more` : ""}` : ""}`);
   if (!world.residentIds.size) fail("no resident could sign in.");
   if (failures.length) world.stats.errors["sign-in"] = failures.length;
+}
+
+// Fair play's 1 v 1 check: the people's moves in games against residents, scored here (judge.ts), in the background until the stop:
+// one loop per core but one, each its own share of the games.
+{
+  const loops = judgeLoops(availableParallelism());
+  const jw = { stopping: () => stopping, error: (e: string) => world.stats.error(e), log, paused: (w: string) => world.paused(w) };
+  for (let k = 0; k < loops; k++) void judgeLoop(admin, jw, k, loops).catch((e: unknown) => log(`judge ${k} stopped: ${String(e)}`));
+  // The human-move check: every ranked game's moves priced with Maia (human.ts), one loop on its own Maia process.
+  void humanLoop(admin, jw).catch((e: unknown) => log(`human stopped: ${String(e)}`));
 }
 
 const scheduler = new Scheduler(profiles!, targetOnline);

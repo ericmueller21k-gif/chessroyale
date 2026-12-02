@@ -58,6 +58,8 @@ export { PASS_WAIT, passAnswer, passLoses, passScores, type PassScore } from "./
 // The board layer (every boss's marks at once: board-layer.ts).
 export * from "./board-layer.ts";
 export type { Battle, BossAsks, BossLastMove, BossRules, BrainNow, JudgedEvaluation, JudgedMove, RageRates, StopFields, TurnContext };
+// (A boss's steps that aren't his move, as the runner offers them: BossRules.steps.)
+export { KIT_TURN_STEPS, pickOf, stepIs, type BossStep, type DueStep, type StepAnswer, type StepDone, type StepKinds, type StepPick, type StepWhen, type TimedStep } from "./bosses/base.ts";
 export * from "./bosses/ginger.ts";
 export * from "./bosses/boingo.ts";
 export * from "./bosses/grex.ts";

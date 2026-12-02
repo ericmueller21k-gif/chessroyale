@@ -4,7 +4,7 @@ import { bossBeat, hash, material, mood, pickLine, type Beat, type BeatState } f
 import { CLOWN_SOUNDS, MOVE_MEAN_DB, MOVE_PEAK, clownSound } from "../src/characters/clown-sounds.ts";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
 import { showing } from "../src/components/BossCharacter.tsx";
-import { bossInfo } from "@chessroyale/core";
+import { BOSS_ROSTER, bossInfo } from "@chessroyale/core";
 
 const kit = bossKit("Boingo the Clown")!;
 const state = (moves: string[], over: Partial<BeatState> = {}): BeatState => ({
@@ -147,5 +147,26 @@ describe("his animations and sounds", () => {
       expect(peak, name).toBeLessThan(MOVE_PEAK / 2);
       expect(10 * Math.log10(sum / s.length), name).toBeLessThan(MOVE_MEAN_DB - 2);
     }
+  });
+});
+
+describe("every boss Eric meets has his three moments (Eric, Nov 28: a strike, a defeat collapse, a nervous loop)", () => {
+  const met = BOSS_ROSTER.filter((b) => b.kit && !b.adminOnly);
+  it.each(met.map((b) => [b.name, b.kit!] as const))("%s", (_name, kitName) => {
+    const kit = BOSS_KITS[kitName]!;
+    const anim = (beat: "idle" | "hurt" | "defeat" | "rattled") => kit.anims[beat] ?? beat;
+    // His own attack in the God King's save and on the loss screen, never the default slashes.
+    expect(kit.kingAttack?.ch.anims[kit.kingAttack.anim]).toBeDefined();
+    // Beaten: an animation of its own (not his rest, not his hurt), and the loop he lies in after it.
+    expect(kit.ch.anims[anim("defeat")]).toBeDefined();
+    expect(anim("defeat")).not.toBe(anim("idle"));
+    expect(anim("defeat")).not.toBe(anim("hurt"));
+    expect(kit.ch.anims[kit.loops?.defeat ?? anim("defeat")]).toBeDefined();
+    // Rattled (3+ pawns down): an animation of its own, not his rest (a loop, or a one-shot whose last frame holds: Folio's).
+    const rattled = kit.loops?.rattled ?? anim("rattled");
+    expect(rattled).not.toBe(anim("idle"));
+    expect(kit.ch.anims[rattled]).toBeDefined();
+    // (A phone's bar draws `bar` when he has one: the same names there.)
+    if (kit.bar) for (const n of [anim("defeat"), kit.loops?.defeat ?? anim("defeat"), rattled]) expect(kit.bar.anims[n], n).toBeDefined();
   });
 });

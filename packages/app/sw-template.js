@@ -74,8 +74,23 @@ async function precache() {
   }
 }
 
+// The API goes straight to the network, never through this worker (Dec 2), where the browser can route requests past it (Chrome's static
+// routes; elsewhere the fetch handler below lets it pass). The town's heartbeat and the live counts ask every few seconds, and each ask
+// woke this worker and kept it running. After a deploy that kept the old worker from going: Chrome stops it to let the next one take over,
+// and a heartbeat arriving as it stopped started it again, as a fresh worker no longer marked to go. That worker then waits for 30 s with
+// no event before it lets go, and the heartbeats never gave it one, so the new version waited up to Chrome's 5-minute limit (town.spec's
+// "an old tab after a deploy", Nov 19 to Dec 2). (A route that can't be added fails nothing: the fetch handler still lets the API pass.)
+function routeApiPast(event) {
+  try {
+    return event.addRoutes?.([{ condition: { urlPattern: "/api/*" }, source: "network" }]).catch(() => undefined);
+  } catch {
+    return undefined;
+  }
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(precache().then(() => self.skipWaiting()));
+  const routed = routeApiPast(event);
+  event.waitUntil(Promise.all([routed, precache()]).then(() => self.skipWaiting()));
 });
 
 // (The music cache's pieces that this version doesn't have, or has with other contents: let go.)

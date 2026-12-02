@@ -40,6 +40,19 @@ export function queuePool(): string | null {
   return testParams().get("pool") ?? POOL_ASKED;
 }
 
+/** `?towndouble` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
+const TOWN_DOUBLE_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").has("towndouble");
+  } catch {
+    return false;
+  }
+})();
+/** `?towndouble` (a test switch): the test plan's town, the town twice (town/test-plan.ts; docs/areas/town-square.md, "The town doubled"). */
+export function townDoubleSwitch(): boolean {
+  return testSwitchesAllowed() && (testParams().has("towndouble") || TOWN_DOUBLE_ASKED);
+}
+
 /** `?debug` as the page opened, read as `pool` is: leaving a lobby puts the address back to "/", and the hooks still follow the next one. */
 const DEBUG_ASKED = (() => {
   try {
@@ -90,7 +103,7 @@ const TIMING_ASKED = (() => {
   }
 })();
 /**
- * `?crowd=N`, `?fps` and `?report` (`?report=S`: its run S seconds long, Nov 26: frame-report.ts reportMs) as the page opened (the town reads them once, so a later replaceState that drops the query can't lose them).
+ * `?crowd=N`, `?fps`, `?snow=1|0` (Nov 30, town/snow.ts: snow forced on or off) and `?report` (`?report=S`: its run S seconds long, Nov 26: frame-report.ts reportMs) as the page opened (the town reads them once, so a later replaceState that drops the query can't lose them).
  * (`?street=off`, the old town after the street town's WebGL failed, is gone since Nov 13: gl-fail.ts.) `?back=2d` (Nov 11, anyone's, as `?report`): rooms draw their back the 2D way, as before
  * shops/back-gl.ts, so a phone's `?report` can compare the two. (`?paintall`, `?paintworkers` and `?paintslow`, the town painting its
  * pictures on the device, are gone since Nov 28: the build bakes them, town/baked.ts.)
@@ -98,9 +111,9 @@ const TIMING_ASKED = (() => {
 export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d" };
+    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow") };
   } catch {
-    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false };
+    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null };
   }
 })();
 let gameOnDevice = true;

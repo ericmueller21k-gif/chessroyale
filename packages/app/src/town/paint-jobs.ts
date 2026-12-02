@@ -8,7 +8,6 @@ import { frameKeys, renderFrame, type Character } from "../characters/sprite.ts"
 import { TOWN_FEEL } from "./feel.ts";
 import type { LightPool, LightSpot } from "./houses/kit.ts";
 import { ATLAS } from "./paint.ts";
-import { stepChar } from "./kit/bake.ts";
 import type { Cut } from "./kit/bake.ts";
 import { roofCuts } from "./box-draw.ts";
 import type { RoofBox, RoofInst } from "./box-geom.ts";
@@ -26,23 +25,23 @@ export function framePixels(ch: Character, i: number): Pixels {
 }
 
 /**
- * One picture to paint: a character's frame `k` (or one ramp step darker, as render.ts's FrameCache `dark`), or a box's roof for the
- * camera's quarter `q` (box-draw.ts `bakeRoof`: its pixels here, packed onto sheets on the main thread).
+ * One picture to paint: a character's frame `k`, a box's roof (box-draw.ts `roofCuts`: each face's pixels, packed onto its sheets by
+ * the bake), or a picture's lights.
  */
 export type PaintSpec =
-  | { kind: "frame"; ch: Character; k: number; dark: boolean }
-  | { kind: "roof"; b: RoofOf; q: number }
+  | { kind: "frame"; ch: Character; k: number }
+  | { kind: "roof"; b: RoofOf }
   | { kind: "glow"; ch: Character; spots: readonly LightSpot[]; pools: readonly LightPool[] };
 /** What a roof is painted from: the box and its art, as much as box-draw.ts `roofCuts` reads (box-geom.ts). */
 export type RoofOf = RoofInst & { box: RoofBox };
-/** A frame's pixels, a roof's faces' cuts, or a glow's sheet and pieces. */
-export type Painted = Pixels | Cut[][] | GlowPixels;
+/** A frame's pixels, a roof's faces' pixels, or a glow's sheet and pieces. */
+export type Painted = Pixels | Cut[] | GlowPixels;
 
 /** Paints one picture. */
 export function paintSpec(s: PaintSpec): Painted {
-  if (s.kind === "frame") return framePixels(s.dark ? stepChar(s.ch, -1) : s.ch, s.k);
+  if (s.kind === "frame") return framePixels(s.ch, s.k);
   if (s.kind === "glow") return glowPixels(s.ch, s.spots, s.pools);
-  return roofCuts(s.b, s.b.box, s.q);
+  return roofCuts(s.b, s.b.box);
 }
 
 // ---- The lights' glows (Nov 26: here from render.ts, pure pixel work as the rest).

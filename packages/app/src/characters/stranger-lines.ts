@@ -33,3 +33,10 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
  * first, then the second, then his blades (town/shops/tower-floor.ts STRANGER_ENTRANCE). The floor room's alone, never a battle's beat.
  */
 export const STRANGER_FLOOR_LINES = ["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."] as const;
+
+/**
+ * His farewell in the floor room the first time he's beaten (Eric, Nov 27: "he would still be there until he stands there and says
+ * something like 'I hope you don't think that was my real strength' ... and right before he disappears at the door, he says 'I'm looking
+ * forward to our next battle.'"): the first on his mark, the second at the way down (town/shops/tower-floor.ts STRANGER_FAREWELL).
+ */
+export const STRANGER_FAREWELL_LINES = ["Don't think that was my real strength.", "I look forward to our next battle."] as const;

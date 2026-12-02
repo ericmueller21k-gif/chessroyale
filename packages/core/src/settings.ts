@@ -2462,8 +2462,8 @@ export const BOSS_POWERS = {
    *   next (the director's call: near Birdie's 5 and Ginger's freeze), it comes with his move: your most valuable piece but the king
    *   (ties: the most central, then the seed's pick), only one whose freeze leaves you a move and whose burning would be legal now.
    * - Frozen `freezeTurns` crowd turns (that turn: it can't move); then `fleeTurns` turns thawed, your chance to move it off; then, as
-   *   the last of those moves lands (the start of his turn), the tile burns whatever is on it, his own pieces too, never a king (and
-   *   never a loss no game can have: spared). No piece fits: it waits a turn.
+   *   the last of those moves lands (the start of his turn), the tile burns your piece on it, never his own (Eric, Nov 29: "No, his
+   *   pieces should not burn") nor a king (and never a loss no game can have: spared). No piece fits: it waits a turn.
    * - The judge counts a piece left on the tile on the flee turn as gone (its value at `burnPawnLogit` log-odds a pawn, the fire's
    *   way), and always scores the moves that save it.
    * His ultimate, the Storm of Two Worlds (Eric, Nov 27: "every turn it toggles between scattering spots on the board where anything
@@ -2471,8 +2471,9 @@ export const BOSS_POWERS = {
    * game ... you lose like a pawn at most of value each time"; docs/decisions/2026-11-27-stranger-storm.md): the rage meter's, at most
    * `stormMax` a battle; `stormTurns` of your turns, Fire and Ice by turns, the first of them from the seed.
    * - Ice: all your pieces but the king and `iceFree` are frozen that turn; one of the free ones holds the engine's best move.
-   * - Fire: `fireMarks` squares marked (3 or 4, from the seed), burning whatever stands on them after your move (the Frostfire's burn and
-   *   its guards): never his pieces, at most one of yours, the piece of the engine's best move (which moves it off), the rest empty.
+   * - Fire: `fireMarks` squares marked (3 or 4, from the seed), burning your pieces on them after your move (the Frostfire's burn and
+   *   its guards, his pieces spared): never on his pieces, at most one of yours, the piece of the engine's best move (which moves it
+   *   off), the rest empty.
    * - The fairness check (the engine's `stormLines` top moves at `stormNodes`, with his move: the host's engines online, this device's
    *   solo): your best move under the storm within `fairPawns` of your best without it, and your next best within `decentPawns` (or no
    *   worse than the position's own second best by more than `fairPawns`). Up to `stormTries` picks; none passes: a milder one (Ice: the
@@ -3374,7 +3375,14 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *     most 0.76.
  *   - `missStrikes`: a checker that misses its window is replaced next move; this many misses in a battle are a strike.
  *   - `loaders`: on the Maia brain, how many devices are told to load Maia to check his moves as the battle begins (drawn at random:
- *     computers, and phones whose Maia is already saved; no phone downloads it for this); one more each move while none is ready.
+ *     computers, tablets that reach `tabletNps`, and phones whose Maia is already saved; no phone downloads it for this), at a time: a speed check that comes in later
+ *     (a device that joined just before the start) tops them up while fewer than this told are still connected; one more each move
+ *     while none is ready. None once his moves are over (his fall, the Hidden Boss's phase 2, the results).
+ *   - `tabletSide`, `tabletNps`: a touchscreen (`pointer: coarse`, a "phone" at hello) whose screen's short side is at least
+ *     `tabletSide` CSS px (a tablet: an iPad mini's is 744, a big phone's about 430) and whose speed check reaches `tabletNps` nodes a
+ *     second checks his Maia moves and hosts like a computer (Eric, Nov 30: "a lot of people play with ... tablets"). The bar sits
+ *     well above a phone's (about 350,000; reports/many-judges.md), so a slow tablet stays a phone and never downloads Maia to check
+ *     or misses the check's window. Its own word on its speed report (`tablet`); the protocol's `device` stays "phone".
  *   - `eloDrawScale`: Stockfish at a strength with a seed (eloDraw) draws with T = the mean loss a move at that Elo (RATING_CURVE)
  *     times this factor, by Elo (straight between the points, held past the ends), so it gives away what UCI_LimitStrength does
  *     through the same guard: reports/elo-draw.md (two 200-position runs pooled; the delta reviews' D5 and N4).
@@ -3385,6 +3393,8 @@ export const BOSS_CHECK = {
   throwLoss: 0.8,
   missStrikes: 2,
   loaders: 2,
+  tabletSide: 700,
+  tabletNps: 600_000,
   eloDrawScale: [
     [1600, 1.25],
     [2200, 1.25],
@@ -3492,6 +3502,32 @@ export const FRONT_DOOR = {
   loadBarAfterMs: 2_000,
   /** No step done for this long: the bar's line says so, with "Try again" (a reload), never an endless bar. */
   loadBarStallMs: 20_000,
+} as const;
+
+/**
+ * Home's "N games played today" (Eric, Nov 28: "fudge it a bit to be the last 24 hours so it's a bit bigger and include all recorded
+ * matches … we can dial this down later"): every match the server recorded in the last `windowHours` (a rolling window, not since
+ * midnight), worked out from D1 at most every `refreshMinutes` by the live hub and served from its memory (server live.ts gamesPlayed).
+ */
+export const GAMES_TODAY = {
+  windowHours: 24,
+  refreshMinutes: 5,
+} as const;
+/**
+ * Every count of how many players there are, hidden while the player base grows (Eric, Nov 29: "scrub anywhere on the site right
+ * now that shows like number of players like that while we're building a player base"; docs/decisions/2026-11-29-hide-player-counts.md):
+ * the ladder's "N ranked players", home's "N online" (LIVE_LINE) and the Colosseum's viewers. `show: true` brings them all back. The
+ * server still sends the numbers. A match's own counts stay (a lobby's seats filling, "5th of 100", a match's teams).
+ */
+export const PLAYER_COUNTS: { readonly show: boolean } = {
+  show: false,
+};
+/**
+ * Home's live line, what it shows (Eric, Nov 28: "delete the total online players, don't delete the code just hide it"): `showOnline`
+ * false: just "● 1,234 games played today"; true brings back "● 34 online · 1,234 games played today". Follows PLAYER_COUNTS.
+ */
+export const LIVE_LINE = {
+  showOnline: PLAYER_COUNTS.show,
 } as const;
 
 /**
@@ -3852,7 +3888,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Few players online right now" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
@@ -3861,6 +3897,16 @@ export const RANKED_1V1 = {
    * says nothing, so it shouldn't keep two players apart.)
    */
   match: { startRange: 100, perSecond: 10, perRd: 1, maxRange: 1000 },
+  /**
+   * Rank Protection's new accounts (Eric, Dec 2: "new accounts don't budge your rating as much if you lose ... we try to avoid pairing
+   * proven accounts with new ones. New pairs with new even if rank disparity is higher between them"; docs/decisions/2026-12-02-rank-
+   * protection.md; numbers reports/rank-protection.md). An account with fewer than `games` rated games is new (smurfs and fresh cheaters
+   * are new accounts). A loss to a new account costs `lossShare` of its rank points (the hidden rating moves as ever: Glicko already
+   * weighs a game against an unsure rating less). In the queue (core pairUp) two new accounts meet within the usual range plus `widen`;
+   * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
+   * `crossAfterMs` or more.
+   */
+  newAccounts: { games: 10, lossShare: 0.5, widen: 300, crossAfterMs: 20_000 },
   /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
@@ -3950,6 +3996,68 @@ export const RANKED_1V1 = {
 export const LADDER = { season: 1, size: 200, cacheSeconds: 60 };
 
 /**
+ * The mode ranks (Eric, Nov 9-25: "one rank per mode"; "When you play a 50v50 or squads it also counts toward your rank for that
+ * mode"; the design: docs/ideas/mode-ranks.md; the math: core's mode-ranks.ts). 50 v 50 ("crowd") and Squads each keep a rank on
+ * 1 v 1's tiers, ladder and hidden-rating scale (RANKED_1V1), measured against the real players in the match outside your party.
+ * - `placeWeight`: your result against each opponent is this share placement (ahead 1, equal ½, behind 0) and the rest engine score
+ *   (your points a move against theirs). Squads: 1, "entirely on your placement" (Eric, Nov 16).
+ * - `scoreBand`: points a move within this of each other are an equal score (½). A pair's points a move compare over the moves
+ *   both played (each one's as it stood at the earlier one's last cut).
+ * - `scoreMinMoves`: either of a pair with fewer counted moves than this: the score part is the place part.
+ * - `fullField`: a whole match is worth this many 1 v 1 games, however many play: each opponent's weight is min(1, fullField / n),
+ *   and the RP is scaled by min(1, n / fullField) (one other real player in a 50 v 50: half). 50 v 50's is 2 (was 3; Nov 30, the
+ *   sim): the smaller step keeps more of a match's luck out of the hidden rating (rank correlation with true strength 0.63 → 0.71,
+ *   reports/mode-ranks.md).
+ * - `perMatch`: RP = 2 × perMatch × (your result − the expected) for a full field, as 1 v 1's perGame; the catch-up as 1 v 1's.
+ * - `lossCatchUp`: on a loss, a catch-up that would deepen it (the rank above the hidden rating) counts min(1, lossCatchUp ×
+ *   (expected − result)) of itself, so a near-expected finish costs little (a full loss among equals, 0.5 below: all of it).
+ * - `placements`: counted matches before a rank shows (1 v 1 has 5); then placed from the hidden rating, at most Radiant 5 0.
+ * - `spread` (PR 1b, Nov 30): how much luckier the mode is than a 1 v 1 game. Its expected score reads a rating gap `spread` times
+ *   smaller (in 50 v 50 a gap of 900 is the edge 100 is in 1 v 1), so the hidden rating settles on 1 v 1's scale and the tiers,
+ *   seeds and bot curve read it as they read 1 v 1's. Without it 50 v 50's true 900-2100 settled within 1425-1563 (76% in Paragon).
+ *   Set to 1 ÷ the slope at which true strength settles at spread 1 (reports/mode-ranks.md: 50 v 50 0.11 with today's bot-like
+ *   players, so 9; 0.40 if real players show 4 times the gap, so 2.5; Squads 0.94 once its equal places count as expected, so
+ *   1.05); after launch, 1 ÷ the slope of players' settled mode ratings on their 1 v 1 ratings, times the spread they settled at.
+ * - `shareSoften` (Squads): a member's share of the squad's result is min(1, (their deviation² + shareSoften²) ÷ (the squad's mean
+ *   deviation² + shareSoften²)): a settled player with brand-new teammates still moves little (about 0.13 of a match with three),
+ *   with teammates a little less sure (about 9 days away, deviation 80) almost fully (0.87). So teammates' RP can differ a little.
+ */
+export const MODE_RANKS = {
+  crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 9 },
+  squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1.05 },
+};
+
+/**
+ * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). 50 v 50's is off until `engine` and `fairplay`
+ * have looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); Squads' (placement
+ * alone, but its bots' moves come from players' devices) until the director's look. The director turns each on. Off, a test server
+ * (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill switch PAUSE_MODE_RANKS still
+ * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
+ */
+export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+
+/**
+ * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a
+ * person bans a player for unfair play, everyone who lost rank points to them in a ranked match gets those points back, once a match.
+ *   - `crowdMatchMs`: a 50 v 50 result is in the banned player's match when it has their lobby code and ended within this long of
+ *     theirs (a code is free again once its lobby closes, so the time tells two matches apart);
+ *   - `placementLoss`: what a 1 v 1 placement game lost to them at even odds gives back, and the most one gives back (a placement
+ *     moves no points: the loss lowers the placed rank through the hidden rating). It scales with the loser's expected score E in
+ *     that game, from its `pre`: 2 × placementLoss × E, rounded (core placementBack), so 100 at even, 34 at E 0.17, 2 at E 0.01. A
+ *     flat 50 could be farmed by losing placements to a much stronger partner: five lost to a 2300 placed a 1500 newcomer about 60
+ *     lower and gave back 250 (the delta review of #1143, 2, Dec 2). Measured with core's rankedGame, a placement lost instead of
+ *     scored as expected costs about 101 RP at even, 45 at E 0.17 and 4 at E 0.01, so the give-back stays at or under the real cost.
+ *     One amount from the game's own odds, since re-placing without that game would replay every placement game;
+ *   - `payBatch`: the give-backs one run pays at most, `payChunk` to a D1 batch with one read back (the rest wait for the next run:
+ *     the ban's own, then the 15-minute schedule). A run is about 3 statements a give-back, plus the re-listing's 2 a ban (up to
+ *     `relistMax`): 50 keeps a run at up to about 260 of D1's 1,000 queries an invocation, beside the schedule's other jobs;
+ *   - `relistHours`, `relistMax`: the schedule lists again what each ban a person decided in the last `relistHours` owes (a game or
+ *     result written after the ban), at most `relistMax` bans a run (2 statements each).
+ * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
+ */
+export const RANK_PROTECTION = { crowdMatchMs: 3 * 3_600_000, placementLoss: 100, payBatch: 50, payChunk: 25, relistHours: 24, relistMax: 50 };
+
+/**
  * Leaving ranked games early (phase L1, 1 v 1; Eric, Nov 9: "Quitting during time control. Yeah, that's fine. Quitting
  * mid-game. Yeah, full loss."; docs/ideas/ranked-ladder.md section 4, docs/areas/ranked.md "Leaving"). The server
  * decides all of it from the game's own record (core's ranked-leaves.ts does the math); PAUSE_LEAVE_PENALTIES turns it off.
@@ -4023,6 +4131,12 @@ export const SQUADS_LOBBY = {
    */
   rewardRetrySeconds: 60,
   rewardRetryHours: 24,
+  /**
+   * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
+   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
+   * trips. Its XP and coins arrive up to this much later.
+   */
+  fairHoldMs: 12_000,
   /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
@@ -4136,6 +4250,13 @@ export const CRATE_OPEN = {
    */
   pullMs: 280,
   pullPx: 16,
+  /**
+   * How long the strip shows, still, before its pull-back (Eric, Dec 2: "You click open on a crate. It waits until it's fully ready, and
+   * then it loads, and it sits there and shows, doesn't ... move at all. Then it starts and does its little slingshot startup
+   * animation"; "it's not a consistent feel"). The strip waits unseen under "Opening…" for the server's answer, its sounds and its fonts,
+   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before the first strip only.
+   */
+  stillMs: 400,
 } as const;
 
 /**
@@ -4206,10 +4327,21 @@ export const PAYMENTS = {
   ] as readonly { id: string; coins: number; cents: number }[],
   /** The one currency (Stripe's code). A paid session in any other is never credited. */
   currency: "usd",
+  /**
+   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). Today only the Handbook reads it:
+   * while it's off, its Prices section says coin packs aren't on sale yet (payments PR 11). PR 12 makes it the switch that opens buying.
+   */
+  live: false as boolean,
   /** A purchase's unspent coins can be refunded for this many days after it was paid (24-hour days from the payment). */
   refundDays: 14,
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
   commentMax: 500,
+  /**
+   * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
+   * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
+   * earned). No time limit, and no money moves, so they don't count toward the hold.
+   */
+  itemReturns: 2,
   /**
    * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
    * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
@@ -4251,6 +4383,29 @@ export const PAYMENTS = {
     after: 3,
     days: 90,
     tapGapMs: 60_000,
+  },
+  /**
+   * A closed account (the 2nd chargeback; the design's section 4 and call 5): its data is kept `keepDays` days so an admin's Reopen
+   * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
+   * Once they pass, the Worker's 15-minute schedule erases it as "Delete account" erases it (account-data.ts eraseClosed, Dec 2):
+   * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits.
+   */
+  closed: {
+    keepDays: 90,
+    erasePerRun: 5,
+  },
+  /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
+  admin: {
+    pageRows: 25,
+  },
+  /**
+   * The coin screen (PR 7; the design's sections 8 and 10): each pack says "or about N games of play" at `coinsPerGame` (the average
+   * player's game: 15 minutes of PLAY_COINS.perMinute is 27, plus about 8 of bonus), and "Play to earn" says about `coinsPerGame ×
+   * gamesPerHour` coins an hour (140). Tweak them from `reports/coin-report.md`.
+   */
+  screen: {
+    coinsPerGame: 35,
+    gamesPerHour: 4,
   },
 } as const;
 
@@ -4589,6 +4744,19 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
+ * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
+ * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
+ */
+export const GUEST = {
+  /** The first this many bosses in the boss menu's order (playableBosses, roster order) are a guest's. */
+  bosses: 3,
+  /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
+   *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
+  keepDays: 2,
+} as const;
+
+/**
  * The engine server's two open routes (server/index.ts; the outside review of Nov 10, finding 4): POST /api/engine/score (a solo
  * game's close calls) and GET /api/engine/ping (waking it as a solo game starts). Only for an account (signed in, where sign-in is
  * set up), at most `perAccountDaily` calls an account a UTC day (counted in D1: server/engine-calls.ts; not yet measured against a
@@ -4768,12 +4936,26 @@ export const ALERTS = {
  * in; the page showing). Never a cap on a load that's still moving (Eric, Nov 27-28: load first, then show).
  * `retryMs`: a file that didn't come, didn't decode or isn't its size is asked for again after each of these waits (twice); still
  * failing, the loading card says "The town didn't load. Please retry." with Retry (never a half town).
+ * By district (Nov 29, phase 4, job C: the app's town/district-load.ts; docs/decisions/2026-11-29-town-loads-by-district.md):
+ * `fullAhead`: a district's full page is on the GPU before the loading card lifts if it's within the camera's reach of you and this
+ * many squares more (the rest come in between frames, nearest first; their far copies are there meanwhile).
+ * `atlasPages`: the atlas pages the town's own pictures may fill (16 MB each; more only if what the loading card needs takes more).
+ * With no room left for a nearer district's page, the farthest one's goes (its far copy stays).
+ * `swapGap`: only one this many squares farther than the one coming in, and out of the camera's reach.
+ * `againMs`: a district's page that didn't come (after `retryMs`), or found no room, is tried again after this long.
+ * `strip`: the rows of a district's page one upload between frames takes (about half a megabyte across a full page); a slice between
+ * frames takes one at least, past its budget if it must.
  */
 export const TOWN_PICTURES = {
   homeFetchAfterMs: 4000,
   homeFetchNotOn: ["slow-2g", "2g", "3g"],
   stallMs: 15000,
   retryMs: [500, 1500],
+  fullAhead: 6,
+  atlasPages: 6,
+  swapGap: 4,
+  againMs: 10000,
+  strip: 64,
 } as const;
 
 /**
@@ -5307,6 +5489,128 @@ export const FAIRPLAY = {
     /** The pool's JSON download: players per file (each file's full case: about 10 queries a player, under D1's 1,000 a request). */
     exportPage: 50,
   },
+  /**
+   * The way out of the engine pool (Eric, Nov 29; docs/decisions/2026-11-30-boss-results-guard.md). Never automatic: a person's Release.
+   * "Looks human now: Release?" (the review page's pool tab and the morning digest): the newest `matches` pooled matches with
+   * `score.minCounted` counted moves or more each averaging a strength of `maxPerf` or under (200 under the one-match bar's
+   * `levels.banOnePerf`, 800 under `levels.poolStrength`) and an evidence of `maxEvidence` or under, and none since pooling at the
+   * one-match bar. Never for a player
+   * pooled a second time: a person decides from the whole history. After a Release, a closer watch for `watchDays`: each match is kept
+   * and deep-checked at once, in full (fairplay-deep.ts), so one at the one-match bar pools them again within the schedule's next run.
+   * Each of the `matches` deep-checked by then (all their counted moves), and no more engine-like than honest players that strong (the
+   * review of #1088, S6: throttled cheaters, the engine on 20 to 40% of moves or its 2nd and 3rd choices, had looked human on averages):
+   *   - `top3`: their picks in the deep re-check's top 3 (of those it checked) at most `over` above honest players', whose share is
+   *     `at2000` at a strength of 2,000 and `per100` more each 100 stronger;
+   *   - `like`: their picks that were its very best, less `top3` times those in its top 3, plus `evidence` times their average
+   *     evidence, at most `over` above honest players' (`at2000`, `per100`). The near-best share alone can't tell a throttled engine
+   *     from an honest player that strong (a throttled one's very best moves come with as few top-3 picks as a weaker player's).
+   *   Honest players' lines: the honest and Maia people of `FAIRPLAY_RELEASE=1 fairplay-sim.ts` (reports/fairplay-release.md); `over`:
+   *   about 1 honest player in 5 over each.
+   */
+  release: {
+    matches: 10,
+    maxPerf: 2200,
+    maxEvidence: 4,
+    /**
+     * The crowd's automatic release looks once (the #1139 delta review's D2; server fairplay.ts crowdPoolAct): "Looks human now" over
+     * their first `lookAt` pool matches only, a fixed set, so it reads them once (when all are deep-checked). The sim on GitHub's runners
+     * (reports/fairplay-release.md: 1,000 a kind, 60 matches, the lock after each): a look after every match freed 465 and 554 per 1,000
+     * of the part-time engine users (20 to 40% of moves) within 60 matches; one look, 87 and 91; every other engine kind 0 either way.
+     * Honest players and Maia's strong people: 330 to 886 per 1,000 at the one look; the rest wait for a person (the pool tab's "Release?"
+     * reads their newest `matches`), and kept in, 6 per 1,000 of Maia 2600 (likeliest move) and 1 of Honest 2700 were locked within 60
+     * matches (a person reviews them, never a ban by itself).
+     */
+    lookAt: 20,
+    watchDays: 30,
+    top3: { at2000: 0.705, per100: 0.0169, over: 0.12 },
+    like: { top3: -1.5, evidence: 0.04, at2000: -1.055, per100: 0.0202, over: 0.07 },
+  },
+  /**
+   * HunChess AntiCheat (Eric, Dec 2; docs/decisions/2026-12-02-anticheat-unify.md; the numbers: reports/anticheat-pool.md): one record per
+   * player across modes, each mode read by its own measured bars, the strongest outcome taken (1 v 1's review level pools; the crowd's ban
+   * level pools, its review goes to a person). Outcomes: none, watch, the silent pool, then the lock (a person reviews for a ban) or an
+   * automatic release. Every number of the pool is here, so the real-games job's result is a settings change.
+   */
+  anticheat: {
+    /**
+     * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
+     * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
+     * `fast.one`, `fast.two`, `levels.review`, `second.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
+     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
+     * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
+     * player locked at 2. Past Maia's range only the starting
+     * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
+     * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
+     */
+    lockTimes: 2,
+    /**
+     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
+     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
+     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
+     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
+     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
+     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
+     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
+     * that share (40: 82%).
+     */
+    release: { games: 10, minCounted: 12, read: 60 },
+    /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
+    againDays: 90,
+    // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
+    // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
+  },
+  /**
+   * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we
+   * don't flag a single game"; docs/decisions/2026-11-30-boss-results-guard.md). Solo boss battles and Battle Tower floors are played on
+   * the device, so nobody judges their moves: the server weighs their results instead. Every boss battle is recorded (server
+   * fairplay-bosses.ts) and the schedule weighs a player's against their online strength (core boss-guard.ts). A flag is a line on the
+   * review page and in the morning digest, and keeps them off the tower's leaderboards: never a ban, never the pool. Loose at first:
+   * only the extreme (reports/boss-guard.md, false flags per 1,000 honest players at every strength).
+   */
+  bosses: {
+    /** The battles weighed: those of the last `windowDays` (after a person's clearing), at most `windowBattles`, the newest first. */
+    windowDays: 30,
+    windowBattles: 300,
+    /**
+     * An honest player's chance to win a battle: Elo's expected score for their strength plus `edge` (the God King's help, learning the
+     * powers, Maia's human slips) against the boss's level, held between `minChance` and `maxChance` (no battle is sure either way: the
+     * tower sim's bots lost 1 floor in 4 to bosses 1,000 below them). Generous on purpose (the simulation: 400 flagged 50 to 80 honest
+     * players per 1,000 whose own edge was up to 600; 700 flags 0 to 2.5).
+     */
+    edge: 700,
+    minChance: 0.05,
+    maxChance: 0.97,
+    /**
+     * No online strength (no fair-play matches, no rating, fewer than `duelGames` 1 v 1 games): counted as this strong (a strong club
+     * player). A thin one (resting on fewer than `solidMatches` judged matches, and no 1 v 1 rating with `duelGames` games) is counted
+     * `thinMargin` above its reading, up to `unknownStrength` (a reading from 1 or 2 matches can be about 400 off): one bad online match
+     * mustn't make a strong player's boss wins look improbable (the review of #1088, S3), and a few online matches mustn't hide an
+     * engine on Very hard either (its delta review, SF1: weighed as 1,800, those cheaters were never flagged).
+     */
+    unknownStrength: 1800,
+    thinMargin: 400,
+    duelGames: 5,
+    solidMatches: 5,
+    /** A flag: at least `minWins` wins whose chance for an honest player of their strength was 1 in 10^`tailBar` or less. */
+    minWins: 5,
+    tailBar: 8,
+    /**
+     * Too fast: a win in `quickMoves` of your own moves or fewer is quick, and at most `quickShare` of an honest player's wins are (the
+     * tower sim's bots: 19% of their 477 wins). Only battles an honest player that strong would probably lose count (their chance under
+     * `quickBelow`): against weaker bosses quick wins may well grow common as the gap grows (the review of #1088, S2). `quickMin` such
+     * wins at 1 in 10^`tailBar` or less flag too.
+     */
+    quickMoves: 15,
+    quickShare: 0.25,
+    quickBelow: 0.5,
+    quickMin: 3,
+    /** Battles are kept this many days (a flagged player's while flagged). */
+    keepDays: 90,
+    /** Players the schedule weighs a run (those with battles it hasn't read yet). */
+    perRun: 50,
+  },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
     reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,
@@ -5482,6 +5786,203 @@ export const FAIRPLAY = {
     poolStrengthMatches: 5,
     poolStrengthCounted: 8,
     poolStrength: 3000,
+  },
+  /**
+   * Ranked 1 v 1's automatic checks (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; core duel-fairplay.ts, server
+   * fairplay-duel.ts; docs/decisions/2026-12-01-duel-detection*.md; the numbers: reports/fairplay-duel.md). Every ranked game's moves after
+   * the book are scored as the crowd's are, by the judge's search (top 8 at the game's engine budget, and the pick): both players' devices
+   * score the whole game once it ends, each player's moves taken from the other's device and checked against their own's (the browser
+   * engine is deterministic, so two honest answers on the same build are identical). Any ply the two didn't agree on, our residents'
+   * program scores itself on the same build (Dec 1, simplified: no side is left alone). The deep check (the full network on our residents'
+   * host) reads suspicious and reported games again. A flag opens a review (a person decides); never a ban.
+   */
+  duel: {
+    /**
+     * The devices' numbers are waited for this long after a game ends; then whatever they didn't agree on (a device that never sent its
+     * numbers, a disagreement, two builds) goes to our residents' program, which scores those plies on the same build. A game it hasn't
+     * scored within `programWaitHours` settles with what came (those plies left out); the schedule settles the oldest such games first,
+     * until a run has spent `settleQueries` of D1's queries. The daily digest warns when the oldest game waiting is `alertHours` past that.
+     */
+    settleMinutes: 30,
+    programWaitHours: 24,
+    settleQueries: 400,
+    alertHours: 6,
+    /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
+    maxPlies: 160,
+    /** A pick is "near the engine's best" within `deep.nearBestLoss`, "good" within this many points; else a mistake. */
+    goodLoss: 5,
+    /** A hard position: the best move's nearest rival loses this many points or more (less than `signals.onlyGap`: not an only move). */
+    hardGap: 5,
+    /**
+     * An honest player's chances (core duelMoveEvidence): logit P(near the best) and logit P(near the best or good), each
+     * [constant, per 400 rating points above 1500, a hard position, two or more moves near the best]. Fitted on the simulation's honest
+     * players, Stockfish's limited strength and Maia's people (reports/fairplay-duel.md).
+     */
+    honest: { best: [-1.24, 0.31, 0.26, 1.36], good: [0.43, 0.35, -1.47, 0.9] } as { best: readonly number[]; good: readonly number[] },
+    /**
+     * An engine user's chances against the judge's search, the same two models over [constant, a hard position, two or more moves near
+     * the best]: their engine isn't ours, so its best isn't always the judge's. Fitted on the simulation's engine users (another engine
+     * than the judge's, as a real cheater's is). The deep check's moves are read with these too (Dec 1, simplified: its own fit, once
+     * `cheatServer`, changed no measured catch and read a strong person's surplus higher).
+     */
+    cheat: { best: [0.62, 0.45, 1.73], good: [2.94, -1.84, 1.54] } as { best: readonly number[]; good: readonly number[] },
+    /** The strength an honest player is measured against is never above this (past it, playing like an engine is itself the evidence). */
+    strengthCap: 2700,
+    /**
+     * What a game's strength (core's matchPerf, the engine rating over counted moves) an honest player shows at a 1 v 1 hidden rating:
+     * `at1500` there, `per100` more each 100 points. The simulation's (both on the engine's scale); to be refit from real cleared players.
+     */
+    expect: { at1500: 1765, per100: 39 },
+    /**
+     * A device whose numbers for a ply differ from our residents' program's on the same build: in games against this many different
+     * opponents, a watch. Off (null) since the #1127 review's S1: our program's numbers replace any difference, so a lie gains a cheater
+     * nothing, while an honest device can differ in ways the build doesn't name (an ARM phone, a page whose engine file was updated under
+     * it). The case page shows each difference with the device's app version; turn this back on once real phones' logs show no honest
+     * mismatch. Charged only to the device's owner: the program's own numbers say which device it was.
+     */
+    disputeWatch: null as number | null,
+    /**
+     * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
+     * human-move evidence over its priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a
+     * review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation with the games' bars
+     * (`levels`) on held-out people at a steady level (Stockfish's limited strength, another model of people than Maia; the exact numbers,
+     * with their ranges, are in reports/fairplay-duel.md). A game read past Maia's range (`human.levelMax`) has its own bars (`above`). A
+     * game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
+     */
+    // (Dec 2, real games: 11 and 15 before. 236 clean real players over 30 games never came within 5 of 11 on one game: the highest of
+    // 1,834 clean games was 5.8, and a tail fitted past their 90th percentile gives 0.4 per 1,000 reviewed over 30 games at these bars and
+    // the run's 14. reports/anticheat-real.md, "The bars".)
+    fast: { one: 8, two: 11, minCounted: 12 },
+    /**
+     * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
+     * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
+     * than they are, so honest players' evidence grows with their games, and these games are read only by their own bars: every run of
+     * their newest games there in a row (1 to `windowGames` of them, each with `minCounted` priced moves; `fast.minCounted` in all), their
+     * moves together, against `start` plus `step` for each game past the first (Dec 1, simplified: one line, not a table fitted game by
+     * game on a sample too small to see it). Set on held-out people at 2400 to 2900 (reports/fairplay-duel.md, "Past Maia's range"):
+     *   - `review` on the devices' numbers;
+     *   - `deep` when the deep check read every game of the run: its full-depth search tells an engine's moves from a strong person's far
+     *     better than the devices' (a strong honest player's games read lower there, an engine user's higher);
+     *   - `watch`; at watch there, the newest game the deep check hasn't read goes to it (tier 1, once a watch), as their new games do.
+     * Each bar also allows for their strength (`drift`): an honest player's evidence a game grows with how far past the level they are
+     * (about 0.44 more a game for each 100 rating points: reports/fairplay-duel.md, "Past Maia's range"), so `per100` a game for each 100
+     * that the top of their rating (rating plus 2 settled deviations, at the run's newest game) is past `from`.
+     */
+    above: {
+      review: { start: 17, step: 2.5 },
+      deep: { start: 12, step: 1.5 },
+      watch: { start: 14, step: 2 },
+      drift: { from: 2600, per100: 0.7 },
+    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number } },
+    /**
+     * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+     * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+     * fitted chances stand in until it has), as a mixture: a share of the moves an engine's, critical moments with their own share.
+     *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
+     *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
+     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone. A game anchored below the top of
+     *     their rating counts toward a watch only (the director's call, Dec 1: an honest improver's rating trails them). Past `levelMax`
+     *     read with a settled deviation (RANKED_1V1.rating.minRd: a new account seeded high isn't past it from its first game), a game has
+     *     only its own bars (`above`).
+     *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
+     *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
+     *     most this often (the case page).
+     *   - `fullTop`, `scoreChance` (Dec 1, simplified; Fable's point 7): in a ply whose judge's top `fullTop` moves (the judge scores its
+     *     top 8) are all near the best or good, in a position with more, our residents' program scores Maia's moves of chance `scoreChance`
+     *     or more that the judge didn't, with the judge's own search, before it sums her chances: Maia puts 13% of her chance on sound moves
+     *     the judge never scored there on average (4.6% elsewhere, where the 8th move is mostly a mistake already), and leaving those plies
+     *     out instead cost a third of the first game's catch at 1800 and above (reports/fairplay-duel.md, "Unscored moves").
+     * reports/fairplay-duel.md has how each was set.
+     */
+    human: {
+      anchor: { games: 50, growth: 150, rdTimes: 2 },
+      levelMin: 1000,
+      levelMax: 2500,
+      floor: 0.03,
+      blend: 0.3,
+      critMistake: 0.5,
+      findMax: 0.15,
+      fullTop: 8,
+      scoreChance: 0.02,
+    },
+    /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
+    windowDays: 30,
+    windowGames: 10,
+    minGames: 3,
+    minCounted: 8,
+    /**
+     * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
+     * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
+     * that sooner and flag more honest players (reports/fairplay-duel.md).
+     */
+    minRun: 5,
+    /**
+     * The level over the games (core duelLevel): a watch from `watch` evidence, a review from `review` evidence over the games read for a
+     * review (within Maia's range, not anchored). The evidence alone decides (Dec 1, simplified: accuracy, results and a climb once added
+     * points that never changed a level; the case page shows them as facts).
+     */
+    // (Dec 2, real games: 12 and 20 before; the highest clean real player's run over 30 games was 7.3.)
+    levels: { watch: 10, review: 14 },
+    /**
+     * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
+     * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
+     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 reported games, a player in review's and the
+     * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
+     * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
+     * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
+     * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
+     * launch nearly every account is new, so tier 2 outgrows the host, and an old backlog mustn't hide newer games; the schedule ends them).
+     * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
+     * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
+     * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     */
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    /**
+     * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
+     * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games
+     * not anchored (with `minGames` solid games of them; an anchored game counts toward the watch only, as the main check's: the #1155
+     * review's M2). Read on the deep check's numbers where it read a game (as the main check: S3). The lock doubles `review` (M1). The
+     * bars are set on real clean players (reports/anticheat-real.md).
+     */
+    // (Dec 2: 361 clean real players' highest over 30 games was 2.5; the planted every-move chooser reads 55 over 10 games, half the
+    // moves 12. The review sits far past real people because the sim's held-out model, Stockfish at a reduced skill, picks among its own
+    // top moves and so reads as this player: a review at 10 put 700 per 1,000 of them in review, at 20 about 40 more than none.)
+    second: { mix: 0.9, watch: 6, review: 20 },
+    /**
+     * Hard finds (Dec 2, real games; anticheat duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score), once a
+     * person at the level would find `minExpected` or more there (fewer hard positions than that and one lucky find reads as a z of 3: a
+     * clean real player's 3 finds against 0.61 in 3 games did). Off as a flag: at 3.2 or 2.5 it caught no marked player the level didn't
+     * already, since the main evidence weighs the same moves; shown to the reviewer as a fact (reports/anticheat-real.md). `watch` null:
+     * never a flag (the #1155 review's S2: a finite "never" can still be reached).
+     */
+    finds: { from: 30, watch: null as number | null, minExpected: 1.5 },
+    /**
+     * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
+     * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
+     * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     */
+    timing: {
+      calm: { bullet: 10, blitz: 20, rapid: 40 },
+      slow: { bullet: 4, blitz: 8, rapid: 20 },
+      fastMs: 1000,
+      minMoves: 60,
+      minScored: 30,
+      minRecaptures: 6,
+      minSlow: 8,
+      /**
+       * A watch from this score (never a review). Off (Dec 2): on the game's own numbers over the check's 10 games it separated the marked
+       * players too little (AUC 0.58) to flag anyone, so it's shown to the reviewer as a fact. reports/anticheat-real.md, "Timing". Null:
+       * never a flag (the #1155 review's S2: the score has no ceiling, so 999 was reachable: 80 moves at 0.3 s and 8 recaptures at 299 s
+       * read 1,173).
+       */
+      watch: null as number | null,
+      clean: {
+        bullet: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        blitz: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
+      } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
+    },
   },
 } as const;
 
@@ -5923,9 +6424,9 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * - `startDelayS`: from asking to the first note (s), so the intro and the loop are scheduled together.
  * - `splashHoldMs`: a challenge from the town starts the theme as the boss's full-screen splash starts (Eric, Nov 11); a theme not
  *   ready by then holds the splash's covering frame up to this much longer, then the battle goes on and the music joins when ready.
- * - `townPreloadAfterMs`: every theme is fetched (not decoded) in the background this long after the town's first frame, one piece
- *   at a time (Eric, Nov 12: "why not just add all of the songs to the town"; Nov 14: never while the town loads: "christ it's taking
- *   forever"). A theme not in yet is fetched as its battle or room needs it.
+ * - `townPreloadAfterMs`: the town's own music (its theme and solos) is fetched (not decoded) in the background this long after the
+ *   town's first frame, one piece at a time (Nov 14: never while the town loads: "christ it's taking forever"). A boss's theme is
+ *   fetched as you challenge him (Eric, Nov 29: "the moment you hit like challenge on a boss... it should start the download").
  * - `handoffMs`, `handoffWaitMs`: a new audio context (sound.ts rebuilds one after the window was away, or the device changed) takes
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
@@ -5937,6 +6438,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
  * the boss's theme. true brings back Nov 11's room music (the boss's theme as its room shows; app Town.tsx `roomMusicFor`).
  */
 export const ROOM_BOSS_MUSIC: boolean = false;
+/**
+ * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ */
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
@@ -5975,6 +6481,15 @@ export const TOWN_MUSIC: {
   readonly aheadS: number;
   readonly decodeS: number;
 } = { earlyChance: 0.33, earlyEntries: [141.395349, 111.627907], earlyFadeS: 1, firstPasses: 1, passesAfterSolo: [1, 2], order: ["a", "b"], aheadS: 120, decodeS: 30 };
+
+/**
+ * Snow in the town (Eric, Nov 30: "a snow version… toggle it for the next 60 days or something"; town/snow.ts): snow on the roofs,
+ * the ground and the tops of things, and a light snowfall, in every look of the sky. On from `from` to `until`, both days included,
+ * by the date in Central time ("YYYY-MM-DD" each); either empty: off for everyone. `/town?snow=1` or `?snow=0` forces it either way
+ * (for Eric and the tests). To turn it on for 60 days, set both dates, e.g. `{ from: "2026-12-01", until: "2027-01-29" }`.
+ */
+// (Eric, Nov 30: on now, for about 90 days.)
+export const SNOW: { readonly from: string; readonly until: string } = { from: "2026-11-30", until: "2027-02-27" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
@@ -6019,6 +6534,15 @@ export const AREA_BANNER = { inMs: 400, holdMs: 1800, outMs: 600 } as const;
  * - `goneMs`: your vote in: they fade this fast (ms).
  */
 export const VOTE_TAGS = { showMs: 3000, goneMs: 300 } as const;
+
+/**
+ * Between pawn votes (Eric, Nov 28: "when 100 move at once it gets a little glitchy… maybe it's just a reset"; 50 v 50, Squads): nobody
+ * walks back. The pawns stay in their zones through the result; as the next vote opens each one is gone from there and pops up on its
+ * side, one after another, the last one in by `spreadMs`. Yours comes first. Reduced motion: all there at once.
+ * - `spreadMs`: from the vote's start to the last pawn fully in (ms).
+ * - `popMs`: each pawn's fade in (ms).
+ */
+export const VOTE_RESET = { spreadMs: 1500, popMs: 300 } as const;
 
 /** A vibration: one pulse (ms), or on, off, on… (ms) as `navigator.vibrate` takes it. */
 export type HapticPattern = number | readonly number[];
@@ -6434,7 +6958,10 @@ export const AUTOCHESS: AutoChessSettings = {
  *   `wave`: the online target moves with the residents' own daily shapes (more when more of their evenings overlap) and a slow
  *   swell of `amplitude` every `periodMinutes`, held between `min` and `max` times the target (30: about 15 to 54), so the count
  *   comes in waves, not a flat line. At most `startsPerMinute` sessions begin in a minute.
- * - `ratings`: each resident's Maia rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings).
+ * - `ratings`: each resident's rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of the names,
+ *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
+ *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
+ *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
  * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident). `hourWeights`: how likely a
  *   resident is to be on at each local hour (evening peak 18-23, a lunch bump), `weekend` times more on Saturdays and Sundays.
  * - `keenness`: each resident's chance of playing on a given day; `sessions` a day (1-3) of `sessionMinutes` (10-60), at least
@@ -6444,7 +6971,8 @@ export const AUTOCHESS: AutoChessSettings = {
  *   dropping and coming back.
  * - `duel`: ranked 1 v 1. `zones`: the shares of Bullet, Blitz and Rapid as a resident's favorite (a slow resident's is Rapid).
  *   `queue`: how residents enter the queue (at most `maxWaiting` of them unpaired at once, each `gapSeconds` apart), so one is
- *   often alone in line and a person who queues meets them within seconds. Think times, resigning and draws: see each field.
+ *   often alone in line and a person who queues meets them within seconds. `bands`: the line's rating bands (each number starts the
+ *   next): the gate lets in a resident of a band nobody in line holds first, so a player at any rating finds one near (Dec 2). Think times, resigning and draws: see each field.
  * - `beatSeconds`: the heartbeat to the server; `summaryMinutes`: the log's summary; `homePollMs` / `gamePollMs`: the live line
  *   (/api/live) on home and during a game, as the app polls it (FRONT_DOOR.livePollMs, the 30 s heartbeat).
  * - `host`: the always-on host (the Cloudflare Container `ResidentsHost`, packages/server/src/residents-host.ts; docs/areas/ops.md,
@@ -6459,7 +6987,13 @@ export const RESIDENTS = {
   targetOnline: 30,
   wave: { min: 0.5, max: 1.8, amplitude: 0.25, periodMinutes: 90 },
   startsPerMinute: 3,
-  ratings: { mean: 1150, sd: 250, min: 600, max: 2200, step: 100 },
+  ratings: { mean: 1150, sd: 250, min: 600, max: 2200, step: 100, top: { share: 0.35, min: 1800, max: 2900 } },
+  /**
+   * Past Maia's top rating (`maiaTop`: Maia-3's range, FAIRPLAY.duel.human.levelMax), a resident plays Maia's draw at `maiaTop` and, on a
+   * share of its moves, Stockfish's best at `nodes`: none at `maiaTop`, rising evenly to `maxShare` at `fullAt` (the spread's top).
+   * Stockfish runs in its own process beside Maia, started on the first such move (the lite build, as the judge).
+   */
+  strength: { maiaTop: 2500, fullAt: 2900, maxShare: 0.5, nodes: 50_000 },
   regions: [
     { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3] },
     { name: "europe", share: 25, offsets: [0, 1, 1, 2] },
@@ -6477,7 +7011,7 @@ export const RESIDENTS = {
   dropChance: 0.02,
   duel: {
     zones: { bullet: 25, blitz: 50, rapid: 25 },
-    queue: { maxWaiting: 3, gapSeconds: [2, 25] as readonly [number, number] },
+    queue: { maxWaiting: 5, gapSeconds: [2, 25] as readonly [number, number], bands: [1400, 1900, 2300, 2600] as readonly number[] },
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.
@@ -6552,6 +7086,14 @@ export const frameClass = (tier: string) => (ITEM_FRAMES[tier] ? ` frame-${ITEM_
  * drawing is made once a session and kept (memory only); the locker draws the cells in view before its first paint and fills the rest in
  * a slice a frame after it; home warms the drawings of what you own in its idle time, so the locker opens with them ready.
  */
+/**
+ * The locker's save of a pick (Nov 30; account.ts equipLockerItem): a tap shows at once, "Updating your look…" until it's saved. A
+ * failed save puts the old look back and says so for this long (ms).
+ */
+export const LOCKER_SAVE = {
+  failNoteMs: 5000,
+} as const;
+
 export const LOCKER_ART = {
   /** Drawings kept at most (an admin owns about 80 items; each one is about 10 kB of text). */
   keep: 400,

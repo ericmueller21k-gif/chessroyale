@@ -1,17 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
-import { localSql, openBossRaid, submitMove, tapInTown, test } from "./helpers.ts";
+import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
+import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
 /**
  * The Stranger (Eric, Nov 27; docs/decisions/2026-11-27-stranger-rules.md), on a phone: his Frostfire strike (your piece frozen for your
- * next turn, thawed the turn after, then its square burns what's left on it), his locked card in the Boss Battle picker (a tap shows him
+ * next turn, thawed the turn after, then its square burns your piece left on it, never his), his locked card in the Boss Battle picker (a tap shows him
  * and how to unlock him, every way to play greyed), the unlock once Battle Tower floor 10, his, is won (the server's record of it), and his
  * Storm of Two Worlds (docs/decisions/2026-11-27-stranger-storm.md: its opening scene, then Ice and Fire turns). Live since his storm;
  * `?wip=1` stays on the links (a test switch, harmless now).
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 type Turn = { fen: string; allowed: string[] | null; strike: { turn: number; square: string; frozenUntil: number; burnAt: number } | null; burn: { at: number; square: string; piece?: string } | null; turn: number; kinds: string[] };
 const turnNow = (page: Page) =>
   page.evaluate(() => {
@@ -21,20 +21,17 @@ const turnNow = (page: Page) =>
     return { fen: m.phase.board.fen, allowed: p?.allowed ?? null, strike: p?.stranger?.strike ?? null, burn: p?.stranger?.burn ?? null, turn: p?.turn ?? 0, kinds: (p?.events ?? []).map((e: any) => e.kind) } as Turn;
   });
 
-/** Waits for your turn (the board in play, settled), up to `ms`. */
-async function yourTurn(page: Page, ms = 60_000): Promise<Turn> {
+/** Your move (chooseMove: a quiet one, a knight's first), never from `sq` unless nothing else can move. */
+const moveBut = (t: Turn, sq: string | null) =>
+  chooseMove(t.fen, { allowed: t.allowed, keep: (_, m) => m.from !== sq, byName: true }) ?? chooseMove(t.fen, { allowed: t.allowed, byName: true });
+/** Waits for your turn (the board in play, settled: yourMove), up to `ms`, and reads it (polled, as before: a turn gone between the two reads waits again). */
+async function turnIn(page: Page, ms = 60_000): Promise<Turn> {
+  await yourMove(page, { timeout: ms });
   let t: Turn | null = null;
   await expect.poll(async () => !!(t = await turnNow(page)), { timeout: ms }).toBe(true);
   return t!;
 }
 
-/** Your move: the first allowed move not from `keep` (a knight's if it can), never from `keep` unless nothing else can move. */
-async function moveBut(page: Page, t: Turn, keep: string | null) {
-  const legal = new Chess(t.fen).moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), from: m.from, knight: m.piece === "n" }));
-  const ok = legal.filter((m) => !t.allowed || t.allowed.includes(m.uci)).sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  const pick = ok.find((m) => m.from !== keep && m.knight) ?? ok.find((m) => m.from !== keep) ?? ok[0]!;
-  await submitMove(page, pick.uci, t.fen);
-}
 
 test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice), thawed the next (its square ablaze), then the square burns it", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(150_000);
@@ -46,10 +43,10 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
   expect(await page.evaluate(() => (window as any).match.boss.id)).toBe("stranger");
   // Your moves until his strike stands (the test switch: from his first move).
-  let t = await yourTurn(page);
+  let t = await turnIn(page);
   for (let i = 0; i < 6 && !t.strike; i++) {
-    await moveBut(page, t, null);
-    t = await yourTurn(page);
+    await submitMove(page, moveBut(t, null), t.fen);
+    t = await turnIn(page);
   }
   const st = t.strike!;
   expect(st, "his strike after his first move").toBeTruthy();
@@ -58,9 +55,9 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   expect((t.allowed ?? []).some((m) => m.startsWith(st.square))).toBe(false);
   await expect(page.locator(`.pw-ice[data-square="${st.square}"]`)).toBeVisible();
   const kind = new Chess(t.fen).get(st.square as any)!.type;
-  await moveBut(page, t, st.square);
+  await submitMove(page, moveBut(t, st.square), t.fen);
   // Thawed: its ice gone, its square ablaze (the fire tile, its countdown 1); its moves allowed again if it has any.
-  t = await yourTurn(page);
+  t = await turnIn(page);
   expect(t.turn).toBe(st.burnAt);
   await expect(page.locator(`.pw-ice[data-square="${st.square}"]`)).toHaveCount(0);
   await expect(page.locator(`.pw-frostfire[data-square="${st.square}"]`)).toBeVisible();
@@ -68,8 +65,8 @@ test("his Frostfire on a phone: your piece frozen a turn (no move of it, its ice
   if (own.length) expect(t.allowed === null || own.some((m) => t.allowed!.includes(m))).toBe(true);
   // Left there: the square burns it as your move lands.
   const left = new Chess(t.fen).get(st.square as any);
-  await moveBut(page, t, st.square);
-  t = await yourTurn(page);
+  await submitMove(page, moveBut(t, st.square), t.fen);
+  t = await turnIn(page);
   expect(t.burn?.at).toBe(st.burnAt);
   expect(t.burn?.square).toBe(st.square);
   if (left && left.type !== "k" && t.burn?.piece === kind) expect(new Chess(t.fen).get(st.square as any)?.color ?? null).not.toBe("w");
@@ -175,7 +172,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   let litBefore = 0;
   let shaded = false;
   for (let i = 0; i < 8 && kinds.size < 2; i++) {
-    const t = await yourTurn(page, 90_000);
+    const t = await turnIn(page, 90_000);
     const pick = await pickNow();
     if (!pick && !litBefore && (await page.locator(".boss-dock .mv-row").count())) litBefore = await brightest(page, await rowBox());
     if (pick && !shaded) {
@@ -206,7 +203,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       expect(pick.squares.length).toBeGreaterThan(0);
       expect((t.allowed ?? []).every((m) => pick.free!.includes(m.slice(0, 2)) || new Chess(t.fen).get(m.slice(0, 2) as any)?.type === "k")).toBe(true);
       for (const sq of pick.squares) await expect(page.locator(`.pw-ice[data-square="${sq}"]`)).toHaveCount(1);
-      await moveBut(page, t, null);
+      await submitMove(page, moveBut(t, null), t.fen);
     } else if (pick?.kind === "fire") {
       kinds.add("fire");
       for (const sq of pick.squares) await expect(page.locator(`.pw-storm-fire[data-square="${sq}"]`)).toHaveCount(1);
@@ -215,10 +212,14 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       const mine = pick.squares.filter((sq) => chess.get(sq as any)?.color === "w" && chess.get(sq as any)?.type !== "k");
       const legal = chess.moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), from: m.from, to: m.to, piece: m.piece }));
       const ok = legal.filter((m) => !t.allowed || t.allowed.includes(m.uci));
-      const move = mine.length ? ok.find((m) => !pick.squares.includes(m.from) && !pick.squares.includes(m.to)) : ok.find((m) => pick.squares.includes(m.to) && m.piece !== "k");
+      // (The test's choice first through the shared picker: never a move that lets him mate at once while another doesn't, which ended
+      // the battle mid-test. docs/decisions/2026-11-30-pickmove-sweep.md)
+      const wanted = (m: { from: string; to: string; piece: string }) => (mine.length ? !pick.squares.includes(m.from) && !pick.squares.includes(m.to) : pick.squares.includes(m.to) && m.piece !== "k");
+      const picked = pickMove(t.fen, { allowed: ok.map((m) => m.uci), prefer: wanted });
+      const move = ok.find((m) => m.uci === picked && wanted(m));
       const target = mine[0] ?? move?.to;
-      await submitMove(page, (move ?? ok[0])!.uci, t.fen);
-      const after = await yourTurn(page, 90_000);
+      await submitMove(page, picked, t.fen);
+      const after = await turnIn(page, 90_000);
       const sc = await page.evaluate(() => (window as any).match.boss.powers.stranger?.scorch ?? null);
       expect(sc?.at).toBe(pick.turn);
       const b = sc.burnt.find((x: { square: string }) => x.square === target);
@@ -226,7 +227,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
         expect(new Chess(after.fen).get(target as any)?.color ?? null).not.toBe("w");
         burnt = true;
       }
-    } else await moveBut(page, t, null);
+    } else await submitMove(page, moveBut(t, null), t.fen);
   }
   expect([...kinds].sort()).toEqual(["fire", "ice"]);
   expect(burnt, "a marked piece of yours burnt").toBe(true);
@@ -263,7 +264,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   expect(errors).toEqual([]);
 });
 
-test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won, his notice once, and he's yours to pick", { tag: "@phone-only" }, async ({ page }) => {
+test("his locked card: a tap shows him and how to unlock him, every way to play greyed; floor 10 (his): out of the elevator with his two lines and his blades, won; back in the room his farewell (a reload: again from the start), his notice once, and he's yours to pick", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);
   await page.goto(`/?debug&wip=1`);
   await openBossRaid(page);
@@ -359,19 +360,149 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(drawn.find((f) => f.anim === "draw")!.t, "his blades after his second line").toBeGreaterThan(drawn.filter((f) => f.line === lines[1]).at(-1)!.t);
   // (His figure whole in the room's view at every frame: Eric, Nov 4, sprites always on screen.)
   expect(drawn.filter((f) => f.box![0]! + (f.box![2]! - f.box![0]!) * 0.25 < 0 || f.box![2]! - (f.box![2]! - f.box![0]!) * 0.25 > f.box![4]! || f.box![1]! + (f.box![3]! - f.box![1]!) * 0.1 < 0 || f.box![3]! > f.box![5]!).length, "his figure in the room's view").toBe(0);
-  // Won (the test's quick mate): the floor's end, then his notice in the game's blue window, once.
+  // Won (the test's quick mate): the floor's end, and no notice on it (his notice comes after his farewell, Nov 29).
   await submitMove(page, "h5f7");
   await expect(page.getByTestId("es-line")).toHaveText("Floor 10 cleared!", { timeout: 120_000 });
   const notice = page.getByRole("dialog", { name: "The Stranger is now available in Boss Battle" });
-  await expect(notice).toBeVisible({ timeout: 30_000 });
+  const back = page.getByRole("button", { name: "Back to the Battle Tower" });
+  await expect(back).toBeEnabled({ timeout: 30_000 });
+  await expect(notice).toHaveCount(0);
+  // His farewell (Eric, Nov 27: "when you go back, he's standing there ... says something like 'I hope you don't think that was my real
+  // strength', and then pauses for a second, and then as he turns and walks out ... he goes down the other way, the way we exit, and right
+  // before he disappears at the door, he says 'I'm looking forward to our next battle.'"): back in floor 10's room, he's on his mark.
+  type Bye = { floor: number; mode: string; t: number; walkIn: number | null; line: string | null; c: number; r: number; a: number; face: number; walking: boolean; box: number[] | null; notice: boolean };
+  const watchFarewell = () =>
+    page.evaluate(() => {
+      const w = window as any;
+      w.__bye = [] as unknown[];
+      const look = () => {
+        const f = w.__towerFloor?.();
+        const b = f?.farewell;
+        const cv = document.querySelector("canvas.town-shop-canvas")?.getBoundingClientRect();
+        if (b && b.t !== null && b.c !== undefined)
+          w.__bye.push({ floor: f.floor, mode: f.mode, t: b.t, walkIn: f.t, line: b.line ?? null, c: b.c, r: b.r, a: b.a, face: b.face, walking: b.walking, box: cv ? [b.x, b.y, b.x + b.w, b.y + b.h, cv.width, cv.height] : null, notice: !!document.querySelector(".unlock-notice") });
+        if (w.__bye.length < 6000) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+  const byeFrames = async () => (await page.evaluate(() => (window as any).__bye)) as Bye[];
+  await watchFarewell();
+  await back.click();
+  // (Nov 30, Eric's floor 11: going up as he talked cut his farewell off, on to the next floor's room.) While he talks, the elevator's
+  // way up waits, greyed, why under it (nothing hidden).
+  await expect.poll(async () => (await byeFrames()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const lift = page.getByRole("dialog", { name: "Elevator", exact: true });
+  await expect(async () => {
+    if (await lift.isVisible()) return;
+    const xy = await page.evaluate(() => (window as any).__shopAt?.("pass", "top") ?? null);
+    const cv = xy && (await room.boundingBox());
+    expect(xy && cv, "the elevator on screen").toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(lift).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(lift.getByRole("button", { name: "Up to floor 11" })).toBeDisabled();
+  await expect(lift).toContainText("The Stranger has something to say first.");
+  await expect.poll(async () => (await byeFrames()).some((f) => f.walking), { timeout: 40_000 }).toBe(true);
+  const first = await byeFrames();
+  expect([first[0]!.floor, first[0]!.mode, first[0]!.c, first[0]!.r], "floor 10's room, he on the boss's mark").toEqual([10, "won", 4.5, 2]);
+  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual(["Don't think that was my real strength."]);
+  // A reload as he walks out: the server still has it pending, so the next floor room plays it again from the start (the clerk's
+  // Continue, up to floor 11: he's there before its bosses, whose walk-in waits for him and his notice).
+  await page.reload();
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(room).toHaveAttribute("data-room", "tower");
+  expect(await page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell)).toEqual(["stranger"]);
+  await expect(async () => {
+    if (await clerk.isVisible()) return;
+    const xy = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+    const cv = xy && (await room.boundingBox());
+    expect(xy && cv, "the clerk on screen").toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(clerk).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 40_000 });
+  await watchFarewell();
+  await clerk.getByRole("button", { name: "Continue: floor 11" }).click();
+  // The page hidden as he talks (another app), past his scene's end: it stops, the server still has it pending, no notice; shown again,
+  // from its start (the review of #1079, 1: a hidden tab's timer ended it unseen).
+  const pageHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      if (h) Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      else delete (document as any).hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.farewell?.t ?? 0), { timeout: 40_000 }).toBeGreaterThan(2000);
+  await pageHidden(true);
+  await page.waitForTimeout(9000);
+  await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell)).toEqual(["stranger"]);
+  expect(await page.evaluate(() => {
+    const b = (window as any).__towerFloor?.()?.farewell;
+    return b ? b.t : "none";
+  }), "stopped while hidden").toBeNull();
+  await watchFarewell();
+  await pageHidden(false);
+  // (STILLS=<dir>: his farewell's frames, for its GIF.)
+  if (process.env.STILLS) {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const dir = `${process.env.STILLS}/farewell-${test.info().project.name}`;
+    mkdirSync(dir, { recursive: true });
+    for (let n = 0; n < 600 && !(await notice.isVisible()); n++) {
+      const t = await page.evaluate(() => (window as any).__towerFloor?.()?.farewell?.t ?? null);
+      const shot = await page.screenshot({ type: "jpeg", quality: 90, scale: "css" });
+      if (t !== null) writeFileSync(`${dir}/${String(Math.round(t) + 100000)}.jpg`, shot);
+    }
+  }
+  await expect(notice).toBeVisible({ timeout: 40_000 });
+  const seenBye = await byeFrames();
+  const out = seenBye.filter((f) => f.a > 0);
+  expect([out[0]!.floor, out[0]!.mode, out[0]!.c, out[0]!.r]).toEqual([11, "fight", 4.5, 2]);
+  expect(out[0]!.t, "from the start").toBeLessThan(400);
+  const said = [...new Set(out.map((f) => f.line).filter(Boolean))];
+  expect(said).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+  for (const l of said) {
+    const up = out.filter((f) => f.line === l);
+    expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 2.5 s`).toBeGreaterThan(2000);
+  }
+  // A beat between his lines, standing; turned as he walks; out by the way down (the room's bottom), his second line there, gone at its end.
+  const firstEnd = out.filter((f) => f.line === said[0]).at(-1)!.t;
+  const walkFrom = out.find((f) => f.walking)!;
+  expect(walkFrom.t - firstEnd, "a beat (about 1 s), then he turns and goes").toBeGreaterThan(900);
+  expect(out.filter((f) => f.t < walkFrom.t).every((f) => f.c === 4.5 && f.r === 2)).toBe(true);
+  expect(out.filter((f) => f.walking).every((f) => f.face === -1)).toBe(true);
+  const lastSeen = out.at(-1)!;
+  expect([lastSeen.r > 7.9, lastSeen.c < 5.3], "out toward the way down").toEqual([true, true]);
+  expect(lastSeen.a).toBeLessThan(0.2);
+  expect(out.filter((f) => f.line === said[1]).every((f) => f.r > 6.5), "his second line by the door").toBe(true);
+  expect(seenBye.at(-1)!.t - out[0]!.t, "about 10 s").toBeLessThan(10_500);
+  // (His figure whole in the room's view whenever he's drawn (Eric, Nov 4: sprites always on screen); nothing of the floor's walk-in and no notice under him.)
+  expect(out.filter((f) => f.box && (f.box[0]! + (f.box[2]! - f.box[0]!) * 0.25 < 0 || f.box[2]! - (f.box[2]! - f.box[0]!) * 0.25 > f.box[4]! || f.box[1]! + (f.box[3]! - f.box[1]!) * 0.1 < 0 || f.box[3]! > f.box[5]!)).length, "his figure in the room's view").toBe(0);
+  expect(out.filter((f) => f.a > 0.05).every((f) => f.walkIn === null && !f.notice), "no walk-in or notice while he shows").toBe(true);
+  // Then his notice in the game's blue window; the server's farewell cleared, once.
   await expect(notice).toHaveClass(/ff-window/);
   await expect(notice.getByRole("button")).toHaveText(["▶ OK"]);
   if (process.env.STILLS) await page.screenshot({ path: `${process.env.STILLS}/notice-${test.info().project.name}.png` });
+  await expect.poll(() => page.evaluate(async () => (await (await fetch("/api/tower", { credentials: "same-origin" })).json()).farewell), { timeout: 10_000 }).toEqual([]);
+  // (Nov 30, Eric's floor 11: once his farewell ended he stood on his mark again, on through the walk-in beside the floor's bosses.) From
+  // here every frame: never drawn again.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__after = [] as unknown[];
+    const end = performance.now() + 4000;
+    const look = () => {
+      const f = w.__towerFloor?.();
+      w.__after.push({ walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
+      if (performance.now() < end) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await notice.getByRole("button", { name: "OK" }).click();
   await expect(notice).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("brc.unlock.told"))).toBe('["stranger"]');
-  // (Once: the server has him unlocked, this device has said so; nothing brings it back on this screen.)
+  // (Floor 11's own walk-in once it's closed.)
+  await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.t ?? null), { timeout: 10_000 }).not.toBeNull();
   await page.waitForTimeout(1500);
+  const after = (await page.evaluate(() => (window as any).__after)) as { walkIn: number | null; bye: number }[];
+  expect(after.filter((f) => f.walkIn !== null).length, "the walk-in watched").toBeGreaterThan(30);
+  expect(after.filter((f) => f.bye > 0).length, "him never drawn after his farewell, nor beside floor 11's bosses").toBe(0);
   await expect(notice).toHaveCount(0);
   const ten = await page.evaluate(async () => {
     const state = await (await fetch("/api/tower", { credentials: "same-origin" })).json();
@@ -431,13 +562,13 @@ test("his finisher: your bishop takes his knight (he blocks), he takes your bish
   await openBossRaid(page);
   await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
   await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
-  const t = await yourTurn(page);
+  const t = await turnIn(page);
   const crowd: "w" | "b" = await page.evaluate(() => (window as any).match.boss.crowdSide);
   const [take, square] = crowd === "w" ? ["g5f6", "f6"] : ["g4f3", "f3"];
   const mine = crowd === "w" ? "white" : "black";
   await record(page, square);
   await submitMove(page, take, t.fen);
-  await yourTurn(page);
+  await turnIn(page);
   const log: Frame[] = await page.evaluate(() => (window as any).__fin);
   // He blocks as your bishop takes his knight (his thinking: a piece of his taken that isn't a pawn), and his hop comes as the block ends
   // (his thinking lasts at least FINISHER_BLOCK_MS, 1800; no wait after it: before Nov 27 it came 3 s or more after the block began).

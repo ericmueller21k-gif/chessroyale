@@ -95,6 +95,58 @@ the same bar as automatic bans (`policy.levels`), from matches the deep re-check
   deep matches stay well below `banDeep`.
 - Clearing someone in review releases their held results and emails them; say why in the reason.
 
+**Ranked 1 v 1** (a reason starting "1 v 1:"; Dec 1, simplified the same day): read `duel` (the level now and its `signals`;
+`policy.duel` has the bars) and `duels` (each game's checks). Every move read is agreed: both players' devices on the same build, or our
+residents' program, which scores every move the two devices didn't agree on and every move in a game against a resident (`check.n`:
+`agreed` by both devices, `ours`, `missing` when our program didn't come in time; `builds` where the devices ran different builds;
+`check.sameDevice`: the two accounts share a device, so our program scored every move). **A device whose numbers differed
+from ours** (`check.lies`: `own` the player's own device, `theirs` the other player's, with each one's app version in `check.apps`) sent
+numbers unlike our program's on the same build. Ours stand, so it changed nothing, and it's never scored: an honest phone can differ in
+ways the build doesn't name (an ARM phone, a page whose engine was updated under it), so it isn't proof on its own. Weigh it with the
+rest, and note the app version. **The
+human-move check:** every move is priced by Maia, a model of how people play at each level, at the level the player was going in
+(`signals.level`: the lower of their rating now and 50 games ago plus a margin for real improvement; after a decision on their case, at
+least the top of their rating then, unless they've dropped below it since). The evidence is how much likelier their moves are from someone
+using an engine on a share of them (`signals.p`; at critical moments, where a person at that level usually goes wrong, `signals.pCrit`)
+than from that person; `signals.finds` counts moves near the engine's best that a person at that level almost never finds. Each read's
+`human` and each move's `person` (the chance a person at that level plays it), `crit` and `find` show where it comes from. Weigh the moves
+a person almost never finds: a strong player has some, an engine user has many, and in the critical moments.
+**The evidence alone decides** the level: over their newest games a watch from `levels.watch` and a review from `levels.review`; one
+game (or two in a row) through the fast path (`signals.fast`: read that game's moves); and past Maia's range their own bars (below).
+`signals.anchoredGames`: games whose level was held below their rating by where they were 50 games before; they count toward a watch
+only, because an honest improver's or returning player's rating trails them. **Facts for you, never scored:** strength against what their
+rating shows (`perf`, `expected`), results against Elo's expectation (`z`), the climb (`from`, `to`, `unexplained`), mistakes against
+those a person at their level makes (`signals.mistakes`: a strongly negative `z` means far fewer mistakes than a person makes, as an
+engine's second or third choice gives; a real player having a clean week can show it too), think time at critical moments against the
+rest (`human.critMs`, `restMs`: a person usually thinks longer where it's hard), and page switches (`away`, by move: times the player's
+page was switched away from while it was their move; only their browser can see it, and people check messages too).
+**Three readings set on real games** (Dec 2, `reports/anticheat-real.md`), each over their window of games: `signals.second` is how much
+likelier their moves are from someone who plays the engine's second or third choice than from the person, and it can make a watch or a
+review (someone on that trick has few moves near the engine's best and almost no mistakes). Its `evidence` reads every game and makes the
+watch; its `reviewEvidence` leaves out games read below their rating (anchored, as an honest improver's often are) and makes the review.
+`signals.strongest` names the reason that put them at their level, with its evidence and bar. `signals.rareFinds` counts, past move 15, the
+moves near the engine's best in positions where a person at their level rarely finds one, against how many such a person would find
+(`z`); it never flags anyone (the evidence already weighs those moves), but a high `z` over many hard positions is worth a look. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
+recaptures come quickly and some moves come at once, while a relay spends about the same time on everything). It never flags anyone:
+over ten games it told marked players from clean ones too weakly, so it's a fact for you, and a bad connection or a slow phone changes
+timing too, so weigh it last.
+**The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads reported games, the new games of a
+player at watch or review, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
+Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the
+higher level stands (`signals.read` says "deep" when its read made the level). A strong honest
+player's games read lower there than on the devices' numbers; an engine user's read higher. **Past Maia's range** (`signals.above`): a
+player rated about 2380 or more is measured against a weaker person than they are, so those games count only toward their own bars,
+every run of them in a row, their moves together, against a bar that grows with each game (`signals.aboveRun`: its evidence, bar and
+games, and whether the deep check read every one, `deep`, which has lower bars; the bars rise with their rating, since a stronger honest
+player plays more like an engine). At watch there, the newest of those games goes to the deep check. Calibration stops at about 2900. Moves in
+known opening theory (masters' lines and named openings) are never scored. Past it, memorized preparation still reads as engine moves at
+any rating: a prepared player's evidence piles up in the first moves after the game leaves theory, while an engine user's runs through
+the whole game, so look at where in the game their best moves come. A report still opens a review.
+Never clear one while its games wait for the deep check (`check.want`) and only the devices' read is there: keep it in review for a
+person. Clear when the deep-checked games read as a person's (misses outside the engine's top three, mistakes of 5+ points) or the
+evidence rests on a handful of games. While a game's moves wait to be priced, the level stays where it was. A note "1 v 1: their level
+is back to none" means the priced games no longer read as an engine's: release them unless something else holds them.
+
 **Watch** when it's neither: some evidence (one match above `reviewOne`, deep matches high but on too few moves), or a
 pattern worth another look (look-aways on every hard move). Watch records their next matches in full and keeps the
 evidence while the case is open.

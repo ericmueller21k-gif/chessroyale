@@ -384,8 +384,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   // (The town's own theme, Nov 15: started in the street, carried on through his rooms, given way only to his splash.)
   const splashAt = musicLog.indexOf("music:splash:zebra");
   expect(musicLog.slice(0, splashAt).filter((l) => l === "music:town:start" || l === "music:town:end")).toEqual(["music:town:start", "music:town:end"]);
-  // (Each piece twice: the town's loading fetched it (Nov 12), then its room's decode read it back from the cache.)
-  expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-intro.mp3", "/music/zebra-loop.mp3", "/music/zebra-loop.mp3"]);
+  // (Each piece once: fetched as his challenge started (Eric, Nov 29: the town fetches no boss's theme ahead), not before.)
+  expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
   const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] } }).__zb);
   // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line.
   expect(zb.steps).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);

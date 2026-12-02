@@ -1,9 +1,10 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { account } from "../account.ts";
+import { account, limitedGuest } from "../account.ts";
+import { GUEST_LINES } from "@chessroyale/core";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { useLive } from "../live.ts";
-import { DressedPawn, GearIcon, Logo } from "./FrontDoor.tsx";
+import { liveLineParts, useLive } from "../live.ts";
+import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
 import { GlobalChat } from "./GlobalChat.tsx";
 import { FriendsBadge, InviteToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
@@ -31,11 +32,13 @@ export interface FrontNav {
   friendsList: () => void;
   /** The season ladder (/ladder; Eric, Nov 25: "visible from the left panel on desktop"); over the town in the town, as the shop. */
   ladder: () => void;
+  /** The HunChess Handbook (Eric, Dec 1: "near the top", on the side menu; its "Chess first ⓘ" under the logo opens it at Chess first). */
+  handbook: (section?: string) => void;
   /** Sign in (the global chat's guests). */
   signIn?: () => void;
 }
 
-export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "lobby" | "friends" | "autochess" | "quests" | "ladder";
+export type FrontPage = "home" | "town" | "raid" | "queue" | "profile" | "settings" | "shop" | "lobby" | "friends" | "autochess" | "quests" | "ladder" | "handbook";
 
 const Icon = ({ d, children }: { d?: string; children?: ComponentChildren }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -50,9 +53,10 @@ const crown = () => (
   </Icon>
 );
 
-function Item({ label, icon, on, tip, tour, title, disabled, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; onClick: () => void }) {
+function Item({ label, icon, on, tip, tour, title, disabled, locked, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; onClick: () => void }) {
+  // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav), so not disabled.)
   return (
-    <button type="button" class={`fd-menu-item${on ? " on" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`fd-menu-item${on ? " on" : ""}${locked ? " guest-locked" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
       <span class="fd-menu-icon">{icon}</span>
       <span>{label}</span>
     </button>
@@ -67,14 +71,25 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
   const p = account().profile;
   const tip = game;
   const questsOn = questsForYou();
+  const guest = limitedGuest();
   return (
     <nav class="fd-side" aria-label="Menu">
       <Logo onClick={nav.home} />
+      {/* (Under the logo on the front door's pages; a game screen's menu is icons beside the board.) */}
+      {!game && <ChessFirst onClick={() => nav.handbook("chess-first")} />}
       <div class="fd-menu">
         {/* (Main menu, the home screen (Eric, Nov 22: "instead of making it say play ... home"; then "We don't need to call it home ... Main menu?": it was Play, then briefly Home, which clashed with the results screen's own Home button).
             Not a walkthrough spot: the PLAY slide is home's PLAY button's.) */}
         <Item tip={tip} label="Main menu" on={page === "home" || page === "queue"} onClick={nav.home} icon={<Icon d="M7 4.5v15l12-7.5z" />} />
-        <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
+        {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
+        <Item
+          tip={tip}
+          label="Handbook"
+          on={page === "handbook"}
+          onClick={() => nav.handbook()}
+          icon={<Icon d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />}
+        />
+        <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} locked={guest} title={guest ? GUEST_LINES.town : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
         <Item tip={tip} tour="boss-battle" label="Boss Battle" on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
         <Item
           tip={tip}
@@ -127,6 +142,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           tour="shop"
           label="Shop & crates"
           on={page === "shop"}
+          locked={guest}
+          title={guest ? GUEST_LINES.shop : undefined}
           onClick={nav.shop}
           icon={
             <Icon>
@@ -164,7 +181,8 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
   const live = useLive();
   // (Your friends' news for the badge: requests and invites, refreshed while the column shows.)
   useFriends(true);
-  const label = live ? `${live.online} online, ${live.matches} matches running, ${live.queue} in queue` : undefined;
+  const words = live ? liveLineParts(live) : [];
+  const label = words.length ? words.join(", ") : undefined;
   return (
     <aside class="fd-right" aria-label="Live">
       <div class="rc-slot">
@@ -180,10 +198,15 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
         FRIENDS ›<FriendsBadge n={friendsBadge()} />
       </button>
       <p class="rc-online" role="status" aria-label={label}>
-        <span class={`fd-dot${live ? "" : " off"}`} />
-        {live ? (
+        <span class={`fd-dot${words.length ? "" : " off"}`} />
+        {words.length ? (
           <>
-            <b>{live.online.toLocaleString("en-US")} online</b> · {plural(live.matches, "match", "matches")} · {live.queue.toLocaleString("en-US")} in queue
+            {words.map((p, i) => (
+              <Fragment key={p}>
+                {i > 0 && " · "}
+                <LivePart text={p} />
+              </Fragment>
+            ))}
           </>
         ) : (
           " "
@@ -194,8 +217,6 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
     </aside>
   );
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /**
  * A match's screen on a computer with a mouse (Nov 1): the side menu beside it, the match in the rest (game-frame.css). A

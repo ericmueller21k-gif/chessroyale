@@ -54,12 +54,20 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
   both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; strikes bench a
   device. Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
-  prefers a connected computer over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
+  prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or two judges' dispute
   had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
   spot-checked, not cross-checked. Knocked-out players'
   devices keep judging while their page is open.
+- **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
+  run the judge's own job on each of its positions after the book and opening theory (no bots: the top 8 at `engineNodes` and the pick; chess
+  `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
+  taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
+  job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,
+  10 to 20 s a game) and neither app is asked; it scores any ply two people's devices didn't agree on the same way (Dec 1, simplified).
+  The engine server no longer checks 1 v 1: the deep check (the full network, Stockfish 19's WebAssembly build at 2M nodes, one group of
+  8 moves a position) runs on the residents' host (`scripts/residents/deep-check.ts`), about 2.5 minutes of one vCPU a side.
 - **The Crowd's and Squads' bots** (Nov 1; docs/decisions/2026-11-01-bot-lobby.md): Stockfish-style at the
   temperature each bot's rating plays like (no extra engine work: the judge's top moves). Not Maia (too slow for a
   team turn on a phone). [crowd.md](crowd.md), "The bots".
@@ -154,7 +162,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     bridge share: `bossRequest.share`); a throw (`throwLoss` 0.8; none on a battle drawn looser, `drawLooser`, when a Maia answer is one of the two: a tower floor's first; today an online floor is a party room with no checker, its host's move alone, unvouched) or a junk move: a strike; a missed window: replaced, `missStrikes`
     a strike, one more asked once; a new host: its whole window; none: unvouched; no verdict: the host's, unvouched. His powers' extras
     are always the host's: when another device's move plays, the host is asked for that move's (`allowed: [move]`), and the other's
-    only if it can't answer in time. `boss-check.test.ts`, `delta2-review-fable-b3.test.ts`.
+    only if it can't answer in time. Who loads Maia to check (`BOSS_CHECK.loaders`, 2): drawn as the battle begins among computers,
+    tablets whose speed check reaches `tabletNps` (600,000; a touchscreen with a short side of `tabletSide` 700 px or more, `tablet` on
+    its speed report: `computerLike`, which also hosts them before phones; 2026-11-30-tablets-check-maia.md) and phones with its files
+    saved (a fresh phone or slow tablet never downloads it for this), topped up when a speed check comes in later (a device that
+    joined just before the start; Nov 30) while fewer than 2 told are still connected (the host aside), and one more each time his Maia
+    move finds no checker. Nobody is told, by a speed check or a reload, once his moves are over (`bossMovesOver()`: his fall, phase 2, the results). `boss-check.test.ts`,
+    `delta2-review-fable-b3.test.ts`, `review-fable-b3.test.ts`; online, `maia.spec.ts` (a computer checks).
   - **The landing guard** (Oct 17; docs/decisions/2026-10-17-alfil-sees-the-landing.md; Eric: "can we make the engine
     think, the turn before the pieces land, that they're there?"): on Alfil's move just before his Mammoth Slam's pieces
     land (`landsAfterHisMove`), his moves still come from the board as it is, but `bossMoveFrom`'s `ahead` judges them
@@ -318,6 +332,12 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `best-move-gap.ts` (how often a pick scores above the first line, and what a like-for-like search says),
   `many-judges.ts`, `deep-accuracy.ts`, `container-accuracy.ts` (Docker), `deep-timing.ts`, `boss-blunders.ts`,
   `boss-sim.ts`, `calibrate-rating.ts`.
+- `boss-sim.ts` repeats itself given its seed (Nov 30): each game's Stockfish has its clock pinned by the seed and the game
+  (`createNodeEngine`'s `clock`, `src/node-clock.cjs`), since Stockfish seeds its UCI_Elo draw from the clock. Before and
+  after a boss change, the same seed gives the same numbers; `raid`'s patch `{"noTimes": true}` writes the wall-clock
+  timings as 0 so rows compare byte for byte. `npx tsx packages/sim/scripts/boss-sim-repeat.ts` runs a short raid twice and compares (about 40 s);
+  `packages/chess/test/node-clock.test.ts` guards the pin. Time-limited searches (the gardener's waterings, the tiger's
+  hoops) repeat only while they finish within their limits, as they do at the sim's settings.
 
 ## Rules for this area
 
@@ -342,8 +362,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - Stockfish's output goes through `searchLines` (`uci.ts`, the same in `engine/server.mjs`; keep the two the same): a
   slot's last exact line may name another move, so a move listed twice is read again by move (DECISIONS.md, "The
   engine reader", Oct 14).
-- The FAQ explains the judge, the re-check and the boss's brain and strength to players (`packages/app/src/faq/content.ts`):
-  a change to how they work changes its words in the same PR.
+- The Handbook never explains the judge, the re-check or the boss's brain (Eric, Dec 1: "people can steal"); only that moves are checked in more than one way. The full explanation is in the internal handbook (`packages/app/internal/faq-content.ts`, `docs/internal/handbook.md`), never shipped; a change to how they work changes its words in the same PR.
 - The Maia box stays a separate program: nothing in the game imports it, and nothing in it imports the game; only
   text goes between them (Eric's license decision). Its source is public (`/engine/maia/maia-box-source.tar.gz`): a
   new file in the box lands in the archive by itself, and nothing from the game may go in it (its test checks).

@@ -502,4 +502,27 @@ describe("the 50 v 50 rework (C2): one game to its end, cuts to a 1 v 1, no endi
     expect(res.podium.best).toBeTruthy();
     if (left.includes("b0")) expect(res.players["b0"]!.outAtMove).toBe(at);
   });
+
+  it("the mode ranks' windows: every person's points a move and counted moves kept at each cut they were in for, keyed by its move, then at the end", async () => {
+    // A short game for the test (a cut every 2 plies, the limit at move 10), everyone a person; bots keep none.
+    const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 2, roundsPerStage: 2, crowdMoveLimit: 10 };
+    const runner = new MatchRunner({ settings, rng: mulberry32(3), engines: [fake], library, entrants: crowdOf(100, 98) });
+    await playOut(runner);
+    const res = runner.crowdResults()!;
+    const cutsMade = runner.state.stage;
+    for (const p of runner.state.players) {
+      if (p.isBot) {
+        expect(p.perMoveAt).toBeUndefined();
+        continue;
+      }
+      const atEnd = res.players[p.id]!.outAtMove === null;
+      // A person cut at cut k has k + 1 windows (cuts 0 to k); one in at the end has one a cut made, then the whole match's.
+      const keys = atEnd ? [...CROWD_CUTS.slice(0, cutsMade).map((c) => c.after), null] : CROWD_CUTS.slice(0, p.outInStage! + 1).map((c) => c.after);
+      expect(p.perMoveAt!.map((w) => w.after)).toEqual(keys);
+      // Counted moves only grow, a move a turn each side played; the whole match's points a move are the results' own.
+      const moves = p.perMoveAt!.map((w) => w.moves);
+      expect(moves).toEqual([...moves].sort((a, b) => a - b));
+      if (atEnd) expect(p.perMoveAt!.at(-1)!.perMove).toBe(res.players[p.id]!.perMove);
+    }
+  });
 });

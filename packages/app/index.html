@@ -86,7 +86,7 @@
     </style>
   </head>
   <body>
-    <div id="shell" aria-hidden="true"><div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span></div></div></div>
+    <div id="shell" aria-hidden="true"><div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div></div></div>
     <script>
       // The loading bar (Eric, Nov 10): hidden for the first AFTER ms (most loads are done by then), then a thin bar and the step
       // loading now. The app moves it as each step finishes (loadbar.ts calls hcLoad); it never goes back. No step for STALL ms, or
@@ -102,7 +102,7 @@
         function host() {
           var splash = shell.querySelector(".fd-splash");
           if (!splash) {
-            shell.innerHTML = '<div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span></div></div>';
+            shell.innerHTML = '<div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div></div>';
             splash = shell.querySelector(".fd-splash");
           }
           if (bar.parentNode !== splash) splash.appendChild(bar);

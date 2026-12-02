@@ -2,10 +2,10 @@ import { useEffect, useState } from "preact/hooks";
 import { KING_ATTACK } from "@chessroyale/chess";
 import type { GameView } from "../game.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
-import { bossKit, placeFacing } from "../characters/kits.ts";
+import { bossKit, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
-import { BossCharacter } from "./BossCharacter.tsx";
+import { BossCharacter, bossStage } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
 
@@ -30,9 +30,10 @@ export const RESULT_ATTACK_MS = KING_ATTACK.leaveAt - KING_ATTACK.landAt;
 export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; result: "crowd" | "boss" | "draw"; hopAt?: number }) {
   const boss = match.boss!;
   const kit = bossKit(boss.name);
-  const ka = result === "boss" ? kit?.kingAttack : undefined;
   // (Once per screen: decided as it first draws.)
   const [at] = useState(() => Date.now() + ATTACK_DELAY_MS);
+  // (As his figure is drawn here: Armored Birdie's, Chandy's at his rifle's stage. Decided once per screen.)
+  const [ka] = useState(() => (result === "boss" && kit ? liveKingAttack(kit, boss, at, bossStage(match.phase, boss)) : undefined));
   const [stage, setStage] = useState<"wait" | "on" | "done">(ka ? "wait" : "done");
   useEffect(() => {
     if (!ka) return;

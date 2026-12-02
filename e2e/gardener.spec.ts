@@ -4,7 +4,8 @@ import { BOSS_POWERS } from "@chessroyale/core";
 import { rollSeed } from "@chessroyale/chess";
 import { GARDENER_LINES } from "../packages/app/src/characters/gardener-lines.ts";
 import { frontMs } from "../packages/app/src/garden-sweep.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
+import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Puddles, the hippo gardener (id gardener; live since Oct 23: docs/decisions/2026-10-21-gardener-rules.md and 2026-10-23-gardener-wired.md),
@@ -24,7 +25,6 @@ import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } fr
  *   boss's king attack: king-attack.spec.ts; his passive and ultimate in the smoke time: boss-smoke.spec.ts.)
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const state = (p: Page) =>
   p.evaluate(() => {
@@ -32,13 +32,7 @@ const state = (p: Page) =>
     return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
   });
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
-/** A quiet move of yours, allowed now (a knight first; never one that lets him mate at once while another doesn't: pickMove). */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
 /** His army short a pawn, a bishop, a knight and the queen, the crowd's whole: a grown piece can come up (set from the page before the first move). */
 const SHORT_FEN = "rn2kb1r/ppppppp1/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -487,7 +481,7 @@ test("his watering on the board: the sweep, a sprout per seed, each outcome at i
   expect(errors).toEqual([]);
 });
 
-test("online: the meter counts by the server's clock, and a reload mid-battle keeps it and shows the plants as they are, without the watering again", { tag: "@phone-only" }, async ({ page }) => {
+test("online: the meter counts by the server's clock, and a reload mid-battle keeps it and shows the plants as they are, without the watering again", async ({ page }) => {
   test.skip(!desktop(), "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];

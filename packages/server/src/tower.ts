@@ -1,5 +1,6 @@
-import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 
 /**
@@ -150,7 +151,7 @@ export interface TowerRunView {
   /** The lives left (Nov 20: BATTLE_TOWER.lives a run), and the floors lost so far, in order (the run's recap). */
   lives: number;
   lost: number[];
-  /** A party copy's: the others who climbed it (their names now; an account deleted since is gone from it), and whether it's played on alone. */
+  /** A party copy's: the others who climbed it (their names now, in GET's answer only; an account deleted or closed since isn't listed), and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
 }
@@ -160,7 +161,29 @@ export interface TowerRunView {
  * a floor of his own won with him on it, solo or party). What a raid's and a party's pick are checked against, and GET /api/tower's.
  */
 export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> {
-  return (await sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId)).map((r) => r.boss);
+  return (await unlockRows(sql, userId)).filter((b) => !b.startsWith(FAREWELL));
+}
+
+/**
+ * A boss's farewell seen (Eric, Nov 27: the first time you beat the Stranger, he's still in the floor room when you come back, says his two
+ * lines and walks out; once): kept as a row of its own in `boss_unlocks` (`farewell:<boss>`, when it played to its end), so it needs no
+ * new column, and it goes where the unlock goes (a guest's sign-in, deleting the account). A boss unlocked with no such row: his farewell
+ * is pending (GET /api/tower's `farewell`).
+ */
+const FAREWELL = "farewell:";
+const unlockRows = async (sql: Sql, userId: string): Promise<string[]> =>
+  (await sql.all<{ boss: string }>("SELECT boss FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId)).map((r) => r.boss);
+/** The bosses unlocked whose farewell hasn't played to its end yet, from the account's `boss_unlocks` rows. */
+export const pendingFarewells = (rows: readonly string[]): string[] => rows.filter((b) => !b.startsWith(FAREWELL) && !rows.includes(FAREWELL + b));
+
+/** POST /api/tower/farewell {boss}: his farewell played to its end: never again (a boss not unlocked: nothing written). The farewells still pending. */
+export async function seenFarewell(sql: Sql, userId: string, boss: unknown, now: number): Promise<{ farewell: string[] }> {
+  const rows = await unlockRows(sql, userId);
+  if (typeof boss === "string" && pendingFarewells(rows).includes(boss)) {
+    await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, ?, ?) ON CONFLICT (user_id, boss) DO NOTHING", userId, FAREWELL + boss, now);
+    return { farewell: pendingFarewells([...rows, FAREWELL + boss]) };
+  }
+  return { farewell: pendingFarewells(rows) };
 }
 
 /**
@@ -175,6 +198,8 @@ export interface TowerState {
   runs: Record<TowerKind, TowerRunView | null>;
   best: Record<TowerKind, number>;
   unlocked: string[];
+  /** The bosses unlocked whose farewell in the floor room is still to play (seenFarewell): the first unlock's, once. */
+  farewell: string[];
 }
 
 /** An answer: its HTTP status and body. */
@@ -256,7 +281,10 @@ function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string
   const shown = fight ? run : (startFloor(run, pool)?.run ?? run);
   const floor = shown.floors.length;
   const m = row.kind === "party" ? membersOf(row.members) : null;
-  const party = m ? { mates: m.uids.filter((u) => u !== row.user_id).map((uid) => ({ uid, name: names?.get(uid) ?? "Player" })), alone: !!m.alone } : {};
+  // (Its mates by name only where their names were read (GET, `names`): a mate not found there is deleted or closed, and left out, as a
+  // deleted one's id is gone from `members`. Elsewhere none are listed: an answer to a floor's start or stop never read them.)
+  const mates = names && m ? m.uids.filter((u) => u !== row.user_id && names.has(u)).map((uid) => ({ uid, name: names.get(uid)! })) : null;
+  const party = m ? { ...(mates ? { mates } : {}), alone: !!m.alone } : {};
   return {
     id: row.id,
     kind: row.kind,
@@ -315,11 +343,14 @@ const aloneBest = (userId: string, floor: number, now: number): Stmt =>
     now,
   );
 
-/** The names of these accounts now (a party copy's mates), by id. */
+/**
+ * The names of these accounts now (a party copy's mates), by id: open accounts only. A closed one is seen as a deleted one (Dec 2,
+ * docs/decisions/2026-12-02-closed-accounts.md), so it isn't found; its id stays in `members`, so a Reopen brings it back.
+ */
 async function namesOf(sql: Sql, ids: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
-  const found = await sql.all<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${unique.map(() => "?").join(", ")})`, ...unique);
+  const found = await sql.all<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${unique.map(() => "?").join(", ")}) AND closed_at IS NULL`, ...unique);
   return new Map(found.map((u) => [u.id, u.name]));
 }
 
@@ -334,18 +365,19 @@ const floorResting = (run: TowerRun, pool: readonly string[]) => sideRefusal(run
 
 /** GET /api/tower: your open runs (between floors, the next floor's bosses as dealt now) and your bests. */
 export async function towerState(sql: Sql, userId: string, pool: readonly string[]): Promise<TowerState> {
-  const [rows, bests, unlocked] = await Promise.all([
+  const [rows, bests, marks] = await Promise.all([
     sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, userId),
     sql.all<{ kind: string; floor: number }>("SELECT kind, floor FROM tower_best WHERE user_id = ?", userId),
-    towerUnlocks(sql, userId),
+    unlockRows(sql, userId),
   ]);
+  const unlocked = marks.filter((b) => !b.startsWith(FAREWELL));
   const names = await namesOf(sql, rows.flatMap((r) => (r.kind === "party" ? (membersOf(r.members)?.uids ?? []) : [])));
   const run = (kind: TowerKind) => {
     const row = rows.find((r) => r.kind === kind);
     return row ? viewOf(row, pool, names) : null;
   };
   const best = (kind: TowerKind) => bests.find((b) => b.kind === kind)?.floor ?? 0;
-  return { runs: { solo: run("solo"), party: run("party") }, best: { solo: best("solo"), party: best("party") }, unlocked };
+  return { runs: { solo: run("solo"), party: run("party") }, best: { solo: best("solo"), party: best("party") }, unlocked, farewell: pendingFarewells(marks) };
 }
 
 /**
@@ -477,7 +509,7 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
  * after (soloBest).
  */
-export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
+export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight) || !isOutcome(body.outcome)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const outcome = body.outcome;
   const kind = opts.kind ?? "solo";
@@ -503,6 +535,7 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   );
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, kind, outcome, floor, before.floors[floor - 1] ?? [], now);
+  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
   return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(await soloNow(sql, userId, opts.pool, kind)) } };
 }
 
@@ -514,6 +547,23 @@ async function bestAfter(sql: Sql, userId: string, kind: TowerKind, outcome: Flo
   const won = outcome === "won";
   const writes = [...(kind === "solo" ? [soloBest(userId)] : won ? [aloneBest(userId, floor, now)] : []), ...(won ? unlockStmts(userId, floor, bosses, now) : [])];
   if (writes.length) await sql.batch(writes);
+}
+
+/**
+ * A floor played on the device, for fair play's boss results guard (fairplay-bosses.ts): the server's floor, bosses, level (the floor's
+ * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word.
+ */
+function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number): BossRecord {
+  return {
+    kind: "tower",
+    battle: `tower:${fight.id}`,
+    boss: bosses.join(",") || null,
+    level: floorStrength(floor, bosses.length || floorBossCount(floor)).rating,
+    floor,
+    outcome: outcome === "drawn" ? "drew" : outcome,
+    moves: typeof moves === "number" && Number.isInteger(moves) && moves >= 0 ? moves : null,
+    ms: Math.max(0, now - fight.startedAt),
+  };
 }
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
@@ -575,6 +625,8 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
     row.fight,
   );
   if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
+  // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
+  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
   return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open } };
 }
@@ -645,7 +697,7 @@ export interface TowerEnv {
 /** An admin's jump to a floor (setTowerFloor): admins only, by the server's own list (ADMIN_EMAILS); anyone else is answered 404. */
 const ADMIN_FLOOR = "/api/tower/admin/floor";
 /** The routes under /api/tower whose body is JSON (POST). */
-const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", ADMIN_FLOOR]);
+const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", ADMIN_FLOOR]);
 
 /**
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
@@ -659,6 +711,7 @@ const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/f
  *     answer for the last result taken, sent again) | 409 {message, run, best, fight?} (read the run again) | 409 {message, confirm}
  *   POST /api/tower/stop {fight?, moves?} → {stopped: "between" | "free" | "lost", run, status?, lives?, lost?, …} | 409
  *   POST /api/tower/admin/floor {floor} → {message, floor, run} | 400 | 404 (not an admin) | 409 {message, fight, run} (a floor under way)
+ *   POST /api/tower/farewell {boss} → {farewell} (seenFarewell)
  */
 export async function towerResponse(request: Request, sql: Sql, userId: string, env: TowerEnv, now: number): Promise<Response | null> {
   const path = new URL(request.url).pathname;
@@ -674,7 +727,8 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
     const body = ((await request.json().catch(() => null)) ?? {}) as { floor?: unknown };
     return answer(await setTowerFloor(sql, userId, now, body, { pool }));
   }
-  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown };
+  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown };
+  if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
   if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool }));
@@ -747,8 +801,10 @@ function lastResult(text: string | null) {
 }
 
 /** The account's part of "Download my data": its climbs (each one's floors met, never the seed or the deck still to deal), bests and unlocks. */
-export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; unlocked: unknown[] }> {
+export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; unlocked: unknown[]; farewellSeen: unknown[] }> {
   const rows = await sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? ORDER BY started_at, id`, userId);
+  // (`boss_unlocks` keeps both: the bosses unlocked, and each farewell seen as its `farewell:<boss>` row (seenFarewell), listed apart.)
+  const marks = await sql.all<{ boss: string; at: number }>("SELECT boss, at FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId);
   return {
     runs: rows.map((r) => ({
       kind: r.kind,
@@ -765,7 +821,8 @@ export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: u
       updated_at: r.updated_at,
     })),
     best: await sql.all("SELECT kind, floor, at FROM tower_best WHERE user_id = ? ORDER BY kind", userId),
-    unlocked: await sql.all("SELECT boss, at FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId),
+    unlocked: marks.filter((m) => !m.boss.startsWith(FAREWELL)),
+    farewellSeen: marks.filter((m) => m.boss.startsWith(FAREWELL)).map((m) => ({ boss: m.boss.slice(FAREWELL.length), at: m.at })),
   };
 }
 

@@ -20,14 +20,14 @@ const BAND = 1.5;
  * piece's body, inside its outline (the rook's and knight's are big enough for 12%; the bishop's belly and the queen's are not, so those stars are a little smaller).
  */
 const STAR_SPOT: Record<string, { x: number; y: number; w: number }> = {
-  rw: { x: 22.5, y: 23.2, w: 5.4 },
-  rb: { x: 22.5, y: 23.2, w: 5.4 },
-  nw: { x: 27.5, y: 32.2, w: 5.4 },
-  nb: { x: 27.5, y: 32.2, w: 5.4 },
-  bw: { x: 22.5, y: 22.6, w: 3.4 },
-  bb: { x: 22.5, y: 22.6, w: 3.4 },
-  qw: { x: 22.5, y: 35.2, w: 3.8 },
-  qb: { x: 22.5, y: 23.4, w: 3.4 },
+  rw: { x: 22.5, y: 24.6, w: 5.4 },
+  rb: { x: 22.5, y: 24.6, w: 5.4 },
+  nw: { x: 24.4, y: 28, w: 5 },
+  nb: { x: 24.4, y: 28, w: 5 },
+  bw: { x: 22.5, y: 21.4, w: 3.4 },
+  bb: { x: 22.5, y: 21.4, w: 3.4 },
+  qw: { x: 22.5, y: 30.5, w: 3.8 },
+  qb: { x: 22.5, y: 30.5, w: 3.8 },
 };
 
 /** A five-pointed star `w` wide, centered on (cx, cy), as polygon points. */

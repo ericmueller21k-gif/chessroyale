@@ -30,6 +30,7 @@ import {
   type UciEngine,
 } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
+import { dueKind } from "./steps-lib.ts";
 
 /**
  * Alfil sees his Mammoth Slam's pieces coming down (Eric, after playing him: "can we make the engine think, the turn
@@ -314,7 +315,7 @@ describe("the landing guard costs nothing when no pieces are up", () => {
       const fen = r.boards.get(r.state.boards[0]!)!.fen;
       await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
       if (r.isOver() || r.stageComplete()) break;
-      for (let s = r.alfilStep(); s; s = r.alfilStep()) await r.playAlfil();
+      for (let s = dueKind(r); s; s = dueKind(r)) await r.playStep();
       if (!r.bossToMove()) continue;
       let searches = 0;
       const counting: EngineLike = { ...fake, topMovesAt: async (f, n, nodes) => (searches++, fake.topMoves(f, n)) };

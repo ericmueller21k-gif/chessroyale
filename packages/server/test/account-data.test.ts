@@ -31,7 +31,7 @@ import { GlobalChat } from "../src/global-chat.ts";
 import { LiveBoard } from "../src/live.ts";
 import { equipLocker, openCrate } from "../src/locker.ts";
 import { countBossBattle, grantTestItems, startSoloBattle } from "../src/boss-tokens.ts";
-import { finishTowerFloor, newTowerRun, startTowerFloor } from "../src/tower.ts";
+import { finishTowerFloor, newTowerRun, seenFarewell, startTowerFloor } from "../src/tower.ts";
 import { towerPool } from "@chessroyale/core";
 import { memoryDb, stockCrates } from "./memory-db.ts";
 
@@ -119,6 +119,8 @@ async function world() {
   await startTowerFloor(sql, a.id, T0 + 60_001, { pool: towerPool() });
   // (And a boss she unlocked by beating him on a floor of his own, the Stranger: the review of #1000, N8.)
   await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", a.id, T0 + 18);
+  // (And his farewell seen in the floor room after: its own row, `farewell:stranger` (tower.ts seenFarewell), Nov 29.)
+  await seenFarewell(sql, a.id, "stranger", T0 + 19);
   return { sql, d1, ann, bo, cy, a, phone };
 }
 
@@ -135,15 +137,23 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   boss_tokens: "user_id boss n",
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
+  anticheat_events: "id at kind user_id game opp points detail",
+  rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
+  anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
   engine_calls: "user_id day n",
+  guest_crowd: "day who code at",
   equipped: "user_id slot item_id",
   equipped_items: "user_id slot item_id",
   fairplay_appeals: "id user_id at text status decided_at decided_by reply",
+  fairplay_boss_flags: "user_id status reasons numbers flagged_at updated_at decided_at decided_by decided_why",
+  fairplay_bosses: "id user_id at kind battle boss level floor outcome moves ms host checked why strength solid duel seen",
   fairplay_budget: "day searches",
   fairplay_cases: "user_id status reason opened_at updated_at decided_at decided_by",
   fairplay_devices: "device user_id first_seen last_seen",
+  fairplay_duel: "user_id level score verdict at",
+  fairplay_duel_trail: "user_id trail",
   fairplay_identities: "kind hash user_id at",
   fairplay_log: "id user_id at action by reason",
   fairplay_matches: "id user_id lobby mode played_at counted perf score level summary moves keep_until deep_queued deep_done would",
@@ -159,6 +169,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   meta: "key value",
   ops_errors: "fingerprint hour source kind message version count first_seen last_seen sample",
   ops_reports: "id at kind account version note diag",
+  payments_log: "id at by user_id action detail op_id",
   purchases: "session_id ref user_id pack coins remaining cents tax_cents payment_intent card_country status refunded_cents created_at paid_at",
   quest_days: "user_id day week reroll_day nonce",
   quest_games: "user_id game attempt at",
@@ -166,20 +177,21 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   quests: "id user_id period kind target assigned_at slot done_at rerolled_day",
   queue_waits: "id mode at players wait_ms",
   ranked_1v1: "user_id rating rd games wins losses draws ladder last_game last_at coin_day coin_games peak streak",
-  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points",
+  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away",
   ranked_conduct: "user_id match_id at mode kind games rp nonce",
+  ranked_modes: "user_id mode rating rd games wins ladder peak last_at last_match",
   reports: "id reporter target reason at match line line_at",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
-    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten",
+    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
   series_crates: "user_id crate n",
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",
-  solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo",
+  solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo boss_level",
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };
@@ -256,7 +268,9 @@ describe("download my data", () => {
     expect(d.tower.runs).toMatchObject([{ kind: "solo", floor: 2, status: "open", fight_at: new Date(T0 + 60_001).toISOString(), started_at: new Date(T0 + 16).toISOString() }]);
     expect(d.tower.runs[0].floors).toHaveLength(2);
     expect(d.tower.best).toEqual([{ kind: "solo", floor: 1, at: new Date(T0 + 60_000).toISOString() }]);
+    // (The unlocks are bosses only; his farewell seen is listed apart, never as a boss unlocked: the review of #1079, 2.)
     expect(d.tower.unlocked).toEqual([{ boss: "stranger", at: new Date(T0 + 18).toISOString() }]);
+    expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);
     // Nothing of anyone else's but the names the app shows her: no other email, no report about her, no hash.
     const text = JSON.stringify(d);
     for (const secret of ["bo@example.com", "cy@example.com", "Offensive name or icon", "token_hash", "code_hash", DEVICE, "more bosses", "bang", "taunting", "eric@example.com", "spamming"]) {
@@ -362,7 +376,7 @@ describe("delete my account", () => {
     expect(await count(sql, "fairplay_devices WHERE user_id = ?", a.id)).toBe(1);
     expect(await sql.first("SELECT action, by FROM fairplay_log WHERE user_id = ? ORDER BY id DESC LIMIT 1", a.id)).toEqual({ action: "account deleted", by: "player" });
     // Only fair play's file names her; her words and the evidence are gone.
-    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"])).length).toBe(0);
+    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_events"])).length).toBe(0);
     expect(await count(sql, "fairplay_appeals WHERE user_id = ?", a.id)).toBe(0);
     expect(await count(sql, "fairplay_matches WHERE user_id = ?", a.id)).toBe(0);
     // A new account with her email (normalized: a +tag) is banned again; a new account on her device goes to review.

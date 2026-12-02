@@ -5,13 +5,14 @@ import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobb
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
+import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { liveHub } from "./live-hub.ts";
 import { SERVER_RECHECK_NODES, countRecluseNoResult, serverAllMovesAt, serverRecheck, serverScoreAt, warmEngine } from "./engine.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay } from "./fairplay.ts";
@@ -24,6 +25,8 @@ import { grantXp, type XpGame } from "./xp.ts";
 import { phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
+import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
+import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -114,6 +117,25 @@ export class Lobby extends DurableObject<Env> {
     const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
     const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
     return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1 };
+  }
+
+  /**
+   * A person's 50 v 50 record for the mode ranks (mode-ranks.ts modeRecordOf), as they take their seat: only in a public 50 v 50 while
+   * the ranks are recorded (crowdRankedLobby, modeRanksOn), before its match begins (a seat taken after is unranked: none are), and only
+   * on their first seat in it (their account has none kept yet).
+   */
+  private async readModeSeat(userId: string): Promise<ModeSeat | null> {
+    const rec = this.record;
+    if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
+    if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
+    try {
+      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
+      return read ? modeSeatOf(read.record) : null;
+    } catch (e) {
+      console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
+      countCall("lobby.modeSeatFailed");
+      return null;
+    }
   }
 
   private core(code: string): LobbyCore {
@@ -238,7 +260,17 @@ export class Lobby extends DurableObject<Env> {
       const sql = d1Sql(this.env.DB);
       await ensureSchema(sql, this.env.DB);
       const env = await withSecrets(this.env);
-      const how: SaveContext = { sql, mode: this.mode(), mail: caseMailer(env), signedInOnly: signInRequired(env), paused: isPaused(this.env, "rewards"), off: pausedBosses(this.env), testSwitches: this.env.TEST_SWITCHES === "1" };
+      const how: SaveContext = {
+        sql,
+        mode: this.mode(),
+        mail: caseMailer(env),
+        signedInOnly: signInRequired(env),
+        paused: isPaused(this.env, "rewards"),
+        off: pausedBosses(this.env),
+        testSwitches: this.env.TEST_SWITCHES === "1",
+        modeRanks: modeRanksOn(this.env, "crowd"),
+        penalties: !isPaused(this.env, "leave-penalties"),
+      };
       // A Battle Tower party's floor's ends, first (writeTowerEnds).
       const tower = await writeTowerEnds(how, rec);
       written += tower.written;
@@ -605,7 +637,10 @@ export class Lobby extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
-    const guest = !!this.env.DB && signInRequired(await withSecrets(this.env)) && !isSignedIn(account);
+    // A guest may sit in a matchmade 50 v 50, one game a day (Dec 2, guest-crowd.ts: claimed at hello), checked for bans as anyone.
+    const signedOut = !!this.env.DB && signInRequired(await withSecrets(this.env)) && !isSignedIn(account);
+    const crowdGuest = signedOut && !!account && ageAnswer(request) !== "under" && guestCrowdLobby(this.record);
+    const guest = signedOut && !crowdGuest;
     const seated = !!account && Object.values(this.record.accounts ?? {}).includes(account.id);
     const check = !guest && !seated && !!account && !!this.env.DB ? await banCheck(d1Sql(this.env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
     const banned = !!check?.banned;
@@ -620,7 +655,7 @@ export class Lobby extends DurableObject<Env> {
     const typer = !!account && isSignedIn(account) && !young;
     // (A resident (residents.ts): its sockets are refused while PAUSE_RESIDENTS is on, and its hello never wakes the engine server.)
     const resident = account?.resident === 1;
-    server.serializeAttachment({ userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    server.serializeAttachment({ userId: account?.id, guest, banned, ...(crowdGuest ? { crowdGuest: { device: readCookie(request, DEVICE_COOKIE) } } : {}), ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -633,7 +668,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; crowdGuest?: { device: string | null }; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
     // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -644,6 +679,22 @@ export class Lobby extends DurableObject<Env> {
     }
     // Who's joining (their name, icon, chat packs, stored rating and any chat ban), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
+    // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
+    // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
+    // (A guest has no rank: never read, and left out of everyone's, as an unread seat is.)
+    const modeSeat = joining && attached?.userId && !attached.crowdGuest ? await this.readModeSeat(attached.userId) : null;
+    // A guest's seat in a matchmade 50 v 50 claims today's game for the device and the guest (Dec 2, guest-crowd.ts), before the lobby is
+    // touched as above: one lobby a day; this one again (a reload, another tab) is the same game. A claim that fails to read or write lets
+    // them in (logged), as a ban check that fails does. Back to a seat they hold here (a reconnect), nothing is claimed: the game was
+    // claimed as they sat down, and after the XP day turns (08:00 UTC) a claim would take the new day's game (the #1130 review's 6).
+    const holds = !!attached?.userId && this.record.humans.some((h) => this.record!.accounts?.[h.id] === attached.userId);
+    const crowdKey = msg.t === "hello" && attached?.crowdGuest && attached.userId && this.env.DB && !holds ? { uid: attached.userId, device: attached.crowdGuest.device } : null;
+    const claim = crowdKey
+      ? await claimGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch((e: unknown) => {
+          console.log(`lobby ${this.record?.code}: a guest's 50 v 50 claim failed (${String(e)}): let in`);
+          return "again" as const;
+        })
+      : undefined;
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
@@ -666,6 +717,11 @@ export class Lobby extends DurableObject<Env> {
         ws.close(1008, "Banned");
         return;
       }
+      if (claim === null) {
+        ws.send(JSON.stringify({ t: "error", message: GUEST_LINES.crowdRefused, signUp: true, now: Date.now() }));
+        ws.close(1008, "Guest's game today used");
+        return;
+      }
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
       // its pass: one pooled member takes the whole party to the pool's queue, so the server sent them here. The fix round of #747, H1.)
       if (attached?.apart && !core.crowdPassOpen(msg.party)) {
@@ -681,15 +737,18 @@ export class Lobby extends DurableObject<Env> {
       // boss. None yet, or no account: null, the prior (docs/decisions/2026-10-16-server-side-rating.md). A resident's seat is marked
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
       // residents alone never asks the engine server (lobby.ts).
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, msg.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident);
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, msg.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true);
       // A new player took a seat: one held for the players on their way is theirs (the oldest). (A party's member had their own.)
       if (result.ok && this.record.humans.length > before && !core.inCrowdParty(result.playerId)) this.reservations.shift();
       if (!result.ok) {
         ws.send(JSON.stringify({ t: "error", message: result.message, ...("ended" in result ? { ended: true } : {}), ...("left" in result ? { left: result.left } : {}), now: Date.now() }));
         ws.close(1008, result.message);
+        // (A guest's claim made by this hello, with no seat to show for it (the match had begun, the lobby was full): given back.)
+        if (claim === "new" && crowdKey) await releaseGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch(() => undefined);
         return;
       }
-      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.crowdGuest ? { crowdGuest: attached.crowdGuest } : {}), ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      core.keepModeSeat(result.playerId, modeSeat);
       core.chatTyping(result.playerId, { may: !!attached?.typer && !!joining?.chatOn, young: !!attached?.young });
       if (joining) {
         if (joining.owned) core.chatOwned(result.playerId, joining.owned);
@@ -713,11 +772,14 @@ export class Lobby extends DurableObject<Env> {
       if (!this.record) return;
       core.chatTyping(playerId, { may: on, young: false });
     }
+    // (A guest leaving before the match begins gives today's 50 v 50 back, Dec 2: guest-crowd.ts. After it begins, the game was played.)
+    const guestLeaves = msg.t === "leave" && !!attached?.crowdGuest && !!uid && this.record.phase === "lobby";
     if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);
     else if (msg.t === "winForm") core.winFormTrigger(playerId, !!attached?.admin);
     else core.message(playerId, msg);
     await this.persist(core);
     await this.tellParty(core);
+    if (guestLeaves && this.record && this.env.DB) await releaseGuestCrowd(d1Sql(this.env.DB), { uid: uid!, device: attached!.crowdGuest!.device }, this.record.code, Date.now()).catch(() => undefined);
   }
 
   /**
@@ -843,6 +905,10 @@ export interface SaveContext {
   off: ReturnType<typeof pausedBosses>;
   /** TEST_SWITCHES is "1" here: the tower's pool meets a boss of his own floors as an admin would (core towerPool's `unfinished`). */
   testSwitches?: boolean;
+  /** The 50 v 50 rank is recorded now (mode-ranks.ts modeRanksOn: MODE_RANKS_LIVE or a test server, and not PAUSE_MODE_RANKS). */
+  modeRanks?: boolean;
+  /** Ranked's leave rules apply (not PAUSE_LEAVE_PENALTIES): a ranked 50 v 50 leaver's fee and mark. */
+  penalties?: boolean;
 }
 
 /**
@@ -917,7 +983,21 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
     grantXp(c.sql, p.userId, { ...lobbyXpGame(rec, p.result, p.userId, p.span, c.mode, p.opponents, c.signedInOnly, p.at), paused: c.paused, ...(p.crowdTop ? { coin: { crowdTop: true } } : {}) }),
     null,
   );
-  await recordResult(c.sql, p.userId, { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp }, p.at, { since });
+  const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
+  // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
+  // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched).
+  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
+  const me = entrants?.find((e) => e.id === p.playerId);
+  // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
+  // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
+  // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
+  const ranked = entrants && me ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held }).then(() => true), false) : false;
+  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since });
+  // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
+  if (p.battle) {
+    const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);
+    await soft("bossBattle", c.sql.run(b.sql, ...b.params), undefined);
+  }
   // The Welcome Crate (Nov 6): a finished game may earn it, once ever (welcome.ts; an abandoned one isn't counted).
   await soft("welcome", grantWelcomeCrate(c.sql, p.userId, p.at), []);
   // Boss tokens: a boss battle counts once it reached 10 of their own moves or 5 minutes (this room's count and clock), win or lose;
@@ -928,8 +1008,35 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   }
 }
 
+/**
+ * An online boss battle (a raid, a Boss Battle party, a tower party's floor) for fair play's boss results guard (fairplay-bosses.ts): the
+ * boss's strength as his moves were played (the battle's brain, else his tier), the room's count of the player's moves and its clock, the
+ * account hosting his moves at the end, and whether anything in the match stood on one device's word (LobbyRecord.unvouched, its first
+ * reason; a phase 2 of the player's boards on one device's word too): then his moves weren't all checked by a second device.
+ */
+export function onlineBossBattle(rec: LobbyRecord, p: PendingResult): BossRecord {
+  const floor = typeof rec.overrides?.towerFloor === "number" ? rec.overrides.towerFloor : null;
+  const why = rec.unvouched ?? (phase2Unvouched(rec, p.playerId) ? "phase 2's moves stood on one device's word" : null);
+  return {
+    kind: floor ? "party" : "raid",
+    battle: `lobby:${rec.code}:${rec.startedAt ?? rec.createdAt}`,
+    boss: p.result.bossId ?? null,
+    level: rec.bossBrain?.rating ?? p.result.bossElo ?? null,
+    floor,
+    outcome: outcomeOf(p.result.teamWon),
+    moves: p.battle?.moves ?? p.span.moves,
+    ms: p.battle?.ms ?? p.span.ms,
+    host: rec.hostId ? (rec.accounts?.[rec.hostId] ?? null) : null,
+    checked: !why,
+    why,
+  };
+}
+
 /** The cutscene's hold for a test server (CUTSCENE_HOLD_MS, only with TEST_SWITCHES on): 1 s to 120 s, else the setting's own. */
 function cutsceneHold(env: Pick<Env, "TEST_SWITCHES" | "CUTSCENE_HOLD_MS">): { cutsceneHoldMs?: number } {
   const ms = Number(env.CUTSCENE_HOLD_MS);
   return env.TEST_SWITCHES === "1" && Number.isFinite(ms) && ms >= 1000 && ms <= 120_000 ? { cutsceneHoldMs: Math.round(ms) } : {};
 }
+
+/** A lobby a guest may sit in (Dec 2, guest-crowd.ts): a matchmade 50 v 50 (PLAY's queue), never a raid, Classic or a private lobby. */
+export const guestCrowdLobby = (rec: LobbyRecord | null | undefined): boolean => !!rec?.auto && rec.overrides?.mode === "crowd" && !rec.overrides?.raid;

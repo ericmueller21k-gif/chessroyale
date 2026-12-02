@@ -10,6 +10,19 @@
  *                                               an admin is answered without being signed in (their own browser stays theirs)
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
+ *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games whose people's plies the program must score (a
+ *                                               game against a resident; between two people, the plies their devices didn't agree on), one
+ *                                               judge loop's share of them: slot K of N
+ *   POST /api/admin/residents/judge {game, reports, version} → the program's numbers for those plies (fairplay-duel.ts
+ *                                               residentsJudgeList, residentJudging)
+ *   GET  /api/admin/residents/human?limit=N[&slot=K&slots=N] → fair play's 1 v 1 human-move check: ranked games' sides whose moves the
+ *                                               program hasn't priced with Maia yet (residentsHumanList)
+ *   POST /api/admin/residents/human {game, side, level, prices} → Maia's chances for those moves (residentHuman); `failed: true`
+ *                                               in place of the prices when it couldn't price them (the side is listed last)
+ *   GET  /api/admin/residents/deep?limit=N[&slot=K&slots=N] → fair play's 1 v 1 deep check: the sides waiting, in its order
+ *                                               (residentsDeepList)
+ *   POST /api/admin/residents/deep {game, side, level, scores, prices} → the full network's scores of each ply's group and Maia's chances
+ *                                               over them (residentDeep); `failed: true` when it couldn't read the side
  *
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names
@@ -17,13 +30,14 @@
  * is on (503, `RESIDENTS_PAUSED`).
  */
 
-import { CRATES, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
-import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, updateProfile, userFromToken, type Sql, type User } from "./accounts.ts";
+import { CRATES, RANKED_1V1, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
+import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, userFromToken, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
+import { JUDGE_BODY_MAX, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
@@ -38,6 +52,49 @@ export interface ResidentRequest {
   name: string;
   /** Only when it's made (ignored for one that exists): its default pawn color and its icon (one of the free emoji icons, or a drawn one). */
   look?: { pawn?: "white" | "black"; icon?: string };
+  /**
+   * The rating it plays at (its label, RESIDENTS.ratings), and the label it played at before labels were kept here (`before`: its bell
+   * rating, Dec 2). A label unlike the last one kept sets its ranked 1 v 1 rating to it, once (residentLabel).
+   */
+  label?: number;
+  before?: number;
+}
+
+/** A label the route takes: a whole number in Maia's and Stockfish's reach. */
+const LABEL_MIN = 100;
+const LABEL_MAX = 3500;
+const isLabel = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= LABEL_MIN && n <= LABEL_MAX;
+
+/**
+ * A resident's label (the rating it plays at) as its ranked 1 v 1 rating (docs/decisions/2026-12-02-residents-spread.md, the director's
+ * follow-up): when the label differs from the last one kept (D1 `meta`, `resident-label:<id>`; none kept yet: `before`, the label it
+ * played at until Dec 2), its 1 v 1 rating becomes the label with a placement's deviation (RANKED_1V1.rating.startRd), once; its games,
+ * results and ladder stay. So a resident moved up the spread is paired and rated where it now plays, and never takes honest players'
+ * rank points at its old rating while it climbs. True when it set the rating.
+ */
+export async function residentLabel(sql: Sql, userId: string, label: unknown, before: unknown, now: number): Promise<boolean> {
+  if (!isLabel(label)) return false;
+  const key = `resident-label:${userId}`;
+  const kept = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", key);
+  const last = kept ? Number(kept.value) : isLabel(before) ? before : label;
+  const reset = last !== label;
+  await sql.batch([
+    ...(reset
+      ? [
+          stmt(
+            `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
+             VALUES (?, ?, ?, 0, 0, 0, 0, NULL, NULL, NULL, NULL, 0)
+             ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd`,
+            userId,
+            label,
+            RANKED_1V1.rating.startRd,
+          ),
+        ]
+      : []),
+    stmt("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, String(label)),
+  ]);
+  if (reset) console.log(`resident ${userId}: 1 v 1 rating set to its label ${label} (was ${last}) at ${now}`);
+  return reset;
 }
 
 /**
@@ -319,13 +376,44 @@ export async function handleResidents(
   opts: { now?: number; fetcher?: typeof fetch; access?: AccessCheck; rng?: Rng } = {},
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/admin/residents" && url.pathname !== "/api/admin/residents/beat") return null;
+  if (!["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human"].includes(url.pathname)) return null;
   if (!env.DB) return notFound();
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = opts.now ?? Date.now();
   const who = await caller(request, env, sql, now, opts.access ?? ((r, e) => viaAccess(r, e, now, opts.fetcher)));
   if (!who) return notFound();
+  // (The program's loop `slot` of `slots`, one per core: the delta review of #1120, N-a.)
+  const n = Math.floor(Number(url.searchParams.get("slots") ?? 1));
+  const k = Math.floor(Number(url.searchParams.get("slot") ?? 0));
+  const slot = n > 1 && n <= 64 && k >= 0 && k < n ? { k, n } : null;
+  // (Fair play's 1 v 1 human-move check: the program prices every ranked game's moves with Maia; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/human")) {
+    if (request.method === "GET") return json(await residentsHumanList(sql, Number(url.searchParams.get("limit") ?? 3) || 3, slot));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentHuman(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
+  // (Fair play's 1 v 1 deep check: the program reads suspicious and reported sides with the full network; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/deep")) {
+    if (request.method === "GET") return json(await residentsDeepList(sql, Number(url.searchParams.get("limit") ?? 1) || 1, now, slot));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentDeep(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
+  // (Fair play's 1 v 1 check: the program scores what the devices didn't agree on, and the person's moves against a resident; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/judge")) {
+    if (request.method === "GET") return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5, now, slot));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentJudging(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
   const beat = url.pathname.endsWith("/beat");
   if (request.method === "GET" && !beat) return json(await residentsReport(sql, env, now));
   if (request.method !== "POST") return json({ message: beat ? "POST" : "GET or POST" }, 405);
@@ -337,9 +425,10 @@ export async function handleResidents(
     const r = await keepBeat(sql, await request.text(), who, now);
     return "error" in r ? json({ message: r.error }, r.status) : json(r satisfies ResidentBeatAnswer);
   }
-  const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { name?: unknown; look?: unknown; label?: unknown; before?: unknown } | null;
   const r = await residentAccount(sql, body?.name, body?.look, now, opts.rng);
   if ("error" in r) return json({ message: r.error }, r.status);
+  await residentLabel(sql, r.user.id, body?.label, body?.before, now);
   if (r.created) console.log(`resident ${r.user.id} (${r.user.name}) made by ${who}, ${r.seeded.length} items`);
   const answer: ResidentAnswer = { id: r.user.id, name: r.user.name, email: r.user.email!, created: r.created, seeded: r.seeded };
   // (An admin on the site isn't signed in as it: that would sign them out of their own account in that browser.)

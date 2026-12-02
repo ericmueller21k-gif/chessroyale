@@ -28,9 +28,9 @@ import { FLOUR_HIT } from "./effects/zebra.ts";
 import { CLAW_HIT } from "./effects/dash.ts";
 import { ZEBRA_DOUGH } from "./zebra-dough.ts";
 import { GOLD_FX } from "./zebra-gold.ts";
-import { CHANDY_FX } from "./effects/chandy.ts";
-import { BIRDIE_CROSSING, BIRDIE_SMASH } from "./effects/birdie.ts";
-import { STRANGER_SQUARE } from "./effects/stranger.ts";
+import { CHANDY_FX, ZAP_HIT } from "./effects/chandy.ts";
+import { BIRDIE_CROSSING, BIRDIE_SMASH, BUMP_HIT } from "./effects/birdie.ts";
+import { CUT_HIT, STRANGER_SQUARE } from "./effects/stranger.ts";
 
 // Each boss's effects are drawn in its own file (effects/<boss>.ts); what they share is in effects/common.ts.
 export { BOARD_CELL, SQUARE } from "./effects/common.ts";
@@ -131,4 +131,8 @@ export const EFFECT_SPRITES = {
   birdieSmash: BIRDIE_SMASH,
   // The Stranger's (effects/stranger.ts; his rules wire it in their own job): a square struck by fire and ice.
   strangerSquare: STRANGER_SQUARE,
+  // Their attacks on a king (Nov 28): Chandy's shots, Birdie's train bumps, the Stranger's cuts.
+  zapHit: ZAP_HIT,
+  bumpHit: BUMP_HIT,
+  cutHit: CUT_HIT,
 } as const satisfies Record<string, Character>;

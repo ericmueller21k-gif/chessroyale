@@ -54,7 +54,27 @@ export type Ctx = Pick<
   | "drawImage"
   | "measureText"
   | "createLinearGradient"
->;
+> & {
+  /**
+   * (WebGL; Nov 28, the town's structure, phase 3) The ramp step pictures are drawn at from now until it's set back (kit/bake.ts
+   * `rampOf`: -1 a step darker, a wall turned from the light or a roof's slope in shade; 1 a step lighter; 0 as painted): worked out
+   * in the shader, to the same color the build used to paint into a second copy of the picture. Not part of `save` and `restore`.
+   * Set it only around a single picture's draws and back to 0 after them: nothing nests, and a draw made inside would take the step.
+   */
+  step?: -1 | 0 | 1;
+  /**
+   * (WebGL; Nov 30, snow.ts) Snow on the pictures drawn from now until it's set back to 0, in the shader toward the painter's snow color
+   * (`Painter.snow`; none while that's off): 1 all over (a roof's face, a hedge's top: its darkest texels, the ink edge, kept), 2 its
+   * tops (the texels with clear above them). Not part of `save` and `restore`; set around a single picture's draws, as `step`.
+   */
+  snow?: 0 | 1 | 2;
+  /**
+   * (WebGL; phase 3) `img`'s pixels inside a convex polygon: its `n` corners (`pts`: x, y each, in the current transform's space), the
+   * corner at (x, y) showing the picture's pixel (x + ox, y + oy). A roof's face cut along its diagonal, each half through its own
+   * transform, from the face's one picture.
+   */
+  drawPoly?(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void;
+};
 
 /** A light layer (render.ts's lights at dusk and night): drawn into with `g`, laid on the world with `ctx.drawImage(src, …)`. */
 export interface PaintLayer {
@@ -76,14 +96,17 @@ export type Backend = "2d" | "webgl";
 export const ATLAS = { page: 2048, pad: 2, big: 1024 } as const;
 
 /**
- * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a group's page, as wide and
- * tall as its pictures reach). Its decoded pixels, its size, and each picture on it
- * (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a place).
+ * A whole page of pictures, packed as the atlas packs (`ATLAS`): one of the build's baked files (baked.ts: a district's page, as wide and
+ * tall as its pictures reach, or its far copy). Its `id` (the file's, the same each time it's handed over), its decoded pixels, its
+ * size, and each picture on it (the canvas standing in for it, drawn by as any other, and its top left on the page; two may share a
+ * place). `far`: a far copy, each picture on it at half its width and height (rounded up).
  */
 export interface AtlasPage {
+  readonly id: number;
   readonly img: TexImageSource;
   readonly width: number;
   readonly height: number;
+  readonly far?: boolean;
   readonly pics: readonly { readonly src: HTMLCanvasElement; readonly x: number; readonly y: number }[];
 }
 
@@ -124,7 +147,10 @@ export interface Painter {
    * group needs.
    */
   kept?(budgetMs: number): number;
-  /** (With `keep`, before the first `kept`) Group `group`'s pages: room for what it's handed on the loading screen and `px` texels more. */
+  /**
+   * (With `keep`, before the first `kept`) Group `group`'s pages: room for what it's handed on the loading screen and `px` texels more.
+   * The town's own (group 0, the baked files: `adopt`): room for `px` texels in all, or what the loading screen hands it if that's more.
+   */
   reserve?(group: number, px: number): void;
   /** (With `keep`) Whether `src` is on the GPU now: uploaded, and its place not lost with the context. */
   holds?(src: CanvasImageSource): boolean;
@@ -135,17 +161,23 @@ export interface Painter {
   /** (WebGL, tests) Pictures placed where another had been, and the texels of the clear pixels round them that aren't clear (none). */
   padding?(): { reused: number; dirty: number };
   /**
-   * (With `keep`, the loading screen, before `kept`; Nov 25) Whole pages (the build's baked files), uploaded whole by `kept`, each
-   * placed on the atlas's layers: each picture on them kept as `keep` keeps one, where its page put it, never uploaded alone. `fill`
-   * puts a picture's pixels on its canvas (empty until then) should it be uploaded alone (false: they can't be read just now, and it
-   * isn't uploaded). Says whether it took them: false (too many for the atlas, or `kept` has started), and none is placed: hand each
-   * picture to `keep` then (baked.ts `adoptOrKeep`). After a lost context the pages are handed over again (their decoded copies are
-   * let go once uploaded: baked.ts `release`, `reopen`).
+   * (With `keep`) Whole pages (the build's baked files) placed on the town's own layers of the atlas, each picture on them kept where
+   * its page put it, never uploaded alone. Handed over before the first `kept` (the loading screen; again after a lost context), `kept`
+   * uploads each whole; handed over later, a strip of rows a slice, between frames, and its pictures are drawn from it only once all of
+   * it is up. A picture is drawn from its full page where that's on the GPU, else from its far copy, stretched (phase 4: a district in
+   * from afar). False: no room for them all (`reserve` sets the town's room), and none is placed. A page handed over again: nothing.
+   * `now` (between frames, for a far copy taking the place its district's full page just left: up to 2048 x 221 today, about 3.5
+   * strips): uploaded at once, in one go outside the slice's budget, so its pictures are never without a copy for a frame.
    */
-  adopt?(pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => boolean): boolean;
+  adopt?(pages: readonly AtlasPage[], now?: boolean): boolean;
+  /** (With `adopt`) Whether every one of these pages (their ids) is on the GPU now: placed, and all of it uploaded. */
+  placed?(ids: readonly number[]): boolean;
+  /** (With `adopt`) Lets these pages go: their room is the next page's, and their pictures are drawn from their other copy, if it's there. */
+  drop?(ids: readonly number[]): void;
   /**
    * (WebGL) What the GPU holds for `src` now, as a canvas would give its pixels: a baked picture's, its decoded page let go, for a 2D
-   * context that asks (a tap's hit test, a chip's face). Null: nothing of it is there just now (a lost context).
+   * context that asks (a tap's hit test, a chip's face); from its far copy, each pixel four, where only that is there. Null: nothing of
+   * it is there just now (a lost context).
    */
   read?(src: object): ImageData | null;
   /**
@@ -164,6 +196,12 @@ export interface Painter {
    * render.ts builds the path.
    */
   readonly quads?: (pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null) => void;
+  /**
+   * (WebGL; Nov 30) The color the shader takes the pictures drawn with `Ctx.snow` toward (0 to 255 each), or null: no snow (those
+   * draws as painted). `snowColor`: what it holds now (the tests' hook).
+   */
+  snow?(rgb: readonly number[] | null): void;
+  readonly snowColor?: readonly number[] | null;
   /** Draw calls in the last frame (WebGL: the GPU's; Canvas 2D: not counted, 0). */
   readonly drawCalls: number;
   /** Lost (WebGL's context): nothing is drawn until it's back. */

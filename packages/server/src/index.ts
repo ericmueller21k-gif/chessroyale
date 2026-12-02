@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { OPS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
+import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -12,11 +12,14 @@ import { openLobbyCode } from "./codes.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } from "./accounts.ts";
+import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
+import { eraseClosed } from "./account-data.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
+import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -26,7 +29,9 @@ import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
+import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
+import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { REGION_HINT, queueName, regionOf } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
@@ -35,6 +40,7 @@ import { handleLadder } from "./ladder.ts";
 import { countCall, countRoute, opsStats, routeOf } from "./ops.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
+import { handlePaymentsAdmin } from "./payments-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
 import { pruneChatMod } from "./chat-mod.ts";
 import { e2eSql, e2eWorker, type E2eSqlEnv } from "./e2e-sql.ts";
@@ -107,8 +113,8 @@ export default {
 
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), and fair play's deep re-check of flagged players' moves on the engine
-   * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep). An error is logged and counted like any other; the first job's never skips the second.
+   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
+   * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
     if (!rawEnv.DB) return;
@@ -129,14 +135,23 @@ export default {
         await pruneProblems(sql, Date.now()).catch(failed("prune"));
         // Sign-in code records an hour old (the privacy policy says an hour).
         await purgeEmailCodes(sql, Date.now()).catch(failed("codes"));
+        // Guests' 50 v 50 claims past keeping (guest-crowd.ts: GUEST.keepDays).
+        await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
-        // Ranked 1 v 1's games past keeping (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a player in a fair-play review).
+        // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
+        // player in a fair-play review).
         await purgeDuelGames(sql, Date.now()).catch(failed("duels"));
         // Marks for leaving ranked games early past keeping (ranked.ts: LEAVES.keepDays).
         await purgeConduct(sql, Date.now()).catch(failed("conduct"));
         // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
         await purgeTokenDrops(sql, Date.now()).catch(failed("tokens"));
+        // Closed accounts past their PAYMENTS.closed.keepDays days, erased as Delete account erases them (account-data.ts eraseClosed), the
+        // live hub forgetting each as Delete account's route has it do.
+        const forget = rawEnv.LIVE ? (id: string) => liveHub(rawEnv).forgetAccount(id) : undefined;
+        await eraseClosed(sql, Date.now(), forget, failed("closed"))
+          .then((r) => r.erased && console.log(`closed accounts: ${r.erased} erased after ${PAYMENTS.closed.keepDays} days`))
+          .catch(failed("closed"));
         // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
         // one error for /admin/ops saying how many.
         if (ledgerCheckDue(event.scheduledTime)) {
@@ -147,13 +162,32 @@ export default {
             })
             .catch(failed("ledger"));
         }
+        // Fair play's boss results guard (fairplay-bosses.ts): players with boss battles it hasn't weighed yet, flagged when their wins are
+        // improbable for their online strength (never a ban, never the pool); then old battles go.
+        await bossGuardRun(sql, Date.now())
+          .then((r) => {
+            if (r.flagged) console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`);
+            // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
+            if (r.failed) failed("boss-guard")(new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`));
+          })
+          .catch(failed("boss-guard"));
         const env = await withSecrets(rawEnv);
         // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
         await recountDeep(sql, Date.now(), { mail: caseMailer(env) }).catch(failed("fairplay-recount"));
         const search = containerSearch(env);
-        if (!search) return;
-        const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
-        if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
+        if (search) {
+          const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
+          if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
+        }
+        // Ranked 1 v 1's checks (fairplay-duel.ts): games our residents' program didn't score in time settle with what came (its deep
+        // check runs on its own host: residents.ts).
+        await duelRun(sql, Date.now())
+          .then((r) => r.settled && console.log(`fair play 1 v 1: ${r.settled} games settled`))
+          .catch(failed("fairplay-duel"));
+        // Rank Protection's points back (rank-protection.ts), after the other jobs (its statements count toward the invocation's D1
+        // queries last: RANK_PROTECTION.payBatch): what the last day's bans owe, listed again (a game or result written after the ban),
+        // then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
+        await payPointsBackNow(sql, rawEnv, Date.now(), { relist: true });
       })().catch(failed("scheduled")),
     );
   },
@@ -161,8 +195,9 @@ export default {
 
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  // (The admin pages, fair play's and ops', are the Worker's own; everything else outside /api is the app.)
-  const admin = /^\/admin\/(fairplay|ops)(\/|$)/.test(url.pathname);
+  // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
+  // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
+  const admin = /^\/admin\/(fairplay|payments|ops)(\/|$)/.test(url.pathname);
   // (The Colosseum's hour of ambience, streamed: Range requests, which the asset server doesn't answer; ranged.ts.)
   const ranged = RANGED_ASSETS[url.pathname];
   if (ranged) return rangedAsset(request, rawEnv.ASSETS, ranged);
@@ -244,6 +279,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Fair play's review page and the automated reviewer's API (admins and the reviewer's token only).
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;
+    // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
+    const payments = await handlePaymentsAdmin(request, env);
+    if (payments) return payments;
     // The ops page and the health view (admins only; the health view's JSON also for scripts through Access).
     const ops = await handleOpsAdmin(request, env);
     if (ops) return ops;
@@ -286,7 +324,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const raid = url.searchParams.get("mode") === "raid";
       // (A mode resting, a kill switch: no new matches. The bosses resting are never met: the lobby's object sees to it.)
       if (isPaused(rawEnv, raid ? "raid" : "crowd")) return pausedResponse(raid ? "raid" : "crowd");
-      const may = await mayPlay(request, env, waitUntil);
+      // (50 v 50: a guest too, once a day, Dec 2: guest-crowd.ts. Its lobby claims the day as the guest takes a seat.)
+      const may = await mayPlay(request, env, waitUntil, raid ? false : { leaving: url.searchParams.get("from")?.toUpperCase() });
       if (may instanceof Response) return may;
       const fill = Math.max(3, Math.min(600, Number(env.MATCH_FILL_SECONDS ?? 60) || 60));
       const type = url.searchParams.get("type") === "botsoff" ? "botsoff" : "default";
@@ -307,6 +346,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         const released = /^[A-Z2-9]{5}$/.test(from) && typeof body?.seat === "string" ? await env.LOBBIES.get(env.LOBBIES.idFromName(from)).release(body.seat) : null;
         if (!released) return json({ message: "That lobby has started." }, 409);
         since = released.joinedAt;
+        // (A guest's seat there was given up before its match began: so is that lobby's claim on the day. The next lobby claims it.)
+        if (may.guest && may.uid && env.DB) await releaseGuestCrowd(d1Sql(env.DB), { uid: may.uid, device: readCookie(request, DEVICE_COOKIE) }, from, Date.now()).catch(() => undefined);
       }
       try {
         // A code, or "Servers are busy, you're in line: about N s" (busy, with the ticket to ask again with).
@@ -521,7 +562,9 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
 async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
   if (!url.pathname.startsWith("/api/1v1/")) return null;
   const region = regionOf(request.cf as { continent?: unknown } | undefined);
-  // (An account in the engine pool: the pool's own queue, read from the account on every ask: mayPlay.)
+  // (One queue, Dec 2: an account in fair play's silent pool is marked on its ticket, read from the account on every ask (mayPlay), and
+  // paired only with another pooled player or a resident, at once (queue.ts poolMayMeet). `engine`: the pool's old queue, which
+  // only Cancel still asks, for a ticket made there before.)
   const queue = async (engine: boolean) => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("ranked1v1", "default", await testPool(request, env, url, waitUntil), region, engine)), region ? { locationHint: REGION_HINT[region] } : undefined);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
   if (url.pathname === "/api/1v1/play" && request.method === "POST") {
@@ -534,7 +577,13 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
         // taken out of line by a lockout and held by the delayed queue. A read that fails changes nothing.
         const check = isPaused(env, "leave-penalties") ? null : await leavesRecheck(request, env, waitUntil).catch(() => null);
-        const answer = await (await queue(may.pooled)).duelNext(ticket, undefined, check ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null } : undefined);
+        // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
+        const recheck = check
+          ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
+          : may.uid
+            ? { uid: may.uid, drop: false, notBefore: null, pool: may.pooled }
+            : undefined;
+        const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
         if (check?.leaves.lockedUntil && !("code" in answer)) {
           countCall("ranked.locked");
           return json({ message: lockedLine(check.leaves.lock), lockedUntil: check.leaves.lockedUntil, lock: check.leaves.lock }, 403);
@@ -555,7 +604,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       }
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
-      const { player, rating, rd, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
+      const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;
       // (The first answer also carries the hidden rating, rounded: the bot a player may choose meets them there.)
@@ -565,11 +614,32 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (A search begun at a town's park table, `town=1`: once paired the town seats the pair there, live-hub.ts townMatch. The pawn color
       // is for the town to draw them by.)
       const town = url.searchParams.get("town") === "1" ? { town: true } : {};
-      const first = await (await queue(may.pooled)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...(testSeconds ? { testSeconds } : {}) });
+      // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
+      const pool = may.pooled ? { pool: true } : {};
+      const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       return json({ ...first, botRating: Math.round(rating) });
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
+  }
+  // Fair play's check of a finished game (fairplay-duel.ts): a player's device posts its numbers for the plies its outcome named.
+  if (url.pathname === "/api/1v1/judge" && request.method === "POST") {
+    if (!env.DB) return json({ message: "Not available here." }, 503);
+    const me = await accountOf(request, env, waitUntil);
+    if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
+    const text = await request.text();
+    if (text.length > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json({ message: "Bad request" }, 400);
+    }
+    const sql = d1Sql(env.DB);
+    await ensureSchema(sql, env.DB);
+    const r = await acceptJudging(sql, me, body, Date.now());
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
   }
   if (url.pathname === "/api/1v1/cancel" && request.method === "POST") {
     if (!ticket) return json({});
@@ -635,12 +705,19 @@ async function engineCaller(request: Request, env: Env, waitUntil: WaitUntil): P
  * Whether this request may start online play (PLAY, a new lobby): signed in where sign-in is set up (401 otherwise),
  * and not banned for fair play (an evasion ban banCheck finds now: the ban answer, ban-gate.ts, as the gate gives a banned session).
  * Else go ahead, with whether the account is in fair play's engine pool (its queues are the pool's own; nothing in the answer says so).
+ * `crowd` (PLAY's public 50 v 50): a guest may too, once a day (Dec 2, guest-crowd.ts): refused with the sign-up line once this device
+ * or guest has played today's in a lobby other than the one it's `leaving` (`guest` in the answer). Its lobby claims the day as the guest
+ * sits down (lobby-do.ts).
  */
-async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response | { pooled: boolean; uid?: string }> {
+async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil, crowd: false | { leaving?: string } = false): Promise<Response | { pooled: boolean; uid?: string; guest?: boolean }> {
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
-  if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+  const guest = signInRequired(env) && !isSignedIn(me);
+  // (Never a device the age gate marked too young: its guest plays bots and the bosses, as before. The age gate's decision.)
+  if (guest && (!crowd || !me || ageAnswer(request) === "under")) return json({ message: SIGN_IN_TO_PLAY }, 401);
+  // (`leaving`: a Bots off → Default switch's lobby, whose claim it gives up. A read that fails lets them through: the lobby decides.)
+  if (guest && crowd && (await guestCrowdPlayed(d1Sql(env.DB), { uid: me!.id, device: readCookie(request, DEVICE_COOKIE) }, Date.now(), crowd.leaving).catch(() => false))) return json({ message: GUEST_LINES.crowdRefused, signUp: true }, 403);
   const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
-  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
+  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}), ...(guest ? { guest } : {}) };
 }

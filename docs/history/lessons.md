@@ -1279,3 +1279,81 @@ screencast delivers none while a text box's line ends.
 **The fix:** the layers wait for their scene (`sceneOf`'s `ahead`); the banner whole before his leap; his hop from his own figure's
 measured box; the sheets kept through a redraw (`keepStranger`); the shade one element on the page; the spec records every frame from the
 battle's first. docs/decisions/2026-11-27-stranger-polish.md.
+
+## The Stranger beside floor 11's bosses (Nov 30, 2026)
+
+Eric's phone, floor 11: the Stranger stood on the boss's mark between the gingerbread man and the giraffe, though he wasn't in the battle.
+His farewell (Nov 29) had played there, pending from an unlock made before it shipped. At its end the code stopped its page watch, and
+that stop also set his clock back to its start (right for a hidden page, wrong for an ending), so the scene drew him on his mark again,
+on through the walk-in. The spec's recorder kept only frames where his clock ran, so the frames after his end, where he stood again,
+were never looked at. **The fix:** ended, he's dropped from the room; never drawn once a walk-in has begun; the floor room's ways out
+wait while he talks; the spec records every frame after the notice. docs/decisions/2026-11-30-stranger-farewell-floor.md.
+
+## A moon seen through the land as it faded in (Dec 2, 2026)
+
+Eric, on Moo's Full Moon: "it still shows the moon first, so you can see the moon before you see the landscape, and so you can clearly
+see the moon is just like drawn behind the land ... it should really be making sure that they appear at the exact same moment." The
+Nov 20 fix had put the sky, the moon and the land in one picture file, so they could no longer arrive apart. But they were still drawn as
+three elements, each with the field's fade-in opacity: at half faded, the bright moon showed through the half-faded hills and grass, its
+whole disc where only its top should be, for every frame of the fade. The spec checked the elements' order and that the picture's fetch
+was done, never the pixels, and the frames tool's stills skipped the fade. A frame-by-frame record of the fade (every painted frame,
+before and after) showed it at once. **The fix:** the field is one canvas; the sky, the moon and the land are drawn on it in the same
+frame, and the canvas fades as one. The spec reads the canvas's own pixels every frame. docs/decisions/2026-12-02-moo-moon-sync.md.
+
+## A boss crate that opened over a busy room (Dec 2, 2026)
+
+Eric opened a boss crate and found it different from the winter and beta crates: "it should function the same", it "seemed like a bit
+cheaply built". All of them already used the one opening component, and recorded from the Crates tab they matched frame for frame. The
+difference was where they opened. A series crate opens from the Crates tab, a page the town stops drawing under (Nov 30). A boss crate
+also opens from its shop's "Open now" and the claw machine, over a room whose frame loop went on under the opening. On a phone at 4×
+slower the claw's opening got half the frames (34 ms each against 17), and on a real phone that is when a strip's tiles can't be painted
+in time. The claw's Open now also skipped the tap sound and the sounds made ahead that every other Open had. The tests opened boss crates
+only to see their reveal. **The fix:** a shared signal (`crate-open/cover.ts`) stops the town and the shop rooms while any opening is up;
+one Open tap (`openTap`) for every button; and a recorder (`watchOpening`) holds a winter crate's and a boss crate's "Open now" to the same
+first frames, with the room drawing none under it. docs/decisions/2026-12-02-boss-crate-open.md.
+
+## A drip a computer never heard (Dec 2, 2026)
+
+**What happened:** main's run on 74b18a49 went red on a retry-only pass in `smudgy.spec.ts:283` on the computer: the strike showed his
+rook, the paint dripped, but the sound log had no `smudgyDrip`.
+
+**Why:** on a computer a boss casts where he stands (`InPlace`), so his figure's own draw loop (`BossCharacter`) plays the cast's cues,
+as it draws each frame. Since Oct the corner sprites (`SpriteAnim`) play the cues of frames a slow tick jumped past (Wrangler's tug, the
+plip); the figure's loop never did. Smudgy's `drip` sits on a 60 ms frame, and a tick over 60 ms on a busy runner skipped it. A player on a
+busy computer missed it the same way, and every boss's short cued frame in his bar was at the same risk.
+
+**How it was found:** the spec with the page's CPU slowed 6x through CDP: see the decision note for the counts before and after.
+
+**The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
+plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
+
+## A crate opening that stumbled as it began (Dec 2, 2026)
+
+Right after #1133, Eric opened Beta Crate Series 001 from its page: "still is like a little wonky, like right when the animation starts."
+#1133's recorder held the strip's position and the room under it, and both were right. Recorded at 4× slower, the first ~650 ms had about
+four frames. The crate page under the layer redrew its odds rows (an item picture each) at the tap and again when the answer came back.
+The stage forced a layout after each style change and drew its light masks on the first opening. The gold line was drawn bright, then
+dimmed as the strip was set up. And the box was measured after its drop animation existed, so it was read 340 px up, and the item came
+down from above the strip instead of rising out of the box. No test looked at the line's brightness or where the rise began. **The fix:**
+the odds memoized (`CrateOdds`), sizes read before any animation, the masks made at the first idle moment, the line's CSS its resting
+glow; `expectOpeningStart` now checks the line and the rise. docs/decisions/2026-12-02-crate-open-start.md.
+
+## A heartbeat that kept the old service worker (Dec 2, 2026)
+
+**What happened:** main's run on e4d5f07d went red on a retry-only pass of `town.spec.ts:225` ("an old tab after a deploy"), the
+third time since Nov 19. The test's own report said the next worker had installed and sat waiting for 60 s while no page request was
+open. The Nov 29 change (music off in that test) had aimed at a reply still streaming, and it wasn't one.
+
+**Why:** our worker passes every API request on, but the browser still wakes it for each one. When the next worker is ready, Chrome
+stops the old one as soon as it is idle. A town heartbeat that arrived as it stopped started it again, and Chromium's fresh start forgets
+that the worker is meant to go: it then waits for 30 s without an event, which the town's heartbeat (every 5 s) never allowed. The new
+version waited until Chrome's 5-minute limit. A player in the town after a deploy had the same wait, unseen.
+
+**How it was found:** the test run under load with a log in the worker of every event it handled, and Chrome's own view of each worker
+(CDP's `ServiceWorker` domain). One stuck run in 24 showed the old worker stopping and starting again in the same 14 ms as a heartbeat,
+then answering only heartbeats. Chromium's source (`service_worker_version.cc`, `StartWorkerInternal`) showed the mark being cleared. A
+held install made it happen every time: 12 of 12 stuck before the fix.
+
+**The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
+16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
+

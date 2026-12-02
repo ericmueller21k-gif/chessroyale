@@ -24,6 +24,7 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 /** A boss battle's state at the crowd's turn (White), Boingo's powers. */
 const battle = (fen: string, patch: Partial<BossState> = {}, seed = 7): BossState => ({ id: "clown", elo: 1500, crowdSide: "w", crowdMoves: 0, sinceKill: 0, kills: [], powers: initPowers(seed, fen, "w"), ...patch });
@@ -240,8 +241,8 @@ describe("Boingo's splat marks follow their pieces", () => {
           check();
           continue;
         }
-        if (runner.funhouseDue()) {
-          await runner.playFunhouse();
+        if (dueKind(runner) === "funhouse") {
+          await playDue(runner, "funhouse");
           check();
           continue;
         }

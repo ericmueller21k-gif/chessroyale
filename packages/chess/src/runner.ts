@@ -131,9 +131,6 @@ import {
   triggerUltimate,
   type LightsTally,
   darkSquares,
-  darkForcedMoveFrom,
-  bigboyBattle,
-  boingoBattle,
   shownAngle,
   hollowBattle,
   blackedOut,
@@ -159,13 +156,11 @@ import {
   stopReason,
   alfilBattle,
   hopperBattle,
-  type HopperStep,
   fuseClock,
   fuseIncrement,
   carrotBattle,
   smudgyBattle,
   mooBattle,
-  gardenerBattle,
   type WaterAsk,
   tigerBattle,
   hoopsAnswer,
@@ -185,15 +180,22 @@ import {
   landsAfterHisMove,
   slamAhead,
   topEach,
-  type AlfilStep,
   type Battle,
   type BossAsks,
   type BossLastMove,
   type BossMoveExtras,
   type ShowdownScout,
   type CarrotRace,
+  type BossStep,
+  type DueStep,
+  type StepAnswer,
+  type StepDone,
+  type StepPick,
+  type StepWhen,
+  stepIs,
 } from "./boss-powers.ts";
-import type { BossPowerSettings, BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, WaterResult } from "@chessroyale/core";
+import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
+import type { BossPowerSettings } from "@chessroyale/core";
 import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -515,23 +517,6 @@ export class MatchRunner {
   /** Hollow's dark: a move attempt that touches a dark square, sent unchecked (see hollowBattle.darkTry). */
   darkTry(playerId: string, move: string): DarkTryResult {
     return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.darkTry(this.battle, playerId, move));
-  }
-
-  /** Hollow in Boss alone: the dark is to play your move this turn (a 3rd or 7th bulb out), not yet picked. */
-  darkForcedDue(): boolean {
-    return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.darkForcedDue(this.battle));
-  }
-
-  /** The dark's move for you (a bad one: darkForcedMoveFrom), from this device's engine: the turn's only move from now. */
-  async playDarkForced(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    // (Several bosses: Hollow's, with him in focus only while his rules are asked, never across the engine's wait.)
-    if (this.several()) return this.applyDarkForced(await darkForcedMoveFrom(engine, this.boards.get(this.state.boards[0]!)!.fen, this.crowdAllowed()));
-    return hollowBattle.playDarkForced(this.battle, engine);
-  }
-
-  /** Sets the dark's move for you (an engine's answer; see hollowBattle.applyDarkForced). */
-  applyDarkForced(move: string): string {
-    return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.applyDarkForced(this.battle, move));
   }
 
   /** The battle was Hollow's by his last bulb (Boss alone): for the result screen (the results' `blackout`). */
@@ -1713,49 +1698,136 @@ export class MatchRunner {
     return t.ok;
   }
 
-  /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
-  lightsOutDue(): boolean {
-    return hollowBattle.lightsOutDue(this.battle);
+  // ---------------- The boss's steps (BossRules.steps; the boss architecture's 2 a, Nov 29) ----------------
+
+  /**
+   * The step due now, or null: his move (his turn), or the crowd's (its turn). `when`: where the battle is: at the start of his turn
+   * (him to move), as the crowd's turn begins (the crowd to move, not yet dealt), or as the crowd picks (`crowdPick`: dealt, asked for
+   * by name). The boss in focus's steps in his sheet's order, the first due; a crowd-pick step, any boss's on the side. A driver
+   * playing his turn's steps asks for "hisTurn": after one that was his whole turn, the battle is at the crowd's turn.
+   */
+  nextStep(when?: StepWhen): DueStep | null {
+    const due = this.dueStep(when);
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
   }
 
-  /** Lights out begins (the clocks stopped): its rounds (see hollowBattle.startLightsOut). */
-  startLightsOut(): LightsOutTest {
-    return hollowBattle.startLightsOut(this.battle);
+  /**
+   * Plays the step due now on this device's engines (solo, the sims, the test kit): a timed one with nobody at the screen (each
+   * person's stand-in input, the bots' from the seed); any other by its own play, or its answer on these engines; the engines
+   * failing, or none: its fallback with no engine (`apply` with no answer). Null: none was due. A timed step begun at a screen
+   * (startStep) is no longer due: its verdict lands with applyStep, the one way for every driver that starts one (solo, the lobby;
+   * begunStep finds it again after a reload); the kit and the sims start and judge it here in one call.
+   */
+  async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
+    const due = this.dueStep(when);
+    return due ? this.runStep(due, engines) : null;
   }
 
-  /** Lights out is over: each player's misses cost them (see hollowBattle.finishLightsOut). Returns what each missed. */
-  finishLightsOut(missed: Readonly<Record<string, number>>): Record<string, number> {
-    return hollowBattle.finishLightsOut(this.battle, missed);
+  /** Plays a step due now (playStep's) on these engines. */
+  private async runStep(due: { step: BossStep; kind: string; owner: number }, engines: readonly EngineLike[]): Promise<StepDone> {
+    const { step, kind, owner } = due;
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
+    const timed = step.timed;
+    if (timed) return this.stepDone(due, this.asBoss(owner, () => (timed.start?.(this.battle), step.apply(this.battle, timed.standIn(this.battle), kind))), fen);
+    // (Another boss's on the side (the dark's move): him in focus only while his rules are asked, never across the engines' wait.)
+    if (step.play && owner === (this.state.focus ?? 0)) return this.stepDone(due, await step.play(this.battle, engines, kind).catch(() => step.apply(this.battle, null, kind)), fen);
+    const ask = this.asBoss(owner, () => step.ask?.(this.battle, kind) ?? null);
+    const answer = ask !== null && step.answer && engines.length ? await step.answer(engines, fen, ask, kind).catch(() => null) : null;
+    return this.stepDone(due, this.asBoss(owner, () => step.apply(this.battle, answer, kind)), fen);
+  }
+
+  /**
+   * Lands the step due now with an answer (the host's online, checked by the step; null: its fallback with no engine), or a timed
+   * step's verdict on everyone's inputs (one begun, startStep, too). `kind`: the one the answer was asked for: one not due now is
+   * dropped (a step of several kinds drops it itself: Alfil's). `only`: solo's verdict, only this person judged (BossStep.apply's).
+   * Null: none was due.
+   */
+  applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen, only?: string): StepDone | null {
+    // (A timed step begun, startStep, its verdict now: Lights out is no longer due from its start.)
+    const due = this.dueStep(when, "verdict");
+    if (!due || (kind !== undefined && kind !== due.kind && due.step.kind === due.kind)) return null;
+    return this.landStep(due, answer, kind ?? due.kind, only);
+  }
+
+  /** Lands a step due now with an answer (applyStep's), checked by the step. */
+  private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
+    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+  }
+
+  /**
+   * A timed step begun (startStep) whose verdict hasn't landed (applyStep), or null: a driver back mid-step (solo's kept game, after a
+   * reload) carries it on from the time kept, never starting it again. nextStep never offers it, nor playStep plays it.
+   */
+  begunStep(): DueStep | null {
+    const due = this.dueStep(undefined, "begun");
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
+  }
+
+  /** What the step due now asks of the host's engines (BossStep.ask: worked out once and kept), or null: it lands at once, or none is due. */
+  stepAsk(when?: StepWhen): unknown {
+    const due = this.dueStep(when);
+    return due ? this.asBoss(due.owner, () => due.step.ask?.(this.battle, due.kind) ?? null) : null;
+  }
+
+  /** A timed step due now begins (the clocks stop): what it sets up (Lights out's rounds), or null. */
+  startStep(): unknown {
+    const due = this.dueStep();
+    const start = due?.step.timed?.start;
+    return start ? this.asBoss(due.owner, () => start(this.battle)) : null;
+  }
+
+  /**
+   * How long a step just played shows (ms) before the battle goes on: one that was his whole turn, his turn's show (the crowd's turn's
+   * moments: bossTurnShowMs); else its moment (powerMomentMs); none: 0.
+   */
+  stepShowMs(done: StepDone, alone = false): number {
+    if (stepIs(done.step.wholeTurn, done.kind) && done.when === "hisTurn" && !this.bossToMove()) return bossTurnShowMs(this.bossView(), alone);
+    const moment = done.step.moment?.(done.result, done.kind);
+    return moment ? powerMomentMs([{ kind: moment as keyof typeof POWER_FX }]) : 0;
+  }
+
+  /**
+   * The step due now and whose it is (`owner`: his place on the side, the order dealt; one boss: 0). `which`: "due", one due; "verdict",
+   * one due or a timed one begun, its verdict to come (applyStep); "begun", only a timed one begun (begunStep).
+   */
+  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn", which: "due" | "verdict" | "begun" = "due"): { step: BossStep; kind: string; owner: number; boss: string } | null {
+    const b = this.state.boss;
+    if (!b?.powers || (when === "hisTurn") !== this.bossToMove()) return null;
+    const f = this.state.focus ?? 0;
+    const n = this.several() ? this.state.bosses!.length : 1;
+    // (A crowd-pick step is any boss's on the side, him in focus first; every other, the boss in focus's: whose turn it is.)
+    for (const i of when === "crowdPick" ? Array.from({ length: n }, (_, k) => (f + k) % n) : [f]) {
+      const hit = this.asBoss(i, () => {
+        for (const step of bossRules(this.state.boss)?.steps ?? []) {
+          if (step.when !== when) continue;
+          const begun = which !== "due" && !!step.timed?.begun?.(this.battle);
+          const due = which === "begun" ? begun : step.due(this.battle) || begun;
+          if (due) return { step, kind: typeof due === "string" ? due : step.kind, boss: this.state.boss!.id ?? "" };
+        }
+        return null;
+      });
+      if (hit) return { ...hit, owner: i };
+    }
+    return null;
+  }
+
+  /**
+   * A step was played (`fen`: the position before it). Several bosses: a move of the side's it made reaches every other boss's
+   * trackers (the hop), and his extra move is named and followed as the side's move, the order going on after him.
+   */
+  private stepDone(due: { step: BossStep; kind: string; owner: number }, result: unknown, fen: string): StepDone {
+    // (Whose it was, before his extra move's refocus: the boss at his place on the side.)
+    const boss = this.asBoss(due.owner, () => this.state.boss?.id ?? "");
+    const moved = due.step.moved?.(result);
+    if (moved) this.followOthers(moved, fen);
+    if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
+    return { kind: due.kind, when: due.step.when, step: due.step, boss, result };
   }
 
   /** Lights out's crowd count so far (see hollowBattle.lightsTally). */
   lightsTally(people: Readonly<Record<string, readonly { found: readonly unknown[]; used?: number }[]>>, ended: number): LightsTally {
     return hollowBattle.lightsTally(this.battle, people, ended);
-  }
-
-  /** Hollow's extra move is due (the crowd failed Lights out, and he has played his own move), or Dash's (a failed Scramble Rush). */
-  extraMoveDue(): boolean {
-    return hollowBattle.extraMoveDue(this.battle) || dashBattle.extraMoveDue(this.battle) || hopperBattle.doubleDue(this.battle);
-  }
-
-  /** The moment his extra move plays as: Dash's "rushExtra", Chub & Chirp's Double hop "doubleHop", Hollow's "extra". */
-  extraMoveKind(): "extra" | "rushExtra" | "doubleHop" {
-    const id = this.state.boss?.id;
-    return id === "dash" ? "rushExtra" : id === "hopper" ? "doubleHop" : "extra";
-  }
-
-  /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine; Double hop's, his best quiet one. */
-  async playExtraMove(engine: EngineLike = this.opts.engines[0]!): Promise<string | null> {
-    const played = await (hopperBattle.doubleDue(this.battle) ? hopperBattle.playDouble(this.battle, engine) : dashBattle.extraMoveDue(this.battle) ? dashBattle.playExtraMove(this.battle, engine) : hollowBattle.playExtraMove(this.battle, engine));
-    this.extraMoveOver(played);
-    return played;
-  }
-
-  /** Plays his extra move (from the host's engine online; see hollowBattle.applyExtraMove, dashBattle's, hopperBattle.applyDouble). Returns it, or null. */
-  applyExtraMove(move: string | null): string | null {
-    const played = hopperBattle.doubleDue(this.battle) ? hopperBattle.applyDouble(this.battle, move) : dashBattle.extraMoveDue(this.battle) ? dashBattle.applyExtraMove(this.battle, move) : hollowBattle.applyExtraMove(this.battle, move);
-    this.extraMoveOver(played);
-    return played;
   }
 
   /**
@@ -1804,47 +1876,6 @@ export class MatchRunner {
     this.asBoss(this.bossIndex("dash"), () => dashBattle.stalled(this.battle, move));
   }
 
-  /** Dash's Scramble Rush is due: it came as this crowd turn began, and the turn waits for it (dashBattle.rushDue). */
-  rushDue(): boolean {
-    return dashBattle.rushDue(this.battle);
-  }
-
-  /**
-   * The Rush is over: each person's placements judged, each bot's from the seed, the verdict (dashBattle.finishRush). `only`
-   * (solo: you): only that player's put-back counts, no bots and no mean (Eric, Nov 8).
-   */
-  finishRush(places: Readonly<Record<string, Readonly<Record<string, unknown>>>>, only?: string): { correct: Record<string, number>; mean: number; held: boolean } {
-    return dashBattle.finishRush(this.battle, places, only);
-  }
-
-  /** Chandy's Dodge is due: it came as this crowd turn began (or from your mate, the battle waiting), and the turn waits for it, round by round (chandyBattle.dodgeDue). */
-  dodgeDue(): boolean {
-    return chandyBattle.dodgeDue(this.battle);
-  }
-
-  /**
-   * Dodge's round on closes: each person's square (by player id; the bots' from the seed), the square played and whether a line hit
-   * the king (chandyBattle.finishDodgeRound): a hit ends the battle, his. Null: no round was due.
-   */
-  finishDodgeRound(votes: Readonly<Record<string, unknown>>): DodgeResult | null {
-    return chandyBattle.finishDodgeRound(this.battle, votes);
-  }
-
-  /** Chandy's queen lock is due at the start of his turn: his whole turn spent aiming (chandyBattle.queenLockDue). */
-  queenLockDue(): boolean {
-    return chandyBattle.queenLockDue(this.battle);
-  }
-
-  /** The queen lock from this device's engines (solo, the sims: the pass guard); her square, or null: none, or it waits. */
-  async playQueenLock(engines: readonly EngineLike[] = this.opts.engines): Promise<string | null> {
-    return chandyBattle.playQueenLock(this.battle, engines);
-  }
-
-  /** The queen lock's aim (the host's pass guard: PASS_WAIT waits a turn, anything else aims); her square, or null. */
-  applyQueenLock(answer: string | null = null): string | null {
-    return chandyBattle.applyQueenLock(this.battle, answer);
-  }
-
   /**
    * The moves the boss to move may make (bossAllowed), but with the test switch ?paint=1 or 2 on a shared floor, for every boss
    * but Smudgy, none of his hidden rook's: the e2e's hidden square then stays his to the end (Nov 27: Grex's engine slid it on
@@ -1877,169 +1908,9 @@ export class MatchRunner {
     return strangerBattle.finisher(this.battle, move);
   }
 
-  /** Boingo's funhouse: he plays the crowd's move this turn (the funhouse's first, once), before the crowd picks. */
-  funhouseDue(): boolean {
-    return boingoBattle.funhouseDue(this.battle);
-  }
-
-  /** The funhouse: the boss picks the crowd's move (a weak but recoverable one) and plays it. */
-  async playFunhouse(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    return boingoBattle.playFunhouse(this.battle, engine);
-  }
-
-  /** Plays the funhouse's move for the crowd (from the host's engine online; see boingoBattle.applyFunhouse). */
-  applyFunhouse(move: string): string {
-    return boingoBattle.applyFunhouse(this.battle, move);
-  }
-
-  /** Big Boy's Big Bounce is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
-  bounceDue(): boolean {
-    return bigboyBattle.bounceDue(this.battle);
-  }
-
-  /** The Big Bounce's candidate positions (him to move): the same list on the server, the host and in solo. */
-  bounceCandidates(): string[] {
-    return bigboyBattle.bounceCandidates(this.battle);
-  }
-
-  /** The Big Bounce, from this device's engines (bounceFrom: the candidates scored, the pick within the loss band). */
-  async playBounce(engines: readonly EngineLike[] = this.opts.engines): Promise<BounceResult> {
-    return bigboyBattle.playBounce(this.battle, engines);
-  }
-
-  /** The Big Bounce lands (from the host's engine online; see bigboyBattle.applyBounce). */
-  applyBounce(pick: string | null, loss: number | null = null): BounceResult {
-    return bigboyBattle.applyBounce(this.battle, pick, loss);
-  }
-
-  /**
-   * Alfil's turn begins with a step (alfilBattle.step: the Mammoth Slam, the fusion of his last cast, a new cast), or
-   * null. Several can come one after another, each its own screen, then his move; the fusion is his move (his turn
-   * ends with it: bossToMove() is false after it, unless it failed).
-   */
-  alfilStep(): AlfilStep | null {
-    return alfilBattle.step(this.battle);
-  }
-
-  /** The positions the step's engine pick weighs (the cast's pairs, the fusion's squares, the Slam's lifts): the same on the server, the host and in solo. */
-  alfilCandidates(): string[] {
-    return alfilBattle.candidates(this.battle);
-  }
-
   /** His fusion's look ahead: its squares weighed with the Slam's pieces down when they land right after it (alfilBattle.fusionAhead); null: none. */
   alfilFusionAhead(): ((fen: string) => string) | null {
     return alfilBattle.fusionAhead(this.battle);
-  }
-
-  /** The step needs an engine's pick: a cast with a choice, a fusion or a Slam with a way to go to weigh (else it lands at once). */
-  alfilNeedsEngine(): boolean {
-    return alfilBattle.needsEngine(this.battle);
-  }
-
-  /** The step, from this device's engines (the cast's pair and the fusion's square: fuseFrom; the fusion's wait: the pass guard; the Slam's lift: slamFrom); null: nothing came of it. */
-  async playAlfil(engines: readonly EngineLike[] = this.opts.engines): Promise<AlfilStep | null> {
-    return alfilBattle.play(this.battle, engines);
-  }
-
-  /**
-   * The step lands (from the host's engine online: one of the candidates, else the cast's first pair, the fusion's first
-   * square or nothing; alfilBattle.apply). `step`: the one the pick was asked for (another now: the pick is dropped).
-   * Null: nothing came of it.
-   */
-  applyAlfil(pick: string | null, loss: number | null = null, step: AlfilStep | null = null): AlfilStep | null {
-    return alfilBattle.apply(this.battle, pick, loss, step);
-  }
-
-  /**
-   * Chub & Chirp's Leapfrog is due: his turn begins and a pawn of his can hop over one of the crowd's, or his Pawn Bounce (the
-   * crowd's double push just played knocked back a square: one a turn, the bounce first; hopperBattle.due). Either comes before
-   * his move: he moves after it.
-   */
-  hopDue(): boolean {
-    return hopperBattle.due(this.battle);
-  }
-
-  /** The hop's candidate positions (one per hop he could make): the same on the server, the host and in solo. */
-  hopCandidates(): string[] {
-    return hopperBattle.candidates(this.battle);
-  }
-
-  /** The hop needs an engine's pick: more than one pawn can hop (one alone hops at once). */
-  hopNeedsEngine(): boolean {
-    return hopperBattle.needsEngine(this.battle);
-  }
-
-  /** The hop, from this device's engines (hopFrom: the one best for him), or the Pawn Bounce; null: none was due. */
-  async playHop(engines: readonly EngineLike[] = this.opts.engines): Promise<HopperStep | null> {
-    const before = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.hopped(await hopperBattle.play(this.battle, engines), before);
-  }
-
-  /** The hop (from the host's engine online: one of the candidates, else the first; hopperBattle.apply), or the Pawn Bounce; null: none was due. */
-  applyHop(pick: string | null): HopperStep | null {
-    const before = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.hopped(hopperBattle.apply(this.battle, pick), before);
-  }
-
-  /**
-   * Several bosses: the hop moved a pawn of the side's, the Pawn Bounce one of the crowd's (`fenBefore`: the position before it): it
-   * reaches every other boss's trackers as a move (Chandy's lock on the bounced pawn follows it).
-   */
-  private hopped(hop: HopperStep | null, fenBefore: string): HopperStep | null {
-    // (The hop-around moves nothing on the board.)
-    if (hop && "from" in hop) this.followOthers(`${hop.from}${hop.to}`, fenBefore);
-    return hop;
-  }
-
-  /**
-   * Chub & Chirp's Carrot Patch is due: the start of his turn after its warning (or the test trigger), once a battle
-   * (carrotBattle.due). The cast is his whole turn: no move of his follows it. Not when it waited this turn (the pass
-   * guard): then his move.
-   */
-  carrotDue(): boolean {
-    return carrotBattle.due(this.battle);
-  }
-
-  /** The cast from this device's engines (solo, the sims: castAnswer, the pass guard); null: none was due, or it waits. */
-  async playCarrots(engines: readonly EngineLike[] = this.opts.engines): Promise<CarrotPatch | null> {
-    return carrotBattle.play(this.battle, engines);
-  }
-
-  /**
-   * The Carrot Patch's cast (the placement the same on the server, the host and in solo): `answer` PASS_WAIT (the host's
-   * pass guard) waits a turn, anything else or none casts; null: none was due, or it waits.
-   */
-  applyCarrots(answer: string | null = null): CarrotPatch | null {
-    return carrotBattle.apply(this.battle, answer);
-  }
-
-  /**
-   * Smudgy's Repaint is due: the start of his turn after its warning (or the test trigger), his forced moves done, a pair
-   * he could paint (smudgyBattle.repaintDue). It's his whole turn: no move of his follows it. Not when it waited this turn
-   * (no pair in the band): then his move.
-   */
-  repaintDue(): boolean {
-    return smudgyBattle.repaintDue(this.battle);
-  }
-
-  /** The Repaint's candidate positions (one per pair, the crowd to move): the same on the server, the host and in solo. */
-  repaintCandidates(): string[] {
-    return smudgyBattle.candidates(this.battle);
-  }
-
-  /** The Repaint's pick may fall outside the band: the test switch's first, or the admins' trigger. */
-  repaintAny(): boolean {
-    return smudgyBattle.any(this.battle);
-  }
-
-  /** The Repaint from this device's engines (repaintFrom); null: none was due, or no pair in the band (he moves). */
-  async playRepaint(engines: readonly EngineLike[] = this.opts.engines): Promise<RepaintResult | null> {
-    return smudgyBattle.play(this.battle, engines);
-  }
-
-  /** The Repaint (from the host's engine online: one of the candidates; anything else, none now, and he moves). */
-  applyRepaint(pick: string | null, gain: number | null = null): RepaintResult | null {
-    return smudgyBattle.apply(this.battle, pick, gain);
   }
 
   /** Birdie's train: the square it warned this crowd turn, whose piece left there is smashed (the score jobs' `train`), or null. */
@@ -2081,38 +1952,6 @@ export class MatchRunner {
    */
   clockNow(): number {
     return this.opts.clock ? this.opts.clock() : (this.state.boss?.crowdMoves ?? 0) * BOSS_POWERS.seedEverySec * 1000;
-  }
-
-  /**
-   * The hippo gardener's watering is due: the start of his turn after its warning (or the admins' trigger), not waiting
-   * after this crowd move (gardenerBattle.due). It's his whole turn: no move of his follows it. Not when it waits (the pass
-   * guard, no answer): then his move.
-   */
-  waterDue(): boolean {
-    return gardenerBattle.due(this.battle);
-  }
-
-  /**
-   * What the watering needs placed (the boss request's `water`): the seeds' rolls, taken the first time it's asked for and
-   * kept, the plain plants on the board, the order of the squares tried. Null when none is due.
-   */
-  waterAsk(): WaterAsk | null {
-    return gardenerBattle.ask(this.battle);
-  }
-
-  /** The watering comes even when it would lose him real material (the test switch's first, the admins' trigger, or the guard has held it ultWaitMax times). */
-  waterAny(): boolean {
-    return gardenerBattle.any(this.battle);
-  }
-
-  /** The watering from this device's engines (waterFrom); null: none was due, or it waits (he moves). */
-  async playWater(engines: readonly EngineLike[] = this.opts.engines): Promise<WaterResult | null> {
-    return gardenerBattle.play(this.battle, engines);
-  }
-
-  /** The watering (online the host's answer, checked: waterCheck); anything else, none now, and he moves. */
-  applyWater(answer: string | null, gain: number | null = null): WaterResult | null {
-    return gardenerBattle.apply(this.battle, answer, gain);
   }
 
   /**
@@ -2651,7 +2490,7 @@ export class MatchRunner {
    * Several bosses: who comes into focus now, from the battle as it stands. The bosses to move: one whose move comes out of turn
    * (BossRules.outOfTurn: Wrangler's reply to the showdown's duel, Folio's move again after Revision), else the boss after the one
    * who moved last. The crowd to move: the boss after the one who moved (his turn change), or Hollow himself while his second
-   * move is due (Lights out failed: his turn again before the next boss's), or the boss whose ultimate couldn't wait and came as
+   * move is due (a step that holds the focus, BossStep.holdsFocus: Lights out failed, his turn again before the next boss's), or the boss whose ultimate couldn't wait and came as
    * this crowd turn began (BossRules.ultimateNow, read from him as at his own turn change; no boss uses it since Nov 26). The
    * order goes on from the boss after whoever moved.
    */
@@ -2665,7 +2504,7 @@ export class MatchRunner {
       const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.outOfTurn?.(b, board));
       return k < 0 ? next : (f + k) % n;
     }
-    if (this.asBoss(moved, () => hollowBattle.extraMoveDue(this.battle))) return moved;
+    if (this.asBoss(moved, () => !!this.state.boss?.powers && !!bossRules(this.state.boss)?.steps?.some((x) => x.holdsFocus && x.when === "crowdTurn" && x.due(this.battle)))) return moved;
     const f = this.state.focus ?? 0;
     const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.ultimateNow && b.powers.ultAt === b.powers.turn);
     return k < 0 ? next : (f + k) % n;

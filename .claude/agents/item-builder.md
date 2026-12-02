@@ -36,8 +36,8 @@ If a request needs gameplay, engine or protocol changes, say so and stop; that's
    present: tell Eric the new numbers in one line. A boss's ride goes in with its boss crate (`BOSS_CRATES`), in the same PR:
    the Welcome Crate knows a ride is an admins-first boss's only through its crate, and lists it to everyone otherwise.
 3. **Draw it** in `Items.tsx`: one component, added to `ITEM_ART`. Conventions:
-   - Draw on the pawn's 100 × 100 square. The cburnett pawn: head top y 20, head center (50, 29), radius 9, the neck
-     about y 35–38, collar to about y 47, base about y 88, body width about x 25–75. `PAWN_PATH` is the pawn itself.
+   - Draw on the pawn's 100 × 100 square. The pawn (ours, `scripts/pieces/build.mjs`): head top y 20, head center (50, 29), radius 9, the neck
+     about y 34, its round collar to about y 57, base about y 88, body width about x 25–75. `PAWN_PATH` is the pawn itself.
    - Painted parts go through `<Region p={p} name="…" d={[paths]} />`. A region gets the color, the blemish blotches
      and the shine for free. Give each region a distinct `name` (it seeds the blotches). Use `p2` for a second color.
    - Fixed parts (white fur, coal, brick, ice) are plain paths with `{...LINE}` outlines. Use `lw(n)` for any other

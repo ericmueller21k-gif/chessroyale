@@ -7,18 +7,18 @@ test("home: the live line comes from the server, the RANKED row changes the line
   await named(page, "Eric");
   await page.goto("/");
   // The logo you can see: the top bar's on a phone, the side menu's on a computer (both are in the page).
-  await expect(page.locator(".fd-logo").filter({ visible: true })).toHaveText("HunChess");
+  await expect(page.locator(".fd-logo").filter({ visible: true })).toHaveText("HunChess™");
   // Your profile: the top bar's pawn on a phone, the side menu's Profile on a computer (the right column's pawn went, Nov 7).
   if (test.info().project.name === "desktop") await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).toBeVisible();
   else await expect(page.getByRole("button", { name: "View profile", exact: true })).toBeVisible();
   await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
-  // The live line: you're online (the app told the server you're here).
-  const line = page.getByRole("status").filter({ hasText: "online" });
-  await expect(line).toBeVisible();
+  // The live line: the games played today (Eric, Nov 28: the online count hidden, LIVE_LINE.showOnline; the server still counts you).
+  const line = page.getByRole("status").filter({ hasText: "played today" });
+  await expect(line).toBeVisible({ timeout: 20_000 });
   const before = await live(page);
   expect(before.online).toBeGreaterThanOrEqual(1);
   // (Other tests' players come and go, so the number itself can move between two looks.)
-  await expect(line).toContainText(/[1-9]\d* online/);
+  await expect(line).not.toContainText(/online/);
   // Someone else waiting in the queue shows up in the count within a few seconds. (Bots off, so they stay in it: with
   // bots they'd be in a match by the fill time, 8 s here, and the line, asked every 5 s, could miss the count between
   // two looks: docs/decisions/2026-10-15-flaky-e2e-batch.md.)
@@ -28,8 +28,12 @@ test("home: the live line comes from the server, the RANKED row changes the line
   await pickMode(other);
   await other.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(async () => (await live(page)).queue, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
-  await expect(line).toContainText(/[1-9]\d* in queue/, { timeout: 10_000 });
   await other.close();
+  // The line itself (Eric, Nov 28): online and the games played in the last 24 hours, the server's count ("matches running" and the
+  // queue left it), thousands with a comma; the same words read aloud.
+  expect(typeof (await live(page)).gamesToday).toBe("number");
+  await expect(line).toHaveText(/^\d{1,3}(,\d{3})* games? played today$/);
+  await expect(line).toHaveAttribute("aria-label", /^\d{1,3}(,\d{3})* games? played today$/);
   // The line above PLAY (it was under it until Oct 28) follows the RANKED row's pick (50 v 50 · 1 v 1 · Squads; Eric, Oct 16). Squads: PLAY is its
   // solo queue or a party, picked in the panel in the Matchmaking row's place.
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio")).toHaveText([/^50 v 50/, /^1 v 1/, /^Squads/]);
@@ -72,7 +76,7 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   // (SQUADS, Nov 5: Quick board jump, always there, after the board's choices.)
   // (CHAT, Nov 7: the chat's opt-in, before Quick chat.)
   // (THE APP, Nov 20, Eric: "in the settings ... somewhere near the top": installing the app, first.)
-  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "PRIVACY AND TERMS"]);
+  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP"]);
   // Gone (Eric, Oct 15): practice mode and the eval bar for players, the pre-game votes' and Classic's opening moves'
   // switches, the sound lab (its choice is the Reveal sound picker).
   await expect(page.getByRole("switch", { name: /Practice mode|Eval bar|Pre-game votes/ })).toHaveCount(0);
@@ -93,7 +97,8 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   // shown, switched off and not tappable).
   await asAdmin(page);
   await page.reload();
-  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "PRIVACY AND TERMS", "TESTING"]);
+  // (EMAIL, Dec 2: the two email choices, for anyone with an account, before Testing.)
+  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TESTING"]);
   const practice = page.getByRole("switch", { name: /Practice mode/ });
   await expect(practice).not.toBeChecked();
   await expect(page.getByRole("switch", { name: /Eval bar/ })).not.toBeChecked();
@@ -155,7 +160,7 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   expect(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test("computer: a side menu, the center and a live panel; the phone keeps one column", async ({ page, browser }) => {
+test("computer: a side menu, the center and a live panel; the phone keeps one column", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "Menu" });
@@ -166,7 +171,7 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
     return;
   }
   await expect(menu).toBeVisible();
-  await expect(panel.getByRole("status")).toContainText("online");
+  await expect(panel.getByRole("status")).toContainText("played today", { timeout: 20_000 });
   // The menu goes where the home screen's buttons go.
   await menu.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -187,12 +192,7 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
   const hero = (await page.locator(".fd-hero").boundingBox())!;
   const play = (await page.getByRole("button", { name: "PLAY", exact: true }).boundingBox())!;
   expect(play.x).toBeGreaterThan(hero.x + hero.width - 1);
-  // A match being played counts on the column's live line under FRIENDS (its "Playing now" list went, Nov 7: Eric's mockup).
-  const other = await (await browser.newContext()).newPage();
-  await other.goto("/?pool=panel");
-  await pickMode(other);
-  await other.getByRole("button", { name: "PLAY", exact: true }).click();
-  await expect(panel.locator(".rc-online")).toContainText(/ · [1-9]\d* match(es)? · /, { timeout: 40_000 });
-  await other.close();
+  // The column's live line under FRIENDS (its "Playing now" list went, Nov 7): online and the games played today (Eric, Nov 28).
+  await expect(panel.locator(".rc-online")).toHaveText(/^\d{1,3}(,\d{3})* games? played today$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

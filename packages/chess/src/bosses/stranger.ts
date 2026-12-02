@@ -11,11 +11,12 @@
  *   None fits: it waits a turn. One strike at a time.
  * - Frozen for freezeTurns crowd turns (that turn: it can't move, nor castle with it: held on the board layer, as Ginger's freeze);
  *   then thawed for fleeTurns turns, the crowd's chance to move it off; then, as the last of those moves lands (the start of his
- *   turn, afterCrowdMove), the tile burns whatever stands on it: the crowd's piece left there or one moved onto it, his own piece too
- *   ("whatever's on it"). Never a king (spared), and never a loss that leaves a position no game can have (`frostfireOutcome`: a king
- *   opened to attack, his king checked by the gap, a promotion handed to him, no move left for him: spared). A base on the board.
+ *   turn, afterCrowdMove), the tile burns the crowd's piece on it: the one left there or one moved onto it. His own piece there is
+ *   spared, as a king is (Eric, Nov 29: "No, his pieces should not burn"; the storm's fire marks the same), and so is a loss that leaves
+ *   a position no game can have (`frostfireOutcome`: a king opened to attack, his king checked by the gap, a promotion handed to him,
+ *   no move left for him). A base on the board.
  * - The judge counts what the burn takes on the flee turn: the crowd's piece left there as gone (its value at burnPawnLogit log-odds
- *   a pawn, the fire's way), his piece left there as a gain; and it always scores the moves that save the piece. The frozen turn and
+ *   a pawn, the fire's way), his piece there as nothing; and it always scores the moves that save the piece. The frozen turn and
  *   the flee turn don't count for fair play (powerTurn), and the God King's Last Stand sits out on them.
  *
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
@@ -78,7 +79,7 @@ export const FINISHER_TEST = {
 export const FINISHER_BLOCK_MS = 1800;
 
 /**
- * The material he lost (pawn 1 ... queen 9) since before the crowd's last move: a piece of his taken by it, or burnt as his turn began. 0
+ * The material he lost (pawn 1 ... queen 9) since before the crowd's last move: a piece of his taken by it (his pieces never burn). 0
  * when the board has just gone back past it (Folio's Revision: a base that goes back, `from`), as bossBeat reads it.
  */
 export function hisLoss(board: { fen: string; history: readonly string[]; bases?: readonly Base[] | null }, crowd: Side): number {
@@ -158,22 +159,23 @@ export interface FrostfireOutcome {
   /** The piece it reached: its kind and whose. */
   piece: string;
   side: Side;
-  /** Not burnt: a king, or a loss that would leave a position no game can have. */
+  /** Not burnt: a king, a piece of his, or a loss that would leave a position no game can have. */
   spared?: true;
 }
 
 /**
  * The burn on `square` after the crowd's move (`fen`, him to move): null when nothing stands there. A king is spared (kings never
- * burn). Any other piece, either side's, is taken off the board (the en passant square as the engine keeps it), unless that would
- * leave a position no game can have: the crowd's king attacked (the side not to move in check), his king checked by the gap, a
- * promotion handed to him he didn't have, or no move left for him; then `spared`. Never called once the game is over on the board.
+ * burn), and so is a piece of his, the side to move (Eric, Nov 29: "No, his pieces should not burn"). The crowd's piece is taken off
+ * the board (the en passant square as the engine keeps it), unless that would leave a position no game can have: the crowd's king
+ * attacked (the side not to move in check), his king checked by the gap, a promotion handed to him he didn't have, or no move left
+ * for him; then `spared`. Never called once the game is over on the board.
  */
 export function frostfireOutcome(fen: string, square: string): FrostfireOutcome | null {
   const piece = pieceAt(fen, square);
   if (!piece) return null;
   const side = piece.color as Side;
-  if (piece.type === "k") return { fen, piece: "k", side, spared: true };
   const mover = sideToMove(fen);
+  if (piece.type === "k" || side === mover) return { fen, piece: piece.type, side, spared: true };
   let after: string;
   try {
     after = keptEnPassant(withoutPiece(fen, square));
@@ -199,8 +201,8 @@ export interface BurnResult {
 
 /**
  * The burn of several squares at once after the crowd's move (`fen`, him to move): the storm's fire marks (and the Frostfire's tile, one
- * square). Each square in turn, by name, on the position the ones before it left: frostfireOutcome's rules for each (a king, or a loss no
- * game can have, spared). Returns the position after them all and each square's outcome.
+ * square). Each square in turn, by name, on the position the ones before it left: frostfireOutcome's rules for each (a king, a piece of
+ * his, or a loss no game can have, spared). Returns the position after them all and each square's outcome.
  */
 export function burnAll(fen: string, squares: readonly string[]): { fen: string; burnt: BurnResult[] } {
   let now = fen;
@@ -225,8 +227,8 @@ const lossMemo = new Map<string, number>();
 
 /**
  * What a crowd move (`fen`, the crowd to move) leaves to the burn on `squares` (the Frostfire's tile, or the storm's fire marks): the value
- * of the crowd's pieces it would burn (pawn 1 ... queen 9), less the value of his pieces it would burn; 0 when nothing burns, it's spared,
- * or the game is over after the move.
+ * of the crowd's pieces it would burn (pawn 1 ... queen 9); 0 when nothing of the crowd's burns (his pieces never do), it's spared, or the
+ * game is over after the move.
  */
 export function burnLoss(fen: string, move: string, squares: string | readonly string[], crowd: Side): number {
   const list = squaresOf(squares);
@@ -237,7 +239,7 @@ export function burnLoss(fen: string, move: string, squares: string | readonly s
   let loss = 0;
   try {
     const after = applyMove(fen, move);
-    if (!positionOver(after)) for (const b of burnAll(after, list).burnt) if (b.piece && !b.spared) loss += (b.side === crowd ? 1 : -1) * (VALUE[b.piece] ?? 0);
+    if (!positionOver(after)) for (const b of burnAll(after, list).burnt) if (b.piece && !b.spared && b.side === crowd) loss += VALUE[b.piece] ?? 0;
   } catch {
     loss = 0;
   }
@@ -246,7 +248,7 @@ export function burnLoss(fen: string, move: string, squares: string | readonly s
   return loss;
 }
 
-/** A move's expected score with what the burn takes off (burnPawnLogit log-odds a pawn of value; his piece burnt: as much added). */
+/** A move's expected score with what the burn takes off the crowd (burnPawnLogit log-odds a pawn of value; his pieces never burn). */
 export function burnExpected(expected: number, lost: number, s: Pick<StrangerSettings, "burnPawnLogit"> = BOSS_POWERS.stranger): number {
   if (!lost) return expected;
   return 1 / (1 + Math.exp(-(logit(expected) - lost * s.burnPawnLogit)));
@@ -386,9 +388,9 @@ export function icePick(fen: string, top: readonly MoveScore[], order: number, s
 }
 
 /**
- * The fire turn's pick: `fireMarks` squares (3 or 4, from the seed) marked to burn whatever stands on them after the crowd's move. Never
- * on his pieces or the crowd's king; at most one of the crowd's pieces, the one the engine's best move moves (it has to find that move,
- * or a decent one, to save it), the rest on empty squares the crowd's moves could land on (never where its best move lands). Kept when
+ * The fire turn's pick: `fireMarks` squares (3 or 4, from the seed) marked to burn the crowd's pieces on them after its move (his never
+ * burn). Never on his pieces or the crowd's king; at most one of the crowd's pieces, the one the engine's best move moves (it has to find
+ * that move, or a decent one, to save it), the rest on empty squares the crowd's moves could land on (never where its best move lands). Kept when
  * the fairness check passes (each move's score less what the burn takes, the judge's way: burnExpected); up to `stormTries` picks, with
  * and without that piece by turns; then the milder one: one mark fewer, all on empty squares where none of its top three moves land.
  */
@@ -555,11 +557,13 @@ const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSetting
 };
 
 /**
- * The Stranger: his Frostfire strike freezes your best piece for a turn, then its tile burns whatever is left on it; his Storm of Two
- * Worlds (the rage meter's, at most stormMax a battle) gives you three turns of ice and fire, the engine leaving you a good move each.
+ * The Stranger: his Frostfire strike freezes your best piece for a turn, then its tile burns your piece left on it (never his); his Storm
+ * of Two Worlds (the rage meter's, at most stormMax a battle) gives you three turns of ice and fire, the engine leaving you a good move each.
  */
 export const STRANGER: BossRules = {
   id: "stranger",
+  // (What plays while he thinks, his thinking waiting for it: his block, his finisher. BossRules.turnHoldMs.)
+  turnHoldMs: (view) => strangerTurnMs(view),
   // (The trigger waits for his move: each storm turn's pick comes with it.)
   triggerAtHisTurn: true,
   // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed.
@@ -746,9 +750,9 @@ export const strangerBattle = {
   },
 
   /**
-   * After the crowd's move with him to move: the strike's tile burns as crowd move `burnAt` lands (frostfireOutcome: whatever stands there,
-   * a king or a loss no game can have spared; nothing there, the tile burns empty). A base on the board where it changes it. Nothing
-   * once the battle is decided, the game is over on the board, or at the move cap.
+   * After the crowd's move with him to move: the strike's tile burns as crowd move `burnAt` lands (frostfireOutcome: the crowd's piece
+   * there; a king, his piece or a loss no game can have spared; nothing there, the tile burns empty). A base on the board where it
+   * changes it. Nothing once the battle is decided, the game is over on the board, or at the move cap.
    */
   afterCrowdMove(b: Battle): void {
     const boss = b.state.boss;
@@ -804,8 +808,8 @@ export const strangerBattle = {
   },
 
   /**
-   * After the crowd's move on a fire turn of the storm (crowd move `pick.turn`): each marked square burns whatever stands on it (burnAll: a
-   * king or a loss no game can have spared), his pieces too; `stormBurn` as his turn begins, a base on the board where it changed it.
+   * After the crowd's move on a fire turn of the storm (crowd move `pick.turn`): each marked square burns the crowd's piece on it (burnAll:
+   * a king, his piece or a loss no game can have spared); `stormBurn` as his turn begins, a base on the board where it changed it.
    * Nothing once the battle is decided, the game is over on the board, or at the move cap.
    */
   stormBurn(b: Battle): void {

@@ -294,7 +294,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "birdie", name: "Birdie", icon: "🐦", kit: "Birdie", offset: -250, powers: { passive: "train", ultimate: "fall" } },
   // The Stranger (working id "stranger"; Eric, Nov 27; his rules: bosses/stranger.ts; docs/decisions/2026-11-27-stranger-rules.md): his
   // Frostfire strike every few of his turns (the crowd's most valuable piece but the king frozen for your next turn, thawed the turn
-  // after, your one chance to move it off; then the tile burns whatever is on it, never a king); his ultimate, the Storm of Two Worlds
+  // after, your one chance to move it off; then the tile burns your piece on it, never his nor a king); his ultimate, the Storm of Two Worlds
   // (Eric, Nov 27; `storm`, up to twice a battle): three of your turns, Ice and Fire by turns, the engine leaving you a good move each.
   // Unlocked by beating him on a Battle Tower floor (`unlock`: BATTLE_TOWER.bossFloors, 10, 30 and 50, his alone); no building in town.
   { id: "stranger", name: "The Stranger", icon: "⚔️", kit: "Stranger", offset: -250, powers: { passive: "frostfire", ultimate: "storm" }, unlock: "tower" },
@@ -942,10 +942,10 @@ export interface BirdieState {
  * - `next`: the first crowd turn whose start may bring his next Frostfire strike (BOSS_POWERS.stranger.strikeFrom, then strikeEvery
  *   turns after the last strike's). A turn with no piece to strike moves it on a turn.
  * - `strike`: the strike under way, cast as crowd turn `turn` began (after his move) on the crowd's piece on `square` (`piece` its
- *   kind): frozen through crowd turn `frozenUntil`; its tile burns whatever stands on it as crowd move `burnAt` lands (the start of
+ *   kind): frozen through crowd turn `frozenUntil`; its tile burns the crowd's piece on it as crowd move `burnAt` lands (the start of
  *   his turn). Cleared once it has burnt. Null: none.
- * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a piece
- *   whose loss would leave a position no game can have (a king, too, always spared); nothing there: neither.
+ * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a king or a
+ *   piece of his (always spared), or one whose loss would leave a position no game can have; nothing there: neither.
  */
 export interface StrangerState {
   next: number;

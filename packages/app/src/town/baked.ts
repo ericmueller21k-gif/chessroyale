@@ -1,9 +1,11 @@
 /**
  * Chess Town's pictures as the build baked them, loaded (Nov 28, the town's structure, phase 1: DESIGN.md §2,
  * docs/decisions/2026-11-28-town-load-baked.md, 2026-11-28-town-no-device-painting.md). The build paints every picture the town draws
- * that is the same for every player (pictures.ts, scripts/bake-town.ts) into files: a PNG a group's page, and a manifest. Here the
- * loading screen fetches the manifest and this town's files (baked-files.ts; the service worker keeps them), has the browser decode
- * them off the main thread, and hands them to the painter whole (`Painter.adopt`): nothing is painted on the device.
+ * that is the same for every player (pictures.ts, scripts/bake-town.ts) into files: a PNG a district's page, and a manifest. Here the
+ * loading screen fetches the manifest and the files this town draws its first frames from (baked-files.ts; the service worker keeps
+ * them), has the browser decode them off the main thread, and hands them to the painter whole (`Painter.adopt`): nothing is painted on
+ * the device. By district since phase 4 (Nov 29: district-load.ts says which files): the full pages of the districts within the
+ * camera's reach and `common`'s, the other districts' far copies; a district's full page comes later, between frames (`load`).
  *
  * Each picture is a canvas standing in for it (keep-pictures.ts `PageIO.standIn`: empty until something asks for its pixels), asked for
  * by name (`pic`): render.ts's `plan` puts one in each picture's place. With them come each roof's and glow's pieces, each animation's
@@ -11,46 +13,49 @@
  *
  * Memory (phase 1c, the review of 1b, S6): once the painter has uploaded the files whole they're let go (`release`: 145 to 160 MB of
  * decoded pixels, held beside the GPU's copy until then). A picture's pixels, should a 2D context still ask for them, are read back
- * from the GPU. After a lost WebGL context the files are fetched and decoded again (`reopen`: the service worker has them) and handed
- * to the painter again.
+ * from the GPU. After a lost WebGL context the files that were on the GPU are fetched and decoded again (`load`: the service worker has
+ * them) and handed to the painter again.
  *
- * All or nothing, and no other way to make them (phase 1c: the device no longer paints): the manifest unread, a file that didn't come,
- * didn't decode or isn't its size after its retries (`TOWN_PICTURES.retryMs`: asked for again, twice), or a picture this town draws
- * not in the manifest (`takeBaked` in render.ts), and the loading card says the town didn't load, with Retry, the page saying why once
- * (`TOWN_BAKED_FALLBACK`, problems.ts). So does a load where nothing arrives for `TOWN_PICTURES.stallMs` (a connection that hangs):
+ * The loading screen's files are all or nothing, and there's no other way to make them (phase 1c: the device no longer paints): the
+ * manifest unread, a file that didn't come, didn't decode or isn't its size after its retries (`TOWN_PICTURES.retryMs`: asked for
+ * again, twice), or a picture this town draws not in the manifest (`takeBaked` in render.ts), and the loading card says the town
+ * didn't load, with Retry, the page saying why once (`TOWN_BAKED_FALLBACK`, problems.ts). (A district's full page that fails later is
+ * no failure of the town: its far copy stays, and it's asked for again.) So does a load where nothing arrives for `TOWN_PICTURES.stallMs` (a connection that hangs):
  * the loading screen never waits on a request that will never answer. The town closing mid-load stops the fetching and decoding.
  */
 import { TOWN_PICTURES, type TownBakedFallback } from "@chessroyale/core";
 import type { PageIO, Page } from "./keep-pictures.ts";
-import type { AtlasPage, Painter } from "./paint.ts";
-import { filesOf, type TownKind, type TownManifest } from "./manifest.ts";
+import type { AtlasPage } from "./paint.ts";
+import type { TownKind, TownManifest } from "./manifest.ts";
 
-/** The baked town, loaded: its manifest and this town's files, decoded. */
+/** The baked town, loaded: its manifest and the files of this town's it has fetched, decoded while they're open. */
 export interface Baked {
   readonly manifest: TownManifest;
-  /** How many files it fetched, and their bytes. */
+  readonly kind: TownKind;
+  /** How many files it has fetched (each counted once), and their bytes. */
   readonly files: number;
   readonly bytes: number;
-  /** Whether picture `name` is here: in the manifest, on a file this town fetched. */
+  /** Whether picture `name` is this town's: in the manifest, on a file a town of this kind draws from. */
   has(name: string): boolean;
   /** A canvas standing in for picture `name`: a new one each call (the device kept a canvas a painting), empty until its pixels are asked for. */
   pic(name: string): HTMLCanvasElement;
-  /** Whether its decoded files are in memory now (until `release`, and again after `reopen`). */
+  /** Whether any decoded file is in memory now (until `release`, and again after `load`). */
   readonly open: boolean;
-  /** The files and the pictures standing in on each so far, for the painter to upload whole (`Painter.adopt`). While `open` only. */
-  pages(): AtlasPage[];
-  /** Puts a picture's pixels on its canvas now, if they aren't yet (the painter's `fill`): false if they can't be read just now. */
-  fill(c: HTMLCanvasElement): boolean;
   /**
-   * Lets go of the decoded files, the painter holding them whole: from here a picture's pixels, should something still ask for them,
-   * are `read(c)` (the painter's: what the GPU holds for it, null if it can't say just now).
+   * The decoded files in memory (`only`: those of these) and the pictures standing in on each so far, for the painter (`Painter.adopt`):
+   * a far copy's pictures at their places on it, half size.
    */
-  release(read: (c: HTMLCanvasElement) => ImageData | null): void;
+  pages(only?: readonly number[]): AtlasPage[];
   /**
-   * Fetches and decodes its files again (after a lost context: the painter needs them once more). "ok", else why not (as `loadBaked`),
-   * or null: stopped (`closed`).
+   * Fetches and decodes these files (their indexes in the manifest; those open already are left): a district's page between frames,
+   * or what was on the GPU, again, after a lost context. "ok", else why not (as `loadBaked`), or null: stopped (`closed`). All or none.
    */
-  reopen(net: BakedNet, o?: LoadBaked): Promise<"ok" | TownBakedFallback | null>;
+  load(files: readonly number[], net: BakedNet, o?: LoadBaked): Promise<"ok" | TownBakedFallback | null>;
+  /**
+   * Lets go of the decoded files (`only`: of these), the painter holding them whole: from here a picture's pixels, should something
+   * still ask for them, are `read(c)` (the painter's: what the GPU holds for it, null if it can't say just now).
+   */
+  release(read: (c: HTMLCanvasElement) => ImageData | null, only?: readonly number[]): void;
   /** Lets go of the decoded files (the town closing: a picture still empty stays so). */
   close(): void;
 }
@@ -67,6 +72,8 @@ export interface BakedNet {
 }
 
 export interface LoadBaked {
+  /** (`loadBaked`) The files to fetch with the manifest, once it's read: what the first frames are drawn from (district-load.ts `first`). */
+  first?: (m: TownManifest) => readonly number[];
   /** The share of its bytes in and decoded so far (0 to 1), as each file lands. */
   onShare?: (share: number) => void;
   /** Aborted as the town closes: nothing more is fetched or decoded, and null comes back (not a failure: nothing to report). */
@@ -232,9 +239,9 @@ async function pagesOf(m: TownManifest, want: readonly number[], net: BakedNet, 
 }
 
 /**
- * The baked town for a town of this `kind`. Else why not (`TOWN_BAKED_FALLBACK`: the loading card then says the town didn't load): the
- * manifest unread, a file that didn't come, didn't decode or isn't its size (each asked for three times in all), or nothing arriving
- * for `stallMs`. Null: the town closed meanwhile.
+ * The baked town for a town of this `kind`, with the files `o.first` names fetched and decoded. Else why not (`TOWN_BAKED_FALLBACK`:
+ * the loading card then says the town didn't load): the manifest unread, a file that didn't come, didn't decode or isn't its size
+ * (each asked for three times in all), or nothing arriving for `stallMs`. Null: the town closed meanwhile.
  */
 export async function loadBaked(kind: TownKind, net: BakedNet, io: PageIO | null, o: LoadBaked = {}): Promise<Baked | TownBakedFallback | null> {
   if (o.closed?.aborted) return null;
@@ -244,30 +251,41 @@ export async function loadBaked(kind: TownKind, net: BakedNet, io: PageIO | null
       () => "manifest",
       async () => (await net.manifest(ask)) ?? Promise.reject(new Error("manifest")),
     );
-    const want = filesOf(m, kind);
+    const want = [...(o.first?.(m) ?? m.files.flatMap((f, i) => (f.towns.includes(kind) && !f.far ? [i] : [])))];
     const pages = await pagesOf(m, want, net, io, o, ask, again, stop);
     if (stop.aborted) {
       for (const p of pages) p.close();
       throw new Error("stopped");
     }
-    return baked(m, want, pages, io);
+    return baked(m, kind, want, pages, io);
   });
 }
 
 /** (`loadBaked`) The loaded town over its decoded files. */
-function baked(m: TownManifest, want: number[], first: Page[], io: PageIO): Baked {
-  /** Each fetched file's page while it's open, by its index in the manifest; and the pictures standing in on each file. */
-  let open: Map<number, Page> | null = new Map(want.map((i, k) => [i, first[k]!]));
-  const on = new Map<number, { src: HTMLCanvasElement; x: number; y: number }[]>(want.map((i) => [i, []]));
+function baked(m: TownManifest, kind: TownKind, first: number[], pages: Page[], io: PageIO): Baked {
+  /** Each fetched file's page while it's open, by its index in the manifest. */
+  const open = new Map<number, Page>(first.map((i, k) => [i, pages[k]!]));
+  /** The pictures standing in on each of this town's files: on a far copy too, at their places there. */
+  const on = new Map<number, { src: HTMLCanvasElement; x: number; y: number }[]>(m.files.flatMap((f, i) => (f.towns.includes(kind) ? [[i, []]] : [])));
+  const got = new Set(first);
+  let closed = false;
   let read: ((c: HTMLCanvasElement) => ImageData | null) | null = null;
-  const close = () => {
-    for (const p of open?.values() ?? []) p.close();
-    open = null;
+  const close = (only?: readonly number[]) => {
+    for (const [i, p] of [...open])
+      if (!only || only.includes(i)) {
+        p.close();
+        open.delete(i);
+      }
   };
   return {
     manifest: m,
-    files: want.length,
-    bytes: want.reduce((s, i) => s + m.files[i]!.bytes, 0),
+    kind,
+    get files() {
+      return got.size;
+    },
+    get bytes() {
+      return [...got].reduce((s, i) => s + m.files[i]!.bytes, 0);
+    },
     has: (name) => {
       const at = m.pictures[name];
       return !!at && on.has(at[0]);
@@ -275,48 +293,53 @@ function baked(m: TownManifest, want: number[], first: Page[], io: PageIO): Bake
     pic: (name) => {
       const at = m.pictures[name];
       if (!at || !on.has(at[0])) throw new Error(`baked town: no picture "${name}"`);
-      const [f, x, y, w, h] = at;
-      // (Its pixels: from its file while it's in memory; after `release`, what the GPU holds for it.)
+      const [f, x, y, w, h, ff, fx, fy] = at;
+      // (Its pixels: from its file while that's in memory, else from its far copy's, each pixel four; with neither open (`release`),
+      // what the GPU holds for it.)
       const src: HTMLCanvasElement = io.standIn(w, h, () => {
-        const page = open?.get(f);
+        const page = open.get(f);
         if (page) return { page, x, y };
+        const far = ff === undefined ? undefined : open.get(ff);
+        if (far) return { page: far, x: fx!, y: fy!, half: true };
         const pixels = read?.(src);
         return pixels ? { pixels } : null;
       });
       on.get(f)!.push({ src, x, y });
+      if (ff !== undefined) on.get(ff)?.push({ src, x: fx!, y: fy! });
       return src;
     },
     get open() {
-      return !!open;
+      return open.size > 0;
     },
-    pages: () => want.map((i) => ({ img: open!.get(i) as unknown as TexImageSource, width: m.files[i]!.w, height: m.files[i]!.h, pics: on.get(i)! })),
-    fill: (c) => io.fill(c),
-    release: (from) => {
-      read = from;
-      close();
-    },
-    reopen: async (net, o = {}) => {
-      close();
-      const got = await fetching<Page[]>(o, (ask, again, stop) => pagesOf(m, want, net, io, o, ask, again, stop));
-      if (!Array.isArray(got)) return got;
-      if (o.closed?.aborted) {
-        for (const p of got) p.close();
+    pages: (only) =>
+      [...open].flatMap(([i, page]) => (only && !only.includes(i) ? [] : [{ id: i, img: page as unknown as TexImageSource, width: m.files[i]!.w, height: m.files[i]!.h, far: !!m.files[i]!.far, pics: on.get(i)! }])),
+    load: async (files, net, o = {}) => {
+      const want = files.filter((i) => !open.has(i) && on.has(i));
+      if (!want.length) return o.closed?.aborted ? null : "ok";
+      const more = await fetching<Page[]>(o, (ask, again, stop) => pagesOf(m, want, net, io, o, ask, again, stop));
+      if (!Array.isArray(more)) return more;
+      if (o.closed?.aborted || closed) {
+        for (const p of more) p.close();
         return null;
       }
-      open = new Map(want.map((i, k) => [i, got[k]!]));
+      want.forEach((i, k) => {
+        // (Fetched twice at once: the first one stays.)
+        if (open.has(i)) more[k]!.close();
+        else open.set(i, more[k]!);
+        got.add(i);
+      });
       return "ok";
     },
-    close,
+    release: (from, only) => {
+      read = from;
+      // (A picture cut from its far copy before its full page came, a park thing's tap mask, phase 4: cut again from the full page while
+      // it's still open, so nothing keeps its far copy's half-size pixels for the visit.)
+      for (const [i] of open) if (!m.files[i]!.far && (!only || only.includes(i))) for (const p of on.get(i) ?? []) io.again?.(p.src);
+      close(only);
+    },
+    close: () => {
+      closed = true;
+      close();
+    },
   };
-}
-
-/**
- * Hands whole pages to the painter (`Painter.adopt`). Pages it couldn't take whole (no room left on the atlas: never today, 10 or 11
- * layers of 46): each picture kept alone as a painted one is (`keep`), so it's still uploaded under the loading card, never on its
- * first draw. Says whether it took them whole.
- */
-export function adoptOrKeep(painter: Pick<Painter, "adopt" | "keep">, pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => boolean): boolean {
-  if (painter.adopt?.(pages, fill)) return true;
-  for (const pg of pages) for (const p of pg.pics) painter.keep?.(p.src);
-  return false;
 }

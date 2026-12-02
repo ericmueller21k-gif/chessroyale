@@ -20,6 +20,7 @@
  * The colors are the train's and Birdie's own (boss-birdie.ts).
  */
 import { canvas, inEllipse, toGrid, type Canvas } from "../paint.ts";
+import { hitAnims, SQUARE } from "./common.ts";
 import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 const PALETTE: Record<string, string> = {
@@ -414,3 +415,32 @@ export const BIRDIE_SMASH = leftSquare("birdie-smash", {
   // (The art's, then an empty frame: gone once it has played.)
   smash: lazyAnim(() => ({ loop: false, frames: [...smash.frames, { ms: 40, layers: [] }] })),
 });
+
+/**
+ * A bump of his train's nose on a king's square (his attack on a king: the God King's Last Stand, the loss screen; Eric, Nov 28): a
+ * yellow-white impact star where the nose meets the king, `hitH<L|R>` high and `hitL<L|R>` low (the king's side toward him), a puff of
+ * the train's smoke, then gone. Each about 200 ms, ending empty.
+ */
+const BUMP_PALETTE: Record<string, string> = { w: "#ffffff", y: "#ffd84a", o: "#f0a020", s: "#d8d8e0", S: "#a8a8b8" };
+function bump(y: number, step: 0 | 1 | 2): Speck[] {
+  const x = 6;
+  const r = step === 0 ? 2 : step === 1 ? 5 : 4;
+  const out: Speck[] = [];
+  for (let i = -r; i <= r; i++) {
+    if (step === 2 && Math.abs(i) < 2) continue;
+    out.push([x + i, y, Math.abs(i) < 2 ? "w" : "y"], [x, y + i, Math.abs(i) < 2 ? "w" : "y"]);
+    if (Math.abs(i) <= r - 2 && i) out.push([x + i, y + i, "o"], [x + i, y - i, "o"]);
+  }
+  if (step > 0) for (const [dx, dy] of [[4, -7], [7, -6], [9, -9], [6, -10]] as const) out.push([x + dx + step, y + dy - step, step === 1 ? "s" : "S"]);
+  return out;
+}
+export const BUMP_HIT: Character = {
+  id: "birdie-bump-hit",
+  name: "A bump of Birdie's train on a king",
+  w: SQUARE,
+  h: SQUARE,
+  foot: [16, 31],
+  palette: BUMP_PALETTE,
+  parts: {},
+  anims: { ...hitAnims([["H", 15]], bump), ...hitAnims([["L", 22]], bump) },
+};

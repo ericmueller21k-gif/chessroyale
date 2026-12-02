@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
+import { BANNED_LINE, BUY_LINES, FAIRPLAY } from "@chessroyale/core";
 import { createSession, ensureSchema, markAgeOk, sha256, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, setCase } from "../src/fairplay.ts";
 import { deleteAccount } from "../src/account-data.ts";
@@ -454,5 +454,29 @@ describe("the review of #687's fixes", () => {
     await other.call("/api/me");
     const again = await other.call("/api/auth/email/verify", { json: JSON.parse(body) });
     expect([again.status, other.jar.has("hc_banned")]).toEqual([400, false]);
+  });
+});
+
+describe("a closed account can't sign in (payments PR 9: the 2nd chargeback closes it; the design's section 4)", () => {
+  it("by email: once the code is right, 403 with the closed line and no session; by Google: back with ?signin=closed; the browser isn't banned, so another account signs in on it", async () => {
+    const w = await setUp();
+    const pia = await account(w.sql, "email", "pia@example.com");
+    const gus = await account(w.sql, "google", "g-gus");
+    await w.sql.run("UPDATE users SET closed_at = 5000, closed_reason = 'chargebacks' WHERE id IN (?, ?)", pia.id, gus.id);
+    const before = await users(w.sql);
+    const b = browser(w);
+    const r = await b.emailSignIn("pia@example.com");
+    expect([r.status, r.body, r.banHeader]).toEqual([403, { message: BUY_LINES.closed }, null]);
+    expect(await sessionsOf(w.sql, pia.id)).toBe(0);
+    // (The code is spent: the same code again is refused as any used code.)
+    expect((await b.call("/api/auth/email/verify", { json: { email: "pia@example.com", code: w.codes.get("pia@example.com") } })).status).toBe(400);
+    w.google.sub = "g-gus";
+    w.google.email = "gus@gmail.com";
+    expect(await b.googleSignIn()).toBe(`${origin}/town?signin=closed`);
+    expect(await sessionsOf(w.sql, gus.id)).toBe(0);
+    expect(await users(w.sql)).toBe(before + 1); // (only this browser's own guest)
+    expect(b.jar.has("hc_banned")).toBe(false);
+    await account(w.sql, "email", "ok@example.com");
+    expect((await b.emailSignIn("ok@example.com")).status).toBe(200);
   });
 });

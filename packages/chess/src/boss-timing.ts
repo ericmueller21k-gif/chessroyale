@@ -1,4 +1,4 @@
-import { BIRDIE_CINEMATIC, BOSS_POWERS, MOO_CINEMATIC, bannerPlusMs, bossBannerMs } from "@chessroyale/core";
+import { BIRDIE_CINEMATIC, BOSS_POWERS, MOO_CINEMATIC, bannerPlusMs, bossBannerMs, type BossState } from "@chessroyale/core";
 import { gameEnd, sideToMove, type Base, type Capture } from "./rules.ts";
 import { GINGER_FX, SUPER_FREEZE_BEATS } from "./bosses/ginger.ts";
 import { BOINGO_FX } from "./bosses/boingo.ts";
@@ -21,6 +21,10 @@ import { ZEBRA_FX } from "./bosses/zebra.ts";
 import { CHANDY_FIRE_AT, CHANDY_FX } from "./bosses/chandy.ts";
 import { BIRDIE_BEATS, BIRDIE_FX } from "./bosses/birdie.ts";
 import { STRANGER_FX } from "./bosses/stranger.ts";
+import { everyBossRules } from "./bosses/index.ts";
+import type { HoldView } from "./bosses/base.ts";
+// (Itself, for the bosses' own holds: BossRules.turnHoldMs reads its numbers through this, bossTurnHoldMs.)
+import * as timing from "./boss-timing.ts";
 
 /**
  * Boss battle timing shared by the lobby server and the solo game, so a screen
@@ -458,6 +462,26 @@ export function birdieTurnBeats(boss: QueenSlainView): number[] {
  * this long, its moments playing as he thinks, before the result (solo and online); 0: none.
  */
 export const powerWinShowMs = (boss: QueenSlainView): number => (boss.powers?.events?.some((e) => e.kind === "trainWin") ? birdieTurnMs(boss) : 0);
+
+/**
+ * What plays while the boss thinks, at the start of his turn (his Full Moon, Birdie's train, Alfil's early landing...): the ms his
+ * thinking lasts at least for it, every boss's own BossRules.turnHoldMs summed (0: nothing). The one sum, solo's and the server's:
+ * `view` his view, `state` his state as the server keeps it (solo hands the view again; each boss reads the one the server always gave him).
+ * His turn holds once (Nov 30): it plays from his turn's first thinking (a step's, or his move's), so a later thinking of the same turn
+ * (his move after a bounce, a hop, Alfil's cast) waits only what's left of it: `since`, the ms since that first thinking began (0: this
+ * is it). Solo and online alike (turnHoldSince's anchor).
+ */
+export function bossTurnHoldMs(view: HoldView, state: BossState | HoldView = view, since = 0): number {
+  let ms = 0;
+  for (const r of everyBossRules()) ms += r.turnHoldMs?.(view, state, timing) ?? 0;
+  return Math.max(0, ms - since);
+}
+
+/**
+ * The key of his turn, for its hold's anchor (bossTurnHoldMs's `since`): one per turn of his, a new form's turns their own. Solo and
+ * the server keep `{ key, at }` from his turn's first thinking, and every later thinking with the same key reads `since` from it.
+ */
+export const turnHoldKey = (view: { startMove: number; crowdMoves: number }): string => `${view.startMove}:${view.crowdMoves}`;
 
 /**
  * Alfil's Slam: its pieces came down early after the crowd's move just played (he had a mate in one only while they

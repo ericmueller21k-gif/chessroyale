@@ -189,7 +189,8 @@ move.
     vote before you lock in), paid at once; one a player a half (the final: one for the squad). Its lines are your top
     moves in your position, your side to move (`tokenLines`: blocked moves out, never a reply), shown to you (the
     final: the whole squad, `assistShownTo`), worked out on each such device. Logged in the match's `assists`, and the
-    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence.
+    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence
+    (`engineToken`).
   - **The shield** acts as the half is played: the first block placed against its squad that would take effect (the
     mercy rules and lifts weighed first) is "shielded": not in effect, its points still spent.
   - **Bots** (`botShop`, `botUsesStockfish`, `botChipTap`): a squad of bots shops a few seconds into its window, saving
@@ -368,7 +369,15 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   Someone who disconnects or leaves drops out; back, their screen says again what it shows. Viewing stays free: anyone
   may watch any board once they've moved (ROADMAP.md keeps the question of limiting a teammate's board open for
   players).
-- **Placements and rewards** (unranked). When the bracket decides a squad's placement, each person on it gets a results
+- **The Squads rank** (mode ranks PR 4, Nov 30; off for players, recorded on a test server: [ranked.md](ranked.md), "Mode ranks").
+  In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
+  with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
+  (`seatBotSkill`). Each reward carries its time (`queuedAt`) and goes in at once (XP, coins, crates, its results row); its person's
+  rank follows in its own batch, at once when its place can be compared, else (another squad with people still able to finish level
+  with it) the rank alone waits in the queue for the rest of its round (`rankOnly`, `results.rank_wait`; Dec 2). A squad whose people
+  all left during the votes isn't compared with. A leave once the bracket is drawn: the worst place the squad could still finish, a
+  fee and a mark (mode "squads"); the teammates keep the squad's.
+- **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
   since Nov 9, each opened with a crate key) if still playing their seat. **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its
@@ -465,10 +474,11 @@ bot lobby on Bullet in time; a test link's clock by name, old ids and numbers; a
 playing on to its results), `squads-mercenary-lobby.test.ts` (the Mode vote; every wallet to everyone; one shared wallet, purchases live to the
 squad, caps, putting back, closed once the match starts; the kit; catch-up; the Stockfish token and a shield through
 the server; bots' shopping; a whole Mercenary bot lobby's coins adding up), `squads-queue.test.ts` (the queue,
-parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match,
-restart, closing), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
+parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match, fair play's picks under their own key,
+restart, closing), `squads-fairplay.test.ts` (fair play: [fairplay.md](fairplay.md), "Squads"), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
 burst coalesced to one message a window, views naming no board, disconnecting, coming back, leaving, an app that never
-says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final);
+says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final; fair play's record of a real
+lobby's picks: [fairplay.md](fairplay.md), "Squads");
 `e2e/squads-test-tools.spec.ts` (the start link and Cheat lines, and a player without them); `e2e/squads-v2.spec.ts`
 (a token burned and refunded, a block and its arrow until they've moved, Cheat lines while blocking);
 `e2e/squads-clocks.spec.ts` (the Clock vote's cards in chess form, whole at 320 px; the winner on the match's card,
@@ -639,7 +649,10 @@ door's look; every class is `sq-`.
   each new position on an engine of its own (`ownEngine()`, never queued behind bot work). Nothing is sent; scoring,
   bots and the server never see it. A page whose `welcome` says no `test` never shows it, and the switch can't turn on.
 - **The Mode vote** is Crowd's vote board with three cards: Classic, Mercenary, and "Coming soon" (dashed and hatched,
-  its card disabled; a pawn dropped on it walks back).
+  its card disabled; a pawn dropped on it walks back). Players never see Mercenary (Dec 2): outside a test lobby its card
+  is a second "Coming soon" in the same place (`PLAYER_MODE_OPTIONS`), and the server refuses a vote for it, its bots vote
+  Classic and a result there counts as Classic (`squadsVotes`/`heldVotes`/`rulesFromVotes`/`botModeVotes` take
+  `mercenary`, true only for a test lobby: `SquadsCore.mercenaryOffered`).
 - **Mercenary on screen** (`components/MercenaryShop.tsx`; classes `mc-`):
   - **The shop** (`MercenaryShop`): a sheet at the foot of the screen while your squad's shop is open (nothing behind it
     dimmed), until your next match starts: the one line "Spend your coins on items for the next round or save them for

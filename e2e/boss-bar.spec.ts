@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
-import { bossAloneFromHome, pickMove, submitMove, test } from "./helpers.ts";
+import { bossAloneFromHome, test } from "./helpers.ts";
+import { phase, playQuiet } from "./boss-battle.ts";
 
 /**
  * The boss bar above the board, for every playable boss (docs/decisions/2026-10-23-boss-bar.md; Eric, Oct 23):
@@ -19,7 +20,6 @@ const desktop = () => test.info().project.name === "desktop";
 const PLAYABLE = BOSS_ROSTER.filter(isPlayable);
 const SIZES = (): [number, number][] => (desktop() ? [[1280, 800]] : [[320, 568], [390, 844], [428, 777]]);
 const BASE = "/?debug&pace=quick&clock=60&laststand=0&brain=stockfish";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 type R = { x: number; y: number; w: number; h: number; r: number; b: number };
 /** Every box the bar is made of, as the page draws it (null: not drawn). */
@@ -193,15 +193,6 @@ const levelNow = (page: Page) =>
     return { n: text.startsWith("LVL ") ? Number(text.slice(4)) : null, up: !!el?.classList.contains("lv-up"), down: !!el?.classList.contains("lv-down"), sr: el?.querySelector(".lv-sr")?.textContent ?? "", base: (window as any).match?.boss?.levelBase as number | undefined, mark: !!el?.querySelector(".lv-mark") };
   });
 
-/** Your move, played: a quiet one (a knight first). */
-async function quietMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-  const s = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
-  // (pickMove: a move the boss's powers allow, a quiet knight's first, any legal one when none is quiet (CI main Nov 20: no quiet move
-  // left), never one that lets him mate at once.)
-  await submitMove(page, pickMove(s.fen, { allowed: s.allowed, prefer: (m) => m.piece === "n" }), s.fen);
-}
 
 test("his level follows his strength: lifted in Moo's Full Moon (gold, an arrow), back to his own after it", async ({ page }) => {
   test.skip(desktop(), "the level's states are the same on the computer; the phone runs it");
@@ -227,7 +218,7 @@ test("his level follows his strength: lifted in Moo's Full Moon (gold, an arrow)
   // Play on until the Full Moon has begun (the test link warns on the second turn, the Moon rises on the third).
   let lifted = await levelNow(page);
   for (let i = 0; i < 8 && !lifted.up; i++) {
-    await quietMove(page);
+    await playQuiet(page, { timeout: false });
     await page.waitForTimeout(1500);
     lifted = await levelNow(page);
   }
@@ -244,7 +235,7 @@ test("his level follows his strength: lifted in Moo's Full Moon (gold, an arrow)
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // It lasts through his powered moves, and goes when they're over.
   for (let i = 0; i < 12 && lifted.up; i++) {
-    await quietMove(page);
+    await playQuiet(page, { timeout: false });
     await page.waitForTimeout(1500);
     lifted = await levelNow(page);
   }
@@ -286,7 +277,7 @@ test("his level is slashed for the move the King's strike weakens, then back (re
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // His weakened move lands: his own level again (once the King's strike is over, your move goes in).
   await expect.poll(() => page.evaluate(() => { const st = (window as any).match.phase.strike; return !st?.until || Date.now() > st.until + 300; }), { timeout: 30_000 }).toBe(true);
-  await quietMove(page);
+  await playQuiet(page, { timeout: false });
   await expect.poll(() => page.evaluate(() => (window as any).match.boss.staggerNext as boolean), { timeout: 60_000 }).toBe(false);
   await expect(page.locator(".boss-level.lv-down")).toHaveCount(0);
   expect((await levelNow(page)).n).toBe(first.base);

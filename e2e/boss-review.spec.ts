@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 import { bossAloneFromHome } from "./helpers.ts";
 
 /**
@@ -11,7 +12,6 @@ import { bossAloneFromHome } from "./helpers.ts";
  * - a computer's result page has no gear (its side bar has Settings); a phone keeps it.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const plies = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;

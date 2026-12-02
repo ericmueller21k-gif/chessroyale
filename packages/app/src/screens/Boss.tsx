@@ -1,22 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
 import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
-import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, PowerBoard, PowerMoment, RageMeter, funhouseView, mateMomentsOf, momentAt, momentsOf, thawOver, useMomentSpeech } from "../components/BossPowers.tsx";
+import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
+import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
-import { SnackTime, bounceFen, bounceJolt, snackPawnShown, yourTopple } from "../components/BigBoy.tsx";
-import { boardSawJolt, sawSwapBoard, sawyerMoments, splitFen, splitStill, swapStill } from "../components/Sawyer.tsx";
-import { SHOWDOWN_KING_AT, pigBoard } from "../components/Pig.tsx";
-import { alfilFen, alfilJolt, earlyLanding } from "../components/Alfil.tsx";
-import { hopperFen, yourPulls } from "../components/Hopper.tsx";
-import { rookTakenMoment, smudgyFen } from "../components/Smudgy.tsx";
-import { fullMoonMoment, noteMooMoments } from "../components/Moo.tsx";
-import { DashHangOn, hangOnAt, hangOnFen, popOffMoments } from "../components/Dash.tsx";
-import { folioMoments, revisionFen } from "../components/Folio.tsx";
-import { gingerMoments } from "../components/Ginger.tsx";
-import { gardenerFen } from "../components/Gardener.tsx";
-import { fireLine } from "../components/Grex.tsx";
-import { timberFen } from "../components/Timber.tsx";
-import { ZEBRA_BEATS, zebraFen, zebraGold, zebraTurnMoments } from "../components/Zebra.tsx";
 import { pickLine } from "../characters/boss-beats.ts";
 import { rememberBoss } from "../boss-history.ts";
 import { bannerOn, dueQueenBanner, resetBattleBanners } from "../battle-banners.ts";
@@ -32,11 +19,6 @@ import { EvalBar } from "../components/EvalBar.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView } from "../game.ts";
-import { LightsDock, LightsOutLayer, lightsStatus } from "../components/LightsOut.tsx";
-import { RushLayer, rushBoard, rushDock } from "../components/DashRush.tsx";
-import { DodgeLayer, FIRE_AT as CHANDY_FIRE_AT, chandyFen, chandyTurnMoments, dodgeDock, dodgeFen } from "../components/Chandy.tsx";
-import { strangerBoard, strangerTurnMoments } from "../components/Stranger.tsx";
-import { birdieFen, birdieTurnMoments } from "../components/Birdie.tsx";
 import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
@@ -46,7 +28,6 @@ import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } fro
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
 import { CRITICAL, VoiceBubble, bossVoice } from "../speech.tsx";
-import { kingBlocked } from "../components/Recluse.tsx";
 import { BrainLoading } from "../components/BrainLoading.tsx";
 import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
@@ -306,14 +287,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const attackAt = until - KING_ATTACK.mateHoldMs + KING_ATTACK.mateAt;
   // Boss powers: the moments that come as the turn passes to the crowd (after the boss's move), or the funhouse's own.
   // (Beaten, the Hidden Boss's fall: the board holds while he collapses; no moment of the last turn plays again.)
-  // (While he thinks, only Alfil's pieces coming down early, at the start of his turn: earlyLanding; a carrot of Chub &
-  // Chirp's your move just pulled: yourPulls; Big Boy's tower your move knocked over: yourTopple; Smudgy's hidden rook your move just took: rookTakenMoment; Moo's Full Moon,
-  // as your move lands: fullMoonMoment; Ginger's Super Freeze: gingerMoments; Sawyer's Saw Swap: sawyerMoments; Folio's fold and Revision, as your move lands: folioMoments; Dash's pop-off: popOffMoments; the Stranger's finisher as his move is about to show: strangerTurnMoments; and Birdie's train and fall: birdieTurnMoments.)
+  // (While he thinks, only each boss's own moments at the start of his turn (BossUi.turnMoments: Alfil's pieces coming down early, Moo's
+  // Full Moon, Birdie's train and fall...): turnMomentsOf.)
   const moments = useMemo(() => {
     if (intro || victim || fall) return [];
     if (mating) return mateMomentsOf(boss, until);
     // (A floor of several: each boss's own, from his own part of the view, named his for its banner and words: audit 2, finding 1.)
-    if (thinking) return lights || rush || dodge ? [] : partsOf(boss).flatMap((b) => [earlyLanding(b), ...yourPulls(b), ...yourTopple(b), ...rookTakenMoment(b), ...fullMoonMoment(b), ...gingerMoments(b), ...sawyerMoments(b), ...folioMoments(b), ...popOffMoments(b), ...zebraTurnMoments(b), ...chandyTurnMoments(b), ...strangerTurnMoments(b), ...birdieTurnMoments(b)].filter((m) => m !== null).map((m) => (sideOf(boss) ? { ...m, boss: b.id } : m)));
+    if (thinking) return lights || rush || dodge ? [] : turnMomentsOf(boss);
     return momentsOf(boss, until);
   }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall]);
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
@@ -430,57 +410,22 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   }, [thinking, stepped]);
   const fenPlain = funMove?.move && !funPlayed ? fenAtPly(history, history.length - 1, bases) : introFen;
   const fenBurnt = burning.length && now < burnAt + BURN.goneAt ? burning.reduce((f, b) => withPiece(f, b.square, { color: boss.crowdSide, type: b.piece! }), fenPlain) : fenPlain;
-  // Chandy's queen lock: the piece his round hits on its square until the round reaches it.
-  // (The Stranger's finisher, while he thinks: his move on the board from the moment it kills your piece, until his move shows.)
-  const fenChandy = chandyFen(own("chandy"), moments, now, fenBurnt);
-  const stranger = strangerBoard(own("stranger"), moments, now, fenChandy, orientation);
-  const fenShown = stranger?.fen ?? fenChandy;
+  // The board a moment shows meanwhile, instead of the game's position (Big Boy's pieces in the air, Birdie's train, Folio's Revision...):
+  // each boss's own BossUi.shownBoard, asked in the screens' order, the first answer shown (shownBoardOf). Chandy's queen lock and the
+  // Stranger's finisher go under every answer: `fenShown`. Its eval bar, last move, stillness and words go with it.
+  const shown = shownBoardOf(boss, moments, now, fenBurnt, orientation);
+  const fenShown = shown.fen;
+  const top = shown.top;
   const lastShown = funMove?.move ? (funPlayed ? funMove.move : null) : introLast;
-  // The Big Bounce: the board before it, less the pieces up in the air, then the new position as they come down; the
-  // eval bar keeps the position before it until they've all settled. The board jolts as he lands and at the crash.
-  const bounceShown = bounceFen(own("bigboy").powers?.bounce, bounce && now >= bounce.at - (bounce.lead ?? 0) ? bounce : null, now, boss.board.fen);
-  // Sawyer's split after his first move: the new half isn't on the board until the pawn cracks, and both are in the air
-  // (the moment draws them) until they've landed; the board doesn't animate those changes.
-  const split = moments.find((m) => m.kind === "split") ?? null;
-  const splitShown = bounceShown ? null : splitFen(own("sawyer").powers?.split, split, now, fenShown);
-  // Wrangler's long pull, lasso drag and showdown: the piece where it was until his tug, the line-up's pieces where they
-  // stood until each pair is yanked in (the moment draws them on their way); the eval bar keeps the position before.
-  const pig = bounceShown || splitShown ? null : pigBoard(own("pig"), moments, now, fenShown);
-  // Alfil's moments: the fusion's pawns until they lift and its elephant once it lands, the Slam's pieces until they
-  // fly, the landing's once they're down (each moment draws its own on their way); the board doesn't animate those.
-  const alfil = bounceShown || splitShown || pig ? null : alfilFen(own("alfil"), moments, now, fenShown);
-  // Chub & Chirp's: the hop's pawn on its square until it takes off and on the next once it has landed, the spin's prize
-  // pieces once they've dropped (each moment draws its own on their way); the board doesn't animate those.
-  const hopper = bounceShown || splitShown || pig || alfil ? null : hopperFen(own("hopper"), moments, now, fenShown);
-  // Smudgy's: the rook where he lifted it until the paint covers his pawns, a revealed rook still a pawn until the paint drips
-  // off it, a Repaint's pieces in their old colors until each stroke (his hidden rook itself is drawn as a pawn by the board:
-  // camo.ts); the board doesn't animate what his moment changes under the paint.
-  const smudgy = bounceShown || splitShown || pig || alfil || hopper ? null : smudgyFen(own("smudgy"), moments, now, fenShown);
-  // Puddles': the position before his watering until each outcome's cue (a piece a killer plant eats, until its snap; a grown piece, until
-  // its pop, which pops in); the board shows the rest as it fades and appears.
-  const gardener = bounceShown || splitShown || pig || alfil || hopper || smudgy ? null : gardenerFen(own("gardener"), moments, now, fenShown);
-  // Folio's Revision: the position after your move until its moment takes both moves back (the game's board is already back:
-  // a base); the board slides the pieces back then.
-  const revised = bounceShown || splitShown || pig || alfil || hopper || smudgy || gardener ? null : revisionFen(boss, moments, now);
-  // Timber's: a piece he dropped off its square until his plank lands; a pawn he gnaws on its square until his last chomp.
-  const timber = bounceShown || splitShown || pig || alfil || hopper || smudgy || gardener || revised ? null : timberFen(own("timber"), moments, now, fenShown);
-  // Don Dough's: a piece risen from his dough off its square until the rise's pop.
-  const zebra = bounceShown || splitShown || pig || alfil || hopper || smudgy || gardener || revised || timber ? null : zebraFen(own("zebra"), moments, now, fenShown);
-  // Sawyer's Saw Swap: the position before it until his half's blocks come loose (the game's board is already swapped: a base), then
-  // without his half's pieces while the blocks slide (the moment draws them), then the board as it is as they land.
-  const swapped = bounceShown || splitShown || pig || alfil || hopper || smudgy || gardener || revised || timber || zebra ? null : sawSwapBoard(own("sawyer"), moments, now);
-  // Birdie's train: the piece it smashes on its square until it rides, the line's pieces off the board while it rides (its layer draws
-  // them stepping aside), your king off its square once his train has hit it; the board doesn't animate those.
-  const birdie = bounceShown || splitShown || pig || alfil || hopper || smudgy || gardener || revised || timber || zebra || swapped ? null : birdieFen(own("birdie"), moments, now, fenShown);
-  // (Dash's "Hang on" while he thinks: your move taken back on screen, then played again; the game's board never changes. When it
-  // started, for the dock's clock, which shows his gag's time; and the board takes no new pre-move meanwhile, only shows those waiting.)
+  // (Dash's "Hang on" while he thinks: when it started, for the dock's clock, which shows his gag's time; and the board takes no new
+  // pre-move meanwhile, only shows those waiting.)
   const gagAt = thinking && !intro && !victim ? hangOnAt(moments, now) : undefined;
-  const hangOn = gagAt !== undefined ? hangOnFen(own("dash"), moments, now) : null;
   // (Dash's Scramble Rush: his sweep, your placements, then the position as it was: the game's never changed.)
-  const boardFen = dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (bounceShown ?? splitShown ?? pig?.fen ?? alfil ?? hopper ?? smudgy?.fen ?? gardener?.fen ?? revised?.fen ?? timber?.fen ?? zebra?.fen ?? swapped?.fen ?? birdie?.fen ?? hangOn?.fen ?? fenShown);
+  const boardFen = dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
   const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : null;
-  const evalFen = bounceShown && bounceShown !== boss.board.fen ? (own("bigboy").powers?.bounce?.before ?? fenShown) : (pig?.evalFen ?? swapped?.evalFen ?? fenShown);
-  const jolt = bounceJolt(bounce && now >= bounce.at ? bounce : null, now) ?? boardSawJolt(moment, now) ?? alfilJolt(moment, now);
+  const evalFen = top?.evalFen ?? fenShown;
+  // (The board jolts: Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam; BossUi.jolt.)
+  const jolt = joltOf(boss, moments, moment, now);
   // (Burnt, charred by the Roman candle, or the king fireproof: one line, fireLine.)
   const burnLine = burnt.length && now < burnAt + BURN.ms ? fireLine(burnt, boss.board.fen) : null;
   // Grex slams the Roman candle down on the board: it jolts.
@@ -496,7 +441,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const hud = useMemo(() => <Hud match={match} caster={caster} />, [match, still, caster]);
   const bossSide = useMemo(() => <SideFigures match={match} caster={caster} />, [match, still, caster]);
   // (Smudgy's reveal under the paint: the newest move isn't named yet, in the dock or the move list.)
-  const hush = !!smudgy?.hush;
+  const hush = !!top?.hush;
   const under = useMemo(() => besideBoard(match, layout, <UnderBoard match={match} />, hush), [match, still, layout.strip, layout.computer, hush]);
   // The dock's words change with the match and with these, read from the clock (a new word read from the clock goes in
   // this list): it's drawn again when one of them changes, not every frame (Lights out's prompt, every frame).
@@ -569,7 +514,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
               ) : boss.lastMove ? (
                 <>
                   {/* (His reveal isn't named until the paint drips: "Boss plays …", smudgyFen's `hush`.) */}
-                  <PlaysLine boss={mover} san={smudgy?.hush ? "…" : boss.lastMove.san} />
+                  <PlaysLine boss={mover} san={hush ? "…" : boss.lastMove.san} />
                 </>
               ) : noMove ? (
                 <>
@@ -617,7 +562,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         <div class={`board-row${fun.spin === "half" ? " pw-flipping" : fun.spin ? ` pw-turning-${fun.spin}` : ""}`}>
           {bossSide}
           <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
-          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={stranger?.lastMove ?? pig?.lastMove ?? revised?.lastMove ?? (swapped ? swapped.lastMove : hangOn ? hangOn.lastMove : lastShown)} animate={!rush && !bounceShown && !splitStill(split, now) && !swapStill(moments, now) && !birdie?.still && !pig?.still && !stranger?.still && !alfil && !hopper && !smudgy?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={gardener?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
+          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
             {rush && <RushLayer boss={boss} view={rush} now={now} orientation={orientation} onPlace={(from, to) => match.rushPlace(from, to)} />}

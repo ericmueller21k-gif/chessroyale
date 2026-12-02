@@ -355,6 +355,8 @@ export const sawSwapHolding = (boss: { id?: string; crowdMoves?: number; powers?
 /** Sawyer: the split pawn after his first move, a saw cut every few turns, and the board saw. */
 export const SAWYER: BossRules = {
   id: "sawyer",
+  // (What plays while he thinks, his thinking waiting for it: the Saw Swap. BossRules.turnHoldMs.)
+  turnHoldMs: (view, _state, t) => t.sawyerTurnMs(view),
   wearOff(next, t) {
     if (next.cut && next.cut.until < t.turn) next.cut = null;
     if (next.boardSaw && next.boardSaw.until < t.turn) next.boardSaw = null;

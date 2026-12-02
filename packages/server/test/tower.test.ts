@@ -3,7 +3,7 @@ import { BATTLE_TOWER, finishFloor, floorSettings, newRun, pauseVariable, startF
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { finishTowerFloor, newTowerRun, runOf, runToFloor, startTowerFloor, stopTower, towerState, towerUnlocks, type TowerRunView } from "../src/tower.ts";
+import { finishTowerFloor, newTowerRun, runOf, runToFloor, seenFarewell, startTowerFloor, stopTower, towerState, towerUnlocks, type TowerRunView } from "../src/tower.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -71,7 +71,7 @@ describe("a new run", () => {
     expect(run).toMatchObject({ kind: "solo", floor: 1, bosses: newRun(SEED, POOL).floors[0], beaten: [], fight: null, startedAt: T0 });
     const core = newRun(SEED, POOL);
     expect(await rows(sql, ann.id)).toEqual([{ kind: "solo", floor: 1, status: "open", fight: null, met: JSON.stringify({ floors: core.floors, deck: core.deck, decks: core.decks }) }]);
-    expect(await towerState(sql, ann.id, POOL)).toEqual({ runs: { solo: run, party: null }, best: { solo: 0, party: 0 }, unlocked: [] });
+    expect(await towerState(sql, ann.id, POOL)).toEqual({ runs: { solo: run, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [] });
   });
 
   it("replaces an open run only with confirm: without, 409 and that run, nothing written; with, the old one deleted in the same batch, its floors counted first", async () => {
@@ -450,6 +450,33 @@ describe("the Stranger's unlock (Eric, Nov 27: \"you have to beat him to unlock 
     expect((await finishTowerFloor(sql, bo.id, lost.t + 1, { fight: lost.fight, outcome: "lost" }, { pool: HIM, minWinMs: MIN_WIN })).status).toBe(200);
     expect(await towerUnlocks(sql, bo.id)).toEqual([]);
   });
+
+  it("his farewell (Eric, Nov 27): pending from the first win of his floor, never before; cleared once it has played, for good: a later win of his floor (30) never brings it back", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const lost = await play(sql, ann.id, "lost", await toTen(sql, ann.id, T0));
+    expect((await towerState(sql, ann.id, HIM)).farewell).toEqual([]);
+    // (Seen before he's unlocked: nothing written.)
+    expect(await seenFarewell(sql, ann.id, "stranger", lost.t)).toEqual({ farewell: [] });
+    const won = await play(sql, ann.id, "won", await toTen(sql, ann.id, lost.t + 1));
+    expect(won.bosses).toEqual(["stranger"]);
+    const state = await towerState(sql, ann.id, HIM);
+    expect([state.unlocked, state.farewell]).toEqual([["stranger"], ["stranger"]]);
+    // (Not a boss of his, or not a string: nothing.)
+    expect(await seenFarewell(sql, ann.id, "clown", won.t)).toEqual({ farewell: ["stranger"] });
+    expect(await seenFarewell(sql, ann.id, 7, won.t)).toEqual({ farewell: ["stranger"] });
+    // Played to its end: cleared, kept so (the same again changes nothing); he stays unlocked, the picker's list just him.
+    expect(await seenFarewell(sql, ann.id, "stranger", won.t + 1)).toEqual({ farewell: [] });
+    expect(await seenFarewell(sql, ann.id, "stranger", won.t + 2)).toEqual({ farewell: [] });
+    expect(await towerUnlocks(sql, ann.id)).toEqual(["stranger"]);
+    expect([(await towerState(sql, ann.id, HIM)).unlocked, (await towerState(sql, ann.id, HIM)).farewell]).toEqual([["stranger"], []]);
+    // Floor 30, his, won later: still unlocked, no farewell again.
+    const floors = [...Array.from({ length: 29 }, (_, i) => (i === 9 ? ["stranger"] : ["clown"])), ["stranger"]];
+    await sql.run("UPDATE tower_runs SET floor = 30, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors, deck: [], decks: 1, won: 29 }), ann.id);
+    expect((await play(sql, ann.id, "won", won.t + 3)).bosses).toEqual(["stranger"]);
+    expect([(await towerState(sql, ann.id, HIM)).unlocked, (await towerState(sql, ann.id, HIM)).farewell]).toEqual([["stranger"], []]);
+    // (Its route: POST /api/tower/farewell, below with the others.)
+  });
 });
 
 describe("stop", () => {
@@ -617,12 +644,15 @@ describe("download my data and deleting the account", () => {
     await startTowerFloor(sql, ann.id, t + 1, { pool: POOL });
     await climb(sql, bo.id, 1);
     await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", ann.id, t);
+    // (His farewell seen: its marker row, listed apart from the bosses unlocked, Nov 29.)
+    await seenFarewell(sql, ann.id, "stranger", t + 1);
     const d = (await accountDownload(sql, ann, t + 2)) as { tower: { runs: Record<string, unknown>[]; best: unknown[] } };
     const floors = runOf({ ...(await sql.first<{ met: string }>("SELECT met FROM tower_runs WHERE user_id = ?", ann.id))!, seed: SEED, status: "open" }).floors;
     expect(d.tower).toEqual({
       runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
       best: [{ kind: "solo", floor: 2, at: expect.any(String) }],
       unlocked: [{ boss: "stranger", at: expect.any(String) }],
+      farewellSeen: [{ boss: "stranger", at: new Date(t + 1).toISOString() }],
     });
     expect(JSON.stringify(d.tower)).not.toMatch(/seed|deck/);
     await deleteAccount(sql, ann, t + 3);
@@ -644,7 +674,7 @@ describe("the API", () => {
     const visitor = await guest(sql, Date.now());
     const cookie = await cookieOf(sql, visitor.id);
     const env = { TEST_SWITCHES: "1" };
-    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [] } });
+    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [] } });
     const made = await call(d1, cookie, "/api/tower/run", { seed: 1, kind: "solo" }, env);
     expect(made).toMatchObject({ status: 200, body: { run: { floor: 1, fight: null } } });
     expect((await sql.first<{ seed: number }>("SELECT seed FROM tower_runs WHERE user_id = ?", visitor.id))!.seed).not.toBe(1);
@@ -661,6 +691,11 @@ describe("the API", () => {
     const next = ((await call(d1, cookie, "/api/tower/floor/start", {}, env)).body.fight as { id: string }).id;
     expect((await call(d1, cookie, "/api/tower/stop", { fight: next, moves: 1 }, env)).body).toMatchObject({ stopped: "free", run: { floor: 2 } });
     expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ runs: { solo: { floor: 2, fight: null } }, best: { solo: 1 } });
+    // (His farewell's route: unlocked, pending in GET; seen, gone; a GET's never.)
+    await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", visitor.id, Date.now());
+    expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ unlocked: ["stranger"], farewell: ["stranger"] });
+    expect(await call(d1, cookie, "/api/tower/farewell", { boss: "stranger" }, env)).toEqual({ status: 200, body: { farewell: [] } });
+    expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ unlocked: ["stranger"], farewell: [] });
   });
 
   it("without test switches a win at once is too soon; solo resting refuses a new run or floor, never one under way; a party run only from its START; no session, 401", async () => {

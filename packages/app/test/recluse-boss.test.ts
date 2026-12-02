@@ -58,8 +58,8 @@ describe("the Hidden Boss's kit", () => {
     for (const t of [collapse + 10, collapse + 5000, collapse + 60_000]) expect(showing(kit, beat, 1000 + t, 1000).anim).toBe("collapseLoop");
     expect(kit.fall).toEqual(RECLUSE_LINES.fall);
     expect(kit.fall!.length).toBeGreaterThanOrEqual(3);
-    // (Another boss without a loop of its own still rests in its idle, as before.)
-    expect(showing(BOSS_KITS["Wrangler"]!, beat, 100_000, 0).anim).toBe("idle");
+    // (Another boss rests in his own beaten loop: Wrangler's, sat in the dirt since Nov 28.)
+    expect(showing(BOSS_KITS["Wrangler"]!, beat, 100_000, 0).anim).toBe("defeatLoop");
   });
 });
 

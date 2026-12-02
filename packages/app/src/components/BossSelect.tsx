@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOSS_DIFFICULTY, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, GUEST_LINES, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { limitedGuest } from "../account.ts";
 import { isAdmin } from "../boss-brain.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
 import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_RISE, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
@@ -241,8 +242,10 @@ export function BossSelect({
       </span>
     </button>
   );
+  // (A guest where sign-in is set up, Dec 2: the bosses beyond a guest's greyed in place; a tap shows him, START greyed, and the prompt.)
+  const guest = limitedGuest();
   const tiles = [
-    ...bosses.map((b) => tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id])),
+    ...bosses.map((b) => (guest && !guestMayMeet(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${GUEST_LINES.boss}`, <BossArt boss={b} />, " guest-locked", SELECT_TINT[b.id]) : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
     // (Locked until won (Eric, Nov 27: "You can click on him and it'll show him"): a tap shows him on the stage, START greyed, and how.)
     ...unlock.map((b) => (lockedIds.has(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${unlockLine(b.id)}`, <BossArt boss={b} class="bs-shadow" />, " bs-locked bs-unlock") : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
     ...hidden.map((b) => tile(b.id, "Locked boss", <BossArt boss={b} class="bs-shadow" />, " bs-locked")),

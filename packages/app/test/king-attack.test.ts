@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { KING_ATTACK, KING_ATTACKERS, LAST_STAND, kingAttackHits, lastStandAttackHits } from "@chessroyale/chess";
-import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
+import { BOSS_KITS, bossKit, kingAttacks, liveKingAttack } from "../src/characters/kits.ts";
+import { CHANDY_MUZZLES, chandyMuzzle } from "../src/characters/king-strikes.ts";
 import { HOLLOW, HOLLOW_ATTACK, HOLLOW_LINES } from "../src/characters/hollow.ts";
 import { ALFIL_LINES } from "../src/characters/alfil.ts";
 import { GOD_KING } from "../src/characters/god-king.ts";
-import { EFFECTS, animLength, bonkItem, carrotItem, chipItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem } from "../src/characters/power-art.ts";
+import { EFFECTS, animLength, bonkItem, bumpItem, carrotItem, chipItem, cutItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem } from "../src/characters/power-art.ts";
+import { chandySound, type ChandySound } from "../src/characters/chandy-sounds.ts";
+import { birdieSound, type BirdieSound } from "../src/characters/birdie-sounds.ts";
+import { strangerSound, type StrangerSound } from "../src/characters/stranger-sounds.ts";
 import { CLOWN_LINES } from "../src/characters/clown.ts";
 import { SAWYER_LINES } from "../src/characters/sawyer.ts";
 import { PIG_LINES } from "../src/characters/pig.ts";
@@ -48,12 +52,35 @@ const starts = (a: Anim) => {
 };
 
 describe("the kit's kingAttack", () => {
-  it("is every playable boss's but the Hidden Boss's, and the server's list (KING_ATTACKERS) says the same", () => {
+  it("is every playable boss's but the Hidden Boss's (Eric, Nov 28: no default slash in the God King's save); the server's list (KING_ATTACKERS, the mate) is the same but for Chandy, Birdie and the Stranger", () => {
     const withAttack = Object.entries(BOSS_KITS)
       .filter(([, k]) => k.kingAttack)
       .map(([name]) => BOSS_ROSTER.find((b) => b.kit === name)!.id);
-    expect(withAttack).toEqual([...KING_ATTACKERS]);
-    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra"]);
+    expect(withAttack).toEqual(["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "chandy", "birdie", "stranger"]);
+    // (Their mate is as it was: Chandy's is his Dodge; Birdie's and the Stranger's end the game at once. Only the save and the loss screen.)
+    expect(withAttack.filter((id) => !["chandy", "birdie", "stranger"].includes(id))).toEqual([...KING_ATTACKERS]);
+    // (Every roster boss Eric meets but the Hidden Boss: the God King's save never falls back to the default slashes.)
+    const met = BOSS_ROSTER.filter((b) => b.kit && !b.adminOnly).map((b) => b.id);
+    expect(met.filter((id) => !withAttack.includes(id))).toEqual([]);
+  });
+
+  it("Chandy's muzzle reach at each rifle stage, numbers so the app's load paints nothing, is his firing pose's", () => {
+    expect(([0, 1, 2, 3, 4, 5] as const).map((st) => Math.round(chandyMuzzle(st)))).toEqual([...CHANDY_MUZZLES]);
+  });
+
+  it("is drawn as his figure is (Nov 28): Chandy's with the rifle he has now, Armored Birdie's from his fall on", () => {
+    const chandy = bossKit("Chandy")!;
+    const at = (upgrades: number) => liveKingAttack(chandy, { id: "chandy", startMove: 0, powers: { chandy: { upgrades } } } as never, 0)!;
+    expect([0, 1, 3, 5, 9].map((u) => at(u).ch.id)).toEqual(["chandy-attack", "chandy-attack-s1", "chandy-attack-s3", "chandy-attack-s5", "chandy-attack-s5"]);
+    // (He stands so his longer muzzle still lands on the king: further off with it.)
+    expect(at(5).stand).toBeGreaterThan(at(1).stand);
+    expect(at(1).stand).toBeGreaterThan(at(0).stand);
+    const birdie = bossKit("Birdie")!;
+    const as = (fell: number | null) => liveKingAttack(birdie, { id: "birdie", startMove: 0, powers: { birdie: { fell } } } as never, 0)!;
+    expect([as(null).anim, as(3).anim]).toEqual(["kingAttack", "p_kingAttack"]);
+    expect(as(3).ch).toBe(as(null).ch);
+    // (The same one each time: its place is worked out once.)
+    expect(as(3)).toBe(as(3));
   });
 
   it("each boss's mate on your king shows its own effects, never another boss's (Eric, Nov 11: Babur's mate showed Hollow's dark)", () => {
@@ -166,19 +193,22 @@ describe("the kit's kingAttack", () => {
 /**
  * Sawyer's, Wrangler's and Boingo's (Eric, Oct 18: "a relentless assault", a hit on every beat): for each, its kit,
  * the cues its hits fall on and the sounds they play, which part of the drawing reaches the king's square, its hit on
- * the square and its lines.
+ * the square and its lines. Chandy's, Birdie's and the Stranger's too (Nov 28), each by its own rule: a cue on every hit (Chandy's shot
+ * and its crackle by turns, the Stranger's slash) or on every third (Birdie's teeoo); and every attack each kit draws (Chandy's at each
+ * rifle stage, Armored Birdie's).
  */
 const ASSAULTS: {
   kit: string;
   item: KingAttackKit["hit"];
-  effect: "sawHit" | "lassoHit" | "pieHit" | "bonkHit" | "frostHit" | "popHit" | "carrotHit" | "paintHit" | "moonHit" | "waterHit";
+  effect: "sawHit" | "lassoHit" | "pieHit" | "bonkHit" | "frostHit" | "popHit" | "carrotHit" | "paintHit" | "moonHit" | "waterHit" | "zapHit" | "bumpHit" | "cutHit";
   anims: [string, string];
-  /** The cues on its hits, in turn, and their sounds. */
-  cues: [string, string];
-  sounds: [string, string];
+  /** The cues on its hits, in turn (repeated: one for every hit, or one and then none twice for every third), and their sounds. */
+  cues: readonly (string | undefined)[];
+  sounds: readonly (string | undefined)[];
   /** The palette keys of its prop (and what flies off it): only these may be in the king's square's middle. */
   prop: string;
-  lines: readonly string[] | undefined;
+  /** Its lines; "later": none yet (Eric's call, Nov 28), so it lands in silence. */
+  lines: readonly string[] | undefined | "later";
   wave: (name: string) => Float32Array;
 }[] = [
   { kit: "Sawyer", item: sawItem, effect: "sawHit", anims: ["hitA", "hitB"], cues: ["cut", "swing"], sounds: ["sawyerCut", "sawyerSwing"], prop: "RrQBCDSsTUV", lines: SAWYER_LINES.kingAttack, wave: (n) => sawyerSound(n.replace(/^sawyer/, "").replace(/^./, (c) => c.toLowerCase()) as SawyerSound, 44100) },
@@ -191,6 +221,14 @@ const ASSAULTS: {
   { kit: "Moo", item: moonItem, effect: "moonHit", anims: ["hitH", "hitL"], cues: ["beam", "shine"], sounds: ["mooBeam", "mooZap"], prop: "wKL" /* (the moon's small beam: its white core, pale shaft and rim) */, lines: MOO_LINES.kingAttack, wave: (n) => mooSound({ mooBeam: "beam", mooZap: "zap" }[n] as MooSound, 44100) },
   { kit: "Gardener", item: waterItem, effect: "waterHit", anims: ["hitH", "hitL"], cues: ["jet", "spurt"], sounds: ["gardenerJet", "gardenerSpurt"], prop: "JKLMk1234" /* (the brass nozzle, the water and the drops thrown off it) */, lines: GARDENER_LINES.kingAttack, wave: (n) => gardenerSound(n.replace(/^gardener/, "").replace(/^./, (c) => c.toLowerCase()) as GardenerSound, 44100) },
   { kit: "Boingo the Clown", item: pieItem, effect: "pieHit", anims: ["hitH", "hitL"], cues: ["splat", "squeak"], sounds: ["clownSplat", "clownSqueak"], prop: "wWXoOrSsE", lines: CLOWN_LINES.kingAttack, wave: (n) => clownSound(n.replace(/^clown/, "").replace(/^./, (c) => c.toLowerCase()) as ClownSound, 44100) },
+  // (Chandy's rifle and its energy, and its burst: only they pass his snout. His shot, then its crackle.)
+  { kit: "Chandy", item: zapItem, effect: "zapHit", anims: ["hitH", "hitL"], cues: ["fire", "spark"], sounds: ["chandyShot", "chandySpark"], prop: "LMNnGHIJjqFOQ", lines: "later", wave: (n) => chandySound(n.replace(/^chandy/, "").replace(/^./, (c) => c.toLowerCase()) as ChandySound, 44100) },
+  // (Birdie's train, its nose's flash and its shadow, and Armored Birdie's plates, headlights and beam: he sits back, his head and wings
+  // clear of the king. His teeoo every third hit, as on his check.)
+  { kit: "Birdie", item: bumpItem, effect: "bumpHit", anims: ["hitH", "hitL"], cues: ["flash", undefined, undefined], sounds: ["birdieTeeoo", undefined, undefined], prop: "uvyYmnNOqjlJWzZGwVt", lines: "later", wave: (n) => birdieSound(n.replace(/^birdie/, "").replace(/^./, (c) => c.toLowerCase()) as BirdieSound, 44100) },
+  // (The Stranger's blades, their guards, grips and auras (the ice's white edge too), and their arcs: his coat, hands and hair clear of
+  // the king. A slash every hit.)
+  { kit: "Stranger", item: cutItem, effect: "cutHit", anims: ["hitH", "hitL"], cues: ["slash"], sounds: ["strangerSlash"], prop: "pPqQysSvVWACDZ6789", lines: "later", wave: (n) => strangerSound(n.replace(/^stranger/, "").replace(/^./, (c) => c.toLowerCase()) as StrangerSound, 44100) },
 ];
 
 /** How far the drawing reaches toward the king (squares from his feet), over the pixels whose key passes `keep`. */
@@ -206,100 +244,111 @@ function reach(ka: KingAttackKit, f: Anim["frames"][number], keep: (k: string) =
   return most;
 }
 
-describe("the relentless assaults: Sawyer saws, Wrangler cracks his lasso, Boingo pies, Big Boy bonks, Ginger jabs, Grex fires, Chub pelts carrots, Smudgy flicks paint (Eric, Oct 18-19)", () => {
+describe("the relentless assaults: Sawyer saws, Wrangler cracks his lasso, Boingo pies, Big Boy bonks, Ginger jabs, Grex fires, Chub pelts carrots, Smudgy flicks paint (Eric, Oct 18-19); Chandy fires, Birdie rams, the Stranger cuts (Nov 28)", () => {
   for (const a of ASSAULTS)
-    describe(a.kit, () => {
-      const kit = bossKit(a.kit)!;
-      const ka = kit.kingAttack!;
-      const anim = ka.ch.anims[ka.anim]!;
+    for (const ka of kingAttacks(bossKit(a.kit)!))
+      describe(`${a.kit} (${ka.ch.id}: ${ka.anim})`, () => {
+        const kit = bossKit(a.kit)!;
+        const anim = ka.ch.anims[ka.anim]!;
+        /** The cue on the i-th hit, by its rule. */
+        const cueOf = (i: number) => a.cues[i % a.cues.length];
 
-      it("lands a hit on each of the shared hits, its cues in turn, lasting the attack exactly, gone at the end", () => {
-        expect(anim.loop).toBe(false);
-        expect(animLength(anim)).toBe(KING_ATTACK.ms);
-        const s = starts(anim);
-        const hits = anim.frames.flatMap((f, i) => (f.cue && a.cues.includes(f.cue) && s[i]! >= KING_ATTACK.lashAt ? [[s[i], f.cue]] : []));
-        expect(hits.map(([t]) => t)).toEqual(kingAttackHits());
-        expect(hits.map(([, c]) => c)).toEqual(kingAttackHits().map((_, i) => a.cues[i % 2]));
-        expect(anim.frames[0]!.layers).toEqual([]);
-        expect(anim.frames.at(-1)!.layers).toEqual([]);
-      });
-
-      it("plays his own sounds on its hits, never the same twice running, and all ten together stay under a move", () => {
-        expect(a.cues.map((c) => kit.sounds[c])).toEqual(a.sounds);
-        expect(a.sounds[0]).not.toBe(a.sounds[1]);
-        // Every cue in it has one of his sounds.
-        for (const f of anim.frames) if (f.cue) expect(kit.sounds[f.cue], f.cue).toBeTruthy();
-        const rate = 44100;
-        const hits = kingAttackHits();
-        const mix = new Float32Array(Math.ceil(((hits.at(-1)! - hits[0]! + 1000) / 1000) * rate));
-        hits.forEach((t, i) => {
-          const w = a.wave(a.sounds[i % 2]!);
-          const at = Math.round(((t - hits[0]!) / 1000) * rate);
-          for (let j = 0; j < w.length && at + j < mix.length; j++) mix[at + j]! += w[j]!;
+        it("lands a hit on each of the shared hits, its cues in turn, lasting the attack exactly, gone at the end", () => {
+          expect(anim.loop).toBe(false);
+          expect(animLength(anim)).toBe(KING_ATTACK.ms);
+          const s = starts(anim);
+          // A frame starts on each hit, its cue the rule's; the hits' cues fall on no other frame from the first hit on.
+          expect(kingAttackHits().map((t) => anim.frames[s.indexOf(t)]?.cue)).toEqual(kingAttackHits().map((_, i) => cueOf(i)));
+          const cued = anim.frames.flatMap((f, i) => (f.cue && a.cues.includes(f.cue) && s[i]! >= KING_ATTACK.lashAt ? [s[i]] : []));
+          expect(cued).toEqual(kingAttackHits().filter((_, i) => cueOf(i)));
+          expect(anim.frames[0]!.layers).toEqual([]);
+          expect(anim.frames.at(-1)!.layers).toEqual([]);
         });
-        let peak = 0;
-        let sum = 0;
-        const span = Math.round(((hits.at(-1)! - hits[0]!) / 1000) * rate);
-        for (let j = 0; j < span; j++) {
-          peak = Math.max(peak, Math.abs(mix[j]!));
-          sum += mix[j]! * mix[j]!;
-        }
-        expect(peak).toBeLessThan(MOVE_PEAK);
-        expect(10 * Math.log10(sum / span)).toBeLessThan(MOVE_MEAN_DB);
-      });
 
-      /** Its frames that land the hits. */
-      const hitFrames = () => {
-        const s = starts(anim);
-        return anim.frames.filter((f, i) => f.cue && a.cues.includes(f.cue) && s[i]! >= KING_ATTACK.lashAt);
-      };
-
-      it("reaches past the middle of the king's square on each hit, his body clear of it (only his prop gets there)", () => {
-        for (const f of hitFrames()) {
-          const r = reach(ka, f);
-          expect(r).toBeGreaterThan(ka.stand);
-          expect(r).toBeLessThan(ka.stand + 0.5);
-          // Nothing but the prop (and what flies off it) in the middle of the king's square, where the king is drawn.
-          expect(reach(ka, f, (k) => !a.prop.includes(k) && k !== "k" && k !== "@")).toBeLessThanOrEqual(ka.stand - 0.35);
-        }
-      });
-
-      it("draws in its palette, nothing cut off at its frame's edge, standing on its feet", () => {
-        const ch = ka.ch;
-        for (const [name, part] of Object.entries(ch.parts)) for (const row of part.grid) for (const k of row) if (k !== "." && k !== " ") expect(ch.palette, `${name}: "${k}"`).toHaveProperty(k);
-        anim.frames.forEach((f, i) => {
-          for (const fr of [f]) for (const [, , k] of fr.specks ?? []) expect(ch.palette, `frame ${i + 1}: speck "${k}"`).toHaveProperty(k);
-          expect(renderFrame(ch, f).data.length).toBe(ch.w * ch.h * 4);
-          const keys = frameKeys(ch, f);
-          const edge = [...keys[0]!, ...keys[ch.h - 1]!, ...keys.map((r) => r[0]), ...keys.map((r) => r[ch.w - 1])];
-          expect(edge.filter(Boolean), `kingAttack frame ${i + 1}`).toEqual([]);
-        });
-        const first = hitFrames()[0]!;
-        const [fx, fy] = ch.foot;
-        expect(frameKeys(ch, first)[fy - 1]!.slice(fx - 10, fx + 10).some(Boolean)).toBe(true);
-      });
-
-      it("hits the king's square from his side, in turn, each about 200 ms and ending empty", () => {
-        expect(ka.hit("e1", 0, "L", 7)).toEqual({ square: "e1", name: a.effect, anim: `${a.anims[0]}L`, since: 7 });
-        expect(ka.hit("a3", 1, "R", 7).anim).toBe(`${a.anims[1]}R`);
-        for (let i = 0; i < KING_ATTACK.lashes; i++)
-          for (const side of ["L", "R"] as const) {
-            const fx = EFFECTS[a.effect].ch.anims[ka.hit("e1", i, side, 0).anim!]!;
-            expect(fx.loop).toBe(false);
-            expect(animLength(fx)).toBeLessThanOrEqual(KING_ATTACK.lashEveryMs + 50);
-            expect(fx.frames.at(-1)!.specks ?? []).toEqual([]);
-            for (const fr of fx.frames) for (const [x, y, k] of fr.specks ?? []) {
-              expect(EFFECTS[a.effect].ch.palette).toHaveProperty(k);
-              expect(x >= 0 && y >= 0 && x < 32 && y < 32).toBe(true);
-            }
+        it("plays his own sounds on its hits, never the same twice running, and all ten together stay under a move", () => {
+          expect(a.cues.map((c) => c && kit.sounds[c])).toEqual(a.sounds);
+          // (Two cues by turns: two sounds. One cue, or one every third: the same each time, by its rule.)
+          if (a.cues.length === 2) expect(a.sounds[0]).not.toBe(a.sounds[1]);
+          // Every cue in it has one of his sounds.
+          for (const f of anim.frames) if (f.cue) expect(kit.sounds[f.cue], f.cue).toBeTruthy();
+          const rate = 44100;
+          const hits = kingAttackHits();
+          const mix = new Float32Array(Math.ceil(((hits.at(-1)! - hits[0]! + 1000) / 1000) * rate));
+          hits.forEach((t, i) => {
+            const name = a.sounds[i % a.sounds.length];
+            if (!name) return;
+            const w = a.wave(name);
+            const at = Math.round(((t - hits[0]!) / 1000) * rate);
+            for (let j = 0; j < w.length && at + j < mix.length; j++) mix[at + j]! += w[j]!;
+          });
+          let peak = 0;
+          let sum = 0;
+          const span = Math.round(((hits.at(-1)! - hits[0]!) / 1000) * rate);
+          for (let j = 0; j < span; j++) {
+            peak = Math.max(peak, Math.abs(mix[j]!));
+            sum += mix[j]! * mix[j]!;
           }
-      });
+          expect(peak).toBeLessThan(MOVE_PEAK);
+          expect(10 * Math.log10(sum / span)).toBeLessThan(MOVE_MEAN_DB);
+        });
 
-      it("has his lines for it, said every time", () => {
-        expect(a.lines?.length).toBeGreaterThan(0);
-        expect(kit.chance.kingAttack).toBe(1);
+        /** Its frames that land the hits. */
+        const hitFrames = () => {
+          const s = starts(anim);
+          return anim.frames.filter((_, i) => kingAttackHits().includes(s[i]!));
+        };
+
+        it("reaches past the middle of the king's square on each hit, his body clear of it (only his prop gets there)", () => {
+          for (const f of hitFrames()) {
+            const r = reach(ka, f);
+            expect(r).toBeGreaterThan(ka.stand);
+            expect(r).toBeLessThan(ka.stand + 0.5);
+            // Nothing but the prop (and what flies off it) in the middle of the king's square, where the king is drawn.
+            expect(reach(ka, f, (k) => !a.prop.includes(k) && k !== "k" && k !== "@")).toBeLessThanOrEqual(ka.stand - 0.35);
+          }
+        });
+
+        it("draws in its palette, nothing cut off at its frame's edge, standing on its feet", () => {
+          const ch = ka.ch;
+          for (const [name, part] of Object.entries(ch.parts)) for (const row of part.grid) for (const k of row) if (k !== "." && k !== " " && k !== "@") expect(ch.palette, `${name}: "${k}"`).toHaveProperty(k);
+          anim.frames.forEach((f, i) => {
+            for (const fr of [f]) for (const [, , k] of fr.specks ?? []) expect(ch.palette, `frame ${i + 1}: speck "${k}"`).toHaveProperty(k);
+            expect(renderFrame(ch, f).data.length).toBe(ch.w * ch.h * 4);
+            const keys = frameKeys(ch, f);
+            const edge = [...keys[0]!, ...keys[ch.h - 1]!, ...keys.map((r) => r[0]), ...keys.map((r) => r[ch.w - 1])];
+            expect(edge.filter(Boolean), `kingAttack frame ${i + 1}`).toEqual([]);
+          });
+          const first = hitFrames()[0]!;
+          const [fx, fy] = ch.foot;
+          expect(frameKeys(ch, first)[fy - 1]!.slice(fx - 10, fx + 10).some(Boolean)).toBe(true);
+        });
+
+        it("hits the king's square from his side, in turn, each about 200 ms and ending empty", () => {
+          expect(ka.hit("e1", 0, "L", 7)).toEqual({ square: "e1", name: a.effect, anim: `${a.anims[0]}L`, since: 7 });
+          expect(ka.hit("a3", 1, "R", 7).anim).toBe(`${a.anims[1]}R`);
+          for (let i = 0; i < KING_ATTACK.lashes; i++)
+            for (const side of ["L", "R"] as const) {
+              const fx = EFFECTS[a.effect].ch.anims[ka.hit("e1", i, side, 0).anim!]!;
+              expect(fx.loop).toBe(false);
+              expect(animLength(fx)).toBeLessThanOrEqual(KING_ATTACK.lashEveryMs + 50);
+              expect(fx.frames.at(-1)!.specks ?? []).toEqual([]);
+              for (const fr of fx.frames) for (const [x, y, k] of fr.specks ?? []) {
+                expect(EFFECTS[a.effect].ch.palette).toHaveProperty(k);
+                expect(x >= 0 && y >= 0 && x < 32 && y < 32).toBe(true);
+              }
+            }
+        });
+
+        it("has his lines for it, said every time (or none yet: Eric's call)", () => {
+          if (a.lines === "later") {
+            expect(kit.lines.kingAttack).toBeUndefined();
+            expect(kit.chance.kingAttack).toBeUndefined();
+            return;
+          }
+          expect(a.lines?.length).toBeGreaterThan(0);
+          expect(kit.chance.kingAttack).toBe(1);
+        });
       });
-    });
 });
 
 /**
@@ -445,7 +494,8 @@ describe("Dash's attack on a king (Nov 6)", () => {
  * Hollow, Alfil, as all their art) must be front on, so it can't be turned away either. Then, on the board, for a king
  * on every file: his drawing is mirrored exactly when that keeps his face and his prop toward the king.
  */
-const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze?: true }> = {
+/** `face`: for a figure drawn in one part (the Stranger), the keys of his head (skin, hair) whose middle is his head's middle. */
+const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze?: true; face?: string }> = {
   "Boingo the Clown": { keys: "eE", front: true },
   Ginger: { keys: "e" },
   Jefferson: { keys: "u" },
@@ -473,6 +523,12 @@ const FACES: Record<string, { keys: string; front?: boolean; head?: string; gaze
   Dash: { keys: "n" },
   // (Don Dough's face is turned to our right, toward the board, as all his art is: his nose at his muzzle's end.)
   "Don Dough": { keys: "nN", head: "zk:head" },
+  // (Chandy in profile, facing our right as he fires: his teeth along his snout, toward the king.)
+  Chandy: { keys: "wW" },
+  // (Birdie in profile on his train, facing our left: his eye, toward the front of his head and body.)
+  Birdie: { keys: "x", head: "bird:" },
+  // (The Stranger faces front, as all his art does: his ember and ice eyes either side of his face.)
+  Stranger: { keys: "ri", front: true, head: "fig:", face: "abcd" },
 };
 /** Where his eyes look in a frame (the mean of his two pupils' x, in eye pixels; - toward our left), from the eye layers' own poses. */
 function gazeTurn(f: Anim["frames"][number]): number {
@@ -485,7 +541,7 @@ function gazeTurn(f: Anim["frames"][number]): number {
   return gaze.reduce((a, b) => a + b, 0) / gaze.length;
 }
 /** His face's features' middle less his head's middle (head pixels; + to our right) in a frame. */
-function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, head = "head"): number {
+function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, head = "head", face?: string): number {
   const layer = f.layers.find((l) => l.part.startsWith(head));
   expect(layer, "a head").toBeTruthy();
   let grid = ka.ch.parts[layer!.part]!.grid.map((r) => [...r]);
@@ -494,8 +550,10 @@ function faceTurn(ka: KingAttackKit, f: Anim["frames"][number], keys: string, he
   grid.forEach((row) =>
     row.forEach((k, x) => {
       if (k === "." || k === " ") return;
-      all += x;
-      n++;
+      if (!face || face.includes(k)) {
+        all += x;
+        n++;
+      }
       if (keys.includes(k)) {
         feat += x;
         m++;
@@ -518,7 +576,7 @@ describe("each attacker looks at the king he hits (Eric, Oct 18)", () => {
       expect(hits).toHaveLength(KING_ATTACK.lashes);
       const toward = ka.facesLeft ? -1 : 1;
       for (const f of hits) {
-        const d = face.gaze ? gazeTurn(f) : faceTurn(ka, f, face.keys, face.head);
+        const d = face.gaze ? gazeTurn(f) : faceTurn(ka, f, face.keys, face.head, face.face);
         if (face.front) expect(Math.abs(d), `${name} front on`).toBeLessThan(0.75);
         else expect(d * toward, `${name} turned toward the king`).toBeGreaterThanOrEqual(0.75);
       }
@@ -540,10 +598,9 @@ describe("each attacker looks at the king he hits (Eric, Oct 18)", () => {
  * outside it, and his prop still reaches the king (within a fifth of a square of his middle, or past it).
  */
 describe("an attack's place on the board, at every square", () => {
-  for (const [name, kit] of Object.entries(BOSS_KITS)) {
-    const ka = kit.kingAttack;
-    if (!ka) continue;
-    it(`${name}: on the board at all 64 squares, both ways up`, () => {
+  for (const [name, kit] of Object.entries(BOSS_KITS))
+    for (const ka of kingAttacks(kit)) {
+    it(`${name} (${ka.ch.id}: ${ka.anim}): on the board at all 64 squares, both ways up`, () => {
       const rise = (ka.ch.foot[1] - attackTop(ka)) / ka.perSquare;
       // His prop's reach past the king's middle (squares, at full size), from the reach test above.
       const anim = ka.ch.anims[ka.anim]!;

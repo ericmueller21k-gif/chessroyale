@@ -43,6 +43,8 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { hollowBattle } from "../src/bosses/hollow.ts";
+import { battleOf, dueKind, landDue, playDue, startLightsOut } from "./steps-lib.ts";
 
 /**
  * Hollow, the Darkness boss: the dark (a square covered after his first move and every 3rd after it, for 10 crowd
@@ -90,9 +92,9 @@ async function turn(r: MatchRunner, move?: string) {
   r.deal();
   await r.score(new Map([["h0", { move: move ?? legalMoves(fenOf(r)).sort()[0]!, thinkMs: 1000 }]]));
   if (r.isOver() || r.stageComplete()) return;
-  if (r.lightsOutDue()) {
-    r.startLightsOut();
-    r.finishLightsOut({});
+  if (dueKind(r) === "lightsout") {
+    startLightsOut(r);
+    landDue(r, "lightsout", {});
   }
   await r.playBoss();
 }
@@ -377,6 +379,28 @@ describe("Hollow's Lights out", () => {
     expect(tl.total).toBe(tl.backAt + LIGHTS_OUT.backMs);
   });
 
+  it("begun at a screen (startStep): nextStep and playStep pass it by, begunStep finds it again, and its verdict lands with applyStep (the one way for every driver that starts one: the review of #1083, N5)", async () => {
+    const r = raid({ patch: { bossPowerTest: "lightsout" } });
+    await turn(r, "e2e4");
+    r.deal();
+    await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
+    expect(r.nextStep()?.kind).toBe("lightsout");
+    expect(r.begunStep()).toBeNull();
+    const test = r.startStep() as { at: number; rounds: unknown[] };
+    expect(test.rounds.length).toBeGreaterThan(0);
+    // (Begun: no step is due, nothing plays, his move is next; a driver back mid-test finds it, never starting it again.)
+    expect(r.nextStep()).toBeNull();
+    expect(await r.playStep()).toBeNull();
+    expect(r.boss!.powers!.lightsOut!.missed).toBeUndefined();
+    expect(r.begunStep()).toMatchObject({ kind: "lightsout", when: "hisTurn", boss: "hollow" });
+    // (Its verdict, the kind it was begun as: landed, and it's over.)
+    const done = r.applyStep({ h0: 1 }, "lightsout");
+    expect(done?.result).toEqual({ h0: 1 });
+    expect(r.boss!.powers!.lightsOut!.missed).toEqual({ h0: 1 });
+    expect(r.begunStep()).toBeNull();
+    expect(r.applyStep({ h0: 0 }, "lightsout")).toBeNull();
+  });
+
   it("comes at the start of his turn once the meter is full (its only warning: no RAGE!), with the test switch, or the test trigger", async () => {
     // The test switch: full as the 2nd turn begins; Lights out after the crowd's 2nd move.
     const r = raid({ patch: { bossPowerTest: "lightsout" } });
@@ -386,14 +410,14 @@ describe("Hollow's Lights out", () => {
     // (The meter shows full for this turn: the screens draw it so while ultAt is set.)
     expect(rageOf(r.boss)).not.toBeNull();
     r.deal();
-    expect(r.lightsOutDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    expect(r.lightsOutDue()).toBe(true);
+    expect(dueKind(r)).toBe("lightsout");
     // The trigger does nothing now: it's on its way.
     expect(triggerUltimate(r.boss).ok).toBe(false);
-    const test = r.startLightsOut();
+    const test = startLightsOut(r);
     expect(test.at).toBe(2);
-    expect(r.lightsOutDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     // Spent: the meter empty and held so through the next turn (his extra move, if any, comes before it), then it
     // fills again.
     await r.playBoss();
@@ -411,19 +435,19 @@ describe("Hollow's Lights out", () => {
     t.deal();
     expect(t.triggerUltimate()).toBe(true);
     await t.score(new Map([["h0", { move: "e2e4", thinkMs: 1000 }]]));
-    expect(t.lightsOutDue()).toBe(true);
+    expect(dueKind(t)).toBe("lightsout");
     // Pressed while he thinks: at the start of his next turn.
     const u = raid();
     u.deal();
     await u.score(new Map([["h0", { move: "e2e4", thinkMs: 1000 }]]));
     expect(u.triggerUltimate()).toBe(true);
-    expect(u.lightsOutDue()).toBe(true);
+    expect(dueKind(u)).toBe("lightsout");
     // (It's there for as long as he's to move; his move doesn't change that it's due next time he is.)
     await u.playBoss();
     expect(u.bossView()!.powers!.ultNext).toBe(true);
     u.deal();
     await u.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    expect(u.lightsOutDue()).toBe(true);
+    expect(dueKind(u)).toBe("lightsout");
   });
 
   it("costs 10 a piece not found, for everyone still in (bots from the seed); it isn't a move, and it happens once", async () => {
@@ -433,9 +457,9 @@ describe("Hollow's Lights out", () => {
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
     const before = new Map(r.state.players.map((p) => [p.id, { ...p }]));
     const crowdMoves = r.boss!.crowdMoves;
-    const test = r.startLightsOut();
+    const test = startLightsOut(r);
     const all = test.rounds.reduce((n, x) => n + x.pieces.length, 0);
-    const missed = r.finishLightsOut({ h0: 2 });
+    const missed = landDue(r, "lightsout", { h0: 2 });
     expect(missed.h0).toBe(2);
     expect(r.player("h0").stageScore).toBe(before.get("h0")!.stageScore - 2 * BOSS_POWERS.lightsOutMiss);
     for (const p of r.state.players.filter((x) => x.isBot)) {
@@ -449,8 +473,11 @@ describe("Hollow's Lights out", () => {
       expect([p.stageRounds, p.finalLosses.length, p.misses ?? 0, p.bankMs]).toEqual([b.stageRounds, b.finalLosses.length, b.misses ?? 0, b.bankMs]);
     }
     expect(r.boss!.crowdMoves).toBe(crowdMoves);
-    // Once.
-    expect(r.finishLightsOut({ h0: 6 })).toEqual(missed);
+    // Once: a second verdict is dropped (no longer due), the first one kept.
+    expect(r.applyStep({ h0: 6 }, "lightsout")).toBeNull();
+    // (And by his own rule, below the runner's due check: a second verdict hands back the first, charging nothing.)
+    expect(hollowBattle.finishLightsOut(battleOf(r), { h0: 6 })).toEqual(missed);
+    expect(r.boss!.powers!.lightsOut!.missed).toEqual(missed);
     expect(r.player("h0").stageScore).toBe(before.get("h0")!.stageScore - 2 * BOSS_POWERS.lightsOutMiss);
     // A person with nothing found (no taps at all) missed every piece.
     const q = raid({ patch: { bossPowerTest: "lightsout" } });
@@ -458,8 +485,8 @@ describe("Hollow's Lights out", () => {
     q.deal();
     await q.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
     const s0 = q.player("h0").stageScore;
-    q.startLightsOut();
-    expect(q.finishLightsOut({}).h0).toBe(6);
+    startLightsOut(q);
+    expect(landDue(q, "lightsout", {}).h0).toBe(6);
     expect(q.player("h0").stageScore).toBe(s0 - 6 * BOSS_POWERS.lightsOutMiss);
   });
 
@@ -470,8 +497,8 @@ describe("Hollow's Lights out", () => {
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
     const fen = fenOf(r);
     const dark = r.darkSquares();
-    r.startLightsOut();
-    r.finishLightsOut({});
+    startLightsOut(r);
+    landDue(r, "lightsout", {});
     expect(fenOf(r)).toBe(fen);
     expect(r.darkSquares()).toEqual(dark);
     await r.playBoss();
@@ -534,27 +561,27 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
     await turn(r, "e2e4");
     r.deal();
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    r.startLightsOut();
-    r.finishLightsOut({ h0: 2 });
+    startLightsOut(r);
+    landDue(r, "lightsout", { h0: 2 });
     expect(r.boss!.powers!.lightsOut).toMatchObject({ found: 4, asked: 6, extra: "due" });
     const q = raid({ patch: { bossPowerTest: "lightsout" } });
     await turn(q, "e2e4");
     q.deal();
     await q.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    q.startLightsOut();
-    q.finishLightsOut({ h0: 1 });
+    startLightsOut(q);
+    landDue(q, "lightsout", { h0: 1 });
     expect(q.boss!.powers!.lightsOut).toMatchObject({ found: 5, asked: 6 });
     expect(q.boss!.powers!.lightsOut!.extra).toBeUndefined();
     await q.playBoss();
-    expect(q.extraMoveDue()).toBe(false);
+    expect(dueKind(q)).toBeNull();
     // Bots count: everyone still in, people from their taps and bots from the seed (the meter's count, at its end).
     const w = raid({ bots: 4, patch: { bossPowerTest: "lightsout" } });
     await turn(w, "e2e4");
     w.deal();
     await w.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    const test = w.startLightsOut();
+    const test = startLightsOut(w);
     const live = w.lightsTally({ h0: test.rounds.map((x) => ({ found: x.answers.slice(0, x.pieces.length), used: x.pieces.length })) }, test.rounds.length);
-    w.finishLightsOut({ h0: 0 });
+    landDue(w, "lightsout", { h0: 0 });
     expect(w.boss!.powers!.lightsOut).toMatchObject({ found: live.found, asked: live.asked });
     expect(live.settled).toBe(live.asked);
   });
@@ -620,15 +647,15 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
     await turn(r, "e2e4");
     r.deal();
     await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    r.startLightsOut();
-    r.finishLightsOut({});
-    expect(r.extraMoveDue()).toBe(false); // his own move first
+    startLightsOut(r);
+    landDue(r, "lightsout", {});
+    expect(dueKind(r)).toBeNull(); // his own move first
     await r.playBoss();
-    expect(r.extraMoveDue()).toBe(true);
+    expect(dueKind(r)).toBe("extra");
     const before = r.boards.get(0)!;
     const crowdMoves = r.boss!.crowdMoves;
     const scores = r.state.players.map((p) => p.stageScore);
-    const m = await r.playExtraMove(even);
+    const m = await playDue(r, "extra", [even]);
     expect(m).not.toBeNull();
     const after = r.boards.get(0)!;
     expect(after.history).toEqual([...before.history, m]);
@@ -645,8 +672,8 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
     // Not the crowd's: nothing scored, its turn count the same; once.
     expect(r.boss!.crowdMoves).toBe(crowdMoves);
     expect(r.state.players.map((p) => p.stageScore)).toEqual(scores);
-    expect(r.extraMoveDue()).toBe(false);
-    expect(r.applyExtraMove(legalMoves(after.fen)[0]!)).toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.applyStep(legalMoves(after.fen)[0]!, "extra")).toBeNull();
     // The crowd's turn goes on as usual, and the game after it.
     r.deal();
     await r.score(new Map([["h0", { move: legalMoves(after.fen).sort()[0]!, thinkMs: 1000 }]]));
@@ -661,28 +688,28 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
       await turn(r, "e2e4");
       r.deal();
       await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-      r.startLightsOut();
-      r.finishLightsOut({});
+      startLightsOut(r);
+      landDue(r, "lightsout", {});
       await r.playBoss();
       return r;
     };
     const a = await setup();
     const fen = fenOf(a);
-    expect(a.applyExtraMove(null)).toBeNull();
+    expect(landDue(a, "extra", null)).toBeNull();
     expect(a.bossView()!.powers!.lightsExtra).toBe("skipped");
     expect(fenOf(a)).toBe(fen);
-    expect(a.extraMoveDue()).toBe(false);
+    expect(dueKind(a)).toBeNull();
     // A capture isn't a candidate: skipped.
     const b = await setup();
     const capture = legalMoves(passTurn(fenOf(b))!).find((m) => pieceAt(fenOf(b), m.slice(2, 4)));
-    expect(b.applyExtraMove(capture ?? "a1a1")).toBeNull();
+    expect(landDue(b, "extra", capture ?? "a1a1")).toBeNull();
     expect(b.bossView()!.powers!.lightsExtra).toBe("skipped");
     // A driver that deals the crowd's turn instead: once the crowd has moved, it's no longer due.
     const c = await setup();
     c.deal();
     await c.score(new Map([["h0", { move: legalMoves(fenOf(c)).sort()[0]!, thinkMs: 1000 }]]));
     await c.playBoss();
-    expect(c.extraMoveDue()).toBe(false);
+    expect(dueKind(c)).toBeNull();
   });
 });
 

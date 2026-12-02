@@ -13,9 +13,10 @@
  * container instance ("fairplay-1", fairplay-engine.ts), so a match's re-checks never wait behind it.
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
-import { FAIRPLAY, matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
-import { relevel, type CaseMailer } from "./fairplay.ts";
+import { RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 
 /** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs). */
 export const ENGINE_MOVES_MAX = 8;
@@ -51,18 +52,24 @@ function legalOf(fen: string): string[] {
 export type DeepSearch = (fen: string, moves: readonly string[]) => Promise<{ move: string; expected: number }[] | null>;
 
 /** Takes `n` searches from today's budget, all or none; false when fewer are left (the 1 v 1 check shares it: fairplay-duel.ts). */
-export async function takeBudget(sql: Sql, now: number, n = 1): Promise<boolean> {
-  const day = new Date(now).toISOString().slice(0, 10);
+export async function takeBudget(sql: Sql, now: number, n = 1, key = "", cap: number = FAIRPLAY.deep.dailySearches): Promise<boolean> {
+  const day = new Date(now).toISOString().slice(0, 10) + key;
   await sql.run("INSERT INTO fairplay_budget (day, searches) VALUES (?, 0) ON CONFLICT (day) DO NOTHING", day);
-  const took = await sql.first<{ searches: number }>(
-    "UPDATE fairplay_budget SET searches = searches + ? WHERE day = ? AND searches + ? <= ? RETURNING searches",
-    n,
-    day,
-    n,
-    FAIRPLAY.deep.dailySearches,
-  );
+  const took = await sql.first<{ searches: number }>("UPDATE fairplay_budget SET searches = searches + ? WHERE day = ? AND searches + ? <= ? RETURNING searches", n, day, n, cap);
   return !!took;
 }
+
+/** Gives `n` searches back to today's budget (searches taken and never sent). */
+export async function giveBudget(sql: Sql, now: number, n: number, key = ""): Promise<void> {
+  if (n > 0) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", n, new Date(now).toISOString().slice(0, 10) + key);
+}
+
+/** Where a search's budget comes from: the day's (the default), or a share of it (1 v 1's: fairplay-duel.ts). */
+export interface Budget {
+  take(n: number): Promise<boolean>;
+  give(n: number): Promise<void>;
+}
+export const dayBudget = (sql: Sql, now: number): Budget => ({ take: (n) => takeBudget(sql, now, n), give: (n) => giveBudget(sql, now, n) });
 
 /**
  * Every legal move of a position scored, one search a group (moveGroups), the whole position's budget taken before the first search:
@@ -75,13 +82,14 @@ export async function searchPosition(
   fen: string,
   groups: readonly string[][],
   now: number,
+  budget: Budget = dayBudget(sql, now),
 ): Promise<{ scores: { move: string; expected: number }[] | null; made: number }> {
-  if (!(await takeBudget(sql, now, groups.length))) return { scores: null, made: 0 };
+  if (!(await budget.take(groups.length))) return { scores: null, made: 0 };
   const scores: { move: string; expected: number }[] = [];
   for (let i = 0; i < groups.length; i++) {
     const got = await search(fen, groups[i]!);
     if (!got) {
-      if (i + 1 < groups.length) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", groups.length - i - 1, new Date(now).toISOString().slice(0, 10));
+      await budget.give(groups.length - i - 1);
       return { scores: null, made: i + 1 };
     }
     scores.push(...got);
@@ -119,27 +127,32 @@ interface QueueRow {
 
 /**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
- * flagged match or an open case), cases in review first and the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
+ * flagged match or an open case), cases in review and players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) first and at
+ * any hour, the rest only off-peak (`all` ignores the hours: an admin asking). Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
- * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's).
+ * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
+ * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts).
  */
 export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number } = {}): Promise<{ searches: number; matches: number }> {
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
   const quiet = opts.all || offPeak(now);
-  const rows = await sql.all<QueueRow & { status: string | null }>(
-    `SELECT m.id, m.user_id, m.played_at, m.moves, c.status FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
-     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1)
-     ORDER BY CASE c.status WHEN 'review' THEN 0 WHEN 'watch' THEN 1 WHEN 'pool' THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+  // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.)
+  const watched = `(c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")})`;
+  const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
+    `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
+     WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)
+     ORDER BY CASE WHEN c.status = 'review' OR ${watched} THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+    now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
   for (const row of rows) {
-    if (!quiet && row.status !== "review") continue;
+    if (!quiet && row.status !== "review" && !row.watched) continue;
     if (searches >= perRun) break;
     let moves: FairMove[];
     try {
@@ -152,8 +165,9 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     let changed = false;
     // (Outside a review or a ban, as far as a ban could need and no further: the day's budget goes round more players. The review of
     // #610, m4. A banned case is checked in full, as a review's: a person's ban and its appeal rest on every counted move (delta m4-a). So
-    // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1).)
-    const cap = row.status === "review" || row.status === "banned" || row.status === "pool" ? Infinity : FAIRPLAY.levels.banMatchChecked;
+    // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1). And a
+    // released one's on the closer watch: the one-match ban bar needs levels.banOneDeepChecked moves checked, more than the cap.)
+    const cap = row.status === "review" || row.status === "banned" || row.status === "pool" || row.watched ? Infinity : FAIRPLAY.levels.banMatchChecked;
     let checked = moves.filter((m) => m.deep && skipReason(m) === null).length;
     let capped = false;
     for (const m of moves) {

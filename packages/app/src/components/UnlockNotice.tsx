@@ -6,7 +6,7 @@ import { BossPortrait } from "./BossPortrait.tsx";
 
 /**
  * "The Stranger is now available in Boss Battle" (Eric, Nov 27: "when you beat him, it should have that same blue pop-up style we use
- * for other things"): the one-time notice as a boss is unlocked by a win (unlocks.ts wonUnlockFloor), on the floor's result screen. The
+ * for other things"): the one-time notice as a boss is unlocked by a win (unlocks.ts showUnlockNotice), after his farewell in the floor room. The
  * blue window the Welcome Crate's notice and the boss token's box use (`ff-window locker-dialog`), his face in it, one button: OK (or
  * Escape, or a tap outside). One button only: a second, to Boss Battle, would take you out of your climb.
  */

@@ -2,8 +2,8 @@
  * Boss battle music (Eric, Nov 11: "Wire boss battle music into the game"; docs/decisions/2026-11-11-boss-music.md).
  *
  * Each boss with a theme in `public/music/themes.json` has an intro played once and a loop played until the battle's
- * result; a boss without one plays nothing. Every theme is fetched (not decoded) in the background once the town has drawn its
- * first frame (`preloadMusic`, Nov 12; after the town's loading since Nov 14), into the service worker's music cache; a theme is decoded when its battle is picked (its loading step and intro) or its room
+ * result; a boss without one plays nothing. A boss's theme is fetched as you challenge him or head for his door (Eric, Nov 29; the town
+ * fetches only its own, `preloadMusic`), into the service worker's music cache; a theme is decoded when its battle is picked (its loading step and intro) or its room
  * is walked into, never at app start, and let go after (`forgetTheme`). It starts as the battle starts (the intro's end: `bossMusic`'s `live`),
  * or as soon as it arrives if it's late (from its intro), never holding the battle. It plays on its own gain into the game's
  * master (sound.ts's `musicBus`), at MUSIC.volume, under the effects; Settings → Sound's "Music" and "Sound" switches and
@@ -362,30 +362,26 @@ export function townFiles(themes: MusicThemes): string[] {
 /** The pieces the town's loading (or a fight's `ahead`) has fetched, or is fetching, this visit. */
 const preloaded = new Set<string>();
 /**
- * Themes the town's loading leaves out (the director, Nov 13: 2.5 MB for a boss only admins meet): fetched as their fight starts
- * (MusicBattle's `ahead`).
- */
-const NOT_IN_TOWN: readonly string[] = Object.values(RECLUSE_MUSIC);
-/**
- * Every theme fetched ahead (Eric, Nov 12: "why not just add all of the songs to the town when you load into the town?"): each
- * theme's pieces fetched, never decoded, so the service worker keeps them and a battle's or a room's theme never waits on the network
- * (decoding stays with `loadTheme`, one theme at a time in memory). The town calls it after its first frame (Nov 14: about 44 MB, it
- * must never hold the town up). Music or Sound off: nothing. Each piece once a visit. `onShare` hears the share of the pieces in (0 to
- * 1) as each lands; resolves once all have landed or failed (a failure is fetched again as its theme is needed).
+ * The town's own music fetched ahead: its theme, then its solos (fetched, never decoded; each decoded as its turn nears). The bosses'
+ * themes are not (Eric, Nov 29: "the moment you hit like challenge on a boss... it should start the download"; it replaces Nov 12's
+ * every theme at the town's start, about 44 MB): a boss's theme is fetched as you set off through his door (`roomMusicLoad`), as his
+ * challenge's splash starts (`splashMusic`), or as his battle is picked from the boss menu (`bossMusic`), then kept on the device
+ * (the service worker's music cache, across versions). The town calls it after its first frame; it must never hold the town up. Music
+ * or Sound off: nothing. Each piece once a visit. `onShare` hears the share of the pieces in (0 to 1) as each lands; resolves once all
+ * have landed or failed (a failure is fetched again next time).
  */
 export async function preloadMusic(onShare: (share: number) => void = () => {}): Promise<void> {
   if (!wanted()) return;
   const themes = await loadThemes();
   if (!themes || !wanted()) return;
-  // (The town's own first, Nov 15: its theme, decoded by its player to play now, then its solos' bytes (each decoded as its turn
-  // nears); the bosses' after.)
+  // (The theme first, decoded by its player to play now (townMusic), then its solos' bytes.)
   if (townLoading) await townLoading;
-  await fetchPieces([...townFiles(themes), ...musicFiles(themes, NOT_IN_TOWN)], onShare);
+  await fetchPieces(townFiles(themes), onShare);
 }
 
 /**
- * Fetches (never decodes) each of these pieces not fetched yet this visit, one at a time (Nov 14: all at once, 44 MB took the whole
- * link from whatever else the page asked for); `onShare` as preloadMusic's.
+ * Fetches (never decodes) each of these pieces not fetched yet this visit, one at a time (Nov 14: all at once, the bosses' 44 MB then took the
+ * whole link from whatever else the page asked for); `onShare` as preloadMusic's.
  */
 async function fetchPieces(all: readonly string[], onShare: (share: number) => void = () => {}): Promise<void> {
   const urls = all.filter((u) => !preloaded.has(u));

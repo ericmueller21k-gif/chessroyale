@@ -12,7 +12,7 @@
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { N, proj, toCam, wrapF, wrapFX, wrapFY, type Pt, type View } from "./camera.ts";
+import { TOWN_W, proj, toCam, wrapF, wrapFX, wrapFY, type Pt, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -104,10 +104,39 @@ function withRear(box: TownBox): TownBox {
   if (!b) rears.set(box, (b = { ...box, rear: box.left ?? box.right! }));
   return b;
 }
+/**
+ * (The test plan, phase 4's job D: plan.ts `doublePlan`.) A picture, and a box, of copy `copy` of the plan: the same art under that
+ * copy's own name (`<id>@<copy + 1>`), so its pictures are its own (their names, their caches, their place in the build's files), one
+ * object a copy. Copy 0, the plan's own, is the art itself.
+ */
+const twinChs = new WeakMap<Character, Character[]>();
+export function twinCh(ch: Character, copy = 0): Character {
+  if (!copy) return ch;
+  let all = twinChs.get(ch);
+  if (!all) twinChs.set(ch, (all = []));
+  return (all[copy] ??= { ...ch, id: `${ch.id}@${copy + 1}` });
+}
+const twinSides = new WeakMap<SideArt, SideArt[]>();
+const twinSide = <S extends SideArt | null | undefined>(s: S, copy: number): S => {
+  if (!s) return s;
+  let all = twinSides.get(s);
+  if (!all) twinSides.set(s, (all = []));
+  return (all[copy] ??= { ...s, ch: twinCh(s.ch, copy) }) as S;
+};
+const twinBoxes = new WeakMap<TownBox, TownBox[]>();
+export function twinBox(box: TownBox, copy = 0): TownBox {
+  if (!copy) return box;
+  let all = twinBoxes.get(box);
+  if (!all) twinBoxes.set(box, (all = []));
+  return (all[copy] ??= { ...box, id: `${box.id}@${copy + 1}`, front: twinCh(box.front, copy), left: twinSide(box.left, copy), right: twinSide(box.right, copy), ...(box.back ? { back: twinSide(box.back, copy) } : {}), ...(box.rear ? { rear: twinSide(box.rear, copy) } : {}) });
+}
 /** A lot's building as a box: a home's, an everyday design's, or a row's look-alike (round 4), drawn the street town's bigger size. */
 export function lotArt(l: StreetLot): TownBox {
+  return twinBox(lotBox(l), l.copy);
+}
+function lotBox(l: StreetLot): TownBox {
   // (A home: drawn bigger again where the street town asks, round 6: rows.ts homePx.)
-  if (l.kind === "home") return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
+  if (l.kind === "home" || l.twin) return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
   if (l.look) return big(lookalike(l.look));
   if (l.wall) return wallArt(l.wall);
   if (l.ring !== undefined) return ringBox(l.ring);
@@ -159,7 +188,7 @@ const gameHome = (id: string): HomeId => (id === "blitz" ? "dash" : id) as HomeI
  * Every box in the street town: the lots (homes and everyday buildings, as the plan has them), then the sheds and the hedges among
  * `props` (world.ts PROPS, by index). Their sides a neighbour covers are marked.
  */
-export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number }[]): BoxInst[] {
+export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number; copy?: number }[]): BoxInst[] {
   const out: BoxInst[] = [];
   const add = (kind: BoxKind, box: TownBox, facing: Facing, cx: number, cy: number, extra: Partial<BoxInst>) => {
     const p = place(facing, cx, cy, box.front.w, pxOf(box));
@@ -172,14 +201,14 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     if (l.dir && l.at) {
       const h = box.front.w / pxOf(box) / 2;
       out.push({ i: out.length, kind: l.kind, box, facing: l.facing, ox: l.at.x - l.dir.ux * h, oy: l.at.y - l.dir.uy * h, ux: l.dir.ux, uy: l.dir.uy, bx: -l.dir.uy, by: l.dir.ux, fx: 0, fy: 0, home: null, lot, prop: -1, hideL: false, hideR: false, tile: null, props: [] });
-    } else if (l.kind === "portal" && l.at) add(l.kind, box, "S", l.at.x, l.at.y, { lot, home: "coliseum" });
+    } else if (l.kind === "portal" && l.at) add(l.kind, box, "S", l.at.x, l.at.y, { lot, home: l.copy ? null : "coliseum" });
     else if (l.at) add(l.kind, box, l.facing, l.at.x, l.at.y, { lot, home: null });
     else if (l.facing === "S") add(l.kind, box, "S", l.c0 + l.w / 2 - 0.5 + (l.shift ?? 0), l.r0 - 0.5 + box.inset, { lot, home: l.kind === "home" ? gameHome(l.id) : null });
     else add(l.kind, box, "W", l.c0 - 0.5 + box.inset, l.r0 + l.w / 2 - 0.5, { lot, home: null });
   });
   props.forEach((pr, prop) => {
     if (pr.kind === "shed") {
-      const b = shed(pr.v);
+      const b = twinBox(shed(pr.v), pr.copy);
       add("shed", b, "S", pr.x, pr.y - 0.4, { prop });
     }
   });
@@ -192,7 +221,7 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     const out2: (typeof hedges)[] = [];
     for (const h of list) {
       const last = out2[out2.length - 1];
-      if (last && last.length < HEDGE_RUN && next(last[last.length - 1]!.pr, h.pr)) last.push(h);
+      if (last && last.length < HEDGE_RUN && (last[0]!.pr.copy ?? 0) === (h.pr.copy ?? 0) && next(last[last.length - 1]!.pr, h.pr)) last.push(h);
       else out2.push([h]);
     }
     return out2;
@@ -201,13 +230,13 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     const { box, tile } = hedgeRun(run.map((h) => h.pr.v));
     const a = run[0]!.pr;
     const z = run[run.length - 1]!.pr;
-    add("hedge", box, "S", (a.x + z.x) / 2, a.y - HEDGE.deep, { prop: run[0]!.i, props: run.map((h) => h.i), tile });
+    add("hedge", twinBox(box, a.copy), "S", (a.x + z.x) / 2, a.y - HEDGE.deep, { prop: run[0]!.i, props: run.map((h) => h.i), tile: twinCh(tile, a.copy) });
   }
   for (const run of runs(ns, (a, b) => a.x === b.x && b.y === a.y - 1)) {
     const { box, tile } = hedgeRun(run.map((h) => h.pr.v));
     const a = run[0]!.pr;
     const z = run[run.length - 1]!.pr;
-    add("hedge", box, "W", a.x - HEDGE.deep, (a.y + z.y) / 2, { prop: run[0]!.i, props: run.map((h) => h.i), tile });
+    add("hedge", twinBox(box, a.copy), "W", a.x - HEDGE.deep, (a.y + z.y) / 2, { prop: run[0]!.i, props: run.map((h) => h.i), tile: twinCh(tile, a.copy) });
   }
   for (const b of out) {
     // (W-facing: the front's middle is the line's middle too.)
@@ -543,8 +572,9 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     atCam(wp.x, wp.y);
     fp.dz = cq.dz;
     // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
-    // (A hedge's top is thin: always one piece.)
-    fp.whole = fg.n === 3 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
+    // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
+    // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
+    fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
     fp.on = true;
     p.light[i] = faceLight(nw.x, nw.y, fg.nz, v.hc, v.hs);
     fdz[nOrd] = fp.dz;
@@ -634,4 +664,4 @@ export function wholeFits(fg: FaceGeom, fp: FacePlan): number {
 const AF = new Float64Array(6);
 
 /** (Tests) Squares in the world: N. */
-export const WORLD = N;
+export const WORLD = TOWN_W;

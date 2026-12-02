@@ -27,6 +27,7 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { dueKind, momentOf, playDue } from "./steps-lib.ts";
 
 /**
  * Chub & Chirp's Turf (Eric, Nov 22 and 27; docs/decisions/2026-11-27-hopper-turf.md): the squares (16 each to start, a square a
@@ -69,7 +70,7 @@ async function crowd(r: MatchRunner, move: string) {
 }
 /** His turn: his step at its start if one is due, then his move (`move`, or the engine's). */
 async function his(r: MatchRunner, move?: string) {
-  const step = r.hopDue() ? await r.playHop() : null;
+  const step = dueKind(r) === "hop" ? await playDue(r, "hop") : null;
   if (move) r.applyBossMove(move);
   else await r.playBoss();
   return step;
@@ -175,10 +176,10 @@ describe("Turf: the hop-around", () => {
     const at: number[] = [];
     for (let k = 0; k < knights.length; k++) {
       await crowd(r, knights[k]!);
-      if (r.hopDue()) {
+      if (dueKind(r) === "hop") {
         const before = r.boards.get(0)!;
         const owner = turfOf(r).owner;
-        const step = (await r.playHop())!;
+        const step = (await playDue(r, "hop"))!;
         expect(hopperStepKind(step)).toBe("turfHop");
         const board = r.boards.get(0)!;
         expect(board.fen).toBe(before.fen);
@@ -186,7 +187,7 @@ describe("Turf: the hop-around", () => {
         expect(mark(r, (step as { to: string }).to)).toBe("b");
         expect(owner[(step as { to: string }).to.charCodeAt(0) - 97 + 8 * (Number((step as { to: string }).to[1]) - 1)]).not.toBe("b");
         expect(r.boss!.powers!.events.at(-1)?.kind).toBe("turfHop");
-        expect(r.hopDue()).toBe(false);
+        expect(dueKind(r)).toBeNull();
         expect(r.bossToMove()).toBe(true);
         at.push(r.boss!.crowdMoves);
       }
@@ -245,7 +246,7 @@ describe("Turf: his holds", () => {
   it("Long legs in a battle: asked of his engine with his move, played as its first step, the pawn on to its square (a base; its square his)", async () => {
     const r = raid({ side: "w", patch: { bossPowerTest: "turf" } });
     await crowd(r, "g1f3");
-    if (r.hopDue()) await r.playHop();
+    if (dueKind(r) === "hop") await playDue(r, "hop");
     const asks = r.bossAsks()!;
     expect(asks.legs).toEqual(legsOptions(fenOf(r), "b"));
     expect(asks.legs).toContain("e7e4");
@@ -301,10 +302,12 @@ describe("Turf: his holds", () => {
     await crowd(r, "g1f3");
     setHolds(r, 3);
     r.applyBossMove("g8f6");
-    expect(r.extraMoveDue()).toBe(true);
-    expect(r.extraMoveKind()).toBe("doubleHop");
+    expect(dueKind(r)).toBe("extra");
     const before = r.boards.get(0)!;
-    const played = r.applyExtraMove("zzzz")!;
+    const done = r.applyStep("zzzz", "extra");
+    // (His extra move plays as the Double hop's moment.)
+    expect(momentOf(done)).toBe("doubleHop");
+    const played = done!.result as string;
     expect(played).toBeTruthy();
     const board = r.boards.get(0)!;
     expect(board.history.length).toBe(before.history.length + 1);
@@ -313,7 +316,7 @@ describe("Turf: his holds", () => {
     expect(r.boss!.powers!.events.at(-1)?.kind).toBe("doubleHop");
     expect(turfOf(r).double).toEqual({ at: r.boss!.crowdMoves, state: "played" });
     expect(powerTurn(r.boss!)).toBe(true);
-    expect(r.extraMoveDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     sound(board.fen);
     // (His first move gives check: no second move that turn.)
     const c = raid({ side: "w" });
@@ -322,7 +325,7 @@ describe("Turf: his holds", () => {
     await crowd(c, "g1f3");
     setHolds(c, 3);
     c.applyBossMove("f8b4");
-    expect(c.extraMoveDue()).toBe(false);
+    expect(dueKind(c)).toBeNull();
     expect(turfOf(c).double?.state).toBe("skipped");
     // (Nor while the Carrot Patch race is on: a free second move could pull his winning carrot. Review of #1024.)
     const q = raid({ side: "w" });
@@ -331,7 +334,7 @@ describe("Turf: his holds", () => {
     const qb = q.boss!;
     q.state = { ...q.state, boss: { ...qb, powers: { ...qb.powers!, carrots: { at: qb.crowdMoves, squares: ["a4", "h4", "a5", "h5", "c4"], pulls: [], crowdMoves: 0, bossMoves: 0 } } } };
     q.applyBossMove("g8f6");
-    expect(q.extraMoveDue()).toBe(false);
+    expect(dueKind(q)).toBeNull();
     expect(turfOf(q).double?.state).toBe("skipped");
   });
 });

@@ -44,18 +44,22 @@ import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
+import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
-import type { RankedLeaves } from "@chessroyale/core";
+import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
+import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend } from "./purchases.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, shopOpId } from "./purchases.ts";
 import { isBlockedText, isReservedName } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
+import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
 import type { ChatBlock } from "@chessroyale/chess";
 
 export interface Sql {
@@ -215,16 +219,22 @@ const SCHEMA = [
   ...CHAT_MOD_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
+  // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).
+  ...MODE_RANKS_SCHEMA,
   // XP (Nov 9): the solo game the server is timing for each account (xp.ts).
   ...XP_SCHEMA,
   // Quests (Nov 9, phase 3): each account's quests, each game that moved one, and the day last dealt (quests.ts).
   ...QUESTS_SCHEMA,
   // The engine server's per-account cap (Nov 10): each account's calls to its open routes today (engine-calls.ts).
   ...ENGINE_CALLS_SCHEMA,
+  // A guest's one public 50 v 50 a day (Dec 2): the day's claim by device and guest account (guest-crowd.ts).
+  ...GUEST_CROWD_SCHEMA,
   // Purchases (Nov 26, payments PR 5): bought coins and their refunds (purchases.ts).
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
   ...TOWER_SCHEMA,
+  // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
+  ...FAIRPLAY_BOSSES_SCHEMA,
 ];
 
 /**
@@ -323,6 +333,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "users", column: "age_ok_at", type: "INTEGER" },
   // Ranked 1 v 1's columns added after its table first shipped (to a test server).
   ...RANKED_COLUMNS,
+  // The mode ranks' (Nov 30, 2026): the rank points each 50 v 50 result moved.
+  ...MODE_RANKS_COLUMNS,
   // The chat's opt-in (Nov 7, 2026: typed chat, off by default): 1 once the player turned chat on (after its one-time notice); NULL off.
   // Only a signed-in account's; a guest's is on its device. docs/decisions/2026-11-07-typed-chat-column.md.
   { table: "users", column: "chat_on", type: "INTEGER" },
@@ -334,6 +346,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Residents (Nov 25, 2026; residents.ts): 1 for an account the residents program plays (a dummy email at resident.hunchess). Unlike
   // `test`, it counts on rankings and in name search; fair play records it but never opens a case for it (fairplay.ts). NULL for everyone else.
   { table: "users", column: "resident", type: "INTEGER" },
+  // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): 1 yes, 0 no, NULL never made (reads as
+  // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
+  { table: "users", column: "email_updates", type: "INTEGER" },
+  { table: "users", column: "email_offers", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -350,10 +366,16 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_name_signed ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
   // (The few test accounts, so 1 v 1's top places leave them out without scanning the table: ranked-schema.ts, topPlace.)
   `CREATE INDEX IF NOT EXISTS users_test ON users (id) WHERE test = 1`,
+  // (Closed accounts (payments PR 9; a few), so the rankings leave them out (ranked-schema.ts LEFT_OUT) and the schedule finds those past
+  // their 90 days (account-data.ts eraseClosed) without scanning the table.)
+  `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
+  // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
+  `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,
   // Solo results stopped counting for ranking (Oct 16, 2026: their rating is the browser's word, and the ones from
   // before Oct 7 were stored with ranked NULL, which counted). The accounts that have one get their rating again from
   // their online results; only those, so it's cheap each time the schema changes
@@ -629,7 +651,9 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
   const s = await sql.first<User & { expires_at: number }>(
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
   );
   if (!s || s.expires_at < now) return null;
@@ -671,6 +695,28 @@ export async function updateProfile(sql: Sql, userId: string, patch: { name?: un
 /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
 export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<void> {
   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
+}
+
+/** The two email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md). */
+export interface EmailChoices {
+  /** Email about your account, fair play (points returned after a cheater is caught) and game updates. */
+  updates: boolean;
+  /** Email about events, sponsors and offers. */
+  offers: boolean;
+}
+
+/** The sign-up's choices as its cookie carries them ("10": updates yes, offers no); null if it's anything else. */
+export const emailChoicesOf = (raw: string | null | undefined): EmailChoices | null => (raw && /^[01][01]$/.test(raw) ? { updates: raw[0] === "1", offers: raw[1] === "1" } : null);
+
+/**
+ * Stores the email choices: at sign-up (`first`: only an account that never made them, so signing up into an account you already have
+ * keeps yours), or changed in Settings.
+ */
+export async function setEmailChoices(sql: Sql, userId: string, c: Partial<EmailChoices>, first = false): Promise<void> {
+  const sets = [...(c.updates !== undefined ? ["email_updates = ?"] : []), ...(c.offers !== undefined ? ["email_offers = ?"] : [])];
+  if (!sets.length) return;
+  const vals = [...(c.updates !== undefined ? [c.updates ? 1 : 0] : []), ...(c.offers !== undefined ? [c.offers ? 1 : 0] : [])];
+  await sql.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?${first ? " AND email_updates IS NULL AND email_offers IS NULL" : ""}`, ...vals, userId);
 }
 
 export async function markAgeOk(sql: Sql, userId: string, now: number): Promise<void> {
@@ -764,6 +810,8 @@ async function signIn(
         ...tokenMoves(current.id, owner.id),
         // (The balances themselves, with their ledger legs: ledger.ts.)
         ...mergeMoves(current.id, owner.id, now),
+        // (The mode ranks, Nov 30: before rankedMoves, whose last step deletes the guest's marks left over.)
+        ...modeMoves(current.id, owner.id),
         ...rankedMoves(current.id, owner.id),
         // (Quests, Nov 9: the guest's go; the account keeps its own. What they paid is in the balances moved above.)
         ...questDeletes(current.id),
@@ -772,6 +820,8 @@ async function signIn(
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
+        // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
+        ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
@@ -934,7 +984,23 @@ export const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[
  * `once.soloGame` (a solo result: its game's id, the device's word): written only if this account has no result of that game yet,
  * its own or the loss recorded when it was left (xp.ts abandonStatements, SOLO_ABANDON), and kept on the row for the next.
  */
-export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }): Promise<void> {
+/**
+ * A mode rank's part of an online result's batch (mode-ranks.ts recordCrowdResult; never from an app): `pre` runs first (the rank's
+ * guarded write, a leave's mark), `guard` is one more condition on the result row (it goes in only with the rank's write), and `rp` the
+ * rank points the match moved (null: none). `waits`: the rank isn't written with it but after it (results.rank_wait 1: Squads, a place
+ * that can't be compared yet; mode-ranks.ts recordModeRank).
+ */
+export interface ResultRankPart {
+  pre: Stmt[];
+  guard?: Stmt;
+  rp: number | null;
+  waits?: boolean;
+  /** How many opponents the rank points were measured against (null: none moved), and the player's party in the lobby (null: none). */
+  opponents?: number | null;
+  party?: string | null;
+}
+
+export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart): Promise<void> {
   const rating = typeof r.rating === "number" && Number.isFinite(r.rating) ? Math.round(r.rating) : null;
   const cuts = count(r.cuts);
   const strikes = count(r.strikes);
@@ -954,14 +1020,21 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     mode === "boss" && bossId === HIDDEN_ROOM.boss && (teamWon === 1 || (typeof r.formsBeaten === "number" && Number.isFinite(r.formsBeaten)))
       ? recluseFormsBeaten(teamWon === 1, r.formsBeaten ?? 0)
       : null;
+  // (A mode rank's points only with an online lobby's result, whose rank part the server wrote: never a solo result's. A rank part that
+  // can't ride with its result (no lobby code, or one that fails the code's test, or no `since`) is refused, never dropped: dropped, its
+  // rank write and the row's guard would go, and each try would insert another result row. #1111's review, N1.)
+  const part = r.online && lobby !== null && since !== null ? rank : undefined;
+  if (rank && !part) throw new Error(`recordResult: a rank part needs an online result keyed by its lobby (${String(r.lobby)})`);
   await sql.batch([
+    ...(part?.pre ?? []),
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
-       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}`,
+       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
+       ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
       userId,
       mode,
       r.online ? 1 : 0,
@@ -994,10 +1067,15 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       ...xpColumns(r.xp),
       soloGame,
       formsBeaten,
+      part?.rp ?? null,
+      part?.waits ? 1 : null,
+      part?.rp == null ? null : (part.opponents ?? null),
+      part?.party ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),
       ...(soloGame !== null ? [userId, soloGame] : []),
+      ...(part?.guard?.params ?? []),
     ),
     // Only a ranked match moves your ranking (and not while fair play holds your results).
     ...(rated ? [stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId)] : []),
@@ -1042,8 +1120,16 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** Your chat ban in force and a moderator's notice you haven't seen (chat-mod.ts); missing when neither. */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
+  /** Rank Protection (rank-protection.ts): rank points given back since you last looked, by mode (the notice shows once). */
+  pointsBack?: PointsBackNotice;
   /** Chat is on for this account (its opt-in, users.chat_on; off by default, and always for a guest: theirs is on the device). */
   chatOn: boolean;
+  /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
+  emails?: EmailChoices;
+  /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
+  chargebackNotice?: true;
+  /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
+  guest?: { crowdPlayed: boolean };
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
   xp: number;
   /**
@@ -1064,7 +1150,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
-  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves] = await Promise.all([
+  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; rating: number | null; played_at: number; ranked: number | null; held: number | null }>(
         "SELECT mode, online, placement, players, team_won, rating, played_at, ranked, held FROM results WHERE user_id = ? ORDER BY played_at DESC",
@@ -1072,12 +1158,18 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       ),
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", user.id).catch(() => null),
+    sql
+      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number }>(
+        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen FROM users WHERE id = ?",
+        user.id,
+      )
+      .catch(() => null),
     shopState(sql, user.id, admin),
     lockerState(sql, user.id, admin, welcome),
     rankedSummary(sql, user.id, admins),
     xpOf(sql, user.id),
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
+    pointsBackNotice(sql, user.id).catch(() => null),
   ]);
   const stats = (rs: typeof rows): ModeStats => ({
     matches: rs.length,
@@ -1106,7 +1198,11 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       playedAt: r.played_at,
     })),
     ...(chatMod ? { chatMod } : {}),
+    ...(pointsBack ? { pointsBack } : {}),
     chatOn,
+    // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
+    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
+    ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
   };
 }
 
@@ -1165,6 +1261,13 @@ export interface PublicProfile {
   banned: boolean;
   /** Ranked 1 v 1: the rank (the rank shown everywhere since Oct 28), the record, the peak, the streak and the recent games (null when banned, as the rating). */
   ranked1v1: RankedSummary | null;
+  /**
+   * The 50 v 50 rank (PR 3, Nov 30; mode-ranks-schema.ts modeSummary): the rank, counted matches, 1st places and the peak. Null when
+   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on).
+   */
+  crowdRank: ModeSummary | null;
+  /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */
+  squadsRank: ModeSummary | null;
   crowd: CrowdStats;
   boss: RaidStats;
   /** The rating after each of the last 30 rated matches, oldest first. */
@@ -1190,6 +1293,8 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked: boolean | null;
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown: its `crowdRank` / `squadsRank` null). */
+    rp: number | null;
   }[];
 }
 
@@ -1215,6 +1320,7 @@ interface ResultRow {
   forms_beaten?: number | null;
   ranked: number | null;
   held: number | null;
+  rp?: number | null;
 }
 
 /** The sum of a column over the rows that have it (null if none do). */
@@ -1250,17 +1356,20 @@ export function raidStats(rows: ResultRow[]): RaidStats {
 
 /**
  * Anyone's profile by account id (null if there's no such account). `admins`: who's an admin (admin.ts), so an admin's
- * look has the admin copies they wear (the email is read only for that, never answered).
+ * look has the admin copies they wear (the email is read only for that, never answered). `modeRanks`: which mode ranks are recorded
+ * here now (mode-ranks.ts modeRanksOn, by mode; true: every one): their entries and their rank points shown.
  */
-export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS): Promise<PublicProfile | null> {
+export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
+  const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
-    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ?",
+    // (A closed account is seen as a deleted one, Dec 2: no profile, as for an id that's gone.)
+    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ? AND closed_at IS NULL",
     userId,
   );
   if (!u) return null;
   const rows = await sql.all<ResultRow>(
     `SELECT mode, online, placement, players, team, team_won, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes,
-       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held
+       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp
      FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC`,
     userId,
   );
@@ -1268,12 +1377,13 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   let top: number | null = null;
   if (rating !== null) {
     // (The engine pool is left out of everyone's "Top N%": a pooled player's own is worked out among the rest and them, so it looks
-    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts.)
+    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
+    // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
       top = topPercent(above + 1, total);
     }
   }
@@ -1295,6 +1405,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     topPercent: banned ? null : top,
     banned,
     ranked1v1: banned ? null : await rankedSummary(sql, u.id, admins),
+    crowdRank: banned || !shown("crowd") ? null : await modeSummary(sql, u.id, "crowd", now),
+    squadsRank: banned || !shown("squads") ? null : await modeSummary(sql, u.id, "squads", now),
     level: levelOf(await xpOf(sql, u.id)),
     crowd: crowdStats(rows.filter((r) => r.mode === "crowd")),
     boss: raidStats(raids),
@@ -1319,6 +1431,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       formsBeaten: r.forms_beaten ?? null,
       playedAt: r.played_at,
       ranked: r.ranked === null ? null : r.ranked === 1,
+      rp: !banned && shown(r.mode) ? (r.rp ?? null) : null,
     })),
   };
 }
@@ -1403,9 +1516,11 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // once (the second is the same op); two items at once can't go below zero. The coins: earned first, then bought (Nov 26,
   // purchases.ts applySpend: planned from a fresh read, guarded on it, planned again once if something changed meanwhile).
   const me = await ledgerAccount(sql, userId);
+  // (Its op: `shop:<ledger id>:<item>`, then `…:r<n>` once it has been returned n times (an item return, PR 9), so it can be bought again.)
+  const returned = me ? await itemReturned(sql, me.account, item.id) : 0;
   const done = me
     ? await applySpend(sql, me, price, (spend) => ({
-        id: `shop:${me.account}:${item.id}`,
+        id: shopOpId(me.account, item.id, returned),
         reason: "shop",
         now,
         when: cond(`NOT EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?) AND (${spend.when.sql})`, userId, item.id, ...spend.when.params),

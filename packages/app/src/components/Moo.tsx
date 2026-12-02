@@ -3,7 +3,7 @@ import { MOO_BEATS, POWER_FX, fullMoonLeadMs } from "@chessroyale/chess";
 import { MOO_CINEMATIC } from "@chessroyale/core";
 import { MOO_LINES } from "../characters/moo.ts";
 import type { Character, Frame } from "../characters/sprite.ts";
-import { noteCalm, noteSwap, rejoinedAt } from "../characters/moo-state.ts";
+import { noteCalm, noteSwap, rejoinedAt, resetMoo } from "../characters/moo-state.ts";
 import { bossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, type SquareItem } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
@@ -306,4 +306,10 @@ export const MOO_UI = {
       over: <Beams squares={marks.squares} moment={moment} fadeAt={marks.fadeAt} orientation={orientation} now={now} boss={boss} />,
     };
   },
+  turnMoments: (b) => fullMoonMoment(b),
+  // (His moonbeam, flurry and daze, his powered-up twins, his sit, and the beams on the board.)
+  prewarm: (ch) => {
+    if (ch.id === "moo") prewarmMoo(ch.name);
+  },
+  reset: () => resetMoo(),
 } satisfies BossUi;

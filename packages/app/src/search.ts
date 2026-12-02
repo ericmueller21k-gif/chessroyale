@@ -46,7 +46,7 @@ export interface AwaySearch {
    * 1280 px computer's column): ["Solo queue · 37 of 100", " in the lobby"].
    */
   detail(now: number): readonly [string, string?];
-  /** 1 v 1 at "Few players online": the bar turns gold (its choices are on the stage). */
+  /** 1 v 1 at "Expanding search": the bar turns gold (its choices are on the stage). */
   few(now: number): boolean;
   /** Back to the lobby or the search stage. */
   back(): void;

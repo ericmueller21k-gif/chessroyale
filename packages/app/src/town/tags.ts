@@ -41,6 +41,52 @@ export function nearestMade<T>(keys: readonly (string | undefined)[], from: numb
   return best;
 }
 
+/**
+ * A name's tag keys as render.ts keeps them (`tagPic`, by name): each kind's in a run of `TAG_KEY_SPAN`, one a font size it was asked
+ * for at (a tag's sizes are all under 16).
+ */
+export const TAG_KINDS: readonly TagKind[] = ["you", "bot", "sidekick"];
+export const TAG_KEY_SPAN = 16;
+
+/**
+ * A name's tag of a kind as made now, at the size nearest `S` (`nearestMade` over its keys: render.ts's, by name), asking the picture
+ * service for nothing (`get`: its `get`). What the test hooks read (render.ts `tagList`, `__townTags`, `__townHere`): until Nov 29 they
+ * asked, as a frame does, and a read in the gap between a leaver's tags being let go (`dropGoneTags`) and the next frame (which no
+ * longer has her) made hers again, for good (main run 46218396278). A read never asks.
+ */
+export function tagMade<T>(keys: ReadonlyMap<string, readonly (string | undefined)[]>, text: string, kind: TagKind, S: number, get: (key: string) => T | null): T | null {
+  const ks = keys.get(text);
+  return ks ? nearestMade(ks, TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN, TAG_KEY_SPAN, S, get) : null;
+}
+
+/**
+ * The tags nobody in the town wears now, let go (render.ts `forgetTags`, as the server's list is put in the town): every size made
+ * of a name in a kind that no one here has (`keys`: render.ts's, a name's keys; `drop`: the picture service's), their keys forgotten,
+ * and the name with its last. `here`: everyone in the town now, you and the bots among them, each with their tag's kind. So someone
+ * who leaves takes their tags with them, unless another of their name and kind is still here (one picture a name and kind): a
+ * player called "Player" as you are leaves their white tag's place free, and your gold one stays. A name someone changed goes too.
+ */
+export function dropGoneTags(keys: Map<string, (string | undefined)[]>, here: readonly { readonly name: string; readonly kind: TagKind }[], drop: (key: string) => void): void {
+  const worn = new Set<string>();
+  for (const p of here) worn.add(`${TAG_KINDS.indexOf(p.kind)}|${p.name}`);
+  for (const [name, ks] of keys) {
+    let any = false;
+    for (let k = 0; k < TAG_KINDS.length; k++) {
+      if (worn.has(`${k}|${name}`)) {
+        any = true;
+        continue;
+      }
+      for (let i = k * TAG_KEY_SPAN; i < (k + 1) * TAG_KEY_SPAN; i++) {
+        const key = ks[i];
+        if (!key) continue;
+        drop(key);
+        ks[i] = undefined;
+      }
+    }
+    if (!any) keys.delete(name);
+  }
+}
+
 export const TAG_STYLE: Readonly<Record<TagKind, { pill: string; ink: string }>> = {
   you: { pill: "rgba(255,215,106,.96)", ink: "#1f2530" },
   bot: { pill: "rgba(255,255,255,.92)", ink: "#1f2530" },

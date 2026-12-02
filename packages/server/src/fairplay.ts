@@ -21,9 +21,13 @@
  * FAIRPLAY.evidenceDaysUnflagged days, so a report made after a match still finds its games; for FAIRPLAY.evidenceDays
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
-import { BANNED_LINE, FAIRPLAY, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict } from "@chessroyale/core";
-import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, type Sql, type User } from "./accounts.ts";
+import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
+import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import { APPEAL_LIFTED } from "./fairplay-schema.ts";
+import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
+import { forgetOwed, listOwed } from "./rank-protection.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
@@ -39,7 +43,7 @@ const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.goog
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
  * person's ("admin:…") still is.
  */
-const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer"]);
+const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat"]);
 
 /** Whether this account is a resident (users.resident; residents.ts). */
 export async function isResident(sql: Sql, userId: string): Promise<boolean> {
@@ -69,7 +73,7 @@ export async function eligibleForRanked(sql: Sql, userId: string): Promise<boole
   return !c || (c.status !== "review" && c.status !== "banned");
 }
 
-export { NOT_POOLED } from "./fairplay-schema.ts";
+export { APPEAL_LIFTED, NOT_POOLED } from "./fairplay-schema.ts";
 
 /** Whether any of these accounts is in the engine pool (a Squads party queues in the pool when one of its members is). */
 export async function anyPooled(sql: Sql, userIds: readonly string[]): Promise<boolean> {
@@ -87,14 +91,36 @@ export async function logCase(sql: Sql, userId: string, action: string, by: stri
  * Sets a case's status (opening it if there's none), logs it, and holds or releases the player's results: entering
  * review or a ban holds their online results from the last FAIRPLAY.holdBackDays (the matches that put them there);
  * clearing releases everything held. `by`: "detection", "reports", "admin:<email>", "reviewer".
+ *
+ * Out of the engine pool any way but a ban (only ever a person's: decide's Release, Clear, Watch or Review):
+ * logged as a release ("released from the engine pool: …"), so the closer watch starts (RELEASE_WATCH; the review of #1088, S5, and its
+ * delta review, N-d), and a decision even as a Watch, so the matches that pooled them, weighed by it, don't pool them again (the delta
+ * review's pre-existing case: a Watch kept `decided_at`, and the next match put them back in review on the pooled evidence).
+ *
+ * A ban lifted (only ever a person's: decide's Clear, Watch or Review of a banned case, or decideAppeal's overturning) decides its open
+ * appeal with it, overturned, in one batch with the case: the log line `appeal overturned` with the decision's reason, the reply
+ * `notice` (the person's note for the player, or the appeal's reply; only a Clear's note and an appeal's reply are emailed) or
+ * APPEAL_LIFTED. So the evidence goes at its keep date, and an old appeal can't lift a new ban or email "lifted" twice (the review of
+ * #1090, P1; appeals come by email since Nov 13, so only the old form's rows have one).
+ *
+ * `poolMode`, as a case enters the pool: the detection that pooled them, whose own rule may release them (fairplay-pool.ts); left out, a
+ * person decides.
  */
-export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number): Promise<void> {
+export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: string, reason: string, now: number, notice?: string | null, poolMode: PoolMode | null = null): Promise<void> {
   // (Residents, residents.ts: detection, reports and evasion never open or move a case for one; a person still can.)
   if (AUTOMATIC.has(by) && (await isResident(sql, userId))) return void console.log(`fair play: ${by} left resident ${userId} alone (${status}: ${reason})`);
   const before = await caseOf(sql, userId);
-  const decided = by !== "detection" && by !== "reports" && status !== "watch";
+  const out = before?.status === "pool" && status !== "pool" && status !== "banned";
+  if (out) reason = reason.startsWith(RELEASED) ? reason : reason ? `${RELEASED}: ${reason}` : RELEASED;
+  // (A watch by anyone else isn't a decision: it keeps looking with the evidence it has, docs/fairplay-reviewer.md.)
+  const decided = by !== "detection" && by !== "reports" && (status !== "watch" || out);
+  // Rank Protection (rank-protection.ts): a person's ban lists what each opponent lost to them, in this write, so it's never lost (paid
+  // by the caller and the schedule). A case decided any way but a ban, a review or the pool forgets what's listed and not paid yet (a
+  // ban lifted: what was paid stays paid).
+  const open = (c: CaseStatus | undefined) => c === "banned" || c === "review" || c === "pool";
+  const owed: Stmt[] = status === "banned" && by.startsWith("admin:") ? listOwed(userId, now) : open(before?.status) && !open(status) ? [forgetOwed(userId)] : [];
   if (before) {
-    await sql.run(
+    const update = stmt(
       `UPDATE fairplay_cases SET status = ?, reason = ?, updated_at = ?${decided ? ", decided_at = ?, decided_by = ?" : ""} WHERE user_id = ?`,
       status,
       reason,
@@ -102,8 +128,11 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       ...(decided ? [now, by] : []),
       userId,
     );
+    if (before.status === "banned" && status !== "banned") await sql.batch([...closeAppeals(userId, by, reason, notice || APPEAL_LIFTED, now), update, ...owed]);
+    else if (owed.length) await sql.batch([update, ...owed]);
+    else await sql.run(update.sql, ...update.params);
   } else {
-    await sql.run(
+    const insert = stmt(
       "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
       userId,
       status,
@@ -113,8 +142,18 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       decided ? now : null,
       decided ? by : null,
     );
+    if (owed.length) await sql.batch([insert, ...owed]);
+    else await sql.run(insert.sql, ...insert.params);
   }
   await logCase(sql, userId, status, by, reason, now);
+  // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool, with the detection that pooled them (a second
+  // pooling within againDays of a release: a person decides); closed as it leaves, any way but a ban undoing the pool's 1 v 1 rating
+  // changes. (A ban: Rank Protection lists what they took from the games themselves, rank-protection.ts.)
+  if (status === "pool" && before?.status !== "pool") {
+    const { again } = await openPool(sql, userId, now, poolMode);
+    if (again) await logCase(sql, userId, "note", "anticheat", `pooled again within ${FAIRPLAY.anticheat.againDays} days of a release: a person decides (no automatic release)`, now);
+  }
+  if (before?.status === "pool" && status !== "pool") await closePool(sql, userId, now, status === "banned" ? "ban" : "release");
   // (Banned or lifted here: this instance's ban gate reads the case again on the account's next request, ban-cache.ts.)
   if (status === "banned" || before?.status === "banned") forgetBanChecks(userId);
   // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check.
@@ -147,6 +186,20 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     // (A ban lifted, or a review or a pool decided: an account deleted while in review or pooled kept its identities, account-data.ts.)
     await sql.run("DELETE FROM fairplay_identities WHERE user_id = ?", userId);
   }
+}
+
+/** The statements that decide a player's open appeal as their ban is lifted (setCase): its log line first, while it's still open. */
+function closeAppeals(userId: string, by: string, reason: string, reply: string, now: number): Stmt[] {
+  return [
+    stmt(
+      "INSERT INTO fairplay_log (user_id, at, action, by, reason) SELECT ?1, ?2, 'appeal overturned', ?3, ?4 WHERE EXISTS (SELECT 1 FROM fairplay_appeals WHERE user_id = ?1 AND status = 'open')",
+      userId,
+      now,
+      by,
+      reason,
+    ),
+    stmt("UPDATE fairplay_appeals SET status = 'overturned', decided_at = ?2, decided_by = ?3, reply = ?4 WHERE user_id = ?1 AND status = 'open'", userId, now, by, reply),
+  ];
 }
 
 // ---------------- Bans: identities, devices, the check ----------------
@@ -343,7 +396,8 @@ export type CaseMailer = (user: User, kind: "banned" | "cleared" | "lifted" | "u
  * note for the player (`notice`, in the email). A ban, or clearing someone who was in review or banned, emails them.
  * The automated reviewer never bans and never decides appeals: it reviews, watches and clears, and can't change a banned case, a pooled
  * one or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
- * told); the reason may be left out.
+ * told); the reason may be left out. Any person's decision that takes a case out of the pool but a ban (Release, Clear, Watch, Review) is
+ * logged as a release ("released from the engine pool: …"), so it starts the closer watch (setCase; RELEASE_WATCH).
  */
 export async function decide(
   sql: Sql,
@@ -358,12 +412,12 @@ export async function decide(
   if (!status) return { ok: false, status: 400, message: "decision must be ban, clear, watch, review or release" };
   const release = decision === "release";
   const typed = typeof reason === "string" ? reason.trim().slice(0, 2000) : "";
-  const why = release ? `released from the engine pool${typed ? `: ${typed}` : ""}` : typed;
-  if (why.length < 5) return { ok: false, status: 400, message: "a written reason is required" };
+  if (!release && typed.length < 5) return { ok: false, status: 400, message: "a written reason is required" };
   // (A deleted account's ban outlives it: its case can still be decided, a ban lifted, with no one to email.)
   const user = await getUser(sql, userId);
   const before = await caseOf(sql, userId);
   if (!user && !before) return { ok: false, status: 404, message: "no such player" };
+  // (Out of the pool by a person, any way but a ban: setCase logs it as a release. The reviewer never decides one.)
   if (release && before?.status !== "pool") return { ok: false, status: 409, message: "this player isn't in the engine pool" };
   if (by === "reviewer") {
     // (A ban is a person's, always: the ban bar's evidence still comes from the judges' numbers, which devices send, so a leaked token
@@ -385,15 +439,19 @@ export async function decide(
         return { ok: false, status: 409, message: "a reported chat line is for a person to read" };
     }
   }
-  await setCase(sql, userId, status, by, why, now);
   const notice = typeof opts.notice === "string" && opts.notice.trim() ? opts.notice.trim().slice(0, 1000) : null;
+  // (A ban lifted: its open appeal is decided with it, the note, if any, its reply: setCase.)
+  await setCase(sql, userId, status, by, typed, now, notice);
   if (user && opts.mail && (status === "banned" || (status === "cleared" && (before?.status === "review" || before?.status === "banned")))) {
     await opts.mail(user, status === "banned" ? "banned" : before?.status === "banned" ? "lifted" : "cleared", notice).catch((e: unknown) => console.log(`fair play email to ${userId}: ${String(e)}`));
   }
   return { ok: true, status };
 }
 
-/** An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. */
+/**
+ * An admin's decision on an appeal: upheld (the ban stands) or overturned (cleared), with a reply the player sees. (Open only while its
+ * ban stands, as any lifting decides it, setCase; but for an old appeal a guest brought in, overturned without touching the case.)
+ */
 export async function decideAppeal(
   sql: Sql,
   id: number,
@@ -408,10 +466,19 @@ export async function decideAppeal(
   if (outcome !== "upheld" && outcome !== "overturned") return { ok: false, message: "outcome must be upheld or overturned" };
   const text = typeof reply === "string" ? reply.trim().slice(0, 2000) : "";
   if (text.length < 5) return { ok: false, message: "a reply to the player is required" };
-  await sql.run("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id);
-  await logCase(sql, a.user_id, `appeal ${outcome}`, by, text, now);
+  if (outcome === "overturned" && (await caseOf(sql, a.user_id))?.status === "banned") {
+    // The ban lifted: setCase decides the appeal in its batch with the case, the reply its notice, so a failure changes neither (the
+    // review of this fix, N2: decided first, a failed lifting left the appeal overturned and the ban standing).
+    await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now, text);
+  } else {
+    // Upheld; or overturned with its ban lifted some other way (an old appeal a guest brought in when it signed in): the appeal alone,
+    // the case as it is.
+    await sql.batch([
+      stmt("UPDATE fairplay_appeals SET status = ?, decided_at = ?, decided_by = ?, reply = ? WHERE id = ?", outcome, now, by, text, id),
+      stmt("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, ?, ?, ?)", a.user_id, now, `appeal ${outcome}`, by, text),
+    ]);
+  }
   const u = await getUser(sql, a.user_id);
-  if (outcome === "overturned") await setCase(sql, a.user_id, "cleared", by, `appeal overturned: ${text}`, now);
   if (u && mail) await mail(u, outcome === "overturned" ? "lifted" : "upheld", text).catch(() => undefined);
   return { ok: true };
 }
@@ -564,7 +631,9 @@ export async function recordFairPlay(
   const c = await caseOf(sql, userId);
   const inputs = [...levelInputs(history, c), { ...summary, at: now }];
   let verdict = playerLevel(inputs, now, lv);
-  const flagged = summary.score >= lv.watch || verdict.level !== "none" || (!!c && OPEN.includes(c.status));
+  // (Released from the engine pool lately (FAIRPLAY.release.watchDays): a closer watch, every match kept and deep-checked at once.)
+  const watched = account.resident !== 1 && (await onReleaseWatch(sql, userId, now, c));
+  const flagged = summary.score >= lv.watch || verdict.level !== "none" || (!!c && OPEN.includes(c.status)) || watched;
   // (A resident, residents.ts: what detection would have done, kept on the row and done for nobody.)
   const resident = account.resident === 1;
   const would = resident ? wouldHave(verdict) : null;
@@ -596,8 +665,10 @@ export async function recordFairPlay(
   // (A retry whose row went in on an earlier try, which stopped before the steps below: the level from what's stored, as relevel's, so a
   // person's decision since counts; then the same steps, both safe to repeat. The review of #610, m1.)
   if (!added) verdict = await levelNow(sql, userId, c, now);
-  // The deep re-check: a flagged match queues every match of theirs still kept (earlier ones can clear them).
-  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none") await queueDeep(sql, userId);
+  // The deep re-check: a flagged match queues every match of theirs still kept (earlier ones can clear them). So does every match of a
+  // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
+  // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
+  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || c?.status === "pool") await queueDeep(sql, userId);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
   const aim = aimOf(verdict);
@@ -605,6 +676,22 @@ export async function recordFairPlay(
   const pooled = await poolNewAccount(sql, userId, now);
   await purgeEvidence(sql, now);
   return { summary, verdict, acted: pooled ? "pool" : acted };
+}
+
+
+/**
+ * The closer watch after a Release (Eric, Nov 29: "what if they turn them back on?"; FAIRPLAY.release.watchDays), in SQL for the account
+ * in `user`, the cutoff (now less watchDays) its parameter `at`: a person's Release within it (the log's line), the case not pooled or
+ * banned since. Each match of theirs is kept and deep-checked at once and in full (recordFairPlay, fairplay-deep.ts), so one at the
+ * one-match ban bar pools them again within the schedule's next run (playerLevel's one-match path, as anyone's).
+ */
+export const RELEASE_WATCH = (user: string, at: string) =>
+  `EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = ${user} AND l.action IN ('cleared', 'watch', 'review') AND l.reason LIKE '${RELEASED}%' AND l.at > ${at})`;
+
+/** Whether `userId` is on the closer watch after a Release now (RELEASE_WATCH; `c`: their case, read already). */
+export async function onReleaseWatch(sql: Sql, userId: string, now: number, c: Case | null): Promise<boolean> {
+  if (!c || c.status === "pool" || c.status === "banned") return false;
+  return !!(await sql.first(`SELECT 1 AS n WHERE ${RELEASE_WATCH("?1", "?2")}`, userId, now - FAIRPLAY.release.watchDays * DAY));
 }
 
 /** Queues every match of a player's still kept and not yet deep-checked for the deep re-check (fairplay-deep.ts). */
@@ -624,17 +711,29 @@ interface HistoryRow {
 /** A player's stored matches as playerLevel reads them. Matches from before a decision on the case (a clearing, say) were weighed then. */
 function levelInputs(history: readonly HistoryRow[], c: Case | null): LevelInput[] {
   const since = c?.decided_at ?? 0;
-  return history
-    .filter((h) => h.played_at > since)
-    .map((h) => {
-      let deep: Partial<FairSummary> = {};
-      try {
-        deep = JSON.parse(h.summary) as Partial<FairSummary>;
-      } catch {
-        // An unreadable summary: unchecked.
-      }
-      return { score: h.score, perf: h.perf, counted: h.counted, deepChecked: deep.deepChecked ?? 0, deepMatch: deep.deepMatch ?? 0, evidence: deep.evidence ?? 0, at: h.played_at };
-    });
+  return history.filter((h) => h.played_at > since).map((h) => releaseInput(h));
+}
+
+/** A stored match as playerLevel reads it, with the deep re-check's very best and top 3 picks that "Looks human now" reads too. */
+function releaseInput(h: HistoryRow, deepDone?: boolean): ReleaseInput {
+  let deep: Partial<FairSummary> = {};
+  try {
+    deep = JSON.parse(h.summary) as Partial<FairSummary>;
+  } catch {
+    // An unreadable summary: unchecked.
+  }
+  return {
+    score: h.score,
+    perf: h.perf,
+    counted: h.counted,
+    deepChecked: deep.deepChecked ?? 0,
+    deepMatch: deep.deepMatch ?? 0,
+    evidence: deep.evidence ?? 0,
+    at: h.played_at,
+    ...(deepDone === undefined ? {} : { deepDone }),
+    ...(deep.deepExact === undefined ? {} : { deepExact: deep.deepExact }),
+    ...(deep.deepTop3 === undefined ? {} : { deepTop3: deep.deepTop3 }),
+  };
 }
 
 /**
@@ -660,7 +759,8 @@ async function poolNewAccount(sql: Sql, userId: string, now: number): Promise<bo
   if (c?.status === "pool" || c?.status === "banned") return false;
   const why = await newAccountPoolReason(sql, userId, c);
   if (!why) return false;
-  await setCase(sql, userId, "pool", "detection", why, now);
+  // (A case in review keeps a person's decision: pooled without a mode, never released on its own. The #1139 review's M1.)
+  await setCase(sql, userId, "pool", "detection", why, now, null, c?.status === "review" ? null : "crowd");
   return true;
 }
 
@@ -712,6 +812,13 @@ const caseRank = (s: CaseStatus | undefined): number => (s === "banned" ? 4 : s 
  * it did.
  */
 async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: number, mail?: CaseMailer): Promise<Acted> {
+  // (Pooled: the pool's own read first, HunChess AntiCheat: the lock on a pool match at the ban level, the crowd's release.)
+  const pooled = await caseOf(sql, userId);
+  if (pooled?.status === "pool") {
+    const done = await crowdPoolAct(sql, userId, pooled, now);
+    if (done === "release") return "watch";
+    if (done === "lock") return "pool";
+  }
   if (verdict.level === "none") return "none";
   const mode = FAIRPLAY.enforcement as Enforcement;
   const why = verdict.reasons.join("; ");
@@ -723,7 +830,8 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
     // (Already pooled: the new evidence goes in its log, raiseCase's note. Banned by a person: nothing more.)
     const c = await caseOf(sql, userId);
     if (c?.status === "pool" || c?.status === "banned") await raiseCase(sql, userId, "review", "detection", `level ban: ${why}`, now);
-    else await setCase(sql, userId, "pool", "detection", `level ban: ${why}`, now);
+    // (A case in review keeps a person's decision: pooled without a mode, never released on its own. The #1139 review's M1.)
+    else await setCase(sql, userId, "pool", "detection", `level ban: ${why}`, now, null, c?.status === "review" ? null : "crowd");
     return "pool";
   }
   if (verdict.level === "ban" && mode === "ban" && verdict.path !== "strength") {
@@ -738,6 +846,58 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   const instead = verdict.path === "strength" ? "level ban (sustained strength), reviewed instead" : "level ban, reviewed instead (enforcement: review)";
   await raiseCase(sql, userId, "review", "detection", verdict.level === "ban" ? `${instead}: ${why}` : why, now);
   return "review";
+}
+
+/**
+ * A pooled player's crowd matches (50 v 50, raids, Squads) read again, HunChess AntiCheat (the #1139 review's M1 and design gap): any
+ * pooled player's matches since they were pooled at the ban level (playerLevel over those alone, not the evidence that pooled them) lock
+ * them, as 1 v 1's lock does (any mode's pooling); and a player the crowd pooled (the row's `mode`) is released on their first pooling if
+ * "Looks human now" says so of their first `release.lookAt` pool matches (core looksHuman, FAIRPLAY.release), as 1 v 1's release
+ * (`setCase` "watch" by "anticheat": the closer watch follows). One look: the set is fixed, so it's read once, when every one of those
+ * matches is deep-checked (every pool match is queued: recordFairPlay), as the sim measured; a look after every match freed 465 and 554 per
+ * 1,000 part-time engine users within 60 matches against one look's 87 and 91 (the #1139 delta review's D2; reports/fairplay-release.md).
+ * Before it, the lock over them as the sim ran it after each match (playerLevel over the first m at the m-th's time, for each m): a match
+ * at the ban level among the first ones, deep-checked after newer ones (the deep check goes newest first), still locks, though the lock
+ * after each match reads only the newest 20 by then (the delta 2 review's m1). Not out then: a person decides (the pool tab's "Release?"
+ * still reads their newest matches).
+ */
+async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
+  const pool = await adoptPool(sql, userId, c.updated_at, now);
+  if (pool.lockedAt !== null) return "none";
+  const rows = await sql.all<HistoryRow & { deep_done: number | null }>(
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 200",
+    userId,
+    pool.since,
+  );
+  const inPool = rows.map((r) => releaseInput(r, r.deep_done === 1));
+  const lock = async (level: LevelVerdict): Promise<"none" | "lock"> => {
+    if (!(await lockPool(sql, userId, now))) return "none";
+    const why = `locked in the pool (a pool match at the ban level): ${level.reasons.join("; ")}`;
+    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", why, now, userId);
+    await logCase(sql, userId, "locked", "anticheat", `${why} (a person reviews them for a ban)`, now);
+    return "lock";
+  };
+  const level = playerLevel(inPool.slice(0, 20), now, FAIRPLAY.levels);
+  if (level.level === "ban") return lock(level);
+  if (pool.mode !== "crowd" || pool.again) return "none";
+  const look = FAIRPLAY.release.lookAt;
+  const first = await sql.all<HistoryRow & { deep_done: number | null }>(
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id LIMIT ?",
+    userId,
+    pool.since,
+    look,
+  );
+  // (Every one deep-checked first, then the lock over them as after each of them, the sim's: the delta 2 review's m1.)
+  if (first.length < look || first.some((r) => r.deep_done !== 1)) return "none";
+  const firstIn = first.map((r) => releaseInput(r, true));
+  for (let m = 1; m <= look; m++) {
+    const then = playerLevel(firstIn.slice(0, m), firstIn[m - 1]!.at + 1, FAIRPLAY.levels);
+    if (then.level === "ban") return lock(then);
+  }
+  const poolings = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_log WHERE user_id = ? AND action IN ('pool', 'guest pool')", userId))?.n ?? 1;
+  if (!looksHuman(firstIn, poolings)) return "none";
+  await setCase(sql, userId, "watch", "anticheat", `released: looks human now (their first ${look} pooled matches)`, now);
+  return "release";
 }
 
 let purgedAt = 0;

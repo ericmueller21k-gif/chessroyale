@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { bossDef, floorUnlocks, unlockFloor } from "@chessroyale/core";
+import { bossDef, unlockFloor } from "@chessroyale/core";
 import { towerApi } from "./tower.ts";
 import { testParams } from "./test-switches.ts";
 
@@ -50,44 +50,38 @@ export const unlockLine = (id: string): string => {
 // ---------------- "Now available in Boss Battle" (Eric, Nov 27) ----------------
 
 /**
- * A boss just unlocked, said once (Eric, Nov 27: "when you beat him, it should have that same blue pop-up style we use for other things,
- * and say the Stranger is now available in Boss Battle"): as a tower floor of his own is won and the server has taken its result. Once:
- * only when the server didn't already have him unlocked before that result (`before`: its list read just before the result is sent;
- * null: couldn't be read), and never twice on a device (`brc.unlock.told`: a notice shown, not the unlock itself, which stays the
- * server's).
+ * His farewell due in the floor room (Nov 29; town/Town.tsx, tower-floor.ts STRANGER_FAREWELL): the Stranger's, while the server has it
+ * pending (`pending`, GET /api/tower's `farewell`: his first unlock's, until it has played to its end), or with the test switch
+ * `?farewell=1` (admins testing: played again every time a floor room shows). No answer from the server: none.
  */
-const TOLD_KEY = "brc.unlock.told";
-const told = (): string[] => {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(TOLD_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-};
+export const farewellDue = (pending: readonly string[] | undefined): "stranger" | null =>
+  pending?.includes("stranger") || testParams().get("farewell") === "1" ? "stranger" : null;
+
+/**
+ * A boss just unlocked, said once (Eric, Nov 27: "when you beat him, it should have that same blue pop-up style we use for other things,
+ * and say the Stranger is now available in Boss Battle"): since Nov 29 at the end of his farewell in the floor room, which only the
+ * server's word starts (his first unlock, pending until it has played), so it never claims a boss you already had.
+ */
 let notice: string | null = null;
 const noticeSubs = new Set<() => void>();
+let closed: (() => void) | null = null;
 
-/** The bosses a win of this floor could unlock that this device hasn't said yet: none, and nothing need be read before its result. */
-export const unlocksToTell = (floor: number, bosses: readonly string[]): string[] => floorUnlocks(floor, bosses).filter((b) => !told().includes(b));
-
-/** The server's unlocks now, read fresh (before a result that may add one); null: no answer. */
-export const unlocksNow = (): Promise<readonly string[] | null> => towerApi.state().then((a) => (a.ok ? (a.body.unlocked ?? []) : null));
-
-/** The floor's won and its result taken: each boss it newly unlocked gets his notice (the first shows; one boss has floors of his own today). */
-export function wonUnlockFloor(floor: number, bosses: readonly string[], before: readonly string[] | null): void {
-  const news = unlocksToTell(floor, bosses).filter((b) => !before?.includes(b));
-  // (The picker's cards follow: asked again now.)
+/** His notice up now (the picker's cards asked again too); answers once it's closed (its OK, or the town gone). */
+export function showUnlockNotice(id: string): Promise<void> {
   refreshUnlocks();
-  if (!news.length) return;
-  try {
-    localStorage.setItem(TOLD_KEY, JSON.stringify([...told(), ...news]));
-  } catch {
-    // (No storage: said this once all the same.)
-  }
-  notice = news[0]!;
+  closed?.();
+  notice = id;
   noticeSubs.forEach((f) => f());
+  return new Promise((ok) => (closed = ok));
 }
+/** The notice closed (its OK; its screen gone; the floor room it came in changing: Town.tsx clearTowerTimers). */
+export const closeUnlockNotice = () => {
+  if (!notice) return;
+  notice = null;
+  closed?.();
+  closed = null;
+  noticeSubs.forEach((f) => f());
+};
 
 /** The notice's words. */
 export const unlockNoticeText = (id: string): string => `${bossDef(id)?.name ?? "A new boss"} is now available in Boss Battle`;
@@ -98,13 +92,11 @@ export function useUnlockNotice(): [string | null, () => void] {
   useEffect(() => {
     const f = () => redraw((n) => n + 1);
     noticeSubs.add(f);
-    return () => void noticeSubs.delete(f);
+    return () => {
+      noticeSubs.delete(f);
+      // (Its screen gone, the notice with it: never brought back by the next one.)
+      if (!noticeSubs.size && notice) closeUnlockNotice();
+    };
   }, []);
-  return [
-    notice,
-    () => {
-      notice = null;
-      noticeSubs.forEach((f) => f());
-    },
-  ];
+  return [notice, closeUnlockNotice];
 }

@@ -1,8 +1,8 @@
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { expect, type Page } from "@playwright/test";
 import { BOARD_SEL, test, bossAloneFromHome } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 /** The character the player sees (one placement shows per layout: the boss bar on a phone, by the board on a computer). */
 const visibleChar = (p: Page) => p.locator(".boss-char:visible").first();
 const anim = (p: Page) => visibleChar(p).getAttribute("data-anim").catch(() => null);

@@ -420,4 +420,8 @@ export const GREX_UI = {
       ),
     };
   },
+  // (His Roman candle: him, its shots and fireballs.)
+  prewarm: (ch) => {
+    if (ch.id === "grex") prewarmGrex(ch.name);
+  },
 } satisfies BossUi;

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, named, pickMove, test, watchFor } from "./helpers.ts";
 
 /**
  * Move replay in Squads (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md), on the real server (wrangler dev,
@@ -69,10 +69,20 @@ async function tapSquare(page: Page, sq: string) {
   await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
 }
 
-/** Your Relay move, tap, tap: the first quiet legal move, else (only captures legal, run 42849806128) the first non-promotion. */
-async function move(page: Page, fen: string) {
+/** The move `move` plays (pickMove over the non-promotions: a quiet one first, never one that lets the bot mate at once). */
+function relayMove(fen: string) {
   const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.promotion);
-  const mv = legal.find((m) => !m.captured) ?? legal[0]!;
+  expect(legal.length, `a move to make in ${fen}`).toBeGreaterThan(0);
+  const lan = pickMove(fen, { allowed: legal.map((m) => m.lan) });
+  return legal.find((m) => m.lan === lan)!;
+}
+
+/**
+ * Your Relay move, tap, tap: the first quiet legal move, else (only captures legal, run 42849806128) the first non-promotion; through the
+ * shared picker, so never one that lets the bot mate at once while another doesn't (docs/decisions/2026-11-30-pickmove-sweep.md).
+ */
+async function move(page: Page, fen: string) {
+  const mv = relayMove(fen);
   await tapSquare(page, mv.from);
   await tapSquare(page, mv.to);
   await expect.poll(async () => (await seen(page)).mine, { timeout: 5_000 }).toBe(mv.from + mv.to);
@@ -232,9 +242,7 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
   await expect(page.locator(".sq-status")).toContainText(/replay \d of 2$/);
   // (A quiet move if there is one, else any but a promotion: the bots' positions are random, and now and then every legal move is a
   // capture (main 5eeba04d, desktop: no quiet move, so undefined). A capture taps the same two squares.)
-  const legal = new Chess(third.fen!).moves({ verbose: true }).filter((m) => !m.promotion);
-  const mv = legal.find((m) => !m.captured) ?? legal[0]!;
-  expect(mv, `a move to make in ${third.fen}`).toBeTruthy();
+  const mv = relayMove(third.fen!);
   await tapSquare(page, mv.from);
   await expect(page.locator(".rp-over")).toHaveCount(0, { timeout: 300 });
   await tapSquare(page, mv.to);

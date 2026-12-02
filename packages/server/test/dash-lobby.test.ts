@@ -23,7 +23,8 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId: "dash", bossUnfinished: true, bossStumbleBelow: 0, bossPowerTest: test } as Settings;
   const core = new LobbyCore(newLobbyRecord("DASHX", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500);
+  // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
   const drop = (id: string, t: Msg["t"]) => inbox.set(id, (inbox.get(id) ?? []).filter((m) => m.t !== t));
@@ -198,7 +199,8 @@ describe("Dash online: his \"Hang on\"", () => {
     L.advance(5_000);
     const token = L.last("p2", "welcome")!.token;
     L.inbox.set("p2", []);
-    L.core.connect(token, "P2", "phone", false, 1500);
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    L.core.connect(token, "P2", "phone", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
     expect(thinking("p2").at(-1)?.boss.powers!.dash!.popOff!.since).toBe(since);
     // (No start on any other turn's messages: the plain pop-off off, the next round's none.)
     expect(L.toRound().boss?.powers?.dash?.popOff?.since).toBeUndefined();
@@ -285,7 +287,7 @@ describe("Dash online: the Scramble Rush", () => {
     expect(L.runner().boards.get(L.runner().state.boards[0]!)!.fen).toBe(fen);
     L.advance(tl.total - tl.placeUntil + 10);
     const req = L.last("p1", "bossRequest")!;
-    expect(req.extra).toBe(true);
+    expect(req.step?.kind).toBe("extra");
   });
 });
 

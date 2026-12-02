@@ -21,7 +21,7 @@ import { CRUMPLE_DEFAULTS, crumpleBeat, crumplePoint, fillMesh, meshBuf, meshSiz
 import { SIDEKICK_SHEETS } from "../src/town/sidekick-sheets.ts";
 import { ADMIN_BOTS, BOTS, TOWN_BOTS, isSprite } from "../src/town/world.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { PAWN_PATH } from "../src/town/render.ts";
+import { PAWN_BASE } from "../src/town/render.ts";
 import { renderFrame, type Character } from "../src/characters/sprite.ts";
 
 /**
@@ -303,7 +303,7 @@ describe("its challenge intro (Nov 5: the art's timeline)", () => {
       }
     const stoolHalf = (INTRO_FOLIO_STOOL.w - INTRO_FOLIO_STOOL.foot[0]) / SQ;
     expect(m.bossClear.c + reach * k).toBeLessThanOrEqual(m.bossStool.c - stoolHalf - 0.05);
-    const [, x0, x1] = /([\d.]+),39\.5 H ([\d.]+)/.exec(PAWN_PATH)!.map(Number);
+    const [x0, x1] = PAWN_BASE;
     const half = (((x1! - x0!) / 2) * TOWN_FEEL.youSquares) / 45;
     expect(m.youClear.c - half).toBeGreaterThanOrEqual(m.youStool.c + stoolHalf + 0.05);
   });

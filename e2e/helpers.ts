@@ -248,14 +248,21 @@ export const BOARD_SEL = {
  * Nov 20), and a mate: recluse's a3, a4, a5, a6 against the Hidden Boss's child let in Qxf2#, and the match ended before the test's
  * Win this form (Nov 20). One picker for every spec that just needs a move.
  */
-export function pickMove(fen: string, { allowed = null, prefer }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean } = {}): string {
+export function pickMove(
+  fen: string,
+  { allowed = null, prefer, byName = false }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean; byName?: boolean } = {},
+): string {
   const c = new Chess(fen);
   const legal = c.moves({ verbose: true }).filter((m) => !allowed || allowed.includes(m.lan));
   if (!legal.length) throw new Error(`pickMove: no move the game takes in ${fen}`);
   const quiet = (m: Move) => !m.captured && !m.promotion;
   const rank = (m: Move) => (quiet(m) ? (prefer?.(m) ? 0 : 1) : 2);
-  // (A stable order: chess.js's own within each rank.)
-  const order = legal.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
+  // (A stable order: chess.js's own within each rank; `byName`: the moves' names in order, "b1a3" before "b1c3" before "g1f3": a knight
+  // goes out and comes back, the knights' shuffle boss-smoke.spec's bosses' passives were tuned to.)
+  const order = legal
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || (byName ? (a.m.lan < b.m.lan ? -1 : a.m.lan > b.m.lan ? 1 : 0) : a.i - b.i))
+    .map((x) => x.m);
   const letsMate = (m: Move) => {
     c.move({ from: m.from, to: m.to, promotion: m.promotion });
     const mate = c.moves({ verbose: true }).some((r) => {
@@ -1051,4 +1058,110 @@ export async function endGaps(page: Page, root: string) {
     const grow = items.filter((e) => Number(getComputedStyle(e).flexGrow) > 0 && !e.classList.contains("results-review")).map(name);
     return { token: parseFloat(getComputedStyle(top).rowGap) * (parseFloat(getComputedStyle(top).zoom) || 1), gaps, spread, grow };
   }, root);
+}
+
+/**
+ * One frame of a crate opening, as `watchOpening` records it. `line`: the gold line's opacity. `rise`: on the frames the item shows over
+ * the box, the item's middle and the box's top and bottom (client px).
+ */
+export type OpeningFrame = {
+  t: number;
+  x: number | null;
+  opening: boolean;
+  banner: boolean;
+  room: number | null;
+  line: number | null;
+  rise: { y: number; top: number; bottom: number } | null;
+  shown: boolean;
+};
+
+/**
+ * Records a crate opening frame by frame (Dec 2, Eric on a boss crate's: "it should function the same";
+ * docs/decisions/2026-12-02-boss-crate-open.md), from the moment its layer is inserted (a MutationObserver, so its first frame too) until
+ * its reveal card shows: each frame's strip position, whether "Opening…" shows, whether Transcendent's banner is up, and how many frames
+ * the shop room under it has drawn (null outside a room). Call it before the tap that opens; await the answer it gives after the tap.
+ */
+export async function watchOpening(page: Page): Promise<() => Promise<OpeningFrame[]>> {
+  await page.evaluate(() => {
+    const rec = { frames: [] as unknown[], done: false };
+    (window as unknown as { __opening: typeof rec }).__opening = rec;
+    const t0 = performance.now();
+    const sample = () => {
+      const stage = ".cox-stage:not(.cox-ahead)";
+      const track = document.querySelector<HTMLElement>(`${stage} .cox-track.sharp`);
+      const line = document.querySelector<HTMLElement>(`${stage} .cox-line`);
+      const room = (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? null;
+      const item = document.querySelector<HTMLElement>(`${stage} .cox-item`);
+      const box = document.querySelector<HTMLElement>(`${stage} .cox-box`);
+      const body = document.querySelector<HTMLElement>(`${stage} .cox-box-body`);
+      let rise = null;
+      if (item && box && body && Number(getComputedStyle(item).opacity) > 0.01 && Number(getComputedStyle(box).opacity) > 0.5 && Number(getComputedStyle(body).opacity) > 0.5) {
+        const i = item.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        rise = { y: Math.round(i.top + i.height / 2), top: Math.round(b.top), bottom: Math.round(b.bottom) };
+      }
+      rec.frames.push({
+        t: Math.round(performance.now() - t0),
+        x: track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : null,
+        opening: document.querySelector(".cox-status")?.textContent === "Opening…",
+        banner: !!document.querySelector(".fischer-stage"),
+        room,
+        line: line ? Number(getComputedStyle(line).opacity) : null,
+        rise,
+        shown: !!track && !document.querySelector(`${stage}.cox-wait`),
+      });
+    };
+    const tick = () => {
+      sample();
+      const card = document.querySelector<HTMLElement>(".crate-opening .reveal-card");
+      if (card && getComputedStyle(card).visibility === "visible") rec.done = true;
+      else requestAnimationFrame(tick);
+    };
+    const mo = new MutationObserver(() => {
+      if (!document.querySelector(".cox-layer")) return;
+      mo.disconnect();
+      sample();
+      requestAnimationFrame(tick);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  });
+  return async () => {
+    await page.waitForFunction(() => (window as unknown as { __opening: { done: boolean } }).__opening.done, null, { timeout: 60_000 });
+    return page.evaluate(() => (window as unknown as { __opening: { frames: OpeningFrame[] } }).__opening.frames);
+  };
+}
+
+/**
+ * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip laid out, unseen, under "Opening…" from the
+ * layer's first frame; shown once everything is in and held still `stillMs` from its first frame shown; then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
+ * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
+ * (Dec 2, Eric on a series crate's: "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md.) The gold
+ * line shows one brightness from the first frame until the spin (it was drawn bright, then dimmed as the strip was set up), and the
+ * item's rise begins inside its box (it came down from above the strip).
+ */
+export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: { pullPx: number; stillMs: number }) {
+  const at = (f: OpeningFrame) => `at ${f.t} ms: ${JSON.stringify(f)}`;
+  expect(frames.length, "frames recorded").toBeGreaterThan(30);
+  expect(frames[0], "its first frame: the strip drawn and at rest, under Opening…").toMatchObject({ x: 0, opening: true });
+  // (Until the spin: its own glow starts with it.)
+  const still = frames.slice(0, Math.max(1, frames.findIndex((f) => f.x !== null && f.x < 0)));
+  for (const f of still) expect(f.line!, `the line as on the first frame until the spin ${at(f)}`).toBeCloseTo(frames[0]!.line!, 2);
+  // (Shown only once everything is in, then still for the same beat every time before its pull-back: Eric, Dec 2, "a consistent feel".)
+  const up = frames.find((f) => f.shown);
+  const moves = frames.find((f) => f.x !== null && f.x !== 0);
+  expect(up && moves && moves.t - up.t, `the strip still ${stillMs} ms from its first frame shown ${up && at(up)} to its first move ${moves && at(moves)}`).toBeGreaterThanOrEqual(stillMs - 20);
+  expect(moves!.t - up!.t, `…and no longer ${at(moves!)}`).toBeLessThanOrEqual(stillMs + 250);
+  const rise = frames.find((f) => f.rise);
+  if (rise) expect(rise.rise!.y >= rise.rise!.top && rise.rise!.y <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
+  for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);
+  // (The first strip only: Transcendent's banner and its second strip come after it stops.)
+  const banner = frames.findIndex((f) => f.banner);
+  const first = (banner < 0 ? frames : frames.slice(0, banner)).filter((f) => !f.opening);
+  const go = first.findIndex((f) => f.x! < 0);
+  expect(go, "the strip spins").toBeGreaterThan(0);
+  for (const f of first.slice(0, go)) expect(f.x! >= 0 && f.x! <= pullPx + 0.5, `only the pull-back before the spin ${at(f)}`).toBe(true);
+  const spin = first.slice(go);
+  const end = spin.reduce((m, f, i) => (f.x! < spin[m]!.x! ? i : m), 0);
+  for (let i = 1; i <= end; i++) expect(spin[i]!.x!, `the spin goes one way ${at(spin[i]!)}`).toBeLessThanOrEqual(spin[i - 1]!.x! + 0.5);
+  expect(new Set(frames.map((f) => f.room)).size, `the room under it drew no frames: ${frames[0]!.room} → ${frames.at(-1)!.room}`).toBe(1);
 }

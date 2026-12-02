@@ -43,15 +43,16 @@ import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
 import { TOWN_ASKED, testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
+import { snowOn } from "./snow.ts";
 import { keepSpot, readSpot, spotKey } from "./spot.ts";
 import { play, warmSounds } from "../sound.ts";
 import { preloadMusic, roomMusic, roomMusicLoad, splashDone, splashMusic, townMusic } from "../music.ts";
 import { AreaBanner, areaBannerOf, type AreaBannerText } from "./AreaBanner.tsx";
 import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.ts";
-import { N, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_W, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
-import { canChallengeInside, homeTheme, roomMusicFor, shopOf } from "./shops/shops.ts";
+import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
 import type { RoomPart } from "./shops/room.ts";
 import type { LoadedRoom, RoomFx, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
 import { CHALLENGE_FEEL, introOf, nextFlow, type ChallengeEvent, type ChallengeFlow } from "./shops/challenge.ts";
@@ -70,13 +71,15 @@ import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "
 import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, ROOM_BOSS_MUSIC, TOWN_ITEM_FRAMES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
-import { art2d, painter2d, type Backend, type Painter } from "./paint.ts";
+import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
+import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
 import { PIC_GROUP } from "./picture-service.ts";
-import { adoptOrKeep, loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
+import { loadBaked, settledOrStalled, type Baked, type BakedNet } from "./baked.ts";
+import { Districts } from "./district-load.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
@@ -96,7 +99,9 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { enterPartyFloor, onPartyFloor, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
-import { FLOOR_YOU, TOWER_FLOOR_FEEL, floorTimes, ownEntrance, upWords } from "./shops/tower-floor.ts";
+import { BYE_WAIT, FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
+import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
+import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
 import { dressedPawn, lookKey, loopOf, offFace, offRide } from "./you-look.ts";
@@ -104,6 +109,7 @@ import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
+import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 
 const CHIPS = TOWN_FEEL.maxChips;
 /** A chip's face's canvas, in pixels a side (twice its size on the page). */
@@ -200,6 +206,7 @@ export function TownScreen({
   seat = null,
   stand = null,
   framed = false,
+  covered = false,
   onAway,
   onSignIn,
   tower = null,
@@ -248,6 +255,12 @@ export function TownScreen({
   /** Back from a boss's challenge: where you stood as you challenged it (you start there, facing the same way). */
   stand?: Stand | null;
   framed?: boolean;
+  /**
+   * A page is over the town (App.tsx's town layer: the shop, your profile…; Nov 30): it can't be seen, so it draws no frames meanwhile, as
+   * squeezed. (Measured Nov 30 on a phone at 4× slower: its frames under the shop took about 95% of the main thread, and a locker tap's
+   * answer waited 430 to 760 ms to be drawn; held, 50 to 130.)
+   */
+  covered?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -300,8 +313,12 @@ export function TownScreen({
     };
   }, []);
   const narrowNow = useRef(false);
-  narrowNow.current = narrow;
-  useEffect(() => ctl.current?.squeeze(narrow), [narrow]);
+  // (Under a crate opening's layer too, Dec 2: crate-open/cover.ts.)
+  const [crateUp, setCrateUp] = useState(openingUp);
+  useEffect(() => onOpeningUp(setCrateUp), []);
+  // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
+  narrowNow.current = narrow || covered || crateUp;
+  useEffect(() => ctl.current?.squeeze(narrow || covered || crateUp), [narrow, covered, crateUp]);
   /** The step it's on, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading?"): `LOAD_STEPS`. */
   const [loadStep, setLoadStep] = useState<LoadStep>("pictures");
   useLayoutEffect(() => {
@@ -374,9 +391,18 @@ export function TownScreen({
   const towerKind = useRef<RunKind>("solo");
   /** Your party's START placed its floor (tower-party.ts): up the elevator to it, everyone walking in. */
   const partyNext = useRef<PartyFloor | null>(null);
+  /** His farewell's watch on the page showing (floorShown, tower-floor.ts whileShown): stopped with the floor room's timers. */
+  const byeWatch = useRef<(() => void) | null>(null);
+  /** His farewell under way in the floor room: its ways out wait, greyed, until he's gone (Nov 30: going up as he talked cut it off). */
+  const [byeOn, setByeOn] = useState(false);
   const clearTowerTimers = () => {
     towerTimers.current.forEach((t) => clearTimeout(t));
     towerTimers.current = [];
+    byeWatch.current?.();
+    byeWatch.current = null;
+    setByeOn(false);
+    // (His notice is the floor room's: it goes as the room changes, never over a party's walk-in into the next floor, the review of #1079.)
+    closeUnlockNotice();
   };
   // ---- The Hidden Boss's room challenge (Eric, Nov 12 and 13; hidden-net.ts, HiddenRoom.tsx; the server's: server/src/hidden-room.ts).
   /** The room's client (made as you first climb to his room), and his room's scene (the child, the others, the summoning). */
@@ -472,11 +498,11 @@ export function TownScreen({
     // (The room's pictures painted a slice a frame while the town zooms, the rest once it's black: shops/load-slice.ts.)
     roomLoadSlice(F.loadSliceMs);
     if (challenge) step("atDoor");
-    // (The boss's theme loads as the door zooms: walked in on your own, it plays as the room shows (only with ROOM_BOSS_MUSIC on, off
-    // since Eric, Nov 23); by a challenge, not until its splash. Eric, Nov 11.)
+    // (The boss's theme loads as the door zooms: walked in on your own, it plays as the room shows (only where roomMusicOn: the Battle
+    // Tower, Eric, Nov 28; every home with ROOM_BOSS_MUSIC, off since Nov 23); by a challenge, not until its splash. Eric, Nov 11.)
     byDoor.current = !challenge;
     // (A challenge's too: its splash starts the theme, Eric, Nov 11; loaded now it's ready by then.)
-    if (challenge || ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme(id));
+    if (challenge || roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     // (Its code and art load now, while the town zooms: nothing of a shop loads while you walk round the town.)
     const load = chunk(import("./shops/ShopRoom.tsx")).then((m) => m.loadRoom(id).then((room) => ({ room, View: m.ShopRoom })));
     const scene = roomFxOf(id, "front");
@@ -667,8 +693,14 @@ export function TownScreen({
       setNote(towerKind.current === "party" ? "No party climb to go on with." : "Talk to the clerk to start a climb.");
       return null;
     }
-    return { floor: run.floor, mode: "fight", bosses: run.bosses, times: null, t0: null, board: null, kind: towerKind.current, lives: run.lives };
+    return { floor: run.floor, mode: "fight", bosses: run.bosses, times: null, t0: null, board: null, kind: towerKind.current, lives: run.lives, ...farewellOf(a.body.farewell) };
   };
+  /**
+   * His farewell (the Stranger's, Nov 29: tower-floor.ts STRANGER_FAREWELL), in the floor room you're going into while the server has it
+   * pending (his first unlock's, until it has played to its end): back from his floor's battle, or any floor room you come up to after
+   * (a reload, another device). Not on a party's floor going in (its START walks everyone in together): it waits for a room after.
+   */
+  const farewellOf = (pending: readonly string[] | undefined): Pick<FloorScript, "farewell"> => (farewellDue(pending) ? { farewell: { t0: null, times: farewellTimes(stillNow()) } } : {});
   /** The clerk's Start or Continue (`kind`: your solo run, or your party copy played alone): you walk into the elevator, and up. */
   const towerGo = async (kind: RunKind = "solo") => {
     // (A solo boss battle kept on this device (step 2): a floor is another solo game, so "Forfeit your game in progress?" first.)
@@ -687,15 +719,48 @@ export function TownScreen({
     const n = insideNow.current?.n;
     if (!s) return;
     clearTowerTimers();
-    s.t0 = performance.now();
-    const off = { c: FLOOR_YOU.at.c - FLOOR_YOU.sq.c, r: FLOOR_YOU.at.r - FLOOR_YOU.sq.r };
-    if (s.mode !== "fight") return void shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off);
-    const still = stillNow();
-    // (A floor that is one boss's alone, the Stranger's: his own entrance, tower-floor.ts ownEntrance.)
-    s.times = floorTimes(s.bosses.length, 1, still, undefined, s.mates?.length ?? 0, ownEntrance(s.bosses));
     const at = (ms: number, fn: () => void) => towerTimers.current.push(window.setTimeout(() => insideNow.current?.n === n && floorS.current === s && fn(), ms));
-    at(s.times.youGo, () => shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off, TOWER_FLOOR_FEEL.stepMs));
-    at(s.times.go, () => void floorGo(s, still));
+    const off = { c: FLOOR_YOU.at.c - FLOOR_YOU.sq.c, r: FLOOR_YOU.at.r - FLOOR_YOU.sq.r };
+    /** The floor's walk-in (a floor to fight), from now. */
+    const walkIn = () => {
+      s.t0 = performance.now();
+      if (s.mode !== "fight") return;
+      const still = stillNow();
+      // (A floor that is one boss's alone, the Stranger's: his own entrance, tower-floor.ts ownEntrance.)
+      s.times = floorTimes(s.bosses.length, 1, still, undefined, s.mates?.length ?? 0, ownEntrance(s.bosses));
+      at(s.times.youGo, () => shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off, TOWER_FLOOR_FEEL.stepMs));
+      at(s.times.go, () => void floorGo(s, still));
+    };
+    // (His farewell, while it's pending: from the room's first frame; played to its end, the server told, then his notice. A floor to fight
+    // here waits for both: its walk-in once the notice's OK, never under it.)
+    // Only while the page shows (tower-floor.ts whileShown): hidden, it stops (no word to the server, no notice); shown again, from its start.
+    const bye = s.farewell;
+    if (bye) {
+      setByeOn(true);
+      byeWatch.current = whileShown(document, () => {
+        bye.t0 = performance.now();
+        const end = window.setTimeout(() => {
+          if (insideNow.current?.n !== n || floorS.current !== s || document.hidden) return;
+          // (Played to its end: he's gone from the room for good. Before Nov 30 stopping the watch here set his clock back to its start, so
+          // he stood on his mark again, on through a fight floor's walk-in beside its bosses: Eric's floor 11.)
+          delete s.farewell;
+          setByeOn(false);
+          byeWatch.current?.();
+          byeWatch.current = null;
+          void towerApi.farewell("stranger");
+          void showUnlockNotice("stranger").then(() => s.mode === "fight" && at(TOWER_FLOOR_FEEL.beatMs, walkIn));
+        }, bye.times.end);
+        return () => {
+          clearTimeout(end);
+          bye.t0 = null;
+        };
+      });
+    }
+    if (s.mode !== "fight") {
+      s.t0 = performance.now();
+      return void shopCtl.current?.walkTo?.(FLOOR_YOU.sq, off);
+    }
+    if (!bye) walkIn();
   };
   /**
    * Everyone's on their marks and the pieces are up: the floor starts on the server (or the one under way answers) as the room zooms
@@ -733,12 +798,16 @@ export function TownScreen({
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
-    // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; only with ROOM_BOSS_MUSIC on, Nov 23.)
-    if (ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme("tower"));
+    // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
+    if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
-    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}) };
+    // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
+    // room loads, not before it; the room's scene, made after, draws him.)
+    const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     const room = chunk(import("./shops/ShopRoom.tsx")).then(async (m) => ({ room: await (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor)), View: m.ShopRoom }));
+    const pending = await pendingNow;
+    floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     const got = await room.catch(() => null);
     const fx = await (roomFxOf("tower", lobby ? "front" : "top") ?? Promise.resolve(null)).catch(() => null);
     if (!got || !box.current) return void streetInstead();
@@ -755,7 +824,7 @@ export function TownScreen({
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
     opening.current = { home: id, challenge: false };
-    if (ROOM_BOSS_MUSIC) roomMusicLoad(homeTheme(id));
+    if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     const got = await chunk(import("./shops/ShopRoom.tsx"))
       .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
       .catch(() => null);
@@ -980,20 +1049,25 @@ export function TownScreen({
     if (!inTowerFloor) return to === "top" ? <button type="button" class="town-btn primary" onClick={atDoor(() => void goThrough("top"))}>Go up</button> : null;
     if (to === "front")
       return (
-        <button type="button" class="town-btn primary" onClick={atDoor(() => void goThrough("front"))}>
-          Down to the lobby
-        </button>
+        <>
+          <button type="button" class="town-btn primary" disabled={byeOn} onClick={atDoor(() => void goThrough("front"))}>
+            Down to the lobby
+          </button>
+          {byeOn && <p class="town-card-text">{BYE_WAIT}</p>}
+        </>
       );
     const s = floorS.current;
     // (In a party: its START is the way up, the leader's once everyone's READY: Nov 20.)
     if (towerParty() && s?.mode === "won") return <TowerPartyUp />;
     const w = upWords(s?.mode ?? "out", s?.floor ?? 1);
+    // (His farewell under way: the way up waits too, greyed, why under it.)
+    const note = byeOn && w.on ? BYE_WAIT : w.note;
     return (
       <>
-        <button type="button" class="town-btn primary" disabled={!w.on} onClick={atDoor(() => void goThrough("top"))}>
+        <button type="button" class="town-btn primary" disabled={!w.on || byeOn} onClick={atDoor(() => void goThrough("top"))}>
           {w.word}
         </button>
-        {w.note && <p class="town-card-text">{w.note}</p>}
+        {note && <p class="town-card-text">{note}</p>}
       </>
     );
   };
@@ -1005,7 +1079,7 @@ export function TownScreen({
     const hooks = window as unknown as { __towerFloor?: () => unknown };
     const hook = () => {
       const s = floorS.current;
-      return s && insideNow.current?.room.def.home === "tower" && insideNow.current.room.def.part === "top" ? { floor: s.floor, mode: s.mode, bosses: s.bosses, t: s.t0 === null ? null : performance.now() - s.t0, go: s.times?.go ?? null, mates: s.mates?.length ?? 0, arrow: s.arrow?.on ? { ...s.arrow } : null, entrance: s.entrance ? { ...s.entrance } : null } : null;
+      return s && insideNow.current?.room.def.home === "tower" && insideNow.current.room.def.part === "top" ? { floor: s.floor, mode: s.mode, bosses: s.bosses, t: s.t0 === null ? null : performance.now() - s.t0, go: s.times?.go ?? null, mates: s.mates?.length ?? 0, arrow: s.arrow?.on ? { ...s.arrow } : null, entrance: s.entrance ? { ...s.entrance } : null, farewell: s.farewell ? { t: s.farewell.t0 === null ? null : performance.now() - s.farewell.t0, end: s.farewell.times.end, ...(s.farewell.drawn ?? {}) } : null } : null;
     };
     hooks.__towerFloor = hook;
     return () => void (hooks.__towerFloor === hook && delete hooks.__towerFloor);
@@ -1258,6 +1332,8 @@ export function TownScreen({
         )}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
         {note && <RoomNote text={note} onOk={() => setNote(null)} />}
+        {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
+        <UnlockNotice />
         {towerAsk && (
           <div class="mm-scrim" onClick={() => setTowerAsk(null)}>
             {towerAsk.kind === "elsewhere" ? (
@@ -1762,6 +1838,10 @@ function startTown(
   };
   const painter: Painter = makePainter();
   cv.dataset.backend = painter.kind;
+  // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
+  // of the camera's reach, loaded from afar.)
+  const testAt = !stand && !seat && testSwitchesAllowed() ? /^(\d+),(\d+)$/.exec(testParams().get("townat") ?? "") : null;
+  if (testAt) stand = { c: Number(testAt[1]), r: Number(testAt[2]), facing: 1, view: 0 };
   const town = createTown(performance.now(), undefined, seat, undefined, stand);
   /** (Its speech, for the loading's end: loadTown's `town` is a share.) */
   const speech = town.speech;
@@ -1808,6 +1888,12 @@ function startTown(
   let camX = town.you.walker.c;
   let camY = town.you.walker.r;
   /**
+   * The town by district (phase 4, job C; district-load.ts): which districts' full pages and far copies are on the GPU. Made as the
+   * manifest is read (`loadTown`), ticked between frames (`pumpSoon`): the nearest district not in full is fetched, decoded and
+   * uploaded a strip a slice. Its files and the painter, through `port`.
+   */
+  let districts: Districts | null = null;
+  /**
    * The street town's turning camera (Nov 5, round 3; turn.ts): north everywhere but Seam Avenue, east there, turning in its crossings
    * as you walk (the square you're on says which), eased; a chip's glide turns it to where it glides. Today's town: always north.
    */
@@ -1844,13 +1930,22 @@ function startTown(
   let sky = pinned ?? clock();
   let skyAt = performance.now();
   r.setSky(sky);
+  // Snow (Nov 30, snow.ts): settings.ts SNOW's dates in Central time, or `?snow=1|0`; read as the town opens. No snowfall with reduced motion.
+  r.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
   // Your pawn as your profile shows it (your crate items), drawn again only when your look or your default pawn color changes
   // (pawn-color.ts); plain meanwhile. On your ride if you wear one (Oct 31): its frames with you on them composed once (rides.ts),
   // the last ones kept until they're ready.
   let youLook: string | null = null;
+  /**
+   * (Nov 27) The window squeezed too narrow on a computer: no frames under "Make the window wider" (TownScreen's `narrow`). Nov 30: or a
+   * page over the town (`covered`). Your pawn isn't dressed again meanwhile either (`dress`): it's done as the town shows again.
+   */
+  let squeezed = false;
   /** The town has drawn its first frame (the canvas's `data-ready`); declared before `dress`, which reads it. */
   let ready = false;
   const dress = () => {
+    // (Unseen under a page, Nov 30: dressed as the town shows again, `squeeze`. A locker tap's pick then isn't held up by your pictures.)
+    if (squeezed) return;
     const { on, color, side, key, wear } = yourLook();
     if (key === youLook) return;
     youLook = key;
@@ -2031,8 +2126,6 @@ function startTown(
   let loading = painter.kind === "webgl";
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
-  /** (Nov 27) The window squeezed too narrow on a computer: no frames under "Make the window wider" (TownScreen's `narrow`). */
-  let squeezed = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
   let goingIn = -1;
   /** That walk is the town chat's "Go to the tower" (set with `goingIn`, so a walk elsewhere calls it off with it). */
@@ -2141,6 +2234,8 @@ function startTown(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
+    // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
+    if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
     const ctl = box.querySelector(".town-controls")?.getBoundingClientRect();
     if (ctl) Object.assign(r.keepClear, { x: ctl.left - rc.left, y: ctl.top - rc.top, w: ctl.width, h: ctl.height });
@@ -2199,7 +2294,8 @@ function startTown(
     if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
-    if (r.svc.busy) pumpSoon();
+    // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
+    if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
     const h = town.you.walker.here();
@@ -2293,7 +2389,17 @@ function startTown(
     setTimeout(() => {
       pumping = false;
       if (!alive || failed || loading || dark()) return;
-      if (r.svc.pump(f.picSliceMs) && !raf) setTimeout(pumpSoon, 50);
+      // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in the same `kept` as the
+      // service's pictures, after them, in what's left of the slice and one strip at least: one a slice, not one a call. `tick` then
+      // sees it there and looks for the next district to bring in, nearest first to where the camera is going.)
+      let more = r.svc.pump(f.picSliceMs, true, !!districts?.uploading);
+      if (districts) {
+        const ax = glide?.x ?? camX;
+        const ay = glide?.y ?? camY;
+        districts.tick(camX, camY, ax, ay);
+        more ||= districts.wants(ax, ay);
+      }
+      if (more && !raf) setTimeout(pumpSoon, 50);
     }, 0);
   };
   // A picture whose maker threw (picture-service.ts `fail`; a phone out of canvas memory gives no 2D context): said once
@@ -2623,7 +2729,7 @@ function startTown(
     const c = colI(h.c + turned.dc);
     const rr = rowI(h.r + turned.dr);
     if (c < 0 || rr < 0) return;
-    const home = plotAt[rr * N + c];
+    const home = plotAt[rr * TOWN_W + c];
     const next: Card | null = home ? { kind: "home", i: HOMES.indexOf(home), confirm: false } : onColiseum(c, rr) ? { kind: "coliseum", i: HOMES.length, confirm: false } : null;
     const key = next ? `${next.kind}:${next.i}` : "";
     if (next && key !== keysAsked && !card) setCard(next);
@@ -2986,6 +3092,8 @@ function startTown(
         pawn: isSprite(p.look) ? null : p.look.side === "dark" ? "black" : "white",
         dressed: r.botArt.has(p.id) || r.riders.has(p.id),
         tag: tagged.has(i),
+        // (Nov 28: how many pictures the picture service holds for them, their tags and their look: none once they've left.)
+        pics: r.picsOf(p),
         // (Nov 27: seated at a table (its number), and the ranked game it's in there, if any.)
         table: seated(p)?.i ?? null,
         match: p.match ?? null,
@@ -3048,6 +3156,9 @@ function startTown(
     for (let i = 0; i < n; i++) r.draw(drawnAt, camX, camY, zoomCur, 0);
     return (performance.now() - t0) / n;
   };
+  // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
+  // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
+  const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
   // ... `__townHush(on)`: the bosses' speech bubbles stop (the one up goes at once) or start again, so a pixel check sees the world alone.
   const hookHush = (on: boolean) => {
     if (!testSwitchesAllowed()) return;
@@ -3076,9 +3187,9 @@ function startTown(
   };
   const hookPaint = () => {
     if (!testSwitchesAllowed()) return null;
-    const p = painter as Painter & { uploads?: number; resets?: number; stats?: () => unknown };
+    const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, tagsQueued: r.svc.waiting, service: r.svc.stats() };
+    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: r.snowState() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3108,7 +3219,7 @@ function startTown(
   };
   /** (Tests) The chips: how many faces have been drawn (one a place at most, `chipFaceFor`). */
   const hookChips = () => (testSwitchesAllowed() ? { faces: chipFaces } : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
+  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -3117,10 +3228,10 @@ function startTown(
    * the bar moves: loading its first share (`f.loadPaintShare`), uploading the rest. The frames, and so the town's clock, start once
    * it's done.
    * The bosses' music never holds it up (Eric, Nov 14: "christ it's taking forever"; 44 MB since that day's stereo 192 kbps, fetched
-   * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): every theme is
+   * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): the town's own music is
    * fetched (not decoded: music.ts `preloadMusic`) in the background once the town has drawn its first frame, MUSIC.townPreloadAfterMs
-   * after it, one piece at a time. A theme not in yet is fetched as its battle or room needs it, as before. The town's own theme comes
-   * first (Nov 15, music.ts `townMusic`): decoded and played as soon as it's in, then its two solos, then the bosses'.
+   * after it, one piece at a time: its theme (Nov 15, music.ts `townMusic`), decoded and played as soon as it's in, then its two solos.
+   * A boss's theme is fetched as you challenge him (Eric, Nov 29; every boss's was fetched here, about 44 MB, Nov 12-29).
    */
   const loadTown = async () => {
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
@@ -3141,12 +3252,26 @@ function startTown(
       // twice; then, or with nothing arriving for `TOWN_PICTURES.stallMs`, the card says the town didn't load, with Retry (`unloaded`).
       // (The labels' fonts are asked for now, beside the files: waited for below.)
       const fonts = r.labelFonts();
-      const got = await loadBaked(ADMIN_TOWN ? "admin" : "player", NET, domPageIO(art2d), { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures") });
+      // (Phase 4, job C: by district. `common`'s pages, the full page of each district the camera can reach from where you stand, the
+      // far copies of the rest: district-load.ts. A room for the town's own pictures on the atlas: `TOWN_PICTURES.atlasPages`.)
+      const kind = ADMIN_TOWN ? "admin" : "player";
+      painter.reserve?.(PIC_GROUP.town, testRoomPages() * ATLAS.page * ATLAS.page);
+      const got = await loadBaked(kind, NET, domPageIO(art2d), {
+        closed: townClosed.signal,
+        onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures"),
+        first: (m) => {
+          const files = (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY);
+          const st = districts.state();
+          firstDistricts = { full: st.full.length, far: st.far.length, files: files.length, reach: districts.reach };
+          return files;
+        },
+      });
       // (The town closed meanwhile: nothing to say.)
       if (got === null) return;
       if (typeof got === "string") return unloaded(got);
       if (!alive || !r.takeBaked(got)) {
         got.close();
+        districts = null;
         return alive ? unloaded("list") : undefined;
       }
       baked = got;
@@ -3215,7 +3340,7 @@ function startTown(
     run();
     draw(performance.now());
     // (The music after the first frame, in the background: see above. The town's own theme first, Nov 15: it starts once it's decoded,
-    // its solos and the bosses' themes fetched after it.)
+    // its solos fetched after it.)
     setTimeout(() => {
       if (!alive) return;
       // (`?townsolo`, a test switch: its first solo 37 s in, every time it starts; Nov 16.)
@@ -3223,7 +3348,8 @@ function startTown(
       void preloadMusic();
     }, MUSIC.townPreloadAfterMs);
   };
-  const NET: BakedNet = { manifest: bakedManifest, file: bakedFile };
+  // (`?towndouble`, a test switch: the test plan's town, from its own bake: test-plan.ts.)
+  const NET: BakedNet = { manifest: TOWN_DOUBLED ? (o) => bakedManifest(o, TEST_MANIFEST) : bakedManifest, file: bakedFile };
   /** The next animation frame (the loading screen's slices: the bar moves between them). */
   const aFrame = () => new Promise<void>((go) => requestAnimationFrame(() => go()));
   /**
@@ -3261,19 +3387,16 @@ function startTown(
       }
       const l0 = losses;
       const lost = () => painter.lost || losses !== l0;
-      // (`whole` false: the painter couldn't take the files whole the first time, so each picture was cut onto its own canvas and
-      // uploaded alone: they're uploaded again from those, with the rest it keeps.)
-      if (whole !== false) {
-        if (!b.open) {
-          const got = await b.reopen(NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
-          if (got === null) return false;
-          if (got !== "ok") return unloaded(got), false;
-          if (lost()) continue;
-        }
-        const took = adoptOrKeep(painter, b.pages(), b.fill);
-        if (whole === true && !took) return unloaded("gpu"), false;
-        whole = took;
+      // (After a lost context, their decoded copies let go: what was on the GPU, fetched and decoded again; the service worker has the files.)
+      const held = districts!.held();
+      if (!held.every((i) => b.pages([i]).length)) {
+        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
+        if (got === null) return false;
+        if (got !== "ok") return unloaded(got), false;
+        if (lost()) continue;
       }
+      // (No room for what the first frames need: the Retry card, never a town with a picture short.)
+      if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
       onLoading(f.loadPaintShare, "building", again);
       for (let share = 0; share < 1 && alive && !lost(); ) {
         share = painter.kept?.(f.loadSliceMs) ?? 1;
@@ -3285,7 +3408,7 @@ function startTown(
       // (What the picture service handed over is on the GPU: ready to draw.)
       r.svc.settle(true);
       // (Uploaded whole: the decoded files let go. A picture's pixels, should a 2D context still ask, are read back from the GPU.)
-      if (whole && b.open) b.release((c) => painter.read?.(c) ?? null);
+      b.release(gpuRead, held);
       const tw = performance.now();
       for (let i = 0, smooth = 0, best = Infinity; smooth < f.loadWarmFrames && i < f.loadWarmMaxFrames && alive && !lost(); i++) {
         const t1 = performance.now();
@@ -3307,8 +3430,34 @@ function startTown(
       if (!lost()) return true;
     }
   };
-  /** (`onGpu`) Whether the painter took the baked files whole (null: not asked yet). */
-  let whole: boolean | null = null;
+  /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
+  const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
+  /** (`districts`) The loader's files and painter: the baked town's files fetched and let go, the painter's atlas. */
+  const port = {
+    fetch: async (files: readonly number[]) => !!baked && alive && (await baked.load(files, NET, { closed: townClosed.signal })) === "ok",
+    adopt: (files: readonly number[], now = false) => !!baked && !painter.lost && !!painter.adopt?.(baked.pages(files), now),
+    lost: () => !!painter.lost,
+    placed: (files: readonly number[]) => painter.placed?.(files) ?? true,
+    drop: (files: readonly number[]) => painter.drop?.(files),
+    close: (files: readonly number[]) => baked?.release(gpuRead, files),
+    now: () => performance.now(),
+  };
+  /**
+   * (`?townreach=N`, a test switch) The camera's reach taken as N squares, not its own: today every district is within the real one
+   * from nearly everywhere (24 to 46 squares of a town 54 across), so a test of districts in from afar, their pages coming in between
+   * frames, asks for a short one.
+   */
+  /** (`__townPaint().districts.first`) What the loading card waited for: the districts in full and from afar, the files, and the reach it took. */
+  let firstDistricts: { full: number; far: number; files: number; reach: number } | null = null;
+  const testReach = () => {
+    const n = testSwitchesAllowed() ? Number(testParams().get("townreach") ?? NaN) : NaN;
+    return n >= 0 ? n : null;
+  };
+  /** The atlas pages the town's own pictures may fill (`TOWN_PICTURES.atlasPages`; `?townpages=N`, a test switch: fewer, so districts' pages come and go). */
+  const testRoomPages = () => {
+    const n = testSwitchesAllowed() ? Number(testParams().get("townpages") ?? NaN) : NaN;
+    return n >= 1 ? n : TOWN_PICTURES.atlasPages;
+  };
   /**
    * The WebGL context back after a loss, the town showing (`onLost`): nothing of the town is on the GPU, and the files' decoded copies
    * were let go once uploaded. So the loading card comes back up (no frames meanwhile: a picture drawn now would be blank), the files
@@ -3317,6 +3466,9 @@ function startTown(
   const restoreTown = async () => {
     refilling = true;
     halt();
+    // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
+    districts?.lost();
+    districts?.first(camX, camY);
     onLoading(0, "pictures", true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;
@@ -3350,15 +3502,20 @@ function startTown(
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
-     * The server's list put in the town (here-net.ts): a card open on someone who left closes; someone in new clothes is dressed as
-     * the bots are (their pictures made once, off the frame loop).
+     * The server's list put in the town (here-net.ts): a card open on someone who left closes, and the pictures made for them are
+     * let go (their tags, their outfit and ride: render.ts `forgetTags`, `forgetLook`; Nov 28, until then never, and the text's pages
+     * filled with everyone seen on a visit); someone in new clothes is dressed as the bots are (their pictures made once, off the
+     * frame loop), their old ones let go.
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
+      for (const p of left) r.forgetLook(p);
+      r.forgetTags();
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
       r.askTags(came);
       pumpSoon();
       for (const p of dressed) {
+        r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
         r.ridersSoon.delete(p.id);
@@ -3486,14 +3643,17 @@ function startTown(
     /** A challenge started inside a home (Don Dough's): you come back to where you stand in the town now, at its door. */
     standHere: () => void (challengeStand = standOf(town.you.walker)),
     endChallenge,
-    /** (Nov 27) The window too narrow on a computer: the frames stop (`on`), or go on. */
+    /** (Nov 27) The window too narrow on a computer, or (Nov 30) a page over the town: the frames stop (`on`), or go on. */
     squeeze: (on: boolean) => {
       if (on === squeezed) return;
       squeezed = on;
       if (on) {
         finger.stop();
         halt();
-      } else run();
+      } else {
+        dress();
+        run();
+      }
     },
     /** Inside a shop the town waits (`away`: no frames); coming out, it goes on. */
     pause: () => {

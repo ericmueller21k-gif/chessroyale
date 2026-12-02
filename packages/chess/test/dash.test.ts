@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, DASH_HANG_ON, DASH_STALL, DASH_TAP, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
 import { DASH_ANIM, DASH_FX, MatchRunner, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { dashBattle } from "../src/bosses/dash.ts";
+import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md): Clock Slap (each capture of his steals time from your clock: the bank,
@@ -386,10 +388,10 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const r = battle(seed, { test: "rush", entrants });
     await crowdMove(r);
     await r.playBoss(fakeEngine());
-    expect(r.rushDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await crowdMove(r);
     await r.playBoss(fakeEngine());
-    expect(r.rushDue()).toBe(true);
+    expect(dueKind(r)).toBe("rush");
     return { r, fen: fenOf(r), plies: r.boards.get(r.state.boards[0]!)!.history.length };
   }
   const placesFor = (r: MatchRunner, right: number) => Object.fromEntries(r.boss!.powers!.dash!.rush!.moves.slice(0, right).map((m) => [m.from, m.from]));
@@ -404,22 +406,29 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       const rush = r.boss!.powers!.dash!.rush!;
       expect(rush.moves).toHaveLength(6);
       expect(rush.at).toBe(r.boss!.crowdMoves);
-      const out = r.finishRush({ h0: placesFor(r, right) });
+      const out = landDue(r, "rush", { h0: placesFor(r, right) });
       expect(out.correct.h0).toBe(right);
       expect(out.held).toBe(held);
       // (Restored: the game's position never changed.)
       expect(fenOf(r)).toBe(fen);
-      expect(r.rushDue()).toBe(false);
-      // (Judged once: a second answer changes nothing.)
-      expect(r.finishRush({ h0: placesFor(r, 6) }).held).toBe(held);
-      expect(r.extraMoveDue()).toBe(!held);
+      // (The Rush is first on his sheet: any step due now is another, his extra move.)
+      expect(dueKind(r)).not.toBe("rush");
+      // (Judged once: a second answer is dropped, and changes nothing.)
+      const judged = r.boss!.powers!.dash!.rush;
+      expect(r.applyStep({ h0: placesFor(r, 6) }, "rush")).toBeNull();
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      // (And by his own rule, below the runner's due check: a late or second count hands back the first verdict, changing nothing.)
+      expect(dashBattle.finishRush(battleOf(r), { h0: placesFor(r, 6) }).held).toBe(held);
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      expect(judged!.extra === undefined).toBe(held);
+      expect(dueKind(r) === "extra").toBe(!held);
       if (!held) {
-        const move = await r.playExtraMove(fakeEngine());
+        const move = await playDue(r, "extra", [fakeEngine()]);
         expect(move).toBeTruthy();
         expect(r.boards.get(r.state.boards[0]!)!.history.length).toBe(plies + 1);
         expect(r.boss!.powers!.dash!.rush!.extra).toBe("played");
         expect(r.boss!.powers!.events.some((e) => e.kind === "rushExtra")).toBe(true);
-        expect(r.extraMoveDue()).toBe(false);
+        expect(dueKind(r)).toBeNull();
         // (Still the crowd's turn, with the boss's move logged: the side to move is the crowd's.)
         expect(fenOf(r).split(" ")[1]).toBe(fen.split(" ")[1]);
       } else expect(fenOf(r)).toBe(fen);
@@ -439,32 +448,32 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const places = (r: MatchRunner) => ({ h0: placesFor(r, 2), h1: placesFor(r, 6), h2: placesFor(r, 6), h3: placesFor(r, 6) });
     // Online: everyone's count, the bot's from the seed, and their mean: your 2 carried by the others' 6s.
     const online = (await toRush(31, crowd)).r;
-    const all = online.finishRush(places(online));
+    const all = landDue(online, "rush", places(online));
     expect(Object.keys(all.correct).sort()).toEqual(["b0", "h0", "h1", "h2", "h3"]);
     expect(all.mean).toBeCloseTo((2 + 18 + all.correct.b0!) / 5, 9);
     expect(all.held).toBe(true);
-    expect(online.extraMoveDue()).toBe(false);
+    expect(dueKind(online)).toBeNull();
     expect(online.boss!.powers!.dash!.rush!.extra).toBeUndefined();
     // Solo: yours alone, the same placements: 2 of 6, too few, and he moves again (the verdict and the move one field).
     const { r: solo, plies } = await toRush(31, crowd);
-    const mine = solo.finishRush(places(solo), "h0");
+    const mine = landDue(solo, "rush", places(solo), "h0");
     expect(mine).toEqual({ correct: { h0: 2 }, mean: 2, held: false });
     expect(solo.boss!.powers!.dash!.rush).toMatchObject({ correct: 2, extra: "due" });
-    expect(solo.extraMoveDue()).toBe(true);
-    expect(await solo.playExtraMove(fakeEngine())).toBeTruthy();
+    expect(dueKind(solo)).toBe("extra");
+    expect(await playDue(solo, "extra", [fakeEngine()])).toBeTruthy();
     expect(solo.boards.get(solo.state.boards[0]!)!.history.length).toBe(plies + 1);
     // Solo with all 4 back: held, no extra move.
     const pass = (await toRush(32, crowd)).r;
-    expect(pass.finishRush({ h0: placesFor(pass, 4) }, "h0").held).toBe(true);
-    expect(pass.extraMoveDue()).toBe(false);
+    expect(landDue(pass, "rush", { h0: placesFor(pass, 4) }, "h0").held).toBe(true);
+    expect(dueKind(pass)).toBeNull();
   });
 
   it("Nov 8: once due he never skips it: no engine answer (or a move that isn't a quiet candidate) and he plays a quiet one from the seed", async () => {
     for (const move of [null, "zzzz"]) {
       const { r, fen, plies } = await toRush(41);
-      r.finishRush({ h0: {} }, "h0");
-      expect(r.extraMoveDue()).toBe(true);
-      const played = r.applyExtraMove(move);
+      landDue(r, "rush", { h0: {} }, "h0");
+      expect(dueKind(r)).toBe("extra");
+      const played = landDue(r, "extra", move);
       expect(played).toBeTruthy();
       expect(extraMoveCandidates(passTurn(fen)!)).toContain(played);
       expect(r.boss!.powers!.dash!.rush!.extra).toBe("played");
@@ -473,9 +482,9 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     }
     // (An engine that fails: the same stand-in.)
     const { r, plies } = await toRush(42);
-    r.finishRush({ h0: {} }, "h0");
+    landDue(r, "rush", { h0: {} }, "h0");
     const broken = { topMoves: async () => Promise.reject(new Error("gone")), scoreMoves: async () => Promise.reject(new Error("gone")) };
-    expect(await r.playExtraMove(broken as never)).toBeTruthy();
+    expect(await playDue(r, "extra", [broken as never])).toBeTruthy();
     expect(r.boards.get(r.state.boards[0]!)!.history.length).toBe(plies + 1);
   });
 
@@ -488,7 +497,7 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const warnedAt = r.boss!.powers!.dash!.rushWarn!;
     expect(warnedAt).toBe(r.boss!.crowdMoves + 1);
     expect(r.boss!.powers!.dash!.rush ?? null).toBeNull();
-    expect(r.rushDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     const { move } = await crowdMove(r);
     expect(move).toBeTruthy();
     await r.playBoss(fakeEngine());
@@ -496,7 +505,7 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     expect(r.boss!.powers!.events.some((e) => e.kind === "rushWarn")).toBe(false);
     expect(r.boss!.powers!.dash!.rush!.at).toBe(warnedAt);
     expect(r.boss!.crowdMoves).toBe(warnedAt);
-    expect(r.rushDue()).toBe(true);
+    expect(dueKind(r)).toBe("rush");
   });
 
   it("in a battle without the switch: never before turn 7, at most once; Time Scramble at most twice; the clock's multi-hits every 4 or 5 of his moves", async () => {
@@ -508,10 +517,10 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       let scrambles = 0;
       let fits = 0;
       for (let i = 0; i < 45 && !r.isOver(); i++) {
-        if (r.rushDue()) {
+        if (dueKind(r) === "rush") {
           rushes.push(r.boss!.crowdMoves + 1);
-          r.finishRush({});
-          if (r.extraMoveDue()) await r.playExtraMove(fakeEngine());
+          landDue(r, "rush", {});
+          if (dueKind(r) === "extra") await playDue(r, "extra", [fakeEngine()]);
         }
         r.deal();
         if (r.boss!.powers!.events.some((e) => e.kind === "rushWarn")) warns.push(r.boss!.crowdMoves + 1);

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
+import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
 import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove } from "./helpers.ts";
 
 /**
@@ -150,7 +151,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   const loud = (n: string) => page.evaluate((n) => (window as any).__measureSound(n, 1.5), n) as Promise<{ peak: number; rms: number }>;
   const [move, levelUp, ding] = [await loud("move"), await loud("acLevel"), await loud("xpDing")];
   expect(move.peak).toBeGreaterThan(0.05);
-  expect(levelUp.peak, "the level-up's peak under half a move's (as every synthesized sound)").toBeLessThan(move.peak / 2);
+  // Half the reference move's peak, as every synthesized sound (characters/synth.ts, MOVE_PEAK: a fixed number, not today's
+  // move file. Ours since Dec 1 is as loud as the knock it replaced but peaks 1.3 dB lower; nothing else was re-leveled).
+  // (`__measureSound` renders through a gain of 0.9.)
+  expect(levelUp.peak, "the level-up's peak under half the reference move's (as every synthesized sound)").toBeLessThan((MOVE_PEAK * 0.9) / 2);
   expect(levelUp.rms, "the level-up's loudness under a move's").toBeLessThan(move.rms);
   expect(ding.peak, "the last note under the level-up").toBeLessThan(levelUp.peak);
   expect(ding.peak).toBeGreaterThan(0.01);
@@ -336,7 +340,7 @@ test('"No XP: you resigned before move 10.": resigning at once, no test switch o
 test("a turn you called the God King to play is one of your moves in the result the server counts (Eric, Nov 21)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   // (Eric's floor, won by mate on move 12 with 3 calls, said "No XP: the game ended before move 10": the calls weren't counted.)
-  const sent: { moves?: unknown }[] = [];
+  const sent: { moves?: unknown; mode?: unknown; players?: unknown; bossLevel?: unknown }[] = [];
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/results" && sent.push(r.postDataJSON())));
   // (?win=1: from a mate in one, Qxf7; the God King plays the judge's best, the mate. A test switch: the game itself is a test game.)
   await page.goto("/?debug&pace=quick&win=1&boss=gingerbread");
@@ -349,6 +353,14 @@ test("a turn you called the God King to play is one of your moves in the result 
   // Your one move was the God King's, and it's yours: 1 (it was 0).
   await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(1);
   expect(sent[0]!.moves).toBe(1);
+  // (Fair play's boss results guard weighs a Boss alone result only with the boss's strength and you alone: the post carries both, the
+  // level as he played, Boss alone's Maia (the review of #1088, S7).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(sent[0]).toMatchObject({ mode: "boss", players: 1, bossLevel: level });
 });
 
 test("each other \"No XP\" line, in the same box and size (the server's answer faked): ended early, left, a guest, banned, the daily solo limit", async ({ page }) => {
@@ -580,7 +592,14 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   await bossAloneNow(page, log);
   await playOwnMoves(page, 12);
   await expect.poll(() => marks.length, { timeout: 10_000 }).toBe(1);
-  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread" });
+  // (With the boss's level as he plays, Boss alone's Maia, as the result has it: a game left after the mark is its loss at that level for
+  // fair play's boss results guard; without it the loss would go unweighed (the delta review of #1088, N-b).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread", bossLevel: level });
   await yourTurn();
   const before = await position();
   // (The reload's account load slowed, and Resume tapped the moment the card shows, as a fast player would: Nov 23, main's run

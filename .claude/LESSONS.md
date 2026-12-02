@@ -59,6 +59,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Anything tied to a frame or a moment (a sound, a haptic) happens even when that frame is never drawn, including an element's first
     drawing coming late. Try a moment's path with the page's CPU slowed 4x (CDP `Emulation.setCPUThrottlingRate`), not only at full speed.
   - A test of a short-lived state (under about 300 ms) records it as the app sets it (a MutationObserver), never with a once-a-frame sampler.
+  - Every frame loop that plays cues catches up the frames it skipped, not only the sprites (Dec 2, `docs/decisions/2026-12-02-figure-skipped-cues.md`:
+    the boss figure where it stands didn't, so a computer's Smudgy dripped in silence on a busy page). A new loop that plays a frame's
+    sound reuses `framesSince` (one sprite) or `skippedFrames` (a figure whose runs change under it).
 
 - **A storm that showed before its scene, and sheets let go every turn** (Nov 27, [story](../docs/history/lessons.md#a-storm-that-showed-before-its-scene-and-sheets-let-go-every-turn-nov-27-2026)):
   - A layer drawn from the rules' state (a power's turn has begun) waits for its moment too: the state is set as the boss's move shows,
@@ -69,6 +72,21 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A figure a moment takes over starts and ends in the box of the figure it replaces, measured, to a pixel.
   - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
     (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
+
+- **A moon seen through the land as it faded in** (Dec 2, [story](../docs/history/lessons.md#a-moon-seen-through-the-land-as-it-faded-in-dec-2-2026)):
+  - Layers of one picture (a sky, a thing behind the land, the land) are drawn on one canvas in one go and fade as one, by that canvas's
+    opacity. Separate elements each faded show what's under through what's over, and each can be decoded and painted on its own frame.
+  - A check that one layer is "over" another (z-index, a fetch done) can't see what the screen shows: read the drawn pixels, every
+    frame, and look at the frames of the fade itself.
+- **A boss crate that opened over a busy room** (Dec 2, [story](../docs/history/lessons.md#a-boss-crate-that-opened-over-a-busy-room-dec-2-2026)):
+  - "The same component" isn't "the same experience": a thing opened from several places (a crate from its page, a shop, the claw
+    machine) is watched frame by frame from each of them, since what's under it differs.
+  - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
+    (`crate-open/cover.ts`), never one copy per opener.
+- **A crate opening that stumbled as it began** (Dec 2, [story](../docs/history/lessons.md#a-crate-opening-that-stumbled-as-it-began-dec-2-2026)):
+  - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
+  - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
+  - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
 
 ## Measure what's on screen; don't trust a screenshot
 
@@ -257,6 +275,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     files while a tab may still run it (`sw-template.js`, `prune`).
   - A test of the stale case runs the way players do, the service worker in charge (town.spec, "a deploy landed, the service worker
     in charge"): a test that blocks the worker only tests the fallback.
+- **A heartbeat that kept the old service worker** (Dec 2, [story](../docs/history/lessons.md#a-heartbeat-that-kept-the-old-service-worker-dec-2-2026)):
+  - Requests the service worker only passes on (the API) are routed past it as it installs (`routeApiPast`), never just returned from its
+    fetch handler: a handler is woken for every request of every tab, so a page that polls keeps it running, and after a deploy a worker
+    restarted by one request holds the new version up to 5 minutes.
+  - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
+    status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
 
 ## Tests
 
@@ -384,6 +408,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     once. Never a picker of its own: blind pawn pushes against a real engine lose by move 5 now and then, and the match ends early.
   - A shared fix replaces every copy, not only the one that failed (Nov 22: Smudgy's own picker, left out on Nov 20, walked into Qxf2#).
     A spec's `yourMove` fails at once when the battle has ended, naming its end (`smudgy.spec.ts`'s `ended`), never after a 90 s wait.
+  - A test that plays against a boss picks its moves with `pickMove`, its own choice as `prefer` (Nov 30, Boingo's pie: the plan's
+    4.h3?? let in Qxf2#; the sweep that routed the rest: `docs/decisions/2026-11-30-pickmove-sweep.md`).
   - A check on the boss select's stage figure waits for its paint (`figureDrawn`): it comes with the match's chunk, and a first tap can beat it.
 
 - **A battle a move longer or shorter than the test assumed** (Nov 23, the pipeline sweep's N5, `docs/decisions/2026-11-23-e2e-end-hook.md`):
@@ -500,3 +526,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
   test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test
   about the bots themselves is the only one that leaves them free.
+
+- **A scene's end is a state, not a stop** (Nov 30: the Stranger back on his mark beside floor 11's bosses): ending something drops it
+  from the scene; don't reuse a "stop, start again later" path for it. A recorder that skips frames where the thing "isn't running"
+  can't see it come back: record every frame after the end too.

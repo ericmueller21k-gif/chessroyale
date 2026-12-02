@@ -29,6 +29,7 @@ import { MatchChat } from "./chat.ts";
 import { account, refreshProfile } from "./account.ts";
 import { maiaAllowed } from "./boss-brain.ts";
 import { ownEngine, pauseEngines } from "./engine.ts";
+import { judgeDuel } from "./duel-judge.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate } from "./maia-gate.ts";
 import { crumb } from "./problems.ts";
@@ -227,7 +228,19 @@ export class NetDuel implements DuelSession {
     document.addEventListener("visibilitychange", this.onVisible);
   }
 
+  /** Page switches while it's your move (fair play's case page only, never scored, nothing shown: Dec 1): the ply, and how many. */
+  private awayPly = -1;
+  private awayN = 0;
+
   private onVisible = () => {
+    const v = this.view;
+    if (document.visibilityState === "hidden" && !this.watch && v && v.phase === "play" && !v.end && sideOf(v.moves) === this.you) {
+      if (this.awayPly !== v.moves.length) {
+        this.awayPly = v.moves.length;
+        this.awayN = 0;
+      }
+      this.awayN++;
+    }
     if (document.visibilityState !== "visible" || this.closed || !this.retryTimer) return;
     clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -344,6 +357,8 @@ export class NetDuel implements DuelSession {
         break;
       case "outcome":
         this.outcome = msg.outcome;
+        // (Fair play's check: this device scores the finished game's positions in the background; duel-judge.ts.)
+        if (msg.outcome.judge && this.view) judgeDuel(msg.outcome.judge, this.view.moves);
         // (A dodge or a leave changed your standing with ranked's leave rules: home's note and line read it from your profile.)
         if (msg.outcome.conduct) void refreshProfile().catch(() => undefined);
         break;
@@ -449,7 +464,8 @@ export class NetDuel implements DuelSession {
     this.pending = ply;
     this.pendingMove = { uci, ply };
     crumb(`1v1 move ${uci}`);
-    this.send({ t: "move", uci, ply });
+    const away = this.awayPly === ply ? this.awayN : 0;
+    this.send({ t: "move", uci, ply, ...(away ? { away } : {}) });
     this.emit();
   }
 
@@ -815,9 +831,9 @@ export class DuelQueue {
   state: DuelQueueState;
   /** Your hidden rating, rounded (the first answer's): the bot game's strength. */
   botRating: number | null = null;
-  /** "Keep waiting" was picked: no more "Few players online right now" for this search. */
+  /** "Keep waiting" was picked: no more "Expanding the search" for this search. */
   keepWaiting = false;
-  /** When "Few players online right now" is due (RANKED_1V1.fewPlayersSeconds after the search began; `?fewAfter=`). */
+  /** When "Expanding the search" is due (RANKED_1V1.fewPlayersSeconds after the search began; `?fewAfter=`). */
   readonly fewAt: number;
   private ticket: string | null;
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */

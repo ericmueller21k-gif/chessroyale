@@ -14,7 +14,7 @@ import { playOnBoard } from "../boards.ts";
 import { applyMove, legalMoves, pieceAt, sideToMove, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { heldBy, VALUE, bossPowers, from, moveLoss, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
+import { heldBy, VALUE, bossPowers, from, moveLoss, pickOf, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
 import { heldIn, marksStop, movePaths, type SquareMark } from "../board-layer.ts";
 
 /**
@@ -226,6 +226,20 @@ export const shownAngle = (f: BossPowerState["funhouse"], turn: number, step: nu
 /** Boingo: the pie in a piece's face (its two squares behind pied, a splat on it, a second freezes it), and the funhouse turning the board round. */
 export const BOINGO: BossRules = {
   id: "clown",
+  // (The funhouse, as the crowd's turn begins: he plays the crowd's move for it (a weak but recoverable one); no answer, the first allowed.)
+  steps: [
+    {
+      kind: "funhouse",
+      when: "crowdTurn",
+      due: (b) => boingoBattle.funhouseDue(b),
+      ask: (b) => ({ allowed: b.crowdAllowed() }),
+      answer: (engines, fen, ask: { allowed: string[] | null }) => funhouseMoveFrom(engines[0]!, fen, ask.allowed),
+      play: (b, engines) => boingoBattle.playFunhouse(b, engines[0]!),
+      apply: (b, answer) => boingoBattle.applyFunhouse(b, pickOf(answer) ?? ""),
+      moment: () => "funhouse",
+      crowdMove: true,
+    },
+  ],
   wearOff(next, t) {
     // The pies after their turn; the freeze after its turn (or once its piece is gone); a mark whose piece is gone.
     if (next.pies?.length) next.pies = next.pies.filter((p) => p.until >= t.turn);
@@ -363,7 +377,7 @@ function leavesQueen(fen: string, m: MoveScore): boolean {
   return target?.type === "q" && target.color === mover;
 }
 
-/** His part in the match runner (MatchRunner's funhouseDue, playFunhouse and applyFunhouse). */
+/** His part in the match runner (his sheet's funhouse step: MatchRunner's nextStep, playStep and applyStep). */
 export const boingoBattle = {
   /** The boss plays the crowd's move this turn (its funhouse's first), before the crowd picks. */
   funhouseDue(b: Battle): boolean {

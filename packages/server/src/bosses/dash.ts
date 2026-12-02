@@ -23,7 +23,7 @@ function rushStep(lobby: BossLobby) {
   const runner = lobby.runner;
   if (!r || !runner || lobby.r.phase !== "boss") return;
   if (!r.judged) {
-    runner.finishRush(r.places);
+    runner.applyStep(r.places, "rush");
     r.judged = true;
     lobby.broadcastBoss(0, { rush: { key: r.key, at: r.at } });
     return lobby.setTimer("rush", Math.max(lobby.now(), r.at + rushTimeline().total + lobby.settings.lateGraceMs));

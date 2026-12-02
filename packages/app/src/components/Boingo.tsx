@@ -272,4 +272,8 @@ export const BOINGO_UI = {
       ],
     };
   },
+  // (His freeze, a piece his pie splatted twice: the cream heaping up, its loop and its slide.)
+  prewarm: (ch) => {
+    if (ch.id === "clown") prewarmBoingo();
+  },
 } satisfies BossUi;

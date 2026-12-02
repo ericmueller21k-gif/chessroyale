@@ -50,7 +50,7 @@ import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type GardenPl
 import { exchangeNet, kingAttacked, legalMoves, mateInOne, pieceAt, sideToMove, withPiece, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses } from "../uci.ts";
-import { PASS_WAIT, eachOn, logit, meterFull, moveSquares, other, passLoses, powerRoll, testSwitch, ticksAt, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { PASS_WAIT, eachOn, logit, meterFull, moveSquares, other, passLoses, pickOf, powerRoll, testSwitch, ticksAt, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { marksStop, type SquareMark } from "../board-layer.ts";
 import { passTurn } from "./hollow.ts";
 
@@ -567,6 +567,23 @@ export function reactionOf(growth: readonly WaterGrowth[]): "bigCheer" | "cheer"
  */
 export const GARDENER: BossRules = {
   id: "gardener",
+  // (The watering, at the start of his turn: his whole turn; no answer, or its own wait (waterAnswer's PASS_WAIT: its request carries
+  // no `pass`): it waits, and he moves.)
+  steps: [
+    {
+      kind: "water",
+      when: "hisTurn",
+      due: (b) => gardenerBattle.due(b),
+      ask: (b) => {
+        const water = gardenerBattle.ask(b);
+        return water ? { water, any: gardenerBattle.any(b) } : null;
+      },
+      answer: async (engines, fen, ask: { water: WaterAsk; any: boolean }) => (await waterAnswer(engines, fen, ask.water, ask.any)).answer,
+      play: (b, engines) => gardenerBattle.play(b, engines),
+      apply: (b, answer) => gardenerBattle.apply(b, pickOf(answer)),
+      wholeTurn: true,
+    },
+  ],
   // Watering: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move
   // (gardenerBattle.due). The trigger (`ultNext`, kept): at the start of his next turn, without the warning.
   ultimateOnHisTurn: true,

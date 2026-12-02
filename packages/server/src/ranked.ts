@@ -51,7 +51,7 @@ export const streakAfter = (streak: number, score: number): number => (score >= 
 /**
  * A player joining the queue, as the server reads them (never the app's word): their account's name (filtered, as a
  * lobby seat's), what they wear (the locker; `admin`: an admin's, admin copies included), their rank, their hidden
- * rating (and its deviation now) for pairing, and their colors in their last ranked games (`colors`, newest first: who
+ * rating (and its deviation now) and rated games (Rank Protection: a new account meets new accounts first) for pairing, and their colors in their last ranked games (`colors`, newest first: who
  * gets White, core's firstGetsWhite; read with the ticket, so pairing reads nothing).
  */
 export async function duelEntrant(
@@ -59,7 +59,7 @@ export async function duelEntrant(
   user: Pick<User, "id" | "name">,
   now = Date.now(),
   admin = false,
-): Promise<{ player: DuelPlayerView; rating: number; rd: number; colors: SeatColor[] }> {
+): Promise<{ player: DuelPlayerView; rating: number; rd: number; games: number; colors: SeatColor[] }> {
   // (The colors' read alongside the others; one that fails is no history: a coin flip, as before Nov 25.)
   const colors = recentColors(sql, user.id).catch((): SeatColor[] => []);
   const { record } = await rankedRecordOf(sql, user.id);
@@ -67,7 +67,7 @@ export async function duelEntrant(
     .then((l) => l.look)
     .catch(() => ({}));
   const { rating, rd } = ratingNow(record, now);
-  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), colors: await colors };
+  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), games: record.games, colors: await colors };
 }
 
 /** A player's color in each of their last ranked games (colorHistoryGames), newest first: "w" where they had White. */
@@ -90,6 +90,8 @@ export interface FinishedDuel {
   reason: DuelReason;
   moves: readonly string[];
   times: readonly number[];
+  /** Times each mover's page was switched away from during their move, by ply (fair play's case page only). */
+  away?: readonly number[];
   startedAt: number;
   endedAt: number;
   /** A test's clock (seconds a side): unranked where test switches are off (duel-do.ts). */
@@ -97,6 +99,9 @@ export interface FinishedDuel {
   /** Who left early (ranked's leave rules: duel rules' conductOf), as the game's room decided it. Missing: nobody. */
   conduct?: DuelConduct;
 }
+
+/** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */
+const preOf = (r: RankedRecord) => ({ r: Math.round(r.rating), rd: Math.round(r.rd), g: r.games });
 
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
@@ -209,8 +214,8 @@ export async function recordDuel(
     const ladderNow = "(SELECT ladder FROM ranked_1v1 WHERE user_id = ?)";
     await sql.batch([
       stmt(
-        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points)
-         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
+        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre)
+         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
         g.id,
         g.players.w,
         g.players.w,
@@ -221,12 +226,15 @@ export async function recordDuel(
         g.reason,
         g.moves.join(" "),
         g.times.map((t) => Math.round(t)).join(","),
+        g.away?.some((n) => n > 0) ? g.away.join(",") : null,
         g.startedAt,
         g.endedAt,
         nonce,
         // (Each side's rank points: null in placements and for a side fair play holds.)
         outcome.w.change?.points ?? null,
         outcome.b.change?.points ?? null,
+        // (Fair play's 1 v 1 checks: each side's hidden rating, deviation and games before it; fairplay-duel.ts.)
+        JSON.stringify({ w: preOf(before.w.record), b: preOf(before.b.record) }),
         g.players.w,
         before.w.record.games,
         g.players.b,
@@ -326,15 +334,28 @@ export async function purgeConduct(sql: Sql, now: number): Promise<void> {
 }
 
 /**
- * Deletes games older than RANKED_1V1.gamesKeepDays, except while a player in one has a fair-play case open (watch,
- * review or the engine pool) or an appeal of a ban waiting: fair play's own rule for evidence (fairplay.ts, purgeEvidence). A banned
- * player's games go like anyone's once no appeal is open. On the Worker's 15-minute schedule.
+ * Slims games older than RANKED_1V1.gamesKeepDays, except while a player in one has a fair-play case open (watch, review or the
+ * engine pool) or an appeal of a ban waiting: fair play's own rule for evidence (fairplay.ts, purgeEvidence). A banned player's games
+ * are slimmed like anyone's once no appeal is open. On the Worker's 15-minute schedule.
+ *
+ * Slimmed, a game keeps its row with who played, when, how it ended, the rank points it moved for each side and their hidden ratings
+ * before it (`pre`), so Rank Protection gives back every point at any age (the review of #1143, 1; rank-protection.ts) and the profile
+ * and the color history still see it. Its moves, think times and page switches go, and so do fair play's checks (`checked`, `judged`):
+ * fair play reads it as gone (settled, waiting for nothing; the case page lists only games with moves). `moves = ''` marks it, and
+ * ranked_1v1_games_full reads only the games not yet slimmed. A side whose account was deleted ("deleted") keeps nothing of its own:
+ * its rank points and its part of `pre` go as the game is slimmed (rankedErase clears them at once in a game already slim), as a
+ * deleted account's results lose their rating and rank points. The other side's stays theirs (the delta review of #1143, 1).
  */
 export async function purgeDuelGames(sql: Sql, now: number): Promise<void> {
   await sql.run(
-    `DELETE FROM ranked_1v1_games WHERE ended_at < ?
+    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0,
+       white_points = CASE WHEN white_id = '${DELETED_ID}' THEN NULL ELSE white_points END, black_points = CASE WHEN black_id = '${DELETED_ID}' THEN NULL ELSE black_points END,
+       pre = CASE WHEN white_id = '${DELETED_ID}' AND black_id = '${DELETED_ID}' THEN json_remove(pre, '$.w', '$.b') WHEN white_id = '${DELETED_ID}' THEN json_remove(pre, '$.w')
+         WHEN black_id = '${DELETED_ID}' THEN json_remove(pre, '$.b') ELSE pre END
+     WHERE moves != '' AND ended_at < ?2
        AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
        AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`,
+    now,
     now - RANKED_1V1.gamesKeepDays * DAY,
   );
 }
@@ -372,18 +393,25 @@ export async function rankedDownload(sql: Sql, userId: string): Promise<unknown>
     games: await sql.all(
       `SELECT CASE WHEN g.white_id = ?1 THEN 'white' ELSE 'black' END AS color, u.name AS opponent, g.control, g.result, g.reason, g.moves, g.times,
          g.started_at, g.ended_at, CASE WHEN g.white_id = ?1 THEN g.white_points ELSE g.black_points END AS points
-       FROM ranked_1v1_games g LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
+       FROM ranked_1v1_games g LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
        WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at`,
       userId,
     ),
   };
 }
 
-/** Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs). */
+/**
+ * Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs).
+ * In a game already slim its rank points and its part of `pre` go now; in one still whole they go as it's slimmed (purgeDuelGames), so
+ * fair play's checks of the opponent keep the game they were played against until then. Rank Protection lists what a kept case's
+ * opponents lost before this (account-data.ts: rankProtection's erase comes first).
+ */
 export function rankedErase(userId: string): Stmt[] {
   return [
     stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
     stmt("DELETE FROM ranked_conduct WHERE user_id = ?", userId),
+    stmt("UPDATE ranked_1v1_games SET white_points = NULL, pre = json_remove(pre, '$.w') WHERE white_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET black_points = NULL, pre = json_remove(pre, '$.b') WHERE black_id = ? AND moves = ''", userId),
     stmt("UPDATE ranked_1v1_games SET white_id = ? WHERE white_id = ?", DELETED_ID, userId),
     stmt("UPDATE ranked_1v1_games SET black_id = ? WHERE black_id = ?", DELETED_ID, userId),
   ];

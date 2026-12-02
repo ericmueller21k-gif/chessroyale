@@ -10,7 +10,7 @@
     "build": "npm run build -w maia-worker && npm run build -w @chessroyale/app",
     "dev": "npm run dev -w @chessroyale/app",
     "e2e": "playwright test",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/chess --noEmit && tsc -p packages/sim --noEmit && tsc -p packages/app --noEmit && tsc -p packages/server --noEmit && tsc -p packages/maia-worker --noEmit && tsc -p e2e --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/anticheat --noEmit && tsc -p packages/chess --noEmit && tsc -p packages/sim --noEmit && tsc -p packages/app --noEmit && tsc -p packages/server --noEmit && tsc -p packages/maia-worker --noEmit && tsc -p e2e --noEmit",
     "replays:bots": "tsx packages/sim/scripts/bot-replays.ts",
     "simulate": "tsx packages/sim/scripts/simulate.ts",
     "sim:squads": "tsx packages/sim/scripts/squads-sim.ts",
@@ -48,7 +48,8 @@
     "frames:allowance": "node scripts/frames-allowance.mjs",
     "perf:boss": "node scripts/perf-boss.mjs",
     "rollback": "tsx scripts/rollback.ts",
-    "ops:report": "NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA scripts/ops-report.mjs"
+    "ops:report": "NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA scripts/ops-report.mjs",
+    "handbook:internal": "tsx packages/app/scripts/internal-handbook.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261002.1",

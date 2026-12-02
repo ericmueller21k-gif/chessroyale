@@ -34,8 +34,18 @@ import {
   waterGuard,
   waterMs,
   type EngineLike,
+  gardenerBattle,
+  type WaterAsk,
 } from "../src/index.ts";
+
+/** The battle a runner plays (its rules' view of the match), for the watering's own functions. */
+const battleOf = (r: MatchRunner) => (r as unknown as { battle: Parameters<typeof gardenerBattle.ask>[0] }).battle;
+/** What the watering needs placed (its step's ask: the roll, taken the first time it's asked for and kept), or null when none is due. */
+const waterAsk = (r: MatchRunner): WaterAsk | null => gardenerBattle.ask(battleOf(r));
+/** The watering comes even when it would lose him real material (the test switch's first, the trigger, the guard's ultWaitMax waits). */
+const waterAny = (r: MatchRunner): boolean => gardenerBattle.any(battleOf(r));
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * The hippo gardener (docs/decisions/2026-10-21-gardener-rules.md): Seeds (a public count on a real-time meter) and
@@ -102,7 +112,7 @@ const gardenOf = (r: MatchRunner) => r.boss!.powers!.garden!;
 /** One step of the battle: the crowd's move (`pick`), or his turn (the watering when it's due, else his move). */
 async function step(r: MatchRunner, pick?: (fen: string, allowed: string[]) => string, engines: EngineLike[] = [fakeEngine()]) {
   if (r.bossToMove()) {
-    if (r.waterDue()) await r.playWater(engines);
+    if (dueKind(r) === "water") await playDue(r, "water", engines);
     if (r.bossToMove()) await r.playBoss(engines[0]!);
     return;
   }
@@ -196,21 +206,21 @@ describe("Seeds: the count as a pure function of the clock", () => {
     // (The opening toss as the first crowd turn begins: five seeds.)
     expect(r.boss!.powers!.events).toContainEqual({ kind: "plantMany", turn: 1, seeds: 5 });
     // Two crowd moves and his, 75 s in all: two more seeds.
-    for (let i = 0; i < 40 && !r.waterDue(); i++) {
+    for (let i = 0; i < 40 && dueKind(r) !== "water"; i++) {
       now += 15_000;
       if (r.bossToMove()) await r.playBoss(fakeEngine());
       else await step(r);
     }
-    expect(r.waterDue()).toBe(true);
+    expect(dueKind(r)).toBe("water");
     const counted = seedsAt(gardenOf(r), now).count;
     expect(counted).toBeGreaterThan(5);
-    const ask = r.waterAsk()!;
+    const ask = waterAsk(r)!;
     expect(ask.kinds).toHaveLength(counted);
     // (Taken once: asked again later, the same roll.)
     now += 60_000;
-    expect(r.waterAsk()!.kinds).toEqual(ask.kinds);
+    expect(waterAsk(r)!.kinds).toEqual(ask.kinds);
     const takenAt = now - 60_000;
-    const w = await r.playWater([fakeEngine()]);
+    const w = await playDue(r, "water", [fakeEngine()]);
     expect(w).not.toBeNull();
     expect(w!.seeds).toBe(counted);
     // (Reset to none from the moment the count was taken: the minute since has grown two already.)
@@ -433,7 +443,7 @@ describe("Watering: the engine's placement within the band", () => {
     const at = (waits: number | undefined, crowdMoves = 9) => {
       const p = r.boss!.powers!;
       r.state.boss = { ...r.boss!, crowdMoves, powers: { ...p, warnAt: 1, ultNext: false, garden: { ...p.garden!, waits } } };
-      return r.waterAny();
+      return waterAny(r);
     };
     expect(at(undefined)).toBe(false);
     expect(at(2)).toBe(false);
@@ -490,13 +500,13 @@ describe("Watering: the regrowth (Eric, Nov 26: the piece he'd lose by passing g
   it("in a battle: the ask names the knight, the watering comes now with it grown back (one more outcome than the seeds, a cheer); a pawn at risk asks for none, as before", async () => {
     const due = async (seed: number) => {
       const b = battle(seed, { test: "water", seeds: 2 });
-      for (let i = 0; i < 20 && !b.waterDue(); i++) await step(b);
+      for (let i = 0; i < 20 && dueKind(b) !== "water"; i++) await step(b);
       return b;
     };
     const r = await due(21);
     onPosition(r, KNIGHT, ["plant", "nothing"]);
-    expect(r.waterAsk()!.regrow).toBe("n");
-    const w = (await r.playWater(engines))!;
+    expect(waterAsk(r)!.regrow).toBe("n");
+    const w = (await playDue(r, "water", engines))!;
     expect(w).not.toBeNull();
     expect(r.boss!.powers!.garden!.waterings).toBe(1);
     expect(w.rolled).toEqual(["plant", "nothing"]);
@@ -510,14 +520,14 @@ describe("Watering: the regrowth (Eric, Nov 26: the piece he'd lose by passing g
     // A pawn at risk: no regrowth asked; the watering as before.
     const p = await due(22);
     onPosition(p, PAWN, ["plant"]);
-    expect(p.waterAsk()!.regrow).toBeUndefined();
-    const pw = (await p.playWater(engines))!;
+    expect(waterAsk(p)!.regrow).toBeUndefined();
+    const pw = (await playDue(p, "water", engines))!;
     expect(pw.growth.some((g) => g.regrow)).toBe(false);
     // (His pieces off this battle, noAdd: no regrowth, as no seed grows a piece.)
     const off = await due(23);
     onPosition(off, KNIGHT, ["plant"]);
     off.state.boss = { ...off.boss!, powers: { ...off.boss!.powers!, noAdd: true } } as typeof off.state.boss;
-    expect(off.waterAsk()!.regrow).toBeUndefined();
+    expect(waterAsk(off)!.regrow).toBeUndefined();
   });
 
   it("an even trade isn't a loss: no regrowth when the engine's line trades a piece of that kind evenly, and none of the budget spent (review of #983)", async () => {
@@ -594,10 +604,10 @@ describe("Watering: the regrowth (Eric, Nov 26: the piece he'd lose by passing g
 describe("Watering in a battle", () => {
   it("his whole turn at the start of his turn after the warning: the turn passes, a base at its ply, his moments in order", async () => {
     const r = battle(11, { test: "water", seeds: 10 });
-    for (let i = 0; i < 20 && !r.waterDue(); i++) await step(r);
-    expect(r.waterDue()).toBe(true);
+    for (let i = 0; i < 20 && dueKind(r) !== "water"; i++) await step(r);
+    expect(dueKind(r)).toBe("water");
     const ply = r.boards.get(r.state.boards[0]!)!.history.length;
-    const w = (await r.playWater([fakeEngine()]))!;
+    const w = (await playDue(r, "water", [fakeEngine()]))!;
     expect(w.seeds).toBe(10);
     expect(w.rolled).toHaveLength(10);
     const board = r.boards.get(r.state.boards[0]!)!;
@@ -620,19 +630,19 @@ describe("Watering in a battle", () => {
     // (The meter spent: it fills again from the crowd's turn after it; the turn doesn't count for fair play.)
     expect(r.boss!.powers!.ults).toBe(1);
     expect(r.boss!.powers!.warnAt).toBeUndefined();
-    expect(r.waterDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(powerTurn(r.state.boss!)).toBe(true);
   });
 
   it("the meter holds on the count taken while the host places it (the view's `taken`), and starts again once it's played", async () => {
     let now = 0;
     const r = battle(16, { test: "water", clock: () => now });
-    for (let i = 0; i < 20 && !r.waterDue(); i++) {
+    for (let i = 0; i < 20 && dueKind(r) !== "water"; i++) {
       now += 20_000;
       await step(r);
     }
     expect(r.bossView()!.powers!.garden!.taken).toBeNull();
-    const ask = r.waterAsk()!;
+    const ask = waterAsk(r)!;
     const view = r.bossView()!.powers!.garden!;
     expect(view.taken).toEqual({ clock: now, seeds: ask.kinds.length });
     // (No kinds in the view: what the seeds rolled stays off the screens until it comes up.)
@@ -640,7 +650,7 @@ describe("Watering in a battle", () => {
     // A seed's time passes while the host searches: the meter shows no new seed land.
     now += 2 * EVERY;
     expect(seedsAt(view, now)).toEqual({ count: ask.kinds.length, next: null });
-    await r.playWater([fakeEngine()]);
+    await playDue(r, "water", [fakeEngine()]);
     const after = r.bossView()!.powers!.garden!;
     expect(after.taken).toBeNull();
     // (Then the seeds that landed while it searched: counted from the moment the count was taken.)
@@ -658,12 +668,12 @@ describe("Watering in a battle", () => {
 
   it("a plain plant blocks its square for exactly 3 crowd turns, both sides, as a toy block: onto it or through it, a knight jumping it", async () => {
     const r = battle(12, { test: "water", seeds: 1 });
-    for (let i = 0; i < 20 && !r.waterDue(); i++) await step(r);
+    for (let i = 0; i < 20 && dueKind(r) !== "water"; i++) await step(r);
     // (A position of our own: the crowd's rook on a1 and his on a8 face each other up the a-file, the plant between.)
     const fen = "r5k1/8/8/8/8/8/8/R2N2K1 b - - 0 20";
     onPosition(r, fen, ["plant"]);
     const at = r.boss!.crowdMoves;
-    expect(r.applyWater("ta4")).not.toBeNull();
+    expect(landDue(r, "water", "ta4")).not.toBeNull();
     const plant = gardenOf(r).plants.find((p) => p.square === "a4")!;
     expect(plant).toEqual({ square: "a4", at, until: at + 3 });
     const left: number[] = [];
@@ -705,25 +715,25 @@ describe("Watering in a battle", () => {
 
   it("the host's answer is checked: junk, \"\" or PASS_WAIT and the watering waits for his next turn (a new roll then), and he moves", async () => {
     const r = battle(14, { test: "water", seeds: 3 });
-    for (let i = 0; i < 20 && !r.waterDue(); i++) await step(r);
+    for (let i = 0; i < 20 && dueKind(r) !== "water"; i++) await step(r);
     const at = r.boss!.crowdMoves;
     for (const junk of ["", PASS_WAIT, "e2e4", "qa1 qa2 qa3 qa4", null]) {
       const again = battle(14, { test: "water", seeds: 3 });
-      for (let i = 0; i < 20 && !again.waterDue(); i++) await step(again);
-      expect(again.applyWater(junk)).toBeNull();
-      expect(again.waterDue()).toBe(false);
+      for (let i = 0; i < 20 && dueKind(again) !== "water"; i++) await step(again);
+      expect(landDue(again, "water", junk)).toBeNull();
+      expect(dueKind(again)).toBeNull();
       expect(again.bossToMove()).toBe(true);
       expect(again.boss!.powers!.garden!.wait).toBe(at);
       expect(again.boss!.powers!.warnAt).toBeDefined();
     }
     // His move, the crowd's, and it's due again.
     const w = battle(14, { test: "water", seeds: 3 });
-    for (let i = 0; i < 20 && !w.waterDue(); i++) await step(w);
-    w.applyWater("");
+    for (let i = 0; i < 20 && dueKind(w) !== "water"; i++) await step(w);
+    landDue(w, "water", "");
     await w.playBoss(fakeEngine());
     await step(w);
-    expect(w.waterDue()).toBe(true);
-    expect(w.waterAsk()!.kinds).toHaveLength(3);
+    expect(dueKind(w)).toBe("water");
+    expect(waterAsk(w)!.kinds).toHaveLength(3);
   });
 
   it("the admins' trigger brings it at the start of his next turn, without the warning, its pass guard off", async () => {
@@ -733,9 +743,9 @@ describe("Watering in a battle", () => {
     const pulled = triggerUltimate(r.state.boss!);
     expect(pulled.ok).toBe(true);
     r.state = { ...r.state, boss: pulled.boss! };
-    for (let i = 0; i < 6 && !r.waterDue(); i++) await step(r);
-    expect(r.waterDue()).toBe(true);
-    expect(r.waterAny()).toBe(true);
+    for (let i = 0; i < 6 && dueKind(r) !== "water"; i++) await step(r);
+    expect(dueKind(r)).toBe("water");
+    expect(waterAny(r)).toBe(true);
   });
 });
 
@@ -746,9 +756,9 @@ describe("the hippo gardener: a small fuzz of whole battles", () => {
       const r = battle(seed, { test: "water", seeds: 10, side: seed % 2 ? "w" : "b" });
       for (let i = 0; i < 80 && !r.isOver(); i++) {
         if (r.stageComplete()) break;
-        if (r.bossToMove() && r.waterDue()) {
+        if (r.bossToMove() && dueKind(r) === "water") {
           const before = fenOf(r);
-          const w = await r.playWater([fakeEngine()]);
+          const w = await playDue(r, "water", [fakeEngine()]);
           if (w) {
             waterings++;
             const after = fenOf(r);

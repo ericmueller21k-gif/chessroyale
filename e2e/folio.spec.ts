@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess, type Square } from "chess.js";
+import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
-import { BOARD_SEL, test, bossAloneFromHome, createLobbyFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
+import { chooseMove, engineMove, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
 
@@ -22,34 +23,23 @@ const creaseStops = (move: string, line: string, fen: string): boolean => !!mark
  *   the pieces go back, its new move plays; the move list strikes both moves through.
  * - Online: a reload mid-crease draws the crease as it stands, without its moment again.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
     return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
   });
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-
 /**
- * Your quiet move allowed now (no capture, no promotion, no check; `keep`'s first), a knight's first, never one that lets him mate at
- * once while another doesn't (pickMove). None quiet: a capture or a check, whatever is allowed.
+ * Your quiet move allowed now (no capture, no promotion, no check; `keep`'s first; chooseMove: a knight's first, never one that lets him
+ * mate at once while another doesn't). None quiet: a capture or a check, whatever is allowed (quiet).
  */
-function quiet(fen: string, allowed: string[] | null, keep: (m: string) => boolean = () => true): string {
-  const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !allowed || allowed.includes(m.from + m.to));
-  const calm = legal.filter((m) => !m.captured && !m.promotion && !m.san.includes("+"));
-  const kept = calm.filter((m) => keep(m.from + m.to));
-  const pool = (kept.length ? kept : calm).map((m) => m.lan);
-  return pickMove(fen, { allowed: pool.length ? pool : allowed, prefer: (m) => m.piece === "n" });
-}
+const calm = (fen: string, allowed: string[] | null, keep: (mv: string) => boolean = () => true): string => {
+  const still = (m: Move) => !m.captured && !m.promotion && !m.san.includes("+");
+  return chooseMove(fen, { allowed, keep: (mv, m) => still(m) && keep(mv) }) ?? chooseMove(fen, { allowed, keep: (_, m) => still(m) }) ?? quiet(fen, allowed);
+};
 
-async function play(page: Page, move: string, fen: string) {
-  await submitMove(page, move, fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
+
+
 
 /**
  * Every frame from now: the power events the view has shown, the banners' words, the boss's lines (each time one starts), the dock's
@@ -97,13 +87,6 @@ function piecesOf(fen: string): string {
   return out.sort().join(" ");
 }
 
-async function tap(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  await page.mouse.click(board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8));
-}
 
 /** A legal move tapped that the turn doesn't allow: it stays put, and the dock says `why`. */
 async function refused(page: Page, fen: string, move: string, why: string) {
@@ -159,9 +142,7 @@ test("Folio's Draft: the ink mark and its line, DRAFT and its line, a count of y
     };
     // The engine's best such move (Boss alone has no clock): a crowd that plays well while it leaves the mark standing, so the
     // battle lasts until a piece is folded (a careless one was mated first now and then: CI, Oct 27). Else a quiet one.
-    const { top } = await engineTop(page).catch(() => ({ top: [] as { move: string }[] }));
-    const best = top.map((t) => t.move).find((mv) => (!s.allowed || s.allowed.includes(mv)) && keeps(mv));
-    await play(page, best ?? quiet(s.fen, s.allowed, keeps), s.fen);
+    await submit(page, await engineMove(page, { wait: false, keep: keeps }).catch(() => calm(s.fen, s.allowed, keeps)), s.fen);
   }
   expect(folded, "a fold within 30 moves").not.toBeNull();
   const r = await seen(page);
@@ -229,9 +210,7 @@ test("Folio's Crease: its pencil line with the warning ('Mind the crease.' once)
       break;
     }
     // The engine's best allowed move, else a quiet one: a careless crowd was mated before the crease lifted now and then (CI, Oct 27).
-    const { top } = await engineTop(page).catch(() => ({ top: [] as { move: string }[] }));
-    const best = top.map((t) => t.move).find((mv) => !s.allowed || s.allowed.includes(mv));
-    await play(page, best ?? quiet(s.fen, s.allowed), s.fen);
+    await submit(page, await engineMove(page, { wait: false }).catch(() => calm(s.fen, s.allowed)), s.fen);
   }
   expect(line).not.toBeNull();
   expect(first).toBe(BOSS_POWERS.creaseTurns);
@@ -262,8 +241,8 @@ test("Folio's Revision: the board holds your move, both moves are struck out, th
     const s = await state(page);
     expect(s.boss.powers.revision ?? null).toBeNull();
     if (i === 4) fourth = { fen: s.fen, history: s.history };
-    yours = quiet(s.fen, s.allowed);
-    await play(page, yours, s.fen);
+    yours = calm(s.fen, s.allowed);
+    await submit(page, yours, s.fen);
   }
   await yourMove(page);
   const after = await state(page);
@@ -321,7 +300,7 @@ test("Folio's tile and stage, its figure in the bar or beside the board, at 320 
   expect(errors).toEqual([]);
 });
 
-test("Folio online: a reload mid-crease draws the crease as it stands, without its moment again", { tag: "@phone-only" }, async ({ page }) => {
+test("Folio online: a reload mid-crease draws the crease as it stands, without its moment again", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];
@@ -333,7 +312,7 @@ test("Folio online: a reload mid-crease draws the crease as it stands, without i
     await yourMove(page);
     const s = await state(page);
     if (s.boss.powers.crease) break;
-    await submitMove(page, quiet(s.fen, s.allowed), s.fen);
+    await submitMove(page, calm(s.fen, s.allowed), s.fen);
     await expect.poll(() => page.evaluate(() => (window as any).match.phase.kind !== "play" || !!(window as any).match.boss?.powers?.crease), { timeout: 60_000 }).toBe(true);
   }
   await yourMove(page);

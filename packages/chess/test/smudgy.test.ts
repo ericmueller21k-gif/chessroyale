@@ -44,6 +44,7 @@ import {
   type EngineLike,
 } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 /**
  * Smudgy's rules (docs/decisions/2026-10-19-smudgy-rules.md; bosses/smudgy.ts): Camouflage (two forced moves, the swap,
@@ -65,7 +66,7 @@ function battle(seed: number, side: "w" | "b", test = "", engines: EngineLike[] 
 /** One step of a battle: his move (a Repaint first when it's due), or the crowd's (from `pick`). */
 async function step(r: MatchRunner, pick: (fen: string, allowed: string[]) => string, engines: EngineLike[] = [fakeEngine()]) {
   if (r.bossToMove()) {
-    if (r.repaintDue()) await r.playRepaint(engines);
+    if (dueKind(r) === "repaint") await playDue(r, "repaint", engines);
     if (r.bossToMove()) await r.playBoss(engines[0]);
     return;
   }
@@ -491,10 +492,10 @@ describe("Repaint", () => {
     const crowd = (fen: string, allowed: string[]) => allowed.find((m) => m === "b1c3" || m === "g1f3" || m === "f1e2") ?? allowed[0]!;
     let before = "";
     for (let i = 0; i < 20 && !r.boss!.powers!.repaints; i++) {
-      if (r.bossToMove() && r.repaintDue()) {
+      if (r.bossToMove() && dueKind(r) === "repaint") {
         before = fenOf(r);
-        expect(r.repaintAny()).toBe(true);
-        await r.playRepaint();
+        expect((r.stepAsk() as { any: boolean }).any).toBe(true);
+        await playDue(r, "repaint");
         break;
       }
       await step(r, crowd);
@@ -611,8 +612,8 @@ describe("Repaint always comes once warned (Eric, Nov 7: warned for next turn, t
           if (r.bossToMove() && warnAt !== undefined && (p.repaints ?? 0) < BOSS_POWERS.repaintMax) {
             const pairs = repaintOptions(fenOf(r), r.boss!.crowdSide === "w" ? "b" : "w", p.camo?.square ?? null).length;
             if (pairs) {
-              expect(r.repaintDue(), `seed ${seed} ${side} turn ${r.boss!.crowdMoves}`).toBe(true);
-              expect(await r.playRepaint()).not.toBeNull();
+              expect(dueKind(r), `seed ${seed} ${side} turn ${r.boss!.crowdMoves}`).toBe("repaint");
+              expect(await playDue(r, "repaint")).not.toBeNull();
               expect(r.boss!.powers!.repaint!.at).toBe(r.boss!.crowdMoves);
               fired++;
               warnAt = undefined;

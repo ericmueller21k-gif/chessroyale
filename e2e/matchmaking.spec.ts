@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { MATCHMAKING } from "@chessroyale/core";
-import { named, test, watchFor, openBossRaid, pickMode, leaveQueue } from "./helpers.ts";
+import { MATCHMAKING, MODE_RANKS } from "@chessroyale/core";
+import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql } from "./helpers.ts";
 
 /**
  * Matchmaking types (DECISIONS.md, "Matchmaking types"): Default (bots after the fill time; 8 s locally), Bots off
@@ -228,4 +228,40 @@ test("opening the app from scratch during a live match puts you back in it; leav
   await fourth.waitForTimeout(1500);
   expect(path(fourth)).toBe("/");
   expect(await phase(fourth)).toBe("none");
+});
+
+test("a public 50 v 50 records its rank (mode ranks PR 3; a test server records it): two players, one resigns mid-match: a placement match lost, its mark, and the results screen's rank beside its XP", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const q = pool("mm-rank");
+  const pages: Page[] = [];
+  for (const name of ["Rankann", "Rankbo"]) {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], browserName: undefined } as any);
+    const p = await ctx.newPage();
+    await named(p, name);
+    await p.goto(`/?debug&pool=${q}`);
+    await pickMode(p);
+    await p.getByRole("button", { name: "PLAY", exact: true }).click();
+    pages.push(p);
+  }
+  const [ann, bo] = pages as [Page, Page];
+  await expect.poll(() => code(ann), { timeout: 30_000 }).toBeTruthy();
+  const lobby = (await code(ann))!;
+  await expect.poll(() => code(bo), { timeout: 30_000 }).toBe(lobby);
+  // Past the votes, into the game (bots fill at 8 s here), then Ann resigns: out in the last place still open, behind Bo.
+  await expect.poll(() => phase(ann), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+  await ann.getByRole("button", { name: "Match options" }).click();
+  await ann.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await ann.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await expect.poll(() => phase(ann), { timeout: 10_000 }).toBe("results");
+  // Stored in the result's own batch: her rank (a placement match, so no ladder yet), named by this result; the leave's mark (no fee in
+  // placements); her result with no rank points.
+  const me = ((await (await ann.request.get("/api/me")).json()) as { user: { id: string } }).user.id;
+  await expect
+    .poll(() => localSql(ann, "SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = 'crowd'", me), { timeout: 20_000 })
+    .toEqual([{ games: 1, ladder: null, last_match: expect.stringMatching(new RegExp(`^${lobby}:\\d+$`)) }]);
+  expect(await localSql(ann, "SELECT mode, kind, rp FROM ranked_conduct WHERE user_id = ?", me)).toEqual([{ mode: "crowd", kind: "leave", rp: 0 }]);
+  expect(await localSql(ann, "SELECT rp FROM results WHERE user_id = ? AND lobby = ?", me, lobby)).toEqual([{ rp: null }]);
+  // The results screen's answer, beside its XP: the match counted, no rank points in placements, "Placement 1/3".
+  const answer = (await (await ann.request.get(`/api/xp?game=${lobby}`)).json()) as { rank?: unknown };
+  expect(answer.rank).toMatchObject({ mode: "50v50", counted: true, rp: null, rank: { label: `Placement 1/${MODE_RANKS.crowd.placements}` } });
 });

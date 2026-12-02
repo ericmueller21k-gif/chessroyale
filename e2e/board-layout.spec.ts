@@ -2,6 +2,7 @@ import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { Chess } from "chess.js";
 import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test } from "./helpers.ts";
+import { playBest, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 
 /**
  * The boss battle's board screen (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):
@@ -70,7 +71,6 @@ const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1
 const mainSideH = (board: number) => Math.max(240, board - 146);
 
 const SHOTS = process.env.LAYOUT_SHOTS;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 async function open(browser: Browser, w: number, h: number) {
   const ctx = await browser.newContext(w < 900 ? { ...devices["iPhone 13"], viewport: { width: w, height: h } } : { viewport: { width: w, height: h } });
@@ -84,26 +84,16 @@ async function into(page: Page, raid: boolean) {
     await openBossRaid(page);
     await page.getByRole("button", { name: /^Play with bots/ }).click();
   } else await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
 }
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 15_000 }).toBe(true);
-  await page.waitForTimeout(300);
-}
+/** Your move here: two minutes for it (a raid's start is slow), 15 s to settle into it, then a beat. */
+const WAIT: YourMoveOptions = { timeout: 120_000, settleTimeout: 15_000, pause: 300 };
 
-/** `n` moves of yours (the engine's best, so a raid's strike doesn't take you), each with the boss's reply. */
-async function play(page: Page, n: number) {
-  for (let i = 0; i < n; i++) {
-    await yourMove(page);
-    const { fen, top } = await engineTop(page);
-    const allowed = await page.evaluate(() => ((window as any).match.runner.crowdAllowed() ?? null) as string[] | null);
-    const move = top.map((t) => t.move).find((x) => !allowed || allowed.includes(x)) ?? allowed?.[0] ?? top[0]?.move;
-    await submitMove(page, move, fen);
-    await expect.poll(() => phase(page), { timeout: 15_000 }).not.toBe("play");
-  }
-  await yourMove(page);
+/** `n` moves of yours (the engine's best that the runner allows, so a raid's strike doesn't take you), each with the boss's reply. */
+async function playMoves(page: Page, n: number) {
+  for (let i = 0; i < n; i++) await playBest(page, { wait: WAIT, from: "runner", timeout: 15_000 });
+  await yourMove(page, WAIT);
 }
 
 type Box = { x: number; y: number; r: number; b: number };
@@ -357,7 +347,7 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
     } else expect(king.x - board.r, `${at}: the God King where he was`).toBeLessThanOrEqual(30);
     expect(b.scroll, at).toBeLessThanOrEqual(0);
     if (SHOTS && size === "1280x800") {
-      await play(page, 2);
+      await playMoves(page, 2);
       await page.screenshot({ path: `${SHOTS}/computer-${raid ? "raid" : "alone"}.png` });
     }
     await ctx.close();
@@ -419,7 +409,7 @@ test("your pawn: it bobs all the time (a transform), hops once as your move land
   await hop;
   await expect.poll(() => names(".you-pawn-hop"), { timeout: 5000, message: "the hop ends" }).toEqual([]);
   // The boss's reply doesn't hop it: your next move comes, a good second after your last one landed, and it's still.
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await page.waitForTimeout(800);
   expect(await names(".you-pawn-hop"), "no hop for the boss's move").toEqual([]);
   expect(await names(".you-pawn-bob"), "still bobbing").toEqual(["you-bob"]);
@@ -435,7 +425,7 @@ test("a narrow phone: the list's rows fit the panel, their times showing", async
     const [w, h] = size.split("x").map(Number) as [number, number];
     const { ctx, page } = await open(browser, w, h);
     await into(page, false);
-    await play(page, 3);
+    await playMoves(page, 3);
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll(".dk-panel .mv-row:not(.mv-opening)")].map((r) => {
         const panel = document.querySelector(".dk-panel")!.getBoundingClientRect();
@@ -460,7 +450,7 @@ test("after a few moves the list has one row per move with its piece, square and
   expect(b.row!.b - b.row!.y, "the row's height").toBeLessThanOrEqual(MAIN_ROW_H * 0.6);
   await expect(page.locator(".boss-dock-status .dk-text")).toHaveText(/^Your move\./);
   expect(b.text!.b - b.text!.y, "one line of text").toBeLessThanOrEqual(22);
-  await play(page, 3);
+  await playMoves(page, 3);
   const { history, start, side } = await page.evaluate(() => {
     const boss = (window as any).match.boss;
     return { history: boss.board.history as string[], start: (boss.startMove - 1) * 2, side: boss.crowdSide as string };

@@ -14,10 +14,29 @@ import { asSignedIn, giveItems, test, wearItem, townReady } from "./helpers.ts";
 test.use({ actionTimeout: 15_000 });
 
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
-type Here = { uid: string | null; you: boolean; name: string; at: [number, number]; here: boolean; zzz: boolean; drawn: boolean; look: Record<string, string> | null; pawn: "white" | "black" | null; dressed: boolean; tag: boolean };
+type Here = { uid: string | null; you: boolean; name: string; at: [number, number]; here: boolean; zzz: boolean; drawn: boolean; look: Record<string, string> | null; pawn: "white" | "black" | null; dressed: boolean; tag: boolean; pics: number };
 const hereOf = (p: Page) => p.evaluate(() => (window as any).__townHere() as Here[]);
 const them = async (p: Page, uid: string) => (await hereOf(p)).find((h) => h.uid === uid) ?? null;
 const me = async (p: Page) => (await hereOf(p)).find((h) => h.you)!;
+/** `uid` as `p`'s town has them in the first read (one every few ms, in the page) that has them gone; null if they're still there after `ms`. */
+const leftIn = (p: Page, uid: string, ms: number) =>
+  p.evaluate(({ uid, ms }) => new Promise<Here | null>((done) => {
+    const end = performance.now() + ms;
+    const read = () => {
+      const h = ((window as any).__townHere() as Here[]).find((x) => x.uid === uid);
+      if (h && !h.here) return done(h);
+      if (performance.now() > end) return done(null);
+      setTimeout(read, 0);
+    };
+    read();
+  }), { uid, ms });
+/** `n` more of the page's frames drawn (the town draws one every animation frame, and makes what was asked for after each). */
+const frames = (p: Page, n: number) =>
+  p.evaluate((n) => new Promise<void>((done) => {
+    let k = 0;
+    const f = () => (++k >= n ? done() : void requestAnimationFrame(f));
+    requestAnimationFrame(f);
+  }), n);
 
 /** The town, open as a signed-in player (other players are signed-in players'), in this test's room, the away numbers as given. */
 async function openIn(page: Page, room: string, afk: string, before?: () => Promise<unknown>) {
@@ -101,6 +120,8 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
   await openIn(bo, r, "600,900,900");
   const annId = await openIn(page, r, "2,6,600");
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000 }).toBe(true);
+  // (Nov 28) Her name tag's picture is made for Bo's town; it goes with her when she leaves (below).
+  await expect.poll(async () => (await them(bo, annId))?.pics, { timeout: 10_000, message: "Ann's tag made in Bo's town" }).toBeGreaterThan(0);
   let loads = 0;
   page.on("load", () => loads++);
   // Ann idles past 6 s: home, the pop-up over it.
@@ -110,8 +131,17 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
   await expect(dialog(page).locator("h2")).toHaveText("You've been dropped from the town");
   await expect(dialog(page).locator(".fd-sub")).toHaveText("You were away for a while. Come back any time.");
   await expect(dialog(page).getByRole("button")).toHaveText(["OK"]);
-  // Bo's town: Ann has gone (the leave Ann's page sent, and the server's own drop).
-  await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 12_000, message: "Ann leaves Bo's town" }).toBe(false);
+  // Bo's town: Ann has gone (the leave Ann's page sent, and the server's own drop), and the pictures made for her (her tag) went with
+  // her in the same step: the answer that marks her gone lets hers go (here-net.ts `applyHere`, then Town.tsx `others`), so the first
+  // read that has her gone has none of hers, and they stay gone once more frames have drawn and made whatever was asked for. (Nov 28:
+  // until then nothing let a leaver's pictures go. Main runs 46190502120 and 46218396278 read 1 for good: a hook read between the
+  // answer and Bo's next frame asked for the last frame's tags, hers among them, and made hers again; #1072 made the hooks read only.
+  // Read here every few ms, between Bo's frames, where that read fell.)
+  const gone = await leftIn(bo, annId, 12_000);
+  expect(gone, "Ann leaves Bo's town").not.toBeNull();
+  expect(gone!.pics, "the pictures made for her (her tag) are let go as she leaves").toBe(0);
+  await frames(bo, 30);
+  expect(await them(bo, annId), "and stay let go").toMatchObject({ here: false, pics: 0 });
   // It stays until OK; OK closes it; no reload or second redirect meanwhile.
   await page.waitForTimeout(2_000);
   await expect(dialog(page)).toBeVisible();

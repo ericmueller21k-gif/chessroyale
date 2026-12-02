@@ -294,6 +294,16 @@ export const CHANDY_UI = {
   moments: MOMENTS,
   bar: ({ boss }) => <ChandyBar boss={boss} />,
   board: (p) => ChandyLayer(p),
+  turnMoments: (b) => chandyTurnMoments(b),
+  // (His queen lock: the piece his round hits on its square until the round reaches it, under everyone's board.)
+  shownBoard: ({ boss, moments, now, fen }) => {
+    const shown = chandyFen(boss, moments, now, fen);
+    return shown !== fen ? { fen: shown, under: true } : null;
+  },
+  // (His Dodge clones, the rifle's stages, his figure at each (his phone bar's too, "chandy-bar"), his board art.)
+  prewarm: (ch) => {
+    if (ch.id === "chandy" || ch.id === "chandy-bar") prewarmChandy();
+  },
 } satisfies BossUi;
 
 // ---------------- Dodge ----------------

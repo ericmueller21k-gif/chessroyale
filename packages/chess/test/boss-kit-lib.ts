@@ -34,8 +34,9 @@
  *     stop that binds the whole side, `sideStops`, nor any of a boss with no `sideStops`).
  */
 import { vi } from "vitest";
-import { BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
 import {
+  KIT_TURN_STEPS,
   MatchRunner,
   SAW_SWAP_TEST_CHECK,
   boardEnd,
@@ -47,7 +48,9 @@ import {
   prepareTurn,
   sanLineToUci,
   sideToMove,
+  stepIs,
   stockfishRefuses,
+  type DueStep,
   type EngineLike,
   type Opening,
   type RoundReport,
@@ -61,15 +64,28 @@ import { nodeTransport } from "../src/node.ts";
 export const PROMOTION_OPT_OUT: Readonly<Record<string, string>> = {};
 
 /**
- * The runner's steps the driver plays, by name. A runner method that names a step (`…Due`, `…Step`) and isn't listed
- * here fails the kit (`unknownSteps`): a new kind of step must be played by the driver, never skipped silently.
+ * The runner's methods that name a step (`…Due`, `…Step`): its steps' own (nextStep, playStep, applyStep, startStep, begunStep and their helpers: null)
+ * and the boss's strike (bossKillDue, the match's own: null). No alias of a boss's step is left (its kind, here): every caller is on the
+ * step API since Nov 30 (docs/decisions/2026-11-30-boss-aliases.md; Hollow's last six, 2026-11-30-hollow-aliases.md). A runner method
+ * that names a step and isn't listed here fails the kit (`unknownSteps`): a new kind of step goes on its boss's sheet (BossRules.steps),
+ * where the driver plays it with no edit.
  */
-export const KNOWN_STEPS = ["lightsOutDue", "bounceDue", "alfilStep", "carrotDue", "repaintDue", "waterDue", "hopDue", "rushDue", "extraMoveDue", "funhouseDue", "darkForcedDue", "bossKillDue", "dodgeDue", "queenLockDue"] as const;
+export const RUNNER_STEPS: Readonly<Record<string, string | null>> = {
+  nextStep: null,
+  playStep: null,
+  applyStep: null,
+  startStep: null,
+  begunStep: null,
+  dueStep: null,
+  runStep: null,
+  landStep: null,
+  bossKillDue: null,
+};
 
-/** Runner methods that look like steps but aren't in KNOWN_STEPS. */
+/** Runner methods that look like steps but aren't in RUNNER_STEPS. */
 export function unknownSteps(): string[] {
   const names = Object.getOwnPropertyNames(MatchRunner.prototype).filter((n) => /(?:Due|Step)$/.test(n));
-  return names.filter((n) => !(KNOWN_STEPS as readonly string[]).includes(n));
+  return names.filter((n) => !(n in RUNNER_STEPS));
 }
 
 /** A device's search budget in the kit (ms of the kit's clock): a power that searches against the clock gets this. */
@@ -222,6 +238,66 @@ export const kitSettings = (b: Pick<KitBattle, "boss" | "test" | "maxMoves" | "b
 
 /** Every boss in the roster (hidden ones too), with powers. */
 export const kitBosses = (): BossDef[] => BOSS_ROSTER.filter((d) => d.powers);
+
+/**
+ * Pull requests play a share of the kit's long battle lists (Nov 27, docs/decisions/2026-11-27-kit-side-sample.md: boss-kit-side's
+ * pairs; Nov 30, docs/decisions/2026-11-30-migration-checks.md: the parity battles). With KIT_PAIR_SHARE=n (check.yml sets 4 on
+ * pull_request events) a PR plays the battles whose place in their list is KIT_PAIR_ROTATE (the PR number) mod n, so any n PRs in a
+ * row play every one; the rest show as skipped. Unset (every push to main, and by hand): every battle. Known breaks and seeds always play.
+ */
+const PAIR_SHARE = Math.max(1, Math.floor(Number(process.env.KIT_PAIR_SHARE || 1)));
+const PAIR_ROTATE = Math.floor(Number(process.env.KIT_PAIR_ROTATE || 0));
+
+/** Whether the battle at place i of its list plays in this run: every one unless KIT_PAIR_SHARE samples them. */
+export const pairInSample = (i: number, share = PAIR_SHARE, rotate = PAIR_ROTATE): boolean =>
+  share <= 1 || (((i - rotate) % share) + share) % share === 0;
+/** Whether this run samples (a pull request): a check over every battle of a list (each step kind seen) holds only when it doesn't. */
+export const sampling = (): boolean => PAIR_SHARE > 1;
+
+// ---------------- Several bosses on one side (boss-kit-side.test.ts) ----------------
+
+/** The tower's bosses: every one with powers but the Hidden Boss. */
+export const towerBosses = (): string[] => kitBosses().map((d) => d.id).filter((id) => id !== "recluse");
+const apart = (ids: readonly string[]) => BATTLE_TOWER.apart.some(([a, b]) => ids.includes(a) && ids.includes(b));
+
+/** Every pair once, the order dealt by the pair's own hash (so either boss may move first). */
+export function kitPairs(): string[][] {
+  const ids = towerBosses();
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) {
+      const pair = [ids[i]!, ids[j]!];
+      if (apart(pair)) continue;
+      out.push(hash(pair.join("+")) < 0.5 ? pair : [pair[1]!, pair[0]!]);
+    }
+  return out;
+}
+
+/** A seeded sample of threes (none BATTLE_TOWER.apart keeps apart), each boss in as many as the sample allows. */
+export function kitThrees(count: number): string[][] {
+  const ids = towerBosses();
+  const out: string[][] = [];
+  for (let k = 0; out.length < count && k < count * 20; k++) {
+    const pick = (n: number) => ids[Math.floor(hash(`three:${k}:${n}`) * ids.length)]!;
+    const three = [ids[(k * 7) % ids.length]!, pick(1), pick(2)];
+    if (new Set(three).size < 3 || apart(three) || out.some((t) => t.join() === three.join())) continue;
+    out.push(three);
+  }
+  return out;
+}
+
+/** One battle of several bosses (boss-kit-side.test.ts): the crowd White, the admins' trigger from the second turn, `k`: another seed. */
+export const sideBattle = (bosses: string[], k = 0, maxMoves = 16): KitBattle => ({
+  boss: bosses[0]!,
+  bosses,
+  seed: 1 + Math.floor(hash(bosses.join("+")) * 100000) + 7 * k,
+  side: "w",
+  test: "",
+  triggerFrom: 2,
+  strikes: [4, 11],
+  maxMoves,
+  opening: KIT_OPENING,
+});
 
 // ---------------- Stockfish's own move list ----------------
 
@@ -608,7 +684,7 @@ export interface KitRun {
 
 /**
  * One battle through the match runner, as solo plays one (simulateRest's order of steps), every invariant after every
- * step. The steps at the start of his turn are the runner's own (KNOWN_STEPS); his move is `playBoss` on the stand-in
+ * step. Every step is the runner's one branch over the bosses' sheets (nextStep, playStep: BossRules.steps); his move is `playBoss` on the stand-in
  * engine. `watch`: called as each crowd turn is dealt (`who` "crowd", the crowd to move) and before each move of his ("boss")
  * (the board layer's twin tests read it).
  */
@@ -630,6 +706,22 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     return run;
   }
   const rng = mulberry32(k.seed * 7919);
+  // (A step that never clears ends the battle a failure: offered again right after it played (a timed one's next round excepted, the
+  // match having moved on: the Dodge's), or still offered after KIT_TURN_STEPS in a row. Online the lobby's chain has no cap: it would
+  // ask for it on every round for as long as the match lasts (the review of #1081, should-fix 1).)
+  // (The same step: its kind and whose (three sheets share the kind "extra": two bosses' extra moves in a row are two steps).)
+  const never = (step: DueStep, last: Mark | null, n: number) =>
+    n >= KIT_TURN_STEPS ? `still due after ${KIT_TURN_STEPS} steps in a row` : last?.kind === step.kind && last.step === step.step && (last.at === null || last.at === JSON.stringify(r.snapshot())) ? "offered again right after it played" : null;
+  const stuck = (step: DueStep, why: string) => {
+    c.failures.push(`${where}: the ${step.kind} step never clears (${why}): its due must turn false once it has played, its apply(null) too`);
+    run.steps = c.steps;
+    return run;
+  };
+  // (A timed step's snapshot before it played (its rounds: the next one must find the match moved on); any other's: none.)
+  type Mark = { kind: string; step: DueStep["step"]; at: string | null };
+  const mark = (step: DueStep): Mark => ({ kind: step.kind, step: step.step, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
+  let crowdLast: Mark | null = null;
+  let crowdRun = 0;
   await c.position(r, "the start");
   for (let i = 0; i < 400 && !r.isOver(); i++) {
     if (r.stageComplete()) {
@@ -640,55 +732,19 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     if (r.boss!.crowdMoves + 1 >= k.triggerFrom) r.triggerUltimate();
     if (r.bossToMove()) {
       const crowdLeft = r.boards.get(r.state.boards[0]!)!.fen;
-      if (r.lightsOutDue()) {
-        r.startLightsOut();
-        r.finishLightsOut({});
-        note("lightsout");
-        await c.position(r, "Lights out");
-        c.promotion(r, crowdLeft, "Lights out");
-      }
-      if (r.bounceDue()) {
-        await r.playBounce(engines).catch(() => r.applyBounce(null));
-        note("bounce");
-        await c.position(r, "the bounce");
-        c.promotion(r, crowdLeft, "the bounce");
-      }
-      for (let s = 0; s < 3; s++) {
-        const step = r.alfilStep();
-        if (!step) break;
-        await r.playAlfil(engines).catch(() => r.applyAlfil(null));
-        note(step);
-        await c.position(r, `Alfil's ${step}`);
-        c.promotion(r, crowdLeft, `Alfil's ${step}`);
-      }
-      if (r.bossToMove() && r.carrotDue()) {
-        r.applyCarrots();
-        note("carrots");
-        await c.position(r, "the Carrot Patch's cast");
-        c.promotion(r, crowdLeft, "the Carrot Patch's cast");
-      }
-      if (r.bossToMove() && r.repaintDue()) {
-        await r.playRepaint(engines).catch(() => r.applyRepaint(null));
-        note("repaint");
-        await c.position(r, "the Repaint");
-        c.promotion(r, crowdLeft, "the Repaint");
-      }
-      if (r.bossToMove() && r.waterDue()) {
-        await r.playWater(engines).catch(() => r.applyWater(null));
-        note("water");
-        await c.position(r, "the watering");
-        c.promotion(r, crowdLeft, "the watering");
-      }
-      if (r.bossToMove() && r.hopDue()) {
-        await r.playHop(engines).catch(() => r.applyHop(null));
-        note("hop");
-        await c.position(r, "the hop");
-        c.promotion(r, crowdLeft, "the hop");
-      }
-      if (r.bossToMove() && r.queenLockDue()) {
-        await r.playQueenLock(engines).catch(() => r.applyQueenLock(null));
-        note("queenlock");
-        await c.position(r, "the queen lock's aim");
+      // (His turn's steps (BossRules.steps: Lights out, a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the
+      // queen lock...), one after another on the stand-in engine, a timed one with nobody at the screen; then his move, if they left it his.)
+      let last: Mark | null = null;
+      for (let s = 0, step = r.nextStep("hisTurn"); step; s++, step = r.nextStep("hisTurn")) {
+        const why = never(step, last, s);
+        if (why) return stuck(step, why);
+        last = mark(step);
+        await r.playStep(engines, "hisTurn");
+        note(step.kind);
+        await c.position(r, `his ${step.kind} step`);
+        c.promotion(r, crowdLeft, `his ${step.kind} step`);
+        // (One that ended his turn says so on its sheet, by the kind due (BossStep.wholeTurn: his turn's show, not its moment).)
+        if (!r.bossToMove() && !r.stageComplete() && !stepIs(step.step.wholeTurn, step.kind)) c.failures.push(`${where}: his ${step.kind} step ended his turn, but its sheet's wholeTurn leaves it out`);
       }
       if (r.bossToMove()) {
         // (The steps' events before his move: his move starts the crowd's turn's own, Chub & Chirp's Pawn Bounce's gone by then.)
@@ -704,38 +760,28 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
         c.endsTooProbe(pre, r, `his move ${move}`);
       }
       seen();
+      crowdLast = null;
+      crowdRun = 0;
       continue;
     }
-    if (r.dodgeDue()) {
-      // (Chandy's Dodge: the crowd votes the safe square, so the battle goes on for the invariants (a hit ends it: chandy.test.ts);
-      // the board never changes.)
+    // (A step as the crowd's turn begins (Chandy's Dodge, Dash's Scramble Rush, his extra move, the funhouse): a timed one with nobody
+    // at the screen (the Dodge's stand-in votes the safe square, so the battle goes on for the invariants; a hit ends it: chandy.test.ts)
+    // never changes the board; any other is checked as a position.)
+    const step = r.nextStep();
+    if (step) {
+      const why = never(step, crowdLast, crowdRun);
+      if (why) return stuck(step, why);
+      crowdLast = mark(step);
+      crowdRun++;
       const before = r.boards.get(r.state.boards[0]!)!.fen;
-      const d = r.boss!.powers!.chandy!.dodge!;
-      r.finishDodgeRound({ [r.alive()[0]!.id]: d.rounds[d.results.length]!.safe });
-      note("dodge");
-      if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: Dodge changed the board`);
+      await r.playStep(engines);
+      note(step.kind);
+      if (!step.step.timed) await c.position(r, `the ${step.kind} step`);
+      else if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the ${step.kind} step changed the board`);
       continue;
     }
-    if (r.rushDue()) {
-      // (Dash's Scramble Rush: nobody's placements, so none back; the board never changes.)
-      const before = r.boards.get(r.state.boards[0]!)!.fen;
-      r.finishRush({});
-      note("rush");
-      if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the Scramble Rush changed the board`);
-      continue;
-    }
-    if (r.extraMoveDue()) {
-      await r.playExtraMove(engines[0]);
-      note("extra");
-      await c.position(r, "his extra move");
-      continue;
-    }
-    if (r.funhouseDue()) {
-      await r.playFunhouse(engines[0]).catch(() => r.applyFunhouse(""));
-      note("funhouse");
-      await c.position(r, "the funhouse's move");
-      continue;
-    }
+    crowdLast = null;
+    crowdRun = 0;
     r.deal();
     const fen = r.boards.get(r.state.boards[0]!)!.fen;
     const allowed = r.crowdAllowed() ?? legalMoves(fen);
@@ -748,7 +794,9 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     // the battle at his turn's start, before the kit has a battle to check: birdie.test.ts plays that end. Every other boss: as ever.)
     const train = r.trainJob();
     const kingOut = train && pieceAt(fen, train)?.type === "k" ? allowed.filter((m) => m.startsWith(train)) : [];
-    const move = r.darkForcedDue() ? await r.playDarkForced(engines[0]) : first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng);
+    // (A step as the crowd picks (Hollow's dark): its pick is the crowd's move.)
+    const picked = r.nextStep("crowdPick") ? ((await r.playStep(engines, "crowdPick"))?.result as string) : null;
+    const move = picked ?? (first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng));
     const report = await r.score(new Map([[r.alive()[0]!.id, { move, thinkMs: 1000 }]]));
     note("crowd");
     c.round(r, report, allowed, `the crowd's move ${move}`);

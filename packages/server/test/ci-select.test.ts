@@ -288,6 +288,25 @@ describe("traced modules (areas.json, `traced`): a change followed through the c
     expect(r.specs).not.toContain("e2e/solo.spec.ts");
   });
 
+  it("the boss specs' harness (e2e/boss-battle.ts) is traced as helpers.ts is: a change to one export runs the specs that use it, none listed by hand", () => {
+    const HARNESS = "e2e/boss-battle.ts";
+    const harness = (ms: number) =>
+      `import { expect, type Page } from "@playwright/test";\n\nexport async function yourMove(page: Page) {\n  await page.waitForTimeout(${ms});\n}\n\nexport const tap = async (page: Page) => expect(page).toBeTruthy();\n`;
+    const r = select(
+      [HARNESS],
+      areas,
+      all,
+      repo({
+        [HARNESS]: [harness(100), harness(200)],
+        "e2e/alfil.spec.ts": same(`import { yourMove } from "./boss-battle.ts";\ntest("t", async ({ page }) => yourMove(page));\n`),
+        "e2e/zebra.spec.ts": same(`import { tap } from "./boss-battle.ts";\ntest("t", async ({ page }) => tap(page));\n`),
+      }),
+    );
+    expect(r.full).toBeNull();
+    expect(r.specs).toEqual([...new Set([...smoke, "e2e/alfil.spec.ts"])].sort());
+    expect(r.specs).not.toContain("e2e/zebra.spec.ts");
+  });
+
   it("a shared module (net.ts): the areas of the files that import what changed; one App.tsx imports runs everything", () => {
     const NET = "packages/app/src/net.ts";
     const net = (ms: number) =>

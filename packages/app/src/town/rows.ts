@@ -20,7 +20,7 @@
 import type { HomeId } from "./home-boxes.ts";
 import type { LookSpec } from "./lookalike.ts";
 import { TOWN_FEEL } from "./feel.ts";
-import PLAN from "./street-plan.json" with { type: "json" };
+import { PLAN_COPIES, PLAN_SPAN } from "./plan.ts";
 
 /**
  * Each home's front picture's width and its body's columns (px; home-boxes.ts homeBox: the row butts its neighbours against the body).
@@ -70,6 +70,8 @@ export interface RowSide {
   /** How deep (squares) its flat fronts and its corner fronts run back. */
   flat: number;
   cornerDepth: number;
+  /** (The test plan: plan.ts `doublePlan`) Which copy of the plan it is laid in (none: the plan's own). */
+  copy?: number;
 }
 /** A home anchoring a row: its id and its lot's first square along (its lot is `w` squares). */
 export interface RowHome {
@@ -252,8 +254,8 @@ export function layRow(side: RowSide, homes: readonly RowHome[]): Placed[] {
   return out;
 }
 
-/** The street town's size (camera.ts N: the plan's, 54 since the north edge round; a row over the wrap runs to its far end plus N). */
-const SIZE = (PLAN as { size: number }).size;
+/** The street town's size (the plan's width, 54 since the north edge round; a row over the wrap runs to its far end plus it). The test plan: one copy's. */
+const SIZE = PLAN_SPAN;
 /** Where a row's end meets Seam Avenue's building line (its fronts at the lot's edge plus ROW_INSET_BACK): a corner's end front stands on it. */
 const AVE_W = 2.5 + ROW_INSET_BACK;
 const AVE_E = SIZE - 3.5 - ROW_INSET_BACK;
@@ -271,7 +273,7 @@ const cornerBack = (d0: number, facing: "S" | "N") => (facing === "S" ? d0 - 0.5
  * the Colosseum's plaza turns the corner. Seam Avenue's own short rows (between the corners' backs) butt against the corners' sides: no
  * corners. The closing row along the south edge and Colosseum Row's north row run on over the wrap (their a1 past SIZE).
  */
-export const ROW_SIDES: readonly RowSide[] = [
+const SIDES: readonly RowSide[] = [
   // The south edge: one row the whole way round, its fronts facing north onto Meadow Street (Eric: "the south edge is closed by a row of
   // buildings"). Nothing is behind it.
   sideOf("south-edge", "meadow-st", "N", -0.5, SIZE - 0.5, 2, 0, 1301, { corner0: false, corner1: false, flat: 2.0, landmark: true }),
@@ -300,3 +302,17 @@ export const ROW_SIDES: readonly RowSide[] = [
   { id: "ave-e", street: "seam-ave", facing: "W", a0: cornerBack(17, "S"), a1: cornerBack(25, "N"), d0: 3, d1: 5, corner0: false, corner1: false, seed: 1101, inset: ROW_INSET_BACK, flat: ROW_FLAT, cornerDepth: ROW_FLAT },
   { id: "ave-w", street: "seam-ave", facing: "E", a0: cornerBack(17, "S"), a1: cornerBack(25, "N"), d0: SIZE - 4, d1: SIZE - 4, corner0: false, corner1: false, seed: 1201, inset: ROW_INSET_BACK, flat: 0.8, cornerDepth: 0.8 },
 ];
+/**
+ * (The test plan: plan.ts `doublePlan`.) The sides again for each further copy of the plan, that many widths east, with the same seeds:
+ * a copy's rows are the first's, front for front (as many boxes and things in a camera's reach there as here, so a frame's cost is
+ * compared like for like), their pictures under the copy's own names (boxes.ts `twinBox`).
+ */
+export const ROW_SIDES: readonly RowSide[] = Array.from({ length: PLAN_COPIES }, (_, k) => k).flatMap((k) =>
+  k === 0
+    ? SIDES
+    : SIDES.map((s): RowSide => {
+        const across = s.facing === "S" || s.facing === "N";
+        const east = k * SIZE;
+        return { ...s, id: `${s.id}-${k + 1}`, copy: k, a0: s.a0 + (across ? east : 0), a1: s.a1 + (across ? east : 0), d0: s.d0 + (across ? 0 : east), d1: s.d1 + (across ? 0 : east) };
+      }),
+);

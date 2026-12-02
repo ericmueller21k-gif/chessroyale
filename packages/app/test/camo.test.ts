@@ -5,6 +5,7 @@ import { KIT_OPENING, crowdPick, fakeEngine, kitSettings, runBattle } from "../.
 import { camoHidden, camoOf, hiddenTrail, seenFen, seenSan, seenSanOrNull, trackCamo, type CamoBoss } from "../src/camo.ts";
 import { hintsFrom } from "../src/hints.ts";
 import { REFUSED, refusedLine } from "../src/refused.ts";
+import { dueKind, playDue } from "../../chess/test/steps-lib.ts";
 
 /**
  * The board as the crowd sees it while Smudgy's rook hides (camo.ts; docs/decisions/2026-10-19-smudgy-wired.md): the
@@ -27,7 +28,7 @@ function battle(seed: number, side: "w" | "b", test = "") {
 /** One step of a battle: his move (a Repaint first when it's due), or the crowd's (from `pick`). */
 async function step(r: MatchRunner, rng: () => number) {
   if (r.bossToMove()) {
-    if (r.repaintDue()) await r.playRepaint([fakeEngine()]);
+    if (dueKind(r) === "repaint") await playDue(r, "repaint", [fakeEngine()]);
     if (r.bossToMove()) await r.playBoss(fakeEngine());
     return;
   }

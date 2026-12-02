@@ -49,7 +49,7 @@ import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { applyMove, legalMoves, mateInOne, pieceAt, sideToMove, toSan, withPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses } from "../uci.ts";
-import { from, meterFull, other, passScores, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { from, meterFull, other, passScores, pickOf, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side, type StepPick } from "./base.ts";
 import { PIECE_VALUE, gridAttackers, gridKing, gridOf, placementOf, type Grid } from "./grid.ts";
 import { passTurn } from "./hollow.ts";
 
@@ -508,6 +508,19 @@ function disguiseStop(boss: BossState): ((move: string, fen: string) => boolean)
 /** Smudgy: Camouflage (two forced moves, then his rook hides as a pawn until it strikes) and Repaint (his whole turn). */
 export const SMUDGY: BossRules = {
   id: "smudgy",
+  // (The Repaint, at the start of his turn: his whole turn; no pair in the band, or no answer: it waits, and he moves.)
+  steps: [
+    {
+      kind: "repaint",
+      when: "hisTurn",
+      due: (b) => smudgyBattle.repaintDue(b),
+      ask: (b): StepPick & { any: boolean } => ({ candidates: smudgyBattle.candidates(b), any: smudgyBattle.any(b) }),
+      answer: async (engines, fen, ask: StepPick & { any: boolean }) => (await repaintFrom(engines, fen, ask.candidates, ask.any))?.fen ?? "",
+      play: (b, engines) => smudgyBattle.play(b, engines),
+      apply: (b, answer) => smudgyBattle.apply(b, pickOf(answer)),
+      wholeTurn: true,
+    },
+  ],
   // Repaint: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move
   // (smudgyBattle.repaintDue). The test switch: warned as the second turn begins. The trigger (`ultNext`, kept): at the
   // start of his next turn, without the warning. At most repaintMax a battle: then the meter is off.

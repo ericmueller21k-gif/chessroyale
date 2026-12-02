@@ -758,4 +758,15 @@ export const HOPPER_UI = {
   },
   // Turf's count and his holds, in the bar's free room.
   barProp: ({ boss }) => <TurfBar boss={boss} />,
+  turnMoments: (b) => yourPulls(b),
+  // (The hop's pawn on its square until it takes off and on the next once it has landed, the spin's prize pieces once they've dropped:
+  // each moment draws its own on their way, and the board doesn't animate those.)
+  shownBoard: ({ boss, moments, now, fen }) => {
+    const shown = hopperFen(boss, moments, now, fen);
+    return shown ? { fen: shown, still: true } : null;
+  },
+  // (His hop, cast and race, and the carrots.)
+  prewarm: (ch) => {
+    if (ch.id === "hopper") prewarmHopper(ch.name);
+  },
 } satisfies BossUi;

@@ -1,6 +1,6 @@
 import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type UciEngine } from "@chessroyale/chess";
-import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, landedEarlyMs, fullMoonMs, gingerTurnMs, folioTurnMs, sawyerTurnMs, popOffMs, zebraTurnMs, chandyTurnMs, strangerTurnMs, bigboyTurnMs, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, powerMomentMs, hopperStepKind, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type StallPlan } from "@chessroyale/chess";
+import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
@@ -35,7 +35,6 @@ export type Results = Extract<Phase, { kind: "results" }>;
 const FINAL_SHOW_MS = 3200;
 /** Boss battle: how long the boss's move shows, how long it thinks at least, and how long a strike shows. */
 const BOSS_KILL_MS = 3800;
-/** The moments of the crowd's move that his thinking waits for (Alfil's early landing, Moo's Full Moon, Folio, Boingo's pop, Zebra, Chandy, Big Boy's topple, Sawyer's Saw Swap, the Stranger's block): the server's sum (thinkMinAt). */
 /**
  * How far ahead of a timed moment's reveal it's kept (ms; keep): a tab whose game another tab took over finds out at that keep and stops
  * before its screen draws the reveal, even with its timer a few frames late.
@@ -43,7 +42,6 @@ const BOSS_KILL_MS = 3800;
 const REVEAL_LEAD_MS = 100;
 /** What a kept game holds beside the snapshot, your moves and the intro (KeptGame). */
 type Extras = Pick<KeptGame, "turnMs" | "powerUp" | "pending" | "moment">;
-const landedMs = (snap: BossView) => landedEarlyMs(snap) + fullMoonMs(snap) + gingerTurnMs(snap) + folioTurnMs(snap) + popOffMs(snap) + zebraTurnMs(snap) + chandyTurnMs(snap) + bigboyTurnMs(snap) + sawyerTurnMs(snap) + birdieTurnMs(snap) + strangerTurnMs(snap);
 /**
  * The opening library (packages/chess/data/openings.json: 350 kB of the first load's main chunk until Nov 6): its own chunk now,
  * loaded on first use. Home asks for it once the page is idle (App.tsx), and a solo match waits for it before it starts
@@ -1035,8 +1033,8 @@ export class SoloMatch implements GameView {
     }
     if (out.kind === "refused") return;
     this.darkNote = { move, at: Date.now(), tries: out.tries, out: out.out, ...(out.bulbs !== undefined ? { bulbs: out.bulbs } : {}), ...(out.forced ? { forced: true } : {}), ...(out.blackout ? { blackout: true } : {}) };
-    // Boss alone, his bulbs (Nov 5): the 3rd and 7th out, the dark plays your move; the last, the battle is his.
-    if (out.forced) return void this.darkForcedTurn();
+    // Boss alone, his bulbs (Nov 5): the 3rd and 7th out, the dark plays your move (his step as the crowd picks); the last, the battle is his.
+    if (out.forced) return void this.pickTurn();
     if (out.blackout) return this.blackoutTurn();
     // (Your turn, though no move went in: XP's minimum counts it, as the match room does online. Nov 21.)
     if (out.out) return void this.score(null, true);
@@ -1046,16 +1044,18 @@ export class SoloMatch implements GameView {
   }
 
   /**
-   * The dark plays your move (Boss alone, the 3rd or 7th bulb out): your clock stops, the dark flashes over the board and
-   * he says so (DARK_FORCED), the rules pick a bad move (darkForcedMoveFrom, on this device's engine), and it's played as
-   * your move. Nothing else is taken meanwhile (the turn's only move is the dark's).
+   * A step picks your move (BossRules.steps, as the crowd picks: the dark's, Boss alone, the 3rd or 7th bulb out): your clock stops, the
+   * dark flashes over the board and he says so (DARK_FORCED), the rules pick a bad move (playStep: darkForcedMoveFrom, on this device's
+   * engine; no engine answer, its fallback), and it's played as your move. Nothing else is taken meanwhile (the turn's only move is its).
+   * `rejoined`: a kept game back as it flashed: its note shows again.
    */
-  private async darkForcedTurn() {
+  private async pickTurn(rejoined = false) {
+    if (rejoined) this.darkNote = { move: "", at: Date.now(), tries: this.runner.darkTries()[HUMAN] ?? 0, out: true, forced: true };
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const started = Date.now();
     this.emit();
-    const move = await this.runner.playDarkForced(this.engines[0]).catch(() => this.runner.applyDarkForced(""));
+    const move = ((await this.runner.playStep(this.engines, "crowdPick"))?.result as string | undefined) ?? "";
     const wait = DARK_FORCED.ms - (Date.now() - started);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (this.stopped || this.phase.kind !== "play") return;
@@ -1067,6 +1067,66 @@ export class SoloMatch implements GameView {
     if (this.timer) clearTimeout(this.timer);
     this.emit();
     this.nextRoundIn(BLACKOUT.ms);
+  }
+
+  // ---------------- His battle's steps (BossRules.steps: the runner's nextStep, playStep, applyStep and stepShowMs) ----------------
+
+  /**
+   * A step of his battle that isn't timed (a bounce, Alfil's, the Carrot Patch's cast, a Repaint, a watering, a hop, the queen lock, his
+   * extra move, the funhouse...): he gets ready (thinking: your queen banner first, if your move took his queen; at his turn's start,
+   * his turn's hold, once: turnThinkMs, as online) while this device's engines answer it
+   * (playStep; no engine answer: its fallback, as online), then it plays out (nobody's clock runs) for as long as it shows (stepShowMs:
+   * its moment, or his turn's show when it was his whole turn, your turn's moments before your clock starts), then the battle goes on:
+   * his next step or his move, or your turn. One that's the crowd's move (the funhouse, BossStep.crowdMove) has no thinking: nobody sees
+   * him think over it. One as your turn begins that came to nothing (his extra move skipped) goes straight on to your turn. `kept`:
+   * resumed in its thinking (Birdie's moments at his turn's start: KeptGame.moment), on from the time kept.
+   */
+  private async stepTurn(due: DueStep, kept?: KeptGame["moment"]) {
+    const hisTurn = due.when === "hisTurn" && !due.step.crowdMove;
+    const held = hisTurn ? this.turnThinkMs(kept) : 0;
+    const snap = this.bossSnapshot();
+    if (!due.step.crowdMove) this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
+    const think = due.step.crowdMove ? 0 : hisTurn ? held : bossThinkMs(snap);
+    const play = this.runner.playStep(this.engines, due.when);
+    const [done] = think ? await Promise.all([play, new Promise((r) => setTimeout(r, think))]) : [await play];
+    if (this.stopped) return;
+    if (!done || (done.result == null && done.when !== "hisTurn")) return this.nextRound();
+    const showMs = this.runner.stepShowMs(done, this.alone);
+    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
+    this.nextRoundIn(showMs);
+  }
+
+  /** The timed step on (its verdict to come): the one its screen's verdicts land on (applyStep), and whether it's still due. */
+  private timed: DueStep | null = null;
+
+  /**
+   * A timed step (BossStep.timed: nobody's clock runs, each person answers on its clock; its verdict through applyStep): begun here
+   * (startStep: what it sets up as it starts, Lights out's rounds), unless carried on from a kept game (`kept`: the time into it, your
+   * inputs), then played on its screen, by the input each person gives: your taps (Lights out), your placements (the Rush), your vote
+   * (the Dodge).
+   */
+  private timedTurn(due: DueStep, kept?: KeptGame["moment"]) {
+    this.timed = due;
+    if (!kept) this.runner.startStep();
+    const screens: Record<TimedStep["inputs"], (kept?: KeptGame["moment"]) => void> = {
+      misses: (k) => this.lightsOutTurn(k),
+      placements: (k) => this.rushTurn(k),
+      square: (k) => this.dodgeTurn(k),
+    };
+    screens[due.step.timed!.inputs](kept);
+  }
+
+  /** The timed step on is still due: its verdict hasn't landed yet (each round's, the Dodge's). */
+  private timedDue(): boolean {
+    return !!this.timed && this.runner.nextStep()?.step === this.timed.step;
+  }
+
+  /**
+   * Lands the timed step's verdict on your inputs, while you're in (applyStep; out, nobody's: the bots' from the seed, as online). Solo's
+   * `only`, you: a verdict that counts only the person at the screen in solo reads it (the Rush's: no bots and no mean; Eric, Nov 8).
+   */
+  private timedVerdict(mine: Readonly<Record<string, unknown>>) {
+    this.runner.applyStep(this.you.alive ? mine : {}, this.timed?.kind, undefined, this.you.alive ? HUMAN : undefined);
   }
 
   // ---------------- Hollow's Lights out ----------------
@@ -1088,12 +1148,12 @@ export class SoloMatch implements GameView {
   }
 
   /**
-   * At the start of his turn (the clocks stopped): the rounds, timed here as the server times them online. `kept`: resumed during it
-   * (KeptGame.moment; its test is in the state from its start): on from the time kept, its rounds over and your taps as they were, never
-   * started again with its answers seen.
+   * At the start of his turn (the clocks stopped; its test in the state from its start, timedTurn's startStep): the rounds, timed here
+   * as the server times them online. `kept`: resumed during it (KeptGame.moment): on from the time kept, its rounds over and your taps as
+   * they were, never started again with its answers seen.
    */
   private lightsOutTurn(kept?: KeptGame["moment"]) {
-    const test = kept ? this.runner.state.boss!.powers!.lightsOut! : this.runner.startLightsOut();
+    const test = this.runner.state.boss!.powers!.lightsOut!;
     const at = Date.now() - (kept?.ms ?? 0);
     const mine = (kept?.mine ?? {}) as { endedAt?: unknown; taps?: unknown; tapAt?: unknown };
     const list = <T>(v: unknown, ok: (x: unknown) => x is T): T[] => (Array.isArray(v) ? v.filter(ok) : []);
@@ -1103,12 +1163,6 @@ export class SoloMatch implements GameView {
     this.lights = { key: `l-${at}`, at, ended: endedAt.length, endedAt, taps, tapAt };
     this.showLights();
     this.armLights();
-  }
-  /** Lights out under way: begun (its test in the state, this crowd move's), its misses not yet counted. */
-  private lightsOutOn(): boolean {
-    const boss = this.runner.state.boss;
-    const t = boss?.powers?.lightsOut;
-    return !!t && t.at === boss!.crowdMoves && !t.missed && !boss!.result && this.runner.bossToMove();
   }
   private armLights() {
     const l = this.lights!;
@@ -1130,9 +1184,10 @@ export class SoloMatch implements GameView {
       return this.armLights();
     }
     const missed = this.lightsMine().reduce((n, r, i) => n + test.rounds[i]!.pieces.length - r.found.length, 0);
-    this.runner.finishLightsOut(this.you.alive ? { [HUMAN]: missed } : {});
+    this.timedVerdict({ [HUMAN]: missed });
     this.lights = null;
-    void this.bossTurn();
+    this.timed = null;
+    this.nextRound();
   }
 
   /** Your taps in Lights out, judged round by round. */
@@ -1162,23 +1217,7 @@ export class SoloMatch implements GameView {
     this.set({ kind: "boss", boss: this.bossSnapshot(), until: 0, lights });
   }
 
-  // ---------------- Chandy's queen lock and Dodge ----------------
-
-  /**
-   * Chandy's queen lock (at the start of his turn, his meter's pick): he gets ready (thinking) while this device's engines check the
-   * pass guard, then the aim, his whole turn; then your turn, its moments (the aim's first) before your clock starts. When passing
-   * would lose real material it waits and he plays his move (as online). No engine answer: the aim.
-   */
-  private async queenLockTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const aim = this.runner.playQueenLock(this.engines).catch(() => this.runner.applyQueenLock(null));
-    await Promise.all([aim, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    const showMs = !this.runner.bossToMove() ? bossTurnShowMs(this.runner.bossView(), this.alone) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
+  // ---------------- Chandy's Dodge ----------------
 
   /** Dodge on (your turn waits for it): its key, when it began, the round on and your vote in it. */
   private dodge: { key: string; at: number; round: number; mine?: string } | null = null;
@@ -1219,7 +1258,7 @@ export class SoloMatch implements GameView {
     const full = this.runner.state.boss?.powers?.chandy?.dodge;
     if (!d || !full || this.stopped) return;
     if (!dodgeOver(full)) {
-      this.runner.finishDodgeRound(this.you.alive && d.mine ? { [HUMAN]: d.mine } : {});
+      this.timedVerdict(d.mine ? { [HUMAN]: d.mine } : {});
       d.round++;
       d.mine = undefined;
       // (Each round kept as it closes, by the update that shows it, with the time into the Dodge (D2), so a reload plays on from here
@@ -1228,6 +1267,7 @@ export class SoloMatch implements GameView {
       return this.armDodge();
     }
     this.dodge = null;
+    this.timed = null;
     this.nextRound();
   }
   /** Dodge: your vote in the round on, while its vote is open (as the server counts it online). */
@@ -1267,14 +1307,15 @@ export class SoloMatch implements GameView {
   private rushStep() {
     const r = this.rush;
     if (!r || this.stopped) return;
-    if (this.runner.rushDue()) {
+    if (this.timedDue()) {
       // (Solo: only your own put-back counts, no bots and no mean; Eric, Nov 8. Out of the battle: the bots' as online.)
-      this.runner.finishRush(this.you.alive ? { [HUMAN]: r.places } : {}, this.you.alive ? HUMAN : undefined);
+      this.timedVerdict({ [HUMAN]: r.places });
       this.showRush();
       this.timer = setTimeout(() => this.rushStep(), Math.max(0, r.at + rushTimeline().total - Date.now()));
       return;
     }
     this.rush = null;
+    this.timed = null;
     this.nextRound();
   }
   /** The Rush: you put the swept piece from `from` on `to` (a free square), while your ten seconds are on, each at most movesPerPiece times. */
@@ -1432,6 +1473,34 @@ export class SoloMatch implements GameView {
    * kept with the game while he thinks (`moment`) and shown in his view (BirdieView.turnAt), so a reload carries them on (as online).
    */
   private birdieAt: { turn: number; at: number } | null = null;
+  /** When his turn's first thinking began (a step's or his move's), for that turn (turnHoldKey): his turn holds once from it. */
+  private holdAt: { key: string; at: number } | null = null;
+
+  /**
+   * His thinking at his turn's start (a step's or his move's): how long it lasts at least (ms). His turn holds once (Nov 30, as the
+   * server's thinkMinAt): its first thinking anchors it (Birdie's moments from there: birdieAt; `kept`, resumed that far into it) and
+   * waits for every hold (bossTurnHoldMs, Grex's burn, your queen banner: bossThinkMs); a later one of the same turn (his move after a
+   * bounce, a hop, Alfil's cast) waits only what's left of it. `move`: his move's (alone, with nothing to show, it has been thinking since
+   * your move went in: scoring your move counts toward it).
+   */
+  private turnThinkMs(kept?: KeptGame["moment"], move = false): number {
+    const v0 = this.runner.bossView()!;
+    const key = turnHoldKey(v0);
+    const later = this.holdAt?.key === key;
+    if (!later) {
+      const birdieMs = birdieTurnMs(v0);
+      const into = birdieMs ? Math.max(0, Math.min(birdieMs, kept?.ms ?? 0)) : 0;
+      this.holdAt = { key, at: Date.now() - into };
+      this.birdieAt = birdieMs ? { turn: v0.powers?.turn ?? -1, at: this.holdAt.at } : null;
+    }
+    const since = Date.now() - this.holdAt!.at;
+    const snap = this.bossSnapshot();
+    // (Grex's fire has just burnt something, or Alfil's pieces came down early, or Moo's Full Moon came, or Folio folded a piece or
+    // wrote its Revision: it plays out before the boss's move, or his step's.)
+    const burnt = !later && fireShows(snap);
+    const landed = bossTurnHoldMs(snap, snap, later ? since : 0);
+    return bossThinkMs(snap, burnt, landed) - (move && this.alone && !burnt && !landed ? Date.now() - this.movedAt : 0) - (later ? 0 : since);
+  }
   private withBirdieAt(boss: BossView): BossView {
     const at = this.birdieAt;
     const bd = boss.powers?.birdie;
@@ -1446,18 +1515,9 @@ export class SoloMatch implements GameView {
    */
   private async bossTurn(kept?: KeptGame["moment"]) {
     this.begun = true;
-    const v0 = this.runner.bossView();
-    const birdieMs = v0 ? birdieTurnMs(v0) : 0;
-    const into = birdieMs ? Math.max(0, Math.min(birdieMs, kept?.ms ?? 0)) : 0;
-    this.birdieAt = birdieMs ? { turn: v0!.powers?.turn ?? -1, at: Date.now() - into } : null;
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    // (Alone, it has been "thinking" since your move went in: scoring your move counts toward it.)
-    // (Grex's fire has just burnt something, or Alfil's pieces came down early, or Moo's Full Moon came, or Folio folded a
-    // piece or wrote its Revision: it plays out before the boss's move.)
-    const burnt = fireShows(snap);
-    const landed = landedMs(snap);
-    const minThink = bossThinkMs(snap, burnt, landed) - (this.alone && !burnt && !landed ? Date.now() - this.movedAt : 0) - into;
+    // (His turn's hold, once: turnThinkMs.)
+    const minThink = this.turnThinkMs(kept, true);
+    this.set({ kind: "boss", boss: this.bossSnapshot(), until: 0, thinking: true });
     const thinkEnd = Date.now() + Math.max(0, minThink);
     // (Chandy's first capture: once the thinking's moments are done, the crosshair locks onto the piece he's about to take, then his
     // move shows; as the server holds the host's move.)
@@ -1482,144 +1542,6 @@ export class SoloMatch implements GameView {
     const showMs = bossTurnShowMs(view, this.alone);
     const until = Date.now() + showMs;
     this.set({ kind: "boss", boss: this.bossSnapshot(), until });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Hollow's extra move (the crowd failed Lights out): after his own move he thinks again, then plays a quiet move that
-   * gains him only a little, with its banner; then your turn. None such: he skips it.
-   */
-  private async extraTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    // (No engine answer: he skips it, as online.)
-    const pick = this.runner.playExtraMove(this.engines[0]).catch(() => this.runner.applyExtraMove(null));
-    const [played] = await Promise.all([pick, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    if (!played) return this.nextRound();
-    const showMs = powerMomentMs([{ kind: this.runner.extraMoveKind() }]);
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Boingo's funhouse (as it comes, your turn about to begin): he plays your move for you (a weak but recoverable one,
-   * unscored) on a screen of its own, then he replies. No engine answer: the first allowed move, as online.
-   */
-  private async funhouseTurn() {
-    await this.runner.playFunhouse(this.engines[0]).catch(() => this.runner.applyFunhouse(""));
-    if (this.stopped) return;
-    const showMs = powerMomentMs([{ kind: "funhouse" }]);
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Big Boy's Big Bounce (at the start of his turn, after your move): he gets ready (thinking) while this device's
-   * engines score the candidate positions, then the bounce plays out (nobody's clock runs), then his move. No engine
-   * answer: the bounces play and nothing moves, as online. (Your move took his queen: its banner plays in this thinking,
-   * held for it, and not again in the thinking after the bounce: queenSlain.)
-   */
-  private async bounceTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const bounce = this.runner.playBounce(this.engines).catch(() => this.runner.applyBounce(null));
-    // (Your move's moments play out first, your topple of his tower among them: the same sum as his move's thinking and the server's.)
-    await Promise.all([bounce, new Promise((r) => setTimeout(r, bossThinkMs(snap, false, landedMs(snap))))]);
-    if (this.stopped) return;
-    const showMs = powerMomentMs([{ kind: "bounce" }]);
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Alfil's turn begins with a step (the Mammoth Slam, the fusion of his last cast, a new cast): he gets ready
-   * (thinking) while this device's engines pick the cast's pair, the fusion's square or the Slam's lift, then it plays
-   * out (nobody's clock runs), then the next step or his move. His fusion is his move: then your turn, its moments (the
-   * fusion's first) before your clock starts, as after his move (one with no square fails with no moment, and he moves).
-   * No engine answer: the cast's first pair, the fusion's first square, nothing lifts (the Slam again on his next turn),
-   * as online. A step nothing came of (a Slam that lifted nothing, a fusion the pass guard has wait, a pick the admins'
-   * trigger overtook) shows nothing.
-   * (Your move took his queen, or his pieces came down early: that plays in this thinking first; not again after it.)
-   */
-  private async alfilTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const step = this.runner.playAlfil(this.engines).catch(() => this.runner.applyAlfil(null));
-    const [done] = await Promise.all([step, new Promise((r) => setTimeout(r, bossThinkMs(snap, false, landedEarlyMs(snap))))]);
-    if (this.stopped) return;
-    const showMs = !this.runner.bossToMove() ? bossTurnShowMs(this.runner.bossView(), this.alone) : done && done !== "fuse" ? powerMomentMs([{ kind: done }]) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Chub & Chirp's Leapfrog (at the start of his turn, after your move): he gets ready (thinking) while this device's
-   * engines pick which pawn hops (one alone hops at once, as their Pawn Bounce does), then it plays out (nobody's clock
-   * runs), then his move. No
-   * engine answer: the first pawn that can, as online. (Your move took his queen: that plays in this thinking first.)
-   */
-  private async hopTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const hop = this.runner.playHop(this.engines).catch(() => this.runner.applyHop(null));
-    const [done] = await Promise.all([hop, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    const showMs = done ? powerMomentMs([{ kind: hopperStepKind(done) }]) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Chub & Chirp's Carrot Patch (at the start of his turn after its warning, or the admins' trigger): he gets ready
-   * (thinking; your queen banner first, if your move took his queen) while this device's engines check the pass guard,
-   * then the cast, his whole turn (the placement is the position's and the seed's, as online); then your turn, its
-   * moments (the cast's first) before your clock starts, as after his move. When passing would lose real material it
-   * waits, the warning staying, and he plays his move (as online). No engine answer: the cast.
-   */
-  private async carrotTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const cast = this.runner.playCarrots(this.engines).catch(() => this.runner.applyCarrots(null));
-    await Promise.all([cast, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    const showMs = !this.runner.bossToMove() ? bossTurnShowMs(this.runner.bossView(), this.alone) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * Smudgy's Repaint (at the start of his turn after its warning, or the admins' trigger): he gets ready (thinking; your
-   * queen banner first, if your move took his queen) while this device's engines pick the pair (repaintFrom), then the
-   * Repaint, his whole turn; then your turn, its moments (the Repaint's first) before your clock starts, as after his
-   * move. No pair in the band, or no engine answer: no Repaint this turn (it waits for his next), and he plays his move.
-   */
-  private async repaintTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const paint = this.runner.playRepaint(this.engines).catch(() => this.runner.applyRepaint(null));
-    await Promise.all([paint, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    const showMs = !this.runner.bossToMove() ? bossTurnShowMs(this.runner.bossView(), this.alone) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
-    this.nextRoundIn(showMs);
-  }
-
-  /**
-   * The hippo gardener's watering (at the start of his turn after its warning, or the admins' trigger): he gets ready
-   * (thinking; your queen banner first, if your move took his queen) while this device's engines place what the seeds
-   * rolled (waterFrom), then the watering, his whole turn; then your turn, its moments (the watering's first) before your
-   * clock starts, as after his move. The pass guard, or no engine answer: no watering this turn (it waits for his next),
-   * and he plays his move.
-   */
-  private async waterTurn() {
-    const snap = this.bossSnapshot();
-    this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const water = this.runner.playWater(this.engines).catch(() => this.runner.applyWater(null));
-    await Promise.all([water, new Promise((r) => setTimeout(r, bossThinkMs(snap)))]);
-    if (this.stopped) return;
-    const showMs = !this.runner.bossToMove() ? bossTurnShowMs(this.runner.bossView(), this.alone) : 0;
-    this.set({ kind: "boss", boss: this.bossSnapshot(), until: Date.now() + showMs });
     this.nextRoundIn(showMs);
   }
 
@@ -1933,22 +1855,16 @@ export class SoloMatch implements GameView {
         }
         return this.finish();
       }
-      // (Hollow's Lights out, Big Boy's Big Bounce, Alfil's steps, Chub & Chirp's Carrot Patch cast (his whole turn) and
-      // hop come at the start of his turn, before his move.)
-      if (this.runner.bossToMove()) {
-        // (A rejoin kept on the crowd's move, its reveal shown: the boss's strike due after it comes first, as it would have.)
-        if (r && this.runner.bossKillDue()) return this.afterBossRound();
-        // (Rejoined during Lights out (its test is in the state from its start): on from the time kept, never started again.)
-        if (this.lightsOutOn()) return void this.lightsOutTurn(r?.moment ?? { ms: 0 });
-      }
-      if (this.runner.bossToMove()) return void (this.runner.lightsOutDue() ? this.lightsOutTurn() : this.runner.bounceDue() ? this.bounceTurn() : this.runner.alfilStep() ? this.alfilTurn() : this.runner.carrotDue() ? this.carrotTurn() : this.runner.repaintDue() ? this.repaintTurn() : this.runner.waterDue() ? this.waterTurn() : this.runner.hopDue() ? this.hopTurn() : this.runner.queenLockDue() ? this.queenLockTurn() : this.bossTurn(r?.moment));
-      // (Dash's Scramble Rush, as your turn begins: the turn waits for it; Chandy's Dodge too.)
-      if (this.runner.rushDue()) return void this.rushTurn(r?.moment);
-      if (this.runner.dodgeDue()) return void this.dodgeTurn(r?.moment);
-      // (A failed Lights out or Scramble Rush: his extra move, after his own and before your turn.)
-      if (this.runner.extraMoveDue()) return void this.extraTurn();
-      // (Boingo's funhouse: his move for you, as your turn begins.)
-      if (this.runner.funhouseDue()) return void this.funhouseTurn();
+      // (A rejoin kept on the crowd's move, its reveal shown: the boss's strike due after it comes first, as it would have.)
+      if (r && this.runner.bossToMove() && this.runner.bossKillDue()) return this.afterBossRound();
+      // (His battle's steps (BossRules.steps), the first due: at the start of his turn, before his move; as your turn begins, before it's
+      // dealt. A timed one begun (rejoined during it: its start is in the state) goes on from the time kept, never started again; one not
+      // begun that sets itself up as it starts starts afresh; one that set itself up as it came goes on from the time kept, if any.)
+      const begun = this.runner.begunStep();
+      const due = begun ?? this.runner.nextStep();
+      if (due?.step.timed) return this.timedTurn(due, begun ? (r?.moment ?? { ms: 0 }) : due.step.timed.start ? undefined : r?.moment);
+      if (due) return void this.stepTurn(due, r?.moment);
+      if (this.runner.bossToMove()) return void this.bossTurn(r?.moment);
     } else if (this.runner.isFinal()) return void this.finalTurn();
     this.begun = true;
     this.runner.deal();
@@ -1987,11 +1903,8 @@ export class SoloMatch implements GameView {
       return void this.score(pending.move, pending.darkOut);
     }
     this.set(play);
-    // (Rejoined as the dark was to play your move (Boss alone, a 3rd or 7th bulb out: kept as it flashed): it plays it now, as it would have.)
-    if (r && this.runner.darkForcedDue()) {
-      this.darkNote = { move: "", at: Date.now(), tries: this.runner.darkTries()[HUMAN] ?? 0, out: true, forced: true };
-      return void this.darkForcedTurn();
-    }
+    // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
+    if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
     this.timer = setTimeout(() => this.submit(null), intro + allowed - used + this.settings.lateGraceMs);
     // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again.)
     if (spent) this.showHints();
@@ -2315,38 +2228,18 @@ export class SoloMatch implements GameView {
           break;
         }
         if (this.runner.bossToMove()) {
-          // (Lights out with nobody watching: the bots' finds from the seed.)
-          if (this.runner.lightsOutDue()) {
-            this.runner.startLightsOut();
-            this.runner.finishLightsOut({});
-          }
-          if (this.runner.bounceDue()) await this.runner.playBounce(this.engines).catch(() => this.runner.applyBounce(null));
-          // (Alfil's steps, one after another: no engine answer, the cast's first pair, the fusion's first square or nothing
-          // lifts. His fusion is his move: then his turn is over.)
-          for (let i = 0; i < 3 && this.runner.alfilStep(); i++) await this.runner.playAlfil(this.engines).catch(() => this.runner.applyAlfil(null));
-          // (Chub & Chirp's Carrot Patch cast: his whole turn, unless the pass guard has it wait. Else his hop: no engine
-          // answer, the first pawn that can.)
-          if (this.runner.carrotDue()) await this.runner.playCarrots(this.engines).catch(() => this.runner.applyCarrots(null));
-          // (Smudgy's Repaint: his whole turn; no pair in the band, or no engine answer: he moves.)
-          if (this.runner.repaintDue()) await this.runner.playRepaint(this.engines).catch(() => this.runner.applyRepaint(null));
-          // (The hippo gardener's watering: his whole turn; the pass guard, or no engine answer: he moves.)
-          if (this.runner.waterDue()) await this.runner.playWater(this.engines).catch(() => this.runner.applyWater(null));
-          if (this.runner.hopDue()) await this.runner.playHop(this.engines).catch(() => this.runner.applyHop(null));
-          // (Chandy's queen lock: his whole turn, unless the pass guard has it wait.)
-          if (this.runner.queenLockDue()) await this.runner.playQueenLock(this.engines).catch(() => this.runner.applyQueenLock(null));
+          // (His turn's steps (BossRules.steps), one after another: a timed one with nobody watching (the bots' from the seed), any other
+          // on this device's engines (no engine answer: its fallback); then his move, if they left it his.)
+          for (let s = 0; s < KIT_TURN_STEPS && this.runner.nextStep("hisTurn"); s++) await this.runner.playStep(this.engines, "hisTurn");
           if (this.runner.bossToMove()) await this.runner.playBoss(this.engines[0]);
           continue;
         }
-        // (Dash's Scramble Rush with nobody watching: the bots' from the seed; Chandy's Dodge: the bots' votes.)
-        if (this.runner.rushDue()) this.runner.finishRush({});
-        while (this.runner.dodgeDue()) this.runner.finishDodgeRound({});
+        // (As the crowd's turn begins: the timed steps with nobody watching (the bots' from the seed; they never change the board), one
+        // after another; then any other (his extra move, the funhouse), and the battle goes on from there.)
+        for (let s = 0; s < KIT_TURN_STEPS && this.runner.nextStep()?.step.timed; s++) await this.runner.playStep(this.engines);
         if (this.runner.stageComplete()) continue;
-        if (this.runner.extraMoveDue()) {
-          await this.runner.playExtraMove(this.engines[0]);
-          continue;
-        }
-        if (this.runner.funhouseDue()) {
-          await this.runner.playFunhouse(this.engines[0]).catch(() => this.runner.applyFunhouse(""));
+        if (this.runner.nextStep()) {
+          await this.runner.playStep(this.engines);
           continue;
         }
         this.runner.deal();

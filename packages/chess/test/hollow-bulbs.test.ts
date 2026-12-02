@@ -17,6 +17,8 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { hollowBattle } from "../src/bosses/hollow.ts";
+import { asBossOf, battleOf, dueKind, landDue, playDue, startLightsOut } from "./steps-lib.ts";
 
 /**
  * Hollow's ten bulbs in Boss alone, his bigger darkness and the dark's move for you (Eric, Nov 5, 2026;
@@ -56,9 +58,9 @@ async function turn(r: MatchRunner, move?: string) {
   r.deal();
   await r.score(new Map([["h0", { move: move ?? legalMoves(fenOf(r)).sort()[0]!, thinkMs: 1000 }]]));
   if (r.isOver() || r.stageComplete()) return;
-  if (r.lightsOutDue()) {
-    r.startLightsOut();
-    r.finishLightsOut({});
+  if (dueKind(r) === "lightsout") {
+    startLightsOut(r);
+    landDue(r, "lightsout", {});
   }
   await r.playBoss();
 }
@@ -97,15 +99,18 @@ describe("Hollow's bulbs in Boss alone (Eric, Nov 5)", () => {
     expect(b).toEqual({ kind: "wrong", tries: 2, out: false, bulbs: 2 });
     // The 3rd: the dark plays this turn's move for you.
     expect(r.darkTry("h0", wrongTry(r))).toEqual({ kind: "wrong", tries: 3, out: true, bulbs: 3, forced: true });
-    expect(r.darkForcedDue()).toBe(true);
+    expect(dueKind(r, "crowdPick")).toBe("dark");
     // Nothing more to try this turn (refused, free); the bulbs stay at 3.
     expect(r.darkTry("h0", wrongTry(r))).toEqual({ kind: "refused" });
     expect(r.boss!.powers!.strand).toEqual({ out: 3 });
-    const forced = await r.playDarkForced();
-    expect(r.darkForcedDue()).toBe(false);
-    // Once picked it is the turn's only move, and asking again keeps it.
+    const forced = await playDue(r, "dark", undefined, "crowdPick");
+    expect(dueKind(r, "crowdPick")).toBeNull();
+    // Once picked it is the turn's only move, and asking again keeps it: dropped (no longer due), and by his own rule below the
+    // runner's due check (a second answer a lobby could relay), the first one handed back.
     expect(r.crowdAllowed()).toEqual([forced]);
-    expect(r.applyDarkForced("a2a3")).toBe(forced);
+    expect(r.applyStep("a2a3", "dark", "crowdPick")).toBeNull();
+    expect(hollowBattle.applyDarkForced(battleOf(r), "a2a3")).toBe(forced);
+    expect(r.crowdAllowed()).toEqual([forced]);
     expect(r.bossView()!.powers!.forced).toMatchObject({ turn: r.boss!.crowdMoves + 1, at: 3, move: forced });
     expect(powerTurn(r.boss)).toBe(true);
     const report = await r.score(new Map([["h0", { move: forced, thinkMs: 1000 }]]));
@@ -116,9 +121,56 @@ describe("Hollow's bulbs in Boss alone (Eric, Nov 5)", () => {
     // Next turn: free again.
     await r.playBoss();
     r.deal();
-    expect(r.darkForcedDue()).toBe(false);
+    expect(dueKind(r, "crowdPick")).toBeNull();
     expect(r.crowdAllowed()).toBeNull();
   });
+
+  // (The tower is Boss alone with the bulbs on (solo.ts): the dark's move on a floor of two, Hollow dealt first and second, so the dark
+  // comes with him in focus and not (the 3rd bulb as the floor's first crowd turn begins, the 7th at the next). Its pick is the side's:
+  // every boss's filter on the crowd, as with the floor's own focus; a failing engine gives the first allowed move, as solo's .catch
+  // does. The review of #1081, should-fix 3: the dark's steps on a floor of several take the step API's ask, answer and apply.)
+  for (const ids of [["hollow", "bigboy"], ["bigboy", "hollow"]])
+    for (const fails of [false, true])
+      it(`a floor of two (${ids.join(" + ")}, ${fails ? "a failing engine" : "the engine"}): the dark's move is the side's, with Hollow in focus and not`, async () => {
+        const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, ...BOSS_ALONE_SCORING, bossNoStrikes: true, bossFixedElo: 2000, bossId: ids[0], bossIds: ids, lastStandFrom: 999, hollowBulbs: true } as Settings;
+        const r = new MatchRunner({ settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening], entrants: [{ id: "h0", name: "H", isBot: false }] });
+        const failing: EngineLike = { topMoves: () => Promise.reject(new Error("no engine")), scoreMoves: () => Promise.reject(new Error("no engine")), playAtElo: () => Promise.reject(new Error("no engine")) };
+        const focused: boolean[] = [];
+        await turn(r, "e2e4");
+        for (const tries of [3, 4]) {
+          r.deal();
+          for (let i = 0; i < tries; i++) r.darkTry("h0", wrongTry(r));
+          expect(dueKind(r, "crowdPick")).toBe("dark");
+          const fen = fenOf(r);
+          const focus = r.state.focus;
+          focused.push(r.state.bosses![focus ?? 0]!.id === "hollow");
+          const allowed = r.crowdAllowed() ?? legalMoves(fen);
+          const want = fails ? allowed[0]! : await darkForcedMoveFrom(fakeEngine(), fen, r.crowdAllowed());
+          expect(allowed).toContain(want);
+          // (The step API's play: a failing engine is caught inside it, never thrown, so no .catch here to hide a throw.)
+          const forced = await playDue(r, "dark", [fails ? failing : fakeEngine()], "crowdPick");
+          expect(forced).toBe(want);
+          expect(dueKind(r, "crowdPick")).toBeNull();
+          expect(r.state.focus).toBe(focus);
+          // (Once picked it is the turn's only move, and asking again keeps it: dropped, and by his own rule with him in focus, the
+          // first one handed back.)
+          expect(r.crowdAllowed()).toEqual([forced]);
+          const other = allowed.find((m) => m !== forced) ?? "";
+          expect(r.applyStep(other, "dark", "crowdPick")).toBeNull();
+          expect(asBossOf(r, r.state.bosses!.findIndex((o) => o.id === "hollow"), () => hollowBattle.applyDarkForced(battleOf(r), other))).toBe(forced);
+          expect(r.state.focus).toBe(focus);
+          expect(r.crowdAllowed()).toEqual([forced]);
+          const report = await r.score(new Map([["h0", { move: forced, thinkMs: 1000 }]]));
+          expect(report.boards[0]!.result.playedMove).toBe(forced);
+          while (r.bossToMove()) {
+            while (r.nextStep("hisTurn")) await r.playStep(undefined, "hisTurn");
+            if (r.bossToMove()) await r.playBoss();
+          }
+          while (r.nextStep()) await r.playStep();
+        }
+        expect(r.sideBosses().find((b) => b.id === "hollow")!.powers!.strand).toEqual({ out: 7 });
+        expect(focused).toEqual(ids[0] === "hollow" ? [false, true] : [true, false]);
+      });
 
   it("five wrong tries in a turn don't end it (the 5-a-turn rule is the crowd's), and the 7th brings the dark's move again", async () => {
     const r = battle({ patch: { hollowBulbsOut: 3 } });
@@ -151,7 +203,7 @@ describe("Hollow's bulbs in Boss alone (Eric, Nov 5)", () => {
     const tries = [1, 2, 3, 4, 5].map(() => r.darkTry("h0", wrongTry(r)));
     expect(tries).toEqual([1, 2, 3, 4, 5].map((n) => ({ kind: "wrong", tries: n, out: n === 5 })));
     expect(r.boss!.powers!.strand).toBeUndefined();
-    expect(r.darkForcedDue()).toBe(false);
+    expect(dueKind(r, "crowdPick")).toBeNull();
     expect(r.bossView()!.powers!.strand).toBeUndefined();
     // And the 3 wrong tries cost 15 points as before.
     const s = battle({ bots: 3 });

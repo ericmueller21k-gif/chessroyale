@@ -5,11 +5,16 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 
 ## How it works today
 
+- **Guests** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, PLAY's 50 v 50 takes a guest once per device and XP day (`mayPlay`'s `crowd`; the lobby's claim, `guest-crowd.ts`); every other queue, party and lobby refuses a guest as before.
+
 - **"Play now" is the queue.** POST `/api/play` hands the press to the matchmaker (a Durable Object), which answers
   with a lobby code, or "Servers are busy, you're in line: about N s" with a ticket to ask again with.
 - **One queue per mode and type** (`queueName`): crowd-default, crowd-botsoff, raid-default, raid-botsoff; each with an engine pool's
-  own (`.engine`) for accounts fair play pooled, set from the account on every ask (1 v 1 and Squads too; a party with a pooled member
-  queues there), never by the browser; its lobbies seat no newcomer from the other side ([fairplay.md](fairplay.md)). The three
+  own (`.engine`) for accounts fair play pooled, set from the account on every ask (Squads too; a party with a pooled member queues
+  there), never by the browser; its lobbies seat no newcomer from the other side ([fairplay.md](fairplay.md)). Ranked 1 v 1 keeps one
+  queue (HunChess AntiCheat, Dec 2): a pooled account's ticket says so (`pool`, from the account; a resident's `resident`), and
+  `poolMayMeet` pairs it only with another pooled ticket or a resident in range, at once, as a resident takes anyone's ticket (no wait of the pool's own: any was slower than an honest player's, a tell on the queue screen; the #1139 delta review's D3; a pooled new account waits `crossAfterMs` for a resident as an honest new account does for an established player, then the resident takes it whatever else it could do: `residentTakes`, #1139's delta 2 review). Residents' ratings reach the pool's (Dec 2: about a third spread over 1,800 to 2,900, and the residents' gate lets in a rating band nobody in line holds first, `RESIDENTS.duel.queue.bands`; a resident whose label changes has its 1 v 1 rating set to it once, with a placement's deviation: server `residentLabel` on its sign-in), so a pooled ticket at any rating waits about as long as one at 1,600 (medians 1 to 14 s; `scripts/residents/spread-estimate.ts`; [decision](../decisions/2026-12-02-residents-spread.md));
+  a ticket made before a pooling or a release is dropped on its next ask, so the app asks afresh. Its Cancel still asks the old `.engine` queue. The three
   matchmaking types, picked on the home screen under the mode and remembered per device:
   - **Default:** real players; bots fill the empty seats once the lobby has waited `MATCH_FILL_SECONDS` (60 s; 8 s in
     the e2e suite). Bots pop into the seats over `FRONT_DOOR.fillShowMs`.

@@ -423,4 +423,7 @@ export const DASH_UI = {
   moments: MOMENTS,
   // Tick and the time Dash has stolen, in the boss bar's free room right of his bars.
   barProp: ({ boss, moments }) => <TickTally boss={boss} moments={moments} />,
+  turnMoments: (b) => popOffMoments(b),
+  // ("Hang on" while he thinks: your move taken back on screen, then played again; the game's board never changes.)
+  shownBoard: ({ boss, moments, now }) => hangOnFen(boss, moments, now),
 } satisfies BossUi;

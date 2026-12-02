@@ -18,7 +18,7 @@ import { SWEEP, frontMs } from "../src/garden-sweep.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
 import { gardenNow, realMs, setGardenSource } from "../src/garden-clock.ts";
 import { SEED_FRESH_MS, addToss, currentTosses, freshLanding, hasTossed, lastLanding, resetTosses, seedReading, tossSquares } from "../src/garden-seeds.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { REFUSED } from "../src/refused.ts";
 import type { BossView } from "../src/game.ts";

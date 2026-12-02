@@ -22,7 +22,9 @@
       "packages/server/src/boss-tokens.ts",
       "packages/server/src/ranked.ts",
       "e2e/helpers.ts",
+      "e2e/boss-battle.ts",
       "packages/app/src/net.ts",
+      "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
       "packages/app/src/boss-side.ts",
       "packages/app/src/main.tsx",
@@ -50,6 +52,7 @@
     "e2e/dev-proxy-retry.mjs",
     "wrangler.jsonc",
     "e2e/helpers.ts",
+    "e2e/boss-battle.ts",
     "packages/core/src/**",
     "packages/chess/src/runner.ts",
     "packages/chess/src/runner-tools.ts",
@@ -79,10 +82,12 @@
     "packages/server/src/admin.ts",
     "packages/server/src/*-schema.ts",
     "packages/server/src/fairplay*.ts",
+    "packages/anticheat/src/**",
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
+    "packages/server/src/mode-ranks.ts",
     "packages/server/src/ledger.ts",
     "packages/app/index.html",
     "packages/app/vite.config.ts",
@@ -97,6 +102,7 @@
     "packages/app/src/solo.ts",
     "packages/app/src/boss-side.ts",
     "packages/app/src/net.ts",
+    "packages/app/src/device-class.ts",
     "packages/app/src/engine.ts",
     "packages/app/src/account.ts",
     "packages/app/src/site-gate.ts",
@@ -125,6 +131,7 @@
     "docs/**",
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
+    ".github/workflows/batch.yml",
     "reports/**",
     "scripts/**",
     "engine/**",
@@ -132,7 +139,9 @@
     "packages/sim/**",
     "packages/chess/scripts/**",
     "packages/chess/data/sources/**",
+    "packages/chess/data/theory-masters.txt.gz",
     "packages/chess/src/node.ts",
+    "packages/chess/src/node-clock.cjs",
     "packages/server/src/test-accounts.ts",
     "packages/server/src/residents.ts",
     "packages/server/src/residents-host.ts",
@@ -180,7 +189,7 @@
     },
     "The Battle Tower's solo play (Nov 19, PR 10; PR 11b: no screen in the flow, Tower.tsx kept unused): a floor's battle (the split bar, the run's strip, the stacked figures), its result, the floor kept on the device and rejoined; the town's tower (its clerk's card, the elevator, the floor room's walk-in)": {
       "paths": ["packages/app/src/tower.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts"],
-      "specs": ["e2e/battle-tower.spec.ts", "e2e/town-street.spec.ts", "e2e/tower-party.spec.ts"]
+      "specs": ["e2e/battle-tower.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "The Battle Tower's party (Nov 20, PR 12): the clerk's three ways (Solo, Invite friends, Open party), the party's seats, plan, READY and START, the town chat's party line and its Join, everyone walking into the floor room, a party floor's match and result, a copy played on alone": {
       "paths": ["packages/app/src/tower-party.ts", "packages/app/src/tower-plan.ts"],
@@ -203,7 +212,8 @@
         "packages/chess/src/bosses/base.ts",
         "packages/chess/src/bosses/index.ts",
         "packages/chess/src/bosses/grid.ts",
-        "packages/server/src/bosses/base.ts"
+        "packages/server/src/bosses/base.ts",
+        "packages/server/src/bosses/index.ts"
       ],
       "specs": [
         "e2e/alfil.spec.ts",
@@ -238,6 +248,7 @@
         "packages/app/src/characters/boss-beats.ts",
         "packages/app/src/characters/boss-sounds.ts",
         "packages/app/src/characters/attack-frame.ts",
+        "packages/app/src/characters/king-strikes.ts",
         "packages/app/src/characters/sprite.ts",
         "packages/app/src/characters/sprite-kit.ts",
         "packages/app/src/characters/sprites.ts",
@@ -659,7 +670,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/faq.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -728,7 +739,7 @@
     },
     "the town square (/town)": {
       "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
-      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "away in the town (the zzz, out to home after 10 minutes, the server's town presence)": {
       "paths": ["e2e/town-afk.spec.ts", "packages/server/src/town-here.ts", "packages/server/src/town-here-api.ts", "packages/app/src/components/AwayNote.tsx"],
@@ -752,11 +763,11 @@
     },
     "the Hidden Boss's walk-up (Nov 13: the building in the town, the hall, the landing and his room, the stairs between them)": {
       "paths": ["packages/app/src/town/houses/recluse.ts", "packages/app/src/town/shops/recluse-*.ts"],
-      "specs": ["e2e/town-street.spec.ts", "e2e/hidden-boss-room.spec.ts"]
+      "specs": ["e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/hidden-boss-room.spec.ts"]
     },
     "the Hidden Boss's room challenge (Nov 13: four at most in his room, the request's count, the locked door, the summoning, his fight of four, the admin's test bots and online trophy)": {
       "paths": ["e2e/hidden-boss-room.spec.ts", "packages/server/src/hidden-room.ts", "packages/server/src/hidden-room-api.ts", "packages/app/src/town/hidden-net.ts", "packages/app/src/town/HiddenRoom.tsx", "packages/app/src/town/LeaveTown.tsx"],
-      "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts"]
+      "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {
       "paths": ["packages/server/src/claw.ts", "packages/app/src/town/shops/boingo-art.ts", "packages/app/src/town/shops/claw-cabinet.ts", "packages/app/src/town/kit/models/claw-cabinet.ts"],
@@ -793,16 +804,15 @@
       "specs": [
         "e2e/board-colors.spec.ts",
         "e2e/eval-bar.spec.ts",
-        "e2e/faq.spec.ts",
+        "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
-        "e2e/legal.spec.ts",
         "e2e/piece-sounds.spec.ts"
       ]
     },
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
       "paths": ["packages/app/src/music.ts", "packages/app/public/music/**"],
-      "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/zebra-home.spec.ts"]
+      "specs": ["e2e/grex.spec.ts", "e2e/match-menu.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/zebra-home.spec.ts"]
     },
     "ride sounds (Nov 14): your ride's moving loop in the town and its rooms": {
       "paths": ["packages/app/src/ride-sound.ts", "packages/app/public/sounds/rides/**"],
@@ -818,13 +828,17 @@
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]
     },
-    "the FAQ and the legal pages": {
-      "paths": ["packages/app/src/faq/**", "packages/app/src/screens/Faq.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/src/screens/legal-page.ts"],
-      "specs": ["e2e/faq.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts"]
+    "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
+      "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
+    },
+    "guests' limits and the sign-up prompt (Dec 2)": {
+      "paths": ["packages/app/src/components/SignUpPrompt.tsx", "packages/app/src/signup-prompt.ts", "packages/server/src/guest-crowd.ts"],
+      "specs": ["e2e/landing.spec.ts"]
     },
     "accounts' data (export, delete)": {
       "paths": ["packages/app/src/components/AccountData.tsx"],
@@ -863,6 +877,8 @@
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",
+        "packages/app/src/screens/Coins.tsx",
+        "packages/app/src/payments.ts",
         "packages/app/src/screens/Crates.tsx",
         "packages/app/src/components/BoostCrate.tsx",
         "packages/app/src/components/BoostArt.tsx",
@@ -976,9 +992,21 @@
       ],
       "specs": ["e2e/busy.spec.ts", "e2e/kill-switches.spec.ts", "e2e/problems.spec.ts"]
     },
+    "opening theory (Dec 1): the 1 v 1 judge's plies start where a game leaves it": {
+      "paths": ["packages/chess/src/theory.ts", "packages/chess/src/theory-data.ts"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
+    },
+    "Rank Protection (Dec 2): points back on a person's ban, the notice, new accounts in the queue": {
+      "paths": ["packages/server/src/rank-protection.ts", "packages/app/src/components/ChatNotice.tsx"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
+    },
+    "the admins' Payments tab (Dec 2, payments PR 10: refunds, chargebacks, holds, closures, Find, Refund everything, Lift hold, Reopen)": {
+      "paths": ["packages/server/src/payments-admin.ts"],
+      "specs": ["e2e/fairplay.spec.ts"]
+    },
     "fair play on the device": {
-      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts"],
-      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts"]
+      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]
     }
   }
 }

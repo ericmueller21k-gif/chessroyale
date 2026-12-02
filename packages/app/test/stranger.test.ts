@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ART_KITS, BOSS_KITS, STRANGER_FLOURISH_EVERY, STRANGER_SLASHES, strangerAnim } from "../src/characters/kits.ts";
 import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE } from "@chessroyale/chess";
 import { animLength } from "../src/characters/power-art.ts";
-import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
+import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, STRANGER_UI, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, frostfireBurnt, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
 import { fireBurnItems } from "../src/components/Grex.tsx";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { POSES, STRANGER, STRANGER_FOOT, STRANGER_HOP, STRANGER_PORTRAIT, STRANGER_SOUNDS, TIPS_AT } from "../src/characters/stranger.ts";
@@ -213,6 +213,16 @@ describe("his swords (Eric, Nov 27: his slashes, his block, his flourish, his fi
     for (const burnt of [[{ square: "e4", piece: "n" }], [{ square: "e4" }], [{ square: "e4", fizzled: true }]]) expect(fireBurnItems(burnt, 0, true).every((i) => i.quiet), JSON.stringify(burnt)).toBe(true);
     // (Grex's own keeps his poof.)
     expect(fireBurnItems([{ square: "e4", piece: "n" }], 0).some((i) => !i.quiet)).toBe(true);
+  });
+
+  it("his piece on his Frostfire's tile is shown spared (Nov 29: his pieces never burn): the fire fizzles under it, nothing burns", () => {
+    // (The rules' event for it: his knight on d1 spared, `fizzled` on its square; your knight there: burnt.)
+    const his = { square: "d1", shape: "n" as const, fizzled: ["d1"] };
+    expect(fireBurnItems(frostfireBurnt(his), 0, true).map((i) => [i.name, i.anim])).toEqual([["fireTile", "fizzle"]]);
+    expect(STRANGER_UI.moments.frostfireBurn.dock!({ kind: "frostfireBurn", ...his })).toBe("The fire spared the piece there.");
+    const yours = { square: "d1", shape: "n" as const };
+    expect(fireBurnItems(frostfireBurnt(yours), 0, true).map((i) => i.name)).toEqual(["fireTile", "pieceBurn"]);
+    expect(STRANGER_UI.moments.frostfireBurn.dock!({ kind: "frostfireBurn", ...yours })).toBe("The square burnt.");
   });
 });
 

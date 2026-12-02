@@ -1,9 +1,11 @@
-import { LADDER, RANKED_1V1, ladderPlaces, rankView, type LadderAnswer, type LadderMode, type LadderRow, type LadderYou } from "@chessroyale/core";
+import { LADDER, RANKED_1V1, ladderPlaces, modeRankSettings, rankView, type LadderAnswer, type LadderMode, type LadderRow, type LadderYou, type RankMode } from "@chessroyale/core";
 import { d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { SESSION_COOKIE, isSignedIn, readCookie, signInRequired, type AccountEnv } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
 import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 import { LEFT_OUT, placeOf, shownAbove } from "./ranked-schema.ts";
+import { modePlaceOf, modeShownAbove } from "./mode-ranks-schema.ts";
+import { modeRanksOn } from "./mode-ranks.ts";
 import { seatName } from "./text-filter.ts";
 
 /**
@@ -13,7 +15,8 @@ import { seatName } from "./text-filter.ts";
  * and your own standing (your exact place wherever it is, from the same count as the top tiers' place). The rows and the count are
  * the same for everyone, so this Worker keeps them `LADDER.cacheSeconds`; your standing is read for you each time, never kept, and
  * your own row goes into your copy of the list fresh (`ladderFor`). Left out of the list and the count: banned players, players
- * under fair-play review, the engine pool and test accounts (`LEFT_OUT`); residents are in. A left-out viewer sees the ladder as ever.
+ * under fair-play review, the engine pool, test accounts and closed accounts (`LEFT_OUT`; a closed one is seen as a deleted one, Dec 2);
+ * residents are in. A left-out viewer sees the ladder as ever.
  */
 
 const PLACED = RANKED_1V1.placements.games;
@@ -28,15 +31,65 @@ export const LADDER_ROWS_SQL = `SELECT r.user_id, r.ladder, r.games, r.wins, r.l
   FROM ranked_1v1 r JOIN users u ON u.id = r.user_id
   WHERE ${ON_LADDER} ORDER BY r.ladder DESC, r.user_id DESC LIMIT ?`;
 
+/**
+ * A mode rank's (50 v 50 since PR 3, Squads since PR 4, Nov 30; ranked_modes): a ladder exists only once its placements are done
+ * (mode-ranks-schema.ts), so `ladder IS NOT NULL` (ranked_modes_board's own WHERE) is the whole test. 1st places as its wins; no losses,
+ * draws or streak are kept.
+ */
+export const modeLadderRowsSql = (mode: RankMode) => `SELECT r.user_id, r.ladder, r.games, r.wins, 0 AS losses, 0 AS draws, 0 AS streak, u.name, u.email
+  FROM ranked_modes r JOIN users u ON u.id = r.user_id
+  WHERE r.mode = '${mode}' AND r.ladder IS NOT NULL AND r.user_id NOT IN ${LEFT_OUT} ORDER BY r.ladder DESC, r.user_id DESC LIMIT ?`;
+export const CROWD_LADDER_ROWS_SQL = modeLadderRowsSql("crowd");
+
 type Stored = { user_id: string; ladder: number; games: number; wins: number; losses: number; draws: number; streak: number | null };
 
+/** Where each mode's ladder comes from: its rows, its count and a ladder's place (the same count), your own row, its rank settings. */
+interface LadderSource {
+  rowsSql: string;
+  shownAbove(sql: Sql, ladder: number | null): Promise<number>;
+  placeOf(sql: Sql, ladder: number): Promise<number>;
+  /** Your stored row (null: none), and whether the rankings leave you out (LEFT_OUT). */
+  you(sql: Sql, userId: string): Promise<(Stored & { left_out: number }) | null>;
+  settings: typeof RANKED_1V1;
+}
+
+const SOURCES: Record<LadderMode, LadderSource> = {
+  "1v1": {
+    rowsSql: LADDER_ROWS_SQL,
+    shownAbove,
+    placeOf,
+    you: (sql, userId) =>
+      sql.first(`SELECT user_id, ladder, games, wins, losses, draws, streak, user_id IN ${LEFT_OUT} AS left_out FROM ranked_1v1 WHERE user_id = ?`, userId),
+    settings: RANKED_1V1,
+  },
+  "50v50": modeSource("crowd"),
+  squads: modeSource("squads"),
+};
+
+/** A mode rank's ladder (ranked_modes, that mode's rows). */
+function modeSource(mode: RankMode): LadderSource {
+  return {
+    rowsSql: modeLadderRowsSql(mode),
+    shownAbove: (sql, ladder) => modeShownAbove(sql, mode, ladder),
+    placeOf: (sql, ladder) => modePlaceOf(sql, mode, ladder),
+    you: (sql, userId) =>
+      sql.first(
+        `SELECT user_id, ladder, games, wins, 0 AS losses, 0 AS draws, 0 AS streak, user_id IN ${LEFT_OUT} AS left_out FROM ranked_modes WHERE user_id = ? AND mode = ?`,
+        userId,
+        mode,
+      ),
+    settings: modeRankSettings(mode),
+  };
+}
+
 /** A stored record as a row: its rank from core's rankView (the place decides the top tiers, as topPlace's would). */
-const rowOf = (r: Stored, name: string, look: LadderRow["look"], place: number): LadderRow => ({
+const rowOf = (r: Stored, name: string, look: LadderRow["look"], place: number, s: typeof RANKED_1V1 = RANKED_1V1): LadderRow => ({
   uid: r.user_id,
   name: seatName(name, "Player"),
   look,
   place,
-  rank: rankView({ games: r.games, ladder: r.ladder, place }),
+  rank: rankView({ games: r.games, ladder: r.ladder, place }, s),
+  games: r.games,
   wins: r.wins,
   losses: r.losses,
   draws: r.draws,
@@ -48,8 +101,9 @@ const rowOf = (r: Stored, name: string, look: LadderRow["look"], place: number):
  * counted down the list (ties share; the same as placeOf's, since a ladder exists only once placements are done). Three reads at most:
  * the rows, the count, and the rows' looks (one batched read: locker.ts looksOf; an admin's admin copies as they wear them).
  */
-export async function ladderTop(sql: Sql, admins: AdminCheck = NO_ADMINS): Promise<Pick<LadderAnswer, "total" | "rows">> {
-  const [stored, count] = await Promise.all([sql.all<Stored & { name: string; email: string | null }>(LADDER_ROWS_SQL, LADDER.size), shownAbove(sql, null)]);
+export async function ladderTop(sql: Sql, admins: AdminCheck = NO_ADMINS, mode: LadderMode = "1v1"): Promise<Pick<LadderAnswer, "total" | "rows">> {
+  const src = SOURCES[mode];
+  const [stored, count] = await Promise.all([sql.all<Stored & { name: string; email: string | null }>(src.rowsSql, LADDER.size), src.shownAbove(sql, null)]);
   const looks = await looksOf(
     sql,
     stored.map((r) => r.user_id),
@@ -59,7 +113,7 @@ export async function ladderTop(sql: Sql, admins: AdminCheck = NO_ADMINS): Promi
   return {
     // (Never fewer than the rows: the two reads aren't one transaction, and a game ending between them moves both.)
     total: Math.max(count, stored.length),
-    rows: stored.map((r, i) => rowOf(r, r.name, looks.get(r.user_id) ?? {}, places[i]!)),
+    rows: stored.map((r, i) => rowOf(r, r.name, looks.get(r.user_id) ?? {}, places[i]!, src.settings)),
   };
 }
 
@@ -75,24 +129,23 @@ export interface Standing {
  * Left-out accounts get theirs too, counted the same way (the engine pool is quiet: its players see their place as ever), and
  * `leftOut` says so, read in this same query (ladderFor puts them in their copy of the list).
  */
-export async function ladderYou(sql: Sql, user: User | null, guestsMayPlay: boolean, admins: AdminCheck = NO_ADMINS): Promise<Standing> {
+export async function ladderYou(sql: Sql, user: User | null, guestsMayPlay: boolean, admins: AdminCheck = NO_ADMINS, mode: LadderMode = "1v1"): Promise<Standing> {
   if (!user) return { you: null, leftOut: false };
-  const r = await sql.first<Stored & { left_out: number }>(
-    `SELECT user_id, ladder, games, wins, losses, draws, streak, user_id IN ${LEFT_OUT} AS left_out FROM ranked_1v1 WHERE user_id = ?`,
-    user.id,
-  );
-  if (r && r.games >= PLACED && r.ladder !== null) {
-    const [place, looks] = await Promise.all([placeOf(sql, r.ladder), looksOf(sql, [user.id], admins(user) ? new Set([user.id]) : new Set())]);
-    return { you: rowOf(r, user.name, looks.get(user.id) ?? {}, place), leftOut: r.left_out === 1 };
+  const src = SOURCES[mode];
+  const placed = src.settings.placements.games;
+  const r = await src.you(sql, user.id);
+  if (r && r.games >= placed && r.ladder !== null) {
+    const [place, looks] = await Promise.all([src.placeOf(sql, r.ladder), looksOf(sql, [user.id], admins(user) ? new Set([user.id]) : new Set())]);
+    return { you: rowOf(r, user.name, looks.get(user.id) ?? {}, place, src.settings), leftOut: r.left_out === 1 };
   }
   if (!isSignedIn(user) && !guestsMayPlay) return { you: null, leftOut: false };
-  return { you: { placement: { played: Math.min(r?.games ?? 0, PLACED), of: PLACED } }, leftOut: false };
+  return { you: { placement: { played: Math.min(r?.games ?? 0, placed), of: placed } }, leftOut: false };
 }
 
 type Top = Pick<LadderAnswer, "total" | "rows">;
 
 /** A shown row at another place: its rank counted again for it (a top tier goes by place), as the list would have read it. */
-const movedTo = (r: LadderRow, place: number): LadderRow => ({ ...r, place, rank: rankView({ games: PLACED, ladder: r.rank.ladder, place }) });
+const movedTo = (r: LadderRow, place: number, s: typeof RANKED_1V1 = RANKED_1V1): LadderRow => ({ ...r, place, rank: rankView({ games: s.placements.games, ladder: r.rank.ladder, place }, s) });
 
 /**
  * Your copy of the ladder (M1 and m4 of the Nov 25 review): the shared top (kept up to a minute, without left-out players) with your
@@ -103,7 +156,7 @@ const movedTo = (r: LadderRow, place: number): LadderRow => ({ ...r, place, rank
  * kept rows, or new to a ladder the list holds whole); then the list is cut to `LADDER.size`. Signed out, a guest, or in placements:
  * the shared top as it is.
  */
-export function ladderFor(top: Top, { you, leftOut }: Standing): Top {
+export function ladderFor(top: Top, { you, leftOut }: Standing, mode: LadderMode = "1v1"): Top {
   if (!you || "placement" in you) return top;
   const mine = you.rank.ladder!;
   const kept = top.rows.find((r) => r.uid === you.uid);
@@ -118,7 +171,7 @@ export function ladderFor(top: Top, { you, leftOut }: Standing): Top {
       placed = true;
     }
     const by = (mine > l ? 1 : 0) - (was !== null && was > l ? 1 : 0);
-    rows.push(by ? movedTo(r, r.place + by) : r);
+    rows.push(by ? movedTo(r, r.place + by, SOURCES[mode].settings) : r);
   }
   const whole = top.rows.length < LADDER.size;
   if (whole && !placed) rows.push(you);
@@ -138,16 +191,19 @@ export const forgetLadderTops = () => tops.clear();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 /**
- * `GET /api/ladder?mode=1v1` (null for any other path). The rows and count kept in this Worker (`tops`) or read and kept; your
- * standing read for you, and your copy of the list made with it (ladderFor). Any other mode: 404 (50 v 50 and Squads have no ranks of
- * their own yet; their tabs say so).
+ * `GET /api/ladder?mode=1v1`, `?mode=50v50` or `?mode=squads` (null for any other path). The rows and count kept in this Worker (`tops`)
+ * or read and kept; your standing read for you, and your copy of the list made with it (ladderFor). A mode rank's only while it's
+ * recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on, and while PAUSE_MODE_RANKS rests it). Any other
+ * mode, or a mode rank's while it's off: 404.
  */
-export async function handleLadder(request: Request, env: AccountEnv & AdminEnv, now = Date.now()): Promise<Response | null> {
+export async function handleLadder(request: Request, env: AccountEnv & AdminEnv & { TEST_SWITCHES?: string }, now = Date.now()): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/ladder") return null;
   if (request.method !== "GET") return json({ message: "Not found" }, 404);
-  const mode = url.searchParams.get("mode") ?? "1v1";
-  if (mode !== "1v1") return json({ message: "That mode has no ladder yet." }, 404);
+  const asked = url.searchParams.get("mode") ?? "1v1";
+  const rankMode = asked === "50v50" ? "crowd" : asked === "squads" ? "squads" : null;
+  if (asked !== "1v1" && !(rankMode && modeRanksOn(env, rankMode, now))) return json({ message: "That mode has no ladder yet." }, 404);
+  const mode = asked as LadderMode;
   if (!env.DB) return json({ message: "The ladder isn't available here." }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
@@ -155,11 +211,11 @@ export async function handleLadder(request: Request, env: AccountEnv & AdminEnv,
   const top = async (): Promise<Top> => {
     const kept = tops.get(mode);
     if (kept && now - kept.at < LADDER.cacheSeconds * 1000) return kept.top;
-    const fresh = await ladderTop(sql, admins);
+    const fresh = await ladderTop(sql, admins, mode);
     tops.set(mode, { at: now, top: fresh });
     return fresh;
   };
-  const [shared, standing] = await Promise.all([top(), userFromToken(sql, readCookie(request, SESSION_COOKIE), now).then((u) => ladderYou(sql, u, !signInRequired(env), admins))]);
-  const answer: LadderAnswer = { season: LADDER.season, mode, ...ladderFor(shared, standing), you: standing.you };
+  const [shared, standing] = await Promise.all([top(), userFromToken(sql, readCookie(request, SESSION_COOKIE), now).then((u) => ladderYou(sql, u, !signInRequired(env), admins, mode))]);
+  const answer: LadderAnswer = { season: LADDER.season, mode, ...ladderFor(shared, standing, mode), you: standing.you };
   return json(answer);
 }

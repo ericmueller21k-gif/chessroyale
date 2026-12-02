@@ -454,4 +454,12 @@ export const GARDENER_UI = {
   // His watering was his whole turn: no move to show.
   noMove: (boss) => (boss.powers?.garden?.water && boss.powers.garden.water.at === boss.crowdMoves && !boss.lastMove ? waterLine(boss) : null),
   board: (p) => ({ over: <GardenLayer {...p} /> }),
+  // (The position before his watering until each outcome's cue (a piece a killer plant eats, until its snap; a grown piece, until its
+  // pop, which pops in); the board shows the rest as it fades and appears.)
+  shownBoard: ({ boss, moments, now, fen }) => gardenerFen(boss, moments, now, fen),
+  // (His tosses, watering and reactions, and the seeds, sweep and plants on the board.)
+  prewarm: (ch) => {
+    if (ch.id === "gardener") prewarmGardener(ch.name);
+  },
+  reset: () => resetGarden(),
 } satisfies BossUi;

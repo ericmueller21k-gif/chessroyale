@@ -12,7 +12,7 @@
  * your dot moves (`MapDot.place`: a CSS transform, set only when it moves by a quarter pixel or turns by half a degree). Nothing is
  * allocated on a frame. On or off is remembered per device (`mapOn`, on by default).
  */
-import { N } from "./camera.ts";
+import { TOWN_D, TOWN_W } from "./camera.ts";
 import { STREET_COLISEUM, STREET_GROUND, STREET_GROUND_KEY, STREET_HOMES, STREET_LOTS, STREET_PARK } from "./street.ts";
 
 /** A box in the town's box's pixels (the chips and the test hooks' tap points keep off it). */
@@ -29,9 +29,9 @@ const K = STREET_GROUND_KEY;
 /** The map's body: rows 0 .. `top` - 1 (the last row with anything on it but the grove and the Colosseum, and one more). */
 export const MAP_TOP: number = (() => {
   let top = 0;
-  for (let r = 0; r < N; r++)
-    for (let c = 0; c < N; c++) {
-      const g = STREET_GROUND[r * N + c];
+  for (let r = 0; r < TOWN_D; r++)
+    for (let c = 0; c < TOWN_W; c++) {
+      const g = STREET_GROUND[r * TOWN_W + c];
       if (g !== K.g && g !== K.A) top = r + 1;
     }
   return top;
@@ -40,7 +40,7 @@ export const MAP_TOP: number = (() => {
 export const MAP_BAND = { c0: STREET_COLISEUM.c0, w: STREET_COLISEUM.size, sq: 1 } as const;
 
 /** The map's size in squares: the town's width, and its body's rows with the band over them. */
-export const MAP_W = N;
+export const MAP_W = TOWN_W;
 export const MAP_H = MAP_TOP + MAP_BAND.sq;
 
 /** The scale (px a square) a map `width` px wide draws at. */
@@ -54,7 +54,7 @@ export const mapHeight = (width: number): number => Math.round(mapScale(width) *
  * on the top edge. Writes into `out`.
  */
 export function mapPoint(x: number, y: number, s: number, out: { x: number; y: number }): void {
-  const xx = ((((x + 0.5) % N) + N) % N) * s;
+  const xx = ((((x + 0.5) % TOWN_W) + TOWN_W) % TOWN_W) * s;
   const yy = (MAP_BAND.sq + MAP_TOP - 0.5 - y) * s;
   out.x = xx;
   out.y = Math.max(MAP_BAND.sq * s, Math.min(MAP_H * s, yy));
@@ -81,10 +81,10 @@ export function drawMap(g: CanvasRenderingContext2D, s: number): void {
   for (let r = 0; r < MAP_TOP; r++) {
     const y = top + (MAP_TOP - 1 - r) * s;
     let c = 0;
-    while (c < N) {
-      const k = STREET_GROUND[r * N + c]!;
+    while (c < TOWN_W) {
+      const k = STREET_GROUND[r * TOWN_W + c]!;
       let e = c + 1;
-      while (e < N && STREET_GROUND[r * N + e] === k) e++;
+      while (e < TOWN_W && STREET_GROUND[r * TOWN_W + e] === k) e++;
       g.fillStyle = MAP_COLORS.ground[k] ?? MAP_COLORS.ground[K.g]!;
       g.fillRect(c * s, y, (e - c) * s + 0.5, s + 0.5);
       c = e;

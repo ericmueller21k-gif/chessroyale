@@ -1064,7 +1064,7 @@ function CutOut({
             <span class="co-btn-sub">your place stands</span>
           </button>
         </div>
-        <p class="co-note muted small">Spectating: the live board, who's left and the scores. Leave any time from ⚙.</p>
+        <p class="co-note muted small">You're watching the live board, who's left and the scores. Leave any time from ⚙.</p>
       </div>
     </div>
   );
