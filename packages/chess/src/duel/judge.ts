@@ -5,7 +5,8 @@
  * (which works each report out again with the same code, so two honest devices' answers are identical: the browser engine is
  * deterministic, reports/judge-determinism.md).
  */
-import { DEFAULT_SETTINGS, FAIRPLAY, duelScoredClasses, type DuelMove } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
+import { duelScoredClasses, type DuelMove } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves } from "../rules.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { judgedBoard, type JudgeJob, type JudgeReport } from "../judge.ts";

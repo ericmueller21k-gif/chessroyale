@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, matchSignals, playerLevel, type FairMove } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { matchSignals, playerLevel, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, recordFairPlay, setCase } from "../src/fairplay.ts";
 import { handleAdmin, poolExport, poolHint, poolPlayers } from "../src/admin.ts";

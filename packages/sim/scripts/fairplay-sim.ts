@@ -18,28 +18,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import {
-  CROWD_KNOCKOUTS,
-  CROWD_STAGE_ROUNDS,
-  FAIRPLAY,
-  RATING_CURVE,
-  atBanBar,
-  looksHuman,
-  honestChance,
-  matchSignals,
-  moveEvidence,
-  mulberry32,
-  playerLevel,
-  referenceStrength,
-  skipReason,
-  crowdRate,
-  type FairLevel,
-  type FairLevels,
-  type FairMove,
-  type FairScore,
-  type FairSignals,
-  type FairSummary,
-} from "@chessroyale/core";
+import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, RATING_CURVE, mulberry32 } from "@chessroyale/core";
+import { atBanBar, looksHuman, honestChance, matchSignals, moveEvidence, playerLevel, referenceStrength, skipReason, crowdRate, type FairLevel, type FairLevels, type FairMove, type FairScore, type FairSignals, type FairSummary } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, MAIA_RATINGS, type MaiaEntry } from "./fairplay-maia.ts";

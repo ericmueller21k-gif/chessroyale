@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Lobby server: a Cloudflare Worker with one Durable Object per lobby.",
   "dependencies": {
+    "@chessroyale/anticheat": "*",
     "@chessroyale/chess": "*",
     "@chessroyale/core": "*",
     "@cloudflare/containers": "^0.3.7"

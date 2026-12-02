@@ -36,32 +36,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import {
-  FAIRPLAY,
-  RANKED_1V1,
-  duelAboveBar,
-  duelAnchor,
-  duelDeepGroup,
-  duelFastGame,
-  duelRatios,
-  duelGameLevel,
-  duelHonest,
-  duelHumanClasses,
-  duelLevel,
-  duelMixture,
-  duelMoveEvidence,
-  duelMoveRatio,
-  duelOutcome,
-  duelScoredClasses,
-  duelSkip,
-  duelStrengths,
-  glickoUpdate,
-  mulberry32,
-  type DuelGameInput,
-  type DuelLevel,
-  type DuelMove,
-  type DuelSettings,
-} from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, glickoUpdate, mulberry32 } from "@chessroyale/core";
+import { duelAboveBar, duelAnchor, duelDeepGroup, duelFastGame, duelRatios, duelGameLevel, duelHonest, duelHumanClasses, duelLevel, duelMixture, duelMoveEvidence, duelMoveRatio, duelOutcome, duelScoredClasses, duelSkip, duelStrengths, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, type MaiaEntry } from "./fairplay-maia.ts";

@@ -9,7 +9,8 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";

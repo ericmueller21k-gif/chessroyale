@@ -13,7 +13,8 @@
  * container instance ("fairplay-1", fairplay-engine.ts), so a match's re-checks never wait behind it.
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
-import { FAIRPLAY, matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 

@@ -82,6 +82,7 @@
     "packages/server/src/admin.ts",
     "packages/server/src/*-schema.ts",
     "packages/server/src/fairplay*.ts",
+    "packages/anticheat/src/**",
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
     "packages/server/src/boss-tokens.ts",

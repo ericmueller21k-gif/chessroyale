@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, RANKED_1V1, duelAnchorLevel } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { duelAnchorLevel } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";

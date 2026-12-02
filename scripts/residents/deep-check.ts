@@ -5,7 +5,7 @@
  * more, then Maia's next likeliest), and Maia's chances summed over the group's own classes (near the best, good), as the devices' moves
  * are priced. Its own module, so the tests prove it with stand-ins for the engines.
  */
-import { duelDeepGroup, duelScoredClasses } from "@chessroyale/core";
+import { duelDeepGroup, duelScoredClasses } from "@chessroyale/anticheat";
 import type { HumanUciEngine, MoveScore } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
 

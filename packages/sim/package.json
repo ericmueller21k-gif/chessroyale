@@ -4,5 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Milestone 2: simulated 32-bot matches and the playtest report.",
-  "dependencies": { "@chessroyale/core": "*", "@chessroyale/chess": "*" }
+  "dependencies": {
+    "@chessroyale/anticheat": "*",
+    "@chessroyale/chess": "*",
+    "@chessroyale/core": "*"
+  }
 }

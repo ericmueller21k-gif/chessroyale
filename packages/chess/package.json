@@ -13,6 +13,7 @@
     "./data/*": "./data/*"
   },
   "dependencies": {
+    "@chessroyale/anticheat": "*",
     "chess.js": "^1.4.0",
     "stockfish": "^19.0.0"
   }

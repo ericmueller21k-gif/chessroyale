@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, FAIRPLAY, floorBossCount, floorStrength, towerPool, type FairMove } from "@chessroyale/core";
+import { BATTLE_TOWER, FAIRPLAY, floorBossCount, floorStrength, towerPool } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";

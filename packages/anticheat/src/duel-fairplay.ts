@@ -12,7 +12,7 @@
  * against its own bar. Within Maia's range the deep check's numbers replace the devices' for the games it read; past it a game it read is
  * read twice, as the devices' numbers and as its own, and the higher level stands (`deep.inRange`; the #1127 review's S2).
  */
-import { FAIRPLAY, RANKED_1V1 } from "./settings.ts";
+import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { matchPerf, nearBest, skipReason, type FairMove, type SkipReason } from "./fairplay.ts";
 
 /** One of a player's moves in a ranked 1 v 1 game, as checked: by the judge's search (both devices, or our program), or by the deep check. */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, atBanBar, matchSignals, newAccountPool, type FairMove } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { atBanBar, matchSignals, newAccountPool, type FairMove } from "@chessroyale/anticheat";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { createGuest, createSession, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, eligibleForRanked, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";

@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  FAIRPLAY,
-  crowdRate,
-  honestChance,
-  moveEvidence,
-  matchPerf,
-  matchSignals,
-  nearBest,
-  playerLevel,
-  ratingForLoss,
-  sustainedStrength,
-  referenceStrength,
-  skipReason,
-  spearman,
-  type FairMove,
-} from "../src/index.ts";
+import { FAIRPLAY, ratingForLoss } from "@chessroyale/core";
+import { crowdRate, honestChance, moveEvidence, matchPerf, matchSignals, nearBest, playerLevel, sustainedStrength, referenceStrength, skipReason, spearman, type FairMove } from "../src/index.ts";
 
 const S = FAIRPLAY.signals;
 
