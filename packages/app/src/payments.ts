@@ -1,9 +1,10 @@
-import { BUY_LINES, PAYMENTS, buyBandOf, type BuyStatus } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, buyBandOf, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, refreshProfile } from "./account.ts";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
- * the server's answer (`GET /api/buy`, core's BuyStatus) as it is, with no rule of its own: every greyed line is the server's. The
+ * the server's answer (`GET /api/buy`, core's BuyStatus) as it is, with no rule of its own: every greyed line is the server's, and every
+ * pack's coins and price are the server's too (packRows; review M2), so a cached app never shows a price the server won't charge. The
  * checkout is a stand-in until PR 8 (`checkout` below is the one function PR 8 replaces with Stripe's).
  */
 
@@ -18,12 +19,15 @@ export const COIN_WORDS = {
   notes:
     "Everything in HunChess can be earned by playing. Coins and items are cosmetic and have no cash value. Please don't spend money you can't afford to lose. Every purchase helps pay for running HunChess, and we appreciate it.",
   refundsTitle: "Refunds",
+  // (Review m2: 14 days from buying, not from the profile; the 2 item returns are for the account's whole life, Eric, Dec 2: "2 refunds
+  // per account".)
   refunds:
-    "Coins you haven't spent can be refunded within 14 days from your profile, no questions asked. You can also return up to 2 items you bought with coins for your coins back.",
+    "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
   problemTitle: "Something wrong with a payment?",
   problem:
     "Email support@hunchess.com with your order number and we'll make it right. Please ask us before filing a chargeback with your bank: each one costs us a fee, and we'll refund you faster anyway.",
   firstPurchase: "Your coins are in. Your refundable balance is always in your profile.",
+  // TODO(payments PR 8): the stand-in checkout's words go with it (Coins.tsx FakeCheckout, the server's fakeCheckout and /api/buy/fake).
   fakeTitle: "Test checkout",
   fake: "Payments aren't connected yet, so this stands in for the payment page. No money is charged.",
   fakeOff: "Test payments are off on this site.",
@@ -48,11 +52,12 @@ export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 /** A count as players read it ("1,100"). */
 export const count = (n: number): string => n.toLocaleString("en-US");
 
-/** The profile's line (Eric, Nov 17: "total coins, refundable coins"). Refundable is `null` while it loads. */
-export const profileLine = (coins: number, refundable: number | null): string => `Total coins ${count(coins)} · Refundable ${refundable === null ? "…" : count(refundable)}`;
-
-/** A purchase's order number: its ledger reference, in capitals and fours, so it reads aloud and copies cleanly ("3F9A-0C21-…"). */
-export const orderNumber = (ref: string): string => (ref.toUpperCase().match(/.{1,4}/g) ?? []).join("-");
+/**
+ * The profile's line (Eric, Nov 17: "total coins, refundable coins"), both from the one read of GET /api/buy/purchases (review m3: never
+ * the profile's coins beside it, which can be older). `null` while it loads, or when it didn't load: "…" for both.
+ */
+export const profileLine = (read: { coins: number; refundable: number } | null): string =>
+  read ? `Total coins ${count(read.coins)} · Refundable ${count(read.refundable)}` : "Total coins … · Refundable …";
 
 /** A purchase's status as the Purchases page says it. */
 export const statusWord = (status: string): string =>
@@ -62,13 +67,26 @@ export const statusWord = (status: string): string =>
  * What a tap on a pack's Buy does, from the server's answer: show its greyed line (and, while held, count the tap), ask the band
  * question first, or go to the checkout. `null` status: still loading, so nothing.
  */
-export type PackTap = { kind: "line"; line: string; held: boolean } | { kind: "band" } | { kind: "checkout" } | { kind: "wait" };
+export type PackTap = { kind: "line"; line: string; held: boolean } | { kind: "band" } | { kind: "checkout"; pack: BuyPack } | { kind: "wait" };
 export function packTap(status: BuyStatus | null, packId: string): PackTap {
   if (!status) return { kind: "wait" };
   const pack = status.packs.find((p) => p.id === packId);
   if (!pack) return { kind: "line", line: BUY_LINES.noPack, held: false };
   if (pack.line) return { kind: "line", line: pack.line, held: status.held };
-  return status.askBand ? { kind: "band" } : { kind: "checkout" };
+  // (The checkout gets the server's pack, its coins and price: review M2.)
+  return status.askBand ? { kind: "band" } : { kind: "checkout", pack };
+}
+
+/**
+ * The packs the coin screen draws (review M2). Once the server has answered: its packs, with its coins and prices, in its order, each
+ * greyed when it has a line; then any pack this app knows that the answer left out, greyed (a tap says "That coin pack isn't sold."),
+ * so the box keeps its size. While loading: this app's packs, all greyed, as placeholders that hold the place.
+ */
+export function packRows(status: BuyStatus | null): { pack: { id: string; coins: number; cents: number }; greyed: boolean }[] {
+  if (!status) return PAYMENTS.packs.map((pack) => ({ pack, greyed: true }));
+  const sold = status.packs.map((pack) => ({ pack, greyed: !!pack.line }));
+  const gone = PAYMENTS.packs.filter((p) => !status.packs.some((x) => x.id === p.id)).map((pack) => ({ pack, greyed: true }));
+  return [...sold, ...gone];
 }
 
 /** A held tap is posted at most once a minute from here too (the server counts one a minute anyway). */

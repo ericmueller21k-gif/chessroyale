@@ -8,7 +8,8 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, saveEmailChoices, signOut, tooYoung } from "../account.ts";
+import { account, limitedGuest, saveEmailChoices, signOut, tooYoung } from "../account.ts";
+import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
@@ -458,7 +459,8 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           ) : (
             <p class="fd-note">You're a guest on this device.</p>
           )}
-          <button type="button" class="fd-row-link" onClick={() => setPurchases(true)}>
+          {/* (A guest where sign-in is set up: greyed, and a tap opens the sign-up prompt. Review m1.) */}
+          <button type="button" class={`fd-row-link settings-purchases${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setPurchases(true)}>
             Purchases: what you've bought and each order number ›
           </button>
           {purchases && <PurchasesSheet onClose={() => setPurchases(false)} />}

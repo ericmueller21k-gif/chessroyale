@@ -1,11 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, type BuyStatus } from "@chessroyale/core";
-import { account } from "../account.ts";
+import { BUY_LINES, MONTHS, birthYears, capLine, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { account, limitedGuest } from "../account.ts";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { play } from "../sound.ts";
+import { guestTap } from "../signup-prompt.ts";
 import { useAccount } from "./Profile.tsx";
 import {
   COIN_WORDS,
@@ -18,7 +19,7 @@ import {
   heldTapDue,
   loadBuy,
   loadPurchases,
-  orderNumber,
+  packRows,
   packTap,
   playLine,
   price,
@@ -124,8 +125,12 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
   );
 }
 
-/** The stand-in for Stripe's payment page until PR 8 (payments.ts `checkout`): Pay greyed where the server's test switches are off. */
-function FakeCheckout({ pack, onPaid, onCancel }: { pack: { id: string; coins: number; cents: number }; onPaid: (r: { coins: number; first: boolean }) => void; onCancel: () => void }) {
+/**
+ * The stand-in for Stripe's payment page until PR 8 (payments.ts `checkout`): Pay greyed where the server's test switches are off. It
+ * shows the server's pack, its coins and price (review M2). TODO(payments PR 8): deleted with COIN_WORDS.fake* and the server's
+ * fakeCheckout.
+ */
+function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: { coins: number; first: boolean }) => void; onCancel: () => void }) {
   const on = !!account().config?.testSwitches;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(on ? null : COIN_WORDS.fakeOff);
@@ -160,13 +165,14 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: { id: string; coins: n
   );
 }
 
-type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "checkout"; pack: string } | { kind: "first" } | null;
+type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "checkout"; pack: BuyPack } | { kind: "first" } | null;
 
 /**
  * The coin screen (payments PR 7, Dec 2; the design's section 10): "Play to earn" first, then the packs, each with "or about N games of
  * play" and its Buy greyed with the server's line when it can't be bought (a tap shows the line), then the notes. Opened from the coin
  * count in the shop. The heads-up comes first until it's ticked away. Every pack is drawn from the first frame (greyed while the answer
- * loads), and each box keeps its size, so nothing moves as it arrives.
+ * loads), and each box keeps its size, so nothing moves as it arrives. Once it's in, the packs are the server's, with its coins and
+ * prices (payments.ts packRows; review M2).
  */
 export function CoinsScreen({ onBack }: { onBack: () => void }) {
   const { profile } = useAccount();
@@ -199,12 +205,11 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
     } else if (t.kind === "band") setMoment({ kind: "band", pack: packId });
     else if (t.kind === "checkout") {
       play("menuSelect");
-      setMoment({ kind: "checkout", pack: packId });
+      setMoment({ kind: "checkout", pack: t.pack });
     }
   };
   // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
   const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? COIN_WORDS.tapPrice : "Loading…");
-  const packOf = (id: string) => PAYMENTS.packs.find((p) => p.id === id)!;
   return (
     <div class="fd-page coins-page">
       <header class="fd-page-head">
@@ -228,22 +233,18 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
           {lead}
         </p>
         <div class="coins-packs">
-          {PAYMENTS.packs.map((p) => {
-            const mine = status?.packs.find((x) => x.id === p.id);
-            const greyed = !status || !!mine?.line;
-            return (
-              <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}`} data-pack={p.id}>
-                <Coin size={32} />
-                <div class="coins-pack-text">
-                  <strong>{count(p.coins)} coins</strong>
-                  <span>{playLine(p.coins)}</span>
-                </div>
-                <button type="button" class="fd-btn small coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
-                  {price(p.cents)}
-                </button>
+          {packRows(status).map(({ pack: p, greyed }) => (
+            <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}`} data-pack={p.id}>
+              <Coin size={32} />
+              <div class="coins-pack-text">
+                <strong>{count(p.coins)} coins</strong>
+                <span>{playLine(p.coins)}</span>
               </div>
-            );
-          })}
+              <button type="button" class="fd-btn small coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
+                {price(p.cents)}
+              </button>
+            </div>
+          ))}
         </div>
         <p class="fd-note coins-tax">Prices are in US dollars, before any sales tax.</p>
       </section>
@@ -265,17 +266,19 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
           onCancel={() => setMoment(null)}
           onAnswer={(s) => {
             setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));
-            const line = s.packs.find((x) => x.id === moment.pack)?.line;
-            if (line) {
-              setNote(line);
+            // (The new answer decides, as a tap would: its line, or the checkout with its pack.)
+            const t = packTap(s, moment.pack);
+            if (t.kind === "checkout") setMoment({ kind: "checkout", pack: t.pack });
+            else {
+              if (t.kind === "line") setNote(t.line);
               setMoment(null);
-            } else setMoment({ kind: "checkout", pack: moment.pack });
+            }
           }}
         />
       )}
       {moment?.kind === "checkout" && (
         <FakeCheckout
-          pack={packOf(moment.pack)}
+          pack={moment.pack}
           onCancel={() => setMoment(null)}
           onPaid={(r) => {
             play("menuSelect");
@@ -306,8 +309,7 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
  * order number, date, price, coins and status, newest first. PR 9 adds each one's Refund button.
  */
 export function PurchasesSheet({ onClose }: { onClose: () => void }) {
-  const coins = useAccount().profile?.shop?.coins ?? 0;
-  const [data, setData] = useState<{ refundable: number; purchases: PurchaseLine[] } | null>(null);
+  const [data, setData] = useState<{ coins: number; refundable: number; purchases: PurchaseLine[] } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -321,7 +323,7 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
   }, []);
   return (
     <Sheet id="purchases-title" title="Purchases" onClose={onClose} class="purchases-sheet">
-      <p class="purchases-line">{profileLine(coins, data?.refundable ?? null)}</p>
+      <p class="purchases-line">{profileLine(data)}</p>
       {failed ? (
         <p class="fd-error">{failed}</p>
       ) : !data ? (
@@ -343,7 +345,7 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
                 <span class={`purchase-status s-${p.status}`}>{statusWord(p.status)}</span>
               </div>
               <div class="purchase-order">
-                Order <code>{orderNumber(p.order)}</code>
+                Order <code>{p.order}</code>
               </div>
             </li>
           ))}
@@ -353,28 +355,31 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Your own profile's coin line (Eric, Nov 17): "Total coins N · Refundable N"; a tap opens Purchases. */
+/**
+ * Your own profile's coin line (Eric, Nov 17): "Total coins N · Refundable N", both from one read (review m3; "…" while it loads or if it
+ * fails); a tap opens Purchases. A guest where sign-in is set up sees it greyed, and a tap opens the sign-up prompt (review m1, as Open
+ * locker beside it).
+ */
 export function ProfileCoinLine() {
   const { profile } = useAccount();
-  const coins = profile?.shop?.coins ?? 0;
-  const signedIn = !!profile?.user.signedIn;
-  const [refundable, setRefundable] = useState<number | null>(signedIn ? null : 0);
+  // (Read again when the coins change: a purchase, a spend.)
+  const coins = profile?.shop?.coins;
+  const [read, setRead] = useState<{ coins: number; refundable: number } | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!signedIn) return setRefundable(0);
     let live = true;
     loadPurchases().then(
-      (d) => live && setRefundable(d.refundable),
-      () => live && setRefundable(0),
+      (d) => live && setRead({ coins: d.coins, refundable: d.refundable }),
+      () => live && setRead(null),
     );
     return () => {
       live = false;
     };
-  }, [signedIn, coins]);
+  }, [coins]);
   return (
     <>
-      <button type="button" class="fd-row-link profile-coin-line" onClick={() => setOpen(true)}>
-        <Coin size={18} /> {profileLine(coins, refundable)} ›
+      <button type="button" class={`fd-row-link profile-coin-line${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setOpen(true)}>
+        <Coin size={18} /> {profileLine(read)} ›
       </button>
       {open && <PurchasesSheet onClose={() => setOpen(false)} />}
     </>

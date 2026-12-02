@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyAnswer, capLine, type BuyFacts } from "@chessroyale/core";
-import { COIN_WORDS, earnLine, gamesOfPlay, heldTapDue, orderNumber, packTap, playLine, price, profileLine, statusWord } from "../src/payments.ts";
+import { COIN_WORDS, earnLine, gamesOfPlay, heldTapDue, packRows, packTap, playLine, price, profileLine, statusWord } from "../src/payments.ts";
 
 /** The coin screen's logic (payments PR 7, Dec 2; src/payments.ts, screens/Coins.tsx): it renders the server's answer with no rule of its own. */
 
@@ -21,7 +21,7 @@ describe("each pack's tap follows the server's answer", () => {
   it("loading: nothing; buyable: the checkout; band due: the question first; greyed: its line", () => {
     const id = PAYMENTS.packs[0]!.id;
     expect(packTap(null, id)).toEqual({ kind: "wait" });
-    expect(packTap(buyAnswer(facts({}), NOW), id)).toEqual({ kind: "checkout" });
+    expect(packTap(buyAnswer(facts({}), NOW), id)).toEqual({ kind: "checkout", pack: { ...PAYMENTS.packs[0]!, line: null } });
     expect(packTap(buyAnswer(facts({ band: null, bandAt: null }), NOW), id)).toEqual({ kind: "band" });
     for (const [f, line] of [
       [{ signedIn: false }, BUY_LINES.guest],
@@ -40,7 +40,27 @@ describe("each pack's tap follows the server's answer", () => {
   it("16-17: greyed per pack past the month's money left, the rest buyable", () => {
     const status = buyAnswer(facts({ band: "16-17", spentCents: 4000 }), NOW);
     const taps = PAYMENTS.packs.map((p) => packTap(status, p.id));
-    expect(taps).toEqual(PAYMENTS.packs.map((p) => (p.cents <= 1000 ? { kind: "checkout" } : { kind: "line", line: capLine(1000), held: false })));
+    expect(taps).toEqual(PAYMENTS.packs.map((p) => (p.cents <= 1000 ? { kind: "checkout", pack: { ...p, line: null } } : { kind: "line", line: capLine(1000), held: false })));
+  });
+
+  it("the packs drawn are the server's once it answers (its coins and prices, a pack it left out greyed); the app's only as placeholders while loading (review M2)", () => {
+    // Loading: the app's packs, all greyed.
+    expect(packRows(null)).toEqual(PAYMENTS.packs.map((pack) => ({ pack, greyed: true })));
+    // A deploy changed the first pack (250 coins for $2.49) and dropped the last; this app is older.
+    const [first, ...rest] = buyAnswer(facts({}), NOW).packs;
+    const status = { ...buyAnswer(facts({}), NOW), packs: [{ ...first!, coins: 250, cents: 249 }, ...rest.slice(0, -1)] };
+    const rows = packRows(status);
+    expect(rows.map((r) => [r.pack.id, r.pack.coins, r.pack.cents, r.greyed])).toEqual([
+      [first!.id, 250, 249, false],
+      ...rest.slice(0, -1).map((p) => [p.id, p.coins, p.cents, false]),
+      [PAYMENTS.packs.at(-1)!.id, PAYMENTS.packs.at(-1)!.coins, PAYMENTS.packs.at(-1)!.cents, true],
+    ]);
+    // The checkout gets the server's pack, and the dropped one's tap says it isn't sold.
+    expect(packTap(status, first!.id)).toEqual({ kind: "checkout", pack: { ...first!, coins: 250, cents: 249 } });
+    expect(packTap(status, PAYMENTS.packs.at(-1)!.id)).toEqual({ kind: "line", line: BUY_LINES.noPack, held: false });
+    // A greyed line from the server greys its pack.
+    const capped = buyAnswer(facts({ band: "16-17", spentCents: 4000 }), NOW);
+    expect(packRows(capped).map((r) => r.greyed)).toEqual(PAYMENTS.packs.map((p) => p.cents > 1000));
   });
 
   it("a held tap is posted at most once a minute", () => {
@@ -58,12 +78,11 @@ describe("the words and numbers", () => {
     expect(playLine(10)).toBe("or about 1 game of play");
     expect(earnLine()).toContain("about 140 an hour");
   });
-  it("prices with cents; the profile's line; order numbers in fours; statuses", () => {
+  it("prices with cents; the profile's line from one read ('…' while loading or failed: review m3); statuses", () => {
     expect(PAYMENTS.packs.map((p) => price(p.cents))).toEqual(["$1.99", "$4.99", "$9.99", "$19.99", "$49.99"]);
     expect(price(500)).toBe("$5.00");
-    expect(profileLine(12345, 520)).toBe("Total coins 12,345 · Refundable 520");
-    expect(profileLine(0, null)).toBe("Total coins 0 · Refundable …");
-    expect(orderNumber("3f9a0c21b7e4d5a6f0e1c2b3")).toBe("3F9A-0C21-B7E4-D5A6-F0E1-C2B3");
+    expect(profileLine({ coins: 12345, refundable: 520 })).toBe("Total coins 12,345 · Refundable 520");
+    expect(profileLine(null)).toBe("Total coins … · Refundable …");
     expect([statusWord("paid"), statusWord("refunded"), statusWord("part_refunded"), statusWord("disputed")]).toEqual(["Paid", "Refunded", "Partly refunded", "Charged back"]);
   });
   it("the screen's words are Eric's of Dec 2, word for word", () => {
@@ -73,7 +92,10 @@ describe("the words and numbers", () => {
     expect(COIN_WORDS.notes).toBe(
       "Everything in HunChess can be earned by playing. Coins and items are cosmetic and have no cash value. Please don't spend money you can't afford to lose. Every purchase helps pay for running HunChess, and we appreciate it.",
     );
-    expect(COIN_WORDS.refunds).toContain("within 14 days");
+    // (Review m2: 14 days of buying; 2 item returns in all, for the account's life: Eric, Dec 2.)
+    expect(COIN_WORDS.refunds).toBe(
+      "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
+    );
     expect(COIN_WORDS.problem).toContain("support@hunchess.com with your order number");
   });
 });

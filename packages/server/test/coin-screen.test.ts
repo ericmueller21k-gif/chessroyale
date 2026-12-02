@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS } from "@chessroyale/core";
-import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { DELETED_ID, createGuest, ensureSchema, signInWithIdentity, type User } from "../src/accounts.ts";
+import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
+import { cleanOrder, findOrder, orderNumber } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -34,7 +36,7 @@ async function setup() {
 const asJson = { origin, "content-type": "application/json" };
 
 describe("the heads-up: shown until its box is ticked", () => {
-  it("GET /api/buy says headsUp until POST /api/buy/heads-up (from this site); then never again, a guest's too", async () => {
+  it("GET /api/buy says headsUp until POST /api/buy/heads-up (from this site); then never again; a guest's too, only where sign-in isn't set up", async () => {
     const { d1, call, signedIn, sql } = await setup();
     const env = { DB: d1 };
     const ann = await signedIn("ann@example.com");
@@ -47,12 +49,19 @@ describe("the heads-up: shown until its box is ticked", () => {
     expect(await headsUp(ann.cookie)).toBe(false);
     // (BuyStatus is all still there beside it.)
     expect(await (await call(env, "/api/buy", { cookie: ann.cookie, country: "US" })).json()).toMatchObject({ line: null, askBand: true, headsUp: false });
-    // A guest: shown, and ticked on its guest account.
+    // A guest where sign-in isn't set up (local, a test site without it): shown, and ticked on its guest account.
     const g = await createGuest(sql, Date.now(), "Gus");
     const gc = `hc_session=${g.token}`;
     expect(await headsUp(gc)).toBe(true);
     await call(env, "/api/buy/heads-up", { method: "POST", cookie: gc, headers: { origin } });
     expect(await headsUp(gc)).toBe(false);
+    // Where sign-in is set up, a guest can't tick it (the guest limits, #1130: sign up first), and nothing is stored.
+    const live = { DB: d1, RESEND_API_KEY: "re_test" };
+    const g2 = await createGuest(sql, Date.now(), "Gia");
+    const g2c = `hc_session=${g2.token}`;
+    const refused = await call(live, "/api/buy/heads-up", { method: "POST", cookie: g2c, headers: { origin } });
+    expect([refused.status, ((await refused.json()) as { signUp?: boolean }).signUp]).toEqual([403, true]);
+    expect(await sql.first("SELECT buy_notice_off AS off FROM users WHERE id = ?", g2.user.id)).toEqual({ off: null });
   });
 });
 
@@ -95,9 +104,23 @@ describe("the stand-in checkout and the Purchases page", () => {
       [p520.id, 520, 499, "paid"],
       [p200.id, 200, 199, "paid"],
     ]);
-    // The order number is the purchase's ledger reference (what support finds it by).
-    const refs = await sql.all<{ ref: string }>("SELECT ref FROM purchases ORDER BY created_at DESC");
-    expect(list.purchases.map((p) => p.order).sort()).toEqual(refs.map((r) => r.ref).sort());
+    // The order number comes from the checkout's session (the first 12 bytes of its SHA-256, in fours), never the ledger `ref`
+    // (review M1: deleting the account drops the `ref` so nothing naming the buyer leads to its ledger rows).
+    const rows = await sql.all<{ session_id: string; ref: string }>("SELECT session_id, ref FROM purchases WHERE user_id = ? ORDER BY paid_at DESC", ann.id);
+    expect(list.purchases.map((p) => p.order)).toEqual(await Promise.all(rows.map((r) => orderNumber(r.session_id))));
+    for (const p of list.purchases) expect(p.order).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/);
+    const body = JSON.stringify(list).toLowerCase();
+    for (const r of rows) expect(body).not.toContain(r.ref.toLowerCase());
+
+    // Another account's purchases never show in Ann's list, nor hers in theirs (review M3).
+    const bob = await signedIn("bob@example.com");
+    await call(env, "/api/buy/band", { method: "POST", cookie: bob.cookie, country: "US", headers: asJson, body: JSON.stringify({ band: "18+" }) });
+    const bobPaid = await call(env, "/api/buy/fake", { method: "POST", cookie: bob.cookie, country: "US", headers: asJson, body: JSON.stringify({ pack: p200.id }) });
+    expect(await bobPaid.json()).toEqual({ coins: 200, first: true });
+    const orders = async (cookie: string) => ((await (await call(env, "/api/buy/purchases", { cookie })).json()) as { purchases: { order: string }[] }).purchases.map((p) => p.order);
+    const bobRow = await sql.first<{ session_id: string }>("SELECT session_id FROM purchases WHERE user_id = ?", bob.id);
+    expect(await orders(ann.cookie)).toEqual(list.purchases.map((p) => p.order));
+    expect(await orders(bob.cookie)).toEqual([await orderNumber(bobRow!.session_id)]);
 
     // Refundable for 14 days only; a checkout never paid isn't listed.
     await sql.run("UPDATE purchases SET paid_at = paid_at - ? WHERE pack = ?", 15 * DAY, p200.id);
@@ -105,6 +128,29 @@ describe("the stand-in checkout and the Purchases page", () => {
     const later = (await (await call(env, "/api/buy/purchases", { cookie: ann.cookie })).json()) as { refundable: number; purchases: unknown[] };
     expect(later.refundable).toBe(520);
     expect(later.purchases).toHaveLength(2);
+  });
+
+  it("support finds a purchase by its order number, typed any way, and after the account is deleted (by its session; the ref is gone)", async () => {
+    const { d1, call, signedIn, sql } = await setup();
+    const env = { DB: d1, TEST_SWITCHES: "1" };
+    const ann = await signedIn("ann@example.com");
+    await call(env, "/api/buy/band", { method: "POST", cookie: ann.cookie, country: "US", headers: asJson, body: JSON.stringify({ band: "18+" }) });
+    await call(env, "/api/buy/fake", { method: "POST", cookie: ann.cookie, country: "US", headers: asJson, body: JSON.stringify({ pack: PAYMENTS.packs[1]!.id }) });
+    const [order] = ((await (await call(env, "/api/buy/purchases", { cookie: ann.cookie })).json()) as { purchases: { order: string }[] }).purchases.map((p) => p.order);
+    const row = await sql.first<{ session_id: string; ref: string }>("SELECT session_id, ref FROM purchases WHERE user_id = ?", ann.id);
+    expect(await findOrder(sql, order!)).toMatchObject({ sessionId: row!.session_id, userId: ann.id, pack: PAYMENTS.packs[1]!.id, cents: PAYMENTS.packs[1]!.cents, status: "paid" });
+    expect(await findOrder(sql, ` ${order!.toLowerCase().replace(/-/g, " ")} `)).toMatchObject({ sessionId: row!.session_id });
+    expect(Object.keys((await findOrder(sql, order!))!)).not.toContain("ref");
+    // Not an order number, or none that matches: nothing.
+    expect(cleanOrder("not an order")).toBeNull();
+    expect(await findOrder(sql, "0000-0000-0000-0000-0000-0000")).toBeNull();
+    // The ledger ref, typed as an order number, finds nothing.
+    expect(await findOrder(sql, row!.ref)).toBeNull();
+    // Ann deletes her account: the kept sale (no ref) is still found by her order number, as the deleted account's.
+    const user = (await sql.first<User>("SELECT * FROM users WHERE id = ?", ann.id))!;
+    await deleteAccount(sql, user, Date.now());
+    expect(await sql.first("SELECT ref FROM purchases WHERE session_id = ?", row!.session_id)).toEqual({ ref: null });
+    expect(await findOrder(sql, order!)).toMatchObject({ sessionId: row!.session_id, userId: DELETED_ID });
   });
 
   it("a guest: no checkout, an empty list", async () => {
