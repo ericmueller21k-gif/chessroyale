@@ -457,7 +457,11 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   a watch with each device's app version kept, the deep read replacing the devices' in range, stale tier 2 and 3 waits ended, the press
   without the engine server; chess `theory.test.ts`: the set, a game scored from the move that leaves theory, no way back in, the book
   still never counted, the cap counted from the book, the review's colliding line leaving theory; the #1131 review's old side whose
-  missing count held theory plies, cleared by late numbers, in `fairplay-duel-detection.test.ts`), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  missing count held theory plies, cleared by late numbers, in `fairplay-duel-detection.test.ts`; the checks set on real games in anticheat
+  `duel-fairplay.test.ts` (the 2nd/3rd model, a review at `second.review` and a watch under it, none under `minGames`, anchored games toward
+  its watch only, the deep check's read lowering it, timing's parts and its null bar, mixed speeds, clocks and speeds, hard finds) and
+  `decide.test.ts` (the lock doubling the 2nd/3rd review), and on the server the 1 v 1 tab's order by the strongest reason and each move's
+  clock and the game's speed (the #1155 review's fixes)), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost
   game's points, once; a won game nothing; a second ban decision or a retry nothing more; lifted keeps them; never a flag, the pool or
