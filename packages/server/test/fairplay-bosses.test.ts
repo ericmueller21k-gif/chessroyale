@@ -396,7 +396,7 @@ describe("the way out of the engine pool", () => {
     expect((await poolPlayers(sql))[0]).toMatchObject({ release: null });
     await done();
     expect((await poolPlayers(sql))[0]).toMatchObject({ release: "suggest" });
-    expect(await poolRelease(sql, 1)).toEqual({ count: 1, suggest: [pat.id] });
+    expect(await poolRelease(sql, 1)).toEqual({ count: 1, suggest: [pat.id], locked: [] });
     const line = await fairPlayDigest(sql, T0 + 11 * DAY);
     expect(line).toContain(`Engine pool: 1; looks human now: Release? 1: <https://hunchess.com/admin/fairplay/case/${pat.id}>`);
     expect(line).toContain("**Fair play:** boss results flagged: 0 <https://hunchess.com/admin/fairplay?status=bosses>.");
@@ -427,7 +427,7 @@ describe("the way out of the engine pool", () => {
     await decide(sql, clr.id, "ban", "admin:eric@example.com", "engine moves again", T0 + 4 * DAY);
     expect(await caseOf(sql, clr.id)).toMatchObject({ status: "banned", reason: "engine moves again" });
     // (Every pooled player counted by pages (N1): none here now, as all three left.)
-    expect(await poolRelease(sql, 1)).toEqual({ count: 0, suggest: [] });
+    expect(await poolRelease(sql, 1)).toEqual({ count: 0, suggest: [], locked: [] });
     await setCase(sql, wat.id, "pool", "detection", "again", T0 + 5 * DAY);
     await setCase(sql, rev.id, "pool", "detection", "again", T0 + 5 * DAY);
     expect((await poolRelease(sql, 1)).count).toBe(2);

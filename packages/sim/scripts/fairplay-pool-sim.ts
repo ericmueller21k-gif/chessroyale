@@ -22,7 +22,8 @@
  *
  * POOL_PLAYERS (default 3000), POOL_DAYS (21), POOL_DRAWS (seeds, comma-separated), POOL_RUNS (which runs: see RUNS; each writes
  * <run>.<seeds>.json to POOL_DIR), POOL_REPORT=1 (only the report, merging every file in POOL_DIR), POOL_OUT (the report's path;
- * POOL_OUT=- prints only). The report's numbers ran on GitHub Actions, one runner a run and seed (a temporary workflow, pool-sim.yml at 732146ca).
+ * POOL_OUT=- prints only). The report's numbers ran on GitHub Actions, one runner a run and seed (a temporary workflow, pool-sim.yml at 732146ca; the
+ * rerun on the shipped rules at c191d0ce on claude/anticheat-unify).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
