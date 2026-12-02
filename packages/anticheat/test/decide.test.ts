@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelLockSettings, modeOutcome, pooledAgain, poolRead, strongest, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelLevel, duelLockSettings, pooledAgain, poolRead, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
- * What a player's record decides (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): the strongest mode's outcome,
- * the silent pool, the lock and the automatic release. Every bar is read from the settings, so a retune doesn't touch these.
+ * The silent pool's rules (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): a second pooling, the lock and 1 v 1's
+ * automatic release. Every bar is read from the settings, so a retune doesn't touch these.
  */
 const s = FAIRPLAY.anticheat;
 const d = FAIRPLAY.duel;
@@ -24,24 +24,9 @@ const humanGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k,
 /** An engine user's game: the best move every time where a person at their level finds it 6% of the time. */
 const engineGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, () => 0), { id: `E${k}`, ...o }, rare);
 const clean = (n: number, from = 0) => Array.from({ length: n }, (_, i) => humanGame(from + i));
-const pooled = { again: false, locked: false };
+const pooled = { again: false, locked: false, mode: "1v1" as const };
 
-describe("one record across modes", () => {
-  it("1 v 1's review level pools; the crowd's ban level pools and its review goes to a person; a watch is a watch", () => {
-    expect(modeOutcome("1v1", "review")).toBe("pool");
-    expect(modeOutcome("1v1", "watch")).toBe("watch");
-    expect(modeOutcome("crowd", "ban")).toBe("pool");
-    expect(modeOutcome("squads", "review")).toBe("review");
-    expect(modeOutcome("raid", "none")).toBe("none");
-  });
-
-  it("takes the strongest mode's outcome", () => {
-    expect(strongest([])).toBe("none");
-    expect(strongest(["watch", "none"])).toBe("watch");
-    expect(strongest([modeOutcome("crowd", "review"), modeOutcome("1v1", "review")])).toBe("pool");
-    expect(strongest(["review", "watch"])).toBe("review");
-  });
-
+describe("a second pooling", () => {
   it("a pooling within `againDays` of a release (anyone's) is a second one, which a person decides", () => {
     expect(pooledAgain(null, NOW)).toBe(false);
     expect(pooledAgain(NOW - s.againDays * DAY, NOW)).toBe(true);
@@ -91,25 +76,45 @@ describe("a pooled player's pool games", () => {
   it("short games never count: resigning or throwing quickly can't get anyone out", () => {
     const games = [...clean(s.release.games - 1), humanGame(50, s.release.minCounted - 1)];
     const r = poolRead(games, 1500, NOW, pooled);
-    expect(r).toMatchObject({ action: "none", solid: s.release.games - 1 });
-    // (Eleven games: the short one is the newest, so the window of ten still holds it.)
-    expect(poolRead([...clean(s.release.games), humanGame(60, 4)], 1500, NOW, pooled).action).toBe("none");
+    expect(r).toMatchObject({ action: "none", solid: s.release.games - 1, short: 1 });
+    // (Resigning every game: no solid game at all.)
+    expect(poolRead(Array.from({ length: 30 }, (_, i) => humanGame(i, 4)), 1500, NOW, pooled)).toMatchObject({ action: "none", solid: 0, short: 30 });
+  });
+
+  it("short games are passed over, never in the way: the newest ten solid ones are read (the #1139 review's M2)", () => {
+    // (Before: one short game among the newest ten started the count again, so a share q of short games made the wait
+    // (1 − (1−q)^10) / (q(1−q)^10) games: 42 at 20%.)
+    const games = [...clean(5), humanGame(20, 4), ...clean(5, 5), humanGame(21, s.release.minCounted - 1)];
+    expect(poolRead(games, 1500, NOW, pooled)).toMatchObject({ action: "release", solid: s.release.games, short: 2 });
+    // (A game the deep check gave up on is passed over too; one it still means to read waits.)
+    const gaveUp = { ...humanGame(22), deep: undefined };
+    expect(poolRead([...clean(s.release.games), gaveUp], 1500, NOW, pooled)).toMatchObject({ action: "release", short: 1, waitingDeep: 0 });
+    expect(poolRead([...clean(s.release.games), { ...gaveUp, deepWait: true }], 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1, why: "pool games waiting for the deep check" });
+    // (An engine game among them: read with the solid ones, never released.)
+    expect(poolRead([...clean(s.release.games - 1), engineGame(30), humanGame(31, 4)], 1500, NOW, pooled).action).not.toBe("release");
   });
 
   it("waits for the deep check's read of each, and for prices", () => {
     const games = clean(s.release.games);
-    games[3] = { ...games[3]!, deep: undefined };
+    games[3] = { ...games[3]!, deep: undefined, deepWait: true };
     expect(poolRead(games, 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1 });
     expect(poolRead(clean(s.release.games), 1500, NOW, pooled, 1)).toMatchObject({ action: "none", why: "pool games waiting for prices" });
   });
 
   it("a second pooling is never released on its own (a person decides), but can still be locked", () => {
-    expect(poolRead(clean(s.release.games), 1500, NOW, { again: true, locked: false }).action).toBe("none");
-    expect(poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { again: true, locked: false }).action).toBe("lock");
+    expect(poolRead(clean(s.release.games), 1500, NOW, { ...pooled, again: true }).action).toBe("none");
+    expect(poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, again: true }).action).toBe("lock");
+  });
+
+  it("only 1 v 1's own pooling is released by its pool games; the crowd's (its own rule) and a person's are not, and any can be locked (the #1139 review's M1)", () => {
+    for (const mode of ["crowd", null] as const) {
+      expect(poolRead(clean(s.release.games), 1500, NOW, { ...pooled, mode })).toMatchObject({ action: "none", solid: s.release.games });
+      expect(poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, mode }).action).toBe("lock");
+    }
   });
 
   it("a locked player's games aren't read at all", () => {
-    const r = poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { again: false, locked: true });
+    const r = poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, locked: true });
     expect(r).toMatchObject({ action: "none", lock: null, clean: null });
   });
 

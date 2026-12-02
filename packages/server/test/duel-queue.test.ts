@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CAPACITY, FAIRPLAY, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
-import { PAIR_BY_RATING, QueueCore, queueName, type QueueConfig } from "../src/queue.ts";
+import { PAIR_BY_RATING, QueueCore, queueName, residentWaitMs, type QueueConfig } from "../src/queue.ts";
 
 /**
  * Ranked 1 v 1's queue (queue.ts PAIR_BY_RATING, the Matchmaker's duel mode): pairs by the hidden rating with the
@@ -176,8 +176,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(q.deliver(a.id)).toBeNull();
   });
 
-  it("HunChess AntiCheat's silent pool (Dec 2): a pooled player meets only the pooled; after residentAfterMs with nobody pooled in range, a resident; never anyone else", () => {
-    const wait = FAIRPLAY.anticheat.residentAfterMs;
+  it("HunChess AntiCheat's silent pool (Dec 2): a pooled player meets only the pooled; after their ticket's wait with nobody pooled in range, a resident; never anyone else", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     const pooled = q.enqueue(null, T0, { ...info("p1", 1500), pool: true });
     const honest = q.enqueue(null, T0, info("h1", 1500));
@@ -190,8 +189,9 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     const h2 = q.enqueue(null, T0 + 1_000, info("h2", 1500));
     const both = q.admit(T0 + 1_000, 0, PAIR_BY_RATING);
     expect(both.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p1", "p2"]]);
-    // A pooled player alone with an honest player and a resident: nobody until residentAfterMs, then the resident.
+    // A pooled player alone with an honest player and a resident: nobody until their ticket's wait, then the resident.
     const p3 = q.enqueue(null, T0 + 2_000, { ...info("p3", 1500), pool: true });
+    const wait = residentWaitMs(p3.id);
     q.enqueue(h2.id, T0 + 2_000);
     const r2 = q.enqueue(null, T0 + 2_000, { ...info("r2", 1480), resident: true });
     const h3 = q.enqueue(null, T0 + 2_000, info("h3", 1900));
@@ -204,6 +204,18 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     const late = q.admit(T0 + 2_000 + wait, 0, PAIR_BY_RATING);
     expect(late.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p3", "r3"]]);
     expect([pooled, honest, resident, p2].every((t) => t.id)).toBe(true);
+  });
+
+  it("a pooled ticket's wait for a resident is drawn per ticket from the normal wait range, so a pooled search looks like anyone's (the #1139 review's M3)", () => {
+    const [lo, hi] = FAIRPLAY.anticheat.residentAfterMs;
+    const waits = Array.from({ length: 200 }, (_, i) => residentWaitMs(`t${i}`));
+    expect(Math.min(...waits)).toBeGreaterThanOrEqual(lo);
+    expect(Math.max(...waits)).toBeLessThan(hi);
+    // (Spread over the range, the same for a ticket on every batch.)
+    expect(Math.min(...waits)).toBeLessThan(lo + (hi - lo) / 10);
+    expect(Math.max(...waits)).toBeGreaterThan(hi - (hi - lo) / 10);
+    expect(residentWaitMs("t7")).toBe(waits[7]);
+    expect(hi).toBeLessThanOrEqual(8_000);
   });
 
   it("the silent pool read again on each ask: a ticket made before the account was pooled (or released) is dropped, so the next ask makes one as it is now", () => {

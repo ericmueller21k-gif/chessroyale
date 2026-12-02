@@ -115,14 +115,17 @@ export const FAIRPLAY_SCHEMA = [
     searches INTEGER NOT NULL
   )`,
   // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
-  // the lock, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the events Rank Protection reads
-  // (a pool game a release undid, a ban, a ban lifted).
+  // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
+  // events Rank Protection reads (a game a release undid). Indexed by player and by opponent: a guest's sign-in and an account's deletion
+  // move or clear both (the #1139 review's m6).
   `CREATE TABLE IF NOT EXISTS anticheat_pool (
     user_id TEXT PRIMARY KEY,
     since INTEGER NOT NULL,
     again INTEGER NOT NULL DEFAULT 0,
     locked_at INTEGER,
+    mode TEXT,
     snap TEXT,
+    snap_at INTEGER,
     level REAL,
     above INTEGER
   )`,
@@ -137,6 +140,8 @@ export const FAIRPLAY_SCHEMA = [
     detail TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS anticheat_events_kind ON anticheat_events (kind, at)`,
+  `CREATE INDEX IF NOT EXISTS anticheat_events_user ON anticheat_events (user_id, kind, game)`,
+  `CREATE INDEX IF NOT EXISTS anticheat_events_opp ON anticheat_events (opp)`,
 ];
 
 const DAY = 86_400_000;
@@ -198,11 +203,12 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
     // (HunChess AntiCheat, fairplay-pool.ts: a guest's pool row comes with its case when the account has none; the events name the account.)
     s("UPDATE anticheat_events SET opp = ?1 WHERE opp = ?2", to, from),
     s(
-      `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, snap, level, above)
-       SELECT ?1, since, again, locked_at, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), NULL, NULL
+      `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above)
+       SELECT ?1, since, again, locked_at, mode, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), ?3, NULL, NULL
        FROM anticheat_pool WHERE user_id = ?2`,
       to,
       from,
+      now,
     ),
     s("DELETE FROM anticheat_pool WHERE user_id = ?", from),
     s("INSERT OR IGNORE INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT device, ?1, first_seen, last_seen FROM fairplay_devices WHERE user_id = ?2", to, from),

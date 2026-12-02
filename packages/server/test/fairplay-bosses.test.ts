@@ -5,7 +5,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql,
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { fairPlayDigest, handleAdmin, poolPlayers, poolRelease } from "../src/admin.ts";
-import { APPEAL_LIFTED, appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { APPEAL_LIFTED, appeal, caseOf, decide, decideAppeal, latestAppeal, onReleaseWatch, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { NOT_BOSS_FLAGGED, bossBattleStmt, bossFlagOf, bossGuardRun, clearBossFlag, recordBossBattle, weighBosses, type BossRecord } from "../src/fairplay-bosses.ts";
 import { onlineBossBattle } from "../src/lobby-do.ts";
@@ -407,6 +407,29 @@ describe("the way out of the engine pool", () => {
     await done();
     expect((await poolPlayers(sql))[0]).toMatchObject({ release: "twice", poolings: 2 });
     expect(await fairPlayDigest(sql, T0 + 23 * DAY)).toContain("Engine pool: 1 <");
+  });
+
+  it("the crowd's own pooling is released on its own once it looks human (a first pooling); 1 v 1's or a person's pooling, or a second one, waits (the #1139 review's M1 and design gap)", async () => {
+    const { sql, player } = await world();
+    const [pat, one, per] = [await player("Pat"), await player("One"), await player("Per")];
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    await setCase(sql, one.id, "pool", "detection", "1 v 1: a test", T0, null, "1v1");
+    await setCase(sql, per.id, "pool", "evasion", "signed in with a pooled account's email", T0);
+    for (const p of [pat, one, per]) for (let i = 1; i <= 10; i++) await recordFairPlay(sql, p.id, { lobby: `HUM${p.name.slice(0, 1)}${"BCDEFGHJKL"[i - 1]}`, mode: "crowd", moves: judged(false, true) }, T0 + i * DAY);
+    // (Not until every one of the ten is deep-checked: the deep re-check reads them, then the level again.)
+    for (const p of [pat, one, per]) expect((await caseOf(sql, p.id))?.status).toBe("pool");
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1");
+    for (const p of [pat, one, per]) await relevel(sql, p.id, T0 + 11 * DAY);
+    expect(await caseOf(sql, pat.id)).toMatchObject({ status: "watch", decided_by: "anticheat", reason: "released from the engine pool: released: looks human now (10 pooled matches)" });
+    expect(await onReleaseWatch(sql, pat.id, T0 + 12 * DAY, await caseOf(sql, pat.id))).toBe(true);
+    expect(await sql.first("SELECT 1 AS n FROM anticheat_pool WHERE user_id = ?", pat.id)).toBeNull();
+    for (const p of [one, per]) expect((await caseOf(sql, p.id))?.status).toBe("pool");
+    // (Pooled by the crowd again: a second pooling, for a person.)
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0 + 12 * DAY, null, "crowd");
+    for (let i = 1; i <= 10; i++) await recordFairPlay(sql, pat.id, { lobby: `AGAI${"BCDEFGHJKL"[i - 1]}`, mode: "crowd", moves: judged(false, true) }, T0 + (12 + i) * DAY);
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1");
+    await relevel(sql, pat.id, T0 + 23 * DAY);
+    expect((await caseOf(sql, pat.id))?.status).toBe("pool");
   });
 
   it("any person's decision that takes a case out of the pool but a ban is logged as a release and starts the closer watch (S5)", async () => {

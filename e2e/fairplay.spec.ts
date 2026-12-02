@@ -204,7 +204,7 @@ test("the engine pool (Nov 10): pooled accounts' PLAY seats them together, apart
   expect(await code(a)).not.toBe(await code(clean));
 });
 
-test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident after the wait; the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
+test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident within the normal wait; the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
   test.setTimeout(2 * 60_000);
   const q = `ap-${Date.now().toString(36).slice(-6)}`;
   // (Each player an account of its own, in the pool or a resident as fair play would have them: read from the account on every ask.)
@@ -240,7 +240,8 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   expect(hc).toBeNull();
   // (Out of line, so the resident below can't take the honest player instead: residents meet everyone.)
   await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
-  // A pooled player alone: a resident in line takes the game only once they've waited residentAfterMs.
+  // A pooled player alone: a resident in line takes the game once they've waited their ticket's wait, drawn from the normal wait
+  // range, so the queue screen's counter shows no tell (the #1139 review's M3: a fixed 15 s did).
   const p3 = await player("Lone", "pooled");
   const res = await player("Rez", "resident");
   const started = Date.now();
@@ -248,7 +249,10 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   const [cc, rc] = await Promise.all([search(p3, c, 40_000), search(res, r, 40_000)]);
   expect(cc).toBeTruthy();
   expect(rc).toBe(cc);
-  expect(Date.now() - started).toBeGreaterThanOrEqual(FAIRPLAY.anticheat.residentAfterMs);
+  const [lo, hi] = FAIRPLAY.anticheat.residentAfterMs;
+  // (The wait, plus the matchmaker's next batch and the answer's way back.)
+  expect(Date.now() - started).toBeGreaterThanOrEqual(lo);
+  expect(Date.now() - started).toBeLessThan(hi + 4_000);
 });
 
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {

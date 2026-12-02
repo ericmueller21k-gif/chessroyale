@@ -479,7 +479,7 @@ export function runPool(lib: PoolLib): void {
             const rating = o.read === "frozen" ? p.snapshot!.rating : p.r.rating;
             if (o.release === "clean") {
               // The lock, then the release after the newest R pool games, each solid and clean together: the server's own rules.
-              const read = poolRead(games, rating, now, { again: false, locked: false }, 0, shipped, D);
+              const read = poolRead(games, rating, now, { again: false, locked: false, mode: "1v1" }, 0, shipped, D);
               if (read.action === "lock") {
                 lock(p, day, "evidence");
                 continue;

@@ -132,12 +132,14 @@ describe("into the pool", () => {
     expect((await sql.first<{ held: number }>("SELECT held FROM results WHERE user_id = ?", p.id))?.held).toBe(0);
     const after = (await publicProfile(sql, p.id, T0))!;
     expect(after).toMatchObject({ banned: false, rating: before.rating, topPercent: before.topPercent });
-    // More evidence, reports, a review's bar: they stay in the pool (only a person's Release takes them out), the log notes it.
+    // The second match, in the pool, at the ban level again: locked (HunChess AntiCheat; before, only a note: the #1139 review's design
+    // gap). More evidence and reports: they stay locked in the pool (only a person takes them out), the log notes it.
+    expect(await sql.first<{ locked: number | null; mode: string | null }>("SELECT locked_at AS locked, mode FROM anticheat_pool WHERE user_id = ?", p.id)).toEqual({ locked: T0 + 1000, mode: "crowd" });
     await recordFairPlay(sql, p.id, { lobby: "CCCCC", mode: "crowd", moves: bar }, T0 + 2000, mail);
     const reporter = await player(sql, "Rae");
     await reportPlayer(sql, reporter, p.id, "Cheating", "CCCCC", T0 + 3000);
     expect((await caseOf(sql, p.id))?.status).toBe("pool");
-    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "note", "note", "note"]);
+    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "locked", "note", "note"]);
   });
 
   it("sustained strength (Eric, Nov 11): five matches averaging past poolStrength pool with no deep re-check, whatever the top-move share; the pool list says which path", async () => {

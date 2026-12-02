@@ -4,11 +4,15 @@
  * keeps the pool's own row beside it:
  *   - `since` (pooled at), `again` (a pooling within `againDays` of a release: a person decides, no automatic release), `locked_at` (the
  *     lock: pooled until a person removes them, their own moves no longer scored);
- *   - `snap`: their ranked 1 v 1 record when pooled (rating, deviation, rank points, peak, streak; null: none yet), which any way out of
- *     the pool but a ban puts back (the pool's rating changes undone), and the level their pool games are read at (`level`, `above`: who
- *     they were when pooled, set as their first pool game settles: fairplay-duel.ts).
- * And the events Rank Protection will read (the next job: points back): `undone` for each ranked 1 v 1 pool game a release undid,
- * `confirmed` for each ban (a person's), `lifted` for each ban lifted. Nothing here pays anyone.
+ *   - `mode`: the detection that pooled them, whose own rule may release them (the #1139 review's M1): "1v1" (1 v 1's review level: its
+ *     pool games' read, fairplay-duel.ts poolAct), "crowd" (the crowd's ban level or the new-account rule, over 50 v 50, raids and Squads:
+ *     "Looks human now", fairplay.ts crowdPoolAct); null for a person (a pooling from a review, evasion, a row adopted from before Dec 2).
+ *     The lock is any mode's;
+ *   - `snap`: their ranked 1 v 1 record when pooled (rating, deviation, rank points, peak, streak; null: none yet), taken at `snap_at`, which
+ *     any way out of the pool but a ban puts back (the pool's rating changes undone), and the level their pool games are read at (`level`,
+ *     `above`: who they were when pooled, set as their first pool game settles: fairplay-duel.ts).
+ * And the events Rank Protection reads (server rank-protection.ts, #1143): `undone` for each ranked 1 v 1 game a release undid (a pool
+ * game's opponent there is never paid: the release gave the points back). Nothing here pays anyone.
  */
 import { pooledAgain } from "@chessroyale/anticheat";
 import { stmt, type Sql, type Stmt } from "./accounts.ts";
@@ -25,11 +29,15 @@ export interface PoolSnap {
   streak: number;
 }
 
+/** The detection that pooled a player (its own rule may release them), or null: a person decides. */
+export type PoolMode = "1v1" | "crowd";
+
 /** A pooled player's row. */
 export interface PoolRow {
   since: number;
   again: boolean;
   lockedAt: number | null;
+  mode: PoolMode | null;
   /** Their 1 v 1 record when pooled (null: they had none). */
   snap: PoolSnap | null;
   /** The level their pool games are read at, and whether it's past Maia's range (null: not set yet). */
@@ -41,6 +49,7 @@ interface Row {
   since: number;
   again: number;
   locked_at: number | null;
+  mode: string | null;
   snap: string | null;
   level: number | null;
   above: number | null;
@@ -48,7 +57,7 @@ interface Row {
 
 /** A pooled player's row (null: not pooled, or pooled before rows were kept: read as `since` their case's last change, never again or locked). */
 export async function poolOf(sql: Sql, userId: string): Promise<PoolRow | null> {
-  const r = await sql.first<Row>("SELECT since, again, locked_at, snap, level, above FROM anticheat_pool WHERE user_id = ?", userId);
+  const r = await sql.first<Row>("SELECT since, again, locked_at, mode, snap, level, above FROM anticheat_pool WHERE user_id = ?", userId);
   if (!r) return null;
   let snap: PoolSnap | null = null;
   try {
@@ -56,7 +65,8 @@ export async function poolOf(sql: Sql, userId: string): Promise<PoolRow | null> 
   } catch {
     snap = null;
   }
-  return { since: r.since, again: r.again === 1, lockedAt: r.locked_at, snap, level: r.level, above: r.above === 1 };
+  const mode = r.mode === "1v1" || r.mode === "crowd" ? r.mode : null;
+  return { since: r.since, again: r.again === 1, lockedAt: r.locked_at, mode, snap, level: r.level, above: r.above === 1 };
 }
 
 /** When their last release from the pool was (anyone's: the log's line), or null. */
@@ -65,33 +75,35 @@ export async function lastRelease(sql: Sql, userId: string): Promise<number | nu
 }
 
 /**
- * Opens a player's pool row as their case enters the pool (setCase): their 1 v 1 record now, and whether this is a second pooling (within
- * `againDays` of a release). Answers `again`.
+ * Opens a player's pool row as their case enters the pool (setCase): the detection that pooled them (`mode`; null: a person decides), their
+ * 1 v 1 record now, and whether this is a second pooling (within `againDays` of a release). Answers `again`.
  */
-export async function openPool(sql: Sql, userId: string, now: number): Promise<{ again: boolean }> {
+export async function openPool(sql: Sql, userId: string, now: number, mode: PoolMode | null): Promise<{ again: boolean }> {
   const again = pooledAgain(await lastRelease(sql, userId), now);
   const r = await sql.first<PoolSnap>("SELECT rating, rd, ladder, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
   const snap = r ? JSON.stringify({ rating: r.rating, rd: r.rd, ladder: r.ladder, peak: r.peak, streak: r.streak }) : null;
   await sql.run(
-    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, snap, level, above) VALUES (?, ?, ?, NULL, ?, NULL, NULL)",
+    "INSERT OR REPLACE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?2, NULL, NULL)",
     userId,
     now,
     again ? 1 : 0,
+    mode,
     snap,
   );
   return { again };
 }
 
 /**
- * A pooled player's row, made now if they have none (pooled before rows were kept, Dec 2: `since` their case's last change, their 1 v 1
- * record now as the one a release restores). The row as it stands.
+ * A pooled player's row, made now if they have none (pooled before rows were kept, Dec 2: `since` their case's last change, no mode (a
+ * person releases them, as before), their 1 v 1 record now as the one a release restores, `snap_at` now). The row as it stands.
  */
-export async function adoptPool(sql: Sql, userId: string, since: number): Promise<PoolRow> {
+export async function adoptPool(sql: Sql, userId: string, since: number, now: number): Promise<PoolRow> {
   await sql.run(
-    `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, snap, level, above)
-     SELECT ?1, ?2, 0, NULL, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), NULL, NULL`,
+    `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above)
+     SELECT ?1, ?2, 0, NULL, NULL, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), ?3, NULL, NULL`,
     userId,
     since,
+    now,
   );
   return (await poolOf(sql, userId))!;
 }
@@ -106,49 +118,35 @@ export async function lockPool(sql: Sql, userId: string, now: number): Promise<b
   return !!(await sql.first("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ? AND locked_at IS NULL RETURNING user_id", now, userId));
 }
 
-/** One event for Rank Protection (the next job). */
-const event = (kind: "undone" | "confirmed" | "lifted", userId: string, now: number, o: { game?: string; opp?: string | null; points?: number | null; detail?: unknown } = {}): Stmt =>
-  stmt(
-    "INSERT INTO anticheat_events (at, kind, user_id, game, opp, points, detail) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    now,
-    kind,
-    userId,
-    o.game ?? null,
-    o.opp ?? null,
-    o.points ?? null,
-    o.detail === undefined ? null : JSON.stringify(o.detail),
-  );
-
 /**
- * Closes a player's pool row as their case leaves the pool (setCase). Any way out but a ban undoes the pool's rating changes: their ranked
- * 1 v 1 record goes back to the one they had when pooled (none: it goes), and each ranked game since is an `undone` event (its opponent and
- * the rank points it moved for them), in one batch. A ban keeps everything as it is (setCase's `confirmed` event names it).
+ * Closes a player's pool row as their case leaves the pool (setCase), in one batch whose every write needs the row (the #1139 review's m1:
+ * two ways out at once, a device's post and a deep read, say, undo the pool once). Any way out but a ban undoes the pool's rating changes:
+ * their ranked 1 v 1 record goes back to the one they had at `snap_at` (none: it goes), and each ranked game since is an `undone` event (its
+ * opponent and the rank points it moved for them; only games after `snap_at`, whose rating it puts back: the review's n1). A ban keeps
+ * everything as it is (Rank Protection lists what they took, server rank-protection.ts).
  */
 export async function closePool(sql: Sql, userId: string, now: number, how: "release" | "ban"): Promise<void> {
-  const p = await poolOf(sql, userId);
-  const writes: Stmt[] = [stmt("DELETE FROM anticheat_pool WHERE user_id = ?", userId)];
-  if (p && how === "release") {
-    const games = await sql.all<{ id: string; white_id: string; black_id: string; white_points: number | null; black_points: number | null; result: string }>(
-      "SELECT id, white_id, black_id, white_points, black_points, result FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 ORDER BY ended_at",
-      userId,
-      p.since,
-    );
-    for (const g of games) {
-      const white = g.white_id === userId;
-      writes.push(event("undone", userId, now, { game: g.id, opp: white ? g.black_id : g.white_id, points: white ? g.white_points : g.black_points, detail: { result: g.result, color: white ? "w" : "b" } }));
-    }
-    const s = p.snap;
-    writes.push(
-      s
-        ? stmt("UPDATE ranked_1v1 SET rating = ?, rd = ?, ladder = ?, peak = ?, streak = ? WHERE user_id = ?", s.rating, s.rd, s.ladder, s.peak, s.streak, userId)
-        : stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
-    );
-  }
-  await sql.batch(writes);
-}
-
-/** The ban events (setCase): a ban is `confirmed` (with whether they were pooled or locked), lifting one `lifted`. */
-export async function banEvent(sql: Sql, userId: string, kind: "confirmed" | "lifted", now: number, detail: unknown): Promise<void> {
-  const e = event(kind, userId, now, { detail });
-  await sql.run(e.sql, ...e.params);
+  const row = "EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1)";
+  const snap = (k: keyof PoolSnap) => `(SELECT json_extract(snap, '$.${k}') FROM anticheat_pool WHERE user_id = ?1)`;
+  const writes: Stmt[] =
+    how === "ban"
+      ? []
+      : [
+          stmt(
+            `INSERT INTO anticheat_events (at, kind, user_id, game, opp, points, detail)
+             SELECT ?2, 'undone', ?1, g.id, CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END, CASE WHEN g.white_id = ?1 THEN g.white_points ELSE g.black_points END,
+               json_object('result', g.result, 'color', CASE WHEN g.white_id = ?1 THEN 'w' ELSE 'b' END)
+             FROM ranked_1v1_games g JOIN anticheat_pool p ON p.user_id = ?1
+             WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.ended_at > MAX(p.since, COALESCE(p.snap_at, p.since)) ORDER BY g.ended_at`,
+            userId,
+            now,
+          ),
+          stmt(
+            `UPDATE ranked_1v1 SET rating = ${snap("rating")}, rd = ${snap("rd")}, ladder = ${snap("ladder")}, peak = ${snap("peak")}, streak = ${snap("streak")}
+             WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND snap IS NOT NULL)`,
+            userId,
+          ),
+          stmt(`DELETE FROM ranked_1v1 WHERE user_id = ?1 AND ${row} AND (SELECT snap FROM anticheat_pool WHERE user_id = ?1) IS NULL`, userId),
+        ];
+  await sql.batch([...writes, stmt("DELETE FROM anticheat_pool WHERE user_id = ?1", userId)]);
 }

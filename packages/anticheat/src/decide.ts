@@ -1,33 +1,16 @@
 /**
- * What a player's record decides (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): one record per player across
- * modes, each mode read by its own measured bars, the strongest outcome taken. Outcomes: none, watch, the silent pool (matched only with
- * other pooled players or residents, never told, their games deep-checked first), then either the lock (pooled until a person removes
- * them; a person reviews them for a ban) or an automatic release after clean pool games. A pooling within `againDays` of a release goes to
- * a person instead of releasing on its own. Pure: the server keeps the pool's rows (server fairplay.ts), the simulation reads the same rules.
+ * The silent pool's rules (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md). Each mode's detection keeps its own
+ * measured bars: ranked 1 v 1's review level pools (server fairplay-duel.ts), the crowd's (50 v 50, raids, Squads) ban level pools and its
+ * review goes to a person (server fairplay.ts). A pooled player is matched only with other pooled players or residents, never told, their
+ * games deep-checked first; then either the lock (any mode's pooling: pooled until a person removes them; a person reviews them for a ban)
+ * or an automatic release by the rule of the mode that pooled them (1 v 1's here, the crowd's "Looks human now" in fairplay.ts). A pooling
+ * within `againDays` of a release goes to a person instead of releasing on its own. Pure: the server keeps the pool's rows (server
+ * fairplay-pool.ts), the simulation reads the same rules.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelSkip, type DuelGameInput, type DuelLevel, type DuelSettings, type DuelVerdict } from "./duel-fairplay.ts";
-import type { FairLevel } from "./fairplay.ts";
-import type { AcMode } from "./record.ts";
+import { duelLevel, duelSkip, type DuelGameInput, type DuelSettings, type DuelVerdict } from "./duel-fairplay.ts";
 
 export type AntiCheatSettings = typeof FAIRPLAY.anticheat;
-
-/** A player's outcome from one mode, or across them: nothing, a watch, a person's review (the crowd's review level), the pool. */
-export type AcOutcome = "none" | "watch" | "review" | "pool";
-const RANK: Record<AcOutcome, number> = { none: 0, watch: 1, review: 2, pool: 3 };
-
-/**
- * What one mode's level asks for. Ranked 1 v 1's review level pools (the pool sim's design: "a review verdict pools them"); the crowd's
- * (50 v 50, raids, Squads) ban level pools, as it has since Nov 10, and its review level goes to a person, as today.
- */
-export function modeOutcome(mode: AcMode, level: DuelLevel | FairLevel): AcOutcome {
-  if (level === "none" || level === "watch") return level;
-  if (mode === "1v1") return "pool";
-  return level === "ban" ? "pool" : "review";
-}
-
-/** The strongest of several modes' outcomes (one record per player). */
-export const strongest = (outcomes: readonly AcOutcome[]): AcOutcome => outcomes.reduce<AcOutcome>((a, b) => (RANK[b] > RANK[a] ? b : a), "none");
 
 /** Whether a pooling now is a second one (within `againDays` of their last release: anyone's), which a person decides instead. */
 export const pooledAgain = (lastRelease: number | null, now: number, s: AntiCheatSettings = FAIRPLAY.anticheat): boolean =>
@@ -35,7 +18,10 @@ export const pooledAgain = (lastRelease: number | null, now: number, s: AntiChea
 
 /**
  * 1 v 1's settings with the review bars at `times` (the lock: FAIRPLAY.anticheat.lockTimes): the fast path's one game and two, the games'
- * review, and past Maia's range the review's and the deep check's starting bars (their steps as they are). The watch bars stay.
+ * review, and past Maia's range the review's and the deep check's starting bars. Their steps per game stay as they are, so past Maia's
+ * range the lock over k games is 2 × start + step × (k − 1): 1.43 times the review bar at 10 games, not 2 (the #1139 review's m3). That is
+ * the rule the pool sim measured (reports/anticheat-pool.md: 48% of engine users past Maia's range locked, 0 honest players). The watch
+ * bars stay.
  */
 export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d: DuelSettings = FAIRPLAY.duel): DuelSettings {
   return {
@@ -52,6 +38,8 @@ export interface PoolState {
   again: boolean;
   /** Locked: pooled until a person removes them; their own moves are no longer scored. */
   locked: boolean;
+  /** The detection that pooled them: only 1 v 1's pooling is released by its pool games (null: a person decides; "crowd": the crowd's rule). */
+  mode: "1v1" | "crowd" | null;
 }
 
 /** What a pooled player's pool games say: the lock, a release, or nothing yet; with the reads behind it (the case page shows them). */
@@ -60,11 +48,12 @@ export interface PoolRead {
   why: string;
   /** The lock's read: their pool games at `lockTimes` times the review bars. */
   lock: DuelVerdict | null;
-  /** The release's read: the newest `release.games` pool games, when each is solid (enough counted moves, the deep check's read). */
+  /** The release's read: the newest `release.games` solid pool games (enough counted moves, the deep check's read). */
   clean: DuelVerdict | null;
-  /** Pool games read, those solid enough for the release, and those still waiting for the deep check. */
+  /** Pool games read, those solid enough for the release, those passed over (short, or the deep check gave up), and those the deep check still means to read. */
   games: number;
   solid: number;
+  short: number;
   waitingDeep: number;
 }
 
@@ -72,27 +61,33 @@ const counted = (g: Pick<DuelGameInput, "moves">) => g.moves.filter((m) => duelS
 
 /**
  * A pooled player's ranked 1 v 1 pool games read again (after each pool game is checked; the same rules the pool sim ran). `games`: their
- * games since they were pooled (any order); `rating`: their 1 v 1 rating when pooled (the pool sim: the live one made no difference, and
- * the one a release restores is the simpler to keep); `pricing`: their pool games still waiting for Maia's prices (the release waits).
+ * games since they were pooled (any order; the lock reads the newest `duel.windowGames`, the release as many as it needs); `rating`: their 1 v
+ * 1 rating when pooled (the pool sim: the live one made no difference, and the one a release restores is the simpler to keep); `pricing`:
+ * their pool games still waiting for Maia's prices (the release waits).
  *   - Locked already: nothing (a person decides).
- *   - **The lock:** the games at `lockTimes` times the review bars reach review.
- *   - **The release** (not a second pooling): the newest `release.games` each have `release.minCounted` counted moves and the deep check's
- *     read, nothing waits for prices, and together they're below watch at today's bars.
+ *   - **The lock** (any mode's pooling): the games at `lockTimes` times the review bars reach review.
+ *   - **The release** (1 v 1's pooling, not a second one): the newest `release.games` solid games (each with `release.minCounted` counted
+ *     moves and the deep check's read) are below watch together at today's bars, and nothing waits for prices or the deep check. Short
+ *     games (fewer counted moves: a resignation, a quick loss, a game the deep check gave up on) are passed over, never counted and never
+ *     in the way (the #1139 review's M2: one short game among the newest 10 used to start the count again). A resigning gamer still never
+ *     gets there, and the lock still reads every game.
  */
 export function poolRead(games: readonly DuelGameInput[], rating: number | null, now: number, pool: PoolState, pricing = 0, s: AntiCheatSettings = FAIRPLAY.anticheat, d: DuelSettings = FAIRPLAY.duel): PoolRead {
   const newest = [...games].sort((a, b) => b.at - a.at);
-  const base = { lock: null, clean: null, games: newest.length, solid: 0, waitingDeep: 0 };
+  const base = { lock: null, clean: null, games: newest.length, solid: 0, short: 0, waitingDeep: 0 };
   if (pool.locked) return { ...base, action: "none", why: "locked: a person decides" };
   const lock = duelLevel(newest, rating, now, duelLockSettings(s.lockTimes, d));
   if (lock.level === "review") return { ...base, lock, action: "lock", why: `locked in the pool (${s.lockTimes} times the review bars): ${lock.reasons.join("; ")}` };
-  const window = newest.slice(0, s.release.games);
-  const solid = window.filter((g) => counted(g) >= s.release.minCounted && !!g.deep?.length).length;
-  const waitingDeep = window.filter((g) => counted(g) >= s.release.minCounted && !g.deep?.length).length;
-  const out = { ...base, lock, solid, waitingDeep };
+  const long = (g: DuelGameInput) => counted(g) >= s.release.minCounted;
+  const window = newest.filter((g) => long(g) && !!g.deep?.length).slice(0, s.release.games);
+  const waitingDeep = newest.filter((g) => long(g) && !g.deep?.length && g.deepWait).length;
+  const out = { ...base, lock, solid: window.length, short: newest.filter((g) => !long(g) || (!g.deep?.length && !g.deepWait)).length, waitingDeep };
+  if (pool.mode !== "1v1") return { ...out, action: "none", why: pool.mode === "crowd" ? "pooled by the crowd: its own release" : "a person decides" };
   if (pool.again) return { ...out, action: "none", why: "pooled again within " + s.againDays + " days of a release: a person decides" };
-  if (window.length < s.release.games || solid < s.release.games) return { ...out, action: "none", why: `${solid} of ${s.release.games} solid pool games` };
+  if (window.length < s.release.games) return { ...out, action: "none", why: `${window.length} of ${s.release.games} solid pool games` };
+  if (waitingDeep) return { ...out, action: "none", why: "pool games waiting for the deep check" };
   if (pricing) return { ...out, action: "none", why: "pool games waiting for prices" };
-  const clean = duelLevel(window, rating, now, d);
+  const clean = duelLevel(window, rating, now, { ...d, windowGames: s.release.games });
   if (clean.level !== "none") return { ...out, clean, action: "none", why: `pool games at ${clean.level}` };
   return { ...out, clean, action: "release", why: `released: ${s.release.games} clean pool games` };
 }
