@@ -68,7 +68,7 @@ async function playGame(engine: Awaited<ReturnType<typeof createNodeEngine>>, g:
     if (!legal.length) break;
     const raw: MoveScore[] = (await engine.topMoves(fen, TOP)).sort((a, b) => b.expected - a.expected);
     const best = raw[0]!;
-    const top: ScoredMove[] = raw.map((m) => ({ move: m.move, loss: Math.max(0, (best.expected - m.expected) * 100) }));
+    const top: ScoredMove[] = raw.map((m) => ({ move: m.move, expected: m.expected, loss: Math.max(0, (best.expected - m.expected) * 100) }));
     if (ply >= 5) {
       const picks = Object.fromEntries(Object.entries(RULES).map(([k, rule]) => [k, rule(fen, top, legal, mulberry32(seed * 7919 + g * 131 + ply))]));
       const outside = [...new Set(Object.values(picks))].filter((m) => !top.some((t) => t.move === m));

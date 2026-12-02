@@ -996,12 +996,13 @@ export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
  * A move is **safe** when, by the exchange check, it leaves nothing to be taken (`materialPawns` or more; when every move loses
  * material, as against a fork, no more than the least any loses; passing up a capture doesn't count) and allows no mate in one.
  * - With the judge's numbers: its top `skipTop` moves are left out; of the safe moves it scored below them, one at random that
- *   loses at most `lossCap` points against its best; none, the least-bad of them (as when the other side has just hung a piece:
- *   not taking it is the cost of not moving); none safe below the top, the weakest safe one of the top (a forced move).
+ *   loses at most `lossCap` points against its best; none, the least-bad of them that keeps the game, its expected score no more
+ *   than `lossCap` points under the best's or `level`, whichever is lower (so a piece the other side just hung may be passed up,
+ *   the cost of not moving, but a recapture you need is still made); none, the weakest top move that keeps the game; none, the best.
  * - Without them (Squads decides a half without an engine): one at random of the safe moves allowed; none, the move the
  *   exchange check rates best.
  */
-export const TIMEOUT_MOVE = { skipTop: 3, lossCap: 10, materialPawns: 1 };
+export const TIMEOUT_MOVE = { skipTop: 3, lossCap: 10, materialPawns: 1, level: 0.5 };
 export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;
 
 export const CROWD_BOTS: CrowdBotSpread = {

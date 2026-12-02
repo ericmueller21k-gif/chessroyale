@@ -91,7 +91,7 @@ describe("Dash: the clock", () => {
 
   it("the flag's move: the timeout move of the moves allowed (never the judge's top 3 while a safe one is below), seeded (the same every time)", () => {
     const allowed = ["a2a3", "b2b3", "c2c3", "d2d4", "e2e4", "g1f3"];
-    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: i }));
+    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: i, expected: 0.5 - i / 100 }));
     const seen = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
       const m = flagMove(seed, 7, START_FEN, allowed, ranked)!;

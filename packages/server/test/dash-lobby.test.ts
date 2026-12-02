@@ -42,7 +42,7 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
       const legal = j.allowed ?? legalMoves(j.fen);
       const exp = Object.fromEntries(legal.map((m) => [m, 0.3 + 0.4 * hash(j.fen + m)]));
       const best = legal.reduce((a, b) => (exp[b]! > exp[a]! ? b : a));
-      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!).map((move) => ({ move, loss: (exp[best]! - exp[move]!) * 100 })));
+      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!).map((move) => ({ move, expected: exp[move]!, loss: (exp[best]! - exp[move]!) * 100 })));
       return { boardId: j.boardId, bestMove: best, bestExpected: exp[best]!, expectedAfter: exp, botPicks: {}, botThinkMs: {} };
     });
     core.message("p1", { t: "scores", key: req.key, boards });

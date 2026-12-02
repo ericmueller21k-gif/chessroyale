@@ -9,9 +9,10 @@ import { TIMEOUT_MOVE, type TimeoutMoveSettings } from "@chessroyale/core";
 import { exchangeNet, legalMoves } from "./rules.ts";
 import { allowsMateInOne } from "./squads/board.ts";
 
-/** A move the judge scored: its loss in points against the round's best (the runner's `scored`, best first). */
+/** A move the judge scored: the mover's expected score after it (0-1) and its loss in points against the round's best (the runner's `scored`, best first). */
 export interface ScoredMove {
   move: string;
+  expected: number;
   loss: number;
 }
 
@@ -32,8 +33,9 @@ function safeFor(fen: string, moves: readonly string[], s: TimeoutMoveSettings):
  * be played (Squads' Pairs: never the partner's pick). In order:
  * 1. with `scored` (the judge's numbers, best first): the safe moves below its top `skipTop` that lose at most `lossCap`
  *    points against the best open, at random;
- * 2. none: the least-bad safe move below the top (it may pass up a win, as when the other side has just hung a piece);
- * 3. none safe below the top: the lowest-ranked safe move of the top (the best is, but for a mate in one it allows);
+ * 2. none: the least-bad safe move below the top that keeps the game: its expected score no more than `lossCap` points under
+ *    the best's or `level`, whichever is lower (it may pass up a piece the other side just hung, never a recapture you need);
+ * 3. none: the lowest-ranked safe move of the top that keeps the game (a forced move); none, the best;
  * 4. without numbers (or none of them allowed: Squads decides a half without an engine): the safe moves allowed, at random;
  *    none, the one the exchange check rates best.
  */
@@ -51,11 +53,12 @@ export function timeoutChoices(
   const ranked = scored.filter((m) => open.includes(m.move));
   if (ranked.length) {
     const best = ranked[0]!;
+    const keeps = (m: ScoredMove) => safe(m.move) && m.expected >= Math.min(best.expected, s.level) - s.lossCap / 100;
     const below = ranked.slice(s.skipTop).filter((m) => safe(m.move));
     const close = below.filter((m) => m.loss - best.loss <= s.lossCap);
     if (close.length) return close.map((m) => m.move).sort();
-    if (below.length) return [below[0]!.move];
-    return [ranked.slice(0, s.skipTop).filter((m) => safe(m.move)).at(-1)?.move ?? best.move];
+    const kept = below.find(keeps) ?? ranked.slice(0, s.skipTop).filter(keeps).at(-1);
+    return [kept?.move ?? best.move];
   }
   const fine = open.filter(safe);
   if (fine.length) return [...fine].sort();
