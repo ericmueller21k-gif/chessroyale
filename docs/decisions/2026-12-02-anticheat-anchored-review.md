@@ -57,7 +57,10 @@ Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a 
   with no anchor) hold as far as they go. What they don't cover, and what this change costs, said plainly:
   - Real climbs are mild (the 103's median rise 192 over 80 games). The sim kind this change costs most climbs 500 in 50 games:
     reviewed within 100 games 244 → 590 per 1,000 of the sim's people.
-  - The pool sim now has that steep kind (500 over 50 games; its improvers before climbed 300 in 60).
+  - The pool sim now has that steep kind (500 over 50 games; its improvers before climbed 300 in 60), one batch run (46944142496,
+    `reports/anticheat-pool.md`): 36.2 per 1,000 of them pooled in 21 days (19 of 525; 95% range 23.3 to 55.8), against 33.8 for the
+    milder improvers and 25.2 for steady settled players; none locked, none pooled twice, 6 released after a median 29 pool games and
+    13 still pooled at the end. The sim's people read more like an engine than real players do, so this is an upper bound.
   - A falsely pooled steep climber loses the pool games' climb at the release (`closePool` puts rating and rank back; a median 30
     games), is then read further below their strength, and a second pooling within 90 days goes to a person.
   - Prepared players pooled went from 9.5 to 17.1 per 1,000 in the pool sim with the anchored review, and honest players locked at
