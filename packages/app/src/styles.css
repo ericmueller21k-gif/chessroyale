@@ -12984,6 +12984,47 @@ a.fd-row-link {
   border-top: 1px solid var(--fd-line);
   color: var(--fd-text);
 }
+/* "Back to top" (screens/Handbook.tsx, Eric, Dec 2): a small pill that fades in over the page at the bottom center once the reader rests;
+   fixed, so it never pushes anything. Phones only: a computer's frame hides it. */
+.hb-top {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  transform: translateX(-50%);
+  height: 44px;
+  padding: 0 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 22px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hb-top.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (min-width: 1024px) {
+  .fd-root.framed .hb-top {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-top {
+    transition: none;
+  }
+}
 .faq-top {
   font-size: 13px;
 }
