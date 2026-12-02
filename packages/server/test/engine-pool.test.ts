@@ -142,6 +142,31 @@ describe("into the pool", () => {
     expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "locked", "note", "note"]);
   });
 
+  it("a case in review pools with no mode, a person's to release, both ways in: the level path and the new-account rule (the delta review's D5)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const mode = (id: string) => sql.first<{ mode: string | null }>("SELECT mode FROM anticheat_pool WHERE user_id = ?", id);
+    // (The level path, actOn: one deep-checked match past every bar.)
+    const lv = await player(sql, "Rev");
+    await setCase(sql, lv.id, "review", "reports", "reported for cheating", T0 - 1000);
+    expect((await recordFairPlay(sql, lv.id, { lobby: "AAAAA", mode: "crowd", moves: bar }, T0)).acted).toBe("pool");
+    // (The new-account rule, poolNewAccount: two of its first matches at the bar, the level path out of the way.)
+    const na = await player(sql, "Newt");
+    await setCase(sql, na.id, "review", "reports", "reported for cheating", T0 - 1000);
+    await withoutLevels(async () => {
+      for (const [i, lobby] of ["BBBBB", "CCCCC"].entries()) await recordFairPlay(sql, na.id, { lobby, mode: "crowd", moves: bar }, T0 + (i + 1) * 1000);
+    });
+    expect(await caseOf(sql, na.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(/^new account: 2 of its first/) });
+    for (const u of [lv, na]) {
+      expect((await caseOf(sql, u.id))?.status).toBe("pool");
+      expect(await mode(u.id)).toEqual({ mode: null });
+    }
+    // (A case at none pools as the crowd's, for its own release.)
+    const fresh = await player(sql, "Fay");
+    await recordFairPlay(sql, fresh.id, { lobby: "DDDDD", mode: "crowd", moves: bar }, T0);
+    expect(await mode(fresh.id)).toEqual({ mode: "crowd" });
+  });
+
   it("sustained strength (Eric, Nov 11): five matches averaging past poolStrength pool with no deep re-check, whatever the top-move share; the pool list says which path", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
