@@ -21,12 +21,13 @@
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
 import { FAIRPLAY, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { caseOf, isResident, logCase, raiseCase } from "./fairplay.ts";
+import { caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { lockPool, poolOf, setPoolLevel } from "./fairplay-pool.ts";
 
 type Color = "w" | "b";
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
@@ -235,11 +236,19 @@ export function judgeRequest(gameId: string, moves: readonly string[]): { game: 
   return plies.length ? { game: gameId, plies } : null;
 }
 
-/** Which of a game's players are residents (users.resident), one read. */
+/**
+ * Which of a game's players nobody checks, one read: residents (users.resident), and players locked in the pool (HunChess AntiCheat, Eric,
+ * Dec 2: "it's effectively a black hole for them at that point. No need to waste resources"; fairplay-pool.ts). Their sides are never
+ * scored, and a person playing them has their own moves scored by our residents' program, as against a resident.
+ */
 async function residentsOf(sql: Sql, ids: readonly string[]): Promise<Set<string>> {
-  const rows = await sql.all<{ id: string }>(`SELECT id FROM users WHERE resident = 1 AND id IN (${ids.map(() => "?").join(", ")})`, ...ids);
+  const marks = ids.map(() => "?").join(", ");
+  const rows = await sql.all<{ id: string }>(`SELECT id FROM users WHERE resident = 1 AND id IN (${marks}) UNION SELECT user_id AS id FROM anticheat_pool WHERE locked_at IS NOT NULL AND user_id IN (${marks})`, ...ids, ...ids);
   return new Set(rows.map((r) => r.id));
 }
+
+/** SQL: the account in `col` (a users row's alias) is one nobody checks (residentsOf's): a resident, or locked in the pool. */
+const unchecked = (col: string) => `(COALESCE(${col}.resident, 0) = 1 OR EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${col}.id AND p.locked_at IS NOT NULL))`;
 
 /**
  * What each player's device is asked to score once a ranked game ends (duel-do.ts, the outcome's `judge`): between two people, both
@@ -375,9 +384,9 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
   const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
   const games: { game: string; moves: string[]; plies: number[] }[] = [];
   const open = await sql.all<Row>(
-    `SELECT ${cols}, g.judged, w.resident AS rw, b.resident AS rb FROM ranked_1v1_games g ${people}
-     WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND NOT (COALESCE(w.resident, 0) = 1 AND COALESCE(b.resident, 0) = 1)
-     AND ((COALESCE(w.resident, 0) = 1) != (COALESCE(b.resident, 0) = 1) OR g.ended_at < ?) ORDER BY g.ended_at LIMIT ?`,
+    `SELECT ${cols}, g.judged, ${unchecked("w")} AS rw, ${unchecked("b")} AS rb FROM ranked_1v1_games g ${people}
+     WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND NOT (${unchecked("w")} AND ${unchecked("b")})
+     AND (${unchecked("w")} != ${unchecked("b")} OR g.ended_at < ?) ORDER BY g.ended_at LIMIT ?`,
     now - FAIRPLAY.duel.settleMinutes * 60_000,
     RESIDENT_SCAN,
   );
@@ -471,7 +480,7 @@ export async function residentJudging(sql: Sql, body: unknown, now: number): Pro
   const b = body as { game?: unknown; reports?: unknown; version?: { engine?: unknown } | null } | null;
   if (!b || typeof b.game !== "string" || !b.reports || typeof b.reports !== "object") return { ok: false, status: 400, message: "Bad request" };
   const row = await sql.first<GameRow & { fair_at: number | null; rw: number | null; rb: number | null }>(
-    `SELECT ${GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ")}, g.fair_at, w.resident AS rw, b.resident AS rb FROM ranked_1v1_games g LEFT JOIN users w ON w.id = g.white_id LEFT JOIN users b ON b.id = g.black_id WHERE g.id = ?`,
+    `SELECT ${GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ")}, g.fair_at, ${unchecked("w")} AS rw, ${unchecked("b")} AS rb FROM ranked_1v1_games g LEFT JOIN users w ON w.id = g.white_id LEFT JOIN users b ON b.id = g.black_id WHERE g.id = ?`,
     b.game,
   );
   // (Never a game between two residents: nobody is checked there.)
@@ -609,8 +618,8 @@ async function saveTrail(sql: Sql, userId: string, trail: Trail): Promise<void> 
  * ranked game after it (ratings move only with games), plus `human.anchor.rdTimes` deviations. A level is never below it, so a cleared
  * improver isn't read as the player they were before the decision. Null without a decision.
  */
-async function decisionTop(sql: Sql, userId: string): Promise<number | null> {
-  const at = (await caseOf(sql, userId))?.decided_at ?? null;
+async function decisionTop(sql: Sql, userId: string, c?: Case | null): Promise<number | null> {
+  const at = (c === undefined ? await caseOf(sql, userId) : c)?.decided_at ?? null;
   if (at === null) return null;
   const g = await sql.first<{ white_id: string; pre: string | null }>(
     "SELECT white_id, pre FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND pre IS NOT NULL ORDER BY ended_at LIMIT 1",
@@ -687,7 +696,13 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
     const t = await trailOf(sql, uid);
     trails[c] = t;
     const then = t.length >= FAIRPLAY.duel.human.anchor.games ? t[0]! : null;
-    const a = duelAnchor({ r: p.r, rd: p.rd }, then ? { r: then[0], rd: then[1] } : null, FAIRPLAY.duel, await decisionTop(sql, uid));
+    // (A pooled player's games are read at who they were when pooled, HunChess AntiCheat: their 1 v 1 record then, set as their first pool
+    // game settles and kept; the pool sim found the live rating made no difference, and it's the one a release restores.)
+    const cs = await caseOf(sql, uid);
+    const pool = cs?.status === "pool" ? await poolOf(sql, uid) : null;
+    const base = pool?.snap ? { r: pool.snap.rating, rd: pool.snap.rd } : { r: p.r, rd: p.rd };
+    const a = pool?.level != null ? { level: pool.level, above: pool.above } : duelAnchor(base, then ? { r: then[0], rd: then[1] } : null, FAIRPLAY.duel, await decisionTop(sql, uid, cs));
+    if (pool && pool.level == null) await setPoolLevel(sql, uid, a.level, a.above);
     s.L = a.level;
     s.A = then ? then[0] : null;
     if (a.above) s.hi = 1;
@@ -724,7 +739,7 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
   const level = verdict && verdict.level !== "none" ? verdict.level : null;
   if (level) cand.asked = 0;
   const tier = duelDeepTier(cand);
-  const reason = why ?? (cand.reported ? "reported, or the player is in review" : level ? `the player's 1 v 1 level: ${level}` : tier === 1 ? "an upset" : tier === 2 ? "a new or fast-rising account" : null);
+  const reason = why ?? (cand.reported ? "reported, or the player is in review or the pool" : level ? `the player's 1 v 1 level: ${level}` : tier === 1 ? "an upset" : tier === 2 ? "a new or fast-rising account" : null);
   if (!reason) return null;
   await want(sql, row.id, c, reason, tier);
   return tier;
@@ -786,7 +801,7 @@ async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
   const codes = [...new Set(rows.map((r) => r.id.slice(0, 5)))];
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
-  const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
+  const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
   const cases = none ? [] : await sql.all<{ user_id: string; status: string }>(`SELECT user_id, status FROM fairplay_cases WHERE user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
   const reports = codes.length ? await sql.all<{ target: string; match: string }>(`SELECT DISTINCT target, match FROM reports WHERE match IN (${marks(codes.length)})`, ...codes) : [];
@@ -809,7 +824,8 @@ async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?:
   if (!l.resident.has(userId) || l.resident.get(userId)) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
   const status = l.status.get(userId);
-  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review";
+  // (A pooled player's games are deep-checked first, as a player in review's: HunChess AntiCheat, Dec 2.)
+  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review" || status === "pool";
   const stored = (parseJson<Checks>(row.checked) ?? {})[c];
   const cand = { userId, reported, asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
   // (The rise only when it could change the tier: one read a player, once a pass.)
@@ -846,7 +862,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const first = await sql.all<GameRow>(
     `SELECT ${cols} FROM ranked_1v1_games g WHERE g.server_wait > 0 AND (
        EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch')))
+       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool')))
      ORDER BY g.ended_at DESC LIMIT ?`,
     n,
   );
@@ -973,7 +989,7 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
   await endStaleWaits(sql, now);
   await sql.run(
     `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
-     AND white_id IN (SELECT id FROM users WHERE resident = 1) AND black_id IN (SELECT id FROM users WHERE resident = 1)`,
+     AND EXISTS (SELECT 1 FROM users w WHERE w.id = white_id AND ${unchecked("w")}) AND EXISTS (SELECT 1 FROM users b WHERE b.id = black_id AND ${unchecked("b")})`,
     now,
     now - d.settleMinutes * 60_000,
   );
@@ -1009,7 +1025,7 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
       `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
        WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
          AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch'))`,
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))`,
       before,
     );
   }
@@ -1071,7 +1087,7 @@ export async function duelVerdict(sql: Sql, userId: string, now: number, pricing
   return duelLevel(await duelInputs(sql, userId, now, c?.decided_at ?? 0, pricing), rating, now, FAIRPLAY.duel);
 }
 
-const rankOf = (s: string | null | undefined) => (s === "banned" ? 4 : s === "pool" ? 3 : s === "review" ? 2 : s === "watch" ? 1 : 0);
+const rankOf = (s: string | null | undefined): number => (s === "banned" ? 4 : s === "pool" ? 3 : s === "review" ? 2 : s === "watch" ? 1 : 0);
 
 /**
  * A player's 1 v 1 level worked out again (after a check of theirs), kept for the review page while it's watch or review, and acted on
@@ -1079,7 +1095,7 @@ const rankOf = (s: string | null | undefined) => (s === "banned" ? 4 : s === "po
  * eligibleForRanked); "watch" enforcement holds a review to a watch, saying so. Only ever raises a case, and adds no line when it's
  * already there; never a ban, never the engine pool. Null for a resident or an unknown account.
  */
-export async function duelRelevel(sql: Sql, userId: string, now: number): Promise<{ verdict: DuelVerdict; acted: "none" | "watch" | "review"; held?: true } | null> {
+export async function duelRelevel(sql: Sql, userId: string, now: number): Promise<{ verdict: DuelVerdict; acted: "none" | "watch" | "review" | "pool" | "lock" | "release"; held?: true } | null> {
   const pricing = { n: 0 };
   const verdict = await duelVerdict(sql, userId, now, pricing);
   if (!verdict) return null;
@@ -1100,8 +1116,10 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   if (verdict.level === "none") {
     // (Back to none while their case still holds them, from a 1 v 1 flag: a note for a person, who can release them. The review's N3.)
     const was = await sql.first<{ level: string }>("DELETE FROM fairplay_duel WHERE user_id = ? RETURNING level", userId);
-    const c = was ? await caseOf(sql, userId) : null;
-    if (c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
+    const c = await caseOf(sql, userId);
+    // (Pooled: the pool's own read decides, HunChess AntiCheat; the level above is still kept for the page.)
+    if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
+    if (was && c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
       await logCase(sql, userId, "note", "detection", `1 v 1: their level is back to none (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
     return { verdict, acted: "none" };
   }
@@ -1121,12 +1139,44 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     now,
   );
   const watchOnly = (FAIRPLAY.enforcement as string) === "watch";
-  const aim = verdict.level === "review" && !watchOnly ? "review" : "watch";
+  // (HunChess AntiCheat, Dec 2: a review level pools them, quietly (core anticheat modeOutcome), where enforcement pools; else a review.)
+  const pools = (FAIRPLAY.enforcement as string) === "pool" || (FAIRPLAY.enforcement as string) === "ban";
+  const aim = verdict.level === "review" && !watchOnly ? (pools ? "pool" : "review") : "watch";
   const c = await caseOf(sql, userId);
+  if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
   if (rankOf(c?.status) >= rankOf(aim)) return { verdict, acted: "none" };
   const why = verdict.reasons.join("; ");
+  if (aim === "pool") {
+    await setCase(sql, userId, "pool", "detection", why, now);
+    return { verdict, acted: "pool" };
+  }
   await raiseCase(sql, userId, aim, "detection", verdict.level === "review" && watchOnly ? `1 v 1 level review, not acted on (watch only): ${why}` : why, now);
   return { verdict, acted: aim };
+}
+
+/**
+ * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; core anticheat poolRead; FAIRPLAY.anticheat): the lock past
+ * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), or the release after
+ * `release.games` solid, deep-checked pool games read clean together (setCase undoes the pool's rating changes). A second pooling is
+ * never released on its own, and a locked player's games aren't read. Read at the rating they had when pooled.
+ */
+async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
+  const pool = (await poolOf(sql, userId)) ?? { since: c.updated_at, again: false, lockedAt: null, snap: null, level: null, above: false };
+  if (pool.lockedAt !== null) return "none";
+  const pricing = { n: 0 };
+  const games = await duelInputs(sql, userId, now, pool.since, pricing);
+  const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
+  const read = poolRead(games, rating, now, { again: pool.again, locked: false }, pricing.n);
+  if (read.action === "lock" && (await lockPool(sql, userId, now))) {
+    await sql.run("UPDATE fairplay_cases SET reason = ?, updated_at = ? WHERE user_id = ?", read.why, now, userId);
+    await logCase(sql, userId, "locked", "anticheat", `${read.why} (a person reviews them for a ban)`, now);
+    return "lock";
+  }
+  if (read.action === "release") {
+    await setCase(sql, userId, "watch", "anticheat", read.why, now);
+    return "release";
+  }
+  return "none";
 }
 
 /** The review page's 1 v 1 tab: players at watch or review, the highest evidence first, with their numbers (none a person has decided on since: their next check says). */

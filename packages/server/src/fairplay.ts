@@ -26,6 +26,7 @@ import { matchSignals, newAccountPool, playerLevel, referenceStrength, type Fair
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
+import { RELEASED, banEvent, closePool, openPool, poolOf } from "./fairplay-pool.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
@@ -41,7 +42,7 @@ const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.goog
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
  * person's ("admin:…") still is.
  */
-const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer"]);
+const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat"]);
 
 /** Whether this account is a resident (users.resident; residents.ts). */
 export async function isResident(sql: Sql, userId: string): Promise<boolean> {
@@ -133,6 +134,19 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     );
   }
   await logCase(sql, userId, status, by, reason, now);
+  // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool (a second pooling within againDays of a release:
+  // a person decides); closed as it leaves, any way but a ban undoing the pool's 1 v 1 rating changes. A ban is a `confirmed` event, a
+  // ban lifted a `lifted` one (Rank Protection reads them).
+  if (status === "pool" && before?.status !== "pool") {
+    const { again } = await openPool(sql, userId, now);
+    if (again) await logCase(sql, userId, "note", "anticheat", `pooled again within ${FAIRPLAY.anticheat.againDays} days of a release: a person decides (no automatic release)`, now);
+  }
+  if (before?.status === "pool" && status !== "pool") {
+    const p = status === "banned" ? await poolOf(sql, userId) : null;
+    await closePool(sql, userId, now, status === "banned" ? "ban" : "release");
+    if (status === "banned") await banEvent(sql, userId, "confirmed", now, { from: "pool", locked: !!p?.lockedAt, again: !!p?.again });
+  } else if (status === "banned" && before?.status !== "banned") await banEvent(sql, userId, "confirmed", now, { from: before?.status ?? null });
+  if (before?.status === "banned" && status !== "banned") await banEvent(sql, userId, "lifted", now, { to: status });
   // (Banned or lifted here: this instance's ban gate reads the case again on the account's next request, ban-cache.ts.)
   if (status === "banned" || before?.status === "banned") forgetBanChecks(userId);
   // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check.
@@ -655,8 +669,6 @@ export async function recordFairPlay(
   return { summary, verdict, acted: pooled ? "pool" : acted };
 }
 
-/** How a person's decision that takes a case out of the engine pool starts its log line (decide; RELEASE_WATCH reads it). */
-const RELEASED = "released from the engine pool";
 
 /**
  * The closer watch after a Release (Eric, Nov 29: "what if they turn them back on?"; FAIRPLAY.release.watchDays), in SQL for the account

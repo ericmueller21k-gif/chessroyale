@@ -114,6 +114,29 @@ export const FAIRPLAY_SCHEMA = [
     day TEXT PRIMARY KEY,
     searches INTEGER NOT NULL
   )`,
+  // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
+  // the lock, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the events Rank Protection reads
+  // (a pool game a release undid, a ban, a ban lifted).
+  `CREATE TABLE IF NOT EXISTS anticheat_pool (
+    user_id TEXT PRIMARY KEY,
+    since INTEGER NOT NULL,
+    again INTEGER NOT NULL DEFAULT 0,
+    locked_at INTEGER,
+    snap TEXT,
+    level REAL,
+    above INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS anticheat_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    game TEXT,
+    opp TEXT,
+    points INTEGER,
+    detail TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS anticheat_events_kind ON anticheat_events (kind, at)`,
 ];
 
 const DAY = 86_400_000;
