@@ -124,7 +124,7 @@ page was switched away from while it was their move; only their browser can see 
 likelier their moves are from someone who plays the engine's second or third choice than from the person, and it can make a watch or a
 review (someone on that trick has few moves near the engine's best and almost no mistakes). `signals.rareFinds` counts, past move 15, the
 moves near the engine's best in positions where a person at their level rarely finds one, against how many such a person would find
-(`z`); it makes a watch only. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
+(`z`); it never flags anyone (the evidence already weighs those moves), but a high `z` over many hard positions is worth a look. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
 recaptures come quickly and some moves come at once, while a relay spends about the same time on everything). It never flags anyone:
 over ten games it told marked players from clean ones too weakly, so it's a fact for you, and a bad connection or a slow phone changes
 timing too, so weigh it last.

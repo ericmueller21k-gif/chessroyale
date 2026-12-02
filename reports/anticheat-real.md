@@ -3,30 +3,30 @@
 Real Lichess players run through the game's own 1 v 1 check: honest players, and players Lichess later marked for breaking its terms.
 Brief: `notes/briefs/duel-detection-real-games.md` on the director's notes. The definition of done was written and pushed before any
 numbers were read: `docs/decisions/2026-12-02-anticheat-real-games.md`. Scripts: `packages/sim/scripts/anticheat-real/` (how to run them
-is at the end). Tables marked **(partial)** come from the clean players' judging, still running; the marked players' are final.
+is at the end). Every number here is final: 236 clean players over 30 games, 236 marked-and-gone and 154 marked players, all judged (the last 3,122 clean
+sides on GitHub Actions, batch run 46853727622).
 
 ## In short
 
-- **Timing works on real games and isn't accuracy counted twice.** On Lichess's own evaluations of 27,617 clean blitz players and 153 who
-  were marked and gone, how a player's think time relates to their move quality separates the two groups about as well as accuracy does
-  (AUC 0.70 against 0.69), and just as well among players of the same accuracy and rating (0.71). On the held-out half, accuracy alone
-  catches 17% of marked-and-gone players at a bar 1% of clean players cross, timing alone 23%, and the two together 31%. Pure pacing (how
-  often someone moves at once, how fast they recapture) barely separates on Lichess's analyzed games in 2026 (AUC 0.55 to 0.56).
-- **Today's check reviews 4% of the marked-and-gone players within 10 games** (232 players with 10 or more games), 8% of those whose
-  results were far above their rating, and none of those who lost far below it. Planted on real positions, an engine user on every move is
-  reviewed within 5 games 80% to 93% of the time (the sim said 99% to 100%), and a part-timer on 30% of moves almost never.
-- **Why so few:** the marked players' games give the check about 8 counted moves each, against 12 or 13 for clean players. About 15 of
-  each player's 25 to 31 moves past the opening come after the game is already decided (0.995 or more, so no threshold change brings them
-  back), and their games are shorter. Many marked accounts also look like smurfs (a strong player on a fresh account) or sandbaggers
-  (losing on purpose); Lichess marks those too, and no move check should catch a sandbagger. Marked accounts aren't a clean set of engine
-  users, so the definition of done's 90% within 10 games can't be read on them: the planted engine users are the catch that tells.
-- **Of the new checks,** hard finds separate best on the game's own numbers (AUC 0.72 for the marked-and-gone, 0.83 for those whose results
-  were far above their rating), then the timing parts (0.58 to 0.67, and 0.74 to 0.82 for those whose results stood out). The 2nd/3rd-choice
-  mixture doesn't separate the marked players (0.56), which says they don't use that trick, but it reads the planted chooser at 58 over 10
-  games against 0 for clean players, where today's check never reviews them. The level a player's mistakes read at barely separates (0.56)
-  and real clean players' mistakes already spread about 145 around their rating, so it isn't worth the extra Maia pricing it needs.
-- **(partial: 26 of 250 clean players so far)** No clean player has been reviewed or put at watch; their highest one-game evidence is 5.8
-  against the bar of 11, and their highest run 5.5 against 20.
+- **No clean real player was reviewed or put at watch** by today's check or the new one (236 players over 30 games, 0 of 236; the 95%
+  range is 0 to 16 per 1,000). Their highest one-game evidence was 5.8 against the old bar of 11, and their highest run 7.3 against 20:
+  real honest players read far lower than the sim's held-out people did. A tail fitted past their 90th percentile puts the bars' false
+  reviews at about 0.01 per 1,000 over 30 games.
+- **So the bars came down** to one game 8 and two in a row 11 (were 11 and 15), the run's review 14 and watch 10 (were 20 and 12). The
+  fitted tail there is 0.4 per 1,000, far inside the definition of done's 5. Past Maia's range they stay as set (the #1126 review's N3).
+- **Catch:** the marked-and-gone players reviewed within 10 games went from 4% to 8%, and from 8% to 21% for those whose results were far
+  above their rating; an engine user planted on real positions on every move is reviewed after one game 25% of the time (was 14%) and
+  within 5 games 89% (84%); on 40% of moves, within 10 games 31% (11%).
+- **The definition of done's 90% catch of marked players can't be read on Lichess's marks:** their games give the check about 8 counted
+  moves each (half their moves come after the game is decided), and many marked accounts look like smurfs or sandbaggers, which Lichess
+  marks too and which no move check should catch (none of the 35 who lost far below their rating is caught by anything). The planted engine
+  users are the catch that tells, and every-move users reach 95% within 10 games.
+- **New checks:** an engine's 2nd or 3rd choice (a watch at 6, a review at 10) reviews every planted chooser within Maia's range within 10
+  games (68% of them all; the rest are past the range, where it doesn't read), where today's check reviewed 1%. Hard finds (a watch at z
+  3.2, once enough hard positions were played) separate the marked players best of everything measured (AUC 0.73; 0.84 for those whose
+  results stood out). Timing is shown to the reviewer and never flags: on Lichess's own evaluations over 40 games it adds to accuracy
+  (31% of held-out marked-and-gone caught at a 1% bar, against 17% for accuracy alone), but over the check's 10 games on our numbers it
+  separated too weakly (AUC 0.58). The level a player's mistakes read at doesn't separate on real players and stays out.
 
 ## The data
 
@@ -47,8 +47,9 @@ is at the end). Tables marked **(partial)** come from the clean players' judging
 ## How the game's check was run on them
 
 - **The sample judged:** 250 clean players with 30 or more games in their main speed (35 a rating band from under 1200 to over 2400, and
-  40 titled), their month's first 30 games; every marked-and-gone player with 10 or more games (235), their first 12; and 150 marked
-  players still seen, their first 12.
+  40 titled), their month's first 30 games (236 of them clean once labeled); every marked-and-gone player with 10 or more games (236),
+  their first 12; and 154 marked players still seen, their first 12. The last 3,122 clean sides ran on GitHub Actions (`judge.ts batch`,
+  160 shards, a shard file with an index, the side, the level and the moves only).
 - **The judge's own job** on every ply of theirs from the book and theory on (chess `duel/judge.ts`: the top 8 at 250,000 nodes and any
   move played outside them, on the WebAssembly build the app runs), worked out by `duelMoveFromReport`. A ply a 12,000-node search reads as
   already decided (0.995 either way, past the judge's 0.97) is passed over, as the check would skip it; the full judge agreed on all 80 such
@@ -97,85 +98,113 @@ quality can be read on all of a player's games.
 
 | A player's own moves a game | Clean | Marked and gone | Marked, still seen |
 | --- | --- | --- | --- |
-| Past the book and theory | 31.4 | 25.1 | 25.9 |
-| Of them decided (the judge's 0.97 either way) | 15.5 | 15.1 | 16.2 |
-| Counted and priced | 12.5 | 7.7 | 7.5 |
+| Past the book and theory | 31.0 | 25.1 | 25.9 |
+| Of them decided (the judge's 0.97 either way) | 16.1 | 15.1 | 16.1 |
+| Counted and priced | 11.5 | 7.7 | 7.5 |
 
 Besides decided positions, the check skips about 2 only moves (a gap of 20 or more to the second-best move) and 1 recapture a game. The
 judge turns Stockfish's win, draw and loss estimate into an expected score, so a two-pawn edge already reads as about 0.97 (Lichess's own
 centipawn scale reads the same position at about 0.63); but almost all of the decided moves read 0.995 or more, so counting positions up
 to 0.99 instead adds 0.4 moves a game.
 
-## Today's level on real players
+## Today's level on real players, and the bars
 
-**Marked players (final):**
+**Clean players** (236 over 30 games: 35 or so a rating band, 40 titled, 61 read past Maia's range, 8 new accounts, 4 who climbed 150 or
+more): none reviewed and none at watch, at the old bars or the new. Their highest evidence over 30 games:
+
+| Clean players' highest | Median | 90th | 99th | Highest | Old bar | New bar |
+| --- | --- | --- | --- | --- | --- | --- |
+| One game (the fast path) | 0.9 | 3.0 | 4.9 | 5.8 | 11 | 8 |
+| The run over the games | 0.9 | 3.5 | 6.2 | 7.3 | 20 | 14 |
+| Past Maia's range: the run less its bar (61 players) | −14.9 | −11.9 | −10.0 | −8.7 | 0 | 0 |
+
+Of 1,834 clean games with the 12 counted moves the fast path needs, the highest one-game evidence was 5.8 (99.9th percentile 5.2), and 8
+reached 4. The sim's held-out people (Stockfish's limited strength) read far higher, which is why the old bars were where they were. A tail
+fitted past the 90th percentile (an exponential with the mean excess):
+
+| Bars (one game / the run) | A clean game over the one-game bar | A clean player's run over the run bar | A clean player reviewed over 30 games |
+| --- | --- | --- | --- |
+| 11 / 20 (old) | 1.4 per million | under 0.01 per 1,000 | 0.01 per 1,000 |
+| 9 / 16 | 14 per million | 0.01 per 1,000 | 0.12 per 1,000 |
+| **8 / 14 (new)** | 44 per million | 0.04 per 1,000 | **0.38 per 1,000** |
+| 7 / 12 | 136 per million | 0.18 per 1,000 | 1.2 per 1,000 |
+
+8 and 14 keep the measured highest well under the bars (5.8 against 8, 7.3 against 14) and the fitted rate an order of magnitude inside
+the definition of done; 7 and 12 would add little catch for three times the risk. Past Maia's range the run's bars could come down by
+about 4 on these 61 players, but that gained only a few points of earlier catch and breaks the #1126 review's guard for a strong player's
+near-best surplus, so they stay. The real sample has few of the sim's riskiest honest kinds (4 fast improvers, no returning players, no
+measured prepared players), so those rest on the sim (below) and on the anchor, which holds them to a watch.
+
+**Marked players** (catch, today's check at the new bars; the old bars' in brackets):
 
 | Marked players with 10+ games | Players | Reviewed within 1 game | 3 | 5 | 10 | All 12 | At watch or review within 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Marked and gone | 232 | 0% | 0% | 1% | 4% | 5% | 8% |
-| Of them, results far above their rating (z of 2 or more) or a climb of 200+ | 73 | 0% | 0% | 1% | 8% | 11% | 18% |
-| Of them, results far below (z of −2 or less) or a fall of 200+ | 34 | 0% | 0% | 0% | 0% | 0% | 0% |
-| Marked, still seen | 148 | 0% | 1% | 1% | 1% | 1% | 3% |
-| Of them, results far above | 29 | 0% | 0% | 0% | 0% | 0% | 3% |
-| Of them, results far below | 22 | 0% | 0% | 0% | 0% | 0% | 0% |
+| Marked and gone | 236 | 0% | 1% | 3% | 8% (4%) | 11% (6%) | 10% (8%) |
+| Of them, results far above their rating (z of 2 or more) or a climb of 200+ | 73 | 0% | 1% | 7% | 21% (8%) | 26% (11%) | 25% (18%) |
+| Of them, results far below (z of −2 or less) or a fall of 200+ | 35 | 0% | 0% | 0% | 0% | 0% | 0% |
+| Marked, still seen | 154 | 0% | 1% | 1% | 2% (1%) | 3% (1%) | 3% (3%) |
 
-Results are never evidence in the check, so they can sort the marked players without favoring any check. 76 of the 232 marked-and-gone
-accounts were made in May 2026; half are rapid players (114) and half blitz (111).
+Results are never evidence in the check, so they can sort the marked players without favoring any check. 76 of the 236 marked-and-gone
+accounts were made in May 2026; half are rapid players and half blitz.
 
-**Clean players (partial: 26 of 250 with all 30 games judged):** none reviewed and none at watch. Their highest evidence over 30 games: one
-game (the fast path) median 1.1, highest 5.8 against the bar of 11; the run over the games median 0.9, highest 5.5 against 20; past Maia's
-range (6 players) at least 13 under its bar.
+**Engine users planted on real positions** (the 114 held-out clean players' own positions, the engine's move in place of theirs on the
+share given, over their first 10 games; the judge's own best stands in for their engine, so these are upper bounds, and "another engine"
+matches the judge's best 76% of the time, as the sim's engine users do). At the new bars, the old in brackets:
 
-**Engine users planted on real positions** (the held-out clean players' own positions, an engine's move in place of theirs on the share
-given; the judge's own best stands in for their engine, so these are upper bounds, and "another engine" matches the judge's best 76% of
-the time as the sim's engine users do):
-
-| Kind (15 players, 10 games) | Reviewed within 1 game | 3 | 5 | 10 |
+| Kind | Reviewed within 1 game | 3 | 5 | 10 |
 | --- | --- | --- | --- | --- |
-| The engine on every move | 27% | 67% | 93% | 93% |
-| Another engine on every move | 13% | 27% | 80% | 93% |
-| The engine on 40% of moves | 0% | 0% | 0% | 7% |
-| The engine on 30% of moves, or another engine on 30% | 0% | 0% | 0% | 0% |
-| The engine's 2nd or 3rd choice on every move | 0% | 0% | 0% | 0% |
-| The engine's top 3 at random | 0% | 0% | 7% | 27% |
+| The engine on every move | 25% (14%) | 67% (55%) | 89% (84%) | 95% (93%) |
+| Another engine on every move | 12% (4%) | 44% (25%) | 72% (62%) | 94% (91%) |
+| The engine on 40% of moves | 0% | 3% (1%) | 11% (3%) | 31% (11%) |
+| The engine on 30% of moves | 0% | 1% | 3% | 11% (3%) |
+| Another engine on 30% of moves | 0% | 0% | 2% | 5% (0%) |
+| The engine on 20% of moves | 0% | 0% | 0% | 1% |
+| The engine's 2nd or 3rd choice on every move | 0% | 17% (0%) | 43% (0%) | 68% (1%) |
+| Its 2nd or 3rd choice on half the moves | 0% | 3% | 11% | 39% (0%) |
+| Its top 3 at random | 2% | 7% | 27% | 60% (24%) |
 
-## The new checks on the game's own numbers (partial on the clean side)
+The 2nd/3rd-choice rows' 68% is every planted player within Maia's range; past the range (the titled players) the check doesn't read,
+because the person it compares with there is weaker than they are.
 
-Each read the way the game would read it, by core's own code over the check's window of 10 games (`duelSecondRatio`, `duelFinds`,
-`duelTiming`). AUC within each speed, averaged (the marked players are half rapid and the clean players mostly blitz, and pacing differs by
-speed):
+## The new checks on the game's own numbers
+
+Each read as the game reads it, by core's own code over the check's window of 10 games (`duelSecondRatio`, `duelFinds`, `duelTiming`).
+AUC within each speed, averaged (the marked players are half rapid and the clean players mostly blitz, and pacing differs by speed):
 
 | Check | Marked and gone vs clean | Of them, results far above | Marked, still seen | Clean median | Gone median |
 | --- | --- | --- | --- | --- | --- |
-| Accuracy (average loss, lower for the engine) | 0.45 | 0.76 | 0.35 | 7.9 | 9.1 |
-| Hard finds (z against a person at the level) | 0.72 | 0.83 | 0.69 | −1.0 | −0.4 |
-| Timing: rank correlation of think time with loss | 0.64 | 0.75 | 0.57 | 0.23 | 0.18 |
-| Timing: good moves, slowest quarter minus quicker half | 0.63 | 0.78 | 0.55 | −0.18 | −0.15 |
-| Timing: moves within a second | 0.66 | 0.76 | 0.65 | 21% | 13% |
-| Timing: a recapture's time over the usual | 0.67 | 0.82 | 0.64 | 0.33 | 0.50 |
-| Timing: spread of think time | 0.60 | 0.74 | 0.62 | 1.20 | 1.08 |
-| An engine's 2nd or 3rd choice (mixture evidence) | 0.56 | 0.57 | 0.56 | 0.0 | 0.0 |
-| The level their mistakes read at, below their rating | 0.56 | 0.55 | 0.38 | 193 | 309 |
-| Today's evidence (strongest single game) | 0.49 | 0.66 | 0.42 | 1.0 | 0.7 |
+| Accuracy (average loss, lower for the engine) | 0.54 | 0.78 | 0.46 | 8.4 | 9.1 |
+| Hard finds (z against a person at the level) | 0.73 | 0.84 | 0.70 | −0.9 | −0.4 |
+| Timing: rank correlation of think time with loss | 0.59 | 0.70 | 0.51 | 0.21 | 0.18 |
+| Timing: loss, slowest quarter minus quicker half | 0.57 | 0.75 | 0.54 | 4.8 | 4.0 |
+| Timing: good moves, slowest quarter minus quicker half | 0.56 | 0.74 | 0.47 | −0.17 | −0.15 |
+| Timing: moves within a second | 0.61 | 0.71 | 0.59 | 22% | 12% |
+| Timing: a recapture's time over the usual | 0.63 | 0.80 | 0.63 | 0.40 | 0.50 |
+| Timing: spread of think time | 0.63 | 0.75 | 0.65 | 1.18 | 1.08 |
+| An engine's 2nd or 3rd choice (mixture evidence) | 0.58 | 0.58 | 0.57 | 0.0 | 0.0 |
+| Good-but-not-best moves against clean players with the same mistakes | 0.48 | 0.34 | 0.51 | 0.20 | 0.19 |
+| The level their mistakes read at, below their rating | 0.58 | 0.56 | 0.40 | 189 | 309 |
+| Today's evidence (strongest single game) | 0.52 | 0.70 | 0.46 | 0.9 | 0.8 |
 
-With 29 clean players these AUCs are rough; the bars wait for the rest. The 2nd/3rd-choice mixture reads the planted chooser at a median of
-58 over 10 games (on 50% of moves 10, top 3 at random 13.5), and every clean player so far at 0.9 or less.
-
-**The level a player's mistakes read at** (Fable's idea 2, the deciding test; each judged mistake priced by Maia at 1100, 1400, 1700,
-2000 and 2300, the likeliest level by a parabola): clean players' mistakes read a median 193 below their rating with a spread of 145 (26
-players; 5th to 95th percentile 65 to 454), marked-and-gone players' 309 below with a spread of 418. The spread for clean players is right
-at the 150 Fable named as the limit, and the marked players' wide spread overlaps it on both sides, so it doesn't catch part-timers on
-real data.
-
-## What this means for the bars (Phase 2)
-
-- **Timing** goes in as watch-level evidence (core `duelTiming`; its clean means and spreads by speed and its watch bar set on the clean
-  fit half once the clean judging ends). It never reviews anyone alone.
-- **Hard finds** go in as a watch (core `duelFinds`), its bar from the clean fit half.
-- **An engine's 2nd or 3rd choice** goes in with a watch and a review bar (core `duelSecondRatio`), well above every clean player's
-  reading and well under the planted chooser's 58.
-- **The mistake level** stays out: it doesn't separate on real players and would need Maia pricing at five more levels on our host.
-- **Today's bars** stay unless the clean players' tail says otherwise (none of them has come within half of a bar so far).
+- **An engine's 2nd or 3rd choice** (Fable's idea 3, built as a model rather than a share): each counted move is read against a player
+  who picks the judge's 2nd or 3rd best move, whose outcome the check's own counts give (`near`, `sound`), as a mixture. Clean players'
+  highest over 30 games: 2.5 in the fit half, and none near 6. The planted chooser reads 55 over 10 games (half the moves 12, the top 3 at
+  random 13). The marked players don't separate (0.58), so they don't use that trick. Bars: a watch at 6, a review at 10 (`second`).
+- **Hard finds** (Eric's idea): past move 15, moves near the engine's best in positions where a person at their level finds that at most
+  15% of the time, against the number such a person would find (a z-score). The best separation of anything measured. One clean player
+  reached z 3.27 on 3 lucky finds in 3 games, where 0.61 were expected; so it needs a person at the level to expect 1.5 finds or more
+  (`finds.minExpected`) before it can flag. Bar: a watch at z 3.2 (`finds.watch`); no clean player is watched with it.
+- **Timing** (Fable's idea 1): over ten games on our numbers the score (seven parts against clean players' means and spreads, by speed)
+  separated the marked players at AUC 0.58, and its clean tail is long (the held-out clean players' highest window 16, the marked-and-gone
+  median 1.2), so no bar flags anyone without flagging clean players as often. It's computed and shown to the reviewer (`signals.timing`)
+  and never flags (`timing.watch` off). On Lichess's evaluations over 40 games it does add to accuracy (above), so a longer window or a
+  fitted score could earn it a bar later.
+- **The level a player's mistakes read at** (Fable's idea 2; each judged mistake priced by Maia at 1100, 1400, 1700, 2000 and 2300, the
+  likeliest level by a parabola, for 28 clean, 46 marked-and-gone and 58 marked players): clean players' mistakes read a median 189 below
+  their rating with a spread of 144, marked-and-gone players' 309 with a spread of 418. The clean spread is right at the 150 Fable named as
+  the limit and the marked players overlap it on both sides, so it doesn't catch part-timers on real data, and it would need Maia at five
+  more levels on our host. Out.
+- **Good-but-not-best share** (Fable's rank-shape test as first described) separates nothing (0.48); the 2nd/3rd-choice model replaces it.
 
 ## How to run it
 

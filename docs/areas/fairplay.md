@@ -243,8 +243,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
         and `sound` counts, half each, `second.mix` of it), as a mixture; `second.watch` evidence a watch, `second.review` a review, with
         `minGames` solid games.
       - **Hard finds** (core `duelFinds`; Eric's idea, Dec 1): past ply `finds.from`, the counted moves near the engine's best where a person
-        at the level finds that at most `human.findMax` of the time, against the number such a person would find there (a z-score);
-        `finds.watch` a watch.
+        at the level finds that at most `human.findMax` of the time, against the number such a person would find there (a z-score), once
+        such a person would find `finds.minExpected` or more. Shown as a fact and never a flag (`finds.watch` is off): on real players it
+        separated the marked ones best of all (AUC 0.73), but as a watch it caught no one the level didn't already, since the evidence
+        weighs the same moves.
       - **Timing** (core `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
