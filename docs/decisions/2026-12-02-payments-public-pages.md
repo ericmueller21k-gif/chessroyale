@@ -43,3 +43,7 @@ opens buying. `PAYMENTS.closed.keepDays` (90) is added word for word as PR 10 ad
 
 Before purchases open (on payments.md's list): the closed account's erase after 90 days (PR 10 leaves it open), Stripe's receipts,
 Eric's answer on Quebec, the address and phone, and Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3).
+
+**Dec 2, later (Eric):** calls 3 and 5 are dropped before launch. No Quebec French requirement and no postal address or phone in Contact
+(Contact is email only); "they can send a request after the game's live". The terms keep "the United States or Canada".
+[2026-12-02-canada-later.md](2026-12-02-canada-later.md).
