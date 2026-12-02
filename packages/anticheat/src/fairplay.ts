@@ -477,7 +477,9 @@ export type ReleaseInput = LevelInput & Partial<Pick<FairSummary, "deepExact" | 
  * N2), average a strength of `maxPerf` or under and an evidence of `maxEvidence` or under (averages, as sustained strength's: one match's
  * strength is noisy), with no more of the deep re-check's top 3 (`top3`) and no more engine-like picks (`like`) than honest players that
  * strong show; and none of `inPool` is at the one-match ban bar. Never on a second pooling (`poolings` 2 or more): a person decides from
- * the whole history. Only ever a suggestion for a person: nothing releases anyone by itself.
+ * the whole history. Two readers: the pool tab and the digest suggest it to a person for any pooled player (their newest matches), and
+ * the crowd's own pooling (HunChess AntiCheat, Dec 2) is released by it automatically, once, over their first `lookAt` pool matches
+ * (server fairplay.ts crowdPoolAct; the #1139 delta review's D2: a look after every match freed engine users the sim never did).
  */
 export function looksHuman(
   inPool: readonly ReleaseInput[],

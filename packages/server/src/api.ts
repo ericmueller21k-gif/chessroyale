@@ -27,8 +27,8 @@ import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
-import { answerBand, buyStatus, heldTap } from "./purchases.ts";
-import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem } from "./purchases.ts";
+import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -456,9 +456,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----
 
   // A sign-in refused for a ban (Eric, Nov 13: signInBan) ends whatever session this browser carried (the whole device is banned).
-  // TODO (payments PR 9; the design's section 4 and table 13's row 9): a closed account (`users.closed_at`, the 2nd chargeback) is
-  // refused sign-in here too, by email and Google, as a ban is (every session ended), with core's BUY_LINES.closed ("This account is
-  // closed. Questions: support@hunchess.com"). Until then a closed account still signs in; only its buying is refused (purchases.ts).
+  // A closed account (`users.closed_at`, the 2nd chargeback; payments PR 9, the design's section 4) is refused sign-in too, by email and
+  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"). Its
+  // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
 
   // POST /api/auth/age {oldEnough}: the age question's answer, asked before any sign-in (the app works it out from the
   // birth month and year and sends only this; the date never leaves the device). Old enough: this device may sign in
@@ -527,6 +527,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return banAnswer(sql, token, id);
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
+    if (await closedSignIn(sql, "email", address)) {
+      await spendEmailCode(sql, address);
+      return json({ message: BUY_LINES.closed }, 403);
+    }
     if (!finish) return askAgeFirst();
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
     const user = answered ? await signInWithIdentity(sql, current, "email", address, {}, now) : await signInIfAnswered(sql, current, "email", address, {}, now);
@@ -591,6 +595,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return refused;
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
+    if (await closedSignIn(sql, "google", claims.sub, extra.email)) {
+      const headers = new Headers({ location: `${back}?signin=closed`, "cache-control": "no-store" });
+      headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
+      return new Response(null, { status: 302, headers });
+    }
     if (ban && (answered || (await answeredSignIn(sql, current, "google", claims.sub)))) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, answered, now));
     const user = ban ? null : answered ? await signInWithIdentity(sql, current, "google", claims.sub, extra, now) : await signInIfAnswered(sql, current, "google", claims.sub, extra, now);
     if (!user) {
@@ -710,7 +720,29 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // these, PR 8's checkout refuses by the same rule (recordCheckout). The request's country is Cloudflare's (`request.cf.country`), and
   // PAUSE_PAYMENTS greys every Buy (PAUSE_SHOP doesn't: it rests the coin shop and crates, not buying coins). ----
   // GET /api/buy: may this account buy, and if not, each Buy's greyed line (core's BuyStatus: `line`, `askBand`, `held`, `leftCents`, `packs`).
-  if (path === "/api/buy" && request.method === "GET") return json(await buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now)));
+  // Since PR 7 (Dec 2) with `headsUp`: the coin screen opens with its heads-up first (until "Don't show this again" is ticked).
+  if (path === "/api/buy" && request.method === "GET") {
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now)), buyHeadsUp(sql, current.id)]);
+    return json({ ...status, headsUp });
+  }
+  // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
+  if (path === "/api/buy/heads-up" && request.method === "POST") {
+    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
+    await buyHeadsUpOff(sql, current.id);
+    return json({ ok: true });
+  }
+  // GET /api/buy/purchases: the Purchases page and the profile's line: {coins, refundable, purchases} (purchases.ts purchaseList).
+  if (path === "/api/buy/purchases" && request.method === "GET") return json(await purchaseList(sql, current.id, now));
+  // POST /api/buy/fake {pack}: the stand-in for Stripe's checkout until PR 8 replaces it: made and paid at once, through the real rule
+  // and credit. Only where TEST_SWITCHES is on (local, the e2e, staging); anywhere else it isn't there. Answers {coins, first}; a
+  // refusal, 409 with its line.
+  if (path === "/api/buy/fake" && request.method === "POST") {
+    if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
+    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
+    const b = (await request.json().catch(() => ({}))) as { pack?: unknown };
+    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now));
+    return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
+  }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
   // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
@@ -727,6 +759,33 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/buy/tap" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     return json({ counted: await heldTap(sql, current.id, now) });
+  }
+  // ---- Refunds and item returns (Dec 2, payments PR 9; purchases.ts; docs/decisions/2026-12-02-refunds.md). From this site's own page,
+  // as JSON, signed in (a guest has no purchases; where sign-in is set up the guest limits refused it above). Refunds work while
+  // PAUSE_PAYMENTS is on and while the account is held (the hold stops buying only). ----
+  if ((path === "/api/buy/refund" || path === "/api/buy/refund/comment" || path === "/api/buy/return" || path === "/api/buy/notice") && request.method === "POST") {
+    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    if (!isSignedIn(current)) return json({ message: REFUND_LINES.guest }, 403);
+    const b = (await request.json().catch(() => ({}))) as { order?: unknown; comment?: unknown; item?: unknown };
+    // POST /api/buy/refund {order}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused, 409.
+    if (path === "/api/buy/refund") {
+      const r = await refundCoins(sql, current.id, b?.order, now);
+      return r.ok ? json({ coins: r.coins, cents: r.cents }) : json({ message: r.message }, 409);
+    }
+    // POST /api/buy/refund/comment {order, comment}: the refund message's optional comment, kept with that refund.
+    if (path === "/api/buy/refund/comment") {
+      const r = await refundComment(sql, current.id, b?.order, b?.comment);
+      return r.ok ? json({ ok: true }) : json({ message: r.message }, 400);
+    }
+    // POST /api/buy/return {item}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    if (path === "/api/buy/return") {
+      const r = await returnItem(sql, current.id, b?.item, now);
+      return r.ok ? json({ coins: r.coins }) : json({ message: r.message }, 409);
+    }
+    // POST /api/buy/notice: the chargeback message seen (it shows once).
+    await chargebackNoticeSeen(sql, current.id);
+    return json({ ok: true });
   }
 
   // POST /api/shop/chat {lines?, emoji?}: the quick chat lines and emoji you see in your games (your profile's

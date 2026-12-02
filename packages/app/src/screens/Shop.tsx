@@ -10,6 +10,7 @@ import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
+import { CoinsScreen } from "./Coins.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -33,6 +34,7 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shop = profile?.shop;
+  const [coins, setCoins] = useState(false);
   // (With every tab hidden, nothing of a hidden tab shows: no blurb, no items.)
   const shown = shopCategories.some((c) => c.slot === slot);
   const category = SHOP_CATEGORIES.find((c) => c.slot === slot) ?? SHOP_CATEGORIES[0]!;
@@ -58,13 +60,18 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
       setBusy(null);
     }
   };
+  if (coins) return <CoinsScreen onBack={() => setCoins(false)} />;
   return (
     <div class="screen shop">
       <div class="shop-head">
         <BackButton onClick={onBack} />
-        <span class="shop-coins" aria-label={`${shop?.coins ?? 0} coins`}>
+        {/* (The coin count opens the coin screen: Play to earn, then the packs. Payments PR 7, Dec 2.) */}
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
           <Coin size={30} /> {shop?.coins ?? 0}
-        </span>
+          <span class="shop-coins-plus" aria-hidden="true">
+            +
+          </span>
+        </button>
       </div>
       <div class="area-tabs" role="tablist">
         {(["shop", "crates", "locker"] as const).map((a) => (

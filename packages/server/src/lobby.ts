@@ -4413,10 +4413,11 @@ export class LobbyCore {
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured
     // against real people alone. The review's m4, the director's call.)
     const residents = new Set(this.r.humans.filter((h) => h.resident).map((h) => h.id));
-    // (HunChess AntiCheat's crowd adapter builds each person's pick, Dec 2: @chessroyale/anticheat crowdPicks.)
+    // (HunChess AntiCheat's crowd adapter builds each person's pick, Dec 2: @chessroyale/anticheat crowdPicks. A board's legal moves only
+    // where a person picked, as before the adapter: a board nobody picked can't fail the round. The #1139 review's n2.)
     const boards: CrowdBoard[] = report.boards.map((b) => ({
       fenBefore: b.fenBefore,
-      legal: legalMoves(b.fenBefore).length,
+      legal: b.result.players.some((p) => people.has(p.playerId) && p.move) ? legalMoves(b.fenBefore).length : 0,
       scored: b.scored,
       ...(b.fairScored ? { fairScored: b.fairScored } : {}),
       ...(b.power ? { power: true } : {}),

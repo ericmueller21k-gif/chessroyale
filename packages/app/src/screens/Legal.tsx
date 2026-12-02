@@ -333,6 +333,10 @@ export function Privacy() {
           <strong>Delete it:</strong> Settings → Delete account (below), or email <Mail />.
         </li>
         <li>
+          <strong>If your account is closed or banned,</strong> you can't sign in to Settings, so email <Mail /> from the account's email
+          address to get a copy of its data or to delete it, and a person answers.
+        </li>
+        <li>
           <strong>Object or restrict:</strong> ask us to stop or limit a use of your data, such as one based on our legitimate interest.
         </li>
         <li>

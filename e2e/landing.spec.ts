@@ -195,7 +195,7 @@ async function promptShown(page: Page, why: string) {
   await expect(prompt(page)).toHaveCount(0);
 }
 
-test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, Party, ranked and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the box at Sign up", async ({ page }) => {
+test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile's coin line and Purchases, Party, ranked and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the box at Sign up", async ({ page }) => {
   await guestHome(page);
   const computer = test.info().project.name === "desktop";
   // Chess Town (home's button, and a computer's side menu): greyed in place, the prompt.
@@ -219,6 +219,17 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, Party, rank
   await expect(locker).toHaveClass(/guest-locked/);
   await locker.click();
   await promptShown(page, "Open locker");
+  // The coin line beside it, and Settings → Purchases: greyed too, the prompt, no Purchases (payments PR 7's review, m1).
+  const coinLine = page.locator(".profile-coin-line");
+  await expect(coinLine).toHaveClass(/guest-locked/);
+  await coinLine.click();
+  await promptShown(page, "the profile's coin line");
+  await page.goto("/settings");
+  const purchases = page.locator(".settings-purchases");
+  await expect(purchases).toHaveClass(/guest-locked/);
+  await purchases.click();
+  await promptShown(page, "Settings → Purchases");
+  await expect(page.locator(".purchases-sheet")).toHaveCount(0);
   // An address that opens the shop or the town: home, with the prompt.
   await page.goto("/shop");
   await promptShown(page, "/shop");

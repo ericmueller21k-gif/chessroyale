@@ -10,3 +10,6 @@ the director's brief; the numbers are `reports/anticheat-pool.md`, rerun on the 
 - Calls made: each mode keeps its own measured bars and the strongest outcome stands, since summing evidence across modes waits for a
   multi-mode sim. Only 1 v 1 pool games lock or release, so crowd-pooled players keep a person's Release. Rank Protection reads
   `anticheat_events`. The 50 v 50 score stays until the sim shows the new one is as good.
+- Changed the same day by the review's fixes ([2026-12-02-anticheat-unify-fixes.md](2026-12-02-anticheat-unify-fixes.md)): the pool row keeps
+  the mode that pooled them, the crowd's pooling is released by "Looks human now" and locked by a pool match at its ban level, and the
+  release passes short games over.

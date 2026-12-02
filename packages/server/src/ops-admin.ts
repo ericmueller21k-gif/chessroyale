@@ -10,6 +10,7 @@ import { ACTIVITY_LINES, FRIEND_BOTS, OPS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, userFromToken, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
+import { claimRefund, cleanOrder } from "./purchases.ts";
 import { REPORT_KINDS, latestReports, reportById, topErrors, type ErrorRow, type ProblemsEnv, type ReportKind, type ReportRow } from "./problems.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { health, type Health } from "./health.ts";
@@ -42,6 +43,7 @@ type OpsEnv = AdminEnv & ProblemsEnv & AccessEnv & EngineEnv & AlertEnv & Pick<E
 export async function handleOpsAdmin(request: Request, env: OpsEnv): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname === "/api/admin/ledger/backfill") return ledgerBackfill(request, env);
+  if (url.pathname === "/api/admin/payments/refund") return supportRefund(request, env);
   const api = url.pathname === "/api/admin/health";
   if (url.pathname !== "/admin/ops" && !api) return null;
   if (!env.DB || request.method !== "GET") return notFound();
@@ -94,6 +96,28 @@ async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> 
   const legs = await backfillLedger(sql, now);
   const disagree = (await ledgerCheck(sql, OPS.ledgerCheck.accounts)).length;
   return new Response(JSON.stringify({ legs, disagree }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
+/**
+ * POST /api/admin/payments/refund {order} (an admin's session, from the site itself: the origin is checked; payments PR 9, the email
+ * path): a purchase refunded in full by the order number a player emailed support (purchases.ts claimRefund). Answers {coins, cents,
+ * sent}, or 409 with why not. PR 10's Payments tab puts a button on it.
+ */
+async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
+  if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
+  const sql = d1Sql(env.DB);
+  const now = Date.now();
+  await ensureSchema(sql, env.DB);
+  const admin = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
+  if (!isAdmin(env, admin)) return notFound();
+  const { order } = (await request.json().catch(() => ({}))) as { order?: unknown };
+  const r = typeof order === "string" ? await claimRefund(sql, order, now) : { ok: false as const, message: "Type the order number." };
+  // (Each support refund logged with the admin who made it and the order, as test-accounts.ts logs its changes: the design's section 5.)
+  if (r.ok) console.log(`support refund of order ${cleanOrder(order as string)} by admin:${admin!.email}: ${r.coins} coins, ${r.cents} cents, ${r.sent ? "sent" : "pending"}`);
+  return new Response(JSON.stringify(r.ok ? { coins: r.coins, cents: r.cents, sent: r.sent } : { message: r.message }), {
+    status: r.ok ? 200 : 409,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
 }
 
 /**

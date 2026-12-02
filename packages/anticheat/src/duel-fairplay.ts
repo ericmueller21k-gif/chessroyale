@@ -70,6 +70,8 @@ export interface DuelGameInput {
    * devices' (`deep.inRange`, the #1127 review's S2); past it the game is also read with these, and the higher level stands (#1126's S4).
    */
   deep?: readonly DuelMove[];
+  /** The deep check still means to read it (queued, not given up): the pool's release waits for it (anticheat decide.ts poolRead). */
+  deepWait?: boolean;
   /** Their result (1, ½, 0), and their and the opponent's hidden ratings before the game (null: not known, an older game). */
   score: number | null;
   rating: number | null;

@@ -641,7 +641,10 @@ door's look; every class is `sq-`.
   each new position on an engine of its own (`ownEngine()`, never queued behind bot work). Nothing is sent; scoring,
   bots and the server never see it. A page whose `welcome` says no `test` never shows it, and the switch can't turn on.
 - **The Mode vote** is Crowd's vote board with three cards: Classic, Mercenary, and "Coming soon" (dashed and hatched,
-  its card disabled; a pawn dropped on it walks back).
+  its card disabled; a pawn dropped on it walks back). Players never see Mercenary (Dec 2): outside a test lobby its card
+  is a second "Coming soon" in the same place (`PLAYER_MODE_OPTIONS`), and the server refuses a vote for it, its bots vote
+  Classic and a result there counts as Classic (`squadsVotes`/`heldVotes`/`rulesFromVotes`/`botModeVotes` take
+  `mercenary`, true only for a test lobby: `SquadsCore.mercenaryOffered`).
 - **Mercenary on screen** (`components/MercenaryShop.tsx`; classes `mc-`):
   - **The shop** (`MercenaryShop`): a sheet at the foot of the screen while your squad's shop is open (nothing behind it
     dimmed), until your next match starts: the one line "Spend your coins on items for the next round or save them for

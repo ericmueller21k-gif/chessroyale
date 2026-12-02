@@ -66,12 +66,18 @@ export function markSeen(env: Pick<Env, "LIVE">, userId: string, now: number, wa
   );
 }
 
-/** The account behind a session token, from this instance's cache or one D1 read. */
+/**
+ * The account behind a session token, from this instance's cache or one D1 read. Only an open account's (`closed_at IS NULL`, as
+ * accounts.ts userFromToken reads): a closed account's session counts for nothing here either (payments PR 9's delta review 2).
+ */
 export async function cachedUserId(sql: Sql, token: string | null | undefined, now: number): Promise<string | null> {
   if (!token) return null;
   const hit = tokens.get(token);
   if (hit && hit.until > now) return hit.userId;
-  const s = await sql.first<{ user_id: string; expires_at: number }>("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?", await sha256(token));
+  const s = await sql.first<{ user_id: string; expires_at: number }>(
+    "SELECT s.user_id, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
+    await sha256(token),
+  );
   if (!s || s.expires_at < now) {
     tokens.delete(token);
     return null;

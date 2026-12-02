@@ -7,7 +7,7 @@ import PLAN from "../src/town/street-plan.json" with { type: "json" };
 /**
  * Chess Town loaded by district (Nov 29, the town's structure, phase 4, job C: town/district-load.ts,
  * docs/decisions/2026-11-29-town-loads-by-district.md): which files the loading card waits for, which come in between frames and in
- * what order, and what goes when the atlas is short of room. The painter and the files are a fake port here (e2e/town-street.spec.ts,
+ * what order, and what goes when the atlas is short of room. The painter and the files are a fake port here (e2e/town-street-load.spec.ts,
  * "by district", runs the real ones).
  */
 const H = "0123456789ab";

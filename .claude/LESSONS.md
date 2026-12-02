@@ -59,6 +59,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Anything tied to a frame or a moment (a sound, a haptic) happens even when that frame is never drawn, including an element's first
     drawing coming late. Try a moment's path with the page's CPU slowed 4x (CDP `Emulation.setCPUThrottlingRate`), not only at full speed.
   - A test of a short-lived state (under about 300 ms) records it as the app sets it (a MutationObserver), never with a once-a-frame sampler.
+  - Every frame loop that plays cues catches up the frames it skipped, not only the sprites (Dec 2, `docs/decisions/2026-12-02-figure-skipped-cues.md`:
+    the boss figure where it stands didn't, so a computer's Smudgy dripped in silence on a busy page). A new loop that plays a frame's
+    sound reuses `framesSince` (one sprite) or `skippedFrames` (a figure whose runs change under it).
 
 - **A storm that showed before its scene, and sheets let go every turn** (Nov 27, [story](../docs/history/lessons.md#a-storm-that-showed-before-its-scene-and-sheets-let-go-every-turn-nov-27-2026)):
   - A layer drawn from the rules' state (a power's turn has begun) waits for its moment too: the state is set as the boss's move shows,
@@ -80,6 +83,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     machine) is watched frame by frame from each of them, since what's under it differs.
   - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
     (`crate-open/cover.ts`), never one copy per opener.
+- **A crate opening that stumbled as it began** (Dec 2, [story](../docs/history/lessons.md#a-crate-opening-that-stumbled-as-it-began-dec-2-2026)):
+  - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
+  - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
+  - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
 
 ## Measure what's on screen; don't trust a screenshot
 

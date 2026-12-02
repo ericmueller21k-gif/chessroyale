@@ -2,6 +2,5 @@
 export * from "./fairplay.ts";
 export * from "./boss-guard.ts";
 export * from "./duel-fairplay.ts";
-export * from "./record.ts";
 export * from "./adapters.ts";
 export * from "./decide.ts";

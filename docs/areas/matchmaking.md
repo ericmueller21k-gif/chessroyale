@@ -13,8 +13,7 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   own (`.engine`) for accounts fair play pooled, set from the account on every ask (Squads too; a party with a pooled member queues
   there), never by the browser; its lobbies seat no newcomer from the other side ([fairplay.md](fairplay.md)). Ranked 1 v 1 keeps one
   queue (HunChess AntiCheat, Dec 2): a pooled account's ticket says so (`pool`, from the account; a resident's `resident`), and
-  `poolMayMeet` pairs it only with another pooled ticket, or with a resident in range once it has waited `FAIRPLAY.anticheat.residentAfterMs`
-  (pooled and resident tickets count no rated games, so Rank Protection's new-account pairing never keeps them apart: the review of #1143, 4);
+  `poolMayMeet` pairs it only with another pooled ticket or a resident in range, at once, as a resident takes anyone's ticket (no wait: any wait was slower than ranked's 0 s median, a tell on the queue screen; the #1139 delta review's D3; pooled and resident tickets count no rated games, so Rank Protection's new-account pairing never keeps them apart: the review of #1143, 4);
   a ticket made before a pooling or a release is dropped on its next ask, so the app asks afresh. Its Cancel still asks the old `.engine` queue. The three
   matchmaking types, picked on the home screen under the mode and remembered per device:
   - **Default:** real players; bots fill the empty seats once the lobby has waited `MATCH_FILL_SECONDS` (60 s; 8 s in

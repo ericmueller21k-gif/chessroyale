@@ -99,17 +99,19 @@ describe("squads lobby: votes and the bracket", () => {
     const L = squadsLobby();
     const a = L.join("Ann");
     L.advance(60_000 + (FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000));
-    // The Mode vote first: "Coming soon" can't be voted for (the bots don't either); Ann votes Mercenary.
+    // The Mode vote first: neither "Coming soon" card (Mercenary's place for players, Dec 2, and the third mode) can be
+    // voted for, and the bots vote Classic; Ann votes Classic.
     const mode = L.last(a, "vote")!.vote;
     expect(mode).toMatchObject({ id: "mode", index: 0, count: 3, result: null });
-    expect(mode.votes.every((v) => v.option === 0 || v.option === 1)).toBe(true);
+    expect(mode.votes.every((v) => v.option === 0)).toBe(true);
     L.core.message(a, { t: "vote", key: mode.key, option: 2 });
-    expect(L.last(a, "voteCast")).toBeUndefined();
     L.core.message(a, { t: "vote", key: mode.key, option: 1 });
-    expect(L.last(a, "voteCast")).toMatchObject({ playerId: a, option: 1 });
+    expect(L.last(a, "voteCast")).toBeUndefined();
+    L.core.message(a, { t: "vote", key: mode.key, option: 0 });
+    expect(L.last(a, "voteCast")).toMatchObject({ playerId: a, option: 0 });
     L.advance((SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS)));
     const modeResult = L.all(a, "vote").map((x) => x.vote).filter((x) => x.id === "mode").at(-1)!.result!;
-    expect([0, 1]).toContain(modeResult);
+    expect(modeResult).toBe(0);
     const vote = L.last(a, "vote")!.vote;
     expect(vote).toMatchObject({ id: "start", index: 1, count: 3, result: null });
     L.core.message(a, { t: "vote", key: vote.key, option: 2 });
@@ -125,7 +127,7 @@ describe("squads lobby: votes and the bracket", () => {
     const lobby = L.last(a, "lobby")!.lobby;
     expect(lobby.phase).toBe("bracket");
     expect(lobby.rules).not.toBeNull();
-    expect(lobby.rules!.mode).toBe(modeResult === 1 ? "mercenary" : "classic");
+    expect(lobby.rules!.mode).toBe("classic");
     expect(lobby.bracket.map((b) => [b.key, b.state])).toEqual([
       ["r0m0", "break"],
       ["r0m1", "break"],

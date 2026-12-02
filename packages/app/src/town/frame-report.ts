@@ -108,7 +108,7 @@ export const MAX_FRAMES = 4096;
 export const RUN_MS = 30_000;
 /**
  * A run's length from `?report=S` (seconds; Nov 26): 5 to 300, anything else (or `?report` alone) RUN_MS. The night town guard
- * (e2e/town-street.spec.ts) roams across the town for about 25 s on a fast machine, but the town's frame steps are capped (0.1 s), so
+ * (e2e/town-street-render.spec.ts) roams across the town for about 25 s on a fast machine, but the town's frame steps are capped (0.1 s), so
  * at the 4 fps of a CI runner drawing two software-WebGL towns at once the same roam takes 40 s: past 30 s the run ended itself and
  * the rest went unrecorded. It asks for 120 s and checks the run still records when it presses Done.
  */

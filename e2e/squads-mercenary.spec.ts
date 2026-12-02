@@ -64,6 +64,32 @@ async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 }
 
+test("a players' lobby: Mercenary isn't offered (its card is Coming soon, in its place and size) and a tap on it doesn't vote", async ({ page }) => {
+  test.setTimeout(150_000);
+  await named(page, "Pat");
+  await page.goto(`/?nolanding&debug&pool=sqmh-${Date.now().toString(36)}-${test.info().project.name}`);
+  await page.getByRole("radio", { name: /Squads/ }).click();
+  await page.getByRole("button", { name: /^PLAY/ }).click();
+  await expect(page.locator(".vote-title h1")).toHaveText("Which mode?", { timeout: 90_000 });
+  const cards = page.locator(".vote-card");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText("Classic");
+  await expect(page.locator(".vote-cards")).not.toContainText("Mercenary");
+  for (const i of [1, 2]) {
+    await expect(cards.nth(i)).toContainText("Coming soon");
+    await expect(cards.nth(i)).toBeDisabled();
+  }
+  await expect(page.locator(".vote-zone.disabled")).toHaveCount(2);
+  // (Nothing shifts: the three cards keep one size, side by side as before.)
+  const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, w: Math.round(r.width), h: Math.round(r.height) })));
+  expect(new Set(boxes.map((b) => `${b.w}x${b.h}`)).size).toBe(1);
+  expect(boxes.map((b) => b.x)).toEqual([...boxes.map((b) => b.x)].sort((a, b) => a - b));
+  await cards.nth(1).click({ force: true });
+  await expect(cards.nth(1)).not.toHaveAttribute("aria-checked", "true");
+  await page.screenshot({ path: test.info().outputPath("players-mode-vote.png") });
+  await noSideScroll(page);
+});
+
 test("the Mode vote: Mercenary chosen (Coming soon can't be), and every squad's coins in the standings", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(180_000);
   await named(page, "Eric");

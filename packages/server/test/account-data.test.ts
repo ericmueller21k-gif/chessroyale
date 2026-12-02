@@ -139,7 +139,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   chat_picks: "user_id lines emoji",
   anticheat_events: "id at kind user_id game opp points detail",
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
-  anticheat_pool: "user_id since again locked_at snap level above",
+  anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
   engine_calls: "user_id day n",
@@ -190,7 +190,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };
@@ -374,7 +374,7 @@ describe("delete my account", () => {
     expect(await count(sql, "fairplay_identities WHERE user_id = ?", a.id)).toBe(1);
     expect(await count(sql, "fairplay_devices WHERE user_id = ?", a.id)).toBe(1);
     expect(await sql.first("SELECT action, by FROM fairplay_log WHERE user_id = ? ORDER BY id DESC LIMIT 1", a.id)).toEqual({ action: "account deleted", by: "player" });
-    // Only fair play's file names her (with her ban's `confirmed` event for points back: HunChess AntiCheat); her words and the evidence are gone.
+    // Only fair play's file names her; her words and the evidence are gone.
     expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_events"])).length).toBe(0);
     expect(await count(sql, "fairplay_appeals WHERE user_id = ?", a.id)).toBe(0);
     expect(await count(sql, "fairplay_matches WHERE user_id = ?", a.id)).toBe(0);

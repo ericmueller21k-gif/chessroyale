@@ -132,12 +132,41 @@ describe("into the pool", () => {
     expect((await sql.first<{ held: number }>("SELECT held FROM results WHERE user_id = ?", p.id))?.held).toBe(0);
     const after = (await publicProfile(sql, p.id, T0))!;
     expect(after).toMatchObject({ banned: false, rating: before.rating, topPercent: before.topPercent });
-    // More evidence, reports, a review's bar: they stay in the pool (only a person's Release takes them out), the log notes it.
+    // The second match, in the pool, at the ban level again: locked (HunChess AntiCheat; before, only a note: the #1139 review's design
+    // gap). More evidence and reports: they stay locked in the pool (only a person takes them out), the log notes it.
+    expect(await sql.first<{ locked: number | null; mode: string | null }>("SELECT locked_at AS locked, mode FROM anticheat_pool WHERE user_id = ?", p.id)).toEqual({ locked: T0 + 1000, mode: "crowd" });
     await recordFairPlay(sql, p.id, { lobby: "CCCCC", mode: "crowd", moves: bar }, T0 + 2000, mail);
     const reporter = await player(sql, "Rae");
     await reportPlayer(sql, reporter, p.id, "Cheating", "CCCCC", T0 + 3000);
     expect((await caseOf(sql, p.id))?.status).toBe("pool");
-    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "note", "note", "note"]);
+    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "locked", "note", "note"]);
+  });
+
+  it("a case in review pools with no mode, a person's to release, both ways in: the level path and the new-account rule (the delta review's D5)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const mode = (id: string) => sql.first<{ mode: string | null }>("SELECT mode FROM anticheat_pool WHERE user_id = ?", id);
+    // (The level path, actOn: one deep-checked match past every bar.)
+    const lv = await player(sql, "Rev");
+    await setCase(sql, lv.id, "review", "reports", "reported for cheating", T0 - 1000);
+    expect((await recordFairPlay(sql, lv.id, { lobby: "AAAAA", mode: "crowd", moves: bar }, T0)).acted).toBe("pool");
+    // (The new-account rule, poolNewAccount: two of its first matches at the bar, the level path out of the way.)
+    const na = await player(sql, "Newt");
+    await setCase(sql, na.id, "review", "reports", "reported for cheating", T0 - 1000);
+    await withoutLevels(async () => {
+      for (const [i, lobby] of ["BBBBB", "CCCCC"].entries()) await recordFairPlay(sql, na.id, { lobby, mode: "crowd", moves: bar }, T0 + (i + 1) * 1000);
+    });
+    expect(await caseOf(sql, na.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(/^new account: 2 of its first/) });
+    for (const u of [lv, na]) {
+      expect((await caseOf(sql, u.id))?.status).toBe("pool");
+      expect(await mode(u.id)).toEqual({ mode: null });
+      // (The pool tab and its download say so: D6.)
+      expect((await poolPlayers(sql)).find((r) => r.userId === u.id)).toMatchObject({ mode: null });
+    }
+    // (A case at none pools as the crowd's, for its own release.)
+    const fresh = await player(sql, "Fay");
+    await recordFairPlay(sql, fresh.id, { lobby: "DDDDD", mode: "crowd", moves: bar }, T0);
+    expect(await mode(fresh.id)).toEqual({ mode: "crowd" });
   });
 
   it("sustained strength (Eric, Nov 11): five matches averaging past poolStrength pool with no deep re-check, whatever the top-move share; the pool list says which path", async () => {
@@ -363,6 +392,7 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
       name: "Pat",
       since: T0,
       by: "detection",
+      mode: "crowd",
       why: expect.stringMatching(/^level ban/),
       games: 2,
       evidence: { matches: 1, atBar: 1, deepMatch: 20, deepChecked: 20, bestPerf: 3400, pooledPerf: 3400 },
@@ -375,6 +405,9 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
     expect(await (await call("/admin/fairplay"))!.text()).not.toContain("Engine pool");
     const page = await (await call("/admin/fairplay?status=pool"))!.text();
     expect(page).toContain("Engine pool (2)");
+    // (Each row's mode: which rule releases them, or a person. The delta review's D6.)
+    expect(page).toContain("<th>Pooled by</th>");
+    expect(page).toContain("<td>The crowd (released on its own)</td>");
     expect(page).toContain(`action="/admin/fairplay/case/${p.id}"`);
     expect(page).toContain('value="release">Release</button>');
     expect(page).toContain('<a href="/admin/fairplay/pool.json">1–2</a>');
@@ -390,6 +423,7 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
     const json = JSON.parse(text) as Awaited<ReturnType<typeof poolExport>>;
     expect(json.players.map((x) => x.userId).sort()).toEqual([p.id, q.id].sort());
     expect(json).toMatchObject({ after: "", next: null });
+    expect(json.players.find((x) => x.userId === p.id)).toMatchObject({ mode: "crowd" });
     expect(json.players.find((x) => x.userId === q.id)!.file).toMatchObject({ case: { decided_by: "admin" } });
     expect(json.players.find((x) => x.userId === q.id)!.file!.log.map((l) => l.by)).toContain("admin");
     expect(json.players.find((x) => x.userId === p.id)!.file!.matches[0]!.moves).toHaveLength(20);

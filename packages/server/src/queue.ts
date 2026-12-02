@@ -1,4 +1,4 @@
-import { CAPACITY, FAIRPLAY, RANKED_1V1, pairUp } from "@chessroyale/core";
+import { CAPACITY, RANKED_1V1, pairUp } from "@chessroyale/core";
 
 /**
  * The matchmaker's queue, as pure logic (the Durable Object in matchmaker.ts does the calls). See DECISIONS.md,
@@ -54,7 +54,7 @@ export const PAIR_BY_RATING: MatchRules = {
       // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
       .filter((t) => !(Number(t.info?.notBefore) > now))
       .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.pool === true || t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
-    return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b, now)).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+    return pairUp(entries, now, RANKED_1V1, poolMayMeet).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
@@ -66,14 +66,14 @@ export const PAIR_BY_RATING: MatchRules = {
 const ticketGames = (g: unknown): number | undefined => (typeof g === "number" && Number.isFinite(g) && g >= 0 ? g : undefined);
 
 /**
- * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2; FAIRPLAY.anticheat.residentAfterMs): a pooled player (the ticket's `pool`,
- * set by the server from the account on every ask, never the browser) meets only another pooled player, or a resident (`resident`) once
- * they've waited `residentAfterMs` (the pool is small: nobody pooled in range). Everyone else meets everyone else, residents included.
+ * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2): a pooled player (the ticket's `pool`, set by the server from the account
+ * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait: a resident in range takes a
+ * pooled ticket as it would anyone's (pairUp: the longest-waiting first, the closest rating), and two pooled players in line meet as any
+ * two players do. Any wait would be slower than ranked's 0 s median, a tell (the #1139 delta review's D3). Everyone else meets everyone
+ * else, residents included.
  */
-export function poolMayMeet(a: { pool: boolean; resident: boolean; at: number }, b: { pool: boolean; resident: boolean; at: number }, now: number): boolean {
-  if (a.pool === b.pool) return true;
-  const [pooled, other] = a.pool ? [a, b] : [b, a];
-  return other.resident && now - pooled.at >= FAIRPLAY.anticheat.residentAfterMs;
+export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: boolean; resident: boolean }): boolean {
+  return a.pool === b.pool || (a.pool ? b.resident : a.resident);
 }
 
 /** A ranked 1 v 1 ticket that carries its player (an account id and the player as the game shows them). */

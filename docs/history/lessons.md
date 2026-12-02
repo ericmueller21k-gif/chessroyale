@@ -1311,3 +1311,29 @@ in time. The claw's Open now also skipped the tap sound and the sounds made ahea
 only to see their reveal. **The fix:** a shared signal (`crate-open/cover.ts`) stops the town and the shop rooms while any opening is up;
 one Open tap (`openTap`) for every button; and a recorder (`watchOpening`) holds a winter crate's and a boss crate's "Open now" to the same
 first frames, with the room drawing none under it. docs/decisions/2026-12-02-boss-crate-open.md.
+
+## A drip a computer never heard (Dec 2, 2026)
+
+**What happened:** main's run on 74b18a49 went red on a retry-only pass in `smudgy.spec.ts:283` on the computer: the strike showed his
+rook, the paint dripped, but the sound log had no `smudgyDrip`.
+
+**Why:** on a computer a boss casts where he stands (`InPlace`), so his figure's own draw loop (`BossCharacter`) plays the cast's cues,
+as it draws each frame. Since Oct the corner sprites (`SpriteAnim`) play the cues of frames a slow tick jumped past (Wrangler's tug, the
+plip); the figure's loop never did. Smudgy's `drip` sits on a 60 ms frame, and a tick over 60 ms on a busy runner skipped it. A player on a
+busy computer missed it the same way, and every boss's short cued frame in his bar was at the same risk.
+
+**How it was found:** the spec with the page's CPU slowed 6x through CDP: see the decision note for the counts before and after.
+
+**The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
+plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
+
+## A crate opening that stumbled as it began (Dec 2, 2026)
+
+Right after #1133, Eric opened Beta Crate Series 001 from its page: "still is like a little wonky, like right when the animation starts."
+#1133's recorder held the strip's position and the room under it, and both were right. Recorded at 4× slower, the first ~650 ms had about
+four frames. The crate page under the layer redrew its odds rows (an item picture each) at the tap and again when the answer came back.
+The stage forced a layout after each style change and drew its light masks on the first opening. The gold line was drawn bright, then
+dimmed as the strip was set up. And the box was measured after its drop animation existed, so it was read 340 px up, and the item came
+down from above the strip instead of rising out of the box. No test looked at the line's brightness or where the rise began. **The fix:**
+the odds memoized (`CrateOdds`), sizes read before any animation, the masks made at the first idle moment, the line's CSS its resting
+glow; `expectOpeningStart` now checks the line and the rise. docs/decisions/2026-12-02-crate-open-start.md.

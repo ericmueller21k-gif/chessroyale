@@ -1,120 +1,11 @@
 /**
- * HunChess AntiCheat's adapters (Dec 2): each mode's own moves or picks in, the standard record out (record.ts), so one scorer and one
- * decision read every mode. Ranked 1 v 1: a checked side of a game (the devices', our residents' program's or the deep check's numbers,
- * priced by Maia). 50 v 50 and raids: a round's picks, measured against the other real people picking in the same position (the lobby's
- * noteFair calls `crowdPicks`). Squads: a half's picks with the judge's numbers from other parties' devices (server squads-fair.ts
- * `fairMoveOf` calls `squadsPick`; docs/decisions/2026-12-02-squads-fairplay.md). The read side for both: `crowdGame`.
+ * HunChess AntiCheat's adapters (Dec 2): each crowd mode's picks in, fair play's move record (`FairMove`) out, so one scorer reads them.
+ * 50 v 50 and raids: a round's picks, measured against the other real people picking in the same position (the lobby's noteFair calls
+ * `crowdPicks`). Squads: a half's picks with the judge's numbers from other parties' devices (server squads-fair.ts `fairMoveOf` calls
+ * `squadsPick`; docs/decisions/2026-12-02-squads-fairplay.md). Ranked 1 v 1's checked sides are their own record (`DuelGameInput`).
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelSkip, type DuelGameInput, type DuelMove, type DuelSource } from "./duel-fairplay.ts";
 import { foundBest, type FairMove } from "./fairplay.ts";
-import { acSkipOf, type AcGame, type AcMode, type AcMove, type AcSource } from "./record.ts";
-
-// ---------------- Ranked 1 v 1 ----------------
-
-const SOURCE: Record<DuelSource, AcSource> = { devices: "devices", resident: "residents", server: "server" };
-const DUEL_SOURCE: Record<AcSource, DuelSource> = { devices: "devices", residents: "resident", server: "server" };
-
-/** One checked 1 v 1 move as the standard record. */
-function duelMove(player: string, game: string, rating: number | null, by: AcSource, m: DuelMove): AcMove {
-  return {
-    player,
-    mode: "1v1",
-    ranked: true,
-    game,
-    ply: m.ply,
-    move: m.move,
-    best: m.best,
-    loss: m.loss,
-    rank: m.rank,
-    bestExp: m.bestExp,
-    gap: m.gap,
-    near: m.near,
-    legal: m.legal,
-    ...(m.recapture ? { recapture: true } : {}),
-    thinkMs: m.thinkMs,
-    away: m.away ?? 0,
-    rating,
-    // (Theory plies are never asked for nor kept, chess theory.ts: a 1 v 1 side holds only the moves after it.)
-    skip: duelSkip(m),
-    by,
-    ...(m.human ? { human: m.human } : {}),
-    ...(m.humanPlayed !== undefined ? { humanPlayed: m.humanPlayed } : {}),
-    ...(m.sound !== undefined ? { sound: m.sound } : {}),
-  };
-}
-
-/** A record's 1 v 1 move back as 1 v 1's scorer reads it. */
-function asDuelMove(m: AcMove): DuelMove {
-  return {
-    ply: m.ply,
-    move: m.move,
-    best: m.best,
-    loss: m.loss,
-    rank: m.rank ?? 1,
-    bestExp: m.bestExp,
-    gap: m.gap,
-    near: m.near,
-    legal: m.legal,
-    ...(m.recapture ? { recapture: true } : {}),
-    thinkMs: m.thinkMs,
-    ...(m.sound !== undefined ? { sound: m.sound } : {}),
-    ...(m.human ? { human: m.human } : {}),
-    ...(m.humanPlayed !== undefined ? { humanPlayed: m.humanPlayed } : {}),
-    ...(m.away ? { away: m.away } : {}),
-  };
-}
-
-/** A 1 v 1 side as the standard record: its moves, its deep check's, and what its scorer reads them against. */
-export interface AcDuelGame extends AcGame {
-  mode: "1v1";
-  /** The deep check's read of the same side (the full network on our residents' host), priced. */
-  deep?: readonly AcMove[];
-  /** 1 v 1's own facts the level reads (DuelGameInput's): the result, the opponent, the climb, past Maia's range, lies. */
-  duel: Pick<DuelGameInput, "score" | "opp" | "anchor" | "above" | "disputed" | "caused" | "oppId">;
-}
-
-/** The 1 v 1 adapter: one player's checked side of one ranked game as the standard record. */
-export function duelGame(player: string, g: DuelGameInput): AcDuelGame {
-  const by = SOURCE[g.source];
-  const game = g.id ?? "";
-  const { score, opp, anchor, above, disputed, caused, oppId } = g;
-  const facts = Object.fromEntries(Object.entries({ score, opp, anchor, above, disputed, caused, oppId }).filter(([, v]) => v !== undefined));
-  return {
-    player,
-    mode: "1v1",
-    ranked: true,
-    game,
-    at: g.at,
-    moves: g.moves.map((m) => duelMove(player, game, g.rating, by, m)),
-    ...(g.deep ? { deep: g.deep.map((m) => duelMove(player, game, g.rating, "residents", m)) } : {}),
-    rating: g.rating,
-    ...(g.rd !== undefined ? { rd: g.rd } : {}),
-    ...(g.level !== undefined ? { level: g.level } : {}),
-    duel: facts as AcDuelGame["duel"],
-  };
-}
-
-/** A 1 v 1 record back as 1 v 1's scorer (duelLevel) reads it: every number it had. */
-export function asDuelInput(g: AcDuelGame): DuelGameInput {
-  return {
-    at: g.at,
-    moves: g.moves.map(asDuelMove),
-    source: DUEL_SOURCE[g.moves[0]?.by ?? "devices"],
-    ...(g.deep ? { deep: g.deep.map(asDuelMove) } : {}),
-    score: g.duel.score ?? null,
-    rating: g.rating,
-    opp: g.duel.opp ?? null,
-    ...(g.game ? { id: g.game } : {}),
-    ...(g.rd !== undefined ? { rd: g.rd } : {}),
-    ...(g.level !== undefined ? { level: g.level } : {}),
-    ...(g.duel.anchor !== undefined ? { anchor: g.duel.anchor } : {}),
-    ...(g.duel.above !== undefined ? { above: g.duel.above } : {}),
-    ...(g.duel.disputed !== undefined ? { disputed: g.duel.disputed } : {}),
-    ...(g.duel.caused !== undefined ? { caused: g.duel.caused } : {}),
-    ...(g.duel.oppId !== undefined ? { oppId: g.duel.oppId } : {}),
-  };
-}
 
 // ---------------- 50 v 50 and raids: a round's picks ----------------
 
@@ -279,36 +170,4 @@ export function squadsPick(b: SquadsPickBoard, pick: SquadsPickFacts, top: reado
     ...(b.power ? { power: true } : {}),
     ...(b.last && best.move.slice(2, 4) === b.last.slice(2, 4) ? { recapture: true } : {}),
   };
-}
-
-/** One stored crowd pick as the standard record (the judges' numbers; the deep re-check's, when it searched it, are the server's). */
-function crowdMove(player: string, mode: AcMode, ranked: boolean, game: string, rating: number | null, m: FairMove): AcMove {
-  return {
-    player,
-    mode,
-    ranked,
-    game,
-    ply: m.ply,
-    fen: m.fen,
-    move: m.move,
-    best: m.deep?.best ?? m.best,
-    loss: m.deep?.loss ?? m.loss,
-    ...(m.deep ? { rank: m.deep.rank } : {}),
-    bestExp: m.bestExp,
-    gap: m.gap,
-    near: m.near,
-    legal: m.legal,
-    ...(m.recapture ? { recapture: true } : {}),
-    thinkMs: m.thinkMs,
-    away: m.away,
-    rating,
-    skip: acSkipOf(m),
-    by: m.deep ? "server" : "devices",
-    crowd: { n: m.crowd, found: m.crowdFound, ...(m.picks ? { picks: m.picks } : {}) },
-  };
-}
-
-/** The crowd adapter's read side: one player's stored picks of one match (50 v 50, a raid, Squads) as the standard record. */
-export function crowdGame(player: string, mode: Exclude<AcMode, "1v1">, ranked: boolean, game: string, at: number, rating: number | null, moves: readonly FairMove[]): AcGame {
-  return { player, mode, ranked, game, at, moves: moves.map((m) => crowdMove(player, mode, ranked, game, rating, m)), rating };
 }

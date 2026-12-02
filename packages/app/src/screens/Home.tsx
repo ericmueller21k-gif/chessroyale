@@ -39,6 +39,7 @@ import { guestTap } from "../signup-prompt.ts";
 export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
+import { ChargebackNotice } from "./Coins.tsx";
 import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
@@ -1045,6 +1046,8 @@ export function HomeScreen({
       <ChatNotice />
       {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
       <PointsBackNotice />
+      {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
+      <ChargebackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp} />
       {chatSheet && !computer && <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />}
