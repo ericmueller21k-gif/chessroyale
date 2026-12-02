@@ -365,7 +365,7 @@ describe("others see a closed account as a deleted one (the design's words): pro
     expect(await sendRequest(w.sql, bo.id, ann.id, false, T0 + 1)).toMatchObject({ ok: true });
     expect(await sendRequest(w.sql, bo.id, cy.id, false, T0 + 2)).toMatchObject({ ok: true });
     expect(await sendRequest(w.sql, ed.id, bo.id, false, T0 + 3)).toMatchObject({ ok: true });
-    await w.sql.run("INSERT INTO invites (from_id, to_id, kind, code, at, expires_at) VALUES (?, ?, 'lobby', 'ABCDE', ?, ?)", bo.id, cy.id, T0, T0 + 30 * DAY);
+    await w.sql.run("INSERT INTO invites (from_id, to_id, kind, code, at, expires_at) VALUES (?, ?, 'crowd', 'ABCDE', ?, ?)", bo.id, cy.id, T0, T0 + 30 * DAY);
     expect(await block(w.sql, du.id, bo.id, T0 + 5)).toMatchObject({ ok: true });
     // Ranked: both on the ladder, and a game between them.
     for (const [u, ladder] of [
@@ -446,7 +446,7 @@ describe("others see a closed account as a deleted one (the design's words): pro
     expect(closedView).toEqual(gone);
     // Nothing reaches it: a friend request, an invite or a block, each as to an account that's gone.
     expect(await sendRequest(w.sql, w.du.id, w.bo.id, false, T0 + 2 * DAY)).toEqual({ ok: false, message: FRIEND_TEXT.noPlayer, status: 404 });
-    expect(await sendInvite(w.sql, w.ann.id, w.bo.id, "lobby", "FGHJK", false, T0 + 2 * DAY)).toMatchObject({ ok: false });
+    expect(await sendInvite(w.sql, w.ann.id, w.bo.id, "crowd", "FGHJK", false, T0 + 2 * DAY)).toMatchObject({ ok: false });
     expect(await block(w.sql, w.ann.id, w.bo.id, T0 + 2 * DAY)).toEqual({ ok: false, message: FRIEND_TEXT.noPlayer, status: 404 });
     // The same as when the account is deleted for real: the views match.
     const user = (await w.sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", w.bo.id))!;
