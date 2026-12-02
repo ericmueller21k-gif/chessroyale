@@ -215,12 +215,14 @@ export const BANNED_MESSAGE = BANNED_LINE;
  * SQL: a person or the reviewer has decided on the account `me` since evasion last put it in review or the pool for `owner` (both SQL
  * expressions; banCheck's lines, by "evasion", name the account): they weighed it, so banCheck doesn't do it again for that owner. Before,
  * nothing recorded that, and their Watch was undone at the account's next PLAY, its results held again each time (the #1177 review's
- * S1 a). The account's own lines only: a guest's decision never becomes the account's (fairplay-schema.ts fairPlayMoves). A clearing does
- * more (identityOwner leaves out every row it weighed); another owner (an account deleted or banned since, with the identity or on the
- * device) is weighed afresh.
+ * S1 a). The account's own lines only: a guest's decision never becomes the account's (fairplay-schema.ts fairPlayMoves). Not a link line
+ * (an account at watch, linked to a live pooled one): a link has its own end (LINK_LIVE, linkPooled), and the pooled account's deletion
+ * still sends a newer account to the pool. A clearing does more (identityOwner leaves out every row it weighed); another owner (an
+ * account deleted or banned since, with the identity or on the device) is weighed afresh.
  */
 const WEIGHED = (me: string, owner: string) =>
-  `EXISTS (SELECT 1 FROM fairplay_log we WHERE we.user_id = ${me} AND we.by = 'evasion' AND we.action NOT LIKE 'guest %' AND instr(we.reason, 'account ' || ${owner}) > 0
+  `EXISTS (SELECT 1 FROM fairplay_log we WHERE we.user_id = ${me} AND we.by = 'evasion' AND we.action NOT LIKE 'guest %' AND we.reason NOT LIKE '${LINKED} %'
+      AND instr(we.reason, 'account ' || ${owner}) > 0
     AND EXISTS (SELECT 1 FROM fairplay_log wd WHERE wd.user_id = ${me} AND wd.id > we.id AND wd.action NOT LIKE 'guest %' AND (wd.by LIKE 'admin:%' OR wd.by = 'reviewer')))`;
 
 /**

@@ -399,8 +399,8 @@ export function Privacy() {
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
-          email or Google id and the browser identifiers stay, so a new account can't get around it. A ban's stay as long as the ban
-          does. If we were still looking into it, the fingerprint and the browser identifiers are deleted when we decide, or{" "}
+          email or Google id and the browser identifiers stay, so a new account can't get around it. If it's banned, they stay as long
+          as the ban does. If we were still looking into it, the fingerprint and the browser identifiers are deleted when we decide, or{" "}
           {FAIRPLAY.deletedKeepDays} days after you deleted your account if that comes first.
         </li>
         <li>

@@ -848,8 +848,15 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     await banCheck(sql, ban, FAMILY, T0 - DAY);
     await setCase(sql, ban.id, "banned", "admin:eric@example.com", "engine moves", T0);
     const kid = await made(sql, "Kid", T0 - 250 * DAY);
+    // (Alt: newer, linked through a "+tag" of Pat's email while Pat was there, and watched by a person. A link isn't weighed as evasion's
+    // review or pooling is: it has its own end, and Pat's deletion still sends Alt to the pool, as before.)
+    const alt = await made(sql, "Alt", T0 + DAY / 2, "pat+alt@example.com");
+    await banCheck(sql, alt, "dev-alt-0123456789ab", T0 + DAY / 2);
+    expect(await caseOf(sql, alt.id)).toMatchObject({ status: "watch", reason: expect.stringMatching(new RegExp(`^${LINKED} ${pat.id}: `)) });
+    expect(await decide(sql, alt.id, "watch", "admin:eric@example.com", "watching as anyone", T0 + DAY / 2 + 1)).toMatchObject({ ok: true });
     for (const u of [pat, rev]) await deleteAccount(sql, u, T0 + DAY);
     const nu = await made(sql, "New", T0 + 2 * DAY, "pat@example.com");
+    expect(await banCheck(sql, alt, "dev-alt-0123456789ab", T0 + 2 * DAY)).toEqual({ banned: false, pooled: true });
     let t = T0 + 2 * DAY;
     const players = [
       [sib, OTHER],

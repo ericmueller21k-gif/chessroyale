@@ -84,7 +84,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     N2): the reviewer's open list leaves it out (in SQL) and `decide` refuses the reviewer's decision (409); the person's list marks it
     "linked". Nothing on its screen differs. An account deleted while pooled still sends a newer account with its identity straight back to
     the pool, and an older one (a "+tag" account from before the pooling, or an old guest signing up with its email) to review for a person
-    (the delta review's N5).
+    (the delta review's N5). That review is a person's (`OLDER_REVIEW`, read from its line, "made before the pooling of deleted account
+    <id>: …"): off the reviewer's open list (in SQL) and `decide` refuses the reviewer (409), while the deleted account's identities are
+    kept and no person has decided it since; the identity is all the evidence there is (#1177's review, S1 b).
     Network addresses are never used (the privacy page says we never keep them).
   - **Nobody sits pooled forever** (Fable 2, Dec 2; [-pooled-no-end.md](../decisions/2026-12-02-anticheat-pooled-no-end.md)): a pooled
     player with no lock `personAfterDays` (14) after going in (the pool row's `since`) is listed in the review page's own block above the
@@ -245,6 +247,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **Deleting an account never gets around fair play** (`account-data.ts`; [accounts.md](accounts.md)). A banned,
   in-review or pooled account's case, log, hashed identities and device markers stay under its old id; its judged moves, match
   summaries and appeals go. A new account with one of its identities is banned again, or goes to review or the pool (`banCheck`).
+  A decision by a person or the reviewer since evasion put an account in review or the pool for an owner (a deleted or banned account
+  with its identity, a banned account on its device) weighs that owner (`WEIGHED`, in `identityOwner` and the banned-device query), so a
+  Watch holds at the next PLAY instead of a new review holding the results again each time; another owner is weighed afresh, and a
+  clearing still leaves out every row it weighed (#1177's review, S1 a).
   The review page shows it as "Deleted player", and a person can still decide it (the automated reviewer can't: 409).
   Lifting a ban, or deciding a review any way but a ban, forgets that account's identities (not another's), and a deleted account's
   device markers too. An in-review or pooled one's identities and device markers go `FAIRPLAY.deletedKeepDays` (90) after the deletion
@@ -518,7 +524,9 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   the block, its order, 20 shown and a link, the open list and the reviewer's list unchanged, the days from the pool row, deleted
   accounts left out, the digest; the delta review's fixes: a link to a deleted pooled account ends after 14 days, a deleted pooled or
   in-review account's identities and markers go after 90 days or a person's decision, a ban's stay; an older account of a deleted pooled
-  one goes to review; a Google sign-in's email kept for a pooled account; 500 watches and a review with an appeal), `fairplay-deep.test.ts` (a linked account's match read at peak hours, in full),
+  one goes to review; a Google sign-in's email kept for a pooled account; 500 watches, a ban's appeal and a review; #1177's review:
+  that older account's review a person's until a person decides it or the 90 days pass, a Watch holding at the next PLAYs, a live
+  account's device markers kept at a decision), `fairplay-deep.test.ts` (a linked account's match read at peak hours, in full),
   `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident at once; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
