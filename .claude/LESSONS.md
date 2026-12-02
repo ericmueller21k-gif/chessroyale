@@ -70,6 +70,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
     (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
 
+- **A moon seen through the land as it faded in** (Dec 2, [story](../docs/history/lessons.md#a-moon-seen-through-the-land-as-it-faded-in-dec-2-2026)):
+  - Layers of one picture (a sky, a thing behind the land, the land) are drawn on one canvas in one go and fade as one, by that canvas's
+    opacity. Separate elements each faded show what's under through what's over, and each can be decoded and painted on its own frame.
+  - A check that one layer is "over" another (z-index, a fetch done) can't see what the screen shows: read the drawn pixels, every
+    frame, and look at the frames of the fade itself.
 - **A boss crate that opened over a busy room** (Dec 2, [story](../docs/history/lessons.md#a-boss-crate-that-opened-over-a-busy-room-dec-2-2026)):
   - "The same component" isn't "the same experience": a thing opened from several places (a crate from its page, a shop, the claw
     machine) is watched frame by frame from each of them, since what's under it differs.

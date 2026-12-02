@@ -254,8 +254,9 @@ test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each 
   for (const p of [page, b]) await expect.poll(async () => (await duelSnap(p))?.phase, { timeout: 30_000 }).toBe("play");
   const white = (await duelSnap(page))!.you === "w" ? page : b;
   const black = white === page ? b : page;
-  // Twelve plies (the book is 8: White's 9th and 11th, Black's 10th and 12th are scored), then Black resigns.
-  const line = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "c2c3", "d7d6", "e1g1", "e8g8"];
+  // Twelve plies, then Black resigns: an Italian game to the end of the book (8 plies), then White's king steps out of theory (Ke2), so
+  // White's 9th and 11th and Black's 10th and 12th are scored. (Theory is never scored: the main line's c3, d6, O-O, O-O wouldn't be.)
+  const line = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "e1e2", "d7d6", "c2c3", "e8g8"];
   for (const [ply, m] of line.entries()) {
     const p = ply % 2 === 0 ? white : black;
     await expect.poll(async () => (await duelSnap(p))?.moves.length).toBe(ply);
