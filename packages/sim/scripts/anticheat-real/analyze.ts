@@ -16,7 +16,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, mulberry32, type DuelGameInput, type DuelMove } from "@chessroyale/core";
 import { duelPositions } from "@chessroyale/chess/duel";
-import { CACHE, MONTH, groupOf, type Group, type Speed } from "./common.ts";
+import { CACHE, MONTH, groupOf, splitOf, type Group, type Speed } from "./common.ts";
 import { BANDS, MISTAKE_LEVELS, bandOf, maiaChance, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { auc, catchAt, mean, median, per1000, quantile, sd } from "./stats.ts";
@@ -24,6 +24,8 @@ import { TIMING_PARTS, timingFeatures, type TMove, type TimingFeatures } from ".
 
 const D = FAIRPLAY.duel;
 const RD = 60;
+// (An experiment: DECIDED=0.01 counts positions up to 0.99 either way instead of the check's 0.97. The pre-search passed over 0.995.)
+if (process.env.DECIDED) (FAIRPLAY.signals as { decided: number }).decided = Number(process.env.DECIDED);
 
 export interface Player {
   key: string;
@@ -83,7 +85,7 @@ export function loadPlayers(): Player[] {
     const s0 = sides[0]!;
     const created = labels[key]?.created ?? 0;
     const monthStart = Date.parse(`${MONTH}-01T00:00:00Z`);
-    out.push({ key, group, split: s0.split, title: s0.title, band: bandOf(median(sides.map((s) => s.rating))), speed: speedName(s0.tc), rating: median(sides.map((s) => s.rating)), rise: games[games.length - 1]!.side.rating - games[0]!.side.rating, isNew: created >= monthStart, games });
+    out.push({ key, group, split: splitOf(key), title: s0.title, band: bandOf(median(sides.map((s) => s.rating))), speed: speedName(s0.tc), rating: median(sides.map((s) => s.rating)), rise: games[games.length - 1]!.side.rating - games[0]!.side.rating, isNew: created >= monthStart, games });
   }
   return out;
 }
@@ -106,12 +108,14 @@ export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
 }
 
 /** The level after each game (duelLevel over the games so far), the first game index at watch and at review. */
-export function replay(inputs: DuelGameInput[]): { levels: string[]; watch: number | null; review: number | null; fastMax: number; runMax: number } {
+export function replay(inputs: DuelGameInput[]): { levels: string[]; watch: number | null; review: number | null; fastMax: number; runMax: number; aboveMax: number | null } {
   const levels: string[] = [];
   let watch: number | null = null;
   let review: number | null = null;
   let fastMax = 0;
   let runMax = 0;
+  // (Past Maia's range: the strongest run's evidence less its review bar, the highest over the games; null: no run there.)
+  let aboveMax: number | null = null;
   for (let k = 0; k < inputs.length; k++) {
     const v = duelLevel(inputs.slice(0, k + 1), inputs[k]!.rating, inputs[k]!.at + 1000);
     levels.push(v.level);
@@ -119,8 +123,10 @@ export function replay(inputs: DuelGameInput[]): { levels: string[]; watch: numb
     if (v.level === "review" && review === null) review = k;
     fastMax = Math.max(fastMax, (v.signals.fast?.evidence ?? 0) - (v.signals.fast?.bar ?? D.fast.one) + D.fast.one);
     runMax = Math.max(runMax, v.signals.reviewEvidence);
+    const a = v.signals.aboveRun;
+    if (a) aboveMax = Math.max(aboveMax ?? -Infinity, a.evidence - a.bar);
   }
-  return { levels, watch, review, fastMax, runMax };
+  return { levels, watch, review, fastMax, runMax, aboveMax };
 }
 
 /** The outcome of a scored move by the judge's numbers (0 near the best, 1 good, 2 a mistake). */
@@ -146,8 +152,15 @@ function replaced(s: Side, j: Judged, move: string): DuelMove | null {
 
 export type Kind = { name: string; pick: (s: Side, j: Judged, rnd: () => number) => string | null; share: number };
 /** Engine users planted on real positions. The judge's own best stands in for their engine (so these catch rates are upper bounds). */
+/** Another engine than the judge's (the sim's engine users: near the judge's best about 76% of the time): its best 76%, its 2nd 15%, its 3rd 9%. */
+const otherEngine = (j: Judged, rnd: () => number): string | null => {
+  const x = rnd();
+  return ranked(j)[x < 0.76 ? 0 : x < 0.91 ? 1 : 2]?.move ?? ranked(j)[0]?.move ?? null;
+};
 export const KINDS: Kind[] = [
   { name: "engine on every move", share: 1, pick: (_s, j) => ranked(j)[0]?.move ?? null },
+  { name: "another engine on every move (the judge's best 76%)", share: 1, pick: (_s, j, rnd) => otherEngine(j, rnd) },
+  { name: "another engine on 30% of moves", share: 0.3, pick: (_s, j, rnd) => otherEngine(j, rnd) },
   { name: "engine on 40% of moves", share: 0.4, pick: (_s, j) => ranked(j)[0]?.move ?? null },
   { name: "engine on 30% of moves", share: 0.3, pick: (_s, j) => ranked(j)[0]?.move ?? null },
   { name: "engine on 20% of moves", share: 0.2, pick: (_s, j) => ranked(j)[0]?.move ?? null },
@@ -365,8 +378,9 @@ function main(): void {
   for (const [label, x, bar] of [
     ["One game (the fast path)", full.map((r) => r.replay.fastMax), D.fast.one],
     ["The run over the games", full.map((r) => r.replay.runMax), D.levels.review],
+    ["Past Maia's range: the run's evidence less its bar", full.map((r) => r.replay.aboveMax).filter((v): v is number => v !== null), 0],
   ] as const)
-    say(`| ${label} | ${quantile(x, 0.5).toFixed(1)} | ${quantile(x, 0.9).toFixed(1)} | ${quantile(x, 0.99).toFixed(1)} | ${quantile(x, 0.995).toFixed(1)} | ${Math.max(...x).toFixed(1)} | ${bar} |`);
+    if (x.length) say(`| ${label} (${x.length}) | ${quantile(x, 0.5).toFixed(1)} | ${quantile(x, 0.9).toFixed(1)} | ${quantile(x, 0.99).toFixed(1)} | ${quantile(x, 0.995).toFixed(1)} | ${Math.max(...x).toFixed(1)} | ${bar} |`);
   say();
   // The new checks: separation (held-out half) and the false-flag rate at bars set on the fit half.
   const feats: [string, (r: Row) => number][] = [
@@ -408,7 +422,7 @@ function main(): void {
   writeFileSync(
     CACHE + "analysis.json",
     JSON.stringify(
-      rows.map((r) => ({ group: r.p.group, split: r.p.split, band: r.p.band, title: r.p.title, speed: r.p.speed, rating: r.p.rating, games: r.p.games.length, replay: { watch: r.replay.watch, review: r.replay.review, fastMax: r.replay.fastMax, runMax: r.replay.runMax }, timing: r.timing, shape: r.shape, mist: r.mist, finds: r.finds })),
+      rows.map((r) => ({ group: r.p.group, split: r.p.split, band: r.p.band, title: r.p.title, speed: r.p.speed, rating: r.p.rating, rise: r.p.rise, isNew: r.p.isNew, games: r.p.games.length, replay: { watch: r.replay.watch, review: r.replay.review, fastMax: r.replay.fastMax, runMax: r.replay.runMax, aboveMax: r.replay.aboveMax, levels: r.replay.levels }, timing: r.timing, shape: r.shape, mist: r.mist, finds: r.finds })),
     ),
   );
   console.log(lines.join("\n"));

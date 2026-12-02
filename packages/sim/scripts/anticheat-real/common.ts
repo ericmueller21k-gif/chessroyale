@@ -64,8 +64,11 @@ export const expectedOfCp = (cp: number): number => 1 / (1 + Math.exp(-0.0036820
 export const GONE_BEFORE = Date.parse(process.env.ANTICHEAT_GONE ?? "2026-08-01T00:00:00Z");
 /** A labeled player: marked and gone, marked (still seen later), or clean (never marked, not closed). */
 export type Group = "gone" | "marked" | "clean";
-/** 0: the fit half, 1: held out (a hash of the name). */
-export const splitOf = (key: string): 0 | 1 => (fnv1a(key + "#split") % 2) as 0 | 1;
+/**
+ * 0: the fit half, 1: held out (a hash of the name). A high bit: the sample is a hash's low bits (SAMPLE_MOD), and FNV-1a's low bits
+ * carry over to a longer string (its parity is the parity of its characters'), so a low bit put every sampled player in one half.
+ */
+export const splitOf = (key: string): 0 | 1 => ((fnv1a(key + "#split") >>> 16) & 1) as 0 | 1;
 /** Lichess's public account data, as labels.ts keeps it. */
 export interface LabelLike {
   tos: boolean;

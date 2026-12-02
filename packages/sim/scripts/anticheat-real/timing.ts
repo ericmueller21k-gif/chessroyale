@@ -101,6 +101,9 @@ export const TIMING_PARTS: [keyof TimingFeatures, 1 | -1][] = [
   ["cv", -1],
 ];
 
+/** Only the parts that set time against quality (Dec 2, real games: pacing alone, instant moves and recaptures, barely separates in 2026). */
+export const QUALITY_PARTS: [keyof TimingFeatures, 1 | -1][] = TIMING_PARTS.filter(([k]) => k === "rho" || k === "longMinusShort" || k === "longGood" || k === "slowGood");
+
 /** A player's moves from Lichess's data: their plies from move 9 on, with Lichess's evaluations where the game has them. */
 export function lichessMoves(r: GameRec, side: 0 | 1): TMove[] {
   const san = r[11].split(" ");
@@ -213,6 +216,8 @@ async function main(): Promise<void> {
         accuracy: [["loss", -1]],
         timing: TIMING_PARTS,
         "timing + accuracy": [["loss", -1], ...TIMING_PARTS],
+        "time against quality": QUALITY_PARTS,
+        "time against quality + accuracy": [["loss", -1], ...QUALITY_PARTS],
       };
       for (const [name, parts] of Object.entries(sets)) {
         const med = parts.map(([k]) => median(S.filter((r, i) => !y[i] && Number.isFinite(r.f[k])).map((r) => r.f[k])));

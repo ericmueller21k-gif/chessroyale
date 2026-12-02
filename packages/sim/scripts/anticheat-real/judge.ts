@@ -138,8 +138,12 @@ function select(mode: string): void {
       if (!p || have.has(key) || (group !== "gone" && group !== "marked") || p.speed[mainSpeed(p)] < MARKED_MIN) continue;
       add.push(pickOf(key, p, group, p.title || l.title));
     }
-    // (Marked and gone first: the cleanest label.)
+    // (Marked and gone first: the cleanest label. Marked players still seen: at most MARKED_SEEN_MAX in the whole sample.)
     add.sort((a, b) => (a.group === b.group ? fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick") : a.group === "gone" ? -1 : 1));
+    const room = Math.max(0, Number(process.env.MARKED_SEEN_MAX ?? Infinity) - picks.filter((p) => p.group === "marked").length);
+    let taken = 0;
+    for (let i = 0; i < add.length; ) if (add[i]!.group === "marked" && taken++ >= room) add.splice(i, 1);
+    else i++;
   } else throw new Error("select pre | select marked");
   writeFileSync(file, JSON.stringify([...picks, ...add]));
   writeFileSync(CACHE + `sample-${mode}.json`, JSON.stringify(add));
