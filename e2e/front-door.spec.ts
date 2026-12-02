@@ -134,6 +134,19 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   // Each sees themself in seat 1.
   await expect(bo.locator(".fd-seat.you")).toHaveCount(1);
   await expect(bo.locator(".fd-seat").first()).toHaveClass(/you/);
+  // The small phone, 360 × 740 (Dec 2, the layout audit's item 15: the lobby scrolled 57 px): no scroll, the chat's last row on screen,
+  // and a seat's pawn still square in its shorter seat.
+  if (test.info().project.name === "phone") {
+    const vp = ann.viewportSize()!;
+    await ann.setViewportSize({ width: 360, height: 740 });
+    await expect(ann.locator(".fd-queue-chat")).toBeVisible();
+    const fit = await ann.evaluate(() => {
+      const pawn = document.querySelector(".fd-seat.you .fd-pawn")!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight - innerHeight, chatFoot: document.querySelector(".fd-queue-chat")!.getBoundingClientRect().bottom <= innerHeight + 0.5, square: Math.abs(pawn.width - pawn.height) <= 1 };
+    });
+    expect(fit, "360 × 740: the lobby fits").toEqual({ scroll: 0, chatFoot: true, square: true });
+    await ann.setViewportSize(vp);
+  }
   // The mute switch in the queue's corner: the pops from here on are silent.
   const before: string[] = await ann.evaluate(() => (window as any).__soundLog);
   expect(before.some((l) => l.startsWith("pop:") && !l.endsWith(":muted"))).toBe(true);
