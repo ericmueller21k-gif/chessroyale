@@ -141,7 +141,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   today (3 at most).
 - **Refundable** (`refundable`; core's `refundableCoins`): the `remaining` of purchases paid less than `PAYMENTS.refundDays` (14) days
   of 24 hours ago, never more than the coins, never below 0; with those purchases listed (each one's own `remaining`), both from one
-  read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9).
+  read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9). While the account is
+  held, `purchaseList` answers 0 (every Refund is then greyed, so the profile's line, Purchases' line and Delete account's offer never
+  point to a greyed button; the hold as its rows read it).
 - **Deleting an account:** purchase and refund rows stay as the shared `deleted` account's (sales records, for tax; a later dispute
   still finds its row by its session or payment intent): their unspent coins closed in the ledger with every balance (`remaining` 0),
   then each purchase's `ref` set to NULL and its `paid_at` cut to its day, and each refund given a new random op id (`deleted:<hex>`),
@@ -232,7 +234,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `packages/app/test/coin-screen.test.ts`: Eric's words word for word. `e2e/profile.spec.ts`, "refunds (payments PR 9)", phone and
   computer: the Refund, its confirmation (Cancel), the message (Submit greyed until text, the thanks, the box's height), the row greyed
   with its reason, every row one height (refundable, past 14 days, refunded, held) at the project's width and at 320 px, each moment the
-  app's own card with its buttons in the app's font and no text shadow, the returns' section, Escape, the held line.
+  app's own card with its buttons in the app's font and no text shadow, the returns' section, Escape, the held line (and Refundable 0).
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop

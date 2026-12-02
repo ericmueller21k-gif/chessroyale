@@ -156,8 +156,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **A closed account** (payments PR 9, the 2nd chargeback; [payments.md](payments.md)): its sessions end as it closes, and its sign-in is
   refused after the ban's check (`closedSignIn`): by email, 403 with "This account is closed. Questions: support@hunchess.com"; by
   Google, back with `?signin=closed` and the same line. Unlike a ban, the device isn't marked: another account signs in on it. A closed
-  account's session counts for nothing anywhere: `userFromToken` reads only an open account's (`closed_at IS NULL` in its one read), so a
-  sign-in that passed the check just before the closing batch, an admin's test account or a resident never gets past it. It can't reach
+  account's session counts for nothing anywhere: `userFromToken` and presence's `cachedUserId` (the town chat's reader, friends online,
+  the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
+  the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
+  session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
   Settings, so the privacy page says it emails support for its data.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.

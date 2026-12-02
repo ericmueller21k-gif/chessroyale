@@ -766,5 +766,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   await expect(held.locator(".purchase-refund")).toHaveText("Refund");
   await expect(held.locator(".purchase-refund")).toHaveAttribute("aria-disabled", "true");
   await expect(held.locator(".purchase-refund-line")).toHaveText("Refunds aren't available on this account. Email support@hunchess.com with the order number.");
+  // And the line counts none refundable while held (the 200 just bought are unspent), so it never points to a greyed Refund.
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
   await oneHeight();
 });

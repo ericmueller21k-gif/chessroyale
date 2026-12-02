@@ -249,7 +249,10 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 3, hold_until: T0 + 3 + 90 * DAY });
     expect(await buyStatus(sql, ha.id, "US", T0 + 4)).toMatchObject({ line: BUY_LINES.held, held: true });
     // Held, a purchase from before can't be refunded by its button: greyed with the hold's line, refused, nothing changes.
-    expect((await purchaseList(sql, ha.id, T0 + 5)).purchases.find((p) => p.status === "paid")).toMatchObject({ refund: null, refundLine: REFUND_LINES.held });
+    const heldList = await purchaseList(sql, ha.id, T0 + 5);
+    expect(heldList.purchases.find((p) => p.status === "paid")).toMatchObject({ refund: null, refundLine: REFUND_LINES.held });
+    // And nothing is refundable while held (the profile's line, Purchases' line and Delete account's offer), though 200 bought are unspent.
+    expect(heldList).toMatchObject({ coins: 200, refundable: 0 });
     const m = money();
     expect(await refundCoins(sql, ha.id, orders[3], T0 + 5, m.send)).toEqual({ ok: false, message: REFUND_LINES.held });
     expect(m.calls).toEqual([]);
@@ -261,7 +264,9 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     // Once the hold ends, Refund is back (inside a purchase's own 14 days).
     const later = T0 + 6 + 90 * DAY + 60_000;
     const o5 = await buy(sql, ha, 200, "cs_test_ha_5", later);
-    expect((await purchaseList(sql, ha.id, later + 1)).purchases[0]).toMatchObject({ refund: { coins: 200 }, refundLine: null });
+    const freeList = await purchaseList(sql, ha.id, later + 1);
+    expect(freeList.purchases[0]).toMatchObject({ refund: { coins: 200 }, refundLine: null });
+    expect(freeList.refundable).toBe(200);
     expect(await refundCoins(sql, ha.id, o5, later + 1, money().send)).toMatchObject({ ok: true, coins: 200 });
   });
 

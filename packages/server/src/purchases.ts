@@ -7,6 +7,7 @@ import {
   buyMonthStart,
   checkoutLine,
   cleanComment,
+  heldAt,
   inRefundWindow,
   isBuyBand,
   packOf,
@@ -684,8 +685,8 @@ export interface PurchasesAnswer {
 }
 
 /**
- * The Purchases page and the profile's line (GET /api/buy/purchases): the coins, how many are refundable now (`refundable`'s total),
- * and every paid purchase of this account's only, newest first, each with its Refund (core's refundOffer, from the coins as read with
+ * The Purchases page and the profile's line (GET /api/buy/purchases): the coins, how many are refundable now (`refundable`'s total;
+ * 0 while the account is held, as every Refund is then greyed), and every paid purchase of this account's only, newest first, each with its Refund (core's refundOffer, from the coins as read with
  * the purchases); and the item returns. A checkout never paid (pending, expired) isn't a purchase and isn't listed. Each one's order
  * number comes from its session, never its `ref` (review M1).
  */
@@ -706,7 +707,10 @@ export async function purchaseList(sql: Sql, userId: string, now: number): Promi
       };
     }),
   );
-  return { coins, refundable: refundableCoins(coins, held.map(unspentOf), now), purchases, returns };
+  // While held, every Refund is greyed (refundOffer), so nothing is refundable: the profile's line, Purchases' line and Delete account's
+  // offer never point to a greyed button (delta review 1). The hold as the rows read it (none: no purchases, so nothing to refund).
+  const onHold = heldAt(rows[0]?.hold_until ?? null, now);
+  return { coins, refundable: onHold ? 0 : refundableCoins(coins, held.map(unspentOf), now), purchases, returns };
 }
 
 /**
