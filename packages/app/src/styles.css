@@ -30889,3 +30889,14 @@ piece.bd-smashed {
 .fd-delete-refund {
   font-weight: 600;
 }
+/* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
+   birth-date selects in the card's own colors, light and dark. */
+.refund-card .coin-never,
+.refund-card .coin-checkout-pack {
+  justify-content: center;
+}
+.refund-card .coin-born select {
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  border: 1px solid var(--fd-line);
+}

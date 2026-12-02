@@ -40,22 +40,17 @@ import {
 } from "../payments.ts";
 
 /**
- * A small FF window over the page (the crates' style), for the coin screen's moments: the heads-up, the band question, the checkout and
- * the first purchase's pop-up. Escape is its `onEscape`, heard in a layout effect (an Escape as it opens isn't lost: LESSONS.md, Nov 11).
+ * The coin screen's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
+ * refund flow's (`fd-sheet`, in the middle of the screen, light and dark mode), with its normal buttons. Never the FF window: Eric, Dec 2,
+ * of the refund boxes "the Final Fantasy style blue box ... keep our normal color scheme", and the next morning "I thought we were going
+ * to get rid of all those blue boxes that had to do with the coin, like purchases and stuff". Escape is its `onEscape`, heard in a layout
+ * effect (an Escape as it opens isn't lost: LESSONS.md, Nov 11).
  */
 export function CoinDialog({ id, title, label, onEscape, children }: { id: string; title?: string; label: string; onEscape: () => void; children: ComponentChildren }) {
-  useLayoutEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onEscape());
-    addEventListener("keydown", key, true);
-    return () => removeEventListener("keydown", key, true);
-  }, [onEscape]);
   return (
-    <div class="locker-dialog-back coin-dialog-back">
-      <div class={`ff-window locker-dialog coin-dialog ${id}`} role="dialog" aria-modal="true" aria-label={label}>
-        {title && <h2 class="ff-title">{title}</h2>}
-        {children}
-      </div>
-    </div>
+    <RefundCard id={`coin-dialog ${id}`} title={title} label={label} onEscape={onEscape}>
+      {children}
+    </RefundCard>
   );
 }
 
@@ -95,11 +90,11 @@ function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: (
         <input type="checkbox" checked={never} onChange={(e) => setNever(e.currentTarget.checked)} />
         {COIN_WORDS.dontShow}
       </label>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={() => done(onContinue)}>
-          ▶ Continue
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" autoFocus onClick={() => done(onContinue)}>
+          Continue
         </button>
-        <button type="button" class="ff-button small" onClick={() => done(onNotNow)}>
+        <button type="button" class="fd-btn" onClick={() => done(onNotNow)}>
           Not now
         </button>
       </div>
@@ -145,11 +140,11 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={busy || !month || !year} onClick={answer}>
-          ▶ Continue
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy || !month || !year} onClick={answer}>
+          Continue
         </button>
-        <button type="button" class="ff-button small" onClick={onCancel}>
+        <button type="button" class="fd-btn" onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -185,11 +180,11 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={!on || busy} onClick={pay}>
-          ▶ Pay {price(pack.cents)}
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={!on || busy} onClick={pay}>
+          Pay {price(pack.cents)}
         </button>
-        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -324,9 +319,9 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
       {moment?.kind === "first" && (
         <CoinDialog id="coin-first" label="Your coins are in" onEscape={() => setMoment(null)}>
           <p>{COIN_WORDS.firstPurchase}</p>
-          <div class="locker-dialog-actions">
-            <button type="button" class="ff-button small" autoFocus onClick={() => setMoment(null)}>
-              ▶ OK
+          <div class="refund-card-actions">
+            <button type="button" class="fd-btn primary" autoFocus onClick={() => setMoment(null)}>
+              OK
             </button>
           </div>
         </CoinDialog>
