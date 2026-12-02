@@ -15,20 +15,21 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
   await giveCrates(page, "winter-1", 1, 0);
   await page.goto("/shop?crates");
   await expect(page.locator(".series-crate-row")).toHaveCount(3); // (beta and winter, and the Mythic Crate: listed while none is held, Nov 27)
-  for (const [id, box] of [
-    ["beta-001", ".supply-art"],
-    ["winter-1", ".present-art:not(.supply-art)"],
+  for (const [id, box, boxName] of [
+    ["beta-001", ".supply-art", "supply box"],
+    ["winter-1", ".present-art:not(.supply-art)", "present"],
   ] as const) {
     const crate = crateDef(id)!;
     await page.locator(`.crate-row[data-crate="${id}"]`).click();
-    await expect(page.locator(".crate-hero strong")).toHaveText(crate.name.replace(" · ", " ")); // (the series on its own line)
-    // A box for each of the four tiers, then Transcendent, then every item with its chance.
-    await expect(page.locator(`.odds-row ${box}`)).toHaveCount(4);
-    await expect(page.locator(".odds-row")).toHaveCount(5 + crate.items.length);
+    await expect(page.locator(".crate-title")).toHaveText(crate.name.replace(" · ", " ")); // (the " · " drawn by CSS, Dec 2)
+    // A row for each of the four tiers' boxes, then the Transcendent spin (Dec 2: the items open under them).
+    await expect(page.locator(".tier-row")).toHaveCount(5);
+    await expect(page.locator(".tier-row").first()).toContainText(`Common ${boxName}`);
+    await expect(page.locator(".tier-row").last()).toContainText("Transcendent spin");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     // (Frame by frame from its layer's first frame: the same start as a boss crate's, shop.spec's Boingo test. Dec 2.)
     const watched = await watchOpening(page);
-    await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+    await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(`.spin-tile.present ${box}`).first()).toBeVisible({ timeout: 20_000 });
     // Its item's card, and Done the moment it shows, while it's still forming (Nov 25): it's seen all the same, so coming back to the
     // crates shows the list, not this reveal again (it was marked seen only once the card had formed, and a quick Done left it to resume).
@@ -194,7 +195,7 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
     await page.locator('.crate-row[data-crate="beta-001"]').click();
     // (The test switch applies once your account says you may: this server's TEST_SWITCHES.)
     await expect(page.getByLabel("Land on Transcendent")).toBeChecked();
-    await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+    await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(".fischer-stage")).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => ((window as any).__fb.length = 0));
     await expect(page.locator(".fischer-stage")).toHaveCount(0, { timeout: 10_000 });
@@ -233,7 +234,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   await giveCrates(page, "beta-001", 2, 2);
   await page.goto("/shop?crates");
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  const open = page.getByRole("button", { name: /Open · uses 1 key/ });
+  const open = page.getByRole("button", { name: /Open · 1 key/ });
   await open.scrollIntoViewIfNeeded();
   const where = () =>
     page.evaluate(() => {
@@ -296,7 +297,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   await expect(layer).toHaveCount(0);
   // The page under it as it was: in the same place, scrolled the same, its count gone down by the one opened.
   expect(await where()).toEqual(before);
-  await expect(page.locator(".crate-held")).toHaveText("You have 1, and 1 key.");
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeEnabled();
 });
 
 /**
@@ -317,7 +318,7 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   // Every crate's odds panel says it in one plain line.
   await expect(page.locator(".crate-bonus-odds")).toHaveText(bonusOddsLine());
   await expect(page.getByLabel("Bonus crate")).toBeChecked();
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   const layer = page.getByTestId("crate-opening");
   const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
   await expect(item).toBeVisible({ timeout: 30_000 });
@@ -356,10 +357,10 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1");
   await expect(page.getByText("Keys × 1")).toBeVisible();
   // The bonus Winter Crate: "1 bonus"; its own opening gives none, even with the switch on.
+  await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1 (1 bonus)");
   await page.locator('.crate-row[data-crate="winter-1"]').click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 1 (1 bonus), and 1 key.");
   if (shots) await page.screenshot({ path: `${shots}/${name}-6-bonus-page.png`, fullPage: true });
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   await expect(layer.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await expect(bonus).toHaveCount(0);
@@ -378,7 +379,7 @@ test("crates: the bonus card can't be skipped by a fast Done, and a double tap o
   await giveCrates(page, "beta-001", 2, 2);
   await page.goto("/shop?crates&bonus=winter-1");
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   const layer = page.getByTestId("crate-opening");
   const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
   const bonus = page.getByTestId("crate-bonus");
@@ -457,7 +458,7 @@ test("crates: ?bonus=0 leaves the Bonus crate box unchecked and the opening give
   await page.locator('.crate-row[data-crate="beta-001"]').click();
   await expect(page.getByLabel("Bonus crate")).not.toBeChecked();
   const asked = page.waitForRequest((r) => r.url().endsWith("/api/locker/open"));
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   expect(((await asked).postDataJSON() as { bonus?: unknown }).bonus, "no bonus asked for").toBeUndefined();
   const layer = page.getByTestId("crate-opening");
   await expect(layer.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });

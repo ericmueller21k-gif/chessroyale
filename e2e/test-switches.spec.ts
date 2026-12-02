@@ -30,7 +30,7 @@ test("a player's test switches are ignored: no menu skipped, no match on window,
   await page.goto("/shop?crates&fischer=1");
   await me;
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  await expect(page.getByRole("button", { name: /Open · uses 1 key/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeVisible();
   await expect(page.locator(".test-switches")).toHaveCount(0);
 
   // An admin: the same addresses work, but a crate's (Eric, Nov 9: no admin special ability for opening crates; ?fischer and ?shiny
@@ -38,7 +38,7 @@ test("a player's test switches are ignored: no menu skipped, no match on window,
   await asAdmin(page);
   await page.goto("/shop?crates&fischer=1");
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  await expect(page.getByRole("button", { name: /Open · uses 1 key/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeVisible();
   await expect(page.locator(".test-switches")).toHaveCount(0);
   await page.goto("/?debug&boss=pig");
   await soloFromHome(page);

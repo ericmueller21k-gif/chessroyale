@@ -233,8 +233,8 @@ export function CratesPanel() {
   // reviews of #1012, N4 and D3.)
   const nothingReady = !readyWelcome.some((r) => r.canOpen) && !(heldSeries.length && keysOf(locker)) && !heldBoss.length && !picks && !boostCrates;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
-  const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
-  const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} onOpen={() => setOpen(c)} />;
+  const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
+  const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
   return (
     <div class="crates">
       <GamblingWarning />
@@ -305,7 +305,7 @@ export function CratesPanel() {
 const MORE_BOSS_CRATES_LINE = "Check Show unowned to see the boss crates you don't have.";
 
 /** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
-function SeriesCrateRow({ crate: c, held: n, keys, onOpen }: { crate: CrateDef; held: number; keys: number; onOpen: () => void }) {
+function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
   const { Crate } = CRATE_LOOKS[c.look];
   const locked = !n || !keys;
   return (
@@ -323,7 +323,8 @@ function SeriesCrateRow({ crate: c, held: n, keys, onOpen }: { crate: CrateDef; 
           <CrateName name={c.name} />
         </strong>
         <span class="crate-row-blurb">{c.blurb}</span>
-        <span class="crate-row-held">{n ? `You have ${n} · ${c.items.length} items` : `You have none · ${c.items.length} items`}</span>
+        <span class="crate-row-held">{/* (How many are bonus ones, "You have 2 (1 bonus)", here since Dec 2: the crate's page no longer says how many you have.) */}
+          {n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""} · ${c.items.length} items` : `You have none · ${c.items.length} items`}</span>
       </span>
       <span class="ff-cursor" aria-hidden="true">
         ▶
@@ -333,7 +334,7 @@ function SeriesCrateRow({ crate: c, held: n, keys, onOpen }: { crate: CrateDef; 
 }
 
 /** A boss crate's row (Eric, Nov 2: bought in its boss's shop, held until opened here): its boss's token on the corner, greyed at none. */
-function BossCrateRow({ crate: c, held: n, onOpen }: { crate: BossCrateDef; held: number; onOpen: () => void }) {
+function BossCrateRow({ crate: c, held: n, bonus = 0, onOpen }: { crate: BossCrateDef; held: number; bonus?: number; onOpen: () => void }) {
   const { Crate } = CRATE_LOOKS[c.look];
   return (
     <button type="button" class={`ff-window crate-row boss-crate-row${n ? "" : " none"}`} data-crate={c.id} data-held={n} onClick={onOpen}>
@@ -346,7 +347,7 @@ function BossCrateRow({ crate: c, held: n, onOpen }: { crate: BossCrateDef; held
       <span class="crate-row-text">
         <strong>{c.name}</strong>
         <span class="crate-row-blurb">{c.blurb}</span>
-        <span class="crate-row-held">{n ? `You have ${n}` : "You have none"}</span>
+        <span class="crate-row-held">{n ? `You have ${n}${bonus ? ` (${bonus} bonus)` : ""}` : "You have none"}</span>
       </span>
       <span class="ff-cursor" aria-hidden="true">
         ▶
