@@ -187,7 +187,7 @@ export interface BuyFacts {
   /** `users.closed_at` is set (two chargebacks, PR 9). */
   closed: boolean;
   /**
-   * The account's email or Google id was a closed account's, erased since (the server's `closed_identities`, Dec 2): it can't buy, and
+   * The account's email or Google id is a closed account's, closed or erased since (the server's `closed_identities`, Dec 2): it can't buy, and
    * sees the hold's line (no reason, no date).
    */
   barred: boolean;

@@ -65,9 +65,12 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   is still closed past its 90 days and its fair-play case is as read; otherwise its `by` is NULL, which the table refuses, so the whole
   batch is refused (a Reopen or another run meanwhile; a case changed meanwhile is read again once). A banned one keeps fair play's file
   while the ban stands, as Delete account keeps it. **Its email can't buy again** (Eric, Dec 2;
-  [2026-12-02-closed-email-cant-buy.md](../decisions/2026-12-02-closed-email-cant-buy.md)): every erase of a closed account (the schedule's,
-  an admin's Erase) keeps its email and Google id hashed (`identityHashes`, identity.ts: the email normalized, as fair play's) in
-  `closed_identities`, with no account, for `PAYMENTS.closed.barYears` (7) years from that erase (`eraseClosed` deletes older rows each run).
+  [2026-12-02-closed-email-cant-buy.md](../decisions/2026-12-02-closed-email-cant-buy.md)): the chargeback that closes an account keeps its email and Google id
+  hashed (`identityHashes`, identity.ts: the email normalized, as fair play's) in `closed_identities`, with no account
+  (`closedIdentityRows`), so its 90 days are barred too; a Reopen deletes them; every erase (the schedule's, an admin's Erase) writes them
+  again with the erase's time, and they're kept `PAYMENTS.closed.barYears` (7) years from it (`eraseClosed` deletes older rows after each
+  run's erases, a failure counted with theirs). Once erased, nobody can lift an account's bar for those 7 years except an admin by hand
+  in SQL (`DELETE FROM closed_identities` with its hashes): there's no account left to Reopen.
   A new account with either is `barred` (core's `BuyFacts`; `closedBefore`, purchases.ts): every Buy says the hold's line ("Purchasing isn't
   available on this account.", no reason, no date), its band isn't asked, and the checkout's statement refuses it too. It plays as any
   other; its own download says `closedAccountBefore`. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
@@ -233,7 +236,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
-| `closed_identities` (kind, hash, at; PK (kind, hash)) | A closed account's email and Google id, hashed as fair play's (`identityHashes`), written by its erase (Dec 2): no account, no address; `at` the latest erase | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `closedBefore` ignores them) |
+| `closed_identities` (kind, hash, at; PK (kind, hash)) | A closed account's email and Google id, hashed as fair play's (`identityHashes`), written by the closing chargeback and again by its erase, deleted by a Reopen (Dec 2): no account, no address; `at` the latest write | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `closedBefore` ignores them) |
 
 ## Code
 
@@ -347,7 +350,8 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
   answer still forgotten by the live hub; an admin's Erase refused twice answers why instead of an error page; its note without the name.
   A closed account's email can't buy again (Dec 2): the schedule's erase keeps only the hash and when; the same address another way (Gmail's
   dots, a +tag, capitals) gets the hold's line, no band question and no checkout, and its download says so; another email buys; gone after
-  `barYears`; an admin's Erase keeps the Google id too; an open account's Delete account keeps nothing. Each guard's removal fails its test (checked by hand, Dec 2). `alerts.test.ts`: the digest's line for marked accounts.
+  `barYears`; an admin's Erase keeps the Google id too; an open account's Delete account keeps nothing; barred from the closing (a +tag or dotted spelling can't buy during the 90 days) and free
+  again after a Reopen; `recordCheckout`'s statement refuses a barred account by itself (the reads before it blinded). Each guard's removal fails its test (checked by hand, Dec 2). `alerts.test.ts`: the digest's line for marked accounts.
   `e2e/public-profile.spec.ts`, "a tap on another player's name…": a closed player's page answers 404 and shows "No such player.".
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's

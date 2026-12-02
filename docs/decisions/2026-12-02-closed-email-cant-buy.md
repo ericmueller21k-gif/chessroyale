@@ -9,9 +9,12 @@ Eric, Dec 2, on the review of #1154's nit 7 (an account closed for two chargebac
    moved to `identity.ts` so purchases.ts can use it without loading accounts.ts. No account id and no address are stored.
 2. **No secret salt.** The hash is prefixed with its kind, as fair play's. A secret would need a key in Eric's account, and an email can
    be guessed anyway; what matters is that the table holds no address and no account, and the privacy policy says so.
-3. **Written at the erase, never at the closing.** Every erase of a closed account (the schedule's after 90 days, an admin's Erase; a
-   closed account can't reach Delete account) adds it, in the same batch and only while `closed_at` is set. During the 90 days the account
-   itself is closed, and a Reopen (the chargeback carve-out) leaves nothing behind.
+3. **Written at the closing, and again at the erase.** (Changed on the review of #1159, should 1: written only at the erase, the 90 days
+   after the 2nd chargeback, when a retry is likeliest, were open to a +tag or dotted spelling of the same mailbox.) The chargeback that
+   closes the account writes the rows in its batch; every erase (the schedule's after 90 days, an admin's Erase; a closed account can't
+   reach Delete account) writes them again, only while `closed_at` is set, refreshing `at`. A Reopen (the chargeback carve-out) deletes
+   them in its batch, including the same mailbox's row from another closed account: Reopen says this person may buy. After the erase only
+   an admin's SQL can lift the bar (payments.md says so).
 4. **Kept 7 years** (`PAYMENTS.closed.barYears`) from the latest erase: as long as the sales records that hold those chargebacks (the
    privacy policy's 7 years). The schedule's `eraseClosed` deletes older rows each run, and the check ignores them meanwhile.
 5. **Treated as the hold.** Core's `BuyFacts.barred` comes after closed: every Buy says "Purchasing isn't available on this account."

@@ -4389,7 +4389,7 @@ export const PAYMENTS = {
    * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
    * Once they pass, the Worker's 15-minute schedule erases it as "Delete account" erases it (account-data.ts eraseClosed, Dec 2):
    * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits. Its email and Google id are kept
-   * hashed for `barYears` years after that erase (purchases.ts `closed_identities`, Dec 2), so a new account made with either can't buy
+   * hashed from the closing until `barYears` years after that erase (purchases.ts `closed_identities`, Dec 2), so a new account made with either can't buy
    * (it plays as any other): as long as the sales records that hold its chargebacks (the privacy policy's 7 years).
    */
   closed: {

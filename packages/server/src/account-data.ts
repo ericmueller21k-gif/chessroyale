@@ -17,7 +17,7 @@
  *   - the ledger (ledger.ts): its rows stay, under the account's random ledger id, which goes, so they name nobody;
  *   - purchases and refunds (purchases.ts, Nov 26): sales records, kept for tax as DELETED_ID's (their unspent coins closed in the
  *     ledger with every balance), without a refund's comment;
- *   - a closed account's hashed email and Google id (closed_identities, Dec 2), with no account, so a new account made with either
+ *   - a closed account's hashed email and Google id (closed_identities, Dec 2; written at its closing), with no account, so a new account made with either
  *     can't buy again: PAYMENTS.closed.barYears years;
  *   - fair play's file on an account that's banned, in review or in the engine pool: the case, its log, the hashed email and Google
  *     id (fairplay_identities) and the device markers, under the deleted account's random id, so deleting never gets
@@ -35,7 +35,7 @@ import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
-import { barCutoff, closedBefore, purchasesDownload, refundsErase } from "./purchases.ts";
+import { barCutoff, closedBefore, closedIdentityRows, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
@@ -236,17 +236,9 @@ export const ACCOUNT_STORES: AccountStore[] = [
     export: async (sql, u) => ({ ...(await purchasesDownload(sql, u.id)), closedAccountBefore: await closedBefore(sql, u, Date.now()) }),
     erase: (u, { now, signIn }) => [
       ...refundsErase(u.id, DELETED_ID),
-      // (Only while it's closed as the batch runs: a Reopen meanwhile refuses an erase by its guard anyway; the latest erase's time.)
-      ...signIn.map(([kind, hash]) =>
-        stmt(
-          `INSERT INTO closed_identities (kind, hash, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL)
-           ON CONFLICT (kind, hash) DO UPDATE SET at = excluded.at`,
-          kind,
-          hash,
-          now,
-          u.id,
-        ),
-      ),
+      // (Only while it's closed as the batch runs: a Reopen meanwhile refuses an erase by its guard anyway. Its closing chargeback wrote
+      // them already; this refreshes `at` to the erase's time, which the barYears count from.)
+      ...closedIdentityRows(signIn, u.id, now),
     ],
   },
   {
@@ -515,8 +507,6 @@ const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
  * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
  */
 export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
-  // (A closed account's hashed identities, kept PAYMENTS.closed.barYears years after its erase: older ones go first.)
-  await sql.run("DELETE FROM closed_identities WHERE at <= ?", barCutoff(now));
   const cutoff = now - KEEP_DAYS * DAY;
   const due = await sql.all<{ id: string }>(
     `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
@@ -560,6 +550,14 @@ export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) =
     }
     if (outcome === "erased") erased++;
     if (outcome === "erased" || outcome === "gone") await forgetIt(id);
+  }
+  // (A closed account's hashed identities, kept PAYMENTS.closed.barYears years after its erase: older ones go. After the erases, and a
+  // failure is counted as theirs are, so the run's count shows it; the next run tries again.)
+  try {
+    await sql.run("DELETE FROM closed_identities WHERE at <= ?", barCutoff(now));
+  } catch (e) {
+    fails++;
+    failed?.(e);
   }
   return { erased, failed: fails };
 }
