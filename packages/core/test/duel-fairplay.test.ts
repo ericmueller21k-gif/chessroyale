@@ -610,6 +610,11 @@ describe("timing: time against quality, each player their own control (Dec 2, re
     expect(duelTiming([short]).moves).toBe(0);
     expect(duelTiming([{ ...g, moves: g.moves.slice(0, 20) }])).toMatchObject({ moves: 20, rho: null, cv: null, score: 0 });
   });
+
+  it("a game with no think time on any move (stored without times, or simulated) has no timing to read", () => {
+    const g = timed(120, () => ({ t: 0, loss: 1 }));
+    expect(duelTiming([g])).toMatchObject({ moves: 0, score: 0 });
+  });
 });
 
 describe("a game's speed and each move's clock (timing's inputs, from the game's control and think times)", () => {

@@ -120,6 +120,13 @@ those a person at their level makes (`signals.mistakes`: a strongly negative `z`
 engine's second or third choice gives; a real player having a clean week can show it too), think time at critical moments against the
 rest (`human.critMs`, `restMs`: a person usually thinks longer where it's hard), and page switches (`away`, by move: times the player's
 page was switched away from while it was their move; only their browser can see it, and people check messages too).
+**Three readings set on real games** (Dec 2, `reports/anticheat-real.md`), each over their window of games: `signals.second` is how much
+likelier their moves are from someone who plays the engine's second or third choice than from the person, and it can make a watch or a
+review (someone on that trick has few moves near the engine's best and almost no mistakes). `signals.rareFinds` counts, past move 15, the
+moves near the engine's best in positions where a person at their level rarely finds one, against how many such a person would find
+(`z`); it makes a watch only. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
+recaptures come quickly and some moves come at once, while a relay spends about the same time on everything); it makes a watch only,
+because a bad connection or a slow phone changes timing too, so weigh it last.
 **The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads reported games, the new games of a
 player at watch or review, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
 Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the

@@ -629,7 +629,8 @@ function spearmanOf(x: readonly number[], y: readonly number[]): number | null {
 export function duelTiming(games: readonly Pick<DuelGameInput, "moves" | "speed">[], d: DuelSettings = FAIRPLAY.duel): DuelTiming {
   const T = d.timing;
   const speed = games.find((g) => g.speed)?.speed ?? "blitz";
-  const calm = games.flatMap((g) => g.moves.filter((m) => m.ply >= 16 && (m.clockMs === undefined || m.clockMs >= T.calm[g.speed ?? speed] * 1000) && m.thinkMs >= 0 && m.thinkMs <= 300_000));
+  // (A game with no think time on any move has no timing to read: a game stored without times, or the simulation's.)
+  const calm = games.filter((g) => g.moves.some((m) => m.thinkMs > 0)).flatMap((g) => g.moves.filter((m) => m.ply >= 16 && (m.clockMs === undefined || m.clockMs >= T.calm[g.speed ?? speed] * 1000) && m.thinkMs >= 0 && m.thinkMs <= 300_000));
   const out: DuelTiming = { moves: calm.length, scored: 0, rho: null, longMinusShort: null, longGood: null, slowGood: null, cv: null, fast: null, recap: null, score: 0 };
   if (calm.length >= T.minMoves) {
     const t = calm.map((m) => m.thinkMs / 1000);
