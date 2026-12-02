@@ -27,6 +27,14 @@ describe("which positions count", () => {
     expect(skipReason(mv({ engineToken: true, gap: S.onlyGap, crowdFound: 0 }))).toBe("engineToken");
   });
 
+  it("never counts a Squads pick a teammate on the same move had made first, on screen (it may be theirs)", () => {
+    expect(skipReason(mv({ teammate: true }))).toBe("teammate");
+    expect(skipReason(mv({ teammate: true, gap: S.onlyGap, crowdFound: 0 }))).toBe("teammate");
+    const s = matchSignals(Array.from({ length: 12 }, (_, i) => mv({ ply: 20 + i, teammate: true })), 1500);
+    expect(s.counted).toBe(0);
+    expect(s.score).toBe(0);
+  });
+
   it("skips only moves and recaptures most of the crowd found, but counts the ones the crowd missed", () => {
     expect(skipReason(mv({ gap: S.onlyGap, crowdFound: 30 }))).toBe("only");
     expect(skipReason(mv({ gap: S.onlyGap, crowdFound: 2 }))).toBeNull();

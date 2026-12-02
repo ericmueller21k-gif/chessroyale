@@ -56,6 +56,11 @@ export interface FairMove {
    * for the engine moves the game itself showed them.
    */
   engineToken?: boolean;
+  /**
+   * Squads (docs/decisions/2026-12-02-squads-fairplay.md): a teammate deciding the same move (a Pairs partner, the final's squad, a bot
+   * among them) had this move picked first, on the picker's screen, so it may be the teammate's find: never counted.
+   */
+  teammate?: boolean;
   /** A boss power touched the turn (a frozen piece, a pie, the blizzard, a flipped board): never counted. */
   power?: boolean;
   /** The best move takes on the square the last move landed on (a recapture, or taking a piece that just moved). */
@@ -78,7 +83,7 @@ export interface FairMove {
  */
 export const nearBest = (d: Pick<NonNullable<FairMove["deep"]>, "rank" | "loss">, near: number = FAIRPLAY.deep.nearBestLoss): boolean => d.rank === 1 || d.loss <= near;
 
-export type SkipReason = "book" | "forced" | "only" | "recapture" | "decided" | "powerUp" | "engineToken" | "bossPower";
+export type SkipReason = "book" | "forced" | "only" | "recapture" | "decided" | "powerUp" | "engineToken" | "teammate" | "bossPower";
 
 /** A settings group with its numbers widened (FAIRPLAY is `as const`), so tests and the simulation can try others. */
 type Widen<T> = { [K in keyof T]: T[K] extends number ? number : T[K] };
@@ -98,12 +103,14 @@ export const foundBest = (m: Pick<FairMove, "loss">, s: Pick<Signals, "foundLoss
 
 /**
  * Why a position doesn't count, or null when it does. Skipped: the opening (book), a forced move, an only move or a
- * recapture that most of the crowd found (or with no crowd to say), a position already won or lost, and any pick made
- * with the engine's moves on screen that the game showed: a power-up, or a Stockfish token (Squads' Mercenary).
+ * recapture that most of the crowd found (or with no crowd to say), a position already won or lost, any pick made
+ * with the engine's moves on screen that the game showed (a power-up, or a Stockfish token: Squads' Mercenary), and a Squads
+ * pick a teammate on the same move had made first, on screen.
  */
 export function skipReason(m: FairMove, s: Signals = FAIRPLAY.signals): SkipReason | null {
   if (m.powerUp) return "powerUp";
   if (m.engineToken) return "engineToken";
+  if (m.teammate) return "teammate";
   if (m.power) return "bossPower";
   if (m.ply < s.bookPlies) return "book";
   if (m.legal <= 1) return "forced";

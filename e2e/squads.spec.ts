@@ -1,5 +1,8 @@
 import { expect } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { pieceAt } from "@chessroyale/chess";
+import { squadsLegalMoves } from "@chessroyale/chess/squads";
+import { skipReason, type FairMove } from "@chessroyale/anticheat";
+import { localSql, test } from "./helpers.ts";
 import { PartyClient, SquadsClient, guestCookie } from "./squads-client.ts";
 
 /**
@@ -87,4 +90,62 @@ test("a test lobby straight at the final (SQUADS_TEST): its people play; Next ro
   expect(tess.results).not.toBeNull();
   expect(tess.placed).toMatchObject({ coins: 0, crates: 0, recorded: false });
   tess.close();
+});
+
+test("fair play (Dec 2): a real lobby's picks are judged on another player's device and written with the player's result; the review page shows the match as squads", async ({ baseURL, page }) => {
+  test.setTimeout(7 * 60_000);
+  const base = baseURL!;
+  const [ca, cb] = await Promise.all([guestCookie(base), guestCookie(base)]);
+  const res = await fetch(`${base}/api/squads/party?pool=fair-${run}`, { method: "POST", headers: { cookie: ca ?? "" } });
+  const { code } = (await res.json()) as { code: string };
+  const party = new PartyClient(base, "Ann", ca);
+  await party.join(code);
+  party.send({ t: "queue" });
+  await expect.poll(() => party.party?.placed?.lobby, { timeout: 20_000 }).toMatch(/^[A-Z2-9]{5}$/);
+  const { lobby, pass } = party.party!.placed!;
+  // One engine on both devices (any two honest devices answer alike): Ann plays its best every time; Bo, alone in his own party, plays
+  // too (so no half waits out his clock) and does the lobby's work (the bots', and the judge's of Ann's picks). He sits in Ann's squad
+  // (people end up with people) and picks what she picks, so he picks after her (bots take a second or more): a teammate's same pick
+  // made first is never counted, and in Pairs she would lose about half her picks to his.
+  const top = async (fen: string, n: number) => [...squadsLegalMoves(fen)].sort().slice(0, n).map((move, i) => ({ move, expected: 0.6 - i * 0.02 }));
+  const ann = new SquadsClient({ base, name: "Ann", cookie: ca, play: true, engine: { topMoves: top }, thinkMs: [300, 600] });
+  const bo = new SquadsClient({ base, name: "Bo", cookie: cb, play: true, engine: { topMoves: top }, thinkMs: [1200, 1600] });
+  await ann.join(lobby, pass);
+  await bo.join(lobby);
+  // Whether the game will count one of her picks (core's skipReason on the pick as her device saw it). The bots' Start vote is the luck
+  // of the lobby: a normal start puts her first picks in the book (CI, Dec 2: plies 1, 4 and 6, none counted), so she plays until one
+  // is past it, with a choice of moves, no block in effect on its board, and no capture (any capture may be a recapture, which with
+  // no crowd never counts).
+  const counts = (p: { fen: string; move: string; blocked: boolean }) => {
+    const [, side, , , , full] = p.fen.split(" ");
+    const legal = squadsLegalMoves(p.fen).length;
+    const ply = (Math.max(1, Number(full) || 1) - 1) * 2 + (side === "b" ? 1 : 0);
+    const capture = !!pieceAt(p.fen, p.move.slice(2, 4));
+    const m: FairMove = { ply, fen: p.fen, move: p.move, best: p.move, loss: 0, bestExp: 0.6, near: 1, gap: legal > 1 ? 2 : null, crowd: 0, crowdFound: 0, thinkMs: 0, away: 0, legal, ...(capture ? { recapture: true } : {}), ...(p.blocked ? { power: true } : {}) };
+    return skipReason(m) === null;
+  };
+  // Three halves played with her pick in them, one the game counts (about 25 s of the lobby's time each, after a minute of votes), and
+  // she resigns the moment that half is played. Unless the half's bot work on her board had its numbers (a bot partner's), its pick is
+  // still with Bo's device as her result is queued, which waits for it (SQUADS_LOBBY.fairHoldMs; its own guard is the unit test "a result
+  // waits while its person still has picks with the judge").
+  await ann.until(() => ann.picks.length >= 3 && ann.picks.some(counts), 300_000, "three halves with Ann's pick played, one the game counts");
+  ann.send({ t: "leave" });
+  const me = (await (await fetch(`${base}/api/me`, { headers: { cookie: ca ?? "" } })).json()) as { user: { id: string } };
+  const rows = () => localSql<{ lobby: string; mode: string; moves: string }>(page, "SELECT lobby, mode, moves FROM fairplay_matches WHERE user_id = ?", me.user.id);
+  await expect.poll(async () => (await rows()).length, { timeout: 20_000 }).toBe(1);
+  const [row] = await rows();
+  const moves = JSON.parse(row!.moves) as FairMove[];
+  expect([row!.lobby, row!.mode]).toEqual([lobby, "squads"]);
+  expect(moves.length).toBeGreaterThanOrEqual(3);
+  // The engine's best every time, read with no crowd (her teammates aren't one), its numbers from the devices': the second move 2 points
+  // behind it, or none where there's one legal move (a forced move, never counted).
+  for (const m of moves) expect(m).toMatchObject({ move: m.best, loss: 0, bestExp: 0.6, gap: m.legal > 1 ? 2 : null, crowd: 0, crowdFound: 0, legal: squadsLegalMoves(m.fen).length });
+  const detail = await page.request.get(`/api/admin/fairplay/cases/${me.user.id}`, { headers: { authorization: "Bearer e2e-review-token-0123456789" } });
+  expect(detail.status()).toBe(200);
+  const body = (await detail.json()) as { matches: { lobby: string; mode: string; moves: { counted: boolean; moveNo: string; skip: string | null }[] }[] };
+  expect(body.matches[0]).toMatchObject({ lobby, mode: "squads" });
+  const why = body.matches[0]!.moves.map((m) => `${m.moveNo} ${m.skip ?? "counted"}`).join(", ");
+  expect(body.matches[0]!.moves.some((m) => m.counted), why).toBe(true);
+  for (const c of [ann, bo]) c.close();
+  party.close();
 });
