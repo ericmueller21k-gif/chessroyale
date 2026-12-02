@@ -15,6 +15,7 @@ import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
 import { PublicProfileScreen } from "./PublicProfile.tsx";
+import { ProfileCoinLine } from "./Coins.tsx";
 
 /** "Online now", or when they were last seen. */
 function seenLine(p: PublicProfile, now = Date.now()): string {
@@ -410,6 +411,8 @@ function OwnProfileScreen({
           {p.topPercent !== null && <span class="fd-pill">Top {p.topPercent}%</span>}
           {/* (No coins pill since Nov 17, Eric: "a random coin thing in the profile… just remove that"; the shop shows them.) */}
         </div>
+        {/* (Your own coins, and how many are refundable: Eric, Nov 17; payments PR 7. A tap opens Purchases.) */}
+        {own && <ProfileCoinLine />}
         {own && (
           <div class="fd-card-actions">
             {/* (Not for a guest on a device that answered the age question "too young": the default name and icon stay.) */}
