@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
-import { openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
+import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
 import { AGE_STEP_LINE, GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
@@ -346,6 +346,17 @@ test("the email boxes (Dec 2): Sign up's under its ways in, and the age question
     { email: "new@example.com", code: "123456" },
     { email: "new@example.com", code: "123456", emails: { updates: true, offers: false } },
   ]);
+  // Settings: greyed for a guest; a signed-in account changes them there, as the privacy policy says (the #1130 review's 5).
+  await page.goto("/settings?nolanding");
+  const offersRow = page.getByRole("switch", { name: /Events, sponsors and offers/ });
+  await expect(offersRow).toBeDisabled();
+  await asSignedIn(page);
+  await page.reload();
+  await expect(offersRow).toBeEnabled();
+  await expect(offersRow, "never made: no").not.toBeChecked();
+  await offersRow.check();
+  await page.reload();
+  await expect(offersRow).toBeChecked();
 });
 
 test("the sign-up prompt once after a guest's first finished game, then never again on this device", { tag: "@phone-only" }, async ({ page }) => {
