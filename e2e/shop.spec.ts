@@ -1678,7 +1678,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   const reveal = opening.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   const frames = await watched();
-  expectOpeningStart(frames, CRATE_OPEN.pullPx);
+  expectOpeningStart(frames, CRATE_OPEN);
   expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
   // Done: back in the room, the card as it was, and the room drawing again.

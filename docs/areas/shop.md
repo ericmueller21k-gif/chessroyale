@@ -16,6 +16,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Light the free starter) and chat packs (not equipped: you use every pack you own). Prices in coins (God King effects `SHOP.godKing`, 300-400; chat packs `QUICK_CHAT.packPrices`, 100-150; both since Nov 18); `SHOP_FREE` is
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
+- **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
+  the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
+  then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).
 - **Earning coins: play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the payments design's
   section 6, PR 2 of its build): every counted game pays coins with its XP, the same rules and the same batch (`PLAY_COINS` in
   settings.ts, core's `play-coins.ts`, server `play-coins.ts` via `xp.ts grantXp`; the storage and guards: [accounts.md](accounts.md),
@@ -325,9 +328,12 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   layer over the screen it came from (`OpenLayer`): the whole phone screen, or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening
-  over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
+  over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). A crate's
+  page doesn't draw its odds again under it (`CrateOdds`, memoized); the stage reads its sizes before its animations exist and its
+  light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
-  down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th), still and sharp while the answer comes, first pulls back
+  down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; the first strip only, silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.
   Then the winning tier's box drops in, shakes (light leaking from its lid), and its lid bursts off with a beam in the item's tier color;
@@ -432,6 +438,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   can't pass; test a tool many times in a row on its own result.
 - A crate opening is watched frame by frame from every place it opens (its page, a shop's "Open now", the claw machine), and nothing
   under it draws while it's up (`crate-open/cover.ts`; `watchOpening` and `expectOpeningStart` in e2e/helpers.ts). Dec 2.
+- Read an element's size before animating it: a paused animation with a delay already holds its first keyframe (the box read 340 px up).
+  An element's CSS is its animation's first frame, or it flashes as the animation is made. Dec 2.
 
 **Chat packs off (Nov 8, `CHAT_PACKS_SHOP` in settings.ts = false).** The shop has no Chat packs tab and nothing is for sale
 (its Shop tab reads "Nothing is for sale right now."). The quick-chat picker offers only the free default lines. Owned packs
