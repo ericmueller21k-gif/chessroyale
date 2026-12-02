@@ -372,9 +372,11 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
 - **The Squads rank** (mode ranks PR 4, Nov 30; off for players, recorded on a test server: [ranked.md](ranked.md), "Mode ranks").
   In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
   with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
-  (`seatBotSkill`). Each reward carries its time (`at`) and its person's rank in its own batch; a reward whose place can't be compared
-  yet (another squad with people still able to finish level with it) waits in the queue for the rest of its round. A leave once the
-  bracket is drawn: the worst place the squad could still finish, a fee and a mark (mode "squads"); the teammates keep the squad's.
+  (`seatBotSkill`). Each reward carries its time (`queuedAt`) and goes in at once (XP, coins, crates, its results row); its person's
+  rank follows in its own batch, at once when its place can be compared, else (another squad with people still able to finish level
+  with it) the rank alone waits in the queue for the rest of its round (`rankOnly`, `results.rank_wait`; Dec 2). A squad whose people
+  all left during the votes isn't compared with. A leave once the bracket is drawn: the worst place the squad could still finish, a
+  fee and a mark (mode "squads"); the teammates keep the squad's.
 - **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
   since Nov 9, each opened with a crate key) if still playing their seat. **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):

@@ -348,16 +348,24 @@ reads it. No screens yet (PR 5). Squads: its own section below.
   - **Which lobbies:** matchmade (`squadsRankedLobby`: not a test lobby, no test control used). Each squad is measured by place
     alone against every other squad with a person whose record was read; bots never count; no such squad: no change, not a
     placement match. A squad whose own match rested on its own party's devices (`SquadsRecord.unvouched`) has no people for the
-    rank: not compared with, its people's ranks unmoved.
+    rank: not compared with, its people's ranks unmoved. Nor does a squad whose every person left during the votes (it played as
+    bots; the review's S3); one who left early from a squad with someone still in it counts in its strength (their seat's bot
+    plays at their level). A row is `ranked` ("Ranked" on the profile) only when its rank moved: not while held, nor unkeyed (N2).
   - **The join's read:** `squads-do.ts readModeSeat`, at a new seat's hello while the lobby waits (the only time a seat is taken),
     kept by `SquadsCore.connect` before the fill (`SquadsRecord.modes`), once, one per account.
   - **Bots:** at the fill, a ranked squad's fill bots play at its people's mean (`squadFillBotSkill`); a person's seat a bot plays
     (left, or three misses) at that person's rating (`seatBotSkill`, `leaverBotSkill`). Squads of bots alone keep their draws.
-  - **The write:** each reward carries its time (`SquadsReward.at`: the placement's, or the leave's) and, in `writeReward`, its
-    person's rank in the same batch (`recordModeResult` "squads", core `squadsRankOf`; teammates from the snapshot, each their own
-    share). Places are decided match by match, so a reward with a rank **waits in the queue** until every other squad with people
-    is placed or still in beyond its place (`squadsSettled`; at most the rest of its round), or the lobby is over (squads still in:
-    the worst they could finish). The rest of the queue goes on; the lobby doesn't close on a waiting one.
+  - **The write (only the rank waits, Dec 2: the review's S1):** each reward carries its time (`SquadsReward.queuedAt`: the
+    placement's, or the leave's; its row's, its XP's day and the daily cap's, never a retry's). A reward with a rank goes in at once
+    (`writeReward`: XP, coins, crates, its results row with `rp` null and `rank_wait` 1, labeled `ranked` as it should end), so the
+    results screen has its XP. Its rank follows (`writeRank`, `recordModeRank` "squads", core `squadsRankOf`; teammates from the
+    snapshot, each their own share), in one batch guarded on the row still waiting: the rank's compare-and-set, a leave's mark, the
+    row's `rp` and `ranked`, `rank_wait` back to NULL. Places are decided match by match, so the rank is written in the same pass
+    only when every other squad with people is placed or still in beyond its place (`squadsSettled`), or the lobby is over (squads
+    still in: the worst they could finish); otherwise the entry stays queued for its rank alone (`rankOnly`, at most the rest of its
+    round). A pass asked for while one runs goes again (S2); the lobby doesn't close on a waiting rank. Ranks turned off or paused
+    meanwhile, or a rank still failing past `MATCH_SAVE.strictMinutes`: the row stops waiting, unranked. `GET /api/xp`'s `rank`
+    says `waiting` meanwhile.
   - **Leaving:** once the bracket is drawn (as Squads' loss on the record), the worst place the squad could still finish
     (`worstPlacement`), then `LEAVES.leaveRp` and a mark (mode "squads"); the teammates keep the squad's place. Before the bracket:
     nothing, as before. Everyone gone (the wrap-up): each a leave.
@@ -387,6 +395,7 @@ by the clock (`voteAt`); everything else comes as a message.
 
 | `ranked_modes` (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match; PK (user_id, mode); partial index `ranked_modes_board` (mode, ladder DESC, user_id DESC) WHERE ladder IS NOT NULL; Nov 30) | A player's rank in one mode ("crowd": 50 v 50; "squads": Squads, PR 4): the hidden rating, counted matches, 1st places, the ladder (null until placed), the peak, when and which match last moved it (`last_match`: lobby code and result time) | With the account; deleted with it; in the download (`modeRanks`); a guest's moves to an account without one in that mode on sign-in |
 | `results.rp` (Nov 30) | The rank points a 50 v 50 or Squads result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
+| `results.rank_wait` (Dec 2) | 1 while a Squads result's rank is still to be written (its place not comparable yet: `recordModeRank` sets it back to NULL with the rank); NULL on every other row and every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 
 No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
 entry says the same.
@@ -514,8 +523,11 @@ kill switch `PAUSE_MODE_RANKS`.
 - Mode ranks (PR 4, Squads): `packages/server/test/squads-mode-ranks.test.ts` (the read kept on a new seat before the fill, once, one per
   account; the Squads object's read, off, paused, a test lobby; ranked fill bots at their people's level, bot squads' draws kept; a
   person's seat's bot at their level; a reward's time; the write: a retry never counts twice, two lobbies in either order, teammates'
-  shares, a squad of one with bots, a leaver's worst place and fee and mark while the teammates keep the squad's, a place written only
-  once it can be compared, not counted (off, test lobby, test control, no read, a squad on its own devices' word, held); N1: an unkeyed
+  shares, a squad of one with bots, a leaver's worst place and fee and mark while the teammates keep the squad's; only the rank waits
+  (the XP and results answer at once, the rank later, the profile; ranks paused meanwhile; held: not "Ranked"); a failed write doesn't
+  start a waiting rank's window; the result's own time for the XP and crates; a pass asked for during one goes again (the object's
+  loop); not counted (off, test lobby, test control, no read, a squad on its own devices' word, held, a squad whose people all left
+  during the votes); N1: an unkeyed
   rank refused, a bad code to one plain write, every lobby code passing; the ladder, the profile per mode, the results answer, the
   account's data), `resign.test.ts` (N2: a 50 v 50 seat read as the match starts keeps none; one per account); e2e
   `squads.spec.ts` (a matchmade lobby alone with bots: a leave mid-bracket's mark, its unranked 5th, the results answer's rank).
