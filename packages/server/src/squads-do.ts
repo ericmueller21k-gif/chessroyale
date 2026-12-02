@@ -309,9 +309,10 @@ export class SquadsLobby extends DurableObject<Env> {
     // Rewards not written yet (D1 failing, or one held a moment for fair play's picks): it stays until they are, trying again, up to
     // SQUADS_LOBBY.rewardRetryHours.
     const written = await this.writeRewards();
-    if ((!written || !!this.record?.rewardQueue.length) && Date.now() < close.at + SQUADS_LOBBY.rewardRetryHours * 3_600_000) {
-      const now = Date.now();
-      await this.ctx.storage.setAlarm(Math.min(now + SQUADS_LOBBY.rewardRetrySeconds * 1000, this.record ? (heldUntil(this.record, now) ?? Infinity) : Infinity));
+    const now = Date.now();
+    const held = this.record ? heldUntil(this.record, now) : null;
+    if ((!written || held !== null) && now < close.at + SQUADS_LOBBY.rewardRetryHours * 3_600_000) {
+      await this.ctx.storage.setAlarm(Math.min(now + SQUADS_LOBBY.rewardRetrySeconds * 1000, held ?? Infinity));
       return false;
     }
     await this.close(close.reason);
