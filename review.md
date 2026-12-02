@@ -1,6 +1,7 @@
 # Review: Rank Protection (#1143, `ae8f0694..701634c0`), Dec 2
 
-Read-only, full lane. Probes ran as scratch tests in a detached worktree (P1–P5; none pushed). The core is sound: the
+Read-only, full lane. Re-read at the merge `94d5f270`: main's changes touch no Rank Protection path (`account-data.ts` gains
+the guests' 50 v 50 store, after `rankProtection`), so every finding stands. Probes ran as scratch tests in a detached worktree (P1–P5; none pushed). The core is sound: the
 ban's own write lists what's owed, paying is keyed and nonce-guarded (P5: a second run that read the same list pays
 nothing), a lifted ban keeps what was paid, deleting works both ways, and the schema upgrade is hashed. These need work:
 
