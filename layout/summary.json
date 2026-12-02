@@ -2524,7 +2524,7 @@
  "duel-game--laptop-1366x768": {
   "screen": "duel-game",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
+  "url": "http://localhost:8788/1v1/N22TY?nolanding&debug&pool=ls0m84jw",
   "window": {
    "w": 1366,
    "h": 768
@@ -2558,7 +2558,7 @@
  "duel-game--wide-2048x1152": {
   "screen": "duel-game",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
+  "url": "http://localhost:8788/1v1/DGKFV?nolanding&debug&pool=lsffswjj",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2571,7 +2571,7 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 443,
+   "x": 344,
    "y": 52,
    "w": 1040,
    "h": 1040,
@@ -2582,9 +2582,9 @@
   "bubbles": [],
   "banners": [],
   "main": {
-   "x": 164,
+   "x": 65,
    "y": 0,
-   "w": 1720,
+   "w": 1918,
    "h": 1152
   },
   "phase": null
@@ -2696,7 +2696,7 @@
  "duel-queue--laptop-1366x768": {
   "screen": "duel-queue",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lscz7ovg",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=ls0m84jw",
   "window": {
    "w": 1366,
    "h": 768
@@ -2722,7 +2722,7 @@
  "duel-queue--wide-2048x1152": {
   "screen": "duel-queue",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsc2u3c9",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsffswjj",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2923,7 +2923,7 @@
  "duel-result-loss--laptop-1366x768": {
   "screen": "duel-result-loss",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
+  "url": "http://localhost:8788/1v1/N22TY?nolanding&debug&pool=ls0m84jw",
   "window": {
    "w": 1366,
    "h": 768
@@ -2957,7 +2957,7 @@
  "duel-result-loss--wide-2048x1152": {
   "screen": "duel-result-loss",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
+  "url": "http://localhost:8788/1v1/DGKFV?nolanding&debug&pool=lsffswjj",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2970,7 +2970,7 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 443,
+   "x": 344,
    "y": 52,
    "w": 1040,
    "h": 1040,
@@ -2981,9 +2981,9 @@
   "bubbles": [],
   "banners": [],
   "main": {
-   "x": 164,
+   "x": 65,
    "y": 0,
-   "w": 1720,
+   "w": 1918,
    "h": 1152
   },
   "phase": null
@@ -3166,7 +3166,7 @@
  "duel-result-win--laptop-1366x768": {
   "screen": "duel-result-win",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
+  "url": "http://localhost:8788/1v1/N22TY?nolanding&debug&pool=ls0m84jw",
   "window": {
    "w": 1366,
    "h": 768
@@ -3200,7 +3200,7 @@
  "duel-result-win--wide-2048x1152": {
   "screen": "duel-result-win",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
+  "url": "http://localhost:8788/1v1/DGKFV?nolanding&debug&pool=lsffswjj",
   "window": {
    "w": 2048,
    "h": 1152
@@ -3213,7 +3213,7 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 443,
+   "x": 344,
    "y": 52,
    "w": 1040,
    "h": 1040,
@@ -3224,9 +3224,9 @@
   "bubbles": [],
   "banners": [],
   "main": {
-   "x": 164,
+   "x": 65,
    "y": 0,
-   "w": 1720,
+   "w": 1918,
    "h": 1152
   },
   "phase": null

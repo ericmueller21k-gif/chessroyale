@@ -1,7 +1,7 @@
 {
  "screen": "duel-result-loss",
  "size": "wide-2048x1152",
- "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
+ "url": "http://localhost:8788/1v1/DGKFV?nolanding&debug&pool=lsffswjj",
  "window": {
   "w": 2048,
   "h": 1152
@@ -14,7 +14,7 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 443,
+  "x": 344,
   "y": 52,
   "w": 1040,
   "h": 1040,
@@ -25,9 +25,9 @@
  "bubbles": [],
  "banners": [],
  "main": {
-  "x": 164,
+  "x": 65,
   "y": 0,
-  "w": 1720,
+  "w": 1918,
   "h": 1152
  },
  "phase": null
