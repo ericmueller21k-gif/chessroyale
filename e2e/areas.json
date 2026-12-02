@@ -876,6 +876,8 @@
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",
+        "packages/app/src/screens/Coins.tsx",
+        "packages/app/src/payments.ts",
         "packages/app/src/screens/Crates.tsx",
         "packages/app/src/components/BoostCrate.tsx",
         "packages/app/src/components/BoostArt.tsx",

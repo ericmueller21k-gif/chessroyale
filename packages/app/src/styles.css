@@ -30558,3 +30558,214 @@ piece.bd-smashed {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- The coin screen (payments PR 7, Dec 2; screens/Coins.tsx): Play to earn, the packs, the notes, its windows. Every box keeps its
+   size from the first frame (the packs greyed while the answer loads), so nothing moves as it arrives. ---- */
+.shop-coins-buy {
+  border: 2px solid var(--fd-gold);
+  border-radius: 999px;
+  padding: 2px 6px 2px 4px;
+  background: var(--fd-gold-soft);
+  color: var(--fd-text);
+  cursor: pointer;
+  min-height: 44px;
+}
+.shop-coins-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-size: 18px;
+  line-height: 1;
+}
+.coins-page {
+  width: min(640px, 100%);
+  margin-inline: auto;
+}
+.coins-page .fd-page-head h1 {
+  flex: 1;
+}
+.coins-earn .fd-sub,
+.coins-notes p {
+  line-height: 1.45;
+}
+.coins-notes p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--fd-sub);
+}
+/* (One line box above the packs, always there: the account's line, the month's money left, or what a tap said. Two lines' room, its
+   words centered, so a short line or none never moves the packs.) */
+.coins-lead {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--fd-panel);
+  color: var(--fd-sub);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.3;
+}
+.coins-packs {
+  display: grid;
+  gap: 8px;
+}
+.coins-pack {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+.coins-pack-text {
+  display: grid;
+  gap: 2px;
+}
+.coins-pack-text strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.coins-pack-text span {
+  font-size: 13px;
+  color: var(--fd-muted);
+}
+.coins-buy {
+  min-width: 84px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* (Greyed, never removed: a tap still shows why. Eric, Nov 18.) */
+.coins-pack.greyed .coins-buy {
+  background: var(--fd-panel-2);
+  color: var(--fd-dim);
+}
+.coins-pack.greyed .coin-icon {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.coins-tax {
+  text-align: center;
+}
+.coin-dialog-back {
+  z-index: 70;
+}
+.coin-dialog p {
+  line-height: 1.45;
+}
+.coin-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.coin-never input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--fd-gold);
+}
+.coin-born {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.coin-born select {
+  flex: 1;
+  min-height: 44px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+/* (Its message's line is kept, empty or not, so the buttons never move.) */
+.coin-dialog-msg {
+  min-height: 1.45em;
+  font-size: 13px;
+  color: #ffd27a;
+}
+.coin-checkout-pack {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.profile-coin-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.purchases-line {
+  margin: 0 0 8px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.purchases-empty {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+  text-align: center;
+}
+.purchases-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.purchase-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  font-size: 14px;
+}
+.purchase-top,
+.purchase-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.purchase-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.purchase-bottom {
+  color: var(--fd-muted);
+  font-size: 13px;
+}
+.purchase-status.s-refunded,
+.purchase-status.s-part_refunded,
+.purchase-status.s-disputed {
+  color: var(--fd-danger);
+}
+.purchase-order {
+  font-size: 12px;
+  color: var(--fd-muted);
+}
+.purchase-order code {
+  font-size: 12px;
+  color: var(--fd-text);
+  user-select: all;
+  word-break: break-all;
+}
