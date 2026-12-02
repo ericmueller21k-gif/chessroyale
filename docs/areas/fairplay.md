@@ -36,13 +36,18 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   pick is a `FairMove` as a 50 v 50 pick is, read by the same score. Its numbers come from Squads' own device work (the lobby's
   `askFair`, `fairDue`): the board's top moves (the half's bot work when it has them), then each pick outside them scored from the
   position after it, on idle devices only (never ahead of the bots' work), the picks' own squad last, waiting for two parties' answers
-  when two parties' devices are up. Numbers that rest on the picker's own party's devices alone never count (`trustedFor`), and a pick
-  no other party could judge isn't asked. No crowd (teammates see each other's picks), so the score reads strength, the no-crowd
-  evidence and streaks. Skipped: a Stockfish token's lines (`engineToken`), blocks that took moves away (`power`), a teammate's same
-  pick made first, on screen (`teammate`, bots included), admins (their Cheat lines never reach the server; under `SQUADS_TEST`, local
-  and e2e only, everyone else is recorded), and a lobby a test control touched. Squads has no premoves. The picks are kept in the
-  lobby's record under their own storage key, "fair" (written only when picks were added), and go in with each result
-  (`writeReward`, once a lobby); a result written as a match ends can miss its last half's picks.
+  when two parties' devices are up. The pickers' own parties' devices are never asked (`fairDevices`), numbers that rest on one of
+  their devices never count, read as the job settled (`trustedFor`, the job's `by`), a twin's bot work is never reused, and a board no
+  other party could judge isn't asked. A pick outside the top moves with no trusted score of its own is recorded at the top's lowest
+  (a lower bound on its loss), unless that bound would read as a find. Wrong answers to this work stop only the device's fair-play work
+  (`fairStrikes`), and a device holding it is asked for the bots' work after the others in its tier. Only accounts' picks are
+  recorded. No crowd (teammates see each other's picks), so the score reads strength, the no-crowd evidence and streaks. Skipped: a
+  Stockfish token's lines (`engineToken`), blocks that took moves away (`power`), a teammate's same pick made first, on screen
+  (`teammate`, bots included; not at the same millisecond), admins (their Cheat lines never reach the server; under `SQUADS_TEST`,
+  local and e2e only, everyone else is recorded), and a lobby a test control touched. Squads has no premoves. The picks are kept in
+  the lobby's record under their own storage key, "fair" (written only when picks were added or taken out), and go in with each
+  result (`writeReward`, once a lobby), then leave the record. A result waits up to `SQUADS_LOBBY.fairHoldMs` for its person's picks
+  still with the judge (`fairOpen`, `writeRewardQueue`), so a match's last half goes in with it.
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
@@ -306,8 +311,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 - Unit: `packages/core/test/fairplay.test.ts`, `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
-  `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it, idle devices only, each skip, a test
-  lobby, never the picker's own party's devices alone, written once with the result, the score and the review page),
+  `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it or bounded by the top's lowest, idle
+  devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, a twin's work, fair strikes and the bots'
+  order, written once with the result and then trimmed, a result waiting for its person's open picks, the score and the review page),
   `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: both devices, disputes and their watch, one device alone never a
   review, residents' games scored by the program, a shared device, a missing device, the flag, the server's tiers, order, budget,
   partial checks and failures, settling by a query budget, the digest line, the note when a level falls back, the level held while
