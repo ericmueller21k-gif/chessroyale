@@ -66,6 +66,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     guest's row came into the account) is one no release gives back, so a ban pays it (the delta 3 review's R1). A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
     were against pooled players (made whole by their own release, or banned too) or residents (paid). Their 50 v 50 pool matches' victims
     are paid, pooled then or not: no release gives crowd rank points back.
+  - **A pooled player's new account is linked** (Fable 1.4, Dec 2; [-new-account-link.md](../decisions/2026-12-02-anticheat-new-account-link.md)):
+    a pooled account's sign-in identities are kept hashed while it's pooled (`setCase`; gone on release). An account or guest made after a
+    pooling that plays from a device the pooled account played from, or any account with a pooled account's identity (its normalized email
+    or Google id: a mailbox is one person's, however old the account), starts at watch by "evasion", its line "linked to pooled account …"
+    (`linkPooled` in `banCheck`: PLAY, a lobby's hello, the Hidden Boss's door, friends' routes). While linked (`LINKED_SQL`: that line since
+    the case's last decision, and no person or the reviewer has ever decided on the account) every game is deep-checked first (1 v 1 at tier
+    0: core `duelDeepTier`'s `linked`; every crowd match queued and read at any hour, in full, as a review's) and the crowd's review level
+    pools it (mode "crowd": its one look may release it), as 1 v 1's review level pools anyone. Nothing on its screen differs. An account
+    made before the pooling on the shared device is never linked (families share devices); an account deleted while pooled still sends a new
+    account with its identity straight back to the pool. Network addresses are never used (the privacy page says we never keep them).
+  - **Nobody sits pooled forever** (Fable 2, Dec 2; [-pooled-no-end.md](../decisions/2026-12-02-anticheat-pooled-no-end.md)): a pooled
+    player with no lock `personAfterDays` (14) after going in leads the review page's open list, the longest first, "pooled N days, no lock:
+    a person decides" (admin.ts `openCases`, `longPooled`), and the morning digest counts and links them. Never an automatic release; the
+    reviewer's open list leaves them out (it never decides a pooled case).
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
 - **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
@@ -397,6 +411,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   meets one at once, and a pooled one waits `crossAfterMs` (20 s) for a resident unless another pooled new account is in range. Residents
   standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
   ([2026-12-02-rank-protection-pool-tell.md](../decisions/2026-12-02-rank-protection-pool-tell.md)).
+- **Ranked 1 v 1 after N unranked games for a linked account** (Fable 1.4): not built. A gate only a pooled player's new account meets is a
+  tell; one for every new account changes the front door for everyone, which is Eric's call.
 - **1 v 1, the engine's 1st and 2nd/3rd choices mixed:** a cheater who plays both splits the evidence across two mixtures that never
   combine (the report's top 3 at random: reviewed 44% within 10 games, against 93% and 69% for each alone). A three-way mixture would read
   both (the #1155 review's nit; [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md)).
@@ -478,6 +494,11 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   re-listing; two runs at once; the batches; a release meanwhile; 50 v 50's pair share, party, two banned players and a pool match's
   victim released later; the notice once; the case page; the download and deleting), core `ranked.test.ts` (`placementBack`'s cap) and app
   `points-back.test.ts` (the notice's line).
+- Fable 1.4 and 2 (Dec 2): `engine-pool.test.ts` ("a pooled player's new account": a device-linked new account at watch, every match
+  queued, pooled by one review-level match with no email; a +tag email on another device linked, the identity kept only while pooled; an
+  honest new account on a new device and an older account on the shared device left alone; a person's Watch ends the link; "nobody sits
+  pooled forever": the open list's order and label, the reviewer's list, the digest), `fairplay-deep.test.ts` (a linked account's match read
+  at peak hours, in full), `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident at once; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
