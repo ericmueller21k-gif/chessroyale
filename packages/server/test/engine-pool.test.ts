@@ -160,6 +160,8 @@ describe("into the pool", () => {
     for (const u of [lv, na]) {
       expect((await caseOf(sql, u.id))?.status).toBe("pool");
       expect(await mode(u.id)).toEqual({ mode: null });
+      // (The pool tab and its download say so: D6.)
+      expect((await poolPlayers(sql)).find((r) => r.userId === u.id)).toMatchObject({ mode: null });
     }
     // (A case at none pools as the crowd's, for its own release.)
     const fresh = await player(sql, "Fay");
@@ -390,6 +392,7 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
       name: "Pat",
       since: T0,
       by: "detection",
+      mode: "crowd",
       why: expect.stringMatching(/^level ban/),
       games: 2,
       evidence: { matches: 1, atBar: 1, deepMatch: 20, deepChecked: 20, bestPerf: 3400, pooledPerf: 3400 },
@@ -402,6 +405,9 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
     expect(await (await call("/admin/fairplay"))!.text()).not.toContain("Engine pool");
     const page = await (await call("/admin/fairplay?status=pool"))!.text();
     expect(page).toContain("Engine pool (2)");
+    // (Each row's mode: which rule releases them, or a person. The delta review's D6.)
+    expect(page).toContain("<th>Pooled by</th>");
+    expect(page).toContain("<td>The crowd (released on its own)</td>");
     expect(page).toContain(`action="/admin/fairplay/case/${p.id}"`);
     expect(page).toContain('value="release">Release</button>');
     expect(page).toContain('<a href="/admin/fairplay/pool.json">1–2</a>');
@@ -417,6 +423,7 @@ describe("Release, the reviewer, the kept evidence and the admin list", () => {
     const json = JSON.parse(text) as Awaited<ReturnType<typeof poolExport>>;
     expect(json.players.map((x) => x.userId).sort()).toEqual([p.id, q.id].sort());
     expect(json).toMatchObject({ after: "", next: null });
+    expect(json.players.find((x) => x.userId === p.id)).toMatchObject({ mode: "crowd" });
     expect(json.players.find((x) => x.userId === q.id)!.file).toMatchObject({ case: { decided_by: "admin" } });
     expect(json.players.find((x) => x.userId === q.id)!.file!.log.map((l) => l.by)).toContain("admin");
     expect(json.players.find((x) => x.userId === p.id)!.file!.matches[0]!.moves).toHaveLength(20);
