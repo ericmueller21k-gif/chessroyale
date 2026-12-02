@@ -238,7 +238,7 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await refundCoins(sql, gu.id, fake, T0 + 2)).toMatchObject({ ok: true, sent: true });
   });
 
-  it("the 3rd refund starts the 90-day hold: buying greyed with the hold's line; refunds still work while held", async () => {
+  it("the 3rd refund starts the 90-day hold: buying greyed with the hold's line, and Refund greyed with its own (Eric, Dec 2: \"abuse quietly greys refunds\"); support's email path still refunds; after the hold, Refund is back", async () => {
     const { sql } = await world();
     const ha = await signedIn(sql, "ha@example.com");
     const orders = [await buy(sql, ha, 200, "cs_test_ha_1"), await buy(sql, ha, 200, "cs_test_ha_2"), await buy(sql, ha, 200, "cs_test_ha_3"), await buy(sql, ha, 200, "cs_test_ha_4")];
@@ -248,9 +248,32 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await refundCoins(sql, ha.id, orders[2], T0 + 3, money().send)).toMatchObject({ ok: true });
     expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 3, hold_until: T0 + 3 + 90 * DAY });
     expect(await buyStatus(sql, ha.id, "US", T0 + 4)).toMatchObject({ line: BUY_LINES.held, held: true });
-    // Held, a purchase from before still refunds (the hold stops buying only), and each one after restarts the 90 days.
-    expect(await refundCoins(sql, ha.id, orders[3], T0 + 5, money().send)).toMatchObject({ ok: true });
-    expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 4, hold_until: T0 + 5 + 90 * DAY });
+    // Held, a purchase from before can't be refunded by its button: greyed with the hold's line, refused, nothing changes.
+    expect((await purchaseList(sql, ha.id, T0 + 5)).purchases.find((p) => p.status === "paid")).toMatchObject({ refund: null, refundLine: REFUND_LINES.held });
+    const m = money();
+    expect(await refundCoins(sql, ha.id, orders[3], T0 + 5, m.send)).toEqual({ ok: false, message: REFUND_LINES.held });
+    expect(m.calls).toEqual([]);
+    expect(await rowOf(sql, "cs_test_ha_4")).toEqual({ remaining: 200, status: "paid", refunded_cents: 0 });
+    expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 3, hold_until: T0 + 3 + 90 * DAY });
+    // Support's email path still refunds it, and counts (restarting the 90 days).
+    expect(await claimRefund(sql, orders[3], T0 + 6, m.send)).toMatchObject({ ok: true, coins: 200 });
+    expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 4, hold_until: T0 + 6 + 90 * DAY });
+    // Once the hold ends, Refund is back (inside a purchase's own 14 days).
+    const later = T0 + 6 + 90 * DAY + 60_000;
+    const o5 = await buy(sql, ha, 200, "cs_test_ha_5", later);
+    expect((await purchaseList(sql, ha.id, later + 1)).purchases[0]).toMatchObject({ refund: { coins: 200 }, refundLine: null });
+    expect(await refundCoins(sql, ha.id, o5, later + 1, money().send)).toMatchObject({ ok: true, coins: 200 });
+  });
+
+  it("a hold starting between a refund's read and its write (another purchase's refund, the 3rd) greys this one too: refused with the hold's line", async () => {
+    const { sql } = await world();
+    const ka = await signedIn(sql, "ka@example.com");
+    const [k1, k2, k3, k4] = [await buy(sql, ka, 200, "cs_test_ka_1"), await buy(sql, ka, 200, "cs_test_ka_2"), await buy(sql, ka, 200, "cs_test_ka_3"), await buy(sql, ka, 200, "cs_test_ka_4")];
+    for (const o of [k1, k2]) expect(await refundCoins(sql, ka.id, o, T0 + 1, money().send)).toMatchObject({ ok: true });
+    const third = landsBetween(sql, async () => expect(await refundCoins(sql, ka.id, k3, T0 + 2, money().send)).toMatchObject({ ok: true }));
+    expect(await refundCoins(third, ka.id, k4, T0 + 2, money().send)).toEqual({ ok: false, message: REFUND_LINES.held });
+    expect(await rowOf(sql, "cs_test_ka_4")).toEqual({ remaining: 200, status: "paid", refunded_cents: 0 });
+    expect(await countsOf(sql, ka.id)).toMatchObject({ refund_count: 3, hold_until: T0 + 2 + 90 * DAY });
   });
 });
 

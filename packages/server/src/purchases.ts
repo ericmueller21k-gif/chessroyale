@@ -769,10 +769,13 @@ interface Own {
   payment_intent: string | null;
 }
 const OWN_COLS = "session_id, ref, pack, status, coins, remaining, cents, tax_cents, paid_at, payment_intent";
-/** The account's paid purchases (never a pending, expired or unclaimed checkout), newest first, each with the wallet's coins (`wallet`) as of the same read. */
+/**
+ * The account's paid purchases (never a pending, expired or unclaimed checkout), newest first, each with the wallet's coins (`wallet`)
+ * and the account's hold's end (`hold_until`) as of the same read.
+ */
 const ownPurchases = (sql: Sql, userId: string) =>
-  sql.all<Own & { wallet: number }>(
-    `SELECT ${OWN_COLS}, COALESCE((SELECT coins FROM wallets WHERE user_id = ?1), 0) AS wallet FROM purchases
+  sql.all<Own & { wallet: number; hold_until: number | null }>(
+    `SELECT ${OWN_COLS}, COALESCE((SELECT coins FROM wallets WHERE user_id = ?1), 0) AS wallet, (SELECT hold_until FROM users WHERE id = ?1) AS hold_until FROM purchases
      WHERE user_id = ?1 AND paid_at IS NOT NULL AND status NOT IN ('pending', 'expired', 'unclaimed') ORDER BY paid_at DESC, session_id`,
     userId,
   );
@@ -780,14 +783,14 @@ const ownPurchases = (sql: Sql, userId: string) =>
  * The account's own purchase with this order number (as the player sees it) and the wallet's coins, both from one read; or null: none of
  * the account's (another's, or none).
  */
-async function ownPurchase(sql: Sql, userId: string, order: unknown): Promise<(Own & { wallet: number }) | null> {
+async function ownPurchase(sql: Sql, userId: string, order: unknown): Promise<(Own & { wallet: number; hold_until: number | null }) | null> {
   const want = typeof order === "string" ? cleanOrder(order) : null;
   if (!want) return null;
   for (const p of await ownPurchases(sql, userId)) if ((await orderNumber(p.session_id)) === want) return p;
   return null;
 }
 
-const factsOfOwn = (p: Own) => ({ status: p.status, coins: p.coins, remaining: p.remaining, cents: p.cents, paidAt: p.paid_at });
+const factsOfOwn = (p: Own & { hold_until?: number | null }) => ({ status: p.status, coins: p.coins, remaining: p.remaining, cents: p.cents, paidAt: p.paid_at, holdUntil: p.hold_until ?? null });
 
 /** A refund's op: one per purchase and kind, by its ledger reference (never a Stripe id): `refund:<ref>`, `chargeback:<ref>`. */
 export const refundOpId = (ref: string) => `refund:${ref}`;
@@ -804,7 +807,8 @@ async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: nu
 /**
  * The player's Refund (POST /api/buy/refund {order}; Eric, Nov 17: "Refunds should be hassle free"; the design's section 3): one of
  * the account's own purchases, by its order number, paid less than PAYMENTS.refundDays days ago and still `paid` (never refunded or
- * charged back before), gives back its unspent coins (no more than the wallet holds: core's refundOffer) and the money in proportion.
+ * charged back before), while the account isn't held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"; support's email path,
+ * claimRefund, still refunds), gives back its unspent coins (no more than the wallet holds: core's refundOffer) and the money in proportion.
  * **Coins first, money second:** one op, `refund:<ref>`: the coins off the wallet and all the purchase's unspent coins off it
  * (takeBackLegs), the purchase marked refunded (in full when its whole pack goes back, else part_refunded) with `refunded_cents` (before
  * tax), the refunds row (kind `coins`, pending) and the quiet flag's count (holdCount), all in one batch, guarded on what was read; then
@@ -836,6 +840,8 @@ export async function refundCoins(
       when: and(
         cond("EXISTS (SELECT 1 FROM purchases WHERE ref = ? AND user_id = ? AND status = 'paid' AND remaining = ? AND paid_at > ?)", ref, userId, p.remaining, now - PAYMENTS.refundDays * DAY_MS),
         cond(`${COINS} ${all ? ">=" : "="} ?`, userId, all ? offer.coins : coins),
+        // (Not held: a hold started meanwhile (another refund's, a chargeback's) greys this one too.)
+        cond("NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND hold_until > ?)", userId, now),
       ),
       legs: takeBackLegs(userId, ref, offer.coins, p.remaining, ref),
       also: (ours) => [

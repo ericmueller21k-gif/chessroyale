@@ -339,6 +339,12 @@ describe("refunds (payments PR 9): refundOffer, the comment, the returns' line",
     expect(refundOffer(p({ status: "refunded" }), 520, T).line).toBe(REFUND_LINES.refunded);
     expect(refundOffer(p({ status: "disputed" }), 520, T).line).toBe(REFUND_LINES.disputed);
     expect(refundOffer(p({ remaining: 0 }), 520, T).line).toBe(REFUND_LINES.spent);
+    // Held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"): greyed with the hold's line until the moment it ends; a purchase
+    // refunded or charged back says so first.
+    expect(refundOffer(p({ holdUntil: T + 1 }), 520, T)).toEqual({ coins: 0, cents: 0, line: REFUND_LINES.held });
+    expect(refundOffer(p({ holdUntil: T }), 520, T).line).toBeNull();
+    expect(refundOffer(p({ holdUntil: null }), 520, T).line).toBeNull();
+    expect(refundOffer(p({ holdUntil: T + 1, status: "refunded" }), 520, T).line).toBe(REFUND_LINES.refunded);
   });
   it("the tax back in proportion, never more than was paid; the comment trimmed, empty or too long refused; the returns' line", () => {
     expect(taxBack(40, 199, 199)).toBe(40);

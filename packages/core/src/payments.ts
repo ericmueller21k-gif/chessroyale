@@ -277,6 +277,8 @@ export interface RefundFacts {
   /** Its coins still unspent. */
   remaining: number;
   paidAt: number;
+  /** The account's hold's end (users.hold_until; null: never held). While it's ahead, Refund is greyed (Eric, Dec 2: "abuse quietly greys refunds (the hold)"). */
+  holdUntil?: number | null;
 }
 
 /** What a refund of one purchase would give back now: its coins and the money (before tax), or why it can't. */
@@ -290,6 +292,8 @@ export const REFUND_LINES = {
   tooLittle: "Too little is left of this purchase to refund.",
   refunded: "This purchase has been refunded.",
   disputed: "This purchase was charged back.",
+  /** While the account is held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"): no reason and no date, as BUY_LINES.held; support's email path still refunds. */
+  held: "Refunds aren't available on this account. Email support@hunchess.com with the order number.",
   /** An order number that isn't one of this account's purchases (another account's, or none). */
   notFound: "We couldn't find that purchase on your account.",
   /** The refund message's comment: too long (the box stops at PAYMENTS.commentMax anyway), or empty. */
@@ -313,13 +317,14 @@ export const returnsLeftLine = (left: number): string =>
  * A refund of this purchase now, with `coins` in the wallet: its unspent coins (never more than the wallet holds: after a chargeback
  * took coins back, earned is below zero and the wallet can hold less than a purchase's unspent coins), and the money in proportion to the
  * coins (its price before tax × coins ÷ the pack's coins, rounded down; the server adds the tax paid in the same proportion). Or why
- * not, in this order: refunded or charged back already, past the window, nothing left unspent.
+ * not, in this order: refunded or charged back already, the account held, past the window, nothing left unspent.
  */
 export function refundOffer(p: RefundFacts, coins: number, now: number): RefundOffer {
   const no = (line: string): RefundOffer => ({ coins: 0, cents: 0, line });
   if (p.status === "refunded" || p.status === "part_refunded") return no(REFUND_LINES.refunded);
   if (p.status === "disputed") return no(REFUND_LINES.disputed);
   if (p.status !== "paid") return no(REFUND_LINES.notFound);
+  if (p.holdUntil != null && now < p.holdUntil) return no(REFUND_LINES.held);
   if (!inRefundWindow(p.paidAt, now)) return no(REFUND_LINES.old);
   const n = Math.min(p.remaining, Math.max(0, coins));
   if (n <= 0) return no(REFUND_LINES.spent);
