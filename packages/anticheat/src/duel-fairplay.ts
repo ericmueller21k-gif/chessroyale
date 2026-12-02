@@ -118,6 +118,18 @@ export interface DuelGameInput {
    */
   top?: number | null;
   topAbove?: boolean;
+  /**
+   * The 1 v 1 record the game's level was set from, when it isn't the game's own rating: a pooled player's record when pooled (their pool
+   * games are read as who they were then, so the anchor's test, the review level and the drift past the range read it too, as the pool sim
+   * does: the #1157 review's S2). Missing: the game's own rating and deviation.
+   */
+  record?: { r: number; rd: number } | null;
+}
+
+/** The rating and deviation a game is read from: its `record` when it has one (a pool game's), else its own before the game (null: not known). */
+function readFrom(g: Pick<DuelGameInput, "rating" | "rd" | "record">): { r: number; rd: number } | null {
+  if (g.record) return g.record;
+  return g.rating === null ? null : { r: g.rating, rd: g.rd ?? RANKED_1V1.rating.startRd };
 }
 
 export type DuelSettings = typeof FAIRPLAY.duel;
@@ -248,23 +260,28 @@ export function duelGameAbove(g: Pick<DuelGameInput, "above" | "level" | "rating
  * toward a watch only (the director's call, Dec 1: an honest improver's rating trails them, and the anchor reads them further below who
  * they are now); a review reads it at the top of their rating (duelReviewTop, Fable's point 5, Dec 2).
  */
-export function duelGameAnchored(g: Pick<DuelGameInput, "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): boolean {
-  if (typeof g.level !== "number" || g.rating === null) return false;
+export function duelGameAnchored(g: Pick<DuelGameInput, "level" | "rating" | "rd" | "record">, d: DuelSettings = FAIRPLAY.duel): boolean {
+  const from = readFrom(g);
+  if (typeof g.level !== "number" || !from) return false;
   // (Read with a settled deviation, as N1 reads `above`: a deviation widened by a break stays wide for games after the first back, and
   // with it every one read as anchored put an engine user out of a review's reach. The final delta review's B1, Dec 1.)
-  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
+  const top = from.r + d.human.anchor.rdTimes * Math.min(from.rd, RANKED_1V1.rating.minRd);
   return g.level < clamp(top, d.human.levelMin, d.human.levelMax) - 0.5;
 }
 
 /**
  * The level a review reads an anchored game at (Fable's point 5, Dec 2): the top of their rating at the game, as everyone else's games
  * are read (duelAnchor with nothing anchoring it), and whether that's past Maia's range (then only the bars past the range read it for a
- * review). The anchored level stays the watch's. Null for a game that isn't anchored: its one level reads it for both.
+ * review). The anchored level stays the watch's. Null for a game that isn't anchored: its one level reads it for both. The top is read
+ * with a settled deviation, as duelGameAnchored reads it: the level at which the game stops being anchored (the #1157 review's S3: with
+ * the live deviation, a player back from a break who had climbed 200 was read for a review 170 points more leniently than one who had
+ * climbed 140, whose game isn't anchored).
  */
-export function duelReviewTop(g: Pick<DuelGameInput, "level" | "rating" | "rd" | "top" | "topAbove">, d: DuelSettings = FAIRPLAY.duel): { level: number; above: boolean } | null {
+export function duelReviewTop(g: Pick<DuelGameInput, "level" | "rating" | "rd" | "top" | "topAbove" | "record">, d: DuelSettings = FAIRPLAY.duel): { level: number; above: boolean } | null {
   if (!duelGameAnchored(g, d)) return null;
   if (typeof g.top === "number") return { level: g.top, above: !!g.topAbove };
-  return duelAnchor({ r: g.rating!, rd: g.rd ?? RANKED_1V1.rating.startRd }, null, d);
+  const from = readFrom(g)!;
+  return duelAnchor({ r: from.r, rd: Math.min(from.rd, RANKED_1V1.rating.minRd) }, null, d);
 }
 
 /**
@@ -411,7 +428,7 @@ export function duelMixture(rs: readonly DuelRatio[]): DuelMixture {
 }
 
 /** What reading a game's moves needs: its moves, level, rating, whether it's past the range, and whether these are the deep check's. */
-export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above" | "top" | "topAbove"> & { deepRead?: boolean };
+export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above" | "top" | "topAbove" | "record"> & { deepRead?: boolean };
 
 /** A game's counted moves (duelSkip). */
 const countedMoves = (g: Pick<DuelGameInput, "moves">): DuelMove[] => g.moves.filter((m) => duelSkip(m) === null);
@@ -565,9 +582,10 @@ export const duelAboveBar = (b: { start: number; step: number }, games: number):
  * What a run past Maia's range allows for the player's strength (`above.drift`): `per100` a game for each 100 the top of their rating
  * (rating plus `anchor.rdTimes` settled deviations) at the run's newest game is past `from`.
  */
-export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd">, games: number, d: DuelSettings = FAIRPLAY.duel): number {
-  if (g.rating === null) return 0;
-  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
+export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd" | "record">, games: number, d: DuelSettings = FAIRPLAY.duel): number {
+  const from = readFrom(g);
+  if (!from) return 0;
+  const top = from.r + d.human.anchor.rdTimes * Math.min(from.rd, RANKED_1V1.rating.minRd);
   return round2((games * d.above.drift.per100 * Math.max(0, top - d.above.drift.from)) / 100);
 }
 
@@ -881,8 +899,8 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   }
   // Past Maia's range: every run of their games there in a row (1 to all of them; a short game between two others is passed over, never a
   // break), their moves together, against a bar that grows with the run (`above`: the deep check's when it read every game of the run).
-  // (An anchored game whose review level, the top of their rating, is past the range is read there too, as everyone else's games are:
-  // Fable's point 5. Its watch stays within the range at its anchored level.)
+  // (An anchored game whose review level, the top of their rating, is past the range is read there too, as everyone else's games are, by
+  // the review bar and the watch bar there: Fable's point 5. Its anchored level, within the range, still counts toward a watch there.)
   const A = d.above;
   const past = rev.map((rs) => rs.filter((r) => r.above));
   const aboveAt = read.map((_, i) => i).filter((i) => past[i]!.length >= d.minCounted);
@@ -1081,8 +1099,9 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const away = recent.reduce((t, g) => t + g.moves.reduce((s, m) => s + (m.away ?? 0), 0), 0);
   const aboveGames = inR.fg.filter((g) => g.above).length;
   const anchoredGames = inR.fg.filter((g) => g.anchored).length;
-  // (Anchored games with counted moves none of which our residents' program has priced at the top of their rating yet: no review read.)
-  const anchoredUnpriced = inR.read.filter((g) => duelGameAnchored(g, d) && countedMoves(g).length && !countedMoves(g).some((m) => m.humanTop)).length;
+  // (Anchored games with counted moves none of which our residents' program has priced at the top of their rating yet: no review read.
+  // Only games that kept their review level: one settled before the second pricing never gets it (the #1157 review's N1).)
+  const anchoredUnpriced = inR.read.filter((g) => typeof g.top === "number" && duelGameAnchored(g, d) && countedMoves(g).length && !countedMoves(g).some((m) => m.humanTop)).length;
   const anchored = recent.length ? duelGameAnchored(recent[0]!, d) : false;
   // (At watch past Maia's range, short of a review: the newest game there the deep check hasn't read, once a watch: none while one has.)
   const deepFirst =

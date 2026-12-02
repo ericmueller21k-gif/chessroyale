@@ -21,7 +21,7 @@
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
 import { FAIRPLAY, duelControl, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -88,6 +88,11 @@ interface Stored {
   Thi?: 1;
   ht?: Prices;
   dht?: Prices;
+  /**
+   * A pooled player's 1 v 1 record when pooled ([rating, deviation]), the one this pool game's level was set from: the anchor's test and
+   * the review level read it, not the live rating (the #1157 review's S2; the pool sim's read). Missing: the game's own rating.
+   */
+  R?: [number, number];
   src?: DuelSource;
   done: boolean;
   at: number;
@@ -214,6 +219,8 @@ function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | 
     ...(mine?.L !== undefined ? { above: mine.hi === 1 } : {}),
     // (An anchored game's review level, where its `humanTop` were priced: Fable's point 5.)
     ...(mine?.T !== undefined ? { top: mine.T, topAbove: mine.Thi === 1 } : {}),
+    // (A pool game: read from their record when pooled, the #1157 review's S2.)
+    ...(mine?.R ? { record: { r: mine.R[0], rd: mine.R[1] } } : {}),
   };
 }
 
@@ -746,9 +753,14 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
     s.A = then ? then[0] : null;
     if (a.above) s.hi = 1;
     else delete s.hi;
+    // (A pool game is anchored against their record when pooled, the one its level was set from, as the pool sim reads it (the #1157
+    // review's S2, the director's call): against the live rating, every pool game after a win there read as anchored, and the lock rested
+    // on the second pricing alone.)
+    if (pool?.snap) s.R = [pool.snap.rating, pool.snap.rd];
+    else delete s.R;
     // (Anchored below the top of their rating: priced there too, where a review reads it, as everyone else's games are read. Fable's point
     // 5, Dec 2: before, a review didn't read an anchored game at all.)
-    const top = duelReviewTop({ level: a.level, rating: p.r, rd: p.rd });
+    const top = duelReviewTop({ level: a.level, rating: p.r, rd: p.rd, record: s.R ? { r: s.R[0], rd: s.R[1] } : null });
     delete s.T;
     delete s.Thi;
     if (top) {
@@ -1005,8 +1017,13 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
   if (!dm.length) return { ok: false, status: 400, message: "No scores" };
   dm.sort((x, y) => x[0] - y[0]);
   const plies = new Set(dm.map((p) => p[0]));
-  // (An anchored side's group priced at its review level too, where a review reads it: Fable's point 5.)
-  const next: Stored = { ...s, dm, dh: { L: s.L, v: pricesOf(b.prices, plies) }, ...(s.T !== undefined ? { dht: { L: s.T, v: pricesOf(b.topPrices, plies) } } : {}), dat: now };
+  // (An anchored side's group priced at its review level too, where a review reads it: Fable's point 5. A read without those prices is
+  // refused: within the range the deep read replaces the devices', so it would leave a review nothing to read in that game for good,
+  // and an older program answers a newer server's asks until its games end (the #1157 review's S1). The program posts a refused read
+  // as failed; after `deep.failTries` the devices' read stands.)
+  const dht = s.T !== undefined ? pricesOf(b.topPrices, plies) : null;
+  if (dht && dm.some((p) => !dht[String(p[0])])) return { ok: false, status: 400, message: "No prices at the review level" };
+  const next: Stored = { ...s, dm, dh: { L: s.L, v: pricesOf(b.prices, plies) }, ...(dht ? { dht: { L: s.T!, v: dht } } : {}), dat: now };
   delete next.want;
   delete next.t;
   delete next.f;
@@ -1290,9 +1307,11 @@ export interface DuelRead {
   /**
    * The human-move check of this read: the level read against, moves priced and left out, the engine share it reads, critical moments and
    * moves a person almost never finds, mistakes made against those a person makes; the clock (median think time, ms) at critical moments
-   * and at the rest; page switches while moving.
+   * and at the rest; page switches while moving. `review`: an anchored game's review level (the top of their rating), whether that's past
+   * Maia's range, and the engine share and moves priced there: everything else here, each move's "a person plays it" too, is read at the
+   * game's own level, the watch's (the #1157 review's N3).
    */
-  human: { level: number; priced: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number } | null;
+  human: { level: number; priced: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number; review?: { level: number; above: boolean; p: number; priced: number } } | null;
 }
 
 /** One kept 1 v 1 game as the case page shows it. */
@@ -1320,6 +1339,8 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
   const counted = moves.filter((m) => level !== null && duelSkip(m) === null);
   const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : null);
   const sig = input && counted.length ? duelGameSignals({ ...input, moves, deepRead }) : null;
+  const top = input ? duelReviewTop(input) : null;
+  const rev = top ? duelMixture(duelReviewRatios({ ...input!, moves, deepRead })) : null;
   return {
     moves: moves.map((m) => {
       const rd = duelSkip(m) === null ? reads.get(m.ply) : null;
@@ -1350,6 +1371,7 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
             critMs: med(counted.filter((m) => reads.get(m.ply)?.crit).map((m) => m.thinkMs)),
             restMs: med(counted.filter((m) => !reads.get(m.ply)?.crit).map((m) => m.thinkMs)),
             away: sig.away,
+            ...(top && rev ? { review: { level: top.level, above: top.above, p: rev.p, priced: rev.moves } } : {}),
           }
         : null,
   };

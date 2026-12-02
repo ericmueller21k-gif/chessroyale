@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
-import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
  * Ranked 1 v 1's fair play (Eric, Dec 1; FAIRPLAY.duel; docs/decisions/2026-12-01-duel-detection.md and -v2.md): each game's checked moves
@@ -242,7 +242,8 @@ describe("a player's 1 v 1 level", () => {
   });
 
   it("a game anchored below who they are now, not yet priced at the top of their rating, counts toward a watch only, one game or many (the director's call, Dec 1)", () => {
-    const anchored = (k: number) => engineGame(k, 24, { rating: 1800, rd: 60, level: 1600 });
+    // (`top`: the review level the game kept as it settled, where our program is asked to price it.)
+    const anchored = (k: number) => engineGame(k, 24, { rating: 1800, rd: 60, level: 1600, top: 1920 });
     const one = duelLevel([anchored(0)], 1800, NOW);
     expect(one.level).toBe("watch");
     // (Its strongest reason is the path that put them there, the anchored game over the fast path's bar: the #1155 delta review's nit.)
@@ -253,6 +254,11 @@ describe("a player's 1 v 1 level", () => {
     expect(many.signals).toMatchObject({ anchoredGames: 8, reviewEvidence: 0, anchored: true });
     expect(many.reasons.join(" ")).toMatch(/8 of these games are read below the top of their rating for a watch, held down by their rating 50 games before \(an honest improver's rating trails them\)\. A review reads them at the top of their rating, as everyone's games are read; 8 not priced there yet\./);
     expect(duelLevel([engineGame(0, 24, { rating: 1800, rd: 60, level: 1800 + 2 * 60 })], 1800, NOW).level).toBe("review");
+    // (A game settled before the second pricing kept no review level and is never priced there: not counted as waiting. The #1157 review's N1.)
+    const old = duelLevel(Array.from({ length: 8 }, (_, k) => ({ ...anchored(k), top: undefined })), 1800, NOW);
+    expect(old.level).toBe("watch");
+    expect(old.reasons.join(" ")).toMatch(/A review reads them at the top of their rating, as everyone's games are read\./);
+    expect(old.reasons.join(" ")).not.toMatch(/not priced there yet/);
   });
 
   describe("an anchored game's review at the top of their rating (Fable's point 5, Dec 2)", () => {
@@ -328,6 +334,63 @@ describe("a player's 1 v 1 level", () => {
       expect(v.signals.aboveRun!.evidence).toBeGreaterThanOrEqual(v.signals.aboveRun!.bar);
       expect(v.signals.reviewEvidence).toBe(0);
       expect(duelLevel(games.map(unpriced), 2450, NOW).level).toBe("watch");
+    });
+
+    it("the review level is read with a settled deviation: the level where the game stops being anchored (the #1157 review's S3)", () => {
+      // (Back from a break of about 8 weeks: rated 1700, deviation 150. Climbed 200 since 50 games before: read at 1770 for a watch.)
+      const now = { r: 1700, rd: 150 };
+      const far = duelAnchor(now, { r: 1500, rd: 60 });
+      expect(far).toEqual({ level: 1770, above: false });
+      expect(duelGameAnchored({ rating: now.r, rd: now.rd, level: far.level })).toBe(true);
+      // (A review reads it at 1700 + 2 × 60, as a settled 1700's game: not at 1700 + 2 × 150 = 2000.)
+      expect(duelReviewTop({ rating: now.r, rd: now.rd, level: far.level })).toEqual({ level: 1820, above: false });
+      // (Climbed 140: not anchored, read at 1830 for both. The bigger climb is never read more leniently for a review than the smaller.)
+      const near = duelAnchor(now, { r: 1560, rd: 60 });
+      expect(near.level).toBe(1830);
+      expect(duelGameAnchored({ rating: now.r, rd: now.rd, level: near.level })).toBe(false);
+      expect(duelReviewTop({ rating: now.r, rd: now.rd, level: far.level })!.level).toBeLessThanOrEqual(near.level);
+      // (Past Maia's range the same way: a wide deviation alone never puts the review level there.)
+      expect(duelReviewTop({ rating: 2300, rd: 150, level: 2200 })).toEqual({ level: 2420, above: false });
+    });
+
+    it("two anchored games in a row, each under the one-game bar at the top of their rating, together over the two-game bar: a review (the #1157 review's S5)", () => {
+      // (The engine's move where a person almost never finds it on the first `r` moves of each game, at both levels; a person's the rest.)
+      const part = (k: number, r: number) => {
+        const g = mixGame(k, r, 24, { ...at });
+        return { ...g, moves: g.moves.map((m, i) => ({ ...m, humanTop: i < r ? rare.human : plain.human })) };
+      };
+      let r = 1;
+      while (r < 24 && duelLevel([part(0, r), part(1, r)], 1700, NOW).level !== "review") r++;
+      const games = [part(0, r), part(1, r)];
+      expect(games.every((g) => duelGameAnchored(g))).toBe(true);
+      for (const g of games) expect(duelFastGame(g).evidence).toBeLessThan(d.fast.one);
+      expect(duelLevel([games[0]!], 1700, NOW).level).not.toBe("review");
+      const v = duelLevel(games, 1700, NOW);
+      expect(v).toMatchObject({ level: "review", signals: { fast: { games: 2, bar: d.fast.two, level: 1820 }, strongest: { by: "two games" } } });
+      expect(v.signals.fast!.evidence).toBeGreaterThanOrEqual(d.fast.two);
+      // (Not priced at the top: nothing a review reads in either.)
+      expect(duelLevel(games.map(unpriced), 1700, NOW).level).not.toBe("review");
+    });
+
+    it("a pool game is anchored against their record when pooled, not their live rating (the #1157 review's S2)", () => {
+      // (Pooled at 1800, settled, with no climb before: their pool games are read at 1920, the top of that record. Their rating rises in
+      // the pool; the game's own rating says 1950.)
+      const record = { r: 1800, rd: 60 };
+      const pool = (k: number) => engineGame(k, 24, { rating: 1950 + 10 * k, rd: 60, level: 1920, record });
+      expect(duelGameAnchored(pool(0))).toBe(false);
+      expect(duelReviewTop(pool(0))).toBeNull();
+      // (Against the live rating it read as anchored: nothing for a review, so nothing for the lock, until priced a second time.)
+      const live = (k: number) => ({ ...pool(k), record: undefined });
+      expect(duelGameAnchored(live(0))).toBe(true);
+      const lock = duelLockSettings();
+      expect(duelLevel([pool(0), pool(1)], 1800, NOW, lock).level).toBe("review");
+      expect(duelLevel([live(0), live(1)], 1800, NOW, lock).level).toBe("watch");
+      // (Pooled while anchored by a climb: the review level is the top of the pooled record, whatever the live rating.)
+      const climbed = engineGame(0, 24, { rating: 2100, rd: 60, level: 1770, record });
+      expect(duelGameAnchored(climbed)).toBe(true);
+      expect(duelReviewTop(climbed)).toEqual({ level: 1920, above: false });
+      // (Past Maia's range the drift reads the record too, as the pool sim does.)
+      expect(duelAboveDrift({ rating: 2900, rd: 60, record: { r: 2500, rd: 60 } }, 1)).toBe(duelAboveDrift({ rating: 2500, rd: 60 }, 1));
     });
 
     it("an engine's 2nd or 3rd choice: an anchored game counts toward that review too, at the top of their rating", () => {
