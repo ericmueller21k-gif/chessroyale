@@ -27,7 +27,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 10 s for one (206 s before),
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
-    row's `level`, set as their first pool game settles).
+    row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set
+    from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them). Against the live
+    rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
+    top, a pooled climber on the engine every move was never locked in 30 pool games.
   - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars, the 2nd/3rd check's too (the
     #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
@@ -286,7 +289,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     their rating 50 games before: core `duelGameAnchored`) is priced at that top too (Fable's point 5, Dec 2:
     [2026-12-02-anticheat-anchored-review.md](../decisions/2026-12-02-anticheat-anchored-review.md); core `duelReviewTop`): the
     side keeps it as `T` (`Thi` past the range), its prices as `ht`, the deep check's as `dht`; the pricing list asks for the side twice,
-    and the deep check's list names the `top` it prices its group at too (`topPrices`). The level holds while those prices wait. **Unscored moves** (Fable's point 7): in a ply whose judge's top
+    and the deep check's list names the `top` it prices its group at too (`topPrices`). The level holds while those prices wait. The
+    top is read with a settled deviation, the level at which the game stops being anchored (the #1157 review's S3: with a deviation
+    widened by a break, a climb of 200 was read for a review 170 points more leniently than a climb of 140). A deep read of an anchored
+    side without its `topPrices` for every ply it scored is refused (400; the program then posts it as failed, and after
+    `deep.failTries` the devices' read stands): within the range the deep read replaces the devices', so it would leave a review
+    nothing to read in that game for good (S1: an older program answers a newer server's asks until its games end). The case page
+    names both levels for an anchored game (each move's "a person plays it" is the watch level's: N3). **Unscored moves** (Fable's point 7): in a ply whose judge's top
     `human.fullTop` moves are all near the best or good, in a position with more (core `duelFullTop`; the list sends the judge's best score,
     `best`), the program first scores Maia's moves of `human.scoreChance` or more that the judge didn't, with the judge's own search
     (`human-price.ts`): Maia puts 13% of her chance on sound moves the judge never scored there (4.6% elsewhere, where the 8th move is
@@ -330,7 +339,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       `above.deep` when the deep check read every game of the run, `above.watch` for a watch; each allows for their strength
       (`above.drift`: `per100` a game for each 100 the top of their rating is past `from`, core `duelAboveDrift`), since an honest
       player's evidence a game there grows about 0.44 for each 100 rating points. An anchored game whose top is past the range is read
-      here for a review (Fable's point 5), its watch within the range.
+      here at that top (Fable's point 5), by the review bar and the watch bar; its anchored level still counts toward a watch within
+      the range.
     - **The deep read:** within Maia's range the deep check's numbers replace the devices' for the games it read, as main's server check
       did (`deep.inRange`, the #1127 review's S2: keeping the higher of the two raised honest improvers' reviews by a third or more). Past
       the range a game it read is read twice, as the devices' numbers and as its own, and the higher level stands (S4).
@@ -433,9 +443,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - 4.5: most numbers still stand on the sim's people (the crowd's evidence model, 1 v 1's cheat model, the bars past Maia's range, both
     releases), which the real-games report found more engine-like than any real player.
   - 4.6: untested scales: bullet 1+1 is offered and no real game that fast was read; Maia's levels are Lichess ratings, not our own.
-- **A pool game's anchor, server and sim** (found Dec 2 building Fable's point 5): the server reads a pool game against the rating when
-  pooled (`level`) but anchors it against the live rating, so any rise in the pool anchors it (the lock then reads it at the top of the
-  live rating); the pool sim anchors against the rating when pooled. The director's call whether the server should do the same.
+- **Mixed speeds under one rating** (the #1157 review's S4): the real improvers were read in their main speed alone, and our 1 v 1
+  rating is one across every clock (bullet 1+1 to rapid). A player who climbs by moving from bullet to rapid is read for a review at
+  the top of a bullet-made rating; before Fable's point 5 the watch-only anchor was their cushion. Not measured: Lichess keeps a rating
+  a speed, so there is no real player to read that way.
+- **A falsely pooled steep climber** (the #1157 review's S4): a release puts the rating and rank back to the pooling (`closePool`), so
+  they lose the pool games' climb (a median 30 games), are then read further below their strength, and a second pooling within 90
+  days goes to a person. The pool sim's steep kind counts them (`reports/anticheat-pool.md`).
 
 ## Where the code is
 
@@ -502,7 +516,12 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   clock and the game's speed (the #1155 review's fixes); an anchored game's review at the top of their rating (Fable's point 5): anticheat
   `duel-fairplay.test.ts` (Fable's probe, a climb of 200 then the judge's best every move, a watch before and a review now; the deep
   check's read; past Maia's range at the top; the 2nd/3rd review; an honest improver unchanged), server `fairplay-duel-detection.test.ts`
-  (the side priced twice, kept apart, the deep check's `top`) and `fairplay-duel.test.ts` (the deep check's second pricing)),
+  (the side priced twice, kept apart, the deep check's `top`) and `fairplay-duel.test.ts` (the deep check's second pricing); the
+  #1157 review's fixes: anticheat `duel-fairplay.test.ts` (the review level on a settled deviation, two anchored games in a row over
+  the two-game bar at the top, a pool game anchored against the pooled record, games from before the second pricing not counted as
+  waiting), server `fairplay-duel-detection.test.ts` (a deep read without the top's prices refused, the list still asking for the top
+  once every side has its level's prices, the level held while the top waits and prices at another level not read, a pooled player
+  whose rating rose locked, pooled while anchored) and `residents-human.test.ts` (the loop posting `topPrices`)),
   `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost

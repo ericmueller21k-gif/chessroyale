@@ -33,3 +33,44 @@ evidence 118 against a review bar of 14 and stayed at watch. The anchor was buil
 **Calls made here.** The top is the top of their rating at the game (`duelAnchor` with no anchor: rating plus 2 deviations), the level
 an unanchored game is read at. In the pool the server anchors a game against the live rating and the pool sim against the rating when
 pooled (written down as an open item, not changed). Nothing was tuned: the bars are main's.
+
+## The review's fix round (Dec 2; `review.md` on `review/anticheat-anchored-review`: no must, five shoulds, five nits)
+
+Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a test that fails without it.
+
+- **S1, a deep read with no prices at the top is refused.** Within the range the deep read replaces the devices'. A deep read of an
+  anchored side that scored a ply and didn't price it at the review level (`topPrices`) left a review nothing to read in that game for
+  good: three anchored engine games read review on the devices' prices and watch after such a read. An older residents' program answers
+  a newer server's asks until its games end. Now a 400; the program posts a refused read as failed, and after `deep.failTries` the
+  devices' read stands.
+- **S2, a pool game is anchored against the record when pooled (the director's call).** The server read a pool game at the pooled
+  `level` but tested the anchor against the live rating, so every pool game after a win there read as anchored and the lock rested on
+  the second pricing alone, untested: a pooled climber on the engine every move, with no prices at the top, was never locked in 30
+  pool games. Now the side keeps the pooled record (`R`), and the anchor's test, the review level and the drift past the range read
+  it (core's `record`), as the pool sim always did. So the sim's lock numbers are now the server's rule. The area page's open item said
+  the lock "then reads it at the top of the live rating"; main never read it for a review at all. Server tests: a pooled player whose
+  rating rose is locked with her level's prices alone, and one pooled while anchored is priced at the top of the pooled record.
+- **S3, the review level is read with a settled deviation,** as the anchor's test is: the level at which a game stops being anchored.
+  With the live deviation, rated 1,700 with a deviation of 150, a climb of 200 was read for a review at 2,000 and a climb of 140 (not
+  anchored) at 1,830.
+- **S4, what the real improver evidence does and doesn't cover.** The two real reads (0 of 51 who climbed 150 or more, 0 of 103 read
+  with no anchor) hold as far as they go. What they don't cover, and what this change costs, said plainly:
+  - Real climbs are mild (the 103's median rise 192 over 80 games). The sim kind this change costs most climbs 500 in 50 games:
+    reviewed within 100 games 244 → 590 per 1,000 of the sim's people.
+  - The pool sim now has that steep kind (500 over 50 games; its improvers before climbed 300 in 60).
+  - A falsely pooled steep climber loses the pool games' climb at the release (`closePool` puts rating and rank back; a median 30
+    games), is then read further below their strength, and a second pooling within 90 days goes to a person.
+  - Prepared players pooled went from 9.5 to 17.1 per 1,000 in the pool sim with the anchored review, and honest players locked at
+    1 times the bars from 2 to 8 (the shipped lock is 2 times: none; 1.5 times was not rerun).
+  - **Mixed speeds under one rating is an open item, not measured.** Both real reads took each player's main speed. Our 1 v 1 rating
+    is one across every clock, so a player who climbs by moving from bullet to rapid is read for a review at the top of a bullet-made
+    rating, and the watch-only anchor was their cushion. Lichess keeps a rating a speed, so no real player can be read that way.
+- **S5, two more guards.** The pricing list's wait counts the top (without it a game left the list once both sides had their level's
+  prices, the top was never asked for, and no anchored game was ever reviewed), and two anchored games in a row, each under the one-game
+  bar at the top and together over the two-game bar, are a review.
+- **Nits.** N1: "not priced there yet" counts only games that kept a review level (one settled before the second pricing never gets
+  one). N2: the pricing loop's type carries `topPrices`, with a test of the post. N3: the case page names both levels of an anchored
+  game and says each move's "a person plays it" is the watch level's; the tab's explanation no longer says an anchored game counts
+  toward a watch only. N4: tests pin the hold while the top's prices wait and that prices taken at another level aren't read. N5: the
+  comments and the area page say what the code does past the range (an anchored game is read at its top by the review bar and the
+  watch bar there).
