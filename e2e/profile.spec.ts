@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { ITEM_DEFS, rankView } from "@chessroyale/core";
-import { asServerAdmin, giveCrates, giveItems, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
@@ -512,4 +512,141 @@ test.describe("your account not loading (Nov 20)", () => {
     await reloaded;
     await expect(notice).toHaveCount(1, { timeout: 5_000 });
   });
+});
+
+/**
+ * Buying coins (payments PR 7, Dec 2; screens/Coins.tsx, docs/decisions/2026-12-02-coin-screen.md): the coin count in the shop opens
+ * the coin screen; its heads-up comes first each time until "Don't show this again" is ticked, then never; the packs greyed by the
+ * server's lines (a tap shows the line); the band question at the first Buy, the stand-in checkout (Stripe's page until PR 8), the
+ * first purchase's one-time pop-up; and your profile's "Total coins N · Refundable N", which opens Purchases with each order number.
+ */
+test("buying coins: the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
+  test.setTimeout(90_000);
+  await asSignedIn(page, "coins");
+  await page.goto("/shop");
+  const pill = page.locator(".shop-coins-buy");
+  const before = Number((await pill.innerText()).replace(/\D/g, ""));
+  const headsUp = page.locator(".coin-heads-up");
+  // Not now: back to the shop; asked again next time.
+  await pill.click();
+  await expect(headsUp).toContainText("Everything in HunChess can be earned by playing.");
+  await headsUp.getByRole("button", { name: "Not now" }).click();
+  await expect(page.locator(".screen.shop")).toBeVisible();
+  await pill.click();
+  await expect(headsUp).toBeVisible();
+  // Ticked: never again (stored on the account: after a reload too).
+  await headsUp.getByLabel("Don't show this again").check();
+  await headsUp.getByRole("button", { name: "Continue" }).click();
+  await expect(headsUp).toHaveCount(0);
+  await page.reload();
+  await pill.click();
+  const packs = page.locator(".coins-pack");
+  await expect(packs).toHaveCount(5);
+  // (The answer is in once the packs are tappable: the band question due, every pack is.)
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
+  await expect(headsUp).toHaveCount(0);
+  await expect(packs.first()).toContainText("or about 6 games of play");
+
+  // The band question, then the stand-in checkout, then the one-time pop-up.
+  await packs.first().locator(".coins-buy").click();
+  const band = page.locator(".coin-band");
+  await expect(band).toContainText("Before you buy coins: when were you born?");
+  await band.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await band.getByLabel("Birth year", { exact: true }).selectOption(String(new Date().getFullYear() - 30));
+  await band.getByRole("button", { name: "Continue" }).click();
+  const checkout = page.locator(".coin-checkout");
+  await expect(checkout).toContainText("200 coins for $1.99");
+  await checkout.getByRole("button", { name: "Pay $1.99" }).click();
+  await expect(page.locator(".coin-first")).toContainText("Your coins are in. Your refundable balance is always in your profile.");
+  await page.locator(".coin-first").getByRole("button", { name: "OK" }).click();
+  const shown = () => page.locator(".coins-page .shop-coins").innerText().then((t) => Number(t.replace(/\D/g, "")));
+  await expect.poll(shown).toBe(before + 200);
+  // A second purchase: no pop-up.
+  await packs.nth(1).locator(".coins-buy").click();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Pay $4.99" }).click();
+  await expect(page.locator(".coins-lead")).toHaveText("520 coins added.");
+  await expect(page.locator(".coin-first")).toHaveCount(0);
+  await expect.poll(shown).toBe(before + 720);
+
+  // Packs greyed per the server's line (16-17 with $10 left this month: the three dearest), each still tappable for its line.
+  const leftLine = "Monthly limit for players under 18: $10 left.";
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        line: null,
+        askBand: false,
+        held: false,
+        leftCents: 1000,
+        headsUp: false,
+        packs: [
+          { id: "coins-200", coins: 200, cents: 199, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: leftLine },
+          { id: "coins-6000", coins: 6000, cents: 4999, line: leftLine },
+        ],
+      },
+    }),
+  );
+  const box = await page.locator(".coins-packs").boundingBox();
+  await page.locator(".coins-page .fd-back").click();
+  await pill.click();
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
+  // (Greyed, never removed: the packs keep their box.)
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  // (aria-disabled, so Playwright won't tap it unforced; a finger can, and the tap shows why.)
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText(leftLine);
+  await expect(page.locator(".coin-checkout")).toHaveCount(0);
+  await page.unroute("**/api/buy");
+
+  // The server's packs, never the app's (review M2): a deploy changed the first pack (250 coins for $2.49) and dropped the last; this
+  // app is older. The screen draws the server's coins and price, the checkout too, and the dropped pack stays in its place, greyed.
+  const changed = { line: null, askBand: false, held: false, leftCents: null, headsUp: false };
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        ...changed,
+        packs: [
+          { id: "coins-200", coins: 250, cents: 249, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: null },
+        ],
+      },
+    }),
+  );
+  await page.locator(".coins-page .fd-back").click();
+  await pill.click();
+  const firstPack = page.locator(".coins-pack[data-pack='coins-200']");
+  await expect(firstPack).toContainText("250 coins");
+  await expect(firstPack.locator(".coins-buy")).toHaveText("$2.49");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  await firstPack.locator(".coins-buy").click();
+  await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
+  await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Cancel" }).click();
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText("That coin pack isn't sold.");
+  await page.unroute("**/api/buy");
+
+  // The profile's line, and Purchases with each order number.
+  await page.goto("/profile");
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText(`Total coins ${(before + 720).toLocaleString("en-US")} · Refundable 720`);
+  await line.click();
+  const rows = page.locator(".purchases-sheet .purchase-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("520 coins");
+  await expect(rows.first()).toContainText("$4.99");
+  await expect(rows.first()).toContainText("Paid");
+  await expect(rows.first().locator(".purchase-order code")).toHaveText(/^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/);
+  // The line's numbers come from one read; when it fails, both show "…", never a made-up 0 (review m3).
+  await page.route("**/api/buy/purchases", (route) => route.fulfill({ status: 500, json: { message: "Something went wrong." } }));
+  await page.reload();
+  await expect(line).toContainText("Total coins … · Refundable …");
+  await page.unroute("**/api/buy/purchases");
 });

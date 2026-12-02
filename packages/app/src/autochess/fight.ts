@@ -85,8 +85,8 @@ export interface FightOptions {
    * given, only tells a forced win the engine has found (which plays out instead of "too far ahead"); the gains are the judge's.
    */
   pick: (game: FightSoFar, allowed: readonly string[]) => Promise<string | PickAnswer | null>;
-  /** Shown after every move; the next move waits for it, and for the move's time (`wait`). */
-  onStep?: (step: FightStep) => void;
+  /** Shown after every move; the next move waits for it (a promise it returns: a cash-in's pawn drawn on its square), then for the move's time (`wait`). */
+  onStep?: (step: FightStep) => void | Promise<void>;
   /** Waits this long (ms): a real clock, or a test's instant one. */
   wait?: (ms: number) => Promise<void>;
   /** Ends the fight at once (the player left), with no result. */
@@ -156,7 +156,8 @@ export async function playFight(startFen: string, opts: FightOptions): Promise<F
       if (win === null || win > cfg.mateShowMoves) decided = { winner: mover, gain: white };
     }
     moves.push(move);
-    opts.onStep?.({ fen: pos.fen(), move, ply: moves.length, cashIn });
+    await opts.onStep?.({ fen: pos.fen(), move, ply: moves.length, cashIn });
+    if (opts.cancelled?.()) return null;
   }
 }
 

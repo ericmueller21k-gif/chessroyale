@@ -4335,6 +4335,15 @@ export const PAYMENTS = {
     days: 90,
     tapGapMs: 60_000,
   },
+  /**
+   * The coin screen (PR 7; the design's sections 8 and 10): each pack says "or about N games of play" at `coinsPerGame` (the average
+   * player's game: 15 minutes of PLAY_COINS.perMinute is 27, plus about 8 of bonus), and "Play to earn" says about `coinsPerGame ×
+   * gamesPerHour` coins an hour (140). Tweak them from `reports/coin-report.md`.
+   */
+  screen: {
+    coinsPerGame: 35,
+    gamesPerHour: 4,
+  },
 } as const;
 
 /**

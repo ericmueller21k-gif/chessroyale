@@ -115,6 +115,8 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "users", column: "closed_reason", type: "TEXT" },
   // Taps on a greyed Buy while held (at most one a minute counted), for the admins' Payments tab.
   { table: "users", column: "held_taps", type: "INTEGER NOT NULL DEFAULT 0" },
+  // The coin screen's heads-up (PR 7, Eric, Dec 2): 1 once its "Don't show this again" was ticked. NULL: it shows at each Buy coins.
+  { table: "users", column: "buy_notice_off", type: "INTEGER" },
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
@@ -587,3 +589,117 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
     userId,
   ),
 ];
+
+/** Does the coin screen open with its heads-up (PR 7; Eric, Dec 2)? Yes until its "Don't show this again" is ticked. */
+export async function buyHeadsUp(sql: Sql, userId: string): Promise<boolean> {
+  return (await sql.first<{ off: number | null }>("SELECT buy_notice_off AS off FROM users WHERE id = ?", userId))?.off !== 1;
+}
+
+/** The heads-up's "Don't show this again", ticked (POST /api/buy/heads-up): never shown to this account again. */
+export async function buyHeadsUpOff(sql: Sql, userId: string): Promise<void> {
+  await sql.run("UPDATE users SET buy_notice_off = 1 WHERE id = ?", userId);
+}
+
+/**
+ * A purchase's order number (review M1, Dec 2): the first 12 bytes of its checkout session's SHA-256, in capitals and fours
+ * ("3F9A-0C21-B7E4-D5A6-F0E1-C2B3"), so it reads aloud and copies cleanly. It's what the player sees and emails support. It's never the
+ * ledger `ref`, which is never shown, emailed or sent to Stripe: deleting an account drops a kept sale's `ref` so that nothing naming the
+ * buyer leads to its ledger rows, and an order number in our inbox would undo that. The session stays on the kept row, and Stripe
+ * already knows it, so this number links nothing new. docs/decisions/2026-12-02-coin-screen.md, call 4.
+ */
+export async function orderNumber(sessionId: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionId))).slice(0, 12);
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return (hex.match(/.{4}/g) ?? []).join("-");
+}
+
+/** An order number as a player may type it (any case, spaces or dashes), as `orderNumber` writes it; null if it can't be one. */
+export function cleanOrder(typed: string): string | null {
+  const hex = typed.replace(/[\s-]/g, "").toUpperCase();
+  return /^[0-9A-F]{24}$/.test(hex) ? (hex.match(/.{4}/g) ?? []).join("-") : null;
+}
+
+/** A paid purchase as support finds it by its order number (findOrder): no `ref`, which support never needs to see. */
+export interface OrderFound {
+  sessionId: string;
+  userId: string;
+  pack: string;
+  coins: number;
+  cents: number;
+  status: string;
+  paidAt: number;
+  paymentIntent: string | null;
+}
+
+/**
+ * Support finds a purchase by the order number a player emails (the admins' tab, PR 10, calls it): every paid purchase's session
+ * hashed until one matches, a deleted account's kept sale too (its `userId` is then the shared "deleted" account). A scan, which is
+ * fine at support's pace; null if none matches.
+ */
+export async function findOrder(sql: Sql, typed: string): Promise<OrderFound | null> {
+  const order = cleanOrder(typed);
+  if (!order) return null;
+  const rows = await sql.all<{ session_id: string; user_id: string; pack: string; coins: number; cents: number; status: string; paid_at: number; payment_intent: string | null }>(
+    "SELECT session_id, user_id, pack, coins, cents, status, paid_at, payment_intent FROM purchases WHERE paid_at IS NOT NULL",
+  );
+  for (const r of rows)
+    if ((await orderNumber(r.session_id)) === order)
+      return { sessionId: r.session_id, userId: r.user_id, pack: r.pack, coins: r.coins, cents: r.cents, status: r.status, paidAt: r.paid_at, paymentIntent: r.payment_intent };
+  return null;
+}
+
+/** One purchase as the Purchases page shows it: its order number (orderNumber, from its session), the pack, what it cost, its status, when paid. */
+export interface PurchaseLine {
+  order: string;
+  pack: string;
+  coins: number;
+  cents: number;
+  /** paid, refunded, part_refunded or disputed (unclaimed is never an account's own; pending and expired weren't paid). */
+  status: string;
+  paidAt: number;
+}
+
+/**
+ * The Purchases page and the profile's line (GET /api/buy/purchases): the coins, how many are refundable now (`refundable`'s total),
+ * and every paid purchase of this account's only, newest first. A checkout never paid (pending, expired) isn't a purchase and isn't
+ * listed. Each one's order number comes from its session, never its `ref` (review M1).
+ */
+export async function purchaseList(sql: Sql, userId: string, now: number): Promise<{ coins: number; refundable: number; purchases: PurchaseLine[] }> {
+  const [{ coins: refundableNow }, { coins }, rows] = await Promise.all([
+    refundable(sql, userId, now),
+    readCoins(sql, userId),
+    sql.all<{ session_id: string; pack: string; coins: number; cents: number; status: string; paid_at: number }>(
+      `SELECT session_id, pack, coins, cents, status, paid_at FROM purchases
+       WHERE user_id = ? AND paid_at IS NOT NULL AND status NOT IN ('pending', 'expired', 'unclaimed')
+       ORDER BY paid_at DESC, session_id`,
+      userId,
+    ),
+  ]);
+  const purchases = await Promise.all(
+    rows.map(async (r) => ({ order: await orderNumber(r.session_id), pack: r.pack, coins: r.coins, cents: r.cents, status: r.status, paidAt: r.paid_at })),
+  );
+  return { coins, refundable: refundableNow, purchases };
+}
+
+/**
+ * The stand-in for Stripe until PR 8 (POST /api/buy/fake; only where TEST_SWITCHES is on: local, the e2e, staging): a checkout made
+ * and paid at once, through the real rule and the real credit (recordCheckout, then creditPurchase with a paid session of the pack's
+ * price, no tax). A refusal answers its line, as PR 8's checkout will. `first`: this is the account's first paid purchase (the coin
+ * screen's one-time pop-up). PR 8 deletes it.
+ */
+export async function fakeCheckout(
+  sql: Sql,
+  user: Pick<User, "id" | "email" | "google_sub">,
+  packId: unknown,
+  now: number,
+  country: string | null,
+  paused: boolean,
+): Promise<{ ok: true; coins: number; first: boolean } | { ok: false; message: string }> {
+  const session = `fake_${newId()}`;
+  const made = await recordCheckout(sql, user, packId, session, now, country, paused);
+  if (!made.ok) return made;
+  const paid = await creditPurchase(sql, { id: session, paid: true, subtotalCents: made.pack.cents, taxCents: 0, currency: PAYMENTS.currency, paymentIntent: null, cardCountry: country }, now);
+  if (!paid.ok) return { ok: false, message: BUY_LINES.retry };
+  const n = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL AND status != 'unclaimed'", user.id);
+  return { ok: true, coins: paid.coins, first: (n?.n ?? 0) === 1 };
+}
