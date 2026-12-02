@@ -12,7 +12,7 @@ rests, then walks 10, at the town's walking speed of one square every 90 ms. `so
 |---|---|---|---|---|
 | 0.0 s | riding-chirp.wav | Riding Chirp | step | A soft hop on every square and a grasshopper's chirp on every other one. |
 | 3.5 s | moon-ride.wav | Moon's Ride | loop | A sleepy, warm hum that breathes once a second, with three faint twinkles for its fizz. |
-| 7.0 s | hollow-bulb.wav | Hollow's Bulb | loop | A light bulb's electric hum that flickers, with a soft filament crackle at each flicker. |
+| 7.0 s | hollow-smog.wav | Hollow's Smog | loop | A soft, gloomy whoosh of smoke that swells and settles once a second over a low rumble, a quicker curl of smoke through it, and three faint glints. Redone Dec 2: the bulb is now the Cloud (PR #1055). Its game file keeps the ride's id, `source/hollow-bulb.wav`. |
 | 10.5 s | smudgy-brush.wav | Brush Ride | loop | Brush strokes in the air: a long stroke, one back, then a flick, with a little bristle scratch. |
 | 14.0 s | alfil-howdah.wav | Alfil's Howdah | loop | A baby mammoth plodding, two soft heavy steps a second, with the throne's wood creaking and a small bell. |
 | 17.5 s | balloon-pup.wav | Balloon Pup | loop | Rubber balloon squeaks as it bends and its round paws' soft bonks. |
