@@ -51,6 +51,8 @@ export interface DuelMove {
   humanPlayed?: number;
   /** Times the player switched away from the game's page during this move (Dec 1, Fable's point 8): the case page only, never scored. */
   away?: number;
+  /** The mover's clock before the move (ms; missing: not known): timing reads moves played with time to think (`timing.calm`). */
+  clockMs?: number;
 }
 
 /**
@@ -94,6 +96,8 @@ export interface DuelGameInput {
   level?: number | null;
   /** Their rating `human.anchor.games` ranked games before this one (null: fewer games): the climb, shown as a fact. */
   anchor?: number | null;
+  /** The game's clock by Lichess's names for speeds (missing: blitz): timing's bars and thresholds are per speed. */
+  speed?: DuelSpeed;
   /**
    * The level they'd be read against is past Maia's range (duelAnchor: rating + 2 settled deviations past `human.levelMax`, nothing
    * anchoring them lower), so the game is measured against a weaker person than they are: only its own bars read it (`above`). Missing:
@@ -526,6 +530,129 @@ export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd">, games: n
   if (g.rating === null) return 0;
   const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
   return round2((games * d.above.drift.per100 * Math.max(0, top - d.above.drift.from)) / 100);
+}
+
+// ---------------- Timing: time against quality, each player their own control (Dec 2, real games) ----------------
+
+/** A clock's speed, by Lichess's names (estimated duration: base + 40 × increment; under 3 minutes bullet, under 8 blitz, else rapid). */
+export type DuelSpeed = "bullet" | "blitz" | "rapid";
+
+/** A player's timing over some games (core duelTiming): each part null when there are too few moves to read it. */
+export interface DuelTiming {
+  /** Moves read (played with time to think, past move 8), and those with a loss read (not decided nor forced). */
+  moves: number;
+  scored: number;
+  /** Rank correlation of think time with loss (a person's is positive: long thinks end worse). */
+  rho: number | null;
+  /** Loss on their slowest quarter minus their quicker half; good share (near the best or good) there minus the quicker half. */
+  longMinusShort: number | null;
+  longGood: number | null;
+  /** Good share among slow moves (`timing.slow` seconds or more). */
+  slowGood: number | null;
+  /** Spread of think time over its mean; share played within `timing.fastMs`; a recapture's median time over their usual median. */
+  cv: number | null;
+  fast: number | null;
+  recap: number | null;
+  /** The parts against clean players' (`timing.clean`), each pointed toward an engine's relay, added up (a missing part: 0). */
+  score: number;
+}
+
+/** The parts of the timing score and the way each points toward an engine's relay (Fable's idea 1; real games: reports/anticheat-real.md). */
+export const DUEL_TIMING_PARTS = [
+  ["rho", -1],
+  ["longMinusShort", -1],
+  ["longGood", 1],
+  ["slowGood", 1],
+  ["fast", -1],
+  ["recap", 1],
+  ["cv", -1],
+] as const satisfies readonly (readonly [keyof DuelTiming, 1 | -1])[];
+
+const meanOf = (x: readonly number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+function quantileOf(x: readonly number[], q: number): number {
+  const s = [...x].sort((a, b) => a - b);
+  const i = (s.length - 1) * q;
+  const lo = Math.floor(i);
+  return s[lo]! + (s[Math.ceil(i)]! - s[lo]!) * (i - lo);
+}
+function rankOf(x: readonly number[]): number[] {
+  const idx = x.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
+  const r = new Array<number>(x.length);
+  for (let i = 0; i < idx.length; ) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1]![0] === idx[i]![0]) j++;
+    for (let k = i; k <= j; k++) r[idx[k]![1]] = (i + j) / 2;
+    i = j + 1;
+  }
+  return r;
+}
+function spearmanOf(x: readonly number[], y: readonly number[]): number | null {
+  const rx = rankOf(x);
+  const ry = rankOf(y);
+  const mx = meanOf(rx);
+  const my = meanOf(ry);
+  let n = 0;
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < rx.length; i++) {
+    n += (rx[i]! - mx) * (ry[i]! - my);
+    a += (rx[i]! - mx) ** 2;
+    b += (ry[i]! - my) ** 2;
+  }
+  return a && b ? n / Math.sqrt(a * b) : null;
+}
+
+/**
+ * A player's timing over their games (Fable's idea 1, measured on real games: reports/anticheat-real.md, "Timing"): an honest person
+ * spends longest on the hardest positions and still errs there more often, answers a recapture quickly and plays many moves at once;
+ * someone relaying an engine spends the time on the relay. Read over moves past move 8 played with `timing.calm` seconds or more on the
+ * clock (time trouble is its own behavior), each part only with enough moves. Watch-level evidence only (a bad connection or a slow phone
+ * changes someone's timing): never a review alone.
+ */
+export function duelTiming(games: readonly Pick<DuelGameInput, "moves" | "speed">[], d: DuelSettings = FAIRPLAY.duel): DuelTiming {
+  const T = d.timing;
+  const speed = games.find((g) => g.speed)?.speed ?? "blitz";
+  const calm = games.flatMap((g) => g.moves.filter((m) => m.ply >= 16 && (m.clockMs === undefined || m.clockMs >= T.calm[g.speed ?? speed] * 1000) && m.thinkMs >= 0 && m.thinkMs <= 300_000));
+  const out: DuelTiming = { moves: calm.length, scored: 0, rho: null, longMinusShort: null, longGood: null, slowGood: null, cv: null, fast: null, recap: null, score: 0 };
+  if (calm.length >= T.minMoves) {
+    const t = calm.map((m) => m.thinkMs / 1000);
+    const mu = meanOf(t);
+    const sdv = Math.sqrt(t.reduce((a, v) => a + (v - mu) ** 2, 0) / Math.max(1, t.length - 1));
+    out.cv = round2(sdv / Math.max(0.1, mu));
+    out.fast = round2(calm.filter((m) => m.thinkMs <= T.fastMs).length / calm.length);
+    const rc = calm.filter((m) => m.recapture && m.move === m.best).map((m) => m.thinkMs / 1000);
+    if (rc.length >= T.minRecaptures) out.recap = round2(quantileOf(rc, 0.5) / Math.max(1, quantileOf(t, 0.5)));
+  }
+  const sc = calm.filter((m) => {
+    const why = duelSkip(m);
+    return why !== "decided" && why !== "forced";
+  });
+  out.scored = sc.length;
+  if (sc.length >= T.minScored) {
+    const t = sc.map((m) => m.thinkMs / 1000);
+    const loss = sc.map((m) => Math.min(60, Math.max(0, m.loss)));
+    const good = sc.map((m) => (duelOutcome(m, d) <= 1 ? 1 : 0));
+    out.rho = spearmanOf(t, loss);
+    if (out.rho !== null) out.rho = round2(out.rho);
+    const q75 = quantileOf(t, 0.75);
+    const q50 = quantileOf(t, 0.5);
+    const hi = t.map((v, i) => (v >= q75 ? i : -1)).filter((i) => i >= 0);
+    const lo = t.map((v, i) => (v <= q50 ? i : -1)).filter((i) => i >= 0);
+    if (hi.length && lo.length) {
+      out.longMinusShort = round2(meanOf(hi.map((i) => loss[i]!)) - meanOf(lo.map((i) => loss[i]!)));
+      out.longGood = round2(meanOf(hi.map((i) => good[i]!)) - meanOf(lo.map((i) => good[i]!)));
+    }
+    const slow = t.map((v, i) => (v >= T.slow[speed] ? i : -1)).filter((i) => i >= 0);
+    if (slow.length >= T.minSlow) out.slowGood = round2(meanOf(slow.map((i) => good[i]!)));
+  }
+  const c = T.clean[speed];
+  let score = 0;
+  DUEL_TIMING_PARTS.forEach(([k, sign], i) => {
+    const v = out[k];
+    if (typeof v === "number" && c.sd[i]! > 0) score += (sign * (v - c.mean[i]!)) / c.sd[i]!;
+  });
+  out.score = round2(score);
+  return out;
 }
 
 export type DuelLevel = "none" | "watch" | "review";

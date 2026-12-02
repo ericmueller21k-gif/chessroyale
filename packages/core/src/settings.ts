@@ -5794,6 +5794,26 @@ export const FAIRPLAY = {
      * `mix` of the chances (the rest the person's). Its bars are set on real clean players (reports/anticheat-real.md).
      */
     second: { mix: 0.9 },
+    /**
+     * Timing (Dec 2, real games; core duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
+     * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
+     * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     */
+    timing: {
+      calm: { bullet: 10, blitz: 20, rapid: 40 },
+      slow: { bullet: 4, blitz: 8, rapid: 20 },
+      fastMs: 1000,
+      minMoves: 60,
+      minScored: 30,
+      minRecaptures: 6,
+      minSlow: 8,
+      clean: {
+        bullet: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
+        blitz: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
+        rapid: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
+      } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
+    },
   },
 } as const;
 

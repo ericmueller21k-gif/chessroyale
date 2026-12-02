@@ -14,12 +14,12 @@
  *   npx tsx packages/sim/scripts/anticheat-real/analyze.ts
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, mulberry32, type DuelGameInput, type DuelMove } from "@chessroyale/core";
+import { DUEL_TIMING_PARTS, FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, duelTiming, mixtureFit, mulberry32, type DuelGameInput, type DuelMove, type DuelTiming } from "@chessroyale/core";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { CACHE, MONTH, groupOf, splitOf, type Group, type Speed } from "./common.ts";
 import { BANDS, MISTAKE_LEVELS, bandOf, maiaChance, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
-import { auc, catchAt, mean, median, per1000, quantile, sd } from "./stats.ts";
+import { auc, catchAt, mean, median, pct, per1000, quantile, sd } from "./stats.ts";
 import { TIMING_PARTS, timingFeatures, type TMove, type TimingFeatures } from "./timing.ts";
 
 const D = FAIRPLAY.duel;
@@ -100,11 +100,28 @@ const speedName = (tc: string): Speed => {
 export function duelMove(s: Side, j: Judged): DuelMove | null {
   if (!j.m || !j.human) return null;
   const { classes, ...m } = j.m;
-  return { ...m, thinkMs: s.think[j.ply] ?? 0, sound: classes.near.length + classes.good.length, human: [j.human[0], j.human[1]], humanPlayed: j.human[2] };
+  return { ...m, thinkMs: s.think[j.ply] ?? 0, clockMs: (s.clock[j.ply] ?? 0) * 1000, sound: classes.near.length + classes.good.length, human: [j.human[0], j.human[1]], humanPlayed: j.human[2] };
+}
+
+/**
+ * The game's moves as the check would hold them, the decided ones too: a ply the pre-search passed over as decided stands in as decided
+ * (no loss to read; a recapture when the move played takes on the square the last move landed on). Timing reads them for pacing.
+ */
+export function allMoves(s: Side, judged: Judged[]): DuelMove[] {
+  const fens = duelPositions(s.moves);
+  return judged
+    .map((j): DuelMove | null => {
+      if (!j.decided) return duelMove(s, j);
+      const mv = s.moves[j.ply]!;
+      const prev = s.moves[j.ply - 1] ?? "";
+      const recapture = prev.slice(2, 4) === mv.slice(2, 4) && captures(fens[j.ply]!, mv);
+      return { ply: j.ply, move: mv, best: mv, loss: 0, rank: 1, bestExp: 1, gap: null, near: 1, legal: 2, thinkMs: s.think[j.ply] ?? 0, clockMs: (s.clock[j.ply] ?? 0) * 1000, ...(recapture ? { recapture: true } : {}) };
+    })
+    .filter((m): m is DuelMove => !!m);
 }
 
 export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
-  return { at: s.at * 1000, moves, source: "devices", score: s.score, rating: s.rating, opp: s.opp, rd: s.rd ?? RD, level: s.level, above: s.above, anchor: s.then, id: s.g };
+  return { at: s.at * 1000, moves, source: "devices", score: s.score, rating: s.rating, opp: s.opp, rd: s.rd ?? RD, level: s.level, above: s.above, anchor: s.then, id: s.g, speed: speedName(s.tc) };
 }
 
 /** The level after each game (duelLevel over the games so far), the first game index at watch and at review. */
@@ -302,21 +319,52 @@ export function hardFinds(games: { side: Side; moves: DuelMove[] }[]): { games: 
   return { games: games.length, finds, expected, z: v > 0 ? (finds - expected) / Math.sqrt(v) : 0 };
 }
 
+/**
+ * How a player's results stand against their rating (Elo's expectation from the ratings before each game), and their climb: "up" (z ≥ 2,
+ * or 200+ up), "down" (z ≤ −2, or 200+ down), else "level". Results are never evidence in the check, so they can sort the marked players
+ * independently of what is measured.
+ */
+export function standout(p: Player): "up" | "down" | "level" {
+  let pts = 0;
+  let e = 0;
+  let v = 0;
+  for (const g of p.games) {
+    const x = 1 / (1 + 10 ** ((g.side.opp - g.side.rating) / 400));
+    pts += g.side.score;
+    e += x;
+    v += x * (1 - x);
+  }
+  const z = v > 0 ? (pts - e) / Math.sqrt(v) : 0;
+  return z >= 2 || p.rise >= 200 ? "up" : z <= -2 || p.rise <= -200 ? "down" : "level";
+}
+
 // ---------------- The study ----------------
 
 interface Row {
   p: Player;
   replay: ReturnType<typeof replay>;
   timing: TimingFeatures;
+  /** Core duelTiming over their first 10 games, and every 10-game window's (the highest score is the clean players' false-flag read). */
+  t10: DuelTiming;
+  tWindows: DuelTiming[];
   shape: ReturnType<typeof rankShape>;
   mist: ReturnType<typeof mistakeLevel>;
   finds: ReturnType<typeof hardFinds>;
+}
+
+/** Timing over the check's window: the first 10 games, and each window of 10 in a row (fewer games: one window of all of them). */
+function windows(p: Player): { t10: DuelTiming; tWindows: DuelTiming[] } {
+  const inputs = p.games.map((g) => gameInput(g.side, allMoves(g.side, g.judged)));
+  const w = D.windowGames;
+  const tWindows = inputs.length <= w ? [duelTiming(inputs)] : Array.from({ length: inputs.length - w + 1 }, (_, i) => duelTiming(inputs.slice(i, i + w)));
+  return { t10: duelTiming(inputs.slice(0, w)), tWindows };
 }
 
 function readPlayer(p: Player, games: { side: Side; moves: DuelMove[]; judged: Judged[] }[]): Omit<Row, "p"> {
   return {
     replay: replay(games.map((g) => gameInput(g.side, g.moves))),
     timing: judgeTiming(games, p.speed),
+    ...windows(p),
     shape: rankShape(games),
     mist: mistakeLevel(games),
     finds: hardFinds(games),
@@ -331,6 +379,25 @@ function main(): void {
     const games = p.games.map((g) => ({ side: g.side, judged: g.judged, moves: g.judged.map((j) => duelMove(g.side, j)).filter((m): m is DuelMove => !!m) }));
     return { p, ...readPlayer(p, games) };
   });
+  // Timing's clean means and spreads (core duelTiming's score): the fit half's clean players' first-10-games parts, by speed (bullet: too
+  // few, blitz's); then every window read again with them.
+  const fitClean = rows.filter((r) => r.p.group === "clean" && r.p.split === 0);
+  const params: Record<string, { mean: number[]; sd: number[]; n: number }> = {};
+  for (const speed of ["blitz", "rapid"] as const) {
+    const R = fitClean.filter((r) => r.p.speed === speed);
+    const mean: number[] = [];
+    const sdv: number[] = [];
+    for (const [k] of DUEL_TIMING_PARTS) {
+      const x = R.map((r) => r.t10[k]).filter((v): v is number => typeof v === "number");
+      mean.push(Math.round(1000 * (x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0)) / 1000);
+      sdv.push(Math.round(1000 * (x.length > 1 ? sd(x) : 0)) / 1000);
+    }
+    params[speed] = { mean, sd: sdv, n: R.length };
+  }
+  params.bullet = params.blitz!;
+  const T = FAIRPLAY.duel.timing as { clean: Record<string, { mean: readonly number[]; sd: readonly number[] }> };
+  for (const sp of ["bullet", "blitz", "rapid"]) T.clean[sp] = { mean: params[sp]!.mean, sd: params[sp]!.sd };
+  for (const r of rows) Object.assign(r, windows(r.p));
   const clean = rows.filter((r) => r.p.group === "clean");
   const full = clean.filter((r) => r.p.games.length >= 30);
   const marked = (g: Group) => rows.filter((r) => r.p.group === g);
@@ -366,10 +433,17 @@ function main(): void {
   say();
   say("| Marked players | Players (10+ games) | Reviewed within 1 game | 3 | 5 | 10 | all their games (up to 30) | At watch or review within 10 |");
   say("| --- | --- | --- | --- | --- | --- | --- | --- |");
+  const groups: [string, Row[]][] = [];
   for (const g of ["gone", "marked"] as const) {
     const R = marked(g).filter((r) => r.p.games.length >= 10);
+    const name = g === "gone" ? "Marked and gone" : "Marked, still seen";
+    groups.push([name, R]);
+    groups.push([`${name}: results far above their rating (z ≥ 2) or a climb of 200+`, R.filter((r) => standout(r.p) === "up")]);
+    groups.push([`${name}: results far below (z ≤ −2) or a fall of 200+ (sandbagging?)`, R.filter((r) => standout(r.p) === "down")]);
+  }
+  for (const [name, R] of groups) {
     const within = (k: number) => R.filter((r) => r.replay.review !== null && r.replay.review < k).length / Math.max(1, R.length);
-    say(`| ${g === "gone" ? "Marked and gone" : "Marked, still seen"} | ${R.length} | ${(100 * within(1)).toFixed(0)}% | ${(100 * within(3)).toFixed(0)}% | ${(100 * within(5)).toFixed(0)}% | ${(100 * within(10)).toFixed(0)}% | ${(100 * within(99)).toFixed(0)}% | ${(100 * R.filter((r) => r.replay.watch !== null && r.replay.watch < 10).length / Math.max(1, R.length)).toFixed(0)}% |`);
+    say(`| ${name} | ${R.length} | ${(100 * within(1)).toFixed(0)}% | ${(100 * within(3)).toFixed(0)}% | ${(100 * within(5)).toFixed(0)}% | ${(100 * within(10)).toFixed(0)}% | ${(100 * within(99)).toFixed(0)}% | ${(100 * R.filter((r) => r.replay.watch !== null && r.replay.watch < 10).length / Math.max(1, R.length)).toFixed(0)}% |`);
   }
   say();
   // The evidence clean players reach: the strongest single game's (fast path) and the strongest run's, against the bars.
@@ -382,6 +456,28 @@ function main(): void {
   ] as const)
     if (x.length) say(`| ${label} (${x.length}) | ${quantile(x, 0.5).toFixed(1)} | ${quantile(x, 0.9).toFixed(1)} | ${quantile(x, 0.99).toFixed(1)} | ${quantile(x, 0.995).toFixed(1)} | ${Math.max(...x).toFixed(1)} | ${bar} |`);
   say();
+  // Timing on the game's own numbers (core duelTiming over 10-game windows).
+  say(`Timing's clean means and spreads (fit half, first 10 games; ${DUEL_TIMING_PARTS.map(([k]) => k).join(", ")}): ${JSON.stringify(params)}`);
+  say();
+  const tmax = (r: Row) => Math.max(...r.tWindows.map((t) => t.score));
+  const heldClean = full.filter((r) => r.p.split === 1);
+  const fitFull = full.filter((r) => r.p.split === 0);
+  say("| Timing score (game's numbers) | Clean, fit half: highest window over 30 games | Clean, held out | Marked and gone: first 10 games | Gone, results far above | Marked, still seen |");
+  say("| --- | --- | --- | --- | --- | --- |");
+  const gone10 = rows.filter((r) => r.p.group === "gone" && r.p.games.length >= 10);
+  const up10 = gone10.filter((r) => standout(r.p) === "up");
+  const seen10 = rows.filter((r) => r.p.group === "marked" && r.p.games.length >= 10);
+  const qs = (x: number[]) => (x.length ? `${quantile(x, 0.5).toFixed(1)} / ${quantile(x, 0.9).toFixed(1)} / ${Math.max(...x).toFixed(1)} (${x.length})` : "–");
+  say(`| Median / 90th / highest (players) | ${qs(fitFull.map(tmax))} | ${qs(heldClean.map(tmax))} | ${qs(gone10.map((r) => r.t10.score))} | ${qs(up10.map((r) => r.t10.score))} | ${qs(seen10.map((r) => r.t10.score))} |`);
+  for (const q of [0.95, 0.99]) {
+    const bar = quantile(fitFull.map(tmax), q);
+    const over = (R: Row[], f: (r: Row) => number) => (R.length ? pct(R.filter((r) => f(r) > bar).length / R.length) : "–");
+    say(`| Over the fit half's ${Math.round(q * 100)}th (${bar.toFixed(1)}) | ${over(fitFull, tmax)} | ${over(heldClean, tmax)} | ${over(gone10, (r) => r.t10.score)} | ${over(up10, (r) => r.t10.score)} | ${over(seen10, (r) => r.t10.score)} |`);
+  }
+  const a10 = auc([...heldClean.map((r) => r.t10.score), ...gone10.filter((r) => r.p.split === 1).map((r) => r.t10.score)], [...heldClean.map(() => false), ...gone10.filter((r) => r.p.split === 1).map(() => true)]);
+  say();
+  say(`Timing score, first 10 games, held-out half: AUC marked-and-gone vs clean ${a10.auc.toFixed(2)} (${a10.n} gone).`);
+  say();
   // The new checks: separation (held-out half) and the false-flag rate at bars set on the fit half.
   const feats: [string, (r: Row) => number][] = [
     ["accuracy (−average loss)", (r) => -r.timing.loss],
@@ -392,14 +488,31 @@ function main(): void {
     ["hard finds (z against a person at the level)", (r) => r.finds.z],
     ["today's evidence (one game)", (r) => r.replay.fastMax],
   ];
-  say("| Check | AUC gone vs clean | AUC marked vs clean | Clean median | Gone median |");
-  say("| --- | --- | --- | --- | --- |");
+  say("| Check (AUC within each speed) | AUC gone vs clean | AUC gone with results far above vs clean | AUC marked vs clean | Clean median | Gone median |");
+  say("| --- | --- | --- | --- | --- | --- |");
+  // (Within each speed, then averaged by the marked players in it: the marked are mostly rapid and the clean mostly blitz, and pacing
+  // differs by speed.)
+  const bySpeed = (R: Row[], target: (r: Row) => boolean, fx: (r: Row) => number) => {
+    let t = 0;
+    let w = 0;
+    for (const sp of ["bullet", "blitz", "rapid"] as const) {
+      const S = R.filter((r) => r.p.speed === sp);
+      const a = auc(S.map(fx), S.map(target));
+      if (Number.isFinite(a.auc)) {
+        t += a.auc * a.n;
+        w += a.n;
+      }
+    }
+    return { auc: w ? t / w : NaN, n: w };
+  };
   for (const [name, fx] of feats) {
     const S = rows.filter((r) => r.p.group === "clean" || r.p.group === "gone");
     const T = rows.filter((r) => r.p.group === "clean" || r.p.group === "marked");
-    const a = auc(S.map(fx), S.map((r) => r.p.group === "gone"));
-    const b = auc(T.map(fx), T.map((r) => r.p.group === "marked"));
-    say(`| ${name} | ${a.auc.toFixed(2)} (${a.n}) | ${b.auc.toFixed(2)} (${b.n}) | ${median(clean.map(fx)).toFixed(2)} | ${median(marked("gone").map(fx)).toFixed(2)} |`);
+    const a = bySpeed(S, (r) => r.p.group === "gone", fx);
+    const b = bySpeed(T, (r) => r.p.group === "marked", fx);
+    const U = rows.filter((r) => r.p.group === "clean" || (r.p.group === "gone" && standout(r.p) === "up"));
+    const c = bySpeed(U, (r) => r.p.group === "gone", fx);
+    say(`| ${name} | ${a.auc.toFixed(2)} (${a.n}) | ${c.auc.toFixed(2)} (${c.n}) | ${b.auc.toFixed(2)} (${b.n}) | ${median(clean.map(fx)).toFixed(2)} | ${median(marked("gone").map(fx)).toFixed(2)} |`);
   }
   say();
   // Engine users planted on the held-out clean players' positions.
