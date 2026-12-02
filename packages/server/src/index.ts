@@ -16,6 +16,7 @@ import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-cr
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
+import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
@@ -111,7 +112,7 @@ export default {
 
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
+   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
    * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
@@ -137,7 +138,8 @@ export default {
         await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
-        // Ranked 1 v 1's games past keeping (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a player in a fair-play review).
+        // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
+        // player in a fair-play review).
         await purgeDuelGames(sql, Date.now()).catch(failed("duels"));
         // Marks for leaving ranked games early past keeping (ranked.ts: LEAVES.keepDays).
         await purgeConduct(sql, Date.now()).catch(failed("conduct"));
@@ -175,6 +177,10 @@ export default {
         await duelRun(sql, Date.now())
           .then((r) => r.settled && console.log(`fair play 1 v 1: ${r.settled} games settled`))
           .catch(failed("fairplay-duel"));
+        // Rank Protection's points back (rank-protection.ts), after the other jobs (its statements count toward the invocation's D1
+        // queries last: RANK_PROTECTION.payBatch): what the last day's bans owe, listed again (a game or result written after the ban),
+        // then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
+        await payPointsBackNow(sql, rawEnv, Date.now(), { relist: true });
       })().catch(failed("scheduled")),
     );
   },
@@ -591,7 +597,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       }
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
-      const { player, rating, rd, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
+      const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;
       // (The first answer also carries the hidden rating, rounded: the bot a player may choose meets them there.)
@@ -604,7 +610,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
       const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
-      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       return json({ ...first, botRating: Math.round(rating) });
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);

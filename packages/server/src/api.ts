@@ -7,6 +7,7 @@ import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
 import { NAME_NOT_ALLOWED, NAME_RESERVED, isBlockedText, isReservedName } from "./text-filter.ts";
 import { chatNoticeSeen } from "./chat-mod.ts";
+import { pointsBackSeen } from "./rank-protection.ts";
 import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
@@ -634,6 +635,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const updated = await updateProfile(sql, current.id, body);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
+  }
+
+  // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
+  // are shown (rank-protection.ts), so one paid since still shows next time.
+  if (path === "/api/me/points-back" && request.method === "POST") {
+    const b = (await request.json().catch(() => ({}))) as { upTo?: unknown };
+    const upTo = Number(b?.upTo);
+    if (!Number.isFinite(upTo)) return json({ message: "Which notice?" }, 400);
+    await pointsBackSeen(sql, current.id, upTo, now);
+    return json({ ok: true });
   }
 
   // GET /api/me/data: "Download my data" (Settings), everything kept about your account as a JSON file, the global

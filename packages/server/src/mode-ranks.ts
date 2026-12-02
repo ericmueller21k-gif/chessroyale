@@ -117,6 +117,8 @@ export interface ModeRankWork {
   penalties: boolean;
   /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
   held: boolean;
+  /** Their matchmade party in the lobby (a 50 v 50's, kept on the result for Rank Protection; null or left out: none). */
+  party?: string | null;
 }
 
 /** The key of one person's mode result: its lobby code and its time (results.lobby and played_at), stored as their row's last_match. */
@@ -192,7 +194,23 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
 
 /** One person's 50 v 50 result with its rank (recordModeResult, mode "crowd"; core crowdRankOf from the entrants). */
 export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> =>
-  recordModeResult(sql, userId, "crowd", r, at, since, { rankOf: (fresh) => crowdRankOf(work.playerId, fresh, work.entrants, at), leave: work.leave, penalties: work.penalties, held: work.held }, tries);
+  recordModeResult(
+    sql,
+    userId,
+    "crowd",
+    r,
+    at,
+    since,
+    {
+      rankOf: (fresh) => crowdRankOf(work.playerId, fresh, work.entrants, at),
+      leave: work.leave,
+      penalties: work.penalties,
+      held: work.held,
+      // (Their matchmade party in this lobby, kept on the result: Rank Protection never pays a banned player's own party.)
+      party: work.entrants.find((e) => e.id === work.playerId)?.party ?? null,
+    },
+    tries,
+  );
 
 /**
  * One person's mode result (50 v 50 or Squads), with their rank's update in the same batch (docs/ideas/mode-ranks.md 3, "One write";
@@ -223,13 +241,13 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
       const pre = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
-      await recordResult(sql, userId, r, at, { since }, { pre, rp: null });
+      await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null });
       return null;
     }
     const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
     const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
     const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points });
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null });
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
     // (The account went meanwhile: nothing will go in.)

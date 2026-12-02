@@ -301,7 +301,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   rules, if they misfire: no dodge or leave is charged or marked, and no lockout or delayed queue applies; games play on;
   [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 and Squads ranks; no rank is read at a seat, moved by a
   result, or shown on the ladder, a profile or a result while it's on; matches and their results go on: [ranked.md](ranked.md), "Mode
-  ranks"), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
+  ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
+  paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
   moment.", no new checkout or band answer; a session already paid is still credited and refunds work; `PAUSE_SHOP` doesn't stop it:
   [payments.md](payments.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).

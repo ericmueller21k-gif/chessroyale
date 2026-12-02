@@ -202,8 +202,9 @@ export function modeMatch(
       placed = true;
     }
   } else {
-    points = modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s);
-    ladder = Math.max(0, ladder + points);
+    // (Never below Wood 5 0: the points are the ladder's real change, so what's stored, shown and given back is what moved.)
+    points = Math.max(modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s), 0 - ladder);
+    ladder += points;
   }
   const peak = ladder === null ? me.peak : Math.max(me.peak ?? 0, ladder);
   const lastAt = Math.max(me.lastAt ?? now, now);

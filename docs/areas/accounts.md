@@ -193,7 +193,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     start; deleting removes all three. Drops older than 30 days go on the Worker's schedule.
   - **Ranked 1 v 1** (store `ranked1v1`: `ranked_1v1`, `ranked_1v1_games`; [ranked.md](ranked.md), "Data stored"):
     the download has the rank and the player's kept games (the opponent by name); deleting removes the rank and makes
-    the player "deleted" in their opponents' games. A guest's rank moves to the account on sign-in only if the account
+    the player "deleted" in their opponents' games, and their side's rank points and hidden rating (`pre`) go once a game is slim
+    (at once in one already slim; Dec 2, the delta review of #1143). A guest's rank moves to the account on sign-in only if the account
     has none.
   - **The ledger** (store `ledger`: `ledger`, `ledger_accounts`; `ledger.ts`, Nov 6): the download has every change to the balances;
     deleting closes each balance in it and drops the account's random ledger id, so its rows stay naming nobody (append-only).

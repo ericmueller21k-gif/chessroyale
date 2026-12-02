@@ -22610,6 +22610,10 @@ button.sq-tiny {
   font-size: 13px;
   color: var(--fd-sub);
 }
+/* (Rank Protection's line under it: a little room between the two.) */
+.rk-line.rk-protect {
+  margin-top: 6px;
+}
 .rk-list {
   flex: 1 1 auto;
   min-height: 0;
