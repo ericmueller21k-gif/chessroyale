@@ -5730,7 +5730,10 @@ export const FAIRPLAY = {
      * with their ranges, are in reports/fairplay-duel.md). A game read past Maia's range (`human.levelMax`) has its own bars (`above`). A
      * game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
      */
-    fast: { one: 11, two: 15, minCounted: 12 },
+    // (Dec 2, real games: 11 and 15 before. 236 clean real players over 30 games never came within 5 of 11 on one game: the highest of
+    // 1,834 clean games was 5.8, and a tail fitted past their 90th percentile gives 0.4 per 1,000 reviewed over 30 games at these bars and
+    // the run's 14. reports/anticheat-real.md, "The bars".)
+    fast: { one: 8, two: 11, minCounted: 12 },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
@@ -5799,7 +5802,8 @@ export const FAIRPLAY = {
      * review (within Maia's range, not anchored). The evidence alone decides (Dec 1, simplified: accuracy, results and a climb once added
      * points that never changed a level; the case page shows them as facts).
      */
-    levels: { watch: 12, review: 20 },
+    // (Dec 2, real games: 12 and 20 before; the highest clean real player's run over 30 games was 7.3.)
+    levels: { watch: 10, review: 14 },
     /**
      * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
      * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
@@ -5819,9 +5823,12 @@ export const FAIRPLAY = {
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` (with `minGames`
      * solid games). The bars are set on real clean players (reports/anticheat-real.md).
      */
-    second: { mix: 0.9, watch: 999, review: 999 },
-    /** Hard finds (Dec 2, real games; core duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score). */
-    finds: { from: 30, watch: 999 },
+    second: { mix: 0.9, watch: 6, review: 10 },
+    /**
+     * Hard finds (Dec 2, real games; core duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score; the highest
+     * clean real player's was 2.9 over 30 games).
+     */
+    finds: { from: 30, watch: 3.2 },
     /**
      * Timing (Dec 2, real games; core duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
@@ -5836,12 +5843,15 @@ export const FAIRPLAY = {
       minScored: 30,
       minRecaptures: 6,
       minSlow: 8,
-      /** A watch from this score (never a review: timing alone never puts anyone in review). */
+      /**
+       * A watch from this score (never a review). Off (Dec 2): on the game's own numbers over the check's 10 games it separated the marked
+       * players too little (AUC 0.58) to flag anyone, so it's shown to the reviewer as a fact. reports/anticheat-real.md, "Timing".
+       */
       watch: 999,
       clean: {
-        bullet: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
-        blitz: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
-        rapid: { mean: [0, 0, 0, 0, 0, 0, 0], sd: [0, 0, 0, 0, 0, 0, 0] },
+        bullet: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        blitz: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
     },
   },

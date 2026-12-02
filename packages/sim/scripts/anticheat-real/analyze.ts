@@ -89,6 +89,12 @@ if (process.env.DECIDED)
     (FAIRPLAY.duel.finds as { watch: number }).watch = n("FINDS_WATCH")!;
   if (n("TIMING_WATCH") !== undefined)
     (FAIRPLAY.duel.timing as { watch: number }).watch = n("TIMING_WATCH")!;
+  const above = FAIRPLAY.duel.above as {
+    review: { start: number };
+    watch: { start: number };
+  };
+  if (n("ABOVE_REVIEW") !== undefined) above.review.start = n("ABOVE_REVIEW")!;
+  if (n("ABOVE_WATCH") !== undefined) above.watch.start = n("ABOVE_WATCH")!;
 }
 // (An experiment: ONLY_GAP=999 counts only moves, which the crowd's rules skip; Maia prices how hard each is for a person.)
 if (process.env.ONLY_GAP)

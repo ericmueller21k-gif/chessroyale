@@ -257,7 +257,8 @@ describe("a player's 1 v 1 level", () => {
     const base = duelLevel(games, 1500, NOW, slow);
     const e = base.signals.evidence;
     expect(base.score).toBe(e);
-    const at = (watch: number, review: number) => duelLevel(games, 1500, NOW, { ...slow, levels: { watch, review } } as unknown as typeof d).level;
+    // (Hard finds off here: these games' engine moves are all rare finds, which make a watch of their own: Dec 2.)
+    const at = (watch: number, review: number) => duelLevel(games, 1500, NOW, { ...slow, levels: { watch, review }, finds: { ...d.finds, watch: 999 } } as unknown as typeof d).level;
     expect(at(e + 0.01, e + 1)).toBe("none");
     expect(at(e, e + 1)).toBe("watch");
     expect(at(e - 1, e)).toBe("review");
@@ -500,7 +501,9 @@ describe("the fast path: one game, or two in a row (Eric, Dec 1: \"flagged in ab
     const v = duelLevel([humanGame(0)], 1500, NOW);
     expect(v.level).toBe("none");
     expect(v.signals.fast!.evidence).toBeLessThan(1);
-    const plainBest = game(0, Array.from({ length: 24 }, () => 0), {}, plain);
+    // (Dec 2: 16 such moves. With the bar at 8 from real games, 24 best moves in a row where people find it half the time read 9.9,
+    // which no real clean game came near: the highest of 1,834 was 5.8. reports/anticheat-real.md.)
+    const plainBest = game(0, Array.from({ length: 16 }, () => 0), {}, plain);
     expect(duelFastGame(plainBest).evidence).toBeLessThan(d.fast.one);
   });
 
