@@ -168,7 +168,7 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   // no empty rows kept), and the buttons under them move once then, before anything counts: from the sequence's start, nothing moves.
   // (Rounded after the subtraction, as the samples are: two boxes rounded to 0.1 px differ by float noise, 341.1 against
   // 341.09999999999997, once the column sits at a fractional place; centered beside the review board since Dec 2, #1167.)
-  const shape = (x: Sample) => [x.box[0], x.box[1]! - x.title![1]!, x.box[2], x.box[3], x.earned[1]! - x.title![1]!, x.earned[3], x.quests[1]! - x.title![1]!, x.quests[3], x.actions![1]! - x.title![1]!, x.title![2], x.title![3], x.actions![3]].map((v) => Math.round(v * 10) / 10);
+  const shape = (x: Sample) => [x.box[0], x.box[1]! - x.title![1]!, x.box[2], x.box[3], x.earned[1]! - x.title![1]!, x.earned[3], x.quests[1]! - x.title![1]!, x.quests[3], x.actions![1]! - x.title![1]!, x.title![2], x.title![3], x.actions![3]].map((v) => Math.round(v! * 10) / 10);
   const run = all.filter((x) => !x.wait);
   expect(run.length, "the sequence's frames").toBeGreaterThan(20);
   for (const x of run) expect(shape(x), "every part in its place and size").toEqual(shape(run[0]!));
