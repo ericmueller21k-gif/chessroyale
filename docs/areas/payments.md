@@ -64,19 +64,26 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `PAYMENTS.admin.pageRows` (25) a page each with Newer and Older (greyed when there's none): Refunds (when, account, order, pack, money and
   coins, by the player or support, sent or pending, the comment), Chargebacks (when, account, order, money, 1st or 2nd among the ones that
   counted, else "not counted", and the account now: open, closed or deleted), Holds (every account ever held: the count, until when or
-  "ended", Buy taps while held), Closures (when, why, until when it can be reopened), and the latest actions. **Find** (`findAccount`): an
+  "ended", Buy taps while held), Closures (when, why, and the minute before which it can be reopened), and the latest actions. **Find** (`findAccount`): an
   order number, a checkout session, a payment intent, a refund's or dispute's Stripe id, an email, an account id or profile link; the
   account's page has its coins (bought, earned), counts, hold, closing, every purchase (with its order number, session and payment intent),
   refunds and chargebacks, and its log. A deleted account's kept sale is shown alone. **Actions**, each a POST from the page only (the
   origin checked, as fair play's), asked first (`data-confirm`: the browser's confirm, with what it does), then back with what happened;
   each greyed with why when it doesn't apply, and each does nothing a second time: **Refund everything** (`refundEverything`: every purchase
   still `paid` or `part_refunded` refunded in full through support's own claim, at any age, spent coins too, below zero if they must; it
-  counts as one refund toward the hold, carried by the newest purchase's claim, so two presses at once count once), **Refund in full** (one
-  purchase, by its order number; only that account's), **Lift hold** (`hold_until` = now; the count stays, so the next refund or
-  chargeback starts a new hold), **Reopen** (`closed_at` and `closed_reason` cleared, so it signs in again; while less than
-  `PAYMENTS.closed.keepDays` (90) days have passed since the closing, else greyed with the date; its chargebacks stay counted, so another
-  closes it again). **The log** (`payments_log`): who (`admin:<email>`), when, the account, what, and what it did, written only when the
-  action changed something (Lift hold's and Reopen's in the same batch as the change).
+  counts as one refund toward the hold whatever the timing: its key is `claimall:<ref>` of the account's newest paid purchase, whatever its
+  status, which no refund changes, held by the first press's log row (`op_id`) and guarding `holdCount` in that press's first refund's
+  batch; a later press on the same purchases, even one that starts while the first is sending money or a retry after a cut-off, refunds
+  what's left, doesn't count, and says so; a purchase paid since makes a new key), **Refund in full** (one purchase, by its order number;
+  only that account's; a deleted account's kept sale counts toward no hold, and its confirm doesn't say it does), **Lift hold**
+  (`hold_until` = now; the count stays, so the next refund or chargeback starts a new hold), **Reopen** (`closed_at` and `closed_reason`
+  cleared, so it signs in again; while less than `PAYMENTS.closed.keepDays` (90) days have passed since the closing, the write alone
+  deciding; the page says "before" that minute, else greyed with the date; its chargebacks stay counted, so another closes it again; at
+  its next sign-in it sees the chargeback message once more, for the 2nd that closed it, and its words still hold). **The log**
+  (`payments_log`): who (`admin:<email>`), when, the account, what, and what it did, written only when the action changed something,
+  always in the batch of the change it records: Lift hold's and Reopen's with the change, Refund everything's and Refund in full's in the
+  first refund's batch, before any money is sent (so a request cut off there still names the admin), saying "Started on N purchases …
+  and not finished" or "pending" until the action ends, then what it did. Its details give days, never a time of day.
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
   item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Not yet: Stripe (PR 8: the
@@ -184,7 +191,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- | --- |
 | `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | For good (as `deleted`'s once the account goes, without `ref`) |
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
-| `payments_log` (id, at, by, user_id, action, detail) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`), when, the account, what (refund everything, refund in full, lift hold, reopen) and what it did (amounts, an order number, the hold's or the closing's date; never a ledger ref or op id); only when it changed something | For good (as `deleted`'s, with only the day, once the account goes) |
+| `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`), when, the account, what (refund everything, refund in full, lift hold, reopen) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), a later press's `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account |
 
 ## Code
@@ -263,13 +270,17 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   app's own card with its buttons in the app's font and no text shadow, the returns' section, Escape, the held line (and Refundable 0).
 - `packages/server/test/payments-admin.test.ts` (PR 10): Refund everything (every purchase in full after 40 days, spent coins too, the
   wallet below zero by what was spent, items kept, the money once each, one count, the log row; two presses at once and a second press:
-  each purchase once, one count, one log row; the 3rd count starting the hold, a charged-back purchase left, a deleted account refused);
+  each purchase once, one count; the 3rd count starting the hold, a charged-back purchase left, a deleted account refused; the review's
+  probe: a press that starts inside another's first money step refunds the rest, counts nothing more and says so, each press's row naming
+  its admin, and a purchase paid since counts again; a request cut off in its money step: its row (the admin, "Started …") is there, and a
+  retry doesn't count again; Refund in full's row "pending" before the money, then "sent");
   Lift hold (buying back, the count kept and a new hold from the next refund, once, two at once, the log row); Reopen (day 89 signs in again,
-  day 90 and 91 refused and still closed, once, the log row); the page (Not found for a player, no session or the reviewer's token; a
+  day 90 (the write's own guard) and 91 refused and still closed, once, the log row with the closing's day); the page (Not found for a player, no session or the reviewer's token; a
   player's POST and another origin change nothing; the tab bar on both pages; the lists newest first and paged; chargebacks' 1st, 2nd and
-  "not counted"; holds and closures; Find every way, a deleted account's sale alone; each action asked first, greyed with why; Refund in
-  full only for that account; an unknown action); support's JSON route logs too; the download (what and when, no admin) and deleting (the
-  rows kept as `deleted`'s, the day only). `e2e/fairplay.spec.ts`, "the admins' Payments tab" (computer): the tab from Fair play, Find,
+  "not counted"; holds and closures, the reopen window to the minute; Find every way, a deleted account's sale alone, its Refund in full's
+  confirm without the hold; each action asked first, greyed with why; Refund in full only for that account; an unknown action); support's
+  JSON route logs too; the download (what and when, no admin) and deleting (Lift hold's, Reopen's and Refund everything's rows kept as
+  `deleted`'s, the day only, in their details too, and no `op_id`). `e2e/fairplay.spec.ts`, "the admins' Payments tab" (computer): the tab from Fair play, Find,
   greyed Lift hold and Reopen with why, Refund everything cancelled then accepted, the note, greyed after, the log and the lists.
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
@@ -292,6 +303,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   way to start a checkout goes through `recordCheckout` (its statement holds the stored parts). A new refusal gets its line in
   `BUY_LINES`, its place in the order, and the same check in the checkout's statement if it's stored.
 - No age is asked of an account that couldn't buy anyway, and only the band is stored, never a birth date.
+- An admin's action is logged in the batch of the change it records, before any money is sent, and its detail gives days, never a time
+  of day (a kept row keeps only its day: PR 10's review, findings 2 and 3).
 
 ## Open items
 
