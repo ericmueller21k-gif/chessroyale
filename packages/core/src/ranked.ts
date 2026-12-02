@@ -388,10 +388,14 @@ export function pairUp<T extends PairingEntry>(entries: readonly T[], now: numbe
     }
     return best;
   };
+  // (Whether someone has nobody of their own kind in range, once a pass: n² at most. Nobody stays nobody as the pass takes more; someone
+  // whose match is taken meanwhile waits for the next pass, a second later.)
+  const alone = new Map<string, boolean>();
+  const lonely = (b: T) => alone.get(b.id) ?? (alone.set(b.id, closest(b, false) === null), alone.get(b.id)!);
   for (const a of waiting) {
     if (taken.has(a.id)) continue;
     // (Their own kind first; else the other kind, only someone with nobody of their own kind in range either.)
-    const best = closest(a, false) ?? closest(a, true, (b) => closest(b, false) === null);
+    const best = closest(a, false) ?? closest(a, true, lonely);
     if (!best) continue;
     taken.add(a.id);
     taken.add(best.id);
