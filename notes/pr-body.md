@@ -30,7 +30,7 @@ Eric, Dec 2: "get sound bites for all the [riders] that don't have any yet." Aft
 - No `docs/rules/eric.md` guard changed.
 
 **Tests:** typecheck passes. `ride-sound.test.ts` passes (28), as do the hunchess-rides, town-rides and internal-handbook tests (81) and
-core (483). The changed town e2e was run locally (result below).
+core (483). The changed town e2e test ("rides (Oct 31; …)", phone) passes locally in 1.1 minutes, on this container's newer headless Chromium.
 
 **e2e on this PR:** town, sound, piece-sounds and shop (the ride-sound areas), plus the smoke set: 8 specs.
 
