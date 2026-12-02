@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { devices, expect, type Page } from "@playwright/test";
-import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
+import { BANNED_LINE, FAIRPLAY, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { asServerAdmin, asSignedIn, localSql, named, test, pickMode } from "./helpers.ts";
@@ -204,6 +204,52 @@ test("the engine pool (Nov 10): pooled accounts' PLAY seats them together, apart
   expect(await code(a)).not.toBe(await code(clean));
 });
 
+test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident after the wait; the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(2 * 60_000);
+  const q = `ap-${Date.now().toString(36).slice(-6)}`;
+  // (Each player an account of its own, in the pool or a resident as fair play would have them: read from the account on every ask.)
+  const player = async (name: string, as: "honest" | "pooled" | "resident") => {
+    const p = as === "honest" && name === "Honest" ? page : await (await browser.newContext()).newPage();
+    await named(p, name);
+    await p.goto("/?debug");
+    const id = await myId(p);
+    if (as === "pooled") await localSql(p, "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'pool', 'e2e: the silent pool', ?, ?)", id, Date.now(), Date.now());
+    if (as === "resident") await localSql(p, "UPDATE users SET resident = 1 WHERE id = ?", id);
+    return p;
+  };
+  type Answer = { code?: string; searching?: boolean; ticket?: string; waitedMs?: number };
+  const ask = async (p: Page, ticket?: string): Promise<Answer> => (await (await p.request.post(`/api/1v1/play?pool=${q}${ticket ? `&ticket=${ticket}` : ""}`)).json()) as Answer;
+  /** Asks until a game is found or `ms` pass, as the app does: each ask waits on the server a few seconds. */
+  const search = async (p: Page, first: Answer, ms: number): Promise<string | null> => {
+    const end = Date.now() + ms;
+    let a = first;
+    while (!a.code && Date.now() < end) a = await ask(p, a.ticket);
+    return a.code ?? null;
+  };
+  const honest = await player("Honest", "honest");
+  const p1 = await player("Pooly", "pooled");
+  const p2 = await player("Poolette", "pooled");
+  // The honest player and a pooled one search first, the same rating: never paired; the answers look alike.
+  const [h, a] = [await ask(honest), await ask(p1)];
+  expect(Object.keys(a).sort()).toEqual(Object.keys(h).sort());
+  expect([h.code, a.code]).toEqual([undefined, undefined]);
+  const b = await ask(p2);
+  const [hc, ac, bc] = await Promise.all([search(honest, h, 6_000), search(p1, a, 6_000), search(p2, b, 6_000)]);
+  expect(ac).toBeTruthy();
+  expect(bc).toBe(ac);
+  expect(hc).toBeNull();
+  await honest.request.post(`/api/1v1/cancel?ticket=${h.ticket}`);
+  // A pooled player alone: a resident in line takes the game only once they've waited residentAfterMs.
+  const p3 = await player("Lone", "pooled");
+  const res = await player("Rez", "resident");
+  const started = Date.now();
+  const [c, r] = [await ask(p3), await ask(res)];
+  const [cc, rc] = await Promise.all([search(p3, c, 40_000), search(res, r, 40_000)]);
+  expect(cc).toBeTruthy();
+  expect(rc).toBe(cc);
+  expect(Date.now() - started).toBeGreaterThanOrEqual(FAIRPLAY.anticheat.residentAfterMs);
+});
+
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {
   await named(page, "Bossy");
   await page.goto("/?debug");
@@ -277,7 +323,7 @@ test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each 
   }
 });
 
-test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in review on their own; the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
+test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in the silent pool on their own (HunChess AntiCheat, Dec 2); the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers it");
   await named(page, "Engine Ed");
   await page.goto("/?debug");
@@ -344,14 +390,14 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   await asServerAdmin(admin);
   await admin.goto(`/admin/fairplay/case/${ed}`);
   await expect(admin.getByRole("heading", { name: "1 v 1 games (3)" })).toBeVisible();
-  // (Raised by detection on its own, no press: the case says why.)
-  await expect(admin.locator(".card", { hasText: /^Status: review/ })).toContainText("1 v 1: ");
+  // (Pooled by detection on its own, no press: the case says why.)
+  await expect(admin.locator(".card", { hasText: /^Status: pool/ })).toContainText("1 v 1: ");
   await expect(admin.locator(".card", { hasText: /^1 v 1 level: review/ })).toBeVisible();
   await admin.getByRole("button", { name: "Weigh their 1 v 1 games now" }).click();
   await expect(admin.getByText(/^1 v 1 level: review \(evidence [\d.]+\)\.$/)).toBeVisible();
   // Each checked game: both devices agreed on every move, and every move of Ed's near the engine's best.
   await expect(admin.locator(".card", { hasText: /(\d+) agreed by both devices, 0 scored by our program, 0 scored by nobody.*The judge's numbers: near the engine's best on \1 of \1 moves checked/ })).toHaveCount(3);
-  // The 1 v 1 tab: Ed, in review, with his signals; Hal nowhere.
+  // The 1 v 1 tab: Ed, at review and pooled, with his signals; Hal nowhere.
   await admin.goto("/admin/fairplay?status=1v1");
   const row = admin.locator("tr", { has: admin.locator(`a[href="/admin/fairplay/case/${ed}"]`) });
   await expect(row).toContainText("review");
@@ -359,5 +405,5 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   await expect(admin.locator(`a[href="/admin/fairplay/case/${hal}"]`)).toHaveCount(0);
   // The reviewer's API reads the same; never a ban.
   const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
-  expect(detail).toMatchObject({ case: { status: "review" }, duel: { level: "review" } });
+  expect(detail).toMatchObject({ case: { status: "pool" }, duel: { level: "review" } });
 });

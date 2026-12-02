@@ -582,6 +582,13 @@ function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
   return { ...c, levels: out, flagAt, how, checked: checkedN, missZ: ten.signals.mistakes.z };
 }
 
+if (process.env.POOL) {
+  // The silent pool's simulation (fairplay-pool-sim.ts), with this sim's bank, players and checks.
+  const { runPool } = await import("./fairplay-pool-sim.ts");
+  runPool({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
+  process.exit(0);
+}
+
 const t0 = Date.now();
 const N_HONEST = PLAYERS;
 const N_CHEAT = Math.round(PLAYERS / 2);
