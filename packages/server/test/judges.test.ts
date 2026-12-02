@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, FAIRPLAY, JUDGES, modeSettings, mulberry32, type FairMove, type JudgeConfig, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, JUDGES, modeSettings, mulberry32, type JudgeConfig, type Settings } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import { deepCheck, deepTargets, judgedBoard, legalMoves, runJudgeJob, runQuickJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { assignJudges, cutBubble, drawJudges, seedFor } from "../src/judges.ts";

@@ -9,7 +9,8 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { FAIRPLAY, duelScoredClasses, duelSkip } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { duelScoredClasses, duelSkip } from "@chessroyale/anticheat";
 import type { BankGame } from "./fairplay-bank.ts";
 import { DUEL_MAIA_GRID, loadDuelMaia } from "./fairplay-duel-maia.ts";
 

@@ -411,8 +411,9 @@ export function Terms() {
         <li>No second accounts to get around a ban, and no arranging results with other players.</li>
         <li>Don't exploit bugs. Report them.</li>
         <li>
-          We check online moves for engine help, and an account under review is held off the rankings. A banned account can't sign
-          in or play at all. Borderline cases go to a person, and you can appeal a ban at <Mail />.
+          We check online moves for engine help, and an account under review is held off the rankings. While we look into an account,
+          matchmaking may pair it with other players we suspect of cheating. A banned account can't sign in or play at all. Borderline
+          cases go to a person, and you can appeal a ban at <Mail />.
         </li>
       </ul>
 

@@ -18,7 +18,7 @@ import { eraseClosed } from "./account-data.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -556,7 +556,9 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
 async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
   if (!url.pathname.startsWith("/api/1v1/")) return null;
   const region = regionOf(request.cf as { continent?: unknown } | undefined);
-  // (An account in the engine pool: the pool's own queue, read from the account on every ask: mayPlay.)
+  // (One queue, Dec 2: an account in fair play's silent pool is marked on its ticket, read from the account on every ask (mayPlay), and
+  // paired only with another pooled player or a resident, at once (queue.ts poolMayMeet). `engine`: the pool's old queue, which
+  // only Cancel still asks, for a ticket made there before.)
   const queue = async (engine: boolean) => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("ranked1v1", "default", await testPool(request, env, url, waitUntil), region, engine)), region ? { locationHint: REGION_HINT[region] } : undefined);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
   if (url.pathname === "/api/1v1/play" && request.method === "POST") {
@@ -569,7 +571,13 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
         // taken out of line by a lockout and held by the delayed queue. A read that fails changes nothing.
         const check = isPaused(env, "leave-penalties") ? null : await leavesRecheck(request, env, waitUntil).catch(() => null);
-        const answer = await (await queue(may.pooled)).duelNext(ticket, undefined, check ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null } : undefined);
+        // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
+        const recheck = check
+          ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
+          : may.uid
+            ? { uid: may.uid, drop: false, notBefore: null, pool: may.pooled }
+            : undefined;
+        const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
         if (check?.leaves.lockedUntil && !("code" in answer)) {
           countCall("ranked.locked");
           return json({ message: lockedLine(check.leaves.lock), lockedUntil: check.leaves.lockedUntil, lock: check.leaves.lock }, 403);
@@ -600,7 +608,10 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (A search begun at a town's park table, `town=1`: once paired the town seats the pair there, live-hub.ts townMatch. The pawn color
       // is for the town to draw them by.)
       const town = url.searchParams.get("town") === "1" ? { town: true } : {};
-      const first = await (await queue(may.pooled)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...(testSeconds ? { testSeconds } : {}) });
+      // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
+      const pool = may.pooled ? { pool: true } : {};
+      const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       return json({ ...first, botRating: Math.round(rating) });
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);

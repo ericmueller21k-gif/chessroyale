@@ -20,7 +20,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, bossVerdict, floorBossCount, floorStrength, mulberry32, type BossBattle, type BossGuardSettings, type KnownStrength } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BATTLE_TOWER, FAIRPLAY, floorBossCount, floorStrength, mulberry32 } from "@chessroyale/core";
+import { bossVerdict, type BossBattle, type BossGuardSettings, type KnownStrength } from "@chessroyale/anticheat";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 /** BOSS_GUARD='edge=600,tailBar=8' tries other numbers (the report then says so and isn't written). */

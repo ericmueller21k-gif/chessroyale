@@ -11,7 +11,7 @@
  * are weighed the same way ("wins too fast"). The strength is the most generous one known; one that doesn't rest on `solidMatches` judged
  * matches or a 1 v 1 rating counts `thinMargin` higher, up to `unknownStrength` (guardStrength).
  */
-import { FAIRPLAY } from "./settings.ts";
+import { FAIRPLAY } from "@chessroyale/core";
 
 type Widen<T> = { [K in keyof T]: T[K] extends number ? number : T[K] };
 export type BossGuardSettings = Widen<typeof FAIRPLAY.bosses>;

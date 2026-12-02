@@ -26,7 +26,7 @@ export type PlayAnswer =
 export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true };
 
 /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
-export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null };
+export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
 
 export const busyMessage = (seconds: number) => `Servers are busy, you're in line: about ${seconds} s`;
 

@@ -137,6 +137,8 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   boss_tokens: "user_id boss n",
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
+  anticheat_events: "id at kind user_id game opp points detail",
+  anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
   engine_calls: "user_id day n",
@@ -373,7 +375,7 @@ describe("delete my account", () => {
     expect(await count(sql, "fairplay_devices WHERE user_id = ?", a.id)).toBe(1);
     expect(await sql.first("SELECT action, by FROM fairplay_log WHERE user_id = ? ORDER BY id DESC LIMIT 1", a.id)).toEqual({ action: "account deleted", by: "player" });
     // Only fair play's file names her; her words and the evidence are gone.
-    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"])).length).toBe(0);
+    expect((await rowsNaming(sql, a.id, ["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_events"])).length).toBe(0);
     expect(await count(sql, "fairplay_appeals WHERE user_id = ?", a.id)).toBe(0);
     expect(await count(sql, "fairplay_matches WHERE user_id = ?", a.id)).toBe(0);
     // A new account with her email (normalized: a +tag) is banned again; a new account on her device goes to review.

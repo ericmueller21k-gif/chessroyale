@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, type FairMove } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, eligibleForRanked, purgeEvidence, recordFairPlay, reportPlayer, setCase } from "../src/fairplay.ts";
 import { handleAccountApi } from "../src/api.ts";

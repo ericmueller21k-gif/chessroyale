@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ITEM_DEFS, mulberry32, modeSettings, type FairMove } from "@chessroyale/core";
+import { ITEM_DEFS, mulberry32, modeSettings } from "@chessroyale/core";
+import { type FairMove } from "@chessroyale/anticheat";
 import { DUEL_PROTOCOL } from "@chessroyale/chess/duel";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { forgetAccessKeys } from "../src/access.ts";

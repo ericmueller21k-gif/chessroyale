@@ -14,7 +14,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { FAIRPLAY, duelSkip } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
+import { duelSkip } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroyale/chess/node";
 import type { BankGame } from "./fairplay-bank.ts";
