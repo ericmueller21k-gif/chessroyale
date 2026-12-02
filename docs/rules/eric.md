@@ -123,7 +123,7 @@ removed (old → new) and says whether any of them guards a rule here.
   reported once (`TOWN_GL_FALLBACK`, counted in the health view). Since Nov 13 the street town is everyone's (players and guests) and
   the old Canvas 2D town's code is gone.
   - Guard: `packages/app/test/town-gl-fail.test.ts` (the loss rules: hidden losses ignored, a loss not back fails once, one reload then
-    the message); `e2e/town-street.spec.ts`, "the street town's WebGL context lost: …"; `e2e/problems.spec.ts`, "the town on a device
+    the message); `e2e/town-street-render.spec.ts`, "the street town's WebGL context lost: …"; `e2e/problems.spec.ts`, "the town on a device
     without WebGL 2 never falls back to the old town …" (a player's on the phone, an admin's on the computer).
   - Decision: [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md); everyone's:
     [2026-11-13-street-town-for-everyone.md](../decisions/2026-11-13-street-town-for-everyone.md).

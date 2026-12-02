@@ -52,7 +52,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   hidden, fades it out in 0.3 s (`MUSIC.fadeMs`) with the loop running on, so on again picks it up where it is. A boss with no theme
   plays nothing. **Adding a boss's theme:** its `.mp3` pieces from the handoff (`boss-music/` on `stills/trailer-v2`) into
   `public/music/`, its entry into `themes.json` (lengths from there, never from code); no code change (`public/music/README.md`).
-  Tests: `packages/app/test/music.test.ts`, `e2e/grex.spec.ts` ("Grex's music"), `e2e/town-street.spec.ts` ("the town's loading
+  Tests: `packages/app/test/music.test.ts`, `e2e/grex.spec.ts` ("Grex's music"), `e2e/town-street-load.spec.ts` ("the town's loading
   fetches every boss theme once").
   **In the boss's room, and a challenge's splash (Nov 11, Eric: "only play the music if you walk in on your own through the door,
   not via challenging the boss"; then: a challenge inside the boss's building starts the theme "the moment the boss's full-screen
