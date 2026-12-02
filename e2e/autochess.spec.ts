@@ -1644,9 +1644,38 @@ test("a pawn reaching the far end cashes in: it lands, a coin sounds, \"+2\" flo
   await openAutoChess(page, `/autochess?quick=1&seed=3&adjust=0&fightfen=${encodeURIComponent(fen)}&intro=0`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Every frame from here: a pawn drawn on b8, and the floating gold (its amount and the square it sits on).
+  // (No frame for a while on purpose, Dec 2, as on a busy phone or CI runner: the moment the pawn lands, no frame starts for 400 ms,
+  // longer than its stay, while timers run on. Its stay counts from the first frame that draws it, so it is still drawn there; when
+  // it counted from the move, it could leave before any frame drew it, and the test failed now and then on CI.)
   await page.evaluate(() => {
     const seen = { pawnOnB8: false, floats: [] as { amount: string; x: string; y: string }[], pawnAfter: true };
     (window as any).__cash = seen;
+    const raf = window.requestAnimationFrame.bind(window);
+    const caf = window.cancelAnimationFrame.bind(window);
+    const ids = new Map<number, number>();
+    let nextId = 1;
+    let stallUntil = 0;
+    window.requestAnimationFrame = (cb) => {
+      const id = nextId++;
+      const run = (t: number) => {
+        if (performance.now() < stallUntil) return void ids.set(id, raf(run));
+        ids.delete(id);
+        cb(t);
+      };
+      ids.set(id, raf(run));
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      const inner = ids.get(id);
+      if (inner !== undefined) caf(inner);
+      ids.delete(id);
+    };
+    const stall = new MutationObserver(() => {
+      if (!document.querySelector('.hb-board piece.white.pawn[data-square="b8"]')) return;
+      stall.disconnect();
+      stallUntil = performance.now() + 400;
+    });
+    stall.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-square"] });
     const look = () => {
       if (document.querySelector('.hb-board piece.white.pawn[data-square="b8"]')) seen.pawnOnB8 = true;
       for (const f of document.querySelectorAll<HTMLElement>(".ac-float.on-board")) {
