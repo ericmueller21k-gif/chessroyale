@@ -51,8 +51,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     `mode` say which (the delta review's D6).
   - **Rank Protection** (#1143) reads `anticheat_events`: one `undone` per ranked 1 v 1 game a release undid (the opponent and the rank
     points it moved; for an adopted row only games after its record was taken, `snap_at`), so it never pays for a game the release gave
-    back. A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's pool games were
-    against pooled players (made whole by their own release, or banned too) or residents.
+    back. A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
+    were against pooled players (made whole by their own release, or banned too) or residents (paid). Their 50 v 50 pool matches' victims
+    are paid, pooled then or not: no release gives crowd rank points back.
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
 - **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
@@ -64,8 +65,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
   and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
   banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
-  Squads once its rank is recorded. Not a banned opponent, nor a game they played in the silent pool (pooled since before it, or an
-  `undone` event: a release puts that back). One row a player, match and banned player (the unique key), so two banned players in one
+  Squads once its rank is recorded. Not a banned opponent, nor a 1 v 1 game they played in the silent pool (pooled since before it, or an
+  `undone` event: a 1 v 1 release puts their whole 1 v 1 rank back). 50 v 50 pays a player pooled then as anyone: no release puts crowd
+  rank points back (a pooled player's crowd results move their points as anyone's), and the crowd's release is automatic, so a pool
+  match's victim is often an honest player released later (the #1139 delta review). Residents are paid as anyone: they count everywhere
+  a player counts. One row a player, match and banned player (the unique key), so two banned players in one
   match each give back their own, and a second ban decision or a retry pays nothing more. The 15-minute schedule lists again
   (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result
   written after the ban is paid too. Paid (`payPointsBack`: each row marked with its try's nonce, then the ladder and peak up by its
@@ -400,9 +404,9 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost
   game's points, once; a won game nothing; a second ban decision or a retry nothing more; lifted keeps them; never a flag, the pool or
-  evasion; the kill switch; banned opponents and pool games; any age; the Wood floor; placements; the re-listing; two runs at once; the
-  batches; a release meanwhile; 50 v 50's pair share, party and two banned players; the notice once; the case page; the download and
-  deleting) and app
+  evasion; the kill switch; banned opponents and 1 v 1 pool games; any age; the Wood floor; placements and their `placementLoss` cap; the
+  re-listing; two runs at once; the batches; a release meanwhile; 50 v 50's pair share, party, two banned players and a pool match's
+  victim released later; the notice once; the case page; the download and deleting), core `ranked.test.ts` (`placementBack`'s cap) and app
   `points-back.test.ts` (the notice's line).
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident at once; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers

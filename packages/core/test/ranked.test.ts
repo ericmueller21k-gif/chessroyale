@@ -4,6 +4,7 @@ import {
   romanDivision,
   DUEL_ZONES,
   RANKED_1V1,
+  RANK_PROTECTION,
   colorHistoryGames,
   divisionsEnd,
   controlLabel,
@@ -20,6 +21,7 @@ import {
   pairRange,
   pairUp,
   placeLadder,
+  placementBack,
   pointsFor,
   rankView,
   rankSteps,
@@ -421,6 +423,14 @@ describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)",
     // A placed new account (7 games) losing to another new account: the full loss, as against anyone.
     const newbie: RankedRecord = { ...me, games: 7 };
     expect(rankedGame(newbie, opp(3), 0, 0).change.points).toBe(rankedGame(newbie, opp(40), 0, 0).change.points);
+  });
+
+  it("a placement loss gives back 2 × placementLoss × the loser's expected score, never more than placementLoss (a favored loser)", () => {
+    const L = RANK_PROTECTION.placementLoss;
+    expect(placementBack(0.5)).toBe(L);
+    expect(placementBack(0.17)).toBe(Math.round(2 * L * 0.17));
+    expect(placementBack(0.01)).toBe(Math.round(2 * L * 0.01));
+    for (const e of [0.51, 0.75, 0.97, 1]) expect(placementBack(e)).toBe(L);
   });
 
   it("new pairs with new across a wider gap; an established player meets a new one only when neither has their own kind in range, after crossAfterMs", () => {

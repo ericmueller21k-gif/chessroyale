@@ -131,7 +131,7 @@ describe("a person's ban gives back what each opponent lost (1 v 1)", () => {
     expect(await ladder(sql, ann)).toBe(1000);
   });
 
-  it("not to a banned opponent, nor for a game played while they were in the silent pool (a release puts that back itself)", async () => {
+  it("not to a banned opponent, nor for a 1 v 1 game played while they were in the silent pool (a 1 v 1 release puts that back itself)", async () => {
     const { sql, cheat, ann, bob } = await setup();
     // Bob is pooled (by mistake) and meets the cheater in the pool; Ann is pooled after her game, and is paid.
     await setCase(sql, bob, "pool", "anticheat", "pooled", T0 + 5 * MIN);
@@ -259,6 +259,20 @@ describe("1 v 1: the review of #1143", () => {
       expect(placed + back).toBeLessThan(expected);
       if (rating >= 2100) expect(placed + 5 * 50).toBeGreaterThan(expected);
     }
+  });
+
+  it("a placement game lost by the stronger player gives back placementLoss, never more: 2 × placementLoss × E passes it once E is above ½ (the delta2 review's gap)", async () => {
+    const { sql, cheat } = await setup();
+    // (A 1500 newcomer losing to a 900: her expected score about 0.97, so 2 × 100 × E would be about 194.)
+    await sql.run("UPDATE ranked_1v1 SET rating = 900, rd = 60 WHERE user_id = ?", cheat);
+    const nia = await newcomer(sql, "Nia");
+    const g = await play(sql, cheat, nia, "1-0", T0 + 10 * MIN);
+    const pre = JSON.parse((await sql.first<{ pre: string }>("SELECT pre FROM ranked_1v1_games WHERE id = ?", g))!.pre) as Record<"w" | "b", { r: number; rd: number }>;
+    const e = expectedScore({ rating: pre.b.r, rd: pre.b.rd }, { rating: pre.w.r, rd: pre.w.rd });
+    expect(Math.round(2 * RANK_PROTECTION.placementLoss * e)).toBeGreaterThan(1.5 * RANK_PROTECTION.placementLoss);
+    await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 20 * MIN);
+    expect((await owed(sql, nia)).map((r) => r.points)).toEqual([RANK_PROTECTION.placementLoss]);
+    expect(await placementOwed(sql, g, nia)).toBe(RANK_PROTECTION.placementLoss);
   });
 
   it("the schedule lists again what the last day's bans owe: a game recorded after the ban is paid; a ban older than relistHours isn't read (the review's 7)", async () => {
@@ -433,6 +447,27 @@ describe("50 v 50: each result of the banned player's match outside their party 
     expect(await payPointsBack(sql, T0 + 65 * MIN)).toEqual({ paid: 1, points: 3, failed: 0 });
     expect(await payPointsBack(sql, T0 + 66 * MIN)).toEqual({ paid: 0, points: 0, failed: 0 });
     expect(await crowdLadder(ann)).toBe(506);
+  });
+
+  it("a pool match's victim pooled at the ban is paid, and keeps it through their release, as no release gives crowd points back; their 1 v 1 pool game isn't (the #1139 delta review)", async () => {
+    const { sql, cheat, ann, result, crowdLadder } = await crowdSetup();
+    // Both pooled by the crowd's detection; they meet in the pool's 50 v 50 and in a 1 v 1 pool game.
+    await setCase(sql, cheat, "pool", "anticheat", "pooled", T0 + 1 * MIN, null, "crowd");
+    await setCase(sql, ann, "pool", "anticheat", "pooled", T0 + 5 * MIN, null, "crowd");
+    const duel = await play(sql, cheat, ann, "1-0", T0 + 10 * MIN);
+    expect(await points(sql, duel, ann)).toBeLessThan(0);
+    await result(cheat, 3, -1);
+    await result(ann, 10, -12, { opponents: 5 });
+    // A person bans the cheater while Ann is still pooled: her crowd share is listed in the ban's own write, her 1 v 1 pool game isn't.
+    await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 60 * MIN);
+    const share = Math.ceil(12 / 5);
+    expect((await owed(sql, ann)).map((r) => [r.mode, r.points])).toEqual([["crowd", share]]);
+    // Released by the crowd's rule more than relistHours later (the schedule's re-listing would have missed her), then paid: it stays.
+    const later = T0 + 60 * MIN + (RANK_PROTECTION.relistHours + 1) * 60 * MIN;
+    await setCase(sql, ann, "watch", "anticheat", "looks human now", later);
+    await payPointsBackNow(sql, {}, later + MIN, { relist: true });
+    expect(await crowdLadder(ann)).toBe(500 + share);
+    expect((await pointsBackNotice(sql, ann))?.modes).toEqual([{ mode: "crowd", points: share }]);
   });
 
   it("the result keeps its opponents and party from the match's write (mode-ranks.ts recordCrowdResult)", async () => {

@@ -16,10 +16,13 @@
  *     player, so losing placements to a strong partner can't be farmed). 50 v 50: a result is the average of one pair per opponent, so the banned
  *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
  *     party (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
- *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent, nor
- *     for a game they played while in the silent pool (a release puts their whole rank back, and a ban means they're a cheater too).
- *     Their hidden rating, record and placements stay as played. A pooled player paid for an earlier game keeps it through a release
- *     (the pool's saved rank gains it too). A row waits while its player has no rank in that mode yet (still in placements).
+ *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent,
+ *     nor, in 1 v 1, for a game they played while in the silent pool (a 1 v 1 release puts their whole 1 v 1 rank back, and a ban means
+ *     they're a cheater too). 50 v 50 pays a player pooled then as anyone (the #1139 delta review): no release puts crowd rank points
+ *     back (a pooled player's crowd results move their points as anyone's), and the crowd's release is automatic now, so a victim in a
+ *     pool match is often an honest player released later. Their hidden rating, record and placements stay as played. A pooled player
+ *     paid for an earlier 1 v 1 game keeps it through a release (the pool's saved rank gains it too). A row waits while its player has
+ *     no rank in that mode yet (still in placements).
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
  * PAUSE_POINTS_BACK rests the paying (index.ts, admin.ts).
  */
@@ -36,7 +39,10 @@ const HOUR = 3_600_000;
 /** A mode with rank points, as rank_protection stores it (the same names as ranked_modes and ranked_conduct). */
 export type PointsMode = "1v1" | "crowd" | "squads";
 
-/** SQL: the opponent `opp` was in the silent pool when the game ending at `at` was played (pooled since before it, or a release undid it). */
+/**
+ * SQL: the 1 v 1 opponent `opp` was in the silent pool when the game ending at `at` was played (pooled since before it, or a release
+ * undid it): a 1 v 1 release puts that game back itself. 1 v 1 only: no release puts 50 v 50 rank points back.
+ */
 const pooledThen = (opp: string, at: string, game: string) =>
   `(EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${opp} AND p.since < ${at})
     OR EXISTS (SELECT 1 FROM anticheat_events e WHERE e.user_id = ${opp} AND e.kind = 'undone' AND e.game = ${game}))`;
@@ -47,10 +53,11 @@ const honest = (who: string) =>
 /**
  * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a row already listed stays as it is), for
  * the ban's own write and the schedule's re-listing. 1 v 1: each game where the other side's stored points are below 0, or a placement
- * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for core placementBack of its odds. 50 v 50: each
- * result of the same match (its lobby code, within RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them
- * and moved its player's rank points down: the pair's share, ceil(−rp ÷ opponents). A tie in place is left out (half the place part
- * either way: the pair is near even). Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
+ * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for core placementBack of its odds; never one the
+ * opponent played in the silent pool (`pooledThen`). 50 v 50: each result of the same match (its lobby code, within
+ * RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them and moved its player's rank points down: the
+ * pair's share, ceil(−rp ÷ opponents), pooled then or not (no release gives crowd points back). A tie in place is left out (half the
+ * place part either way: the pair is near even). Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
  */
 export function listOwed(cheater: string, now: number): Stmt[] {
   // (A placement game: core placementBack, 2 × placementLoss × E at most placementLoss, E the loser's expected score from the game's
@@ -84,7 +91,7 @@ export function listOwed(cheater: string, now: number): Stmt[] {
        WHERE c.user_id = ?1 AND c.mode = 'crowd' AND c.online = 1 AND c.lobby IS NOT NULL
          AND r.mode = 'crowd' AND r.online = 1 AND r.user_id != ?1 AND r.rp < 0 AND r.rp_opponents > 0 AND r.placement > c.placement
          AND (c.rp_party IS NULL OR r.rp_party IS NOT c.rp_party)
-         AND ${honest("r.user_id")} AND NOT ${pooledThen("r.user_id", "r.played_at", "''")}`,
+         AND ${honest("r.user_id")}`,
       cheater,
       now,
       RANK_PROTECTION.crowdMatchMs,
@@ -225,7 +232,7 @@ export async function payPointsBackNow(sql: Sql, env: object, now: number, opts:
 /** What a player was given back and hasn't been told yet: the points by mode (1 v 1 first), and the newest give-back's time. */
 export interface PointsBackNotice {
   modes: { mode: PointsMode; points: number }[];
-  /** The newest give-back shown (POST /api/rank-protection/seen marks up to it, so one paid meanwhile still shows next time). */
+  /** The newest give-back shown (POST /api/me/points-back marks up to it, so one paid meanwhile still shows next time). */
   upTo: number;
 }
 
