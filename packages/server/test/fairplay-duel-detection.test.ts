@@ -7,6 +7,7 @@ import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRelevel, duelRun, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { lockPool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -799,6 +800,20 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(await ev(s.sql, s.ann.id)).toEqual([]);
     expect(await rec(s.sql, s.ann.id)).toEqual(kept);
     expect(await poolRow(s.sql, s.ann.id)).toBeNull();
+  });
+
+  it("two locked players' devices hear what anyone's does at a first post: never `settled: true` early (the delta review's D4)", async () => {
+    const s = await pooled(T0);
+    await setCase(s.sql, s.bob.id, "pool", "detection", "1 v 1: a test", T0, null, "1v1");
+    for (const u of [s.ann, s.bob]) expect(await lockPool(s.sql, u.id, T0 + MIN)).toBe(true);
+    const moves = line(2200);
+    const id = await s.play(moves, T0 + 10 * MIN);
+    const req = judgeRequest(id, moves)!;
+    expect(await judgeAsks(s.sql, { id, moves, players: { w: s.ann.id, b: s.bob.id } })).toEqual({ w: req, b: req });
+    // (Settled at once, nobody checks either; each device still hears "not settled", as at a normal game's first post, and nothing's kept.)
+    expect((await row(s.sql, id))!.fair_at).not.toBeNull();
+    for (const u of [s.ann, s.bob]) expect(await post(s.sql, u, id, reports(moves, { w: () => engine, b: human }), T0 + 11 * MIN)).toEqual({ ok: true, settled: false });
+    expect((await row(s.sql, id))!.judged).toBeNull();
   });
 
   it("the release: 10 solid pool games read clean on the deep check; their 1 v 1 record goes back to what it was when pooled, each pool game an `undone` event", async () => {

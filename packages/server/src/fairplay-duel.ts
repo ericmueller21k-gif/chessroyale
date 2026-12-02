@@ -360,10 +360,12 @@ export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unkn
   const row = await sql.first<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id = ?`, b.game);
   const side: Color | null = row?.white_id === user.id ? "w" : row?.black_id === user.id ? "b" : null;
   if (!row || !side) return { ok: false, status: 404, message: "Not found" };
+  // (Locked in the pool: asked as anyone, answered as a game still open is, nothing taken (judgeAsks). Before the settled check: a game
+  // between two locked players settles at once, and `settled: true` at a first post, which a normal game never answers, would tell them
+  // (the #1139 delta review's D4).)
+  if ((await residentsOf(sql, [user.id])).size) return { ok: true, settled: false };
   // (Settled already, or from before the checks: nothing more is taken.)
   if (row.fair_at !== null || row.pre === null) return { ok: true, settled: true };
-  // (Locked in the pool: asked as anyone, answered as anyone, nothing taken. judgeAsks.)
-  if ((await residentsOf(sql, [user.id])).size) return { ok: true, settled: false };
   const version = { engine: versionOf(b.version?.engine, 80), app: versionOf(b.version?.app, 40) };
   return { ok: true, settled: await takeNumbers(sql, row, side, b.reports as Record<string, unknown>, version, now) };
 }
