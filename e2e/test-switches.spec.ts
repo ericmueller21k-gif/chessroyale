@@ -12,6 +12,8 @@ test("a player's test switches are ignored: no menu skipped, no match on window,
   test.setTimeout(2 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await switchesOff(page);
+  // (The Beta Crate's row is listed though none is held: "Show unowned" ticked, Dec 2.)
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1"));
 
   // A player: Boss Battle's START begins the battle with the boss picked (?boss= is a test switch, off for a player).
   await page.goto("/?debug&boss=pig&laststand=1");
