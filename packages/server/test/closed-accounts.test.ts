@@ -1,0 +1,348 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PAYMENTS } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
+import { esc, handleAdmin } from "../src/admin.ts";
+import { decide } from "../src/fairplay.ts";
+import { PAY_LINES, eraseAccount, handlePaymentsAdmin, reopen } from "../src/payments-admin.ts";
+import { answerBand, chargeback, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * Closed accounts' last pieces (Dec 2; docs/decisions/2026-12-02-closed-accounts.md; docs/areas/payments.md): a closed account is erased
+ * as "Delete account" erases it once its PAYMENTS.closed.keepDays days pass (the Worker's schedule); an admin can download or erase a
+ * closed or banned account's data (the Payments tab and fair play's case page); and others see a closed account as a deleted one.
+ */
+
+// (The ops page and the Worker import the engine server's Container, which needs the Workers runtime.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
+afterEach(() => vi.useRealTimers());
+
+const DAY = 86_400_000;
+const KEEP = PAYMENTS.closed.keepDays * DAY;
+const T0 = Date.UTC(2026, 11, 2, 12, 0);
+const ERIC = "admin:eric@example.com";
+const pack = (coins: number) => PAYMENTS.packs.find((p) => p.coins === coins)!;
+
+async function world() {
+  const { sql, db, d1 } = memoryDb();
+  await ensureSchema(sql, d1);
+  return { sql, db, d1 };
+}
+/** A signed-in account that may buy (its band answered 18+). */
+async function signedIn(sql: Sql, email: string, now = T0) {
+  const user = await signInWithIdentity(sql, (await createGuest(sql, now, email.split("@")[0]!)).user, "email", email, {}, now);
+  expect(await answerBand(sql, user.id, "18+", "US", now)).toMatchObject({ ok: true });
+  return user;
+}
+/** A pack bought and paid at `now`, as PR 8's checkout and webhook will. */
+async function buy(sql: Sql, user: User, coins: number, session: string, now = T0): Promise<string> {
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  const p = pack(coins);
+  const paid = { id: session, paid: true, subtotalCents: p.cents, taxCents: 12, currency: "usd", paymentIntent: `pi_${session}`, cardCountry: "US" };
+  expect(await creditPurchase(sql, paid, now)).toMatchObject({ ok: true, credited: "now", coins });
+  return orderNumber(session);
+}
+/** An account closed by its 2nd chargeback at `at` (two purchases, each charged back), as PR 9 closes one. */
+async function closed(sql: Sql, email: string, at = T0) {
+  const u = await signedIn(sql, email, at - 10);
+  const tag = email.split("@")[0]!;
+  await buy(sql, u, 200, `cs_test_${tag}_1`, at - 5);
+  await buy(sql, u, 200, `cs_test_${tag}_2`, at - 4);
+  await chargeback(sql, { session: `cs_test_${tag}_1` }, at - 1);
+  expect(await chargeback(sql, { session: `cs_test_${tag}_2` }, at)).toMatchObject({ closed: true });
+  return u;
+}
+const exists = async (sql: Sql, id: string) => !!(await sql.first("SELECT 1 AS ok FROM users WHERE id = ?", id));
+const logRows = (sql: Sql, action: string) => sql.all<{ at: number; by: string; user_id: string; action: string; detail: string }>("SELECT at, by, user_id, action, detail FROM payments_log WHERE action = ? ORDER BY id", action);
+const dayStart = (t: number) => t - (t % DAY);
+const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** Every table and column holding `id` exactly: what's left naming the account. */
+async function rowsNaming(sql: Sql, id: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const { name } of await sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
+    for (const c of await sql.all<{ name: string }>(`SELECT name FROM pragma_table_info('${name}')`)) {
+      if ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM "${name}" WHERE "${c.name}" = ?`, id))?.n) out.push(`${name}.${c.name}`);
+    }
+  }
+  return out;
+}
+/** `sql`, with `then` run once just after the first read whose SQL has `marker` in it: a change landing between a read and its write. */
+function afterRead(sql: Sql, marker: string, then: () => Promise<unknown>): Sql {
+  let fired = false;
+  const hook = async <T>(rows: T, q: string): Promise<T> => {
+    if (!fired && q.includes(marker)) (fired = true), await then();
+    return rows;
+  };
+  return {
+    run: (q, ...p) => sql.run(q, ...p),
+    batch: (s) => sql.batch(s),
+    first: async <T>(q: string, ...p: unknown[]) => hook(await sql.first<T>(q, ...p), q),
+    all: async <T>(q: string, ...p: unknown[]) => hook(await sql.all<T>(q, ...p), q),
+  };
+}
+const CASE_READ = "FROM fairplay_cases WHERE user_id = ?";
+
+describe("a closed account is erased once its 90 days pass (the Worker's schedule)", () => {
+  it("day 90 to the millisecond, where Reopen stops: erased as Delete account erases it; the moment before, kept and Reopen still works", async () => {
+    const { sql } = await world();
+    const wes = await closed(sql, "wes@example.com");
+    const forgot: string[] = [];
+    const forget = async (id: string) => void forgot.push(id);
+    // The moment before: kept (Reopen's window is still open).
+    expect(await eraseClosed(sql, T0 + KEEP - 1, forget)).toEqual({ erased: 0, failed: 0 });
+    expect(await exists(sql, wes.id)).toBe(true);
+    // Day 90 exactly: Reopen is refused (its write's own guard), and the schedule erases it.
+    expect(await reopen(sql, ERIC, wes.id, T0 + KEEP)).toBe(PAY_LINES.pastKeep(T0));
+    expect(await eraseClosed(sql, T0 + KEEP, forget)).toEqual({ erased: 1, failed: 0 });
+    // Nothing anywhere names the account: as Delete account leaves it.
+    expect(await rowsNaming(sql, wes.id)).toEqual([]);
+    expect(forgot).toEqual([wes.id]);
+    // Its sales records stay, as the shared deleted account's, without their ledger ref, their days only.
+    const kept = await sql.all<{ user_id: string; ref: string | null; status: string }>("SELECT user_id, ref, status FROM purchases WHERE session_id LIKE 'cs_test_wes_%' ORDER BY session_id");
+    expect(kept).toEqual([
+      { user_id: "deleted", ref: null, status: "disputed" },
+      { user_id: "deleted", ref: null, status: "disputed" },
+    ]);
+    expect(await sql.all("SELECT user_id, comment FROM refunds WHERE session_id LIKE 'cs_test_wes_%'")).toEqual([
+      { user_id: "deleted", comment: null },
+      { user_id: "deleted", comment: null },
+    ]);
+    // The erase logged by the schedule, as the deleted account's, with only its day.
+    expect(await logRows(sql, "erase")).toEqual([{ at: dayStart(T0 + KEEP), by: "schedule", user_id: "deleted", action: "erase", detail: "90 days after its closing: erased as Delete account erases it" }]);
+    // Run again: nothing more.
+    expect(await eraseClosed(sql, T0 + KEEP + DAY, forget)).toEqual({ erased: 0, failed: 0 });
+    expect(await logRows(sql, "erase")).toHaveLength(1);
+  });
+
+  it("the same as Delete account: the tables it leaves match a twin account deleted by its player", async () => {
+    const { sql } = await world();
+    const a = await closed(sql, "ann@example.com");
+    const b = await closed(sql, "bob@example.com");
+    const shape = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          (await sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map(
+            async ({ name }) => [name, (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM "${name}"`))!.n] as const,
+          ),
+        ),
+      );
+    const before = await shape();
+    // The player's own Delete account on one, the schedule's erase on the other: each takes the same rows away.
+    const user = (await sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", b.id))!;
+    await deleteAccount(sql, user, T0 + KEEP);
+    const afterDelete = await shape();
+    expect(await eraseClosed(sql, T0 + KEEP)).toEqual({ erased: 1, failed: 0 });
+    const afterErase = await shape();
+    const change = (x: Record<string, number>, y: Record<string, number>) => Object.fromEntries(Object.keys(y).map((k) => [k, y[k]! - x[k]!]).filter(([, d]) => d !== 0));
+    // (The erase's own log row is the one difference.)
+    expect(change(afterDelete, afterErase)).toEqual({ ...change(before, afterDelete), payments_log: 1 });
+    expect(await rowsNaming(sql, a.id)).toEqual([]);
+  });
+
+  it("idempotent: two runs at once erase it once, with one log row", async () => {
+    const { sql } = await world();
+    const cy = await closed(sql, "cy@example.com");
+    const runs = await Promise.all([eraseClosed(sql, T0 + KEEP), eraseClosed(sql, T0 + KEEP)]);
+    expect(runs.reduce((n, r) => n + r.erased, 0)).toBe(1);
+    expect(runs.reduce((n, r) => n + r.failed, 0)).toBe(0);
+    expect(await exists(sql, cy.id)).toBe(false);
+    expect(await logRows(sql, "erase")).toHaveLength(1);
+  });
+
+  it("reopened between the run's read and its batch (a Reopen whose clock read just before the 90 days): refused, nothing changes", async () => {
+    const { sql } = await world();
+    const di = await closed(sql, "di@example.com");
+    // (The Reopen's write lands after the run read the account as due: its own guard passed on its own clock.)
+    const racy = afterRead(sql, CASE_READ, () => sql.run("UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE id = ?", di.id));
+    expect(await eraseClosed(racy, T0 + KEEP)).toEqual({ erased: 0, failed: 0 });
+    expect(await exists(sql, di.id)).toBe(true);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ?", di.id)).toEqual({ n: 2 });
+    expect(await logRows(sql, "erase")).toEqual([]);
+  });
+
+  it("banned too: fair play's file stays while the ban stands, its log naming the schedule; a ban landing mid-erase is read again", async () => {
+    const { sql } = await world();
+    const ed = await closed(sql, "ed@example.com");
+    expect(await decide(sql, ed.id, "ban", ERIC, "engine moves, 2 matches", T0 + DAY)).toEqual({ ok: true, status: "banned" });
+    // Another, banned between the run's read of its case and its batch: the batch is refused, read again, and the file kept.
+    const fay = await closed(sql, "fay@example.com", T0 + 1);
+    const racy = afterRead(sql, CASE_READ, () => decide(sql, fay.id, "ban", ERIC, "engine moves, 3 matches", T0 + 2 * DAY));
+    expect(await eraseClosed(sql, T0 + KEEP)).toEqual({ erased: 1, failed: 0 });
+    expect(await eraseClosed(racy, T0 + KEEP + 1)).toEqual({ erased: 1, failed: 0 });
+    for (const u of [ed, fay]) {
+      expect(await exists(sql, u.id)).toBe(false);
+      expect((await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", u.id))?.status).toBe("banned");
+      expect(await sql.all("SELECT kind FROM fairplay_identities WHERE user_id = ?", u.id)).toEqual([{ kind: "email" }]);
+      expect(await sql.all("SELECT by, reason FROM fairplay_log WHERE user_id = ? AND action = 'account deleted'", u.id)).toEqual([
+        { by: "schedule", reason: "erased 90 days after it was closed; its case, log, hashed identities and device markers are kept" },
+      ]);
+    }
+  });
+
+  it("at most PAYMENTS.closed.erasePerRun a run, the oldest closing first", async () => {
+    const { sql } = await world();
+    const per = PAYMENTS.closed.erasePerRun;
+    const users = [];
+    for (let i = 0; i < per + 2; i++) users.push(await closed(sql, `p${i}@example.com`, T0 + (per + 2 - i) * 1000));
+    const now = T0 + KEEP + DAY;
+    expect(await eraseClosed(sql, now)).toEqual({ erased: per, failed: 0 });
+    // The two closed first (the last two made) and three more went; two of the newest are left.
+    const left = await sql.all<{ id: string }>("SELECT id FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at");
+    expect(left.map((r) => r.id)).toEqual([users[1]!.id, users[0]!.id]);
+    expect(await eraseClosed(sql, now)).toEqual({ erased: 2, failed: 0 });
+  });
+
+  it("wired in: the Worker's 15-minute schedule erases a closed account past its 90 days and leaves a younger one", async () => {
+    vi.useFakeTimers();
+    const { default: worker } = await import("../src/index.ts");
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const now = Date.now();
+    const old = await signedIn(sql, "old@example.com", now - KEEP - DAY);
+    const young = await signedIn(sql, "young@example.com", now - KEEP - DAY);
+    await sql.run("UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", now - KEEP - 1, old.id);
+    await sql.run("UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", now - KEEP + DAY, young.id);
+    const pending: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => void pending.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+    const ASSETS = { fetch: async () => new Response("{}") } as unknown as Fetcher;
+    const quiet = [vi.spyOn(console, "log").mockImplementation(() => undefined), vi.spyOn(console, "error").mockImplementation(() => undefined)];
+    await worker.scheduled({ scheduledTime: now } as ScheduledController, { DB: d1, ASSETS, ENGINE: {} } as never, ctx);
+    while (pending.length) {
+      let done = false;
+      void pending.shift()!.finally(() => (done = true));
+      while (!done) await vi.advanceTimersByTimeAsync(1_000);
+    }
+    for (const q of quiet) q.mockRestore();
+    expect(await exists(sql, old.id)).toBe(false);
+    expect(await exists(sql, young.id)).toBe(true);
+  });
+});
+
+describe("Download and Erase for a closed or banned account (the Payments tab and fair play's case page)", () => {
+  async function site() {
+    const w = await world();
+    const eric = await signedIn(w.sql, "eric@example.com");
+    const env = { DB: w.d1, ADMIN_EMAILS: "Eric@Example.com", FAIRPLAY_REVIEW_TOKEN: "test-review-token-0123456789" };
+    const cookie = async (u: User) => `hc_session=${await createSession(w.sql, u.id, Date.now())}`;
+    const call = (path: string, init: RequestInit & { cookie?: string } = {}) =>
+      handlePaymentsAdmin(new Request(`https://hunchess.test${path}`, { ...init, headers: { ...(init.cookie ? { cookie: init.cookie } : {}), ...(init.headers ?? {}) } }), env);
+    const post = (id: string, fields: Record<string, string>, c: string, origin = "https://hunchess.test") =>
+      call(`/admin/payments/account/${id}`, { method: "POST", body: new URLSearchParams(fields), cookie: c, headers: { origin, "content-type": "application/x-www-form-urlencoded" } });
+    const casePage = async (id: string, c: string) => (await handleAdmin(new Request(`https://hunchess.test/admin/fairplay/case/${id}`, { headers: { cookie: c } }), env))!;
+    return { ...w, eric, env, call, post, casePage, ericCookie: await cookie(eric), cookie };
+  }
+  const noteOf = (r: Response) => new URL(r.headers.get("location")!).searchParams.get("note");
+  const pathOf = (r: Response) => new URL(r.headers.get("location")!).pathname;
+
+  it("shown beside Reopen on every account: greyed with why for an open one and a deleted one, live for a closed one, each asked first", async () => {
+    const w = await site();
+    const now = Date.now();
+    const open = await signedIn(w.sql, "open@example.com", now);
+    const shut = await closed(w.sql, "shut@example.com", now - DAY);
+    const page = async (id: string) => (await (await w.call(`/admin/payments/account/${id}`, { cookie: w.ericCookie }))!.text()).replace(/\n/g, "");
+    const openHtml = await page(open.id);
+    expect(openHtml).toContain(`<button class="" disabled>Download data</button><span class="muted">${esc(PAY_LINES.dataOpen)}</span>`);
+    expect(openHtml).toContain(`<button class="ban" disabled>Erase</button><span class="muted">${esc(PAY_LINES.dataOpen)}</span>`);
+    // (After Reopen, in the Actions card.)
+    expect(openHtml.indexOf("Download data")).toBeGreaterThan(openHtml.indexOf(">Reopen<"));
+    const shutHtml = await page(shut.id);
+    expect(shutHtml).toContain(
+      `data-confirm="${esc("Download everything kept about shut? It's the file Download my data gives. Support emails it only to the account's verified owner. The download is logged with your name.")}"><input type="hidden" name="action" value="download"><input type="hidden" name="from" value="payments"><button class="">Download data</button>`,
+    );
+    expect(shutHtml).toContain(
+      `data-confirm="${esc("Erase shut's account now? Everything is erased as Delete account erases it, and it can't be reopened. Sales records stay, naming nobody.")}"><input type="hidden" name="action" value="erase"><input type="hidden" name="from" value="payments"><button class="ban">Erase</button>`,
+    );
+    // A deleted account's kept sale: greyed, as there's nothing of it left.
+    const sale = await buy(w.sql, await signedIn(w.sql, "gone@example.com", now), 200, "cs_test_gone_1", now);
+    const gone = (await w.sql.first<{ id: string }>("SELECT id FROM users WHERE email = 'gone@example.com'"))!;
+    await deleteAccount(w.sql, (await w.sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", gone.id))!, now);
+    const keptHtml = (await (await w.call(`/admin/payments/account/deleted?order=${sale}`, { cookie: w.ericCookie }))!.text()).replace(/\n/g, "");
+    expect(keptHtml).toContain(`<button class="ban" disabled>Erase</button><span class="muted">${esc(PAY_LINES.dataGone)}</span>`);
+  });
+
+  it("Download: the file Download my data gives, logged with the admin; an open account's refused with why, nothing logged", async () => {
+    const w = await site();
+    const now = Date.now();
+    const shut = await closed(w.sql, "shut@example.com", now - DAY);
+    const open = await signedIn(w.sql, "open@example.com", now);
+    const r = (await w.post(shut.id, { action: "download", from: "payments" }, w.ericCookie))!;
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-disposition")).toBe(`attachment; filename="hunchess-data-${shut.id}-${dayOf(now)}.json"`);
+    const file = (await r.json()) as Record<string, unknown>;
+    const mine = await accountDownload(w.sql, (await w.sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", shut.id))!, now);
+    // The same file as the player's own (its every part), with its account and purchases, and this download in the admins' log.
+    expect(Object.keys(file)).toEqual(Object.keys(mine));
+    expect(file.account).toMatchObject({ id: shut.id, email: "shut@example.com", chargebacks: 2, closed_reason: "chargebacks" });
+    expect((file.purchases as { purchases: unknown[] }).purchases).toHaveLength(2);
+    expect(await logRows(w.sql, "download")).toEqual([{ at: expect.any(Number), by: ERIC, user_id: shut.id, action: "download", detail: `the account's data (closed ${dayOf(now - DAY)}), for its owner` }]);
+    // An open account: back to its page with why; nothing logged.
+    const no = (await w.post(open.id, { action: "download", from: "payments" }, w.ericCookie))!;
+    expect(no.status).toBe(303);
+    expect([pathOf(no), noteOf(no)]).toEqual([`/admin/payments/account/${open.id}`, PAY_LINES.dataOpen]);
+    expect(await logRows(w.sql, "download")).toHaveLength(1);
+  });
+
+  it("Erase a closed account at once (within its 90 days): erased as Delete account erases it, logged with the admin, the list says so", async () => {
+    const w = await site();
+    const now = Date.now();
+    const shut = await closed(w.sql, "shut@example.com", now - DAY);
+    const r = (await w.post(shut.id, { action: "erase", from: "payments" }, w.ericCookie))!;
+    expect(r.status).toBe(303);
+    expect([pathOf(r), noteOf(r)]).toEqual(["/admin/payments", "Erased shut's account, as Delete account erases it. Its sales records stay, naming nobody."]);
+    expect(await rowsNaming(w.sql, shut.id)).toEqual([]);
+    expect(await logRows(w.sql, "erase")).toEqual([
+      { at: dayStart(now), by: ERIC, user_id: "deleted", action: "erase", detail: `closed ${dayOf(now - DAY)} (chargebacks): erased at once, as Delete account erases it` },
+    ]);
+    // Pressed again: nothing left to erase; back to the list with why.
+    const again = (await w.post(shut.id, { action: "erase", from: "payments" }, w.ericCookie))!;
+    expect([pathOf(again), noteOf(again)]).toEqual(["/admin/payments", PAY_LINES.dataGone]);
+    expect(await logRows(w.sql, "erase")).toHaveLength(1);
+  });
+
+  it("Erase a banned account from fair play's case page: fair play's file stays while the ban stands, its log names the admin; back to the case", async () => {
+    const w = await site();
+    const now = Date.now();
+    const cat = await signedIn(w.sql, "cat@example.com", now);
+    expect(await decide(w.sql, cat.id, "ban", ERIC, "engine moves, 2 matches", now)).toEqual({ ok: true, status: "banned" });
+    // The case page has the card, live (banned), posting to the Payments tab's route and back.
+    const before = (await (await w.casePage(cat.id, w.ericCookie)).text()).replace(/\n/g, "");
+    expect(before).toContain("<h2>Account data</h2>");
+    expect(before).toContain(
+      `<form class="row" method="post" action="/admin/payments/account/${cat.id}" data-confirm="${esc("Erase cat's account now? Everything is erased as Delete account erases it, and it can't be reopened. Sales records stay, naming nobody. Fair play's file on it stays while the ban stands.")}"><input type="hidden" name="action" value="erase"><input type="hidden" name="from" value="fairplay"><button class="ban">Erase</button>`,
+    );
+    const r = (await w.post(cat.id, { action: "erase", from: "fairplay" }, w.ericCookie))!;
+    expect([pathOf(r), noteOf(r)]).toEqual([
+      `/admin/fairplay/case/${cat.id}`,
+      "Erased cat's account, as Delete account erases it. Its sales records stay, naming nobody. Fair play's file on it stays (its case, log, hashed identities and device markers).",
+    ]);
+    expect(await exists(w.sql, cat.id)).toBe(false);
+    expect((await w.sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", cat.id))?.status).toBe("banned");
+    expect(await w.sql.all("SELECT by, reason FROM fairplay_log WHERE user_id = ? AND action = 'account deleted'", cat.id)).toEqual([
+      { by: ERIC, reason: "an admin erased the account; its case, log, hashed identities and device markers are kept" },
+    ]);
+    expect(await logRows(w.sql, "erase")).toEqual([{ at: dayStart(now), by: ERIC, user_id: "deleted", action: "erase", detail: "banned: erased at once, as Delete account erases it" }]);
+    // The case page now: the account deleted, its card greyed.
+    const after = (await (await w.casePage(cat.id, w.ericCookie)).text()).replace(/\n/g, "");
+    expect(after).toContain("the account was deleted; its fair-play file is kept");
+    expect(after).toContain(`<button class="ban" disabled>Erase</button><span class="muted">${esc(PAY_LINES.dataGone)}</span>`);
+  });
+
+  it("refused when the account changed meanwhile (reopened, or the ban lifted), and for anyone but an admin or from another site", async () => {
+    const w = await site();
+    const now = Date.now();
+    const dee = await closed(w.sql, "dee@example.com", now - DAY);
+    const racy = afterRead(w.sql, CASE_READ, () => reopen(w.sql, "admin:other@example.com", dee.id, now));
+    expect(await eraseAccount(racy, ERIC, dee.id, now)).toEqual({ erased: false, keptFairPlay: false, message: PAY_LINES.eraseChanged });
+    expect(await exists(w.sql, dee.id)).toBe(true);
+    expect(await logRows(w.sql, "erase")).toEqual([]);
+    // A player's POST: not found; another site's: refused. Nothing erased either way.
+    const eve = await closed(w.sql, "eve@example.com", now - DAY);
+    const pat = await signedIn(w.sql, "pat@example.com", now);
+    expect((await w.post(eve.id, { action: "erase" }, await w.cookie(pat)))!.status).toBe(404);
+    expect((await w.post(eve.id, { action: "erase" }, w.ericCookie, "https://evil.test"))!.status).toBe(403);
+    expect((await w.post(eve.id, { action: "download" }, await w.cookie(pat)))!.status).toBe(404);
+    expect(await exists(w.sql, eve.id)).toBe(true);
+    expect(await logRows(w.sql, "download")).toEqual([]);
+  });
+});
