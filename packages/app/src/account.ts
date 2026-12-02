@@ -45,6 +45,8 @@ export interface Profile {
   admin?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
+  /** Rank Protection (the server's rank-protection.ts): rank points given back since you last looked, by mode; shown once (PointsBackNotice). */
+  pointsBack?: PointsBack;
   /** Chat is on for this account (its opt-in, off by default; a guest's is on the device: chat-on.ts). */
   chatOn?: boolean;
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf). Missing from an older server. */
@@ -55,6 +57,8 @@ export interface Profile {
   emails?: EmailChoices;
   /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
   guest?: { crowdPlayed: boolean };
+  /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
+  chargebackNotice?: true;
 }
 
 /** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
@@ -72,6 +76,26 @@ export interface ChatNotice {
   until: number | null;
   /** The moderator's words to you, if any. */
   note: string | null;
+}
+
+/** Rank points given back to you because an opponent was banned for unfair play, by mode (components/ChatNotice.tsx PointsBackNotice). */
+export interface PointsBack {
+  modes: { mode: "1v1" | "crowd" | "squads"; points: number }[];
+  /** The newest give-back in it: "seen" marks up to it, so one given back since still shows next time. */
+  upTo: number;
+}
+
+const MODE_NAMES: Record<PointsBack["modes"][number]["mode"], string> = { "1v1": "1 v 1", crowd: "50 v 50", squads: "Squads" };
+
+/**
+ * Rank Protection's notice (Eric, Dec 1: "they'll get a message that just says a recent player was flagged for unfair play, and you've
+ * been rewarded back some points. We won't tell them who"): the points summed, by mode when there's more than one.
+ */
+export function pointsBackLine(back: PointsBack): string {
+  const n = (p: number) => `${p} rank ${p === 1 ? "point" : "points"}`;
+  const parts = back.modes.map((m, i) => `${i === 0 ? n(m.points) : m.points} in ${MODE_NAMES[m.mode]}`);
+  const given = back.modes.length === 1 ? n(back.modes[0]!.points) : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `A recent opponent was found playing unfairly. You've been given back ${given}.`;
 }
 
 export interface AccountState {
@@ -529,6 +553,15 @@ export async function chatNoticeSeen(): Promise<void> {
     set({ profile: { ...p, chatMod: rest.block ? rest : undefined } });
   }
   await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+}
+
+/** You've read Rank Protection's notice (its OK): it goes from your profile here, and on the server up to the give-backs it showed. */
+export async function pointsBackSeen(): Promise<void> {
+  const p = state.profile;
+  if (!p?.pointsBack) return;
+  const { upTo } = p.pointsBack;
+  set({ profile: { ...p, pointsBack: undefined } });
+  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
 }
 
 let chatReadAt = -Infinity;

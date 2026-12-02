@@ -355,6 +355,17 @@ describe("mode ranks: placements, peak, wins", () => {
     expect(lost.next.ladder).toBe(start.ladder! + lost.change.points!);
   });
 
+  it("never below Wood 5 0, and the points are what the ladder really moved (Rank Protection gives back the stored points: the review of #1143, 3)", () => {
+    const low = { ...settled(1500), ladder: 3 };
+    const lost = modeMatch(low, [{ rating: { rating: 1500, rd: 60 }, score: 0 }], { first: false }, NOW, "crowd")!;
+    expect(modeMatch(settled(1500), [{ rating: { rating: 1500, rd: 60 }, score: 0 }], { first: false }, NOW, "crowd")!.change.points!).toBeLessThan(-3);
+    expect(lost.change.points).toBe(-3);
+    expect(lost.next.ladder).toBe(0);
+    const again = modeMatch(lost.next, [{ rating: { rating: 1500, rd: 60 }, score: 0 }], { first: false }, NOW, "crowd")!;
+    expect(Object.is(again.change.points, 0)).toBe(true);
+    expect(again.next.ladder).toBe(0);
+  });
+
   it("the shown rank uses the mode's placements", () => {
     const one = modeMatch(newModeRecord("squads"), [{ rating: { rating: 1500, rd: 60 }, score: 1 }], { first: true }, NOW, "squads")!;
     expect(one.change.after.label).toBe(`Placement 1/${MODE_RANKS.squads.placements}`);

@@ -12,7 +12,7 @@
  * against its own bar. Within Maia's range the deep check's numbers replace the devices' for the games it read; past it a game it read is
  * read twice, as the devices' numbers and as its own, and the higher level stands (`deep.inRange`; the #1127 review's S2).
  */
-import { FAIRPLAY, RANKED_1V1 } from "./settings.ts";
+import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { matchPerf, nearBest, skipReason, type FairMove, type SkipReason } from "./fairplay.ts";
 
 /** One of a player's moves in a ranked 1 v 1 game, as checked: by the judge's search (both devices, or our program), or by the deep check. */
@@ -72,6 +72,8 @@ export interface DuelGameInput {
    * devices' (`deep.inRange`, the #1127 review's S2); past it the game is also read with these, and the higher level stands (#1126's S4).
    */
   deep?: readonly DuelMove[];
+  /** The deep check still means to read it (queued, not given up): the pool's release waits for it (anticheat decide.ts poolRead). */
+  deepWait?: boolean;
   /** Their result (1, ½, 0), and their and the opponent's hidden ratings before the game (null: not known, an older game). */
   score: number | null;
   rating: number | null;
@@ -554,7 +556,7 @@ export function duelClocks(baseMs: number, incrementMs: number, times: readonly 
   });
 }
 
-/** A player's timing over some games (core duelTiming): each part null when there are too few moves to read it. */
+/** A player's timing over some games (anticheat duelTiming): each part null when there are too few moves to read it. */
 export interface DuelTiming {
   /** Moves read (played with time to think, past move 8), and those with a loss read (not decided nor forced). */
   moves: number;

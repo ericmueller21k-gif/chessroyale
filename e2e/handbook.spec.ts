@@ -4,7 +4,8 @@ import { test } from "./helpers.ts";
 /**
  * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): it replaced the FAQ and the legal pages. Reached from
  * Settings' one row, a phone's "Chess first ⓘ" under the wordmark, a computer's side menu (and its Chess first line); Chess first is
- * its first section; /privacy, /terms and /copyright land on their sections, and an old FAQ deep link on the section that took it over.
+ * its first section; /privacy, /terms, /copyright, /refunds, /prices and /contact land on their sections, and an old FAQ deep link on
+ * the section that took it over.
  */
 
 const phone = () => test.info().project.name === "phone";
@@ -23,11 +24,11 @@ test("Settings: one Handbook row (no mode, privacy, terms or copyright rows); Ch
   await expect(page.getByRole("heading", { level: 1, name: "HunChess Handbook" })).toBeVisible();
   await expect(page).toHaveURL(/\/handbook$/);
 
-  // The contents: Chess first first, the privacy policy and the terms last; every link points at something on the page.
+  // The contents: Chess first first, the privacy policy, the terms and Contact last; every link points at something on the page.
   const toc = page.getByRole("navigation", { name: "Contents" });
   const names = await toc.locator("a").allTextContents();
   expect(names[0]).toBe("Chess first");
-  expect(names.slice(-2)).toEqual(["Privacy policy", "Terms of service"]);
+  expect(names.slice(-3)).toEqual(["Privacy policy", "Terms of service", "Contact"]);
   for (const h of await toc.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))) expect(await page.locator(h).count(), h).toBe(1);
   const first = await page.locator("section h2").first().textContent();
   expect(first).toContain("Chess first");
@@ -91,7 +92,7 @@ test("a computer's side menu: the Handbook near the top", async ({ page }) => {
   await expect(page.locator(".fd-side").getByRole("button", { name: "Handbook" })).toHaveAttribute("aria-current", "page");
 });
 
-test("/privacy, /terms and /copyright land on their sections; an old FAQ deep link on the section that took it over; Back from an address goes home", async ({ page }) => {
+test("/privacy, /terms, /copyright, /refunds, /prices and /contact land on their sections; an old FAQ deep link on the section that took it over; Back from an address goes home", async ({ page }) => {
   test.skip(!phone(), "one run is enough");
   await page.goto("/privacy");
   await landsOn(page, "hb-privacy");
@@ -109,6 +110,17 @@ test("/privacy, /terms and /copyright land on their sections; an old FAQ deep li
   await page.goto("/copyright");
   await landsOn(page, "hb-copyright");
   await expect(page.locator("#hb-copyright + p")).toContainText("Is someone using your likeness or your work?");
+  // The payments pages (PR 11, Dec 2), and the terms' own link to the refund policy jumps there.
+  await page.goto("/refunds");
+  await landsOn(page, "hb-refunds");
+  await page.goto("/prices");
+  await landsOn(page, "hb-prices");
+  await expect(page.locator("section[aria-labelledby=hb-prices] table")).toContainText("$1.99");
+  await page.goto("/contact");
+  await landsOn(page, "hb-contact");
+  await expect(page.locator("section[aria-labelledby=hb-contact]")).toContainText("Never send your card number or a sign-in code.");
+  await page.locator("#hb-buying ~ ul").getByRole("link", { name: "refund policy" }).click();
+  await landsOn(page, "hb-refunds");
   // The FAQ's old links: the God King's Last Stand, a boss's block.
   await page.goto("/faq#faq-last-stand");
   await landsOn(page, "hb-god-king");

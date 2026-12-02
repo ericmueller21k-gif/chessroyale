@@ -36,6 +36,7 @@ import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
+import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -62,9 +63,9 @@ const DAY = 86_400_000;
 
 /** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
 const RESULT_COLUMNS =
-  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
+  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp";
+const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 
 export const ACCOUNT_STORES: AccountStore[] = [
   {
@@ -75,18 +76,28 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => (u.email ? [stmt("DELETE FROM email_codes WHERE email = ?", u.email)] : []),
   },
   {
+    // Rank Protection's points back (rank-protection.ts): each time rank points were given back to the player (when, the mode, how
+    // many; never the match or whose ban it was). Deleting: they go. Before the results and ranked games below lose the account's name:
+    // an account fair play keeps the case of (banned, in review or pooled) lists what its opponents lost to it, paid if a person bans it.
+    name: "rankProtection",
+    tables: ["rank_protection"],
+    export: (sql, u) => pointsBackDownload(sql, u.id),
+    erase: (u, { now, keepFairPlay }) => pointsBackErase(u.id, keepFairPlay, now),
+  },
+  {
     name: "results",
     tables: ["results"],
     export: (sql, u) => all(sql, `SELECT ${RESULT_COLUMNS} FROM results WHERE user_id = ? ORDER BY played_at, id`, u.id),
     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
-    // game's id) or the player (the rating, a 50 v 50's rank points).
+    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' count and party), and no rank
+    // still to come (`rank_wait`).
     erase: (u) => [
       stmt(
         `INSERT INTO results (user_id, ${KEPT_RESULT})
          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL
+           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL
          FROM results WHERE user_id = ? ORDER BY random()`,
         DELETED_ID,
         u.id,
@@ -206,10 +217,11 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
-    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. Deleting: both are sales records,
-    // kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (above), the refunds here, without the comment.
+    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
+    // (PR 10's log: what and when, never who). Deleting: both are sales records, kept for tax as DELETED_ID's, naming nobody: the purchases
+    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day.
     name: "purchases",
-    tables: ["purchases", "refunds"],
+    tables: ["purchases", "refunds", "payments_log"],
     export: (sql, u) => purchasesDownload(sql, u.id),
     erase: (u) => refundsErase(u.id, DELETED_ID),
   },
@@ -303,10 +315,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag, the 1 v 1 level and its rating trail) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
-    // says so). The boss results guard's go with the account whatever its case (fairplay-bosses.ts: never a ban or the pool's).
+    // battles and flag, the 1 v 1 level and its rating trail, the silent pool's row and Rank Protection's events) are left out, as they'd
+    // show how cheating is found: a person answers a request for them (the privacy policy says so). The boss results guard's go with the
+    // account whatever its case (fairplay-bosses.ts: never a ban or the pool's). The pool's row and the events (HunChess AntiCheat,
+    // fairplay-pool.ts) outlive the account with its case (banned, in review or pooled: a person can still decide it, and a ban's points
+    // back still reach the players it beat); otherwise they go, and another player's event names nobody in its place.
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "anticheat_pool", "anticheat_events"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
@@ -317,7 +332,12 @@ export const ACCOUNT_STORES: AccountStore[] = [
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
       ];
-      if (!keepFairPlay) return [...gone, ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id))];
+      if (!keepFairPlay)
+        return [
+          ...gone,
+          ...["fairplay_cases", "fairplay_log", "fairplay_identities", "fairplay_devices", "anticheat_pool", "anticheat_events"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+          stmt("UPDATE anticheat_events SET opp = NULL WHERE opp = ?", u.id),
+        ];
       // Banned, in review or pooled: the file outlives the account, with its identities as they are now (each in its own row;
       // a ban's are already there), so a new account made with one is caught (banCheck).
       return [

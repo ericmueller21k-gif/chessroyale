@@ -1,4 +1,5 @@
-import { FAIRPLAY, bossDef, bossVerdict, referenceStrength, type BossBattle, type BossKind, type BossOutcome, type BossVerdict, type KnownStrength } from "@chessroyale/core";
+import { FAIRPLAY, bossDef } from "@chessroyale/core";
+import { bossVerdict, referenceStrength, type BossBattle, type BossKind, type BossOutcome, type BossVerdict, type KnownStrength } from "@chessroyale/anticheat";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FAIRPLAY, atBanBar, bossCounts, bossVerdict, floorBossCount, floorStrength, guardStrength, honestWinChance, looksHuman, oneIn, tailLog10, type BossBattle, type ReleaseInput } from "../src/index.ts";
+import { FAIRPLAY, floorBossCount, floorStrength } from "@chessroyale/core";
+import { atBanBar, bossCounts, bossVerdict, guardStrength, honestWinChance, looksHuman, oneIn, tailLog10, type BossBattle, type ReleaseInput } from "../src/index.ts";
 
 /**
  * The boss results guard (Eric, Nov 29; FAIRPLAY.bosses; docs/decisions/2026-11-30-boss-results-guard.md) and the way out of the engine

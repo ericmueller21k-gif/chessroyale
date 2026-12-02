@@ -1,40 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  FAIRPLAY,
-  RANKED_1V1,
-  duelAnchor,
-  duelAnchorLevel,
-  duelAboveBar,
-  duelAboveDrift,
-  duelCheat,
-  duelDeepOrder,
-  duelDeepTier,
-  duelFastGame,
-  duelFinds,
-  duelFullTop,
-  duelGameAbove,
-  duelGameAnchored,
-  duelGameLevel,
-  duelGameSignals,
-  duelHonest,
-  duelHumanClasses,
-  duelLevel,
-  duelMistakes,
-  duelRatios,
-  duelMixture,
-  duelMoveRatio,
-  duelOutcome,
-  duelClocks,
-  duelSecondChances,
-  duelSpeedOf,
-  duelSecondRatio,
-  duelSkip,
-  duelTiming,
-  mixtureFit,
-  type DuelDeepCandidate,
-  type DuelGameInput,
-  type DuelMove,
-} from "../src/index.ts";
+import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelSecondChances, duelSecondRatio, duelSkip, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
  * Ranked 1 v 1's fair play (Eric, Dec 1; FAIRPLAY.duel; docs/decisions/2026-12-01-duel-detection.md and -v2.md): each game's checked moves

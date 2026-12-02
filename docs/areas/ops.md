@@ -5,7 +5,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
 ## How it works today
 
 - **Hosting:** Cloudflare, on Eric's account (Workers Paid, $5/month, which Containers need): one Worker
-  (`chessroyale`) serves the built app and routes `/api/*`, `/admin/fairplay` and `/admin/ops`; Durable Objects for
+  (`chessroyale`) serves the built app and routes `/api/*` and the admin pages (`/admin/fairplay`, `/admin/payments`, `/admin/ops`:
+  every `/admin/*` path reaches the Worker first since Dec 2, so bots' scans of `/admin/...` are billed Worker requests, not free asset
+  hits; negligible at their rate); Durable Objects for
   each lobby (`Lobby`), the matchmaker (`Matchmaker`), the live hub (`LiveHub`), and Squads' lobbies and parties
   (`SquadsLobby`, `SquadsParty`); the engine server as a Container (`EngineServer`, `standard-2`, `max_instances` 2);
   D1 (`hunchess`) for accounts, results, the locker, fair play and budgets. The domain is hunchess.com.
@@ -43,7 +45,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
   its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
-  ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
+  ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). The API never goes through the worker (Dec 2): as it installs,
+  the worker routes `/api/*` straight to the network where the browser can (Chrome's static routes, `routeApiPast`), and elsewhere its
+  fetch handler lets it pass. Before, every heartbeat woke the old worker, and one arriving as Chrome stopped it for the takeover started
+  it again, after which it held the new version up to those 5 minutes ([decision](../decisions/2026-12-02-sw-api-routes.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
   (the e2e server's `/api/e2e/sw.js`, `e2e-sql.ts`, serves the next deploy's worker).
 - **A page the network answered is never replaced by the saved app** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md)):
   the worker's `navigate` branch passes on whatever the network answers (an error page, the site's gate's redirect to its login, which
@@ -294,9 +299,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   level rewards and quests (no progress, no pay; the overlay says so); games play on, the XP box says "Rewards are paused for a moment.", levels reached are paid at the next game after it:
   [2026-11-09-xp-phase2-pause.md](../decisions/2026-11-09-xp-phase2-pause.md)), `PAUSE_LEAVE_PENALTIES` (Nov 9: ranked's leave
   rules, if they misfire: no dodge or leave is charged or marked, and no lockout or delayed queue applies; games play on;
-  [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 rank; no rank is read at a seat, moved by a
+  [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 and Squads ranks; no rank is read at a seat, moved by a
   result, or shown on the ladder, a profile or a result while it's on; matches and their results go on: [ranked.md](ranked.md), "Mode
-  ranks"), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
+  ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
+  paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
   moment.", no new checkout or band answer; a session already paid is still credited and refunds work; `PAUSE_SHOP` doesn't stop it:
   [payments.md](payments.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).

@@ -204,6 +204,58 @@ test("the engine pool (Nov 10): pooled accounts' PLAY seats them together, apart
   expect(await code(a)).not.toBe(await code(clean));
 });
 
+test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts meet each other, never an honest one; a pooled one alone meets a resident at once; the answers look the same", { tag: "@phone-only" }, async ({ page, browser }) => {
+  test.setTimeout(2 * 60_000);
+  const q = `ap-${Date.now().toString(36).slice(-6)}`;
+  // (Each player an account of its own, in the pool or a resident as fair play would have them: read from the account on every ask.)
+  const player = async (name: string, as: "honest" | "pooled" | "resident") => {
+    const p = as === "honest" && name === "Honest" ? page : await (await browser.newContext()).newPage();
+    await named(p, name);
+    await p.goto("/?debug");
+    const id = await myId(p);
+    if (as === "pooled") await localSql(p, "INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'pool', 'e2e: the silent pool', ?, ?)", id, Date.now(), Date.now());
+    if (as === "resident") await localSql(p, "UPDATE users SET resident = 1 WHERE id = ?", id);
+    return p;
+  };
+  type Answer = { code?: string; searching?: boolean; ticket?: string; waitedMs?: number };
+  const ask = async (p: Page, ticket?: string): Promise<Answer> => (await (await p.request.post(`/api/1v1/play?pool=${q}${ticket ? `&ticket=${ticket}` : ""}`)).json()) as Answer;
+  /** Asks until a game is found or `ms` pass, as the app does: each ask waits on the server a few seconds. */
+  const search = async (p: Page, first: Answer, ms: number): Promise<string | null> => {
+    const end = Date.now() + ms;
+    let a = first;
+    while (!a.code && Date.now() < end) a = await ask(p, a.ticket);
+    return a.code ?? null;
+  };
+  const honest = await player("Honest", "honest");
+  const p1 = await player("Pooly", "pooled");
+  const p2 = await player("Poolette", "pooled");
+  // The honest player and a pooled one search first, the same rating: never paired; the answers look alike.
+  const [h, a] = [await ask(honest), await ask(p1)];
+  expect(Object.keys(a).sort()).toEqual(Object.keys(h).sort());
+  expect([h.code, a.code]).toEqual([undefined, undefined]);
+  const b = await ask(p2);
+  const [hc, ac, bc] = await Promise.all([search(honest, h, 6_000), search(p1, a, 6_000), search(p2, b, 6_000)]);
+  expect(ac).toBeTruthy();
+  expect(bc).toBe(ac);
+  expect(hc).toBeNull();
+  // (Out of line, so the resident below can't take the honest player instead: residents meet everyone.)
+  await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
+  // A pooled player alone: a resident in line takes the game at once, as anyone's, so the queue screen's counter shows no tell (the #1139
+  // delta review's D3: a wait of 2 to 8 s was still slower than ranked's 0 s median).
+  // (Lone is established: 40 rated games. A pooled new account waits for a resident as long as an honest new one does, crossAfterMs:
+  // Rank Protection's pool tell, tested in duel-queue.test.ts.)
+  const p3 = await player("Lone", "pooled");
+  await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
+  const res = await player("Rez", "resident");
+  const started = Date.now();
+  const [c, r] = [await ask(p3), await ask(res)];
+  const [cc, rc] = await Promise.all([search(p3, c, 40_000), search(res, r, 40_000)]);
+  expect(cc).toBeTruthy();
+  expect(rc).toBe(cc);
+  // (The matchmaker's next batch and the answer's way back: no wait of its own.)
+  expect(Date.now() - started).toBeLessThan(4_000);
+});
+
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {
   await named(page, "Bossy");
   await page.goto("/?debug");
@@ -277,7 +329,7 @@ test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each 
   }
 });
 
-test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in review on their own; the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
+test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in the silent pool on their own (HunChess AntiCheat, Dec 2); the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run covers it");
   await named(page, "Engine Ed");
   await page.goto("/?debug");
@@ -344,14 +396,14 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   await asServerAdmin(admin);
   await admin.goto(`/admin/fairplay/case/${ed}`);
   await expect(admin.getByRole("heading", { name: "1 v 1 games (3)" })).toBeVisible();
-  // (Raised by detection on its own, no press: the case says why.)
-  await expect(admin.locator(".card", { hasText: /^Status: review/ })).toContainText("1 v 1: ");
+  // (Pooled by detection on its own, no press: the case says why.)
+  await expect(admin.locator(".card", { hasText: /^Status: pool/ })).toContainText("1 v 1: ");
   await expect(admin.locator(".card", { hasText: /^1 v 1 level: review/ })).toBeVisible();
   await admin.getByRole("button", { name: "Weigh their 1 v 1 games now" }).click();
   await expect(admin.getByText(/^1 v 1 level: review \(evidence [\d.]+\)\.$/)).toBeVisible();
   // Each checked game: both devices agreed on every move, and every move of Ed's near the engine's best.
   await expect(admin.locator(".card", { hasText: /(\d+) agreed by both devices, 0 scored by our program, 0 scored by nobody.*The judge's numbers: near the engine's best on \1 of \1 moves checked/ })).toHaveCount(3);
-  // The 1 v 1 tab: Ed, in review, with his signals; Hal nowhere.
+  // The 1 v 1 tab: Ed, at review and pooled, with his signals; Hal nowhere.
   await admin.goto("/admin/fairplay?status=1v1");
   const row = admin.locator("tr", { has: admin.locator(`a[href="/admin/fairplay/case/${ed}"]`) });
   await expect(row).toContainText("review");
@@ -359,5 +411,115 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   await expect(admin.locator(`a[href="/admin/fairplay/case/${hal}"]`)).toHaveCount(0);
   // The reviewer's API reads the same; never a ban.
   const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
-  expect(detail).toMatchObject({ case: { status: "review" }, duel: { level: "review" } });
+  expect(detail).toMatchObject({ case: { status: "pool" }, duel: { level: "review" } });
+});
+
+test("Rank Protection (Dec 2): a person's ban on the review page gives each opponent back the rank points they lost to the banned player; the case page shows the total; the opponent's next visit shows the notice once, with OK", async ({ page, browser }) => {
+  // Hal (placed, 1000 on the ladder) lost a ranked game to Carl (18 points) and beat him in another (nothing to give back for that one).
+  await named(page, "Honest Hal");
+  await page.goto("/?debug");
+  const hal = await myId(page);
+  const carlPage = await (await browser.newContext()).newPage();
+  await named(carlPage, "Cheat Carl");
+  await carlPage.goto("/?debug");
+  const carl = await myId(carlPage);
+  await carlPage.context().close();
+  await localSql(page, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1600, 60, 40, 20, 20, 0, 1000, ?, 1018, 0)", hal, Date.now());
+  const now = Date.now();
+  const game = (id: string, result: string, halPoints: number, endedAt: number) =>
+    localSql(
+      page,
+      `INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points)
+       VALUES (?, ?, ?, 'blitz', ?, 'resign', 'e2e4 e7e5', '1000,1000', ?, ?, 'e2e', ?, ?)`,
+      id,
+      carl,
+      hal,
+      result,
+      endedAt - 300_000,
+      endedAt,
+      -halPoints,
+      halPoints,
+    );
+  await game(`RPLOST-${now}`, "1-0", -18, now - 3_600_000);
+  await game(`RPWON-${now}`, "0-1", 15, now - 1_800_000);
+  // A person bans Carl on his case page: the points go back at once, and the page says how many.
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  await admin.goto(`/admin/fairplay/case/${carl}`);
+  await admin.getByPlaceholder("Reason (for the log; required)").fill("e2e: engine moves");
+  await admin.getByRole("button", { name: "Ban (can't sign in)" }).click();
+  await expect(admin.getByText("Done.", { exact: true })).toBeVisible();
+  await expect(admin.locator(".card", { hasText: /^Rank Protection:/ })).toHaveText("Rank Protection: 18 rank points given back to 1 player over 1 match");
+  expect((await localSql<{ ladder: number }>(page, "SELECT ladder FROM ranked_1v1 WHERE user_id = ?", hal))[0]!.ladder).toBe(1018);
+  // Hal's next visit: the notice, never naming Carl or the game; OK, and it's gone for good.
+  await page.goto("/");
+  const notice = page.getByRole("dialog", { name: "Rank Protection" });
+  await expect(notice).toHaveText(/A recent opponent was found playing unfairly\. You've been given back 18 rank points\./);
+  await expect(notice).not.toContainText("Carl");
+  await notice.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  // A second ban decision pays nothing more.
+  await admin.goto(`/admin/fairplay/case/${carl}`);
+  await admin.getByPlaceholder("Reason (for the log; required)").fill("e2e: still banned");
+  await admin.getByRole("button", { name: "Ban (can't sign in)" }).click();
+  await expect(admin.getByText("Done.", { exact: true })).toBeVisible();
+  await expect(admin.locator(".card", { hasText: /^Rank Protection:/ })).toHaveText("Rank Protection: 18 rank points given back to 1 player over 1 match");
+  expect((await localSql<{ ladder: number }>(page, "SELECT ladder FROM ranked_1v1 WHERE user_id = ?", hal))[0]!.ladder).toBe(1018);
+  await admin.context().close();
+});
+
+test("the admins' Payments tab (Dec 2, payments PR 10): beside Fair play; a player found by id, their purchases; Refund everything asked first, then what happened, and greyed once done; Lift hold and Reopen greyed with why", async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "desktop", "the admin pages are computer-first");
+  // A player with two purchases through the stand-in checkout (the real rule and credit), the band answered first, as the coin screen does.
+  const me = await asSignedIn(page, "payer");
+  await page.goto("/profile");
+  const origin = new URL(page.url()).origin;
+  const post = (path: string, data: unknown) => page.request.post(path, { headers: { origin, "content-type": "application/json" }, data });
+  expect((await post("/api/buy/band", { band: "18+" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-520" })).ok()).toBe(true);
+
+  const admin = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  // The tab bar on both admin pages: Fair play, then Payments.
+  await admin.goto("/admin/fairplay");
+  await admin.locator("nav.tabs").getByRole("link", { name: "Payments" }).click();
+  await expect(admin.getByRole("heading", { name: "Payments", level: 1 })).toBeVisible();
+  await expect(admin.locator("nav.tabs").getByRole("link", { name: "Fair play" })).toBeVisible();
+  await admin.getByPlaceholder("An account id, email, order number or Stripe id").fill(me);
+  await admin.getByRole("button", { name: "Find" }).click();
+  await expect(admin.getByRole("heading", { name: "Purchases (2)" })).toBeVisible();
+  // Nothing hidden: the actions that don't apply show greyed, with why beside them.
+  await expect(admin.getByRole("button", { name: "Lift hold" })).toBeDisabled();
+  await expect(admin.getByText("This account isn't held.")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Reopen" })).toBeDisabled();
+  await expect(admin.getByText("This account isn't closed.")).toBeVisible();
+  // Refund everything asks first: cancelled, nothing happens.
+  const all = admin.getByRole("button", { name: "Refund everything" });
+  admin.once("dialog", (d) => void d.dismiss());
+  await all.click();
+  await expect(all).toBeEnabled();
+  await expect(admin.getByRole("button", { name: "Refund in full" })).toHaveCount(2);
+  // Then accepted: both refunded in full, once, and the page says what happened; the button greys and the log has the admin's action.
+  let asked = "";
+  admin.once("dialog", (d) => {
+    asked = d.message();
+    void d.accept();
+  });
+  await all.click();
+  await expect(admin.getByText("Refunded 2 purchases: 720 coins taken back and $6.98 before tax (2 sent, 0 pending). It counts as one refund toward the hold.")).toBeVisible();
+  expect(asked).toMatch(/^Refund everything for .+\? 2 purchases, \$6\.98 before tax\./);
+  await expect(all).toBeDisabled();
+  await expect(admin.getByText("Nothing to refund: every purchase is refunded or charged back already.")).toBeVisible();
+  await expect(admin.locator("td", { hasText: /^refund everything$/ })).toHaveCount(1);
+  // The lists: both refunds, by support, newest first.
+  await admin.getByRole("link", { name: "← Payments" }).click();
+  await expect(admin.locator("#refunds + .card tr", { hasText: "support" }).filter({ has: admin.locator(`a[href="/admin/payments/account/${me}"]`) })).toHaveCount(2);
+  await admin.context().close();
 });

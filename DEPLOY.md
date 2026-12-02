@@ -131,7 +131,7 @@ message, without a code change: each is a Worker variable (docs/areas/ops.md, "K
      a moment."; levels reached meanwhile are paid at the next game after it).
    - `PAUSE_LEAVE_PENALTIES`: ranked's leave rules (dodges and leaves: no rank points taken, nothing marked, and no lockout or
      delayed queue applies while it's on). Games play as usual. For when the rules misfire.
-   - `PAUSE_MODE_RANKS`: the 50 v 50 rank (nobody's rank is read, moved or shown while it's on: no ladder, no profile entry, no rank
+   - `PAUSE_MODE_RANKS`: the 50 v 50 and Squads ranks (nobody's rank is read, moved or shown while it's on: no ladder, no profile entry, no rank
      on a result). Matches and their results go on. For when it misfires. (While `MODE_RANKS_LIVE` in settings.ts is off, players'
      ranks aren't recorded anyway; a test server records them.)
    - `PAUSE_TOWN_CHAT`: typing in the town square's chat, everywhere at once (the field says "Chat is paused."; players'

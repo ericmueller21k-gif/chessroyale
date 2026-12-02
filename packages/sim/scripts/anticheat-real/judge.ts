@@ -33,9 +33,9 @@ import {
   DEFAULT_SETTINGS,
   FAIRPLAY,
   RANKED_1V1,
-  duelAnchor,
   glickoUpdate,
 } from "@chessroyale/core";
+import { duelAnchor } from "@chessroyale/anticheat";
 import {
   HumanUciEngine,
   runQuickJob,

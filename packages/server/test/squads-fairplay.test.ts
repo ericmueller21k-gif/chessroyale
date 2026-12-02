@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, SQUADS, SQUADS_LOBBY, foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/core";
+import { FAIRPLAY, SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
+import { foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { applyMove, type MoveScore } from "@chessroyale/chess";
 import { halfDuties, squadsLegalMoves, type SquadsMatch } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";

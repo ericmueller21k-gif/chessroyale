@@ -20,10 +20,10 @@ check reads them against, and `duelLevel`, replayed game by game. The last 6,872
 **What changed**
 1. **Bars on real players:** `fast` 8 / 11 (was 11 / 15), `levels` watch 10 / review 14 (was 12 / 20). Clean players' highest: one game
    5.8, run 7.3. Past Maia's range unchanged (lowering it broke the #1126 review's N3 guard and gained little).
-2. **An engine's 2nd or 3rd choice** (core `duelSecondChances`, `duelSecondRatio`; `second` watch 6, review 20): a mixture against a
+2. **An engine's 2nd or 3rd choice** (anticheat `duelSecondChances`, `duelSecondRatio`; `second` watch 6, review 20): a mixture against a
    player on the judge's 2nd/3rd best, from the check's own `near` and `sound`. Real clean max 2.5; the planted chooser reads 55 over 10
    games and is reviewed within 10 whenever within Maia's range (69% of all), where the old check reviewed 1%.
-3. **Hard finds** (core `duelFinds`, Eric's idea) and **timing** (core `duelTiming`, Fable's idea 1; each game's speed and each move's
+3. **Hard finds** (anticheat `duelFinds`, Eric's idea) and **timing** (anticheat `duelTiming`, Fable's idea 1; each game's speed and each move's
    clock from the stored control and think times: `duelSpeedOf`, `duelClocks`, the server's `inputOf`): in `signals` for the reviewer,
    bars off. Hard finds separate the marked players best (AUC 0.73) but as a watch caught no one the level didn't. Timing adds to accuracy
    on Lichess's evaluations over 40 games (31% vs 17% caught at a 1% bar) but separated too weakly over 10 games on our numbers (0.58).
@@ -38,12 +38,12 @@ variant run), with the 2nd/3rd check as a watch only. The sim's deep-check queue
 grows to ~1,260 sides a day ($3.71) because nearly all its Stockfish people reach watch; real clean players reached none.
 
 **Player-visible:** none (the review page's reasons and the reviewer's brief). **Stored data:** none new (the server reads `control`).
-**Checks changed:** core `duel-fairplay.test.ts`: "the evidence alone decides" now isolates the run's bars with hard finds off (the
+**Checks changed:** anticheat `duel-fairplay.test.ts` (moved from core by #1139): "the evidence alone decides" now isolates the run's bars with hard finds off (the
 part-time games' rare finds would also make a watch with a bar); "a person's game of the same length doesn't cross" reads 16 best moves
 where people find them half the time instead of 24 (24 read 9.9 against the new bar of 8; no real clean game passed 5.8). Added: the 2nd/3rd
 model, timing (person, relay, time trouble, untimed games), clocks and speeds, hard finds (off as a flag; with a bar, only past
 `minExpected`). Server tests unchanged and passing.
-**Proved:** typecheck; core and server unit tests (2,410); the real-data analysis at the final settings; one pooled sim run (400 players).
+**Proved:** typecheck; anticheat, core and server unit tests (2,557, after merging main with #1139); the real-data analysis at the final settings; one pooled sim run (400 players).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

@@ -189,6 +189,18 @@ describe("presence", () => {
     expect(seen).toEqual([g.user.id]);
     expect(sql.statements.slice(n).some((q) => /^UPDATE/i.test(q.trim()))).toBe(false);
   });
+
+  it("a closed account's session counts for nothing here either (payments PR 9): no account, as userFromToken answers", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const now = 10_000_000;
+    const open = await createGuest(sql, now, "Bea");
+    const closed = await createGuest(sql, now, "Cy");
+    await sql.run("UPDATE users SET closed_at = ? WHERE id = ?", now, closed.user.id);
+    expect(await cachedUserId(sql, open.token, now)).toBe(open.user.id);
+    expect(await cachedUserId(sql, closed.token, now)).toBeNull();
+    expect(await userFromToken(sql, closed.token, now)).toBeNull();
+  });
 });
 
 describe("the schema check", () => {

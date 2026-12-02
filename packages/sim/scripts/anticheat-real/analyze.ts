@@ -14,9 +14,9 @@
  *   npx tsx packages/sim/scripts/anticheat-real/analyze.ts
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import {
   DUEL_TIMING_PARTS,
-  FAIRPLAY,
   duelFastGame,
   duelHumanClasses,
   duelLevel,
@@ -25,11 +25,10 @@ import {
   duelSkip,
   duelTiming,
   mixtureFit,
-  mulberry32,
   type DuelGameInput,
   type DuelMove,
   type DuelTiming,
-} from "@chessroyale/core";
+} from "@chessroyale/anticheat";
 import { duelPositions } from "@chessroyale/chess/duel";
 import {
   CACHE,
@@ -292,7 +291,10 @@ export function replay(inputs: DuelGameInput[]): Replay {
       run: g.reviewEvidence,
       above: g.aboveRun ? g.aboveRun.evidence - g.aboveRun.bar : null,
       second: solid ? g.second.evidence : null,
-      findsZ: solid && g.rareFinds.expected >= D.finds.minExpected ? g.rareFinds.z : null,
+      findsZ:
+        solid && g.rareFinds.expected >= D.finds.minExpected
+          ? g.rareFinds.z
+          : null,
       timing: g.timing.score,
     });
   }
@@ -527,7 +529,7 @@ export function rankShape(
       if (o === 0) b++;
       else if (o === 1) g++;
       else x++;
-      // An engine's 2nd or 3rd choice here (core duelSecondRatio: the check's own counts, as the game would read it).
+      // An engine's 2nd or 3rd choice here (anticheat duelSecondRatio: the check's own counts, as the game would read it).
       const r2 = duelSecondRatio(m, gm.side.level);
       if (r2 !== null) ratios.push(r2);
     }
@@ -675,7 +677,7 @@ function main(): void {
     }));
     return { p, ...readPlayer(p, games) };
   });
-  // Timing's clean means and spreads (core duelTiming's score): the fit half's clean players' first-10-games parts, by speed (bullet: too
+  // Timing's clean means and spreads (anticheat duelTiming's score): the fit half's clean players' first-10-games parts, by speed (bullet: too
   // few, blitz's); then every window read again with them.
   const fitClean = rows.filter((r) => r.p.group === "clean" && r.p.split === 0);
   const params: Record<string, { mean: number[]; sd: number[]; n: number }> =
@@ -877,7 +879,7 @@ function main(): void {
     );
   }
   say();
-  // Timing on the game's own numbers (core duelTiming over 10-game windows).
+  // Timing on the game's own numbers (anticheat duelTiming over 10-game windows).
   say(
     `Timing's clean means and spreads (fit half, first 10 games; ${DUEL_TIMING_PARTS.map(([k]) => k).join(", ")}): ${JSON.stringify(params)}`,
   );

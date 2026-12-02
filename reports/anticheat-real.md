@@ -182,7 +182,7 @@ person sees them.
 
 ## The new checks on the game's own numbers
 
-Each read as the game reads it, by core's own code over the check's window of 10 games (`duelSecondRatio`, `duelFinds`, `duelTiming`).
+Each read as the game reads it, by the anticheat package's own code over the check's window of 10 games (`duelSecondRatio`, `duelFinds`, `duelTiming`).
 AUC within each speed, averaged (the marked players are half rapid and the clean players mostly blitz, and pacing differs by speed):
 
 | Check | Marked and gone vs clean | Of them, results far above | Marked, still seen | Clean median | Gone median |

@@ -5,6 +5,94 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 ## How it works today
 
+- **HunChess AntiCheat** (Eric, Dec 2; [2026-12-02-anticheat-unify.md](../decisions/2026-12-02-anticheat-unify.md), the review's fixes
+  [2026-12-02-anticheat-unify-fixes.md](../decisions/2026-12-02-anticheat-unify-fixes.md), the delta review's
+  [-release-reads-all.md](../decisions/2026-12-02-anticheat-release-reads-all.md),
+  [-crowd-one-look.md](../decisions/2026-12-02-anticheat-crowd-one-look.md) and
+  [-pool-no-wait.md](../decisions/2026-12-02-anticheat-pool-no-wait.md); settings `FAIRPLAY.anticheat`; numbers
+  `reports/anticheat-pool.md`, `reports/duel-short-games.md`): fair play's one block, `packages/anticheat`. The crowd's adapters turn its
+  picks into fair play's move record (`adapters.ts`: the lobby's `noteFair` builds a round's with `crowdPicks`; `squads-fair.ts`
+  `fairMoveOf` builds a Squads half's with `squadsPick`); 1 v 1's checked sides are their own record (`DuelGameInput`). Each mode's
+  detection keeps its own measured bars: 1 v 1's review level pools (from none or watch: a case in review stays with its person), the
+  crowd's ban level pools (50 v 50, raids and Squads; from a review it pools with no mode, so a person still decides) and its review goes
+  to a person. Outcomes: none, watch, **the silent pool**, then **the lock** or an **automatic release** by the rule of the mode that
+  pooled them (`decide.ts`, `fairplay-pool.ts`):
+  - **Pooled** quietly (`setCase` opens the pool's row, `fairplay-pool.ts`: when, the `mode` that pooled them ("1v1", "crowd", or none: a
+    person's, evasion's, a pooling from a review, a row adopted from before Dec 2), a second pooling, the lock, their 1 v 1 record then).
+    Ranked 1 v 1 pairs them only with other pooled players or with a resident in range, as a resident takes anyone's ticket (no wait of
+    the pool's own, a tell; the delta review's D3; a pooled new account after `crossAfterMs`, as an honest one: the delta 2 review;
+    matchmaking.md); every other queue as the engine
+    pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
+    row's `level`, set as their first pool game settles).
+  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars (core `duelLockSettings`,
+    `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
+    matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
+    (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer,
+    always "not settled" as a game still open answers (no tell: a game between two locked players settles at once; the delta review's
+    D4), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
+    re-check skips them. A person reviews them for a ban.
+  - **1 v 1's release** (a "1v1" row): their newest `release.games` (10) *solid* pool games (`release.minCounted` (12) counted moves each
+    and the deep check's read) below watch together, nothing waiting for prices or the deep check. Short games (a resignation, a quick
+    loss, a decided game, one the deep check gave up on) are passed over: never counted and never in the way (before, one short game among
+    the newest 10 started the count again). The newest `release.read` (60) pool games since the pooling are read for it, however old
+    (the delta review's D1: at 68% short sides ten solid games take about 31 pool games, so a player who plays less than about a game a
+    day never got out of a 30-day read); the lock reads only the last 30 days of them. With real games' length (68% of sides short) the
+    sim releases honest players after a median 30 pool games, 6 days (`reports/anticheat-pool.md`).
+  - **The crowd's release** (a "crowd" row, a first pooling): "Looks human now" (core `looksHuman`, `FAIRPLAY.release`: the newest 10
+    of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
+    matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
+    as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
+    the ban level still locks when the deep re-check (newest first) finds it after newer ones (the delta 2 review's m1). Every crowd match
+    of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
+    delta 2 review's P1). The sim with the lock after every match
+    (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
+    engine users (20 to 40% of moves); one look frees 87 and 91, every other engine kind none, and 330 to 886 per 1,000 of honest players
+    and Maia's strong people. Not out then: a person decides, with the pool tab's "Release?" (their newest matches). Kept in, 6 per 1,000
+    of Maia 2600 (likeliest move) and 1 of Honest 2700 were locked within 60 matches: a person reviews them, never a ban by itself.
+  - **Either release:** back to the usual queues (`setCase` "watch" by "anticheat", logged as a release, so the closer watch follows),
+    their 1 v 1 rating, deviation, rank points, peak and streak put back to the row's record (`closePool`: one batch whose every write needs
+    the row, so two ways out at once undo the pool once). A pooling within `againDays` (90) of any release goes to a person instead (never
+    released on its own; a note in the log). A row with no mode is a person's to release; the pool tab's "Pooled by" column and its JSON's
+    `mode` say which (the delta review's D6). The column also says a person releases them when the row is locked, pooled again (1 v 1:
+    within `againDays`; the crowd: any second pooling) or past the crowd's one look (the JSON's `looked`; the delta 2 review's n1).
+  - **Rank Protection** (#1143) reads `anticheat_events`: one `undone` per ranked 1 v 1 game a release undid (the opponent and the rank
+    points it moved; for an adopted row only games after its record was taken, `snap_at`), so it never pays for a game the release gave
+    back. It skips a pooled player's game by the same bound, `MAX(since, snap_at)`: a game before an adopted row's record (or before a
+    guest's row came into the account) is one no release gives back, so a ban pays it (the delta 3 review's R1). A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
+    were against pooled players (made whole by their own release, or banned too) or residents (paid). Their 50 v 50 pool matches' victims
+    are paid, pooled then or not: no release gives crowd rank points back.
+  - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
+    across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
+- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
+  the review's fixes [2026-12-02-rank-protection-fixes.md](../decisions/2026-12-02-rank-protection-fixes.md); `rank-protection.ts`, table
+  `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag, the pool, evasion or a guest's
+  merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a ranked match, at any age (a 1 v 1
+  game past 30 days keeps a slim row with its points: ranked.md): 1 v 1's games (the other side's stored `white_points`/`black_points`
+  below 0, the ladder's real change since the Wood floor is in the points; and a placement game they lost, `pre`'s games below the
+  placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
+  and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
+  banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
+  not Squads yet (a named follow-up: open items). Not a banned opponent, nor a 1 v 1 game they played in the silent pool after its row's
+  record was taken (after `MAX(since, snap_at)`, the bound a release undoes from), or one with an `undone` event: a 1 v 1 release puts
+  their 1 v 1 rank back to that record. 50 v 50 pays a player pooled then as anyone: no release puts crowd
+  rank points back (a pooled player's crowd results move their points as anyone's). The crowd's one look frees few part-time engine users
+  (87 and 91 in 1,000), so most stay pooled, unbanned, until a person decides, as do players pooled from a review: most of a pool match's
+  victims are such engine users, paid as a banned player's victims too, which is harmless while pooled players stay off the leaderboards and
+  a later ban holds their results (the #1139 delta 2 review). Residents are paid as anyone: they count everywhere
+  a player counts. One row a player, match and banned player (the unique key), so two banned players in one
+  match each give back their own, and a second ban decision or a retry pays nothing more. The 15-minute schedule lists again
+  (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result
+  written after the ban is paid too. Paid (`payPointsBack`: each row marked with its try's nonce, then the ladder and peak up by its
+  points, and a pooled player's saved rank too; `payChunk` (25) rows to a D1 batch with one read back, `payBatch` (50) a run, a failed
+  batch a row at a time) right after the review page's ban, and at the end of the 15-minute schedule until done; a row waits while its
+  player has no rank in that mode yet (in placements). `PAUSE_POINTS_BACK` holds the paying, never the listing. The hidden rating, the
+  record and placements stay as played. A ban lifted keeps what was paid and forgets what wasn't (`forgetOwed`, also when a kept case is
+  decided any way but a ban, review or the pool). A release restores the pool's saved rank from its row inside the release's own batch,
+  so a give-back paid meanwhile stays. An account deleted while its case is open lists its opponents as it goes (`pointsBackErase`),
+  paid if a person bans it. The player's next home visit shows "A recent opponent was found playing unfairly. You've been given back N
+  rank points." once (per mode when more than one; the chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`,
+  `POST /api/me/points-back` up to the notice's `upTo`). The case page shows the total given back and what waits. The download has each
+  give-back's time, mode and points.
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.
@@ -130,7 +218,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **A ban needs the deep re-check:** a flagged player's counted moves searched again on the engine server (its own
   instance, `fairplay-1`, its own daily budget, from the Worker's schedule: cases in review at once, the rest
   off-peak), over every legal move in groups of at most 8 (`moveGroups`), never the judges' list, which a device
-  sent (Nov 10); a position's whole budget taken before its first search, and outside a review, a ban or the pool a match only as far as
+  sent (Nov 10); every match of a pooled player is queued, whatever it scored; a position's whole budget taken before its first search, and outside a review, a ban or the pool a match only as far as
   `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`). The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.
@@ -237,17 +325,17 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     - Numbers that differed from ours against `disputeWatch` different opponents: a watch, while that's on (off since the #1127 review).
     - **Set on real games** (Dec 2; [2026-12-02-anticheat-real-games.md](../decisions/2026-12-02-anticheat-real-games.md), numbers in
       `reports/anticheat-real.md`), each over the window's games, on the devices' read:
-      - **An engine's 2nd or 3rd choice** (core `duelSecondChances`, `duelSecondRatio`; Fable's idea 3): someone who plays the engine's
+      - **An engine's 2nd or 3rd choice** (anticheat `duelSecondChances`, `duelSecondRatio`; Fable's idea 3): someone who plays the engine's
         second or third move every time is rarely near its best, so the main check reads them as a strong person. Each counted, priced move
         within Maia's range is read against a player who picks the judge's 2nd or 3rd best move (their outcomes from the check's own `near`
         and `sound` counts, half each, `second.mix` of it), as a mixture; `second.watch` evidence a watch, `second.review` a review, with
         `minGames` solid games.
-      - **Hard finds** (core `duelFinds`; Eric's idea, Dec 1): past ply `finds.from`, the counted moves near the engine's best where a person
+      - **Hard finds** (anticheat `duelFinds`; Eric's idea, Dec 1): past ply `finds.from`, the counted moves near the engine's best where a person
         at the level finds that at most `human.findMax` of the time, against the number such a person would find there (a z-score), once
         such a person would find `finds.minExpected` or more. Shown as a fact and never a flag (`finds.watch` is off): on real players it
         separated the marked ones best of all (AUC 0.73), but as a watch it caught no one the level didn't already, since the evidence
         weighs the same moves.
-      - **Timing** (core `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
+      - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
         spread of think times, each against clean real players' (`timing.clean`, by speed), added up. Shown as a fact and never a flag
@@ -262,7 +350,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     times the player's page was switched away from during their move (app `duel.ts`, the move's `away`, kept by ply in
     `ranked_1v1_games.away`; only a browser can see it, so it's weak and only shown). A flag raises the case (`raiseCase`, by
     "detection", the reason starting "1 v 1:"; held to watch under `enforcement: "watch"`), adds no line when it's already there, and
-    never bans or pools; a review holds their rank (`eligibleForRanked`) and online results. Residents are never acted on. The level
+    never bans; since Dec 2 a review level pools them quietly (HunChess AntiCheat, above; under `enforcement: "review"`, a review as
+    before). Residents are never acted on. The level
     is kept for the review page while it's watch or review (`fairplay_duel`); when it falls back to none while the case still holds
     them on a 1 v 1 reason, a note says so for a person to release them (N3).
   - **The review page:** the `1v1` tab lists flagged players with their level, evidence, case and signals. A case page's "1 v 1 games"
@@ -277,8 +366,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
     earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).
-- **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`) and the reviewer's API `/api/admin/fairplay/*`
-  (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
+- **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`; a tab bar on top since Dec 2 leads to the Payments tab beside it,
+  [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
   reviewer never bans (409: a ban is a person's), decides appeals nor changes a ban, and
   reads no email: admins are "admin", typed addresses "[email]" (`forReviewer`; Nov 10). A player's page also has chat moderation's section (warn, chat
   ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation"), and a box on the list opens any
@@ -286,12 +375,25 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **Emails:** a ban notice (the ban screen's line, with the admin's note if any), a ban lifted ("Sign in again to play online") and a
   review cleared go to the player's sign-in address through Resend. An appeal turned down says to email support; neither email says solo stays open.
 
+## Open items
+
+- **The one look reaches few crowd poolings:** a case in review pools with no mode (D5), so the one look applies only to crowd poolings
+  that skip a review, such as a deep read that lifts a watch to the ban level (the #1139 delta 2 review).
+- **Residents' ratings:** residents sit at 600 to 2,200, so a pooled player far above that waits while the range widens: give residents a
+  spread that reaches pooled ratings before launch (the #1139 delta 2 review, D3).
+- **Pooled new accounts and who is in line:** where honest new accounts are in range (most of the queue at launch), an honest new account
+  meets one at once, and a pooled one waits `crossAfterMs` (20 s) for a resident unless another pooled new account is in range. Residents
+  standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
+  ([2026-12-02-rank-protection-pool-tell.md](../decisions/2026-12-02-rank-protection-pool-tell.md)).
+
 ## Where the code is
 
 | What | Where |
 | --- | --- |
-| Signals, the suspicion score, levels (pure) | `packages/core/src/fairplay.ts`; thresholds `FAIRPLAY` in settings.ts |
+| HunChess AntiCheat (pure): the crowd's adapters, the pool's rules; and the scorers it holds: the crowd's signals and score, 1 v 1's level, the boss results guard | `packages/anticheat/src/` (`adapters.ts`, `decide.ts`, `fairplay.ts`, `duel-fairplay.ts`, `boss-guard.ts`); thresholds `FAIRPLAY` in core settings.ts |
+| The silent pool's rows, its lock and release, Rank Protection's events | `packages/server/src/fairplay-pool.ts` (tables `anticheat_pool`, `anticheat_events` in `fairplay-schema.ts`); the 1 v 1 read in `fairplay-duel.ts` (`poolAct`), the crowd's in `fairplay.ts` (`crowdPoolAct`); its matchmaking `queue.ts` (`poolMayMeet`) |
 | Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`); Squads: `squads-fair.ts` (pure), `squads-lobby.ts` (`askFair`, `fairDue`, `noteFair`), `squads-do.ts` (`writeReward`) |
+| Rank Protection's points back: the listing, paying, the notice, the case page's total, the download and deleting | `packages/server/src/rank-protection.ts` (table `rank_protection` in `fairplay-schema.ts`); `setCase` in `fairplay.ts`; the pay after a ban in `admin.ts`, the schedule in `index.ts`; app `components/ChatNotice.tsx` (`PointsBackNotice`), `account.ts` (`pointsBackLine`, `pointsBackSeen`) |
 | Reports, cases, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts`, tables `fairplay-schema.ts`, emails `fairplay-mail.ts` |
 | The deep re-check | `packages/server/src/fairplay-deep.ts`, `fairplay-engine.ts`; the cron in `wrangler.jsonc`, `scheduled()` in `index.ts` |
 | Opening theory (the set, where a game leaves it; its builder; real games' measurements for the sim) | chess `theory.ts`, `src/theory-data.ts`, `scripts/build-theory.ts`; sim `scripts/theory-real.ts` → `packages/sim/data/theory-real.json` |
@@ -299,18 +401,32 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
 | The report sheet, the ban screen and the app's watch for the ban answer, look-away counter | `packages/app/src/screens/PlayerProfile.tsx`, `components/FairPlay.tsx`, `ban.ts`, `main.tsx`, `lookaway.ts`, `net.ts` |
-| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
+| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`, one kind a shard on GitHub's runners: batch.yml with the script's path, `4000 65`, 23 shards; the shards' rows in order under the header a one-box run writes), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
 | The cheater demo on a real server (test accounts: Engine Eddie, Strong Sam, two judges; its result comes from the deep re-check later: `--report`) | `scripts/cheater-demo.ts`; accounts `test-accounts.ts` ([accounts.md](accounts.md)) |
 
 ## Settings
 
-`FAIRPLAY` in settings.ts; Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_REVIEW_TOKEN`, `RESEND_API_KEY`,
+`FAIRPLAY` in settings.ts (HunChess AntiCheat's pool: `FAIRPLAY.anticheat`; Rank Protection's points back: `RANK_PROTECTION`, its kill
+switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_REVIEW_TOKEN`, `RESEND_API_KEY`,
 `EMAIL_FROM`. The support address is core's `SUPPORT_EMAIL`, the one source for the ban line, the ban emails and the app's mailto link.
 
 ## Tests
 
-- Unit: `packages/core/test/fairplay.test.ts`, `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
-  `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
+- Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
+  `decide.test.ts`: a second pooling, the lock's bars, the lock, the release, short games never counting and passed over, the ten read
+  together however old while the lock keeps 30 days (D1), waiting for the deep check and prices, only 1 v 1's own pooling released, a
+  locked player not read; and the moved `fairplay.test.ts`,
+  `duel-fairplay.test.ts`, `boss-guard.test.ts`); the pool on the server in `fairplay-duel-detection.test.ts` ("the silent pool": entry,
+  its mode and the level kept, the lock and a locked player's moves never scored (their device still asked, its answer dropped), the
+  release with the 1 v 1 record put back and `undone` events, ten solid games four days apart released (D1), two locked players'
+  devices never told "settled" early (D4), short games passed over, a crowd's or a person's pooling not released by 1 v 1, a review
+  staying a review, a second pooling, two releases at once, an adopted row), the crowd's release, its one look (D2), the look waiting for
+  every one deep-checked and the lock over them before it (m1), "Pooled by" past the look or pooled again (n1) and its second pooling in
+  `fairplay-bosses.test.ts` ("the way out of the engine pool"), the crowd's lock in `engine-pool.test.ts` ("the level path"), a case in
+  review pooled with no mode by both the level path and the new-account rule (D5), every pool match queued for the deep re-check (P1)
+  and the pool tab's "Pooled by" (D6), and its
+  matchmaking in `duel-queue.test.ts` (a resident takes a pooled ticket at once: D3), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
+  `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts`,
   `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it or bounded by the top's lowest, idle
   devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, whose word a job rests on read as it settled,
   a twin's work, fair strikes and the bots' order, written once with the result and then trimmed, a result waiting for its person's
@@ -330,14 +446,22 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   still never counted, the cap counted from the book, the review's colliding line leaving theory; the #1131 review's old side whose
   missing count held theory plies, cleared by late numbers, in `fairplay-duel-detection.test.ts`), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
-  and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
-- e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
+  and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost
+  game's points, once; a won game nothing; a second ban decision or a retry nothing more; lifted keeps them; never a flag, the pool or
+  evasion; the kill switch; banned opponents and 1 v 1 pool games; any age; the Wood floor; placements and their `placementLoss` cap; the
+  re-listing; two runs at once; the batches; a release meanwhile; 50 v 50's pair share, party, two banned players and a pool match's
+  victim released later; the notice once; the case page; the download and deleting), core `ranked.test.ts` (`placementBack`'s cap) and app
+  `points-back.test.ts` (the notice's line).
+- e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
+  one, and a pooled one alone meets a resident at once; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
   computer; reporting; the engine pool; the boss results guard; 1 v 1: two real browsers score a finished game alike, and a cheating
-  account's games, posted through `/api/1v1/judge` by both devices, put it in review on their own, on the `1v1` tab; the review token
+  account's games, posted through `/api/1v1/judge` by both devices, put it in the silent pool on their own, on the `1v1` tab; the review token
   is set in `playwright.config.ts`); Squads: `e2e/squads.spec.ts`, "fair play (Dec 2)" (a real lobby's picks judged on another
   player's device and written as the player resigns the moment a half with a pick the game counts is played (the bots' Start vote can
-  put her first picks in the book), its pick waited for when still with the judge; on the case page as squads).
+  put her first picks in the book), its pick waited for when still with the judge; on the case page as squads); Rank Protection
+  (`fairplay.spec.ts`, phone and computer: a ban on the case page gives the opponent their lost points and the page says how many; the
+  opponent's notice once, with OK; a second ban decision pays nothing more).
 
 ## Rules for this area
 

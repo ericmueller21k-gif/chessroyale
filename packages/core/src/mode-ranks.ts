@@ -202,8 +202,9 @@ export function modeMatch(
       placed = true;
     }
   } else {
-    points = modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s);
-    ladder = Math.max(0, ladder + points);
+    // (Never below Wood 5 0: the points are the ladder's real change, so what's stored, shown and given back is what moved.)
+    points = Math.max(modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s), 0 - ladder);
+    ladder += points;
   }
   const peak = ladder === null ? me.peak : Math.max(me.peak ?? 0, ladder);
   const lastAt = Math.max(me.lastAt ?? now, now);
@@ -430,12 +431,12 @@ export function squadsRankOf(id: string, fresh: ModeRecord, squads: readonly Squ
   return squadMemberRank(swapped.people.find((p) => p.id === id)!, swapped, all, squadStrengths(all, now, s), now, m, s);
 }
 
-// ---------------- What the server answers (PR 3: 50 v 50) ----------------
+// ---------------- What the server answers (PR 3: 50 v 50; PR 4: Squads) ----------------
 
-/** A mode's name in the API (`GET /api/ladder?mode=50v50`) for each stored mode (ranked_modes.mode). */
+/** A mode's name in the API (`GET /api/ladder?mode=50v50`, `?mode=squads`) for each stored mode (ranked_modes.mode). */
 export const MODE_API_NAMES: Record<RankMode, "50v50" | "squads"> = { crowd: "50v50", squads: "squads" };
 
-/** A profile's entry for one mode (the public profile's `crowdRank`): the rank, counted matches, 1st places and the peak. */
+/** A profile's entry for one mode (the public profile's `crowdRank`, `squadsRank`): the rank, counted matches, 1st places and the peak. */
 export interface ModeSummary {
   rank: RankView;
   games: number;
@@ -446,16 +447,18 @@ export interface ModeSummary {
 }
 
 /**
- * Your 50 v 50 match's rank for its results screen (`GET /api/xp?game=CODE`'s `rank`, beside the XP, once the room has written your
- * result): whether the match moved your rank (false: no other real player to compare with, a match that wasn't ranked, or your
- * results held by fair play), the rank points it moved (with a leave's fee; null in placements and when it didn't count), and your
- * rank as it stands now ("Gold II – 45", "Placement 2/3").
+ * Your 50 v 50 or Squads match's rank for its results screen (`GET /api/xp?game=CODE`'s `rank`, beside the XP, once the room has
+ * written your result): its mode, whether the match moved your rank (false: no other real player (Squads: no other squad with one) to
+ * compare with, a match that wasn't ranked, or your results held by fair play), the rank points it moved (with a leave's fee; null in
+ * placements and when it didn't count), and your rank in that mode as it stands now ("Gold II – 45", "Placement 2/3").
  */
 export interface ModeRankResult {
-  mode: "50v50";
+  mode: (typeof MODE_API_NAMES)[RankMode];
   counted: boolean;
   rp: number | null;
   rank: RankView;
+  /** The result is in and its rank still to come (Squads: written once its place can be compared with every other squad's). */
+  waiting?: true;
 }
 
 // ---------------- Leavers ----------------

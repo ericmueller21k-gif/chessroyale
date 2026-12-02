@@ -83,6 +83,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     machine) is watched frame by frame from each of them, since what's under it differs.
   - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
     (`crate-open/cover.ts`), never one copy per opener.
+- **A crate opening that stumbled as it began** (Dec 2, [story](../docs/history/lessons.md#a-crate-opening-that-stumbled-as-it-began-dec-2-2026)):
+  - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
+  - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
+  - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
 
 ## Measure what's on screen; don't trust a screenshot
 
@@ -271,6 +275,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     files while a tab may still run it (`sw-template.js`, `prune`).
   - A test of the stale case runs the way players do, the service worker in charge (town.spec, "a deploy landed, the service worker
     in charge"): a test that blocks the worker only tests the fallback.
+- **A heartbeat that kept the old service worker** (Dec 2, [story](../docs/history/lessons.md#a-heartbeat-that-kept-the-old-service-worker-dec-2-2026)):
+  - Requests the service worker only passes on (the API) are routed past it as it installs (`routeApiPast`), never just returned from its
+    fetch handler: a handler is woken for every request of every tab, so a page that polls keeps it running, and after a deploy a worker
+    restarted by one request holds the new version up to 5 minutes.
+  - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
+    status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
 
 ## Tests
 
