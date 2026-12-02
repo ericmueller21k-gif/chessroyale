@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       max-parallel: 40
       matrix:
-        run: [main, lock15, lock25, lock3, theory, R7, R8, R9, count, cleanSame, live, heavy, nopool]
+        # (The full set: [main, lock1, lock15, lock25, lock3, theory, R7, R8, R9, count, cleanSame, live, heavy, nopool]; a rerun lists only what changed.)
+        run: [main, lock1]
         seed: [3101, 3102, 3103]
     steps:
       - uses: actions/checkout@v7

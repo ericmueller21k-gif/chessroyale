@@ -123,7 +123,7 @@ interface Player {
   poolGames: Rec[];
   poolPlayed: number;
   poolScore: number[]; // per pool game: their score
-  poolVs: ("cheat" | "gamer" | "honest" | "resident")[];
+  poolVs: ("cheat" | "clean" | "honest" | "resident")[];
   releasedAt: number[]; // days
   released: number; // times released
   releaseGames: number[]; // pool games before each release
@@ -443,7 +443,8 @@ export function runPool(lib: PoolLib): void {
             if (pooled) {
               me.poolPlayed++;
               me.poolScore.push(s);
-              me.poolVs.push(opp ? (opp.kind.honest ? "honest" : opp.kind.gamer && opp.kind.gamer !== "cycle" ? "gamer" : "cheat") : "resident");
+              // (An engine user playing their own moves in the pool, to get out or to lose, is "clean"; one still using the engine there is "cheat".)
+              me.poolVs.push(opp ? (opp.kind.honest ? "honest" : (opp.kind.gamer && opp.kind.gamer !== "cycle") || opp.poolMode === "off" ? "clean" : "cheat") : "resident");
               me.poolGames.push(rec);
               if (me.poolGames.length > D.windowGames) me.poolGames.shift();
             } else {
@@ -505,6 +506,7 @@ export function runPool(lib: PoolLib): void {
   const base: RunOpts = { name: "", release: "clean", R: 10, repeat: "again", read: "frozen", lockX: 2, reviewDays: 2, cheatShare: 0.03 };
   const RUNS: RunOpts[] = [
     { ...base, name: "main" },
+    { ...base, name: "lock1", lockX: 1 },
     { ...base, name: "lock15", lockX: 1.5 },
     { ...base, name: "lock25", lockX: 2.5 },
     { ...base, name: "lock3", lockX: 3 },
@@ -601,6 +603,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   const daysToLock = (ps: Row[]) => ps.filter((p) => p.confirmedDay !== null).map((p) => p.confirmedDay! - p.poolDays.at(-1)!);
   const label: Record<string, string> = {
     main: "Proposed: release after 10 clean pool games, a second pooling goes to a person, the lock at 2 times today's bars",
+    lock1: "The same, the lock at today's bars",
     lock15: "The same, the lock at 1.5 times today's bars",
     lock25: "The same, the lock at 2.5 times today's bars",
     lock3: "The same, the lock at 3 times today's bars",
@@ -633,7 +636,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   const npRun = results.get("nopool");
   const nopoolGap = npRun ? median(endGap(honestOf(npRun.ps).filter((p) => p.poolTimes > 0 && !isPrep(p)))) : NaN;
   L.push(
-    `- **Honest players pooled** (all but those with engine-checked preparation): ${per1000(hn.length, Hn.length)} per 1,000 (${wilson(hn.length, Hn.length)}) in ${days} days, more of those who play more (below). In the pool they scored ${pc(sum(hn.flatMap((p) => p.poolScore)), hn.flatMap((p) => p.poolScore).length)} (wins plus half the draws), or ${f0(100 * mean(hnVs.filter(([x]) => x !== "gamer").map(([, s]) => s)))}% leaving out engine users losing on purpose to get released. An engine user still cheating does beat them (they scored ${hnScore("cheat")}% in those games), but those games were only ${hnShare("cheat")} of their pool games; the rest were against other pooled honest players (${hnShare("honest")}, scoring ${hnScore("honest")}%), engine users losing on purpose (${hnShare("gamer")}, ${hnScore("gamer")}%) and residents at their rating (${hnShare("resident")}, ${hnScore("resident")}%). ${pc(hnRel.length, hn.length)} were released, after a median ${f0(median(hnRel.flatMap((p) => p.releaseGames)))} pool games (${f1(median(hnRel.flatMap((p) => p.releasedAt.map((d, i) => d - p.poolDays[i]!))))} days); the rest were still pooled when the ${days} days ended. ${lockedEv(hn).length} of ${hn.length} reached the lock and ${lockedAgain(hn).length} went to a person on a second pooling. Each release put their rating back where it was when they were pooled (a median ${f0(median(restored.map(Math.abs)))} points; ${pc(restored.filter((x) => x > 0).length, restored.length)} of releases took away a gain, mostly won from players losing on purpose). At the end their ratings sat a median ${f0(-median(endGap(hn)))} points below their real level, against ${f0(-nopoolGap)} for the players the same bars flag when there's no pool and ${f0(-median(endGap(Hn.filter((p) => p.poolTimes === 0))))} for honest players never flagged, so being pooled left them no lower than being flagged would have.`,
+    `- **Honest players pooled** (all but those with engine-checked preparation): ${per1000(hn.length, Hn.length)} per 1,000 (${wilson(hn.length, Hn.length)}) in ${days} days, more of those who play more (below). In the pool they scored ${pc(sum(hn.flatMap((p) => p.poolScore)), hn.flatMap((p) => p.poolScore).length)} (wins plus half the draws), or ${f0(100 * mean(hnVs.filter(([x]) => x !== "clean").map(([, s]) => s)))}% leaving out engine users who had switched the engine off or were losing on purpose to get released. An engine user still cheating in the pool does beat them (they scored ${hnScore("cheat")}% in those games), but those games were only ${hnShare("cheat")} of their pool games, because those engine users are locked and removed within days. The rest were against other pooled honest players (${hnShare("honest")}, scoring ${hnScore("honest")}%), engine users playing their own moves to get out (${hnShare("clean")}, ${hnScore("clean")}%) and residents at their rating (${hnShare("resident")}, ${hnScore("resident")}%). ${pc(hnRel.length, hn.length)} were released, after a median ${f0(median(hnRel.flatMap((p) => p.releaseGames)))} pool games (${f1(median(hnRel.flatMap((p) => p.releasedAt.map((d, i) => d - p.poolDays[i]!))))} days); the rest were still pooled when the ${days} days ended. ${lockedEv(hn).length} of ${hn.length} reached the lock and ${lockedAgain(hn).length} went to a person on a second pooling. Each release put their rating back where it was when they were pooled (a median ${f0(median(restored.map(Math.abs)))} points; ${pc(restored.filter((x) => x > 0).length, restored.length)} of releases took away a gain, mostly won from players losing on purpose). At the end their ratings sat a median ${f0(-median(endGap(hn)))} points below their real level, against ${f0(-nopoolGap)} for the players the same bars flag when there's no pool and ${f0(-median(endGap(Hn.filter((p) => p.poolTimes === 0))))} for honest players never flagged, so being pooled left them no lower than being flagged would have.`,
   );
 
   // The lock.
@@ -649,15 +652,19 @@ function report(results: Results, players: number, days: number, draws: number[]
   L.push(
     `- **The lock** (Eric, Dec 2): pool games keep being scored, and past a near-certainty bar the player stays pooled until a person removes them, clean games or not. Of the engine users pooled, the lock (at ${main.o.lockX} times today's bars) held: ${modeLine("harder", "those who cheat harder there")}, ${modeLine("same", "those who carry on the same")}, ${modeLine("off", "those who switch the engine off to escape")}. Switching off works at first: ${pc(offEsc.length, off.length)} of those got released before any lock, but cheating again outside put them straight back in, and a second pooling goes to a person (${pc(lockedAgain(offEsc).length, offEsc.length)} of them within the ${days} days; ${pc(offEsc.filter((p) => p.phase === "normal").length, off.length)} were free at the end). Engine users whom detection never pools (part-timers on 30% or 40% of moves, mostly) never reach the lock either.`,
   );
-  const lockRuns = ["lock15", "main", "lock25", "lock3"].filter((n) => results.has(n));
+  const lockRuns = ["lock1", "lock15", "main", "lock25", "lock3"].filter((n) => results.has(n));
   const lockAt = (n: string) => {
     const r = results.get(n)!;
     const h = honestOf(r.ps);
-    return { x: r.o.lockX, honest: lockedEv(h.filter((p) => !isPrep(p))).length, prep: lockedEv(h.filter(isPrep)).length, cheats: lockedEv(cheatOf(r.ps).filter((p) => p.poolTimes > 0)).length / Math.max(1, cheatOf(r.ps).filter((p) => p.poolTimes > 0).length) };
+    const cp = cheatOf(r.ps).filter((p) => p.poolTimes > 0 && p.poolMode !== "off" && !p.gamer);
+    return { x: r.o.lockX, honest: lockedEv(h.filter((p) => !isPrep(p))).length, prep: lockedEv(h.filter(isPrep)).length, cheats: lockedEv(cp).length / Math.max(1, cp.length), games: median(lockedEv(cp).map((p) => p.confirmedAt!)) };
   };
-  const zero = lockRuns.map(lockAt).filter((x) => x.honest === 0).sort((a, b) => a.x - b.x)[0];
+  const sweep = lockRuns.map(lockAt).sort((a, b) => a.x - b.x);
+  const zeroOrdinary = sweep.find((x) => x.honest === 0);
+  const zeroAll = sweep.find((x) => x.honest === 0 && x.prep === 0);
+  const th = results.get("theory");
   L.push(
-    `- **Honest players at the lock:** ${lockRuns.map((n) => { const x = lockAt(n); return `at ${x.x} times today's bars ${x.honest} of ${Hn.length.toLocaleString("en-US")} (engine users pooled locked ${f0(100 * x.cheats)}%)`; }).join("; ")}. ${zero ? `**${zero.x} times today's bars is the lowest bar here no honest player reached** (prepared players aside).` : "No bar tried here kept every honest player out."} Prepared players are the exception at every bar: ${lockRuns.map((n) => `${lockAt(n).prep}`).join(", ")} of ${Hprep.length} locked in turn, since their moves from memory are an engine's. ${results.has("theory") ? `With those moves left out (theory skipped, as the unify design plans) ${lockedEv(honestOf(results.get("theory")!.ps).filter(isPrep)).length} were locked and ${per1000(honestOf(results.get("theory")!.ps).filter((p) => isPrep(p) && p.poolTimes > 0).length, Hprep.length)} per 1,000 pooled (against ${per1000(Hprep.filter((p) => p.poolTimes > 0).length, Hprep.length)}). The lock should wait for theory skipping, or leave openings out of the pool's reading.` : ""}`,
+    `- **Honest players at the lock**, and the share of pooled engine users still cheating there whom it locked: ${sweep.map((x) => `at ${x.x === 1 ? "today's bars" : `${x.x} times today's bars`} ${x.honest} of ${Hn.length.toLocaleString("en-US")} honest players, ${x.prep} of ${Hprep.length} prepared players, ${f0(100 * x.cheats)}% of engine users (median ${f0(x.games)} pool games)`).join("; ")}. ${zeroAll ? `**The bar that keeps honest players out is ${zeroAll.x} times today's bars:** the lowest here at which no honest player at all was locked, prepared players included${zeroOrdinary && zeroOrdinary.x < zeroAll.x ? ` (from ${zeroOrdinary.x === 1 ? "today's bars" : `${zeroOrdinary.x} times`}, only prepared players were)` : ""}.` : "No bar tried here kept every honest player out."}${th ? ` With prepared players' moves from memory left out (theory skipped, as the unify design plans), ${main.o.lockX} times locked ${lockedEv(honestOf(th.ps)).length} honest players, prepared ones included, and only ${per1000(honestOf(th.ps).filter((p) => isPrep(p) && p.poolTimes > 0).length, Hprep.length)} per 1,000 prepared players were pooled at all (against ${per1000(Hprep.filter((p) => p.poolTimes > 0).length, Hprep.length)}).` : ""}`,
   );
 
   // Gaming the release.
@@ -683,7 +690,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   const rgm = sum(dm.flat().map((x) => x.residentGames));
   const hv = results.get("heavy");
   L.push(
-    `- **Pool size:** with ${players.toLocaleString("en-US")} players and 3% engine users, about ${poolAt(6)} are pooled at any time (day 7; ${poolAt(days - 1)} on the last day, ${f0(mean(dm.map((x) => x.at(-1)!.locked)))} of them locked and waiting for a person), most of them honest edge cases, since engine users are locked and removed within days. ${pc(rgm, pgm)} of pool games were against a resident, when no pooled player was within ${POOL_GAP} points. With 10% engine users the pool starts at ${hv ? f0(mean(hv.daily.map((x) => x[2]!.pool))) : "–"} on day 3 and falls to ${hv ? f0(mean(hv.daily.map((x) => x.at(-1)!.pool))) : "–"}.`,
+    `- **Pool size:** with ${players.toLocaleString("en-US")} players and 3% engine users, about ${poolAt(6)} are pooled at any time (day 7; ${poolAt(days - 1)} on the last day, ${f0(mean(dm.map((x) => x.at(-1)!.locked)))} of them locked and waiting for a person), ${f0(mean(dm.map((x) => x.at(-1)!.poolHonest)))} of them honest, mostly prepared players${th ? ` (with theory skipped the pool is ${f0(mean(th.daily.map((x) => x.at(-1)!.pool)))} on the last day, ${f0(mean(th.daily.map((x) => x.at(-1)!.poolHonest)))} of them honest)` : ""}; engine users are locked and removed within days. ${pc(rgm, pgm)} of pool games were against a resident, when no pooled player was within ${POOL_GAP} points. With 10% engine users the pool starts at ${hv ? f0(mean(hv.daily.map((x) => x[2]!.pool))) : "–"} on day 3 and falls to ${hv ? f0(mean(hv.daily.map((x) => x.at(-1)!.pool))) : "–"}.`,
   );
 
   // The release number.
@@ -701,8 +708,12 @@ function report(results: Results, players: number, days: number, draws: number[]
     return (100 * c.filter((p) => p.confirmedAt !== null).length) / c.length;
   };
   const relRuns = ["R7", "R8", "R9", "main"].filter((n) => results.has(n));
+  const relDaysOf = (n: string) => {
+    const h = results.get(n) ? honestOf(results.get(n)!.ps).filter((p) => p.released > 0) : [];
+    return median(h.flatMap((p) => p.releasedAt.map((d, i) => d - p.poolDays[i]!)));
+  };
   L.push(
-    `- **The release number:** 7 gives ${rr("R7")}; 8 gives ${rr("R8")}; 9 gives ${rr("R9")}; 10 gives ${rr("main")}. Engine users reaching the lock or a person differ by a few points (${f0(Math.min(...relRuns.map(conf)))}% to ${f0(Math.max(...relRuns.map(conf)))}%). 10 sends the fewest honest players to a person, mostly prepared players pooled twice, for about two more days in the pool, where their results don't count. The numbers favor 10.`,
+    `- **The release number:** 7 gives ${rr("R7")}; 8 gives ${rr("R8")}; 9 gives ${rr("R9")}; 10 gives ${rr("main")}. Engine users reaching the lock or a person differ by a few points (${f0(Math.min(...relRuns.map(conf)))}% to ${f0(Math.max(...relRuns.map(conf)))}%). 10 sends the fewest honest players to a person (mostly prepared players pooled twice), for about ${f0(relDaysOf("main") - relDaysOf("R7"))} more day in the pool than 7, where their results don't count. The numbers favor 10.`,
   );
   const lv = results.get("live");
   if (lv) {
