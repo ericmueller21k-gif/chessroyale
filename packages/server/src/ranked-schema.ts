@@ -36,7 +36,7 @@ export const RANKED_SCHEMA = [
   )`,
   // Each ranked game (never an aborted one): its moves (UCI) and each move's thinking time (ms), kept
   // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban). `checked`: fair play's
-  // engine check of each side's moves, by side (fairplay-duel.ts). `nonce`: the recording that wrote it (a game is recorded once).
+  // checks of each side's moves, by side (fairplay-duel.ts; its other columns: RANKED_COLUMNS). `nonce`: the recording that wrote it (a game is recorded once).
   // `white_points`, `black_points`: the rank points it moved for each side (null in placements, for a side fair play held,
   // and for games recorded before Oct 28, 2026).
   `CREATE TABLE IF NOT EXISTS ranked_1v1_games (
@@ -95,6 +95,35 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   { table: "ranked_1v1", column: "streak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "ranked_1v1_games", column: "white_points", type: "INTEGER" },
   { table: "ranked_1v1_games", column: "black_points", type: "INTEGER" },
+  // Fair play's 1 v 1 checks (Dec 1, 2026; fairplay-duel.ts): each side's hidden rating, deviation and games before the game (`pre`,
+  // JSON; null for games from before); the devices' numbers until the game's check settles (`judged`, then null); when it settled
+  // (`fair_at`); whether a side waits for the deep check (our residents' host since Dec 1, simplified; the engine server before) and at
+  // which tier (`server_wait`: 0 not waiting, else the most urgent side's tier + 1, read in that order: the review of #1120, S3). Each
+  // index reads only the few rows waiting.
+  { table: "ranked_1v1_games", column: "pre", type: "TEXT" },
+  { table: "ranked_1v1_games", column: "judged", type: "TEXT" },
+  { table: "ranked_1v1_games", column: "fair_at", type: "INTEGER" },
+  {
+    table: "ranked_1v1_games",
+    column: "server_wait",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: [
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_settle ON ranked_1v1_games (ended_at) WHERE fair_at IS NULL AND pre IS NOT NULL",
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0",
+    ],
+  },
+  // The human-move check (v2): a side waits for our residents' program to price its moves (`human_wait`: 0 not waiting; 1 a side's own
+  // prices, 3 only what the program failed on: read in that order, the oldest first in each; the v2 review's S3, S4. 2, the look-back's,
+  // is no longer used: Dec 1, simplified).
+  {
+    table: "ranked_1v1_games",
+    column: "human_wait",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: ["CREATE INDEX IF NOT EXISTS ranked_1v1_games_pricing ON ranked_1v1_games (human_wait, ended_at) WHERE human_wait > 0"],
+  },
+  // Page switches (Dec 1, fair play's case page only, never scored): each mover's own count of times their page was switched away from
+  // during their move, by ply, comma-separated (null when there were none, and for games from before).
+  { table: "ranked_1v1_games", column: "away", type: "TEXT" },
 ];
 
 /**

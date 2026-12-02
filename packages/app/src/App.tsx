@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, CROWD_MISSES, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
-import { bossInUrl, bossTierFromUrl, chosenBoss, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
+import { type Activity, type InviteKind, type MatchmakingType, CROWD_MISSES, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
 import { unlockAudio } from "./components/Countdown.tsx";
@@ -23,7 +23,8 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -45,7 +46,7 @@ import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./componen
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
-import { leaveLegal, legalPageOf, type LegalPage } from "./screens/legal-page.ts";
+import { handbookPathOf, leaveLink } from "./handbook/route.ts";
 import { useMedia } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
@@ -74,7 +75,7 @@ import { game } from "./lazy-game.ts";
 import { dropPlace, setPlace, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
-// near), solo play with its runner and the boss rules, the FAQ, the legal pages and Auto chess (loaded on entry).
+// near), solo play with its runner and the boss rules, the Handbook and Auto chess (loaded on entry).
 const FinalScreen = game.screen("FinalScreen");
 const LobbyScreen = game.screen("LobbyScreen");
 const OpeningGrid = game.screen("OpeningGrid");
@@ -99,8 +100,7 @@ const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /** Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. */
 const solo = lazyGroup(() => import("./solo.ts"));
-const FaqScreen = lazyGroup(() => import("./screens/Faq.tsx")).screen("FaqScreen");
-const LegalScreen = lazyGroup(() => import("./screens/Legal.tsx")).screen("LegalScreen");
+const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen");
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen");
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
@@ -252,7 +252,7 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
           // A step above your rating (a test link's ?boss=<tier> fixes it), plus the boss's own offset.
           bossFixedElo: bossTierFromUrl() || raidBossElo([account().profile?.rating ?? null]),
           // Boss alone and a Solo raid: the boss picked on the Boss raid screen ("" random). Random avoids your last.
-          bossId: chosenBoss(hidden),
+          bossId: guestBossLocked(chosenBoss(hidden)) ? "" : chosenBoss(hidden),
           ...(hidden ? { bossHidden: true } : {}),
           // Boss alone: the difficulty chosen next to the boss picker (Very easy to Very hard) on top of that strength.
           bossDifficulty: matchBoss || bossTierFromUrl() ? 0 : difficultyElo(),
@@ -284,7 +284,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     // Any boss battle: not the boss you met last (when it's random); ?power= brings a boss power at once (tests).
     bossAvoid: lastBoss() ?? "",
     // Never a boss that's resting (a kill switch, status.ts): a solo game skips them as the server's lobbies do.
-    ...(pausedBosses().length ? { bossesOff: pausedBosses() } : {}),
+    // (A guest where sign-in is set up, Dec 2: a random boss is one of a guest's, the rest left out as a resting boss is.)
+    ...(pausedBosses().length || limitedGuest() ? { bossesOff: [...pausedBosses(), ...(limitedGuest() ? playableBosses().filter((b) => !guestMayMeet(b.id)).map((b) => b.id) : [])] } : {}),
     ...(([...POWER_IDS, ...POWER_TEST_SWITCHES] as readonly string[]).includes(q.get("power") ?? "") ? { bossPowerTest: q.get("power")! } : {}),
     ...(raid ? {} : chosenBoss() && bossInUrl() ? { bossId: chosenBoss() } : {}),
     // Testing, Hollow: ?bulbs=N, Boss alone's strand starts with N bulbs out (3, 7 and 10 come fast); ?darkblock=2 or 3,
@@ -466,8 +467,16 @@ export function App() {
   const profileOpen = useProfileTarget();
   const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat">(() => (location.pathname === "/shop" ? "shop" : false));
   const [showSettings, setShowSettings] = useState(() => location.pathname === "/settings");
-  /** The FAQ ("How HunChess works"), opened from Settings; back goes to Settings. */
-  const [showFaq, setShowFaq] = useState(() => location.pathname === "/faq");
+  /**
+   * The HunChess Handbook (Eric, Dec 1: it replaced the FAQ and the legal pages), and where its Back goes: Settings, home (the
+   * wordmark's "Chess first ⓘ", the side menu) or, opened by its address (/handbook, /faq, /privacy, /terms, /copyright), the page before.
+   */
+  const [handbook, setHandbook] = useState<null | "home" | "settings" | "link">(() => (handbookPathOf(location.pathname) ? "link" : null));
+  /** Opens the Handbook, at a section if one's named (its address says which: the screen reads it). */
+  const openHandbook = (from: "home" | "settings", section?: string) => {
+    setHandbook(from);
+    history.replaceState(null, "", section ? `/handbook#hb-${section}` : "/handbook");
+  };
   /** Your friends list (/friends: screens/Friends.tsx). */
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
@@ -481,7 +490,6 @@ export function App() {
   const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || !!bossPartyLinkCode || takePlace("raid") === true);
   /** That screen is the full one (?mode=raid, the test link: every raid choice), not the Solo Boss Mode form (Eric, Oct 26). */
   const [raidFull, setRaidFull] = useState(raidInUrl);
-  const [legal, setLegal] = useState<LegalPage | null>(() => legalPageOf(location.pathname));
   /**
    * Auto chess, the demo (/autochess; client-only, no account needed). Home's card opens it (Eric, Oct 24; shelved on Oct
    * 19 until then), and Settings' Testing row does too.
@@ -568,6 +576,16 @@ export function App() {
     setRaidOpen(false);
     setEnded({ code, why, result, how });
   };
+  // (The sign-up prompt's Sign up, Dec 2: the landing's box opens at Sign up.)
+  const [landingUp, setLandingUp] = useState(false);
+  useEffect(
+    () =>
+      setSignUpRoute((up) => {
+        setLandingUp(up);
+        chooseGuest(false);
+      }),
+    [],
+  );
   const chooseGuest = (on: boolean) => {
     setGuest(on);
     try {
@@ -577,6 +595,16 @@ export function App() {
     }
   };
   const { config, profile, soloKept } = useAccount();
+  // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
+  // sign-up prompt. The server refuses them anyway.)
+  const guestOut = limitedGuest() && (!!showShop || showTown);
+  useEffect(() => {
+    if (!guestOut) return;
+    setShowShop(false);
+    setShowTown(false);
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+    openSignUp();
+  }, [guestOut]);
   useEffect(() => {
     if (!signinParam) return;
     if (signinParam === "age") askAgeAgain();
@@ -1877,8 +1905,15 @@ export function App() {
       if (ticket) q.set("ticket", ticket);
       for (;;) {
         const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
-        const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
+        const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
         if (run !== lineRun.current) return; // Canceled while asking.
+        // (A guest's 50 v 50 today was played, Dec 2: Solo queue greys, and the sign-up prompt in place of an error line.)
+        if (body.signUp) {
+          setInLine(null);
+          noteGuestCrowdPlayed();
+          openSignUp();
+          return;
+        }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
         if (body.banned) {
           setInLine(null);
@@ -1987,7 +2022,7 @@ export function App() {
     noteWhere({
       screen: screenOf(
         match,
-        squads ? `squads ${squads.lobby?.phase ?? "joining"}` : inLine ? "queue" : showSettings ? "settings" : showFaq ? "faq" : showShop || legal || (profileOpen ? "profile" : "home"),
+        squads ? `squads ${squads.lobby?.phase ?? "joining"}` : inLine ? "queue" : showSettings ? "settings" : handbook ? "handbook" : showShop || (profileOpen ? "profile" : "home"),
       ),
       mode: match ? `${match instanceof NetMatch ? "online" : "solo"} ${match.settings.raid ? "raid" : match.settings.mode}` : squads ? "online squads" : null,
       boss: match?.boss?.id ?? null,
@@ -2004,6 +2039,8 @@ export function App() {
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
+    // (A guest's first finished game: the sign-up prompt once, as they come away from its result. Dec 2, signup-prompt.ts.)
+    if (match?.phase.kind === "results") signUpAfterGame();
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
@@ -2045,7 +2082,7 @@ export function App() {
     setTownStand(null);
     closeProfile();
     setShowSettings(false);
-    setShowFaq(false);
+    setHandbook(null);
     setShowShop(false);
     setShowFriends(false);
     setShowLadder(false);
@@ -2059,6 +2096,8 @@ export function App() {
       setRaidOpen(false);
     },
     chessTown: () => {
+      // (A guest where sign-in is set up has no town, Dec 2: the sign-up prompt, home as it was.)
+      if (guestTap()) return;
       goHome();
       setHomeIntent(null);
       setRaidOpen(false);
@@ -2083,6 +2122,7 @@ export function App() {
       setHomeIntent({ kind: "quests", n: Date.now() });
     },
     shop: () => {
+      if (guestTap()) return;
       goHome();
       setShowShop("shop");
     },
@@ -2098,6 +2138,11 @@ export function App() {
       goHome();
       setShowFriends(true);
       history.replaceState(null, "", `/friends${location.search}${location.hash}`);
+    },
+    // (The Handbook: Eric, Dec 1, "on the left menus that are always persistent there".)
+    handbook: (section?: string) => {
+      goHome();
+      openHandbook("home", section);
     },
     // (The season ladder: Eric, Nov 25, "visible from the left panel on desktop"; a phone's way in is home's "LADDER ›".)
     ladder: () => {
@@ -2122,7 +2167,7 @@ export function App() {
       }
       setSideAsk({ exit: { ...e, go: () => { setSideNext({ page: k, from }); e.go(); } }, then: k });
     };
-    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder") };
+    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook") };
   };
   // The town's side menu (and its panel, and the global chat's sign-in): each page that leaves asks first. Chess Town itself doesn't.
   // Play with friends, Daily Quests, Shop & crates and Profile open over the town instead (townLayer; another of them switches it, Chess
@@ -2148,6 +2193,7 @@ export function App() {
     // their profile in the same layer, and its Back comes back to the list.)
     ladder: () => openTownLayer({ page: "ladder" }),
     settings: () => askLeave("Settings", nav.settings),
+    handbook: (section?: string) => askLeave("the Handbook", () => nav.handbook(section)),
     friendsList: () => askLeave("your friends", nav.friendsList),
     signIn: () => askLeave("Sign in", nav.signIn!),
   };
@@ -2605,19 +2651,17 @@ export function App() {
       </>
     );
   }
-  if (!match && legal) {
+  if (!match && handbook) {
+    const from = handbook;
     return (
-      <LegalScreen page={legal} onBack={() => leaveLegal(() => setLegal(null))} />
-    );
-  }
-  if (!match && showFaq) {
-    return (
-      <FrontFrame page="settings" nav={nav}>
-        <FaqScreen
+      <FrontFrame page="handbook" nav={nav}>
+        <HandbookScreen
+          backLabel={from === "settings" ? "Back to Settings" : "Back"}
           onBack={() => {
-            setShowFaq(false);
-            setShowSettings(true);
-            history.replaceState(null, "", "/settings");
+            if (from === "link") return leaveLink(() => setHandbook(null));
+            setHandbook(null);
+            if (from === "settings") setShowSettings(true);
+            history.replaceState(null, "", from === "settings" ? "/settings" : "/");
           }}
         />
       </FrontFrame>
@@ -2631,10 +2675,7 @@ export function App() {
             setShowSettings(false);
             if (location.pathname === "/settings") history.replaceState(null, "", "/");
           }}
-          onFaq={(section) => {
-            setShowFaq(true);
-            history.replaceState(null, "", section ? `/faq#faq-${section}` : "/faq");
-          }}
+          onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
             setShowSettings(false);
             setShowAutoChess(true);
@@ -2650,6 +2691,7 @@ export function App() {
         <ProfilePage
           target={profileOpen}
           onLocker={() => {
+            if (guestTap()) return;
             closeProfile();
             setShowShop("locker");
           }}
@@ -2658,6 +2700,7 @@ export function App() {
             setShowSettings(true);
           }}
           onShop={() => {
+            if (guestTap()) return;
             closeProfile();
             setShowShop("chat");
           }}
@@ -2732,7 +2775,9 @@ export function App() {
         joinCode={inviteCode}
         notice={notice}
         failed={signinParam === "failed"}
+        signUp={landingUp}
         onGuest={() => {
+          setLandingUp(false);
           chooseGuest(true);
           setInviteSkipped(true);
           if (inviteCode) history.replaceState(null, "", "/");
@@ -2805,11 +2850,12 @@ export function App() {
         onParty={openParty}
         onCrowdParty={() => leavingSearchFirst(() => void openCrowdParty())}
         onFriends={nav.friendsList}
-        onSignIn={() => chooseGuest(false)}
+        onSignIn={() => openSignUp() || chooseGuest(false)}
         onProfile={() => openProfile({ you: true, name: account().profile?.user.name ?? "" })}
-        onInventory={() => setShowShop("locker")}
+        onInventory={() => guestTap() || setShowShop("locker")}
         onSettings={() => setShowSettings(true)}
-        onShop={() => setShowShop("shop")}
+        onChessFirst={() => openHandbook("home", "chess-first")}
+        onShop={() => guestTap() || setShowShop("shop")}
         onLadder={nav.ladder}
       />
     </FrontFrame>

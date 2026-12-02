@@ -155,6 +155,33 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
+- **Batch jobs on GitHub Actions** (Dec 2; Eric: "One machine? Don't we have 40 on GitHub"; `.github/workflows/batch.yml`,
+  `scripts/batch.sh`): sims run on GitHub's runners, never on a helper's box. Started by hand only (never on a push or a PR).
+  Inputs: `job` (`fairplay-duel`, `squads`, `playtest`, or a script path), `shards` (runners, default 40), `procs` (shards per
+  runner: 4 for the duel sim, which is one thread, else 1), `ref`, `args` (the script's arguments) and `env` (`KEY=VALUE;…`).
+  Each runner plays its shards (`SHARD=i/N`) and uploads them; `merge` writes the report the job writes today, uploads it as
+  the `report` artifact (with every shard's log) and puts its first lines and the timings on the run's page.
+  - **The sims' hooks:** the duel sim seeds every career by its pool and place, so a shard plays its careers exactly as one
+    box does. Shards write each career's scores (`DUEL_SHARD_OUT`), and `DUEL_MERGE=<dir>` replays every career (about a
+    fifth of the time) and reads the scores back, so the merged report is byte for byte one box's (checked at 20 and 400
+    players). Squads seeds every lobby by its place already: `SQUADS_SIM_SHARD_OUT` and `SQUADS_SIM_MERGE`. The engine's
+    hash carries between searches, so a squads number can move slightly between any two runs. `playtest` doesn't shard and
+    runs whole on one runner; a script path gets `SHARD=i/N` and each runner's changed `reports/` files are kept.
+  - **Starting one** (REST only; dispatch works once the file is on `main`, for any `ref`):
+    ```sh
+    gh api -X POST repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/dispatches \
+      -f ref=main -f 'inputs[job]=fairplay-duel' -f 'inputs[args]=400 30' -f 'inputs[ref]=<your branch>' \
+      -f 'inputs[env]=DUEL_HELD_X=3'
+    # the run: the newest on the workflow
+    gh api 'repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/runs?event=workflow_dispatch&per_page=1' \
+      --jq '.workflow_runs[0] | .id, .status, .html_url'
+    # wait: timeout 590 bash -c 'until gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id> --jq .status | grep -q completed; do sleep 30; done'
+    # the report: its artifact's id, then the zip
+    gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id>/artifacts --jq '.artifacts[] | select(.name=="report") | .id'
+    gh api repos/ericmueller21k-gif/chessroyale/actions/artifacts/<artifact id>/zip > report.zip && unzip -o report.zip -d report
+    ```
+  - **Size and limits:** standard runners only (free for the public repository). The account ran 37 jobs at once on Dec 2;
+    any more queue, and a running e2e on main shares the same pool. A runner has 4 cores and 16 GB; jobs stop at 5 hours.
 - **Schema at runtime:** D1 tables are made by the Worker (`CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE` migrations
   that tolerate re-runs), so a deploy needs no migration step: once per instance, 4 round trips after a schema change
   (134 a statement at a time before Nov 10), 1 on a current database ([accounts.md](accounts.md), "The database").
@@ -312,6 +339,24 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   [2026-11-25-residents-program.md](../decisions/2026-11-25-residents-program.md)). `scripts/residents/` (Node, run with tsx) plays
   resident accounts (`users.resident`, made and signed in through `/api/admin/residents`) as people with browsers, through the same
   routes and sockets as the app. Ranked 1 v 1 only so far (50 v 50 is the design's PR 5).
+  - **Fair play's 1 v 1 checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): the program scores the person's moves in every game a
+    resident played against a person, and every ply two people's devices didn't agree on (Dec 1, simplified: a device that never posted,
+    a difference, two builds), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
+    build), on its own Stockfish process (the WebAssembly build the app runs). About 0.4 s a ply on one core: 10 to 20 s of CPU a game,
+    at most $0.0004 at Containers' $0.00002 a vCPU-second. A game it hasn't scored waits `FAIRPLAY.duel.programWaitHours`, then settles
+    with those plies left out; the daily digest's 1 v 1 line warns when games wait too long. Its heartbeat has `judged` (games, plies, ms
+    a ply). One judge loop per core but one (the delta review's N-a), each with its own engine and its own share of the games.
+  - **The human-move check's prices** (Dec 1, v2): the program prices every ranked game's people's moves with Maia (`human.ts`:
+    `GET`/`POST /api/admin/residents/human`), one loop on its own Maia process (about 400 MB). About 80 ms a position: 2 s a side, 4 s of
+    CPU a game between two people, $0.00008 a game. Where the judge's top 8 moves are all sound (about 3 positions in 10), it first scores
+    Maia's likely moves the judge didn't, on its own judge engine at the game's budget (Dec 1, simplified): about 0.3 s a ply, 2 s a side.
+    The digest's 1 v 1 line counts the games waiting for prices and warns past `alertHours`. Its heartbeat has `priced`.
+  - **The deep check** (Dec 1, simplified; it was the engine server's): with nothing to price, the same loop reads one side with the full
+    network (Stockfish 19's WebAssembly build, its own process, 2M nodes, one search a position over 8 moves: `deep-check.ts`; `GET`/`POST
+    /api/admin/residents/deep`). About 7.6 s a search and 2.5 minutes a side on one vCPU, about $0.003 a side; one vCPU reads about 570
+    sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
+    queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
+    line gives its queue by tier.
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
@@ -351,9 +396,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   the FAQ.
 - **The engines' source, served by the site** (Oct 14, DECISIONS.md "The Maia box's source on the site"): the Maia
   box's (AGPL-3.0) at `/engine/maia/maia-box-source.tar.gz`, written by its build; Stockfish's (GPL-3.0) at
-  `/engine/stockfish-source.tar.gz`, from `packages/app/stockfish-source/`. The PyChess sounds' (GPL-3.0, Oct 15) at
-  `/sounds/pychess-sounds-source.tar.gz`, written by `scripts/sounds-source.py` (run it after changing
-  `scripts/piece-sounds.py`; `sounds-source.test.ts` checks). Static files, so they stay public when the repository
+  `/engine/stockfish-source.tar.gz`, from `packages/app/stockfish-source/`. Static files, so they stay public when the repository
   goes private; not precached by the service worker. Updating the `stockfish` package needs its source
   archive first (the build stops without one).
 

@@ -51,18 +51,24 @@ function legalOf(fen: string): string[] {
 export type DeepSearch = (fen: string, moves: readonly string[]) => Promise<{ move: string; expected: number }[] | null>;
 
 /** Takes `n` searches from today's budget, all or none; false when fewer are left (the 1 v 1 check shares it: fairplay-duel.ts). */
-export async function takeBudget(sql: Sql, now: number, n = 1): Promise<boolean> {
-  const day = new Date(now).toISOString().slice(0, 10);
+export async function takeBudget(sql: Sql, now: number, n = 1, key = "", cap: number = FAIRPLAY.deep.dailySearches): Promise<boolean> {
+  const day = new Date(now).toISOString().slice(0, 10) + key;
   await sql.run("INSERT INTO fairplay_budget (day, searches) VALUES (?, 0) ON CONFLICT (day) DO NOTHING", day);
-  const took = await sql.first<{ searches: number }>(
-    "UPDATE fairplay_budget SET searches = searches + ? WHERE day = ? AND searches + ? <= ? RETURNING searches",
-    n,
-    day,
-    n,
-    FAIRPLAY.deep.dailySearches,
-  );
+  const took = await sql.first<{ searches: number }>("UPDATE fairplay_budget SET searches = searches + ? WHERE day = ? AND searches + ? <= ? RETURNING searches", n, day, n, cap);
   return !!took;
 }
+
+/** Gives `n` searches back to today's budget (searches taken and never sent). */
+export async function giveBudget(sql: Sql, now: number, n: number, key = ""): Promise<void> {
+  if (n > 0) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", n, new Date(now).toISOString().slice(0, 10) + key);
+}
+
+/** Where a search's budget comes from: the day's (the default), or a share of it (1 v 1's: fairplay-duel.ts). */
+export interface Budget {
+  take(n: number): Promise<boolean>;
+  give(n: number): Promise<void>;
+}
+export const dayBudget = (sql: Sql, now: number): Budget => ({ take: (n) => takeBudget(sql, now, n), give: (n) => giveBudget(sql, now, n) });
 
 /**
  * Every legal move of a position scored, one search a group (moveGroups), the whole position's budget taken before the first search:
@@ -75,13 +81,14 @@ export async function searchPosition(
   fen: string,
   groups: readonly string[][],
   now: number,
+  budget: Budget = dayBudget(sql, now),
 ): Promise<{ scores: { move: string; expected: number }[] | null; made: number }> {
-  if (!(await takeBudget(sql, now, groups.length))) return { scores: null, made: 0 };
+  if (!(await budget.take(groups.length))) return { scores: null, made: 0 };
   const scores: { move: string; expected: number }[] = [];
   for (let i = 0; i < groups.length; i++) {
     const got = await search(fen, groups[i]!);
     if (!got) {
-      if (i + 1 < groups.length) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", groups.length - i - 1, new Date(now).toISOString().slice(0, 10));
+      await budget.give(groups.length - i - 1);
       return { scores: null, made: i + 1 };
     }
     scores.push(...got);

@@ -52,6 +52,7 @@ import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from ".
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
+import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend } from "./purchases.ts";
@@ -225,6 +226,8 @@ const SCHEMA = [
   ...QUESTS_SCHEMA,
   // The engine server's per-account cap (Nov 10): each account's calls to its open routes today (engine-calls.ts).
   ...ENGINE_CALLS_SCHEMA,
+  // A guest's one public 50 v 50 a day (Dec 2): the day's claim by device and guest account (guest-crowd.ts).
+  ...GUEST_CROWD_SCHEMA,
   // Purchases (Nov 26, payments PR 5): bought coins and their refunds (purchases.ts).
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
@@ -342,6 +345,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Residents (Nov 25, 2026; residents.ts): 1 for an account the residents program plays (a dummy email at resident.hunchess). Unlike
   // `test`, it counts on rankings and in name search; fair play records it but never opens a case for it (fairplay.ts). NULL for everyone else.
   { table: "users", column: "resident", type: "INTEGER" },
+  // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): 1 yes, 0 no, NULL never made (reads as
+  // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
+  { table: "users", column: "email_updates", type: "INTEGER" },
+  { table: "users", column: "email_offers", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -681,6 +688,28 @@ export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<
   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
 }
 
+/** The two email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md). */
+export interface EmailChoices {
+  /** Email about your account, fair play (points returned after a cheater is caught) and game updates. */
+  updates: boolean;
+  /** Email about events, sponsors and offers. */
+  offers: boolean;
+}
+
+/** The sign-up's choices as its cookie carries them ("10": updates yes, offers no); null if it's anything else. */
+export const emailChoicesOf = (raw: string | null | undefined): EmailChoices | null => (raw && /^[01][01]$/.test(raw) ? { updates: raw[0] === "1", offers: raw[1] === "1" } : null);
+
+/**
+ * Stores the email choices: at sign-up (`first`: only an account that never made them, so signing up into an account you already have
+ * keeps yours), or changed in Settings.
+ */
+export async function setEmailChoices(sql: Sql, userId: string, c: Partial<EmailChoices>, first = false): Promise<void> {
+  const sets = [...(c.updates !== undefined ? ["email_updates = ?"] : []), ...(c.offers !== undefined ? ["email_offers = ?"] : [])];
+  if (!sets.length) return;
+  const vals = [...(c.updates !== undefined ? [c.updates ? 1 : 0] : []), ...(c.offers !== undefined ? [c.offers ? 1 : 0] : [])];
+  await sql.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?${first ? " AND email_updates IS NULL AND email_offers IS NULL" : ""}`, ...vals, userId);
+}
+
 export async function markAgeOk(sql: Sql, userId: string, now: number): Promise<void> {
   await sql.run("UPDATE users SET age_ok_at = ? WHERE id = ? AND age_ok_at IS NULL", now, userId);
 }
@@ -782,6 +811,8 @@ async function signIn(
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
+        // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
+        ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
@@ -1074,6 +1105,10 @@ export interface Profile {
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
   /** Chat is on for this account (its opt-in, users.chat_on; off by default, and always for a guest: theirs is on the device). */
   chatOn: boolean;
+  /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
+  emails?: EmailChoices;
+  /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
+  guest?: { crowdPlayed: boolean };
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
   xp: number;
   /**
@@ -1102,7 +1137,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       ),
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", user.id).catch(() => null),
+    sql.first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null }>("SELECT chat_on, email_updates, email_offers FROM users WHERE id = ?", user.id).catch(() => null),
     shopState(sql, user.id, admin),
     lockerState(sql, user.id, admin, welcome),
     rankedSummary(sql, user.id, admins),
@@ -1137,6 +1172,8 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     })),
     ...(chatMod ? { chatMod } : {}),
     chatOn,
+    // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
+    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
   };
 }
 

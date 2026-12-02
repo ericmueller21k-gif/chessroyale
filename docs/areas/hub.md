@@ -6,7 +6,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - **Loading (Nov 10, [phone load 2](../decisions/2026-11-10-phone-load-2.md)):** `index.html`'s shell (home's markup, only the logo, hero
   panel and PLAY's outline visible; the splash where this device hasn't landed on home: `shell.ts`) shows before the script runs and goes as
-  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, FAQ, Legal and Auto chess are chunks (`lazy.tsx`),
+  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text) and Auto chess are chunks (`lazy.tsx`),
   preloaded when play is near; the match's (`lazy-game.ts`, with every boss's drawings, effects and powers since Nov 16's
   [bundle split](../decisions/2026-11-16-bundle-split.md)) also 1.5 s after home shows, and at once when play is next: the Bot level box,
   the queue, Play with friends, the Boss Battle screen (Nov 17, [decision](../decisions/2026-11-17-match-chunk-on-intent.md)); making a
@@ -48,12 +48,16 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   boss. `MAINTENANCE_BANNER` shows as a slim band over the top of every screen (✕ hides it until the message changes).
 - **The landing page** shows where online play needs signing in (`onlineNeedsSignIn` from `/api/auth/config`) and
   you aren't signed in: sign in, or play against bots as a guest (remembered on the device). An invite link shows it
-  even to a guest. `?nolanding` skips it (tests). Guests play Solo, a Solo raid and Boss alone.
+  even to a guest. `?nolanding` skips it (tests). Guests play bots, the first 3 bosses and one 50 v 50 a day (Dec 2): the town, the shop,
+  Party, ranked and the other bosses show greyed and open the sign-up prompt ([accounts.md](accounts.md), "What a guest may play").
   Its sign-in box (Nov 12, Eric: "put a sign in already [first], and then below that... a sign up button, and then... your age
   thing"): **Sign in** first, Google and the email code with no question; "New to HunChess?" **Sign up** below, which asks
   "Sign up: when were you born?" in the same box, then the same two ways ("Have an account? Sign in" goes back). The heading
   names the view ("Sign in to play online", "Sign up to join lobby ABCDE"). Both views are the same height (the question's rows
-  wrap where the email's do), so switching moves nothing below. [accounts.md](accounts.md), "The age gate";
+  wrap where the email's do), so switching moves nothing below. The question a sign-in waits on (an account new to us, by email or
+  Google) has the email boxes under it and keeps the same size too: Continue shares the month and year's row, and the box keeps unseen
+  room for its tallest view (`SignIn`'s `steady`, the landing only), so narrower than 390 px every view has some space under the ways
+  in (Dec 2, [2026-12-02-signin-question-steady.md](../decisions/2026-12-02-signin-question-steady.md)). [accounts.md](accounts.md), "The age gate";
   [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md).
   Its **demo reel**, 25 s on a loop, a pixel-font caption each (50 v 50; the park, Big Boy's challenge; ranked, the ranks up to
   Transcendent; the Hidden Boss), cut twice: a phone's portrait one (`/media/hunchess-reel.*`, 860 × 1544, the screen's whole width)
@@ -367,12 +371,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   use `SoundPicker` in `Settings.tsx`: a future sound list gets the same by using it.
 - **Piece sounds** (Settings → Sound; Eric, Oct 11; all wood, Oct 12; the classics back as the defaults, Oct 12): a
   **Move sound** and a **Capture sound** picker, chosen separately, each option a radio (picking plays it) with its own
-  ▶. Nine each, every one wood (Eric: "slightly different wooden sounds, not chips or clicks"). Moves: Classic knock
-  (the default), Classic light, Classic deep, Classic soft, Light wood, Wooden tap, Bright wood, Ringing wood, Deep
-  wood. Captures: Classic double knock (the default), Classic light double, Classic deep double, Classic soft double,
-  Heavy wood, Double knock, Short wood, Wood block, Big wood. The classics are PyChess's knocks (GPL-3.0, credited in
-  Settings and the FAQ; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
-  close variations of it (pitch, EQ and decay changed a little, GPL-3.0 too); the rest are Kenney's (CC0) or ours.
+  ▶. Five moves and four captures, every one wood (Eric: "slightly different wooden sounds, not chips or clicks")
+  and every one ours, made from scratch (Eric, Dec 1: Kenney's nine CC0 options were removed). Moves: Classic knock
+  (the default), Classic light, Classic deep, Classic soft, Wooden tap. Captures: Classic double knock (the default),
+  Classic light double, Classic deep double, Classic soft double. The classics are ours since Dec 1, 2026 (made from nothing
+  by `scripts/make-sounds.py`, castling's too; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
+  close variations of it (pitch, EQ and decay changed a little).
   Kept on the device (`piece-sounds.ts`: `brc.moveSound`, `brc.captureSound`; an unknown or removed id reads as the
   default). `sound.ts` plays the pick for every move and capture (every mode, replays, Classic's ripple); castling is
   the classic king-and-rook knock (`castle.mp3`) with the default move sound, else the picked one twice; the Crowd
@@ -391,24 +395,30 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   context is closed at once, unless a listener still needs it: the boss music fades out on it once the new one has taken over (Nov 14,
   at most 2 s; [bosses.md](bosses.md) "Music").
   `packages/app/test/sound-return.test.ts`, `e2e/sound.spec.ts`; docs/decisions/2026-11-03-sound-after-app-switch.md.
-- **The FAQ, "How HunChess works"** (Eric, Oct 11): Settings → HOW TO PLAY → "📖 FAQ · How it works" (`/faq`; back
-  goes to Settings), or "📖 How each mode works" (`/faq#faq-modes`). Settings keeps no rules of its own: the FAQ is
-  the one copy (Oct 15). A long page for the curious: a table of contents with tap-to-jump links, then the modes, how
-  moves are scored (with the math and a worked example), how a boss decides its moves (its strength, Stockfish and
-  Maia, the handover between them, what a rating gap means), boss powers and the rage meter (one block per boss), the
-  God King and his Last Stand, leaving or resigning (the modes' last entry), crates and items, fair play (high level
-  only), credits, and links to the privacy policy and terms (the game's own pages open in the same tab, so their Back
-  returns to the FAQ). Its words are in
-  `packages/app/src/faq/content.ts`, one entry per section in a small Markdown-like format (`faq/markdown.ts`), drawn
-  by `screens/Faq.tsx`. **Every number comes from the settings objects** (`FaqSources`), never typed in.
-  - **When a rule changes, its words in the FAQ change in the same PR** (a new boss: its block in `BOSS_BLOCKS`; a
-    test fails without one). Something built but off for players is marked "Being tested"; a plan, "Planned".
-  - **The Crowd's boss final's boss** (the Hidden Boss, Oct 14) isn't "playable" (he's hidden from players elsewhere),
-    so his block isn't in `BOSS_BLOCKS`: `crowdFinalBlock` writes it after the rest, and the endings, his strength and
-    brain and the God King's section name him from the roster (`crowdFinalBoss`), the counts from `crowdFinalists`.
-    "Still to come" lists only bosses without their art and powers.
-  - **Only how the game works for a player:** never how the app talks to the server (messages, routes, who computes
-    what), limits, secrets, admin or test controls, or how cheating is detected (a test checks for the obvious words).
+- **The HunChess Handbook** (Eric, Dec 1, [decision](../decisions/2026-12-01-handbook.md); it replaced the FAQ of Oct 11 and the
+  legal pages): one page (`/handbook`, sections `#hb-<id>`), its contents with tap-to-jump links, then **Chess first** (our commitment, the
+  director's text for Eric, Dec 1: built around chess, team modes ranked and real chess, bosses balanced on purpose, tested hard, two engines unnamed), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
+  `powersLine`), Fair play, Crates and items (every odds table: the terms promise them), XP, quests and coins, then the **Privacy
+  policy** and **Terms of service** word for word (`screens/Legal.tsx`; the copyright page is one line in the terms, `#hb-copyright`;
+  Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). The draft notice is one line for players; its list of what's still to decide shows to
+  admins only. Ways in: Settings → HOW TO PLAY → "📖 HunChess Handbook ›" (its Back: Settings); a phone's **Chess first ⓘ** under
+  home's wordmark (the top bar's left column, so the bar keeps its height; below 344 px the bar grows by its line), a computer's under
+  the side menu's logo, and the side menu's **Handbook**, second (their Back: home); and the old addresses, which keep working
+  (`handbook/route.ts`): /privacy, /terms and /copyright land on their sections, /faq#faq-<old id> on the section that took it over
+  (`OLD_FAQ_IDS`); Back from an address is the browser's back, else home. The wordmark is **HunChess™** everywhere (the Logo, the shell's splash).
+  - **What a player needs, never how we do it** (Eric, Dec 1: "people can steal"): no engine names but the credits, no depths,
+    thresholds or formulas, never which device checks what; numbers only where a player needs them (time controls, costs, odds),
+    each from the settings (`HandbookSources`). Only what's live for players (no Mercenary, Auto chess, admins-first bosses); never
+    the Hidden Boss's name. `handbook.test.ts` checks the words for all of it, and the Handbook stays under a third of the FAQ's words.
+  - **Short, plain, human** (Eric, Dec 1): one- or two-sentence points, short headers, no long paragraphs or stacked parentheticals;
+    `handbook.test.ts` keeps each point under 60 words.
+  - **The full internal handbook** (Eric, Dec 1: keep it "as an internal tool... not forward exposed at all"): the FAQ as it stood,
+    every section and every number from the settings, in `packages/app/internal/faq-content.ts`, outside `src/` so the app never
+    imports it (`handbook.test.ts` checks; the built bundle has none of its words). `npm run handbook:internal` writes
+    `docs/internal/handbook.md`; `internal-handbook.test.ts` keeps its numbers following the settings, and the boss tests check
+    their blocks there.
+  - **A new boss needs nothing here:** the boss list is every playable boss with its `POWER_WORDS`. A rule change edits the
+    Handbook only where a player would play differently (a time control, a cost).
 - **The look:** dark ground `#14161b`, panels `#1b1e25` / `#232731`, gold `#f2c14e`, green `#4ade80` for online;
   Archivo and Archivo Black (self-hosted); the "Hun**Chess**" logo with "Chess" in gold.
 
@@ -424,7 +434,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Names and icons everywhere | `components/PlayerName.tsx`, `PixelIcon.tsx` (`UserIcon`), `profile-nav.ts` |
 | The public profile's words and numbers, shared pieces | `packages/app/src/public-profile.ts` (+ `test/public-profile.test.ts`), `components/ProfileParts.tsx` (what they wear, recent matches, the report sheet), `public-profile.css` |
 | The live line, app side | `packages/app/src/live.ts` |
-| The FAQ (its words and numbers; the format; the screen) | `packages/app/src/faq/content.ts`, `faq/markdown.ts`, `screens/Faq.tsx` |
+| The Handbook (its words and numbers; the format; the addresses; the screen; the legal text) | `packages/app/src/handbook/content.ts`, `handbook/markdown.ts`, `handbook/route.ts`, `screens/Handbook.tsx`, `screens/Legal.tsx` |
 | Light and dark (Settings → Theme; the gear's Light / Dark row, Nov 1) | `packages/app/src/theme.ts`; `components/MatchMenu.tsx` (`ThemeRow`) |
 | Piece sounds (the pickers' options, storage) | `packages/app/src/piece-sounds.ts`; played by `sound.ts`; files in `public/sounds/` (the classics) and `public/sounds/pieces/` (from `scripts/piece-sounds.py`); sources in `public/sounds/SOURCES.md` |
 | Bot-match replays | `packages/app/src/bot-replays.ts`; made by `npm run replays:bots` (`packages/sim/scripts/bot-replays.ts`) |
@@ -442,8 +452,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - Unit: `packages/server/test/accounts.test.ts`, `live.test.ts`, `packages/core/test/profile.test.ts`, `packages/app/test/public-profile.test.ts` (the public profile: the online line's forms, the merged recent list, the rarity and color text, the stats),
   `packages/app/test/theme.test.ts`, `under-board.test.ts`, `king-attack.test.ts` (the eval bar is off for everyone),
   `piece-sounds.test.ts` (the piece-sound picks: storage, fallback, files), `testers.test.ts` (practice mode, and the
-  eval bar off for everyone), `faq.test.ts` (the FAQ: contents against sections, links, every boss, numbers following the
-  settings); `packages/server/test/lobby-do-practice.test.ts` (online practice: testers only).
+  eval bar off for everyone), `handbook.test.ts` (the Handbook: its order, Chess first's length, links, what it never says, every live boss, numbers following
+  the settings, the old addresses); `packages/server/test/lobby-do-practice.test.ts` (online practice: testers only).
 - e2e: `e2e/front-door.spec.ts`, `home-ranked.spec.ts` (the RANKED row at 320-390 px and on a computer, home keeping still through every click
   (PLAY, the line above it, the board preview, Chess Town's button and the panel within 1 px, at 320 and 390 px and 1280-1920 px), "home, said
   once" (Oct 28: no ⓘ, titles only, the line above PLAY, the cards' pictures beside their words, PLAY's height, Chess Town's button PLAY's size, a phone fits) and "test rank
@@ -458,8 +468,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `install.spec.ts`, `crate-banner.spec.ts`, `friends.spec.ts` (two players: request, accept, online, the invites
   setting, an invite joined from its toast, a block; the friends page: search, profile, accept, "In Chess Town", phone and computer), `eval-bar.spec.ts` (never shown, testers
   too: the Testing row shown, off and disabled, the board's room, phone and computer; players: no bar, no switch), `piece-sounds.spec.ts`
-  (pick, preview, reload, what loads, every file's start and loudness; the Reveal sound), `faq.spec.ts` (Settings →
-  FAQ, a jump to a section, a link to a heading, back).
+  (pick, preview, reload, what loads, every file's start and loudness; the Reveal sound), `handbook.spec.ts` (Settings' one row, the
+  wordmark's ™ and Chess first ⓘ, the side menu's Handbook, /privacy, /terms, /copyright and an old FAQ link, back).
 - Frames: `npm run frames:home`, `frames:queue`.
 - Real-phone check by Eric: `TESTING.md`.
 
@@ -467,9 +477,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - Phone first, the computer as good: check both in Playwright screenshots, at 320–430 px and 1024 px+, and a laptop's
   maximized window (1280×600, 1366×768): a sheet on a computer sits in the middle with room all round (Oct 17).
-- A new piece sound: wood, CC0 or ours (then CC BY, credited in Settings; never non-commercial). GPL only as a
-  separate data file, credited, with the license served, as the PyChess classics and their variations are (Eric's
-  call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
+- A new piece sound: wood, and ours, made from scratch (Eric, Dec 1: every chess sound is original). Before that: CC0 or ours (then CC BY, credited in Settings; never non-commercial). GPL only as a
+  separate data file, credited, with the license served, as the PyChess classics and their variations were until Dec 1, 2026
+  (Eric's call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
   `scripts/piece-sounds.py`.
 - Real numbers only: every count, stat and rating comes from the server; never fake one.
 - A number that grows (coins, ratings, counts) is tested at its widest realistic value (fake the server's answer with
@@ -477,7 +487,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - Wherever an item is named, show the item (`ItemArt`, `Avatar`), never a stand-in.
 - Give state classes a prefix (`ub-board`, not `board`); test every control from every state.
 - Server pieces stay on the Durable Objects and D1 Eric already pays for; ask before anything that costs more.
-- The FAQ (`faq/content.ts`) is updated in the same PR as any rule it explains; its numbers come from settings.
+- The Handbook (`handbook/content.ts`) is updated in the same PR as any rule it explains a player needs; its numbers come from settings.
 - Home's boxes get their heights from fixed sizes, never from the font showing (Oct 28): the play column is anchored to the
   bottom, so a card that is 3 px taller for the moment Archivo loads moves everything above it. Short names get
   `white-space: nowrap`, and a text whose `normal` line height differs between Archivo and the fallback font gets a px one. Run

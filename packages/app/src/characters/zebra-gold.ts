@@ -5,7 +5,7 @@
  * Don Dough's ultimate, Gold Plate (Eric, Nov 11): "He makes his queen gold plated and it becomes shiny gold, and can no longer
  * be captured by pawns for the rest of the game." Drawn by hand on the weekly plan usage.
  *
- * The gold pieces themselves are the board's own drawings (cburnett, BSD), recolored gold: `pieces/gold-<k><l|d>.svg` for the
+ * The gold pieces themselves are the board's own drawings (HunChess's set), in gold: `pieces/gold-<k><l|d>.svg` for the
  * queen, rook, bishop and knight, both colors (`l` white's set: bright gold, a dark brown outline; `d` black's set: an antique
  * gold, the black outline kept, its light details pale gold), so the two sides stay told apart. Draw them as the board draws
  * `piece.<color>.<kind>`, in place of his piece once gilded.

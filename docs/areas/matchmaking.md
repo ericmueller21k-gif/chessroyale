@@ -5,6 +5,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 
 ## How it works today
 
+- **Guests** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, PLAY's 50 v 50 takes a guest once per device and XP day (`mayPlay`'s `crowd`; the lobby's claim, `guest-crowd.ts`); every other queue, party and lobby refuses a guest as before.
+
 - **"Play now" is the queue.** POST `/api/play` hands the press to the matchmaker (a Durable Object), which answers
   with a lobby code, or "Servers are busy, you're in line: about N s" with a ticket to ask again with.
 - **One queue per mode and type** (`queueName`): crowd-default, crowd-botsoff, raid-default, raid-botsoff; each with an engine pool's

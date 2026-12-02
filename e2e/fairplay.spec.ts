@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { devices, expect, type Page } from "@playwright/test";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
+import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
+import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { asServerAdmin, asSignedIn, localSql, named, test, pickMode } from "./helpers.ts";
 
 /** The automated reviewer's token in the local Worker (playwright.config.ts). */
@@ -56,7 +58,7 @@ async function emailSignIn(page: Page, email: string, code: string) {
   await localSql(page, `INSERT OR REPLACE INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', ${at + 600_000}, 0, ${at}, ${at}, 1)`);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -233,4 +235,129 @@ test("the boss results guard (Nov 30): Boss alone results the server records, we
   await expect(admin.getByText("Boss flag cleared.")).toBeVisible();
   expect(await localSql(page, "SELECT status FROM fairplay_boss_flags WHERE user_id = ?", id)).toEqual([{ status: "cleared" }]);
   expect(await localSql(page, "SELECT COUNT(*) AS n FROM fairplay_cases WHERE user_id = ?", id)).toEqual([{ n: 0 }]);
+});
+
+/** A ranked 1 v 1 session on a page (`window.duel`, debug): its snapshot, a move, a resignation. */
+type DuelHook = { snapshot(): { you: "w" | "b"; phase: string; moves: string[]; end: unknown }; move(uci: string): void; resign(): void };
+const duelSnap = (p: Page) => p.evaluate(() => (window as unknown as { duel?: DuelHook }).duel?.snapshot() ?? null).catch(() => null);
+
+test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each player's moves from the other's device; two real engines agree exactly", async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "desktop", "one run covers it");
+  test.setTimeout(2 * 60_000);
+  const b = await (await browser.newContext()).newPage();
+  await named(page, "Judge Ann");
+  await named(b, "Judge Bo");
+  const pool = `fj${Math.random().toString(36).slice(2, 9)}`;
+  await page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(page.locator(".dv-search")).toContainText("Finding opponent…");
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  for (const p of [page, b]) await expect.poll(async () => (await duelSnap(p))?.phase, { timeout: 30_000 }).toBe("play");
+  const white = (await duelSnap(page))!.you === "w" ? page : b;
+  const black = white === page ? b : page;
+  // Twelve plies, then Black resigns: an Italian game to the end of the book (8 plies), then White's king steps out of theory (Ke2), so
+  // White's 9th and 11th and Black's 10th and 12th are scored. (Theory is never scored: the main line's c3, d6, O-O, O-O wouldn't be.)
+  const line = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "e1e2", "d7d6", "c2c3", "e8g8"];
+  for (const [ply, m] of line.entries()) {
+    const p = ply % 2 === 0 ? white : black;
+    await expect.poll(async () => (await duelSnap(p))?.moves.length).toBe(ply);
+    await p.evaluate((uci) => (window as unknown as { duel: DuelHook }).duel.move(uci), m);
+  }
+  await expect.poll(async () => (await duelSnap(black))?.moves.length).toBe(line.length);
+  await black.evaluate(() => (window as unknown as { duel: DuelHook }).duel.resign());
+  // Both devices post their numbers; with every ply from both, the game settles at once.
+  const ids = { w: await myId(white), b: await myId(black) };
+  const row = () => localSql(page, "SELECT fair_at, checked FROM ranked_1v1_games WHERE white_id = ? AND black_id = ?", ids.w, ids.b) as Promise<{ fair_at: number | null; checked: string | null }[]>;
+  await expect.poll(async () => (await row())[0]?.fair_at ?? null, { timeout: 60_000 }).not.toBeNull();
+  const checked = JSON.parse((await row())[0]!.checked!) as Record<"w" | "b", { src: string; n: Record<string, number>; m: unknown[] }>;
+  for (const c of ["w", "b"] as const) {
+    expect(checked[c].src).toBe("devices");
+    // (Both apps name the same build, so their numbers are compared and agree: our program isn't asked. Dec 1, simplified.)
+    expect(checked[c].n).toEqual({ agreed: 2, ours: 0, missing: 0 });
+    expect(checked[c].m).toHaveLength(2);
+  }
+});
+
+test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices and priced by our program, put it in review on their own; the review page's 1 v 1 tab lists it with its signals, its case page each checked game; never a ban", async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "desktop", "one run covers it");
+  await named(page, "Engine Ed");
+  await page.goto("/?debug");
+  const ed = await myId(page);
+  const other = await (await browser.newContext()).newPage();
+  await named(other, "Honest Hal");
+  await other.goto("/?debug");
+  const hal = await myId(other);
+  // Three finished ranked games, not yet checked (the review of #1120, N1: the automatic path, post → settle → flag). Each device posts
+  // the judge's numbers for every ply (as the app's duel-judge.ts does): Ed's moves the engine's best by 6 points (a hard find every
+  // time), Hal's a person's (a 6-point slip every other move). Both devices' numbers alike: each player's moves agreed.
+  // (A legal game of 48 plies, the same every run: a move picked from the legal ones by a simple generator.)
+  const moves: string[] = [];
+  for (let i = 0, x = 7, fen = START_FEN; i < 48; i++) {
+    const legal = legalMoves(fen);
+    x = (x * 1103515245 + 12345) % 2147483648;
+    moves.push(legal[x % legal.length]!);
+    fen = applyMove(fen, moves.at(-1)!);
+  }
+  const fens = duelPositions(moves);
+  const hash = (m: string) => [...m].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  const reports = Object.fromEntries(
+    duelJudgePlies(moves).map((ply) => {
+      const played = moves[ply]!;
+      const ed = ply % 2 === 0;
+      const score = (m: string) => (m === played ? (ed || ply % 4 < 2 ? 0.56 : 0.5) : (ed ? 0.5 : 0.56) - (hash(m) % 30) / 100);
+      const all = legalMoves(fens[ply]!).map((m) => ({ move: m, expected: score(m) }));
+      const top = [...all].sort((a, b) => b.expected - a.expected).slice(0, 8);
+      return [String(ply), { top, extra: top.some((t) => t.move === played) ? [] : all.filter((a) => a.move === played) }];
+    }),
+  );
+  const now = Date.now();
+  for (let k = 0; k < 3; k++) {
+    const id = `EDGM${"ABC"[k]}-${now}`;
+    await localSql(
+      page,
+      `INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, pre)
+       VALUES (?, ?, ?, 'blitz', '1-0', 'resign', ?, ?, ?, ?, 'e2e', ?)`,
+      id,
+      ed,
+      hal,
+      moves.join(" "),
+      moves.map(() => 3000).join(","),
+      now - (4 - k) * 600_000,
+      now - (3 - k) * 600_000,
+      JSON.stringify({ w: { r: 1500, rd: 120, g: 10 + k }, b: { r: 1500, rd: 120, g: 30 + k } }),
+    );
+    // Both devices post with their build (the answer says only whether it settled); the second settles it at once.
+    const version = { app: "e2e", engine: duelJudgeVersion() };
+    expect(await (await page.request.post("/api/1v1/judge", { data: { game: id, reports, version } })).json()).toEqual({ ok: true, settled: false });
+    expect(await (await other.request.post("/api/1v1/judge", { data: { game: id, reports, version } })).json()).toEqual({ ok: true, settled: true });
+  }
+  // Our residents' program prices the moves (the human-move check, v2): a person at Ed's level almost never finds his, Hal's are plain.
+  const program = { "x-e2e-sql": process.env.E2E_SQL_KEY ?? "" };
+  const { sides } = (await (await page.request.get("/api/admin/residents/human?limit=20", { headers: program })).json()) as { sides: { game: string; side: "w" | "b"; level: number; plies: { ply: number }[] }[] };
+  expect(sides.filter((x) => x.game.startsWith("EDGM"))).toHaveLength(6);
+  for (const x of sides.filter((y) => y.game.startsWith("EDGM"))) {
+    const at = x.side === "w" ? [0.03, 0.12, 0.03] : [0.5, 0.3, 0.5];
+    const prices = Object.fromEntries(x.plies.map((p) => [p.ply, at]));
+    expect((await page.request.post("/api/admin/residents/human", { data: { game: x.game, side: x.side, level: x.level, prices }, headers: program })).ok()).toBe(true);
+  }
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  await admin.goto(`/admin/fairplay/case/${ed}`);
+  await expect(admin.getByRole("heading", { name: "1 v 1 games (3)" })).toBeVisible();
+  // (Raised by detection on its own, no press: the case says why.)
+  await expect(admin.locator(".card", { hasText: /^Status: review/ })).toContainText("1 v 1: ");
+  await expect(admin.locator(".card", { hasText: /^1 v 1 level: review/ })).toBeVisible();
+  await admin.getByRole("button", { name: "Weigh their 1 v 1 games now" }).click();
+  await expect(admin.getByText(/^1 v 1 level: review \(evidence [\d.]+\)\.$/)).toBeVisible();
+  // Each checked game: both devices agreed on every move, and every move of Ed's near the engine's best.
+  await expect(admin.locator(".card", { hasText: /(\d+) agreed by both devices, 0 scored by our program, 0 scored by nobody.*The judge's numbers: near the engine's best on \1 of \1 moves checked/ })).toHaveCount(3);
+  // The 1 v 1 tab: Ed, in review, with his signals; Hal nowhere.
+  await admin.goto("/admin/fairplay?status=1v1");
+  const row = admin.locator("tr", { has: admin.locator(`a[href="/admin/fairplay/case/${ed}"]`) });
+  await expect(row).toContainText("review");
+  await expect(row).toContainText(/evidence [\d.]+ over \d+ games · against a person at \d+: engine share p \d+% .* · one game: [\d.]+ over \d+ moves/);
+  await expect(admin.locator(`a[href="/admin/fairplay/case/${hal}"]`)).toHaveCount(0);
+  // The reviewer's API reads the same; never a ban.
+  const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
+  expect(detail).toMatchObject({ case: { status: "review" }, duel: { level: "review" } });
 });

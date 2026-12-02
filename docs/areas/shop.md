@@ -5,6 +5,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 
 ## How it works today
 
+- **No shop for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): the shop icon, the side menu's Shop & crates and the profile's Open locker show greyed and open the sign-up prompt (so does your pawn, in color); every write under `/api/shop/`, `/api/locker/` and `/api/buy/` refuses a guest with the sign-up line.
+
 - **Nothing here changes how a match is played or scored.** Everything is cosmetic.
 - **Its kill switch** (`PAUSE_SHOP`, [ops.md](ops.md) "Kill switches"): while it's set, the Shop and Crates tabs say
   "The shop is resting for a bit. Back soon." and the server refuses getting items and opening crates; the locker
@@ -307,7 +309,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The crate opening** (Nov 24; [2026-11-24-crate-open-build.md](../decisions/2026-11-24-crate-open-build.md); `crate-open/`): every
   crate opens the same way (its page's Open, the Welcome Crate, a boss crate's "Open now" in its shop, Boingo's claw machine), on its own
   layer over the screen it came from (`OpenLayer`): the whole phone screen, or a computer's middle column, top to bottom, on a blue-black
-  background; the screen under it stays as it was. On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
+  background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
+  (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening
+  over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
   down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th), still and sharp while the answer comes, first pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; the first strip only, silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
@@ -379,7 +383,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   the match room's count of picks, buying both ways, not enough, twice at once, admins' grants admin-only, a guest's sign-in), `admin-copies.test.ts` (admins own one of every item, a ride too), `packages/app/test/blotches.test.ts`, `gift-tube.test.ts`,
   `icon-pixels.test.ts`.
 - Play coins (Nov 25): unit `packages/core/test/play-coins.test.ts`, `packages/server/test/play-coins.test.ts`,
-  `packages/app/test/squads-reward-line.test.ts`; the FAQ's words `packages/app/test/faq.test.ts`; e2e `e2e/xp.spec.ts` (a counted solo
+  `packages/app/test/squads-reward-line.test.ts`; the FAQ's words `packages/app/test/internal-handbook.test.ts`; e2e `e2e/xp.spec.ts` (a counted solo
   game's coins). The full list: [accounts.md](accounts.md), "Tests".
 - Unit (Nov 6): `packages/server/test/ledger.test.ts` (an op replayed or raced applies once; each path's key; a 500-op reconciliation with merges and deletes; append-only; each request id replayed; an open raced at each step, held by the test's SQL wrapper, answers one stored item byte for byte; the backfill twice is once; the static guard: no balance write outside `ledger.ts`, the claw's TODO); `ledger-do.test.ts` (a match room stopped between D1 and its storage drops once; Squads retried).
 - Unit (Nov 9): `packages/server/test/rewards.test.ts` (a crate's open takes the crate and a key, refused without, two at once with one
@@ -412,6 +416,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 - When a number describes a drawing (a purity), measure the drawing against the number over many cases, then test it.
 - A packed pixel value compared with a typed array's is made unsigned (`>>> 0`) first; a flood fill has a bound it
   can't pass; test a tool many times in a row on its own result.
+- A crate opening is watched frame by frame from every place it opens (its page, a shop's "Open now", the claw machine), and nothing
+  under it draws while it's up (`crate-open/cover.ts`; `watchOpening` and `expectOpeningStart` in e2e/helpers.ts). Dec 2.
 
 **Chat packs off (Nov 8, `CHAT_PACKS_SHOP` in settings.ts = false).** The shop has no Chat packs tab and nothing is for sale
 (its Shop tab reads "Nothing is for sale right now."). The quick-chat picker offers only the free default lines. Owned packs

@@ -10,11 +10,19 @@ record it in a new file in `docs/decisions/`.
 American English everywhere: game text, lines, FAQ, docs, commits, PR text and chat (Eric, Oct 13). New code uses US
 spelling in names too; older names (e.g. `colour`) stay until touched.
 
+**Writing what players read (Eric, Dec 1, a standing rule): `docs/rules/writing.md`.** Whole, plain sentences with only what the
+reader needs: no tag-on fragments ("…, nothing else.", "…, never cheap."), no "X, not Y" slogans, no over-explaining. Read it before
+writing any game text, Handbook, legal page or line a player sees.
+
 ## Start here: how it works now
 
 - **`docs/areas/`**: one short page per area (bosses, the God King, the match, matchmaking, the front door, accounts,
   chat, the shop, the engine, fair play, ops): how it works today, where the code is, its settings, its tests and
   the lessons that apply. Read your area's page before changing anything in it; `docs/areas/README.md` lists them.
+- **`docs/internal/handbook.md`**: the full internal handbook (Eric, Dec 1): every mode's rules, the scoring math, the bosses' powers
+  and brains, with every number from the settings. Internal only, never shipped to players (its generator,
+  `packages/app/internal/faq-content.ts`, is outside the app's code; `npm run handbook:internal` rewrites it). The area pages stay each
+  area's truth; the players' Handbook is the short `packages/app/src/handbook/content.ts`.
 - **`DECISIONS.md`**: why things are the way they are. It indexes every decision up to Oct 10, 2026 (now word for word
   in `docs/history/<area>.md`) and keeps the sections added up to Oct 15.
 - **`docs/decisions/`**: every newer decision, one file each (`YYYY-MM-DD-short-title.md`), with the date and the
@@ -58,6 +66,9 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
   3. **Use our servers when they're truly needed:** too few capable devices, devices disagreeing, or a check that
      must be beyond any player's reach. Never skimp on the server when it's needed; never use it when a device would
      do.
+- **Legal calls are ours (Eric, Nov 30, a standing rule):** policies, terms, privacy and consumer law are decided here, with the reasoning
+  written down, never left as "a lawyer's call". Eric gives only what only he can: facts, sign-ups, filings and money.
+  `docs/decisions/2026-11-30-legal-calls.md`.
 - **Fix the cause, not add a checker (Eric, Nov 13, a standing rule).** Every step of the process (reviews, delta
   reviews, tests, sims, bug hunts) is itself reviewed: after each batch, the director looks at what each step actually
   caught. A step that keeps catching real problems stays. When the same kind of bug or issue keeps coming back, the
@@ -259,6 +270,7 @@ npx playwright test e2e/solo.spec.ts           # one spec (locally: under the sh
 npx playwright test --grep @perf --project phone   # the perf specs (frame budgets; CI leaves them out)
 npm run simulate                               # bot simulation -> reports/playtest.md (about 1–2 hours)
 npm run sim:squads                             # Squads bot simulation -> reports/squads-sim.md (about 15 min)
+# Sims on GitHub's runners, 40 at once (fairplay-duel, squads, playtest): .github/workflows/batch.yml; dispatch and fetch: docs/areas/ops.md, "Batch jobs"
 npx tsx packages/sim/scripts/calibrate-rating.ts   # refit the engine-rating curve (~20 min)
 npx tsx packages/chess/scripts/build-openings.ts   # rebuild the opening library (~15 min, 4 engines)
 ```

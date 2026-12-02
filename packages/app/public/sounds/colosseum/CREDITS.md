@@ -6,11 +6,9 @@ Made by `scripts/crowd-sounds.py` (in the repository, not the app), leveled the 
 | File | When | Source | License |
 | --- | --- | --- | --- |
 | `ambient.mp3` | The arena's crowd, while the gear's "Ambient crowd noise" is on: streamed, from a random point in the hour, looping | Gladiator arena ambience, royalty free, supplied by Eric (Oct 31, 2026) | Royalty free |
-| `cheer.mp3` | A queen taken: the crowd cheers as it jumps | "Free Crowd Cheering Sounds" by Gregor Quendel, tracks 03 and 04, with "applause-2" by Sandermotions | CC BY 4.0 (Quendel); CC0 1.0 (Sandermotions) |
 
-**Credit (CC BY 4.0), shown in Settings and the FAQ:** Crowd cheer: "Free Crowd Cheering Sounds" by Gregor Quendel
-(https://opengameart.org/content/free-crowd-cheering-sounds), licensed CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Trimmed, layered, EQ'd and leveled by HunChess.
+The crowd's cheer for a queen taken (`cheer.mp3`, from Oct 31) was removed on Dec 1, 2026 (Eric: "I actually don't even want
+that cheering sound in the Coliseum anyway. It's just obnoxious after testing it"), and its credit with it.
 
 ## What was done
 
@@ -26,8 +24,3 @@ Made by `scripts/crowd-sounds.py` (in the repository, not the app), leveled the 
   - Leveled as an ambient bed: its average is 15 dB under a move, quiet enough to talk over.
   - Encoded at 40 kb/s CBR, about 18 MB for the hour. The bitrate is constant so a Range request can start it
     anywhere. Tags and the cover image are stripped.
-- **`cheer.mp3`** (3.5 s): Quendel's "04 - Strong cheering - II - Short" from 5.2 s, made to burst in (a 0.12 s rise)
-  and settle over about three seconds. Under it, "03 - Strong cheering - I" from 6.4 s, a beat later, at about half
-  the level, and Sandermotions' applause (Freesound 277021,
-  https://freesound.org/people/Sandermotions/sounds/277021/) from 1.2 s, at about a third. Then a 150 Hz high-pass, a
-  0.4 s fade-out, and leveled to a move.

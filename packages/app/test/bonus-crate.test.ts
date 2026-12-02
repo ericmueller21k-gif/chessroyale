@@ -4,7 +4,8 @@ import { BonusCard } from "../src/screens/Crates.tsx";
 import { BONUS, timeline } from "../src/crate-open/timeline.ts";
 import { TokenArt } from "../src/components/TokenArt.tsx";
 import { KeyArt } from "../src/components/Items.tsx";
-import { FAQ_DEFAULTS, faqPage } from "../src/faq/content.ts";
+import { FAQ_DEFAULTS, faqPage } from "../internal/faq-content.ts";
+import { handbookPage } from "../src/handbook/content.ts";
 
 /**
  * The bonus crate's card (Nov 24; docs/decisions/2026-11-24-bonus-crate.md): after the item's reveal card, "BONUS!" with the crate's art
@@ -81,5 +82,7 @@ describe("the bonus crate's odds line", () => {
     expect(faq()).toContain(`**Bonus crates.** ${bonusOddsLine()}`);
     expect(faq({ ...FAQ_DEFAULTS, crateBonus: { chance: 0.1 } })).toContain("10% chance of a bonus crate");
     expect(faq()).toContain("The Welcome Crate and crates of bosses not yet released aren't in it.");
+    // (The players' Handbook too, Dec 1.)
+    expect(handbookPage().sections.find((x) => x.id === "crates")!.body).toContain(bonusOddsLine());
   });
 });

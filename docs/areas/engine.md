@@ -60,6 +60,14 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
   spot-checked, not cross-checked. Knocked-out players'
   devices keep judging while their page is open.
+- **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
+  run the judge's own job on each of its positions after the book and opening theory (no bots: the top 8 at `engineNodes` and the pick; chess
+  `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
+  taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
+  job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,
+  10 to 20 s a game) and neither app is asked; it scores any ply two people's devices didn't agree on the same way (Dec 1, simplified).
+  The engine server no longer checks 1 v 1: the deep check (the full network, Stockfish 19's WebAssembly build at 2M nodes, one group of
+  8 moves a position) runs on the residents' host (`scripts/residents/deep-check.ts`), about 2.5 minutes of one vCPU a side.
 - **The Crowd's and Squads' bots** (Nov 1; docs/decisions/2026-11-01-bot-lobby.md): Stockfish-style at the
   temperature each bot's rating plays like (no extra engine work: the judge's top moves). Not Maia (too slow for a
   team turn on a phone). [crowd.md](crowd.md), "The bots".
@@ -354,8 +362,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - Stockfish's output goes through `searchLines` (`uci.ts`, the same in `engine/server.mjs`; keep the two the same): a
   slot's last exact line may name another move, so a move listed twice is read again by move (DECISIONS.md, "The
   engine reader", Oct 14).
-- The FAQ explains the judge, the re-check and the boss's brain and strength to players (`packages/app/src/faq/content.ts`):
-  a change to how they work changes its words in the same PR.
+- The Handbook never explains the judge, the re-check or the boss's brain (Eric, Dec 1: "people can steal"); only that moves are checked in more than one way. The full explanation is in the internal handbook (`packages/app/internal/faq-content.ts`, `docs/internal/handbook.md`), never shipped; a change to how they work changes its words in the same PR.
 - The Maia box stays a separate program: nothing in the game imports it, and nothing in it imports the game; only
   text goes between them (Eric's license decision). Its source is public (`/engine/maia/maia-box-source.tar.gz`): a
   new file in the box lands in the archive by itself, and nothing from the game may go in it (its test checks).

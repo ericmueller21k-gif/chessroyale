@@ -11,7 +11,7 @@ import { SELECT_LINES, SELECT_SOUND } from "../src/characters/boss-select.ts";
 import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { seenFen, trackCamo, type CamoBoss } from "../src/camo.ts";
 import { readPieces } from "../src/board/logic.ts";

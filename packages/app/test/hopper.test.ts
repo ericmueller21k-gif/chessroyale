@@ -12,7 +12,7 @@ import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";

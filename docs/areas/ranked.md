@@ -29,7 +29,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
   clocks, no power-ups, no engine scoring. One tap queues (`/1v1`, or `startRanked1v1()` from any screen); no
   settings. Online needs an account wherever sign-in is set up (`mayPlay`, as every mode), so guests and under-13
-  devices can't queue there; banned players can't either.
+  devices can't queue there; banned players can't either. (A guest's one 50 v 50 a day, Dec 2, is never read into the mode ranks:
+  [accounts.md](accounts.md), "What a guest may play".)
 - **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
   paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start), the
   game is made with `town` and tells the hub when it ends (its close's last try after the close, never awaited); only such a game takes
@@ -293,11 +294,13 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   only when clearly behind on material. No chat, no rank, no coins, nothing recorded. The town square's bots play the
   same game (`town`: the bot's name and rating, no versus moment, Maia's loading step before the vote, "Casual game",
   "Back to town"; [town-square.md](town-square.md), "The bots and playing them").
-- **Fair play** ([fairplay.md](fairplay.md), "1 v 1"): reports from the profile, as everywhere (opened from the game,
-  a report names it); the case page's engine check covers the player's kept 1 v 1 games, reported ones first, each move
-  against every legal move in near-equal groups of at most 8 (the engine server's limit), within the deep re-check's
-  daily budget; a position whose groups can't all be searched (the press's searches or the day's budget run out
-  partway) is dropped and searched whole next time; shown for the reviewer, never in the suspicion score.
+- **Fair play** ([fairplay.md](fairplay.md), "1 v 1"; Dec 1): every ranked game is checked. Between two people its outcome asks
+  both players' apps to score its positions after the book and opening theory (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
+  engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
+  neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
+  agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
+  engine's goes to review (their rank held, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
+  it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
   dropped or the vote ends.
@@ -380,7 +383,7 @@ by the clock (`voteAt`); everything else comes as a message.
 | --- | --- | --- |
 | `ranked_1v1` (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, coin_day, coin_games, peak, streak; index `ranked_1v1_ladder` on ladder, Oct 28; partial index `ranked_1v1_board` (ladder DESC, user_id DESC) WHERE games >= 5, Nov 25) | A player's hidden rating, record and ladder place; the UTC day of their last paying game and how many paid that day (until Nov 25; no longer moved); the highest ladder reached and the current run of wins (from Oct 28) | With the account; deleted with it; in the download; a guest's moves to an account without one on sign-in |
 | `ranked_conduct` (user_id, match_id, at, mode, kind, games, rp, nonce; PK (user_id, match_id); indexes on (user_id, at) and at; Nov 9) | Each dodge and leave (ranked's leave rules): which game, when, the mode ("1v1"), which kind, the player's ranked games by then (the last-20 window), the rank points it cost, the recording that wrote it | `LEAVES.keepDays` (90), then the 15-minute cron (`purgeConduct`); deleted with the account; in the download (`leaves`: game, at, mode, kind, rp); a guest's move to the account on sign-in |
-| `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's engine check by side; the rank points it moved for each side (from Oct 28) | `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); on account deletion that player becomes "deleted" in it; the download has a player's games (opponent by name, not the check) |
+| `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points, pre, judged, fair_at, server_wait (0, or the waiting side's engine-server tier + 1); partial indexes `ranked_1v1_games_settle` and `ranked_1v1_games_wait`, Dec 1) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's checks by side (both devices' or the engine server's); the rank points it moved for each side (from Oct 28); each side's hidden rating, deviation and games before it (from Dec 1); the devices' numbers until its check settles, when it settled, whether a side waits for the engine server | `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); on account deletion that player becomes "deleted" in it; the download has a player's games (opponent by name, not the check) |
 
 | `ranked_modes` (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match; PK (user_id, mode); partial index `ranked_modes_board` (mode, ladder DESC, user_id DESC) WHERE ladder IS NOT NULL; Nov 30) | A player's rank in one mode ("crowd": 50 v 50; "squads": Squads, PR 4): the hidden rating, counted matches, 1st places, the ladder (null until placed), the peak, when and which match last moved it (`last_match`: lobby code and result time) | With the account; deleted with it; in the download (`modeRanks`); a guest's moves to an account without one in that mode on sign-in |
 | `results.rp` (Nov 30) | The rank points a 50 v 50 or Squads result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
@@ -406,7 +409,7 @@ entry says the same.
 | Leaving early: the math (fees, dodge levels, the last 20, the standing) | `packages/core/src/ranked-leaves.ts`; numbers `LEAVES` |
 | Leaving early: who left (`conductOf`), the room's record of it, recording it, reading it | `packages/chess/src/duel/rules.ts`, `packages/server/src/duel-room.ts`, `ranked.ts` (`recordDuel`, `recordDodges`, `purgeConduct`), `ranked-schema.ts` (`marksOf`, `rankedLeaves`) |
 | Leaving early on screen: home's line and note, the confirms, the stage's countdown | `packages/app/src/ranked.ts` (`leavesLine`, `leavesNote`, `abortNote`, `resignNote`), `screens/Home.tsx` (`LeavesLine`, PLAY), `App.tsx` (the note), `screens/Duel.tsx`, `duel.ts` |
-| Fair play's engine check of 1 v 1 games | `packages/server/src/fairplay-duel.ts`; the case page in `admin.ts` |
+| Fair play's checks of 1 v 1 games (the devices' numbers, the engine server, the level) | `packages/server/src/fairplay-duel.ts`, core `duel-fairplay.ts`, chess `duel/judge.ts`, app `duel-judge.ts`; the case page in `admin.ts` |
 | The app: queue, online game, bot game, the way in | `packages/app/src/duel.ts` |
 | The screens (`DuelFront`: the stage, then the board); the stage; the vote on the board; the hint; the rank pill; the emblem | `packages/app/src/screens/Duel.tsx`, `components/DuelStage.tsx`, `DuelVote.tsx`, `VoteHint.tsx`, `DuelRankPill.tsx`, `RankEmblem.tsx`; styles `dv-` and `re-` in `styles.css` |
 | The emblems: the drawing, its bake, the baked picture | `packages/app/src/characters/rank-set.ts`, `scripts/bake-emblems.ts`, `packages/app/src/emblems/` |
@@ -445,10 +448,10 @@ kill switch `PAUSE_MODE_RANKS`.
   device while its ticket is being seated), `ranked-store.test.ts` (recording:
   placements, ranks, no coins of its own (the old daily count left as it was), once (and the answer to a repeat), a race with another game, aborted games,
   fair play's hold (no rank change, no coins), a deleted account; the purge by fair play's rule; the profile; the
-  download, deleting, a guest's merge), `fairplay-duel.test.ts` (the engine check within the engine server's 8 moves
-  a search), `kill-switches.test.ts` (the 1 v 1 queue resting), `account-data.test.ts` (the tables pinned and covered);
+  download, deleting, a guest's merge), `fairplay-duel.test.ts`, `fairplay-duel-detection.test.ts` (fair play's checks: both devices on one build, our program where they don't agree, the deep check's
+  order and read, the flag), `kill-switches.test.ts` (the 1 v 1 queue resting), `account-data.test.ts` (the tables pinned and covered);
   `packages/app/test/duel.test.ts` (the hint once per device, an expired ticket, the clock sample, a move resent after
-  a reconnect, clocks, the result's words, the home screen's label), `faq.test.ts` (1 v 1's words follow the
+  a reconnect, clocks, the result's words, the home screen's label), `internal-handbook.test.ts` (1 v 1's words follow the
   settings).
 - Leaving early (L1, Nov 9): `packages/core/test/ranked-leaves.test.ts` (dodge levels and their decay, the fees and lockouts,
   the floor, the quick resign, the last-20 window and the delayed queue, the standing), `packages/chess/test/duel-rules.test.ts`
@@ -462,7 +465,7 @@ kill switch `PAUSE_MODE_RANKS`.
   profile; no fee on the game that completes placements; a dodge's fee racing a game's write kept; a guest's marks rebased
   onto the account's games), `duel-queue.test.ts` (the delayed queue in the line and the Matchmaker's `delayMs`), `kill-switches.test.ts` (a
   locked-out search refused; `PAUSE_LEAVE_PENALTIES` lifts it), `account-data.test.ts` (the table pinned and covered),
-  `packages/app/test/ranked-leaves.test.ts` (home's line and note, the confirms' words), `faq.test.ts` (the FAQ's words follow
+  `packages/app/test/ranked-leaves.test.ts` (home's line and note, the confirms' words), `internal-handbook.test.ts` (the FAQ's words follow
   `LEAVES`); e2e: `ranked-1v1.spec.ts` (a dodge from the vote: the confirm's words, the result, home's note; a first move that
   never comes; a quick resign's confirm), `home-ranked.spec.ts` (a lockout greying PLAY with its countdown, one line from 320
   px; the delayed queue's line).

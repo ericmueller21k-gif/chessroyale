@@ -35,6 +35,7 @@ import { eraseMoves, ledgerDownload } from "./ledger.ts";
 import { purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
+import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -164,6 +165,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM engine_calls WHERE user_id = ?", u.id)],
   },
   {
+    // A guest's one public 50 v 50 a day (guest-crowd.ts, Dec 2): the days it played one, in which lobby and when (kept GUEST.keepDays). The
+    // device's own row of that day stays until it's purged: it names no account, and the day stays used on the device.
+    name: "guestCrowd",
+    tables: ["guest_crowd"],
+    export: async (sql, u) => ({ days: await guestCrowdDownload(sql, u.id) }),
+    erase: (u) => guestCrowdDeletes(u.id),
+  },
+  {
     // Quests (quests.ts, Nov 9, phase 3): your dailies and weekly (which, when dealt and finished, the target), each game that moved
     // one (its key and when), and the day and week last dealt and the day a reroll dealt each one. What they paid is in the ledger, below.
     name: "quests",
@@ -244,8 +253,8 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // Ranked 1 v 1 (ranked.ts): the player's rank (the hidden rating too: it's theirs), their marks for leaving early, and their kept games, each with
     // the opponent's name. Deleting: the rank goes, and in the games kept for a while the player becomes the shared id
-    // "deleted" (the opponent's games stay theirs). Fair play's check of a game (`checked`) isn't in the download, as
-    // the rest of detection's records.
+    // "deleted" (the opponent's games stay theirs). Fair play's check of a game (`checked`) and its page switches (`away`) aren't in the
+    // download, as the rest of detection's records.
     name: "ranked1v1",
     tables: ["ranked_1v1", "ranked_1v1_games", "ranked_conduct"],
     export: (sql, u) => rankedDownload(sql, u.id),
@@ -294,17 +303,17 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
+    // battles and flag, the 1 v 1 level and its rating trail) are left out, as they'd show how cheating is found: a person answers a request for them (the privacy policy
     // says so). The boss results guard's go with the account whatever its case (fairplay-bosses.ts: never a ban or the pool's).
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
     }),
     erase: (u, { now, keepFairPlay, identities }) => {
       const gone = [
-        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
       ];

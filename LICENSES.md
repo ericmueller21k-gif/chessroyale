@@ -15,7 +15,6 @@ Oct 12, 2026; update it in the same PR as anything that adds or removes a third-
 | Preact | 10.29.8 | MIT | main chunk | `/licenses/third-party.txt`, linked from Settings and the FAQ |
 | chess.js | 1.4.0 | BSD-2-Clause | main chunk (its license comment kept in it too) | `/licenses/third-party.txt` |
 | Vite's runtime helper (module preloading) | 5.4.21 | MIT | main chunk | `/licenses/third-party.txt` |
-| The cburnett pieces (Colin M.L. Burnett) | Commons, 2006 | BSD (3-clause), chosen from the author's GFDL / BSD / GPL | the CSS (inlined) | `/licenses/pieces.txt`, Settings and the FAQ; `packages/app/src/board/pieces/SOURCES.md` |
 
 Nothing else: the build's module list has no other package (`npm run build`; the audit script lists each module's
 package, version, license and size).
@@ -27,10 +26,9 @@ package, version, license and size).
 | Stockfish 19 (stockfish.js lite single-threaded WebAssembly build, npm `stockfish` 19.0.0), `engine/` | GPL-3.0 | A separate program in a Web Worker, never compiled into the game. Its license: `/engine/COPYING.txt`; this build's complete source served at `/engine/stockfish-source.tar.gz` (the tag `v19.0.0` and its network, `packages/app/stockfish-source/`); credited in Settings and the FAQ with both. |
 | The Maia box (Maia-3 by CSSLab, onnxruntime-web, chess.js), `engine/maia/` | AGPL-3.0 (its bundled parts MIT and BSD) | A separate program (Eric's decision, Oct 11): `/engine/maia/LICENSE.txt`, `NOTICE.txt` (with onnxruntime's and chess.js's notices); its complete source served at `/engine/maia/maia-box-source.tar.gz` (written by its build); credited in Settings and the FAQ with the source linked |
 | Fonts: Archivo, Archivo Black, Press Start 2P, `fonts/` | SIL OFL 1.1 | `fonts/LICENSE.md`; each copyright notice and the license in `/licenses/third-party.txt` |
-| The classic piece sounds (PyChess's knocks, the defaults), `sounds/move.mp3`, `capture.mp3`, `castle.mp3`, and their variations, `sounds/pieces/*-classic-*.mp3` | GPL-3.0 (GPL-3.0 data files: sounds the game plays, never compiled into it; Eric, Oct 12) | `sounds/SOURCES.md` (each file's source and, for the variations, exactly how it was made); the notice in `/licenses/third-party.txt`; the license's text at `/engine/COPYING.txt`; credited in Settings and the FAQ ("Classic piece sounds and their variations: PyChess (GPL-3.0)", linking PyChess's `sounds/`); their complete source (PyChess's original WAVs and `scripts/piece-sounds.py`) served at `/sounds/pychess-sounds-source.tar.gz`, written by `scripts/sounds-source.py` |
-| The other piece sounds, `sounds/pieces/` | CC0 1.0 (Kenney's *Impact Sounds*) and ours | `sounds/SOURCES.md` (all wood) |
+| The classic piece sounds (the defaults), `sounds/move.mp3`, `capture.mp3`, `castle.mp3`, and their variations, `sounds/pieces/*-classic-*.mp3` | Ours (Dec 1, 2026: made from nothing by `scripts/make-sounds.py`, the variations from those by `scripts/piece-sounds.py`) | `sounds/SOURCES.md`; no notice needed |
+| The other piece sound, `sounds/pieces/move-wood-tap.mp3` | Ours (Kenney's nine CC0 options were removed on Dec 1, 2026: every chess sound is ours) | `sounds/SOURCES.md` |
 | The God King's, banner and menu sounds, `sounds/god-king/`, `banner/`, `menu/` | CC0 1.0 (Juhani Junkala, HaelDB, wintuh) and ours | each folder's `CREDITS.md` (CC0: no credit owed) |
-| The Colosseum's cheer, `sounds/colosseum/cheer.mp3` | CC BY 4.0 (Gregor Quendel's *Free Crowd Cheering Sounds*) with CC0 applause (Sandermotions) | `sounds/colosseum/CREDITS.md`; the notice in `/licenses/third-party.txt`; credited in Settings and the FAQ ("The Colosseum's crowd cheer: Free Crowd Cheering Sounds by Gregor Quendel (CC BY 4.0)") |
 | The Colosseum's ambience, `sounds/colosseum/ambient.mp3` | Royalty free, supplied by Eric (Oct 31, 2026: his call) | `sounds/colosseum/CREDITS.md` |
 | The Stranger's boss music, `music/stranger-loop.mp3` (ours), played through the FluidR3_GM sound bank | MIT (Frank Wen's FluidR3_GM) | `music/README.md`; the notice and license text in `/licenses/third-party.txt`; credited in the FAQ ("The Stranger's music") |
 | Icons, `icons/`; the landing page's demo video and still, `media/`; bot-match replays, `replays/` | ours (made for the game: the icons, a recording of the game, its own bot matches) | |
@@ -45,9 +43,17 @@ package, version, license and size).
   (`/engine/stockfish-source.tar.gz`). Both are linked from Settings, the FAQ and `/licenses/third-party.txt`. Still
   to watch: the Maia archive relies on CSSLab keeping its checkpoint revision public (else we host it).
 - Fixed in this audit: the cburnett pieces
-  re-sourced under BSD (they came in through chessground's GPL CSS); the fonts' copyright notices and license, and the
+  re-sourced under BSD (they came in through chessground's GPL CSS; since Dec 1, 2026 the pieces are our own, drawn for
+  HunChess: `packages/app/src/board/pieces/SOURCES.md`, no notice needed); the fonts' copyright notices and license, and the
   notices for Preact, chess.js and Vite's helper, now ship with the app (`/licenses/third-party.txt`) and are linked
   from Settings and the FAQ.
+- **Dec 1, 2026: no PyChess audio is left** (Eric, on our own knocks beside the old ones: "Do letter A over B. A is
+  the way to go."). The defaults and castling are made from nothing by `scripts/make-sounds.py`, their six variations
+  from those by `scripts/piece-sounds.py`; PyChess's files, their notice and credit, and
+  `/sounds/pychess-sounds-source.tar.gz` are gone. The two entries below are history.
+  `docs/decisions/2026-12-01-own-sounds.md`.
+- **Dec 1, 2026: the Colosseum's cheer is gone** (Eric: "it's just obnoxious after testing it"), and with it the
+  game's only CC BY 4.0 sound (Gregor Quendel's cheering) and its credit. `docs/decisions/2026-12-01-no-colosseum-cheer.md`.
 - **The PyChess knocks (GPL-3.0) are shipped again** (Eric, Oct 12, 2026: "classic PyChess knocks back as the
   default, GPL-3.0, credited"). This audit had removed them; Eric brought them back as the defaults, with close
   variations made from them by `scripts/piece-sounds.py` (GPL-3.0 too). A sound file is data the game plays, not code

@@ -130,6 +130,7 @@
     "docs/**",
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
+    ".github/workflows/batch.yml",
     "reports/**",
     "scripts/**",
     "engine/**",
@@ -137,6 +138,7 @@
     "packages/sim/**",
     "packages/chess/scripts/**",
     "packages/chess/data/sources/**",
+    "packages/chess/data/theory-masters.txt.gz",
     "packages/chess/src/node.ts",
     "packages/chess/src/node-clock.cjs",
     "packages/server/src/test-accounts.ts",
@@ -667,7 +669,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/faq.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -801,10 +803,9 @@
       "specs": [
         "e2e/board-colors.spec.ts",
         "e2e/eval-bar.spec.ts",
-        "e2e/faq.spec.ts",
+        "e2e/handbook.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
-        "e2e/legal.spec.ts",
         "e2e/piece-sounds.spec.ts"
       ]
     },
@@ -826,13 +827,17 @@
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]
     },
-    "the FAQ and the legal pages": {
-      "paths": ["packages/app/src/faq/**", "packages/app/src/screens/Faq.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/src/screens/legal-page.ts"],
-      "specs": ["e2e/faq.spec.ts", "e2e/landing.spec.ts", "e2e/legal.spec.ts"]
+    "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
+      "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
+    },
+    "guests' limits and the sign-up prompt (Dec 2)": {
+      "paths": ["packages/app/src/components/SignUpPrompt.tsx", "packages/app/src/signup-prompt.ts", "packages/server/src/guest-crowd.ts"],
+      "specs": ["e2e/landing.spec.ts"]
     },
     "accounts' data (export, delete)": {
       "paths": ["packages/app/src/components/AccountData.tsx"],
@@ -984,9 +989,13 @@
       ],
       "specs": ["e2e/busy.spec.ts", "e2e/kill-switches.spec.ts", "e2e/problems.spec.ts"]
     },
+    "opening theory (Dec 1): the 1 v 1 judge's plies start where a game leaves it": {
+      "paths": ["packages/chess/src/theory.ts", "packages/chess/src/theory-data.ts"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
+    },
     "fair play on the device": {
-      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts"],
-      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts"]
+      "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]
     }
   }
 }

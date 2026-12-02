@@ -4101,6 +4101,12 @@ export const SQUADS_LOBBY = {
   rewardRetrySeconds: 60,
   rewardRetryHours: 24,
   /**
+   * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
+   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
+   * trips. Its XP and coins arrive up to this much later.
+   */
+  fairHoldMs: 12_000,
+  /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
    * Checked as the reward is written (squads-do.ts writeReward), in the same statement. A squad of one party and bots
@@ -4663,6 +4669,19 @@ export const AGE_GATE = {
   answerMinutes: 60,
   /** A "too young" answer stays on this device this long (400 days: the most a browser keeps a cookie). */
   tooYoungDays: 400,
+} as const;
+
+/**
+ * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
+ * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
+ * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
+ */
+export const GUEST = {
+  /** The first this many bosses in the boss menu's order (playableBosses, roster order) are a guest's. */
+  bosses: 3,
+  /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
+   *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
+  keepDays: 2,
 } as const;
 
 /**
@@ -5649,6 +5668,153 @@ export const FAIRPLAY = {
     poolStrengthMatches: 5,
     poolStrengthCounted: 8,
     poolStrength: 3000,
+  },
+  /**
+   * Ranked 1 v 1's automatic checks (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; core duel-fairplay.ts, server
+   * fairplay-duel.ts; docs/decisions/2026-12-01-duel-detection*.md; the numbers: reports/fairplay-duel.md). Every ranked game's moves after
+   * the book are scored as the crowd's are, by the judge's search (top 8 at the game's engine budget, and the pick): both players' devices
+   * score the whole game once it ends, each player's moves taken from the other's device and checked against their own's (the browser
+   * engine is deterministic, so two honest answers on the same build are identical). Any ply the two didn't agree on, our residents'
+   * program scores itself on the same build (Dec 1, simplified: no side is left alone). The deep check (the full network on our residents'
+   * host) reads suspicious and reported games again. A flag opens a review (a person decides); never a ban.
+   */
+  duel: {
+    /**
+     * The devices' numbers are waited for this long after a game ends; then whatever they didn't agree on (a device that never sent its
+     * numbers, a disagreement, two builds) goes to our residents' program, which scores those plies on the same build. A game it hasn't
+     * scored within `programWaitHours` settles with what came (those plies left out); the schedule settles the oldest such games first,
+     * until a run has spent `settleQueries` of D1's queries. The daily digest warns when the oldest game waiting is `alertHours` past that.
+     */
+    settleMinutes: 30,
+    programWaitHours: 24,
+    settleQueries: 400,
+    alertHours: 6,
+    /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
+    maxPlies: 160,
+    /** A pick is "near the engine's best" within `deep.nearBestLoss`, "good" within this many points; else a mistake. */
+    goodLoss: 5,
+    /** A hard position: the best move's nearest rival loses this many points or more (less than `signals.onlyGap`: not an only move). */
+    hardGap: 5,
+    /**
+     * An honest player's chances (core duelMoveEvidence): logit P(near the best) and logit P(near the best or good), each
+     * [constant, per 400 rating points above 1500, a hard position, two or more moves near the best]. Fitted on the simulation's honest
+     * players, Stockfish's limited strength and Maia's people (reports/fairplay-duel.md).
+     */
+    honest: { best: [-1.24, 0.31, 0.26, 1.36], good: [0.43, 0.35, -1.47, 0.9] } as { best: readonly number[]; good: readonly number[] },
+    /**
+     * An engine user's chances against the judge's search, the same two models over [constant, a hard position, two or more moves near
+     * the best]: their engine isn't ours, so its best isn't always the judge's. Fitted on the simulation's engine users (another engine
+     * than the judge's, as a real cheater's is). The deep check's moves are read with these too (Dec 1, simplified: its own fit, once
+     * `cheatServer`, changed no measured catch and read a strong person's surplus higher).
+     */
+    cheat: { best: [0.62, 0.45, 1.73], good: [2.94, -1.84, 1.54] } as { best: readonly number[]; good: readonly number[] },
+    /** The strength an honest player is measured against is never above this (past it, playing like an engine is itself the evidence). */
+    strengthCap: 2700,
+    /**
+     * What a game's strength (core's matchPerf, the engine rating over counted moves) an honest player shows at a 1 v 1 hidden rating:
+     * `at1500` there, `per100` more each 100 points. The simulation's (both on the engine's scale); to be refit from real cleared players.
+     */
+    expect: { at1500: 1765, per100: 39 },
+    /**
+     * A device whose numbers for a ply differ from our residents' program's on the same build: in games against this many different
+     * opponents, a watch. Off (null) since the #1127 review's S1: our program's numbers replace any difference, so a lie gains a cheater
+     * nothing, while an honest device can differ in ways the build doesn't name (an ARM phone, a page whose engine file was updated under
+     * it). The case page shows each difference with the device's app version; turn this back on once real phones' logs show no honest
+     * mismatch. Charged only to the device's owner: the program's own numbers say which device it was.
+     */
+    disputeWatch: null as number | null,
+    /**
+     * The fast path (Eric, Dec 1: "A cheater using every engine move should be flagged in about 25 moves, not 10 games"): one game's
+     * human-move evidence over its priced counted moves (`minCounted` or more), `one` or more, or the newest two in a row with `two`: a
+     * review at once, against a person at the level they were going in (`human.anchor`). Set by the simulation with the games' bars
+     * (`levels`) on held-out people at a steady level (Stockfish's limited strength, another model of people than Maia; the exact numbers,
+     * with their ranges, are in reports/fairplay-duel.md). A game read past Maia's range (`human.levelMax`) has its own bars (`above`). A
+     * game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
+     */
+    fast: { one: 11, two: 15, minCounted: 12 },
+    /**
+     * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
+     * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
+     * than they are, so honest players' evidence grows with their games, and these games are read only by their own bars: every run of
+     * their newest games there in a row (1 to `windowGames` of them, each with `minCounted` priced moves; `fast.minCounted` in all), their
+     * moves together, against `start` plus `step` for each game past the first (Dec 1, simplified: one line, not a table fitted game by
+     * game on a sample too small to see it). Set on held-out people at 2400 to 2900 (reports/fairplay-duel.md, "Past Maia's range"):
+     *   - `review` on the devices' numbers;
+     *   - `deep` when the deep check read every game of the run: its full-depth search tells an engine's moves from a strong person's far
+     *     better than the devices' (a strong honest player's games read lower there, an engine user's higher);
+     *   - `watch`; at watch there, the newest game the deep check hasn't read goes to it (tier 1, once a watch), as their new games do.
+     * Each bar also allows for their strength (`drift`): an honest player's evidence a game grows with how far past the level they are
+     * (about 0.44 more a game for each 100 rating points: reports/fairplay-duel.md, "Past Maia's range"), so `per100` a game for each 100
+     * that the top of their rating (rating plus 2 settled deviations, at the run's newest game) is past `from`.
+     */
+    above: {
+      review: { start: 17, step: 2.5 },
+      deep: { start: 12, step: 1.5 },
+      watch: { start: 14, step: 2 },
+      drift: { from: 2600, per100: 0.7 },
+    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number } },
+    /**
+     * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+     * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+     * fitted chances stand in until it has), as a mixture: a share of the moves an engine's, critical moments with their own share.
+     *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
+     *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
+     *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone. A game anchored below the top of
+     *     their rating counts toward a watch only (the director's call, Dec 1: an honest improver's rating trails them). Past `levelMax`
+     *     read with a settled deviation (RANKED_1V1.rating.minRd: a new account seeded high isn't past it from its first game), a game has
+     *     only its own bars (`above`).
+     *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
+     *     mistake at least this often. `findMax`: "a move no person finds", near the engine's best where a person at the level finds that at
+     *     most this often (the case page).
+     *   - `fullTop`, `scoreChance` (Dec 1, simplified; Fable's point 7): in a ply whose judge's top `fullTop` moves (the judge scores its
+     *     top 8) are all near the best or good, in a position with more, our residents' program scores Maia's moves of chance `scoreChance`
+     *     or more that the judge didn't, with the judge's own search, before it sums her chances: Maia puts 13% of her chance on sound moves
+     *     the judge never scored there on average (4.6% elsewhere, where the 8th move is mostly a mistake already), and leaving those plies
+     *     out instead cost a third of the first game's catch at 1800 and above (reports/fairplay-duel.md, "Unscored moves").
+     * reports/fairplay-duel.md has how each was set.
+     */
+    human: {
+      anchor: { games: 50, growth: 150, rdTimes: 2 },
+      levelMin: 1000,
+      levelMax: 2500,
+      floor: 0.03,
+      blend: 0.3,
+      critMistake: 0.5,
+      findMax: 0.15,
+      fullTop: 8,
+      scoreChance: 0.02,
+    },
+    /** The games read: those of the last `windowDays`, at most `windowGames` of the newest; a flag needs `minGames` with `minCounted` counted moves or more. */
+    windowDays: 30,
+    windowGames: 10,
+    minGames: 3,
+    minCounted: 8,
+    /**
+     * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
+     * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
+     * that sooner and flag more honest players (reports/fairplay-duel.md).
+     */
+    minRun: 5,
+    /**
+     * The level over the games (core duelLevel): a watch from `watch` evidence, a review from `review` evidence over the games read for a
+     * review (within Maia's range, not anchored). The evidence alone decides (Dec 1, simplified: accuracy, results and a climb once added
+     * points that never changed a level; the case page shows them as facts).
+     */
+    levels: { watch: 12, review: 20 },
+    /**
+     * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
+     * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
+     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 reported games, a player in review's and the
+     * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
+     * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
+     * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
+     * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
+     * launch nearly every account is new, so tier 2 outgrows the host, and an old backlog mustn't hide newer games; the schedule ends them).
+     * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
+     * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
+     * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     */
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
   },
 } as const;
 

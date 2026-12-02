@@ -388,9 +388,9 @@ export function freeLine(m: LocalMatch, me: string | null): string {
 function rulesLine(m: LocalMatch): string {
   // (Relay: no blocks, Mercenary too; they come from the shop, after round 1: Eric, Oct 19.)
   // (3 boards and 4 a squad since Nov 5: the ring. A match stored on 4 boards keeps its line.)
-  if (m.format === "relay") return m.boards.length < 4 ? "Your squad moves in turn, each move one board along; one of you waits to slot in. Best 2 of 3 boards." : "Each turn you make one move, one board along.";
-  if (m.format === "pairs") return "You and your partner each pick; a coin plays one. Pick the same move and it plays for sure: a token.";
-  return "Your whole squad votes: the most picked move plays (a tie: a coin). Copy a teammate with a tap.";
+  if (m.format === "relay") return m.boards.length < 4 ? "Your squad takes turns, each move one board along, and one of you waits to slot in. Win 2 of the 3 boards." : "Each turn you make one move, one board along.";
+  if (m.format === "pairs") return "You and your partner each pick, and a coin decides which move plays. If you both pick the same move, it plays for sure and uses a token.";
+  return "Your whole squad votes, and the most-picked move plays (a coin breaks a tie). Tap a teammate's pick to copy it.";
 }
 
 /**
@@ -1338,7 +1338,7 @@ function DutyPanel({
       {same && <span class="sq-same">Same move: it plays for sure, and uses a token.</span>}
       {noTokens && <span class="sq-same none">No same-move tokens left: pick a different move.</span>}
       {blockBar}
-      <span class="muted small">{noTokens ? "You can change until you lock in." : "Pick your partner's move too and it plays for sure (a token). You can change until you lock in."}</span>
+      <span class="muted small">{noTokens ? "You can change until you lock in." : "Pick your partner's move too and it plays for sure, using a token. You can change until you lock in."}</span>
     </div>
   );
 }

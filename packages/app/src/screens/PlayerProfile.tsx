@@ -10,7 +10,7 @@ import { QuickChatPicks } from "../components/ChatPicks.tsx";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { Recent, Wearing } from "../components/ProfileParts.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { account, failureOf, fetchProfile, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
+import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
@@ -418,8 +418,9 @@ function OwnProfileScreen({
                 Edit name &amp; icon
               </FdButton>
             )}
+            {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
-              <FdButton class="small" onClick={onLocker}>
+              <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
                 Open locker
               </FdButton>
             )}
