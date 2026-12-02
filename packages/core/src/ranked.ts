@@ -295,18 +295,20 @@ export const ratingNow = (r: RankedRecord, now: number, s: Settings = RANKED_1V1
 export const isNewAccount = (games: number, s: Settings = RANKED_1V1): boolean => games < s.newAccounts.games;
 
 /**
- * Rank Protection (Eric, Dec 2: "new accounts don't budge your rating as much if you lose"): rank points lost to a new account
- * (isNewAccount: smurfs and fresh cheaters are new accounts) cost `newAccounts.lossShare` of them, rounded toward nothing lost. Gains
- * and draws that gain stay as they are.
+ * Rank Protection (Eric, Dec 2: "new accounts don't budge your rating as much if you lose"): an established player's rank points lost to
+ * a new account (isNewAccount: smurfs and fresh cheaters are new accounts) cost `newAccounts.lossShare` of them, rounded toward nothing
+ * lost. A new account's own losses cost in full (two new accounts meet first, and their wins count in full: half losses would lift new
+ * accounts as a whole; the review of #1143, 5). Gains and draws that gain stay as they are.
  */
-export function lossToNew(points: number, opp: Pick<RankedRecord, "games">, s: Settings = RANKED_1V1): number {
-  return points < 0 && isNewAccount(opp.games, s) ? 0 - Math.floor(-points * s.newAccounts.lossShare) : points;
+export function lossToNew(points: number, me: Pick<RankedRecord, "games">, opp: Pick<RankedRecord, "games">, s: Settings = RANKED_1V1): number {
+  return points < 0 && !isNewAccount(me.games, s) && isNewAccount(opp.games, s) ? 0 - Math.floor(-points * s.newAccounts.lossShare) : points;
 }
 
 /**
  * One rated game for one player: `score` 1, ½ or 0 against `opp` (the opponent's record before the game). The hidden
  * rating moves (Glicko-1), then the ladder: in placements nothing shows until the last of them places the player from
- * the hidden rating; after them, the game's rank points (a loss to a new account: lossToNew), never below Wood 5 0.
+ * the hidden rating; after them, the game's rank points (a loss to a new account: lossToNew), never below Wood 5 0 (the points
+ * are then what the ladder really moved).
  */
 export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, now: number, s: Settings = RANKED_1V1): { next: RankedRecord; change: RankChange } {
   const mine = ratingNow(me, now, s);
@@ -323,8 +325,9 @@ export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, n
       placed = true;
     }
   } else {
-    points = lossToNew(pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s), opp, s);
-    ladder = Math.max(0, ladder + points);
+    // (Never below Wood 5 0: the points are the ladder's real change, so what's stored, shown and given back is what moved.)
+    points = Math.max(lossToNew(pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s), me, opp, s), 0 - ladder);
+    ladder += points;
   }
   const next: RankedRecord = { rating: hidden.rating, rd: hidden.rd, games, ...counts, ladder, lastAt: now };
   return { next, change: { before: rankView(me, s), after: rankView(next, s), points, placed } };

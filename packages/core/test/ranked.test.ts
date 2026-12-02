@@ -325,12 +325,15 @@ describe("a rated game", () => {
     expect(rankedGame(settled(2805), settled(2805), 0, DAY).change.after.label).toMatch(/^Radiant I – \d+$/);
   });
 
-  it("the floor: never below Wood 5 0", () => {
+  it("the floor: never below Wood 5 0, and the points are what the ladder really moved (Rank Protection gives back the stored points: the review of #1143, 3)", () => {
+    // (A full loss here is more than 5: the floor takes only the 5 there are.)
+    expect(rankedGame(settled(500), settled(500), 0, DAY).change.points).toBeLessThan(-5);
     const r = rankedGame(settled(5), settled(5), 0, DAY);
-    expect(r.change.points).toBeLessThan(-5);
+    expect(r.change.points).toBe(-5);
     expect(r.next.ladder).toBe(0);
     expect(r.change.after.label).toBe("Wood V – 0");
     expect(rankedGame(r.next, settled(0), 0, DAY).next.ladder).toBe(0);
+    expect(Object.is(rankedGame(r.next, settled(0), 0, DAY).change.points, 0)).toBe(true);
   });
 
   it("a draw counts as a game and moves the ladder by the adjustment only", () => {
@@ -394,14 +397,18 @@ describe("pairing by the hidden rating", () => {
 
 describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)", () => {
   const N = RANKED_1V1.newAccounts;
-  it("a loss to an account with fewer than `games` rated games costs `lossShare` of its rank points; a gain never changes", () => {
+  it("an established player's loss to an account with fewer than `games` rated games costs `lossShare` of its rank points; a new account's own loss costs in full; a gain never changes", () => {
+    const est = { games: N.games };
     expect(isNewAccount(N.games - 1)).toBe(true);
     expect(isNewAccount(N.games)).toBe(false);
-    expect(lossToNew(-20, { games: N.games - 1 })).toBe(-Math.floor(20 * N.lossShare));
-    expect(lossToNew(-15, { games: 0 })).toBe(-Math.floor(15 * N.lossShare));
-    expect(Object.is(lossToNew(-1, { games: 0 }), 0)).toBe(true);
-    expect(lossToNew(-20, { games: N.games })).toBe(-20);
-    expect(lossToNew(18, { games: 0 })).toBe(18);
+    expect(lossToNew(-20, est, { games: N.games - 1 })).toBe(-Math.floor(20 * N.lossShare));
+    expect(lossToNew(-15, est, { games: 0 })).toBe(-Math.floor(15 * N.lossShare));
+    expect(Object.is(lossToNew(-1, est, { games: 0 }), 0)).toBe(true);
+    expect(lossToNew(-20, est, { games: N.games })).toBe(-20);
+    expect(lossToNew(18, est, { games: 0 })).toBe(18);
+    // (The review of #1143, 5: two new accounts meet first, so half losses between them would lift new accounts as a whole.)
+    expect(lossToNew(-20, { games: N.games - 1 }, { games: 0 })).toBe(-20);
+    expect(lossToNew(-20, { games: 5 }, { games: 3 })).toBe(-20);
     // Through a game: the same loss against a new account and an established one of the same rating.
     const me: RankedRecord = { rating: 1600, rd: 60, games: 40, wins: 20, losses: 20, draws: 0, ladder: 1000, lastAt: 0 };
     const opp = (games: number): RankedRecord => ({ rating: 1600, rd: 60, games, wins: 0, losses: 0, draws: 0, ladder: games >= 5 ? 1000 : null, lastAt: 0 });
@@ -411,6 +418,9 @@ describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)",
     expect(fresh).toBe(-Math.floor(-full * N.lossShare));
     // (The hidden rating moves as Glicko says, the opponent's deviation weighing it: not this rule's.)
     expect(rankedGame(me, opp(3), 0, 0).next.rating).toBe(rankedGame(me, opp(40), 0, 0).next.rating);
+    // A placed new account (7 games) losing to another new account: the full loss, as against anyone.
+    const newbie: RankedRecord = { ...me, games: 7 };
+    expect(rankedGame(newbie, opp(3), 0, 0).change.points).toBe(rankedGame(newbie, opp(40), 0, 0).change.points);
   });
 
   it("new pairs with new across a wider gap; an established player meets a new one only when neither has their own kind in range, after crossAfterMs", () => {
