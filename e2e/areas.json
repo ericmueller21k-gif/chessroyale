@@ -826,6 +826,7 @@
         "packages/app/src/sound-worker.ts",
         "packages/app/src/piece-sounds.ts",
         "packages/app/src/move-sound.ts",
+        "packages/app/src/menu-sounds.ts",
         "packages/app/public/sounds/**"
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]
