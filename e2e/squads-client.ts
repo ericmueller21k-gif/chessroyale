@@ -72,6 +72,13 @@ export class SquadsClient {
   test = false;
   /** Counts for the report (`played`: halves played with this player's pick in them, the server's `acted`). */
   stats = { botWork: 0, chosen: 0, refused: 0, messages: 0, bytes: 0, played: 0 };
+  /**
+   * This player's own picks in the halves played with their pick in them (`acted`), oldest first: the position, the move, and whether
+   * a block was in effect on that board that half (fair play reads such a turn as a power's: never counted).
+   */
+  picks: { fen: string; move: string; blocked: boolean }[] = [];
+  /** Picks sent in halves not yet played, by match key and half (`seq`). */
+  private sent = new Map<string, { fen: string; move: string; blocked: boolean }>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(private readonly o: ClientOptions) {}
@@ -163,10 +170,16 @@ export class SquadsClient {
       case "match":
         this.matches.set(msg.match.key, msg.match);
         break;
-      case "half":
-        if (this.playerId && msg.acted.includes(this.playerId)) this.stats.played++;
+      case "half": {
+        const mine = this.sent.get(`${msg.key} ${msg.seq}`);
+        this.sent.delete(`${msg.key} ${msg.seq}`);
+        if (this.playerId && msg.acted.includes(this.playerId)) {
+          this.stats.played++;
+          if (mine) this.picks.push(mine);
+        }
         this.matches.set(msg.key, { ...msg.match, boards: msg.match.boards.map((b, i) => ({ ...b, moves: [...(this.matches.get(msg.key)?.boards[i]?.moves ?? []), ...movesOf(msg, i)] })) });
         break;
+      }
       case "turn": {
         const m = this.matches.get(msg.key);
         if (m) {
@@ -230,11 +243,14 @@ export class SquadsClient {
       let options: string[] = [...legal];
       if (this.o.engine) options = (await this.o.engine.topMoves(fen, 4).catch(() => [])).map((x) => x.move);
       if (!options.length) options = [...legal];
+      // (Blocks in effect this half: the match as the last half left it, as the server's fair play reads it before the half is played.)
+      const blocked = m.blocks.some((b) => b.board === duty.board);
       for (const move of options.length > 1 ? [...options.slice(0, 3), ...legal] : options) {
         const before = this.stats.refused;
         this.send({ t: "choose", key: m.key, seq, move });
         this.send({ t: "lock", key: m.key, seq });
         this.stats.chosen++;
+        this.sent.set(`${m.key} ${seq}`, { fen, move, blocked });
         // (A pick refused, e.g. a blocked move: the next one.)
         await new Promise((r) => setTimeout(r, 300));
         if (this.stats.refused === before) break;
