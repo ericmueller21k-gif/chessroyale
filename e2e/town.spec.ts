@@ -728,7 +728,7 @@ async function tapMove(p: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await p.mouse.click(at(sq).x, at(sq).y);
 }
 /** The game against the town bot: past Maia's loading step and the vote, one move each, then resign (the gear). */
-async function playAndResign(p: Page, bot: string) {
+async function playAndResign(p: Page, bot: string, opts: { offer?: boolean } = {}) {
   const game = p.locator(".duel-screen");
   await expect(game).toBeVisible({ timeout: 15_000 });
   // The gear (Eric's rule: on every screen with a chessboard).
@@ -744,6 +744,19 @@ async function playAndResign(p: Page, bot: string) {
   if ((await sideOf(p)) === "b") await expect(p.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
   await tapMove(p, (await sideOf(p)) === "w" ? "e2e4" : "e7e5");
   await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  if (opts.offer) {
+    // A draw offered to the bot (Eric, Dec 2: "locked out of the game while I wait for it to accept"; RANKED_1V1.bot.draw): it
+    // answers within about a second, in the opening a decline, said in the offer's place until your next move; that move plays
+    // (g1f3 / g8f6: legal after any first moves), and the offer is greyed for a few moves.
+    await p.getByRole("button", { name: "Offer a draw" }).click();
+    await expect(p.locator(".dv-draw-sent")).toHaveText("Draw offered");
+    await expect(p.locator(".dv-draw-sent")).toHaveText(`${bot} declined the draw`, { timeout: 5000 });
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toHaveCount(0);
+    await tapMove(p, (await sideOf(p)) === "w" ? "g1f3" : "g8f6");
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
+    await expect(p.locator(".dv-draw-sent")).toHaveCount(0);
+    await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  }
   await p.getByRole("button", { name: "Match options" }).click();
   await p.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
@@ -787,7 +800,7 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   await expect(page).toHaveURL(/\/town\?.*at=\d+\.[01]\.\d+/);
   const seat = new URL(page.url()).searchParams.get("at")!.split(".").map(Number) as [number, number, number];
   expect(seat[2]).toBe(i);
-  await playAndResign(page, "Tempo Tess (bot)");
+  await playAndResign(page, "Tempo Tess (bot)", { offer: true });
   // Back to town: at that table, on your stool, the bot across; its card closed.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -893,7 +906,7 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
   await expect(face).toBeVisible();
   expect(await face.getAttribute("src")).toMatch(/^data:image\/png/);
   expect(await face.evaluate((img: HTMLImageElement) => img.naturalWidth > 10 && img.naturalHeight > 10)).toBe(true);
-  await playAndResign(page, "Glim (bot)");
+  await playAndResign(page, "Glim (bot)", { offer: true });
   // Back to town: at that table, on your stool, Glim across in its sit.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
