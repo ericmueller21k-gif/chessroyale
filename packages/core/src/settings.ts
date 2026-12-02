@@ -5448,9 +5448,13 @@ export const FAIRPLAY = {
     maxPerf: 2200,
     maxEvidence: 4,
     /**
-     * The crowd's automatic release looks once (the #1139 delta review's D2): "Looks human now" over the first `lookAt` pool matches only,
-     * a fixed set, so it reads them once, as the simulation measured (reports/fairplay-release.md, "One look"). A look after every match
-     * freed engine users the sim never let out. The pool tab's "Release?" for a person still reads the newest `matches`.
+     * The crowd's automatic release looks once (the #1139 delta review's D2; server fairplay.ts crowdPoolAct): "Looks human now" over
+     * their first `lookAt` pool matches only, a fixed set, so it reads them once (when all are deep-checked). The sim on GitHub's runners
+     * (reports/fairplay-release.md: 1,000 a kind, 60 matches, the lock after each): a look after every match freed 465 and 554 per 1,000
+     * of the part-time engine users (20 to 40% of moves) within 60 matches; one look, 87 and 91; every other engine kind 0 either way.
+     * Honest players and Maia's strong people: 330 to 886 per 1,000 at the one look; the rest wait for a person (the pool tab's "Release?"
+     * reads their newest `matches`), and kept in, 6 per 1,000 of Maia 2600 (likeliest move) and 1 of Honest 2700 were locked within 60
+     * matches (a person reviews them, never a ban by itself).
      */
     lookAt: 20,
     watchDays: 30,

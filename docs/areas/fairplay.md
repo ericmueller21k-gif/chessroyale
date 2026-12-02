@@ -37,10 +37,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     (the delta review's D1: at 68% short sides ten solid games take about 31 pool games, so a player who plays less than about a game a
     day never got out of a 30-day read); the lock reads only the last 30 days of them. With real games' length (68% of sides short) the
     sim releases honest players after a median 30 pool games, 6 days (`reports/anticheat-pool.md`).
-  - **The crowd's release** (a "crowd" row, a first pooling): the pool tab's "Looks human now" (core `looksHuman`, `FAIRPLAY.release`:
-    their newest 10 pooled matches of 8+ counted moves, each deep-checked, human together) applied automatically after each recorded
-    match and deep re-check (`crowdPoolAct`, `reports/fairplay-release.md`: 29 to 88% of honest players within 20 matches, none of the
-    full engine users, 8 to 12% of part-timers on 20 to 40% of moves).
+  - **The crowd's release** (a "crowd" row, a first pooling): "Looks human now" (core `looksHuman`, `FAIRPLAY.release`: the newest 10
+    of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
+    matches (`crowdPoolAct`: a fixed set, read when all are deep-checked; the delta review's D2). The sim with the lock after every match
+    (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
+    engine users (20 to 40% of moves); one look frees 87 and 91, every other engine kind none, and 330 to 886 per 1,000 of honest players
+    and Maia's strong people. Not out then: a person decides, with the pool tab's "Release?" (their newest matches). Kept in, 6 per 1,000
+    of Maia 2600 (likeliest move) and 1 of Honest 2700 were locked within 60 matches: a person reviews them, never a ban by itself.
   - **Either release:** back to the usual queues (`setCase` "watch" by "anticheat", logged as a release, so the closer watch follows),
     their 1 v 1 rating, deviation, rank points, peak and streak put back to the row's record (`closePool`: one batch whose every write needs
     the row, so two ways out at once undo the pool once). A pooling within `againDays` (90) of any release goes to a person instead (never
@@ -327,7 +330,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
 | The report sheet, the ban screen and the app's watch for the ban answer, look-away counter | `packages/app/src/screens/PlayerProfile.tsx`, `components/FairPlay.tsx`, `ban.ts`, `main.tsx`, `lookaway.ts`, `net.ts` |
-| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
+| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`, one kind a shard on GitHub's runners: batch.yml with the script's path, `4000 65`, 23 shards; the shards' rows in order under the header a one-box run writes), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
 | The cheater demo on a real server (test accounts: Engine Eddie, Strong Sam, two judges; its result comes from the deep re-check later: `--report`) | `scripts/cheater-demo.ts`; accounts `test-accounts.ts` ([accounts.md](accounts.md)) |
 
 ## Settings
@@ -345,7 +348,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   its mode and the level kept, the lock and a locked player's moves never scored (their device still asked, its answer dropped), the
   release with the 1 v 1 record put back and `undone` events, ten solid games four days apart released (D1), two locked players'
   devices never told "settled" early (D4), short games passed over, a crowd's or a person's pooling not released by 1 v 1, a review
-  staying a review, a second pooling, two releases at once, an adopted row), the crowd's release and its second pooling in
+  staying a review, a second pooling, two releases at once, an adopted row), the crowd's release, its one look (D2) and its second pooling in
   `fairplay-bosses.test.ts` ("the way out of the engine pool"), the crowd's lock in `engine-pool.test.ts` ("the level path"), a case in
   review pooled with no mode by both the level path and the new-account rule (D5) and the pool tab's "Pooled by" (D6), and its
   matchmaking in `duel-queue.test.ts` (a resident takes a pooled ticket at once: D3), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,

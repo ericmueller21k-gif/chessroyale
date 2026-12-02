@@ -840,9 +840,12 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
 /**
  * A pooled player's crowd matches (50 v 50, raids, Squads) read again, HunChess AntiCheat (the #1139 review's M1 and design gap): any
  * pooled player's matches since they were pooled at the ban level (playerLevel over those alone, not the evidence that pooled them) lock
- * them, as 1 v 1's lock does (any mode's pooling); and a player the crowd pooled (the row's `mode`) is released on their first pooling once
- * the pool tab's "Looks human now" says so (core looksHuman, FAIRPLAY.release; reports/fairplay-release.md: 29 to 88% of honest players
- * within 20 matches, none of the full engine users), as 1 v 1's release (`setCase` "watch" by "anticheat": the closer watch follows).
+ * them, as 1 v 1's lock does (any mode's pooling); and a player the crowd pooled (the row's `mode`) is released on their first pooling if
+ * "Looks human now" says so of their first `release.lookAt` pool matches (core looksHuman, FAIRPLAY.release), as 1 v 1's release
+ * (`setCase` "watch" by "anticheat": the closer watch follows). One look: the set is fixed, so it's read once, when those matches are all
+ * deep-checked, as the sim measured; a look after every match freed 465 and 554 per 1,000 part-time engine users within 60 matches
+ * against one look's 87 and 91 (the #1139 delta review's D2; reports/fairplay-release.md). Not out then: a person decides (the pool tab's
+ * "Release?" still reads their newest matches).
  */
 async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
@@ -862,9 +865,17 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
     return "lock";
   }
   if (pool.mode !== "crowd" || pool.again) return "none";
+  const look = FAIRPLAY.release.lookAt;
+  const first = await sql.all<HistoryRow & { deep_done: number | null }>(
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id LIMIT ?",
+    userId,
+    pool.since,
+    look,
+  );
+  if (first.length < look) return "none";
   const poolings = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_log WHERE user_id = ? AND action IN ('pool', 'guest pool')", userId))?.n ?? 1;
-  if (!looksHuman(inPool, poolings)) return "none";
-  await setCase(sql, userId, "watch", "anticheat", `released: looks human now (${FAIRPLAY.release.matches} pooled matches)`, now);
+  if (!looksHuman(first.map((r) => releaseInput(r, r.deep_done === 1)), poolings)) return "none";
+  await setCase(sql, userId, "watch", "anticheat", `released: looks human now (their first ${look} pooled matches)`, now);
   return "release";
 }
 
