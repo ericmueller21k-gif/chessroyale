@@ -182,8 +182,8 @@ describe("no boss plays another boss's sound", () => {
 
 /**
  * The menu sounds are ours too (Eric, Dec 2: "I don't think we made that sound, right? That was from the pack ... we just need to make
- * our own"): select, open and close are made in code (menu-sounds.ts), nothing of the 8-bit pack they replaced is left, and each is
- * soft: well under a move's knock, and low in pitch.
+ * our own"): select, open and close are made in code (menu-sounds.ts), nothing of the 8-bit pack they replaced is left, and what made
+ * that pack's select grate ("too obnoxious and sharp and loud") stays out: each is short, under a move's knock, and far lower in pitch.
  */
 describe("the menu sounds are made in code", () => {
   const RATE = 44100;
@@ -222,35 +222,42 @@ describe("the menu sounds are made in code", () => {
     expect(existsSync(new URL("../public/sounds/menu", import.meta.url))).toBe(false);
   });
 
-  it("the setting picks which select plays: A, B or C, each its own sound", () => {
-    expect(["A", "B", "C"]).toContain(MENU_SOUND.select);
+  it("the setting picks which select plays: D, E or F, each its own sound", () => {
+    expect(["D", "E", "F"]).toContain(MENU_SOUND.select);
     expect(MENU_SELECT).toBe(`select${MENU_SOUND.select}`);
     expect(menuSound("select", RATE)).toBe(menuSound(MENU_SELECT, RATE));
-    expect([...MENU_SOUNDS].sort()).toEqual(["close", "open", "selectA", "selectB", "selectC"]);
-    const [a, b, c] = [menuSound("selectA", RATE), menuSound("selectB", RATE), menuSound("selectC", RATE)];
-    expect(a).not.toEqual(b);
-    // (The chime is the long one: two notes.)
-    expect(c.length).toBeGreaterThan(a.length * 2);
-    expect(c.length).toBeGreaterThan(b.length * 2);
+    expect([...MENU_SOUNDS].sort()).toEqual(["close", "open", "selectD", "selectE", "selectF"]);
+    // (Each pair shares little: the two waves, leveled alike, are far from the same.)
+    const alike = (x: Float32Array, y: Float32Array) => {
+      let [xy, xx, yy] = [0, 0, 0];
+      for (let i = 0; i < Math.min(x.length, y.length); i++) [xy, xx, yy] = [xy + x[i]! * y[i]!, xx + x[i]! ** 2, yy + y[i]! ** 2];
+      return Math.abs(xy) / Math.sqrt(xx * yy);
+    };
+    const [d, e, f] = [menuSound("selectD", RATE), menuSound("selectE", RATE), menuSound("selectF", RATE)];
+    for (const [x, y] of [[d, e], [d, f], [e, f]] as const) expect(alike(x, y)).toBeLessThan(0.5);
   });
 
-  it("each is short and soft: its peak under a third of a move's, its loudest 30 ms and its mean level well under a move's, its pitch low", () => {
+  it("each is short and under a move's knock (its peak under a third of a move's, its loudest 30 ms and its mean level under a move's), its pitch far under the pack's", () => {
     for (const rate of [24000, 44100, 48000]) for (const name of MENU_SOUNDS) for (const v of menuSound(name, rate)) expect(Number.isFinite(v)).toBe(true);
     for (const name of MENU_SOUNDS) {
       const m = measure(menuSound(name, RATE));
       expect(m.peak, `${name} is audible`).toBeGreaterThan(0.05 * MENU_SOUND.level);
       expect(m.peak, `${name} peak`).toBeLessThan(MOVE_PEAK / 3);
       // (A move's mean level is its loudest 30 ms, near enough: the knock is 22 ms long. -19.9 dB against -21.3.)
-      expect(m.loud30, `${name} loudest 30 ms`).toBeLessThan(MOVE_MEAN_DB - 2);
-      expect(m.db, `${name} mean`).toBeLessThan(MOVE_MEAN_DB - 6);
-      // (Warm: the pack's select crossed zero like a 4 kHz note.)
-      expect(m.hz, `${name} pitch`).toBeGreaterThan(350);
-      expect(m.hz, `${name} pitch`).toBeLessThan(1300);
-      expect(m.ms, `${name} length`).toBeLessThan(400);
+      expect(m.loud30, `${name} loudest 30 ms`).toBeLessThan(MOVE_MEAN_DB - 1);
+      expect(m.db, `${name} mean`).toBeLessThan(MOVE_MEAN_DB - 4);
+      // (A bright synth note, never sharp: the pack's select crossed zero like a 4 kHz note.)
+      expect(m.hz, `${name} pitch`).toBeGreaterThan(600);
+      expect(m.hz, `${name} pitch`).toBeLessThan(2400);
+      // (Each select under 100 ms, the pair no longer; the pack's select rang for 283.)
+      expect(m.ms, `${name} length`).toBeLessThanOrEqual(100);
     }
-    // Select's taps are shorter than a blink; the pair is softer than the select the setting ships with.
-    for (const name of ["selectA", "selectB", "open", "close"] as const) expect(menuSound(name, RATE).length / RATE).toBeLessThan(0.15);
-    expect(measure(menuSound("open", RATE)).peak).toBeLessThan(measure(menuSound("selectA", RATE)).peak);
-    expect(measure(menuSound("close", RATE)).peak).toBeCloseTo(measure(menuSound("open", RATE)).peak, 3);
+    for (const name of ["selectD", "selectE", "selectF"] as const) {
+      expect(menuSound(name, RATE).length / RATE).toBeLessThan(0.09);
+      expect(measure(menuSound("open", RATE)).loud30, `the pair is softer than ${name}`).toBeLessThan(measure(menuSound(name, RATE)).loud30);
+    }
+    expect(measure(menuSound("close", RATE)).loud30).toBeCloseTo(measure(menuSound("open", RATE)).loud30, 0);
+    // Close is the lower of the pair.
+    expect(measure(menuSound("close", RATE)).hz).toBeLessThan(measure(menuSound("open", RATE)).hz);
   });
 });

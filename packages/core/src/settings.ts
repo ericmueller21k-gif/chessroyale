@@ -5020,12 +5020,13 @@ export type RideStepSound = { readonly kind: "steps"; readonly level: number; re
  * The menu sounds, ours, made in code (Eric, Dec 2: "it's still too obnoxious and sharp and loud. Now we just need to make our own
  * sound"; app: `menu-sounds.ts`): an item tapped or equipped, a God King command chosen (`select`), a page or his menu opening and
  * closing. They replaced three cuts from a CC0 8-bit pack.
- * - `select`: which of the three select sounds plays. "A": a soft wooden tap. "B": a muted felt click that drops in pitch. "C": a
- *   gentle two-note chime.
- * - `level`: all three sounds' loudness, where 1 is as made (select's peak about a quarter of a move's). Louder or softer: this one
- *   number (0.7 is 3 dB down).
+ * - `select`: which of the three select sounds plays, each a short synth blip in the style of a classic console role-playing game's
+ *   menu cursor (Eric, Dec 2, of a first round of wooden taps, A to C: "terrible. They should sound more synthy, like more of the
+ *   Final Fantasy style menu selection, just become our own"). "D": a two-note square blip. "E": a pulse ding. "F": a short bell.
+ * - `level`: all three sounds' loudness, where 1 is as made (each select about 2 dB under a move's knock as the ear weighs it).
+ *   Louder or softer: this one number (0.7 is 3 dB down).
  */
-export const MENU_SOUND: { readonly select: "A" | "B" | "C"; readonly level: number } = { select: "A", level: 1 };
+export const MENU_SOUND: { readonly select: "D" | "E" | "F"; readonly level: number } = { select: "D", level: 1 };
 
 /**
  * Outfits (Eric, Nov 10; docs/decisions/2026-11-10-outfit-slot.md): an outfit hides every other worn item. `eyewear`: face items

@@ -1,87 +1,93 @@
 /**
  * The menu sounds, ours, made here from nothing (Eric, Dec 2: "it's still too obnoxious and sharp and loud. Now we just need to make
  * our own sound"): `select` (an item tapped or equipped in the locker, the shop and the crates page, a God King command chosen), and
- * the soft pair `open` and `close` (a page or his menu opening and closing; close a little lower). They replace three cuts from a CC0
- * 8-bit pack (square-wave beeps around 4 kHz). No files and no licenses: synthesized like the bosses' sounds (characters/synth.ts),
- * each a pure function of the sample rate, so a test can measure it.
+ * the pair `open` and `close` (a page or his menu opening and closing; close a little lower). They replace three cuts from a CC0
+ * 8-bit pack. No files and no licenses: synthesized like the bosses' sounds (characters/synth.ts), each a pure function of the sample
+ * rate, so a test can measure it.
  *
- * Three candidates for select, picked by one setting (settings.ts `MENU_SOUND.select`):
- * - A, a soft wooden tap: a small block struck with a felt mallet (three damped notes of the wood, a puff of contact).
- * - B, a muted felt click: one low note that drops in pitch as it dies, like a soft "tock".
- * - C, a gentle two-note chime: two warm notes a fourth apart, the second a touch softer.
+ * The style (Eric, Dec 2, of a first round of wooden taps and soft chimes: "those sounds are terrible. They should sound more synthy,
+ * like more of the Final Fantasy style menu selection, just become our own"): a classic console role-playing game's menu cursor, a
+ * short clean synth blip. Ours alone: written here note by note, no game's sound measured or copied.
  *
- * Their body sits between 400 and 1200 Hz (a phone's speaker plays little below that) with next to nothing above 3 kHz, and each is
- * well under a move's knock: its peak under a third of the move's, its loudest 30 ms 4.5 to 6 dB under the move's (about 6 to 8 dB as
- * the ear weighs it; the pack's select was 4.6 dB over a move's). docs/decisions/2026-12-02-own-menu-sounds.md.
+ * Three candidates for select, picked by one setting (settings.ts `MENU_SOUND.select`), each under 80 ms:
+ * - D, a two-note cursor blip: a soft square wave stepping up a fifth (G5 to D6).
+ * - E, a pulse "ding": one note of a thin pulse wave that rises a semitone as it starts (to E6).
+ * - F, a short bell: one C6 whose shimmer (a second oscillator bending the first, as an FM synth does) dies in its first moments.
+ *
+ * What made the pack's select grate is kept out: every wave is built from its harmonics and none above 6 kHz is made (no fizz), each
+ * note fades in over 3 ms (no click), and each is leveled a little under a move's knock as the ear weighs it (the pack's select was
+ * 4.6 dB over). docs/decisions/2026-12-02-own-menu-sounds.md.
  */
 import { MENU_SOUND } from "@chessroyale/core";
-import { MOVE_PEAK, lowpass, noise, render, soundCache, type Voice } from "./characters/synth.ts";
+import { MOVE_PEAK, render, soundCache, type Voice } from "./characters/synth.ts";
 
 /** The three select candidates, the pair, and `select`: the candidate the setting picks. */
-export type MenuSound = "select" | "selectA" | "selectB" | "selectC" | "open" | "close";
+export type MenuSound = "select" | "selectD" | "selectE" | "selectF" | "open" | "close";
 
-/** A struck note: silent before `at`, up in `attack` seconds (a raised cosine, so it never clicks), then dying away over `decay`. */
-const hit = (t: number, at: number, attack: number, decay: number) => {
-  const age = t - at;
-  if (age < 0) return 0;
-  return (age < attack ? 0.5 - 0.5 * Math.cos((Math.PI * age) / attack) : 1) * Math.exp(-age / decay);
-};
-const tone = (t: number, at: number, hz: number) => Math.sin(2 * Math.PI * hz * (t - at));
+/** A note's start: up from nothing in `attack` seconds (a raised cosine, so it never clicks). */
+const fadeIn = (t: number, attack: number) => (t <= 0 ? 0 : t < attack ? 0.5 - 0.5 * Math.cos((Math.PI * t) / attack) : 1);
 
-/** A sine gliding from `from` to `to` Hz over `glide` seconds (most of the way early, as a struck skin or a bubble does), from `at`. */
-function glide(rate: number, at: number, from: number, to: number, glideS: number): Voice {
+/** No harmonic is made above this (Hz): each fades out toward it, so a gliding note never has one switch on or off. */
+const TOP_HZ = 6000;
+/**
+ * A wave built from its harmonics (`amp(n)`: the nth one's level), its pitch following `freq(t)`. Only the harmonics under TOP_HZ:
+ * the wave of an old console's sound chip without the fizz its hard edges make. Call once per sample, in order.
+ */
+function wave(rate: number, freq: (t: number) => number, amp: (n: number) => number): Voice {
   let phase = 0;
   return (t) => {
-    if (t < at) return 0;
-    phase += (to + (from - to) * Math.exp(-(t - at) / glideS)) / rate;
-    return Math.sin(2 * Math.PI * phase);
+    const f = freq(t);
+    phase += f / rate;
+    let s = 0;
+    for (let n = 1; n * f < TOP_HZ; n++) {
+      const a = amp(n);
+      if (a) s += a * (1 - ((n * f) / TOP_HZ) ** 2) * Math.sin(2 * Math.PI * n * phase);
+    }
+    return s;
   };
 }
+/** A square wave's harmonics (the odd ones, each 1/n), and a thin pulse wave's (a quarter on, three quarters off). */
+const SQUARE = (n: number) => (n % 2 ? 1 / n : 0);
+const PULSE = (n: number) => Math.sin(Math.PI * n * 0.25) / n;
 
 /** Each sound before leveling: its length in seconds and its voice. */
 const SOUNDS: Record<Exclude<MenuSound, "select">, (rate: number) => readonly [number, Voice]> = {
-  // A soft wooden tap: the block's three notes (the low one rings longest) and the mallet's felt landing.
-  selectA: (rate) => {
-    const felt = lowpass(rate, 1800, noise(701));
-    return [
-      0.12,
-      (t) => hit(t, 0, 0.002, 0.026) * tone(t, 0, 540) + 0.34 * hit(t, 0, 0.0015, 0.013) * tone(t, 0, 1215) + 0.1 * hit(t, 0, 0.001, 0.006) * tone(t, 0, 2260) + 0.5 * hit(t, 0, 0.001, 0.004) * felt(t),
-    ];
+  // A two-note cursor blip: G5 for 25 ms, then D6 dying away. One wave stepping up (its phase unbroken, so the step doesn't click).
+  selectD: (rate) => {
+    const step = 0.025;
+    const note = wave(rate, (t) => (t < step ? 783.99 : 1174.66), SQUARE);
+    return [0.08, (t) => fadeIn(t, 0.003) * (t < step ? 0.8 + 0.2 * fadeIn(t - step + 0.002, 0.002) : Math.exp(-(t - step) / 0.013)) * note(t)];
   },
-  // A muted felt click: one note falling from 760 to 430 Hz as it dies, its octave faintly under it (and, briefly, over it:
-  // what a phone's speaker plays), a puff of felt at the start.
-  selectB: (rate) => {
-    const body = glide(rate, 0, 760, 430, 0.022);
-    const under = glide(rate, 0, 380, 215, 0.022);
-    const over = glide(rate, 0, 1520, 860, 0.022);
-    const felt = lowpass(rate, 1200, noise(702));
-    return [0.11, (t) => hit(t, 0, 0.003, 0.03) * (body(t) + 0.3 * under(t)) + 0.14 * hit(t, 0, 0.003, 0.014) * over(t) + 0.45 * hit(t, 0, 0.0015, 0.005) * felt(t)];
+  // A pulse "ding": one note that starts a semitone under E6 and is there within 10 ms, dying away quickly.
+  selectE: (rate) => {
+    const note = wave(rate, (t) => 1318.51 - 73.99 * Math.exp(-t / 0.004), PULSE);
+    return [0.08, (t) => fadeIn(t, 0.003) * Math.exp(-t / 0.02) * note(t)];
   },
-  // A gentle two-note chime: G5 then C6, each a soft note with a little of its octave, the second 80 ms on and a touch softer.
-  selectC: () => {
-    const chime = (t: number, at: number, hz: number) => hit(t, at, 0.005, 0.07) * (tone(t, at, hz) + 0.14 * Math.exp(-Math.max(0, t - at) / 0.03) * tone(t, at, hz * 2));
-    return [0.36, (t) => chime(t, 0, 783.99) + 0.85 * chime(t, 0.08, 1046.5)];
-  },
-  // The pair: a soft note sliding up as a page opens, and down, a little lower, as it closes. A slower start than select's taps.
+  // A short bell: C6, bent by a second oscillator three times as fast (FM). The bend dies in 10 ms (the strike), the note in 20.
+  selectF: () => [
+    0.085,
+    (t) => {
+      const hz = 1046.5;
+      return fadeIn(t, 0.003) * Math.exp(-t / 0.02) * Math.sin(2 * Math.PI * hz * t + 1.1 * Math.exp(-t / 0.01) * Math.sin(2 * Math.PI * hz * 3 * t));
+    },
+  ],
+  // The pair: a soft square note sliding up an octave as a page opens (E5 to E6), and down one, a little lower, as it closes (D6 to D5).
   open: (rate) => {
-    const body = glide(rate, 0, 470, 700, 0.03);
-    const under = glide(rate, 0, 235, 350, 0.03);
-    const over = glide(rate, 0, 940, 1400, 0.03);
-    return [0.13, (t) => hit(t, 0, 0.012, 0.03) * (body(t) + 0.25 * under(t)) + 0.16 * hit(t, 0, 0.012, 0.018) * over(t)];
+    const note = wave(rate, (t) => 1318.51 - 659.26 * Math.exp(-t / 0.022), SQUARE);
+    return [0.1, (t) => fadeIn(t, 0.005) * Math.exp(-t / 0.026) * note(t)];
   },
   close: (rate) => {
-    const body = glide(rate, 0, 620, 410, 0.03);
-    const under = glide(rate, 0, 310, 205, 0.03);
-    const over = glide(rate, 0, 1240, 820, 0.03);
-    return [0.13, (t) => hit(t, 0, 0.012, 0.03) * (body(t) + 0.25 * under(t)) + 0.16 * hit(t, 0, 0.012, 0.018) * over(t)];
+    const note = wave(rate, (t) => 587.33 + 587.33 * Math.exp(-t / 0.022), SQUARE);
+    return [0.1, (t) => fadeIn(t, 0.005) * Math.exp(-t / 0.026) * note(t)];
   },
 };
 
 /**
- * Each sound's peak before the setting's level, as a share of a move's peak (synth.ts MOVE_PEAK): select's taps about a quarter of it,
- * the chime's two notes and the open and close pair softer still (boss-sounds-own.test.ts measures each against a move).
+ * Each sound's peak before the setting's level, as a share of a move's peak (synth.ts MOVE_PEAK). Set by measuring: as the ear weighs
+ * it (A-weighting, the loudest 30 ms), each select comes out about 2 dB under a move's knock and the pair about 3.5 dB under
+ * (boss-sounds-own.test.ts keeps each under a move).
  */
-const PEAK: Record<Exclude<MenuSound, "select">, number> = { selectA: 0.24, selectB: 0.21, selectC: 0.16, open: 0.18, close: 0.18 };
+const PEAK: Record<Exclude<MenuSound, "select">, number> = { selectD: 0.172, selectE: 0.29, selectF: 0.255, open: 0.17, close: 0.17 };
 
 /** The candidate the setting picks for `select`. */
 export const MENU_SELECT = `select${MENU_SOUND.select}` as const;
