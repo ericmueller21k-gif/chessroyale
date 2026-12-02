@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, CROWD_MISSES, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
-import { bossInUrl, bossTierFromUrl, chosenBoss, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
+import { type Activity, type InviteKind, type MatchmakingType, CROWD_MISSES, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
 import { unlockAudio } from "./components/Countdown.tsx";
@@ -23,7 +23,8 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -251,7 +252,7 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
           // A step above your rating (a test link's ?boss=<tier> fixes it), plus the boss's own offset.
           bossFixedElo: bossTierFromUrl() || raidBossElo([account().profile?.rating ?? null]),
           // Boss alone and a Solo raid: the boss picked on the Boss raid screen ("" random). Random avoids your last.
-          bossId: chosenBoss(hidden),
+          bossId: guestBossLocked(chosenBoss(hidden)) ? "" : chosenBoss(hidden),
           ...(hidden ? { bossHidden: true } : {}),
           // Boss alone: the difficulty chosen next to the boss picker (Very easy to Very hard) on top of that strength.
           bossDifficulty: matchBoss || bossTierFromUrl() ? 0 : difficultyElo(),
@@ -283,7 +284,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     // Any boss battle: not the boss you met last (when it's random); ?power= brings a boss power at once (tests).
     bossAvoid: lastBoss() ?? "",
     // Never a boss that's resting (a kill switch, status.ts): a solo game skips them as the server's lobbies do.
-    ...(pausedBosses().length ? { bossesOff: pausedBosses() } : {}),
+    // (A guest where sign-in is set up, Dec 2: a random boss is one of a guest's, the rest left out as a resting boss is.)
+    ...(pausedBosses().length || limitedGuest() ? { bossesOff: [...pausedBosses(), ...(limitedGuest() ? playableBosses().filter((b) => !guestMayMeet(b.id)).map((b) => b.id) : [])] } : {}),
     ...(([...POWER_IDS, ...POWER_TEST_SWITCHES] as readonly string[]).includes(q.get("power") ?? "") ? { bossPowerTest: q.get("power")! } : {}),
     ...(raid ? {} : chosenBoss() && bossInUrl() ? { bossId: chosenBoss() } : {}),
     // Testing, Hollow: ?bulbs=N, Boss alone's strand starts with N bulbs out (3, 7 and 10 come fast); ?darkblock=2 or 3,
@@ -574,6 +576,16 @@ export function App() {
     setRaidOpen(false);
     setEnded({ code, why, result, how });
   };
+  // (The sign-up prompt's Sign up, Dec 2: the landing's box opens at Sign up.)
+  const [landingUp, setLandingUp] = useState(false);
+  useEffect(
+    () =>
+      setSignUpRoute(() => {
+        setLandingUp(true);
+        chooseGuest(false);
+      }),
+    [],
+  );
   const chooseGuest = (on: boolean) => {
     setGuest(on);
     try {
@@ -583,6 +595,16 @@ export function App() {
     }
   };
   const { config, profile, soloKept } = useAccount();
+  // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
+  // sign-up prompt. The server refuses them anyway.)
+  const guestOut = limitedGuest() && (!!showShop || showTown);
+  useEffect(() => {
+    if (!guestOut) return;
+    setShowShop(false);
+    setShowTown(false);
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+    openSignUp();
+  }, [guestOut]);
   useEffect(() => {
     if (!signinParam) return;
     if (signinParam === "age") askAgeAgain();
@@ -1883,8 +1905,15 @@ export function App() {
       if (ticket) q.set("ticket", ticket);
       for (;;) {
         const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
-        const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
+        const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
         if (run !== lineRun.current) return; // Canceled while asking.
+        // (A guest's 50 v 50 today was played, Dec 2: Solo queue greys, and the sign-up prompt in place of an error line.)
+        if (body.signUp) {
+          setInLine(null);
+          noteGuestCrowdPlayed();
+          openSignUp();
+          return;
+        }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
         if (body.banned) {
           setInLine(null);
@@ -2010,6 +2039,8 @@ export function App() {
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
+    // (A guest's first finished game: the sign-up prompt once, as they come away from its result. Dec 2, signup-prompt.ts.)
+    if (match?.phase.kind === "results") signUpAfterGame();
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
@@ -2065,6 +2096,8 @@ export function App() {
       setRaidOpen(false);
     },
     chessTown: () => {
+      // (A guest where sign-in is set up has no town, Dec 2: the sign-up prompt, home as it was.)
+      if (guestTap()) return;
       goHome();
       setHomeIntent(null);
       setRaidOpen(false);
@@ -2089,6 +2122,7 @@ export function App() {
       setHomeIntent({ kind: "quests", n: Date.now() });
     },
     shop: () => {
+      if (guestTap()) return;
       goHome();
       setShowShop("shop");
     },
@@ -2657,6 +2691,7 @@ export function App() {
         <ProfilePage
           target={profileOpen}
           onLocker={() => {
+            if (guestTap()) return;
             closeProfile();
             setShowShop("locker");
           }}
@@ -2665,6 +2700,7 @@ export function App() {
             setShowSettings(true);
           }}
           onShop={() => {
+            if (guestTap()) return;
             closeProfile();
             setShowShop("chat");
           }}
@@ -2739,7 +2775,9 @@ export function App() {
         joinCode={inviteCode}
         notice={notice}
         failed={signinParam === "failed"}
+        signUp={landingUp}
         onGuest={() => {
+          setLandingUp(false);
           chooseGuest(true);
           setInviteSkipped(true);
           if (inviteCode) history.replaceState(null, "", "/");
@@ -2812,12 +2850,12 @@ export function App() {
         onParty={openParty}
         onCrowdParty={() => leavingSearchFirst(() => void openCrowdParty())}
         onFriends={nav.friendsList}
-        onSignIn={() => chooseGuest(false)}
+        onSignIn={() => openSignUp() || chooseGuest(false)}
         onProfile={() => openProfile({ you: true, name: account().profile?.user.name ?? "" })}
-        onInventory={() => setShowShop("locker")}
+        onInventory={() => guestTap() || setShowShop("locker")}
         onSettings={() => setShowSettings(true)}
         onChessFirst={() => openHandbook("home", "chess-first")}
-        onShop={() => setShowShop("shop")}
+        onShop={() => guestTap() || setShowShop("shop")}
         onLadder={nav.ladder}
       />
     </FrontFrame>

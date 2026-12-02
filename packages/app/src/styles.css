@@ -4280,6 +4280,26 @@ button.history-label {
 .signin-msg {
   margin: 0;
 }
+/* Sign up's two email boxes (Dec 2), under its ways in: a box and its words, the words wrapping beside it. */
+.signin-emails {
+  display: grid;
+  gap: 6px;
+}
+.signin-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.signin-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+}
 .or-line {
   display: flex;
   align-items: center;
@@ -12420,6 +12440,39 @@ button.fd-logo {
   .fd-sheet {
     border-radius: 22px;
   }
+}
+/* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
+   words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. */
+.fd-sheet-scrim.su-scrim {
+  z-index: 70;
+  align-items: center;
+  padding: 16px;
+}
+.fd-sheet.su-card {
+  position: relative;
+  width: min(100%, 420px);
+  border-radius: 22px;
+  padding: 22px 18px 18px;
+  text-align: center;
+}
+.su-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.su-title {
+  margin: 0 32px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.su-body {
+  margin: 0;
+}
+/* A guest's locked way in (Dec 2: the shop, Chess Town, a boss beyond a guest's, ranked): greyed in place, still a tap, which opens the
+   sign-up prompt (signup-prompt.ts). Nothing hidden, nothing moved. */
+.guest-locked {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 .fd-sheet-head {
   display: flex;

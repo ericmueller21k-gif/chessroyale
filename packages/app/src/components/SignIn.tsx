@@ -18,7 +18,15 @@ type SignInProps = {
   failed?: boolean;
   /** What signing in is for, in the box's heading ("play online": "Sign in to play online"); none: a plain "Sign in" (Settings, the profile). */
   title?: string;
+  /** The view it opens at: Sign in, or Sign up (the sign-up prompt's Sign up, Dec 2). */
+  start?: "in" | "up";
 };
+
+/** Sign up's two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): the first ticked to start with, the second not. */
+export const EMAIL_BOXES = {
+  updates: "Email me about my account, fair play (like points returned after a cheater is caught) and game updates.",
+  offers: "Email me about events, sponsors and offers.",
+} as const;
 
 /** The Sign up view's heading: the age question itself, as neutral as before (no age mentioned). */
 export const SIGN_UP_ASK = "Sign up: when were you born?";
@@ -35,7 +43,7 @@ export const SIGN_UP_ASK = "Sign up: when were you born?";
 export function SignIn(props: SignInProps) {
   const [, rerender] = useState(0);
   useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
-  const [view, setView] = useState<"in" | "up">("in");
+  const [view, setView] = useState<"in" | "up">(props.start ?? "in");
   const { age, pending } = account();
   const Heading = props.title ? "h2" : "h3";
   if (age === "under") {
@@ -126,6 +134,11 @@ function AgeQuestion({ again }: { again: boolean }) {
 function SignInOptions({ google, email, next, failed, verb }: SignInProps & { verb: string }) {
   // (A sign-in that waited for the age answer and didn't finish: why, with its address back in the box.)
   const [note] = useState(takeSignInNote);
+  // Sign up's email boxes (Dec 2), under its ways in: sent with the email's code or the trip to Google, kept by the account it makes.
+  const up = verb === "Sign up";
+  const [updates, setUpdates] = useState(true);
+  const [offers, setOffers] = useState(false);
+  const emails = up ? { updates, offers } : undefined;
   const [address, setAddress] = useState(note?.email ?? "");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -146,7 +159,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
   return (
     <div class="signin-options">
       {google && (
-        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next)}>
+        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next, emails)}>
           <GoogleG /> Continue with Google
         </button>
       )}
@@ -180,7 +193,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
               disabled={busy || !address.includes("@")}
               onClick={() =>
                 void run(async () => {
-                  await sendEmailCode(address);
+                  await sendEmailCode(address, emails);
                   setCodeSent(true);
                 }, `We sent a code to ${address}. It works for 10 minutes.`)
               }
@@ -189,6 +202,18 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
             </button>
           </div>
         ))}
+      {up && (
+        <div class="signin-emails">
+          <label class="signin-check">
+            <input type="checkbox" checked={updates} onChange={(e) => setUpdates(e.currentTarget.checked)} />
+            <span>{EMAIL_BOXES.updates}</span>
+          </label>
+          <label class="signin-check">
+            <input type="checkbox" checked={offers} onChange={(e) => setOffers(e.currentTarget.checked)} />
+            <span>{EMAIL_BOXES.offers}</span>
+          </label>
+        </div>
+      )}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );

@@ -639,7 +639,7 @@ export class Lobby extends DurableObject<Env> {
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
     // A guest may sit in a matchmade 50 v 50, one game a day (Dec 2, guest-crowd.ts: claimed at hello), checked for bans as anyone.
     const signedOut = !!this.env.DB && signInRequired(await withSecrets(this.env)) && !isSignedIn(account);
-    const crowdGuest = signedOut && !!account && guestCrowdLobby(this.record);
+    const crowdGuest = signedOut && !!account && ageAnswer(request) !== "under" && guestCrowdLobby(this.record);
     const guest = signedOut && !crowdGuest;
     const seated = !!account && Object.values(this.record.accounts ?? {}).includes(account.id);
     const check = !guest && !seated && !!account && !!this.env.DB ? await banCheck(d1Sql(this.env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;

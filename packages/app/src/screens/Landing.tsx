@@ -80,6 +80,7 @@ export function LandingScreen({
   joinCode,
   notice,
   failed,
+  signUp,
   onGuest,
 }: {
   google: boolean;
@@ -88,6 +89,8 @@ export function LandingScreen({
   /** An old link's lobby has closed ("That match has ended."). */
   notice?: string;
   failed?: boolean;
+  /** From the sign-up prompt's Sign up (Dec 2): the box opens at Sign up. */
+  signUp?: boolean;
   onGuest: () => void;
 }) {
   return (
@@ -123,7 +126,7 @@ export function LandingScreen({
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); the box's heading follows: "Sign in to play online", "Sign up to
                 join lobby ABCDE". A device that answered the age question "too young": "Online play needs an account", no sign-in,
                 the guest button below.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} />
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} />
           </section>
           {!tooYoung() && (
             <div class="or-line" aria-hidden="true">
@@ -133,7 +136,7 @@ export function LandingScreen({
           <button type="button" class="btn btn-secondary btn-wide" onClick={onGuest}>
             Play vs {CROWD.lobbySize - 1} bots as a guest
           </button>
-          <p class="muted small landing-note">Guests play solo against bots. Online matches need an account.</p>
+          <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
         </div>
         <section class="faq">
           <h2>Questions</h2>

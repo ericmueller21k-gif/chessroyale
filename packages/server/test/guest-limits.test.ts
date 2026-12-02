@@ -306,8 +306,8 @@ describe("email choices at sign-up", () => {
       return res.json() as Promise<{ user?: { id: string } }>;
     };
     await p.call("/api/me");
-    await call("/api/auth/age", { oldEnough: true, ...(emails ? { emails } : {}) });
-    await call("/api/auth/email/start", { email: address });
+    await call("/api/auth/age", { oldEnough: true });
+    await call("/api/auth/email/start", { email: address, ...(emails ? { emails } : {}) });
     const done = await call("/api/auth/email/verify", { email: address, code: sent[0] });
     const row = await w.sql.first<{ email_updates: number | null; email_offers: number | null }>("SELECT email_updates, email_offers FROM users WHERE email = ?", address);
     return { w, p, row, done };

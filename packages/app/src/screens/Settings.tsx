@@ -7,7 +7,7 @@ import { openReport } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, signOut, tooYoung } from "../account.ts";
+import { account, saveEmailChoices, signOut, tooYoung } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
@@ -457,6 +457,18 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             <p class="fd-note">You're a guest on this device.</p>
           )}
           <AccountData />
+        </section>
+      )}
+      {/* (Sign up's two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): the account's choices, shown greyed until we
+          send any email besides sign-in codes. Nothing hidden: a guest sees them greyed too, at sign-up's defaults.) */}
+      {config?.accounts && u && (
+        <section class="fd-section">
+          <h2 class="fd-label">EMAIL</h2>
+          <Toggle title="Account and game updates" checked={u.signedIn ? (profile?.emails?.updates ?? true) : true} disabled onChange={(on) => void saveEmailChoices({ updates: on })}>
+            Your account, fair play (like points returned after a cheater is caught) and game updates.
+          </Toggle>
+          <Toggle title="Events, sponsors and offers" checked={u.signedIn ? (profile?.emails?.offers ?? false) : false} disabled onChange={(on) => void saveEmailChoices({ offers: on })} />
+          <p class="fd-note">Email alerts are coming soon. Sign-in codes and security notices always come by email.</p>
         </section>
       )}
 

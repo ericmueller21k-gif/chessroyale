@@ -873,7 +873,8 @@ export type ServerMessage = { now: number } & (
    * the account is banned for fair play (the app shows the ban notice and its appeal). `left`: this seat left the
    * match (resigned, or gone longer than LEAVING.awayMs), and how: the app goes home with its own note.
    */
-  | { t: "error"; message: string; ended?: true; banned?: true; left?: NetLeft }
+  // (`signUp`, Dec 2: a guest's second 50 v 50 today, refused: the app greys Solo queue and opens the sign-up prompt.)
+  | { t: "error"; message: string; ended?: true; banned?: true; left?: NetLeft; signUp?: true }
   /**
    * The lobby is closing: its results have been up long enough (`ended`), it never started and nothing happened in it
    * for a long time (`idle`), or nobody had been in its match for hours (`abandoned`). The socket closes next, and

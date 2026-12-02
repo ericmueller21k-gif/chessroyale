@@ -155,11 +155,17 @@ export function ageAnswer(request: Request): "ok" | "under" | null {
  */
 const ageOk = () => cookie(AGE_COOKIE, "ok", AGE_GATE.answerMinutes * 60);
 /**
- * Sign up's email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md), carried with the age answer to the sign-in that makes the
- * account ("10": account email yes, offers no), as long as the answer lasts. HttpOnly; the account keeps them (setEmailChoices).
+ * Sign up's email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md), sent with the sign-up's start (the email code's, Google's)
+ * and carried to the sign-in that makes the account ("10": account email yes, offers no), as long as the age answer lasts. HttpOnly; the
+ * account keeps them (setEmailChoices), only one that never made them.
  */
 const EMAILS_COOKIE = "hc_emails";
 const emailsCookie = (v: string) => cookie(EMAILS_COOKIE, v, AGE_GATE.answerMinutes * 60);
+/** Sign up's boxes as the email start sends them ({updates, offers}, two booleans), as the cookie keeps them ("10"); else null. */
+const signUpChoices = (e: unknown): string | null => {
+  const c = e as { updates?: unknown; offers?: unknown } | null;
+  return c && typeof c.updates === "boolean" && typeof c.offers === "boolean" ? `${c.updates ? 1 : 0}${c.offers ? 1 : 0}` : null;
+};
 /**
  * Every sign-in step starts here (null: go ahead): a device that answered "too young" can't sign in at all, new account or not
  * (the email would be a child's), at any step. One that hasn't answered may start a sign-in (Eric, Nov 12: "log in without
@@ -456,16 +462,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/auth/age" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown; emails?: { updates?: unknown; offers?: unknown } };
+    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
-    if (b.oldEnough && ageAnswer(request) !== "under") {
-      // (Sign up's two email boxes, Dec 2: kept for the sign-in that makes the account. Anything but two booleans: none.)
-      const e = b.emails;
-      const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
-      headers.append("set-cookie", ageOk());
-      if (e && typeof e.updates === "boolean" && typeof e.offers === "boolean") headers.append("set-cookie", emailsCookie(`${e.updates ? 1 : 0}${e.offers ? 1 : 0}`));
-      return new Response(JSON.stringify({ age: "ok" }), { status: 200, headers });
-    }
+    if (b.oldEnough && ageAnswer(request) !== "under") return json({ age: "ok" }, 200, { "set-cookie": ageOk() });
     if (current && !isSignedIn(current)) await resetNameAndIcon(sql, current.id);
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
@@ -479,7 +478,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const { email: raw } = (await request.json().catch(() => ({}))) as { email?: unknown };
+    const { email: raw, emails } = (await request.json().catch(() => ({}))) as { email?: unknown; emails?: unknown };
     const address = cleanEmail(raw);
     if (!address) return json({ message: "That doesn't look like an email address." }, 400);
     const started = await startEmailCode(sql, address, now);
@@ -496,12 +495,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
-    // (An answer starts its time again, so it outlasts the code; sign up's email choices with it.)
+    // (An answer starts its time again, so it outlasts the code; with it, Sign up's email boxes, for the account the code makes.)
     if (ageAnswer(request) !== "ok") return json({ ok: true });
     const again = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
     again.append("set-cookie", ageOk());
-    const choices = readCookie(request, EMAILS_COOKIE);
-    if (emailChoicesOf(choices)) again.append("set-cookie", emailsCookie(choices!));
+    const choices = signUpChoices(emails);
+    if (choices) again.append("set-cookie", emailsCookie(choices));
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: again });
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
@@ -554,10 +553,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const headers = new Headers({ location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`, "cache-control": "no-store" });
     headers.append("set-cookie", cookie(STATE_COOKIE, state, 600));
     headers.append("set-cookie", cookie(NEXT_COOKIE, safeNext(url.searchParams.get("next")), 600));
-    // (An answer starts its time again, so it outlasts the trip to Google; sign up's email choices with it.)
+    // (An answer starts its time again, so it outlasts the trip to Google; with it, Sign up's email boxes (`?emails=10`), for the account
+    // the callback makes.)
     if (ageAnswer(request) === "ok") headers.append("set-cookie", ageOk());
-    const choices = readCookie(request, EMAILS_COOKIE);
-    if (ageAnswer(request) === "ok" && emailChoicesOf(choices)) headers.append("set-cookie", emailsCookie(choices!));
+    const choices = emailChoicesOf(url.searchParams.get("emails")) ? url.searchParams.get("emails")! : null;
+    if (ageAnswer(request) === "ok" && choices) headers.append("set-cookie", emailsCookie(choices));
     return new Response(null, { status: 302, headers });
   }
   if (path === "/api/auth/google/callback" && request.method === "GET") {

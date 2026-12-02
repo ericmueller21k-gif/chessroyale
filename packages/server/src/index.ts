@@ -684,7 +684,8 @@ async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil, crowd: 
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
   const guest = signInRequired(env) && !isSignedIn(me);
-  if (guest && (!crowd || !me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+  // (Never a device the age gate marked too young: its guest plays bots and the bosses, as before. The age gate's decision.)
+  if (guest && (!crowd || !me || ageAnswer(request) === "under")) return json({ message: SIGN_IN_TO_PLAY }, 401);
   // (`leaving`: a Bots off → Default switch's lobby, whose claim it gives up. A read that fails lets them through: the lobby decides.)
   if (guest && crowd && (await guestCrowdPlayed(d1Sql(env.DB), { uid: me!.id, device: readCookie(request, DEVICE_COOKIE) }, Date.now(), crowd.leaving).catch(() => false))) return json({ message: GUEST_LINES.crowdRefused, signUp: true }, 403);
   const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));

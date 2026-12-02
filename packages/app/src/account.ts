@@ -51,6 +51,16 @@ export interface Profile {
   xp?: number;
   /** Only when the read named the game this device keeps (`resume`, step 2): whether it's still your open solo game. */
   soloOpen?: boolean;
+  /** A signed-in account's email choices (Dec 2; Settings shows them): account, fair play and game updates; events, sponsors and offers. */
+  emails?: EmailChoices;
+  /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
+  guest?: { crowdPlayed: boolean };
+}
+
+/** Sign up's two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md). */
+export interface EmailChoices {
+  updates: boolean;
+  offers: boolean;
 }
 
 /** A moderator's warning or chat ban, shown to you once (components/ChatNotice.tsx). */
@@ -869,16 +879,35 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  * Off to Google; it sends you back to `next` (this page by default). (A finished game's result still to be sent goes first, outliving
  * the page: a guest's open game is recorded as left as it joins an account, SOLO_ABANDON.)
  */
-export const signInWithGoogle = (next = location.pathname) => {
+export const signInWithGoogle = (next = location.pathname, emails?: EmailChoices) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  // (Sign up's email boxes, Dec 2: the account the callback makes keeps them.)
+  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}${emails ? `&emails=${emails.updates ? 1 : 0}${emails.offers ? 1 : 0}` : ""}`;
 };
 
 /** Online play needs signing in (once sign-in is set up); guests play solo against bots. */
 export const mustSignInToPlayOnline = () => !!state.config?.onlineNeedsSignIn && !state.profile?.user.signedIn;
+/**
+ * A guest where sign-in is set up (Dec 2, guest.ts): the first few bosses and one 50 v 50 a day; the rest shows greyed and opens the
+ * sign-up prompt (signup-prompt.ts). The same rule as mustSignInToPlayOnline, named for what it limits.
+ */
+export const limitedGuest = mustSignInToPlayOnline;
+/** A limited guest's 50 v 50 today is played (the server's word, GET /api/me; or PLAY's refusal since). */
+export const guestCrowdPlayed = () => limitedGuest() && !!state.profile?.guest?.crowdPlayed;
+/** PLAY or a lobby refused a guest's second 50 v 50 today: Solo queue greys at once, as the next read would say. */
+export function noteGuestCrowdPlayed(): void {
+  const p = state.profile;
+  if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
+}
+/** Settings' email rows (Dec 2): a signed-in account's choices, either or both. */
+export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
+  if (!state.profile?.user.signedIn) return;
+  set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ emails: c }) }) });
+}
 
-export async function sendEmailCode(email: string): Promise<void> {
-  await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email }) });
+export async function sendEmailCode(email: string, emails?: EmailChoices): Promise<void> {
+  // (Sign up's email boxes, Dec 2: the account the code makes keeps them.)
+  await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(emails ? { emails } : {}) }) });
 }
 
 /**
