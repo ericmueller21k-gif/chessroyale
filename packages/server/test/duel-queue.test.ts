@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { CAPACITY, RANKED_1V1, TOWN_TABLES, rankView } from "@chessroyale/core";
+import { readFileSync } from "node:fs";
+import { CAPACITY, RANKED_1V1, RESIDENTS, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_BY_RATING, QueueCore, queueName, type QueueConfig } from "../src/queue.ts";
+import { lineBandOf, profilesFor } from "../../../scripts/residents/profiles.ts";
 
 /**
  * Ranked 1 v 1's queue (queue.ts PAIR_BY_RATING, the Matchmaker's duel mode): pairs by the hidden rating with the
@@ -240,6 +242,33 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
       q.enqueue(n.id, T0 + cross);
       q.enqueue(r.id, T0 + cross);
       expect(q.admit(T0 + cross, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid)), pool ? "pooled" : "honest").toEqual([["newbie", "rez"]]);
+    }
+  });
+
+  it("the residents' spread (Dec 2): a pooled ticket at 2,600 meets the resident the gate holds for its band within an honest player's wait; at 1,200 as before", () => {
+    // (An honest player's wait: ranked's measured 90th percentile, 28 s with 4 players queueing; docs/decisions/2026-10-16-ranked-1v1.md.
+    // Residents' tickets settled, as a pooled player's: rd 60. The line holds one resident of each band first: scripts/residents nextInLine.)
+    const honestMs = 28_000;
+    const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
+    const residents = profilesFor(names, RESIDENTS.accounts);
+    const waitFor = (pooled: number, resident: number): number => {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const p = q.enqueue(null, T0, { ...info("pooled", pooled, 60), pool: true });
+      const r = q.enqueue(null, T0, { ...info("rez", resident, 60), resident: true });
+      for (let ms = 0; ms <= 120_000; ms += 1_000) {
+        q.enqueue(p.id, T0 + ms);
+        q.enqueue(r.id, T0 + ms);
+        if (q.admit(T0 + ms, 0, PAIR_BY_RATING).length) return ms;
+      }
+      return Infinity;
+    };
+    for (const [rating, most] of [[2600, honestMs], [1200, 0]] as const) {
+      const band = residents.filter((x) => lineBandOf(x.rating) === lineBandOf(rating));
+      expect(band.length, `residents in ${rating}'s band`).toBeGreaterThanOrEqual(10);
+      // (At 1,200 the residents near it, as before the spread: at once.)
+      const near = rating === 1200 ? band.filter((x) => Math.abs(x.rating - rating) <= 100) : band;
+      expect(near.length).toBeGreaterThan(0);
+      for (const x of near) expect(waitFor(rating, x.rating), `pooled ${rating}, resident ${x.rating}`).toBeLessThanOrEqual(most);
     }
   });
 

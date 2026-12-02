@@ -14,7 +14,7 @@ export interface Profile {
   name: string;
   /** Its seed: every draw about it starts here. */
   seed: number;
-  /** Maia's rating it plays at (BOT_LOBBY's bell curve, steps of 100). */
+  /** The rating it plays at (BOT_LOBBY's bell curve, or the top spread: ratingOf; steps of 100). */
   rating: number;
   region: string;
   /** Its home time zone: hours from UTC. */
@@ -66,12 +66,42 @@ export function profileOf(name: string, index: number, s: ResidentSettings = RES
   const pawn: PawnColor = rng() < 0.5 ? "white" : "black";
   const icon = s.icons[Math.floor(rng() * s.icons.length)]!;
   // (The bots' curve, keyed by this resident's own name: a different draw from any bot's of the same name.)
-  const rating = botRatingOf(`resident:${name}`, { ratings: s.ratings });
+  const rating = ratingOf(name, s);
   return { index, name, seed, rating, region, utcOffset, keenness, behavior, zone, pawn, icon };
+}
+
+/**
+ * A resident's rating, from its name alone: the bots' bell curve (`ratings`), keyed by its own name, or, for the `top.share` of names,
+ * an even spread over `top.min`-`top.max` (in `step`s) so pooled players far above the bell meet residents as fast as honest ones meet
+ * anyone (docs/decisions/2026-12-02-residents-spread.md). Its own seed, so the rest of the profile is the same as before.
+ */
+export function ratingOf(name: string, s: ResidentSettings = RESIDENTS): number {
+  const { top, step } = s.ratings;
+  const rng = mulberry32(hashString(`resident-top:${name}`));
+  if (rng() < top.share) return top.min + Math.floor(rng() * ((top.max - top.min) / step + 1)) * step;
+  return botRatingOf(`resident:${name}`, { ratings: s.ratings });
 }
 
 /** The first `count` residents of `names`. */
 export function profilesFor(names: readonly string[], count: number, s: ResidentSettings = RESIDENTS): Profile[] {
   if (count > names.length) throw new Error(`only ${names.length} names for ${count} accounts (scripts/residents/names.json)`);
   return names.slice(0, count).map((n, i) => profileOf(n, i, s));
+}
+
+/** Which of the gate's rating bands (RESIDENTS.duel.queue.bands: each number starts the next band) a rating is in: 0 is the lowest. */
+export function lineBandOf(rating: number, bands: readonly number[] = RESIDENTS.duel.queue.bands): number {
+  return bands.filter((b) => rating >= b).length;
+}
+
+/** Which waiter the gate lets in next (its index in `waiting`, by their bands): one of a band nobody `inLine` holds, else any; at random. */
+export function nextInLine(waiting: readonly number[], inLine: readonly number[], rng: Rng): number {
+  const open = waiting.map((b, i) => (inLine.includes(b) ? -1 : i)).filter((i) => i >= 0);
+  const from = open.length ? open : waiting.map((_, i) => i);
+  return from[Math.floor(rng() * from.length)]!;
+}
+
+/** The share of a resident's moves that are Stockfish's (RESIDENTS.strength): none up to Maia's top, then evenly up to `maxShare`. */
+export function stockfishShare(rating: number, s: ResidentSettings = RESIDENTS): number {
+  const { maiaTop, fullAt, maxShare } = s.strength;
+  return rating <= maiaTop ? 0 : maxShare * Math.min(1, (rating - maiaTop) / (fullAt - maiaTop));
 }

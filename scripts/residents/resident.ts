@@ -11,6 +11,7 @@ import { DuelGameClient, type GameReport } from "./duel-client.ts";
 import type { MoveSource } from "./engine.ts";
 import { gamePlan, logsOffAfter } from "./play.ts";
 import { between, seedOf, type Profile } from "./profiles.ts";
+import type { QueueGate } from "./gate.ts";
 
 export type State = "offline" | "home" | "queue" | "game";
 
@@ -31,61 +32,6 @@ export class Stats {
   takeWaits(): { n: number; medianMs: number | null; maxMs: number | null } {
     const w = this.queueWaitMs.splice(0).sort((a, b) => a - b);
     return { n: w.length, medianMs: w.length ? w[w.length >> 1]! : null, maxMs: w.length ? w[w.length - 1]! : null };
-  }
-}
-
-/**
- * Lets residents into the queue a few at a time: at most `maxWaiting` unpaired at once, each `gapSeconds` after the last (quicker
- * when many are waiting to get in), so the line usually holds one resident alone for a while.
- */
-export class QueueGate {
-  private waiters: ((leave: () => void) => void)[] = [];
-  private inLine = 0;
-  private nextAt = 0;
-  private closed = false;
-  private timer: ReturnType<typeof setInterval>;
-
-  constructor(
-    private readonly rng: Rng,
-    private readonly s = RESIDENTS.duel.queue,
-  ) {
-    this.timer = setInterval(() => this.tick(), 500);
-  }
-
-  /** Waits for a turn in the queue; the answer is called on leaving it (paired, cancelled or refused). */
-  enter(): Promise<() => void> {
-    if (this.closed) return Promise.resolve(() => undefined);
-    return new Promise((resolve) => this.waiters.push(resolve));
-  }
-
-  get waiting(): number {
-    return this.waiters.length;
-  }
-
-  get queued(): number {
-    return this.inLine;
-  }
-
-  private tick() {
-    const now = Date.now();
-    if (!this.waiters.length || this.inLine >= this.s.maxWaiting || now < this.nextAt) return;
-    const next = this.waiters.splice(Math.floor(this.rng() * this.waiters.length), 1)[0]!;
-    this.inLine++;
-    const [a, b] = this.waiters.length > 2 ? [1, 4] : this.s.gapSeconds;
-    this.nextAt = now + between(this.rng, a, b) * 1000;
-    let left = false;
-    next(() => {
-      if (left) return;
-      left = true;
-      this.inLine--;
-    });
-  }
-
-  /** Everyone waiting goes in at once (the program is stopping: they see it and leave). */
-  close(): void {
-    this.closed = true;
-    clearInterval(this.timer);
-    for (const w of this.waiters.splice(0)) w(() => undefined);
   }
 }
 
@@ -242,7 +188,7 @@ export class Resident {
 
   /** The 1 v 1 queue, as the app's DuelQueue asks it; the game's code, or null (gave up, stopped, refused). */
   private async queue(): Promise<string | null> {
-    const leave = await this.world.gate.enter();
+    const leave = await this.world.gate.enter(this.profile.rating);
     const since = Date.now();
     let ticket: string | null = null;
     try {
