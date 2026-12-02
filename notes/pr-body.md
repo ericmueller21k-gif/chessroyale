@@ -42,7 +42,7 @@ deleted account, and it's erased after 90 days. Two sentences on the privacy pag
 ## Review fixes (the review of #1154: `review/payments-closed`)
 
 Calls: `docs/decisions/2026-12-02-closed-accounts-review-fixes.md`. Each fix has a test that fails without it (each fix removed by hand,
-one at a time: 17 removals, each failed its test).
+one at a time: 15 removals, each failed its test).
 
 - **S1, a Tower party's mates.** `GET /api/tower` names only open mates (`tower.ts` `namesOf`: `closed_at IS NULL`), and `viewOf` leaves
   out a mate it can't find, as `towerDeletes` leaves out a deleted one. The closed mate's id stays in `members`, so a Reopen brings it
