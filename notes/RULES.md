@@ -259,3 +259,5 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **batch.yml is on main (Dec 2, #1135).** Heavy compute goes through it: dispatch `.github/workflows/batch.yml` (job, runners up to 40, shards per runner, ref, args, env); see `docs/areas/ops.md`, "Batch jobs on GitHub Actions". Temporary per-branch workflows only for scripts batch.yml can't run yet. Never a helper's box, never extra Haiku compute sessions.
 
 - **New accounts meet new accounts first, and that stays (Eric, Dec 2, a standing rule).** The sim showed honest newcomers meet more smurfs and fresh cheaters (busy queue: 5% -> 16% smurfs in their first 10 games). Eric: established players who like the game shouldn't be punished by constant new accounts; newcomers play a few, maybe meet a cheater, and get out of that pool. Don't propose dropping it again.
+
+- **Watch review branches too (Dec 2 lesson).** A reviewer finishing doesn't wake the director: the AntiCheat review sat done for 3.5 h unnoticed. When starting any reviewer, start a background watcher on `git ls-remote origin refs/heads/review/<name>` in the same step.
