@@ -58,7 +58,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   email and the order (`support refund of order … by admin:…`), and in the Payments tab's log (PR 10). It works while the account is held.
   The Payments tab's Refund in full is the same, as a button.
 - **The admins' Payments tab** (PR 10, Dec 2; [2026-12-02-payments-admin.md](../decisions/2026-12-02-payments-admin.md);
-  `payments-admin.ts`): **`/admin/payments`**, beside Fair play in a tab bar on both pages (`adminPage`'s `tab`), admins only (an email in
+  `payments-admin.ts`): **`/admin/payments`** (every `/admin/*` path reaches the Worker first: `wrangler.jsonc`), beside Fair play in a tab
+  bar on both pages (`adminPage`'s `tab`), admins only (an email in
   `ADMIN_EMAILS`, signed in: fair play's gate, never the reviewer's token; anyone else gets "Not found"). **Lists**, newest first,
   `PAYMENTS.admin.pageRows` (25) a page each with Newer and Older (greyed when there's none): Refunds (when, account, order, pack, money and
   coins, by the player or support, sent or pending, the comment), Chargebacks (when, account, order, money, 1st or 2nd among the ones that

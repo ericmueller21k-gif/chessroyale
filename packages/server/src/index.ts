@@ -182,7 +182,8 @@ export default {
 
 async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app.)
+  // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
+  // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops)(\/|$)/.test(url.pathname);
   // (The Colosseum's hour of ambience, streamed: Range requests, which the asset server doesn't answer; ranged.ts.)
   const ranged = RANGED_ASSETS[url.pathname];

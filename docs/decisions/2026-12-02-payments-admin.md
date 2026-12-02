@@ -33,5 +33,8 @@ Calls made here:
    action will do in its words. It's the least code; a second confirm page would be more pages to build and test for the same safety.
 9. **The tab bar is Fair play and Payments only,** as the brief says; the ops page keeps no tab. Each list is paged with Newer and Older,
    greyed when there's none (nothing hidden). The lists read without new indexes, at support's pace, as `findOrder` does.
-10. **Left for the director (not in the brief):** erasing a closed account after its 90 days, Download and Erase for one closed or banned
+10. **Every `/admin/*` path reaches the Worker first** (`wrangler.jsonc`'s `run_worker_first`, was each admin page by name). The e2e caught
+   the Payments tab served as the app because its path was only in `index.ts`'s list. Now that list alone decides which admin paths are the
+   Worker's pages (the rest still get the app), so a new admin page can't miss the second list again (Eric's "fix the cause", Nov 13).
+11. **Left for the director (not in the brief):** erasing a closed account after its 90 days, Download and Erase for one closed or banned
    account, and others seeing a closed account as a deleted one (payments.md, Open items).
