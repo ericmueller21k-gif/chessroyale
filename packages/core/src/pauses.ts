@@ -16,7 +16,7 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  *     reward is granted while it's on (the result's XP box says so). Levels reached are paid at the next counted game after it.
  *   - "leave-penalties": ranked's leave rules (PAUSE_LEAVE_PENALTIES, Nov 9; LEAVES): no dodge or leave is charged or marked, and no
  *     lockout or delayed queue applies while it's on (if they misfire). Games play as usual.
- *   - "mode-ranks": 50 v 50's rank (PAUSE_MODE_RANKS, Nov 30; MODE_RANKS_LIVE): matches play and their results are kept, but no mode rank
+ *   - "mode-ranks": 50 v 50's and Squads' ranks (PAUSE_MODE_RANKS, Nov 30; MODE_RANKS_LIVE): matches play and their results are kept, but no mode rank
  *     is read, moved or shown while it's on (nobody's rank changes; a match ending meanwhile counts for nobody's rank).
  *   - "payments": buying coins (PAUSE_PAYMENTS, Nov 26; the payments design's section 1): every Buy greyed with its line ("Buying is
  *     paused for a moment."), no new checkout or band answer; a checkout already paid is still credited, refunds still work.

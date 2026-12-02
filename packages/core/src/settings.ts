@@ -4018,10 +4018,11 @@ export const MODE_RANKS = {
 };
 
 /**
- * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; Squads with PR 4). Off until `engine` and `fairplay` have
- * looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); the director turns
- * it on. Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill
- * switch PAUSE_MODE_RANKS still rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md.
+ * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). 50 v 50's is off until `engine` and `fairplay`
+ * have looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); Squads' (placement
+ * alone, but its bots' moves come from players' devices) until the director's look. The director turns each on. Off, a test server
+ * (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill switch PAUSE_MODE_RANKS still
+ * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
 export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
 

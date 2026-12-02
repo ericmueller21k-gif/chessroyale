@@ -152,8 +152,8 @@ export function Privacy() {
         title="Matches, ratings and ranks"
         what={
           <p>
-            Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1 and 50 v 50 ranks
-            and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
+            Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1, 50 v 50 and Squads
+            ranks and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
             each time you left a ranked game early. Games against a bot, and games called off before the first moves, aren't kept.
           </p>
         }

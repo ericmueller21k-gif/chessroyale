@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { pieceAt } from "@chessroyale/chess";
 import { squadsLegalMoves } from "@chessroyale/chess/squads";
+import { MODE_RANKS } from "@chessroyale/core";
 import { skipReason, type FairMove } from "@chessroyale/anticheat";
 import { localSql, test } from "./helpers.ts";
 import { PartyClient, SquadsClient, guestCookie } from "./squads-client.ts";
@@ -58,6 +59,45 @@ test("a party of two: one code, the leader queues, both sit in one squad; bots f
   for (const c of [a, b]) c.close();
   ann.close();
   bo.close();
+});
+
+test("a matchmade lobby records its Squads rank (mode ranks PR 4; a test server records it): two solos (two parties, one squad), one leaves mid-bracket: no other squad with a person, so no rank change; its mark; the results screen's answer", async ({ baseURL, page }) => {
+  test.setTimeout(180_000);
+  const base = baseURL!;
+  // Two parties of one (a party alone in a lobby rests on its own devices' word, and isn't ranked), in one queue: one lobby, one squad.
+  const solo = async (name: string) => {
+    const cookie = (await guestCookie(base)) ?? "";
+    const { code } = (await (await fetch(`${base}/api/squads/party?pool=rank-${run}`, { method: "POST", headers: { cookie } })).json()) as { code: string };
+    const party = new PartyClient(base, name, cookie);
+    await party.join(code);
+    return { party, cookie };
+  };
+  const [ann, bo] = [await solo("Ann"), await solo("Bo")];
+  ann.party.send({ t: "queue" });
+  bo.party.send({ t: "queue" });
+  await expect.poll(() => ann.party.party?.placed?.lobby, { timeout: 20_000 }).toMatch(/^[A-Z2-9]{5}$/);
+  const lobby = ann.party.party!.placed!.lobby;
+  await expect.poll(() => bo.party.party?.placed?.lobby, { timeout: 20_000 }).toBe(lobby);
+  // Each one's Squads record is read as they take their seat; then the fill, the votes and the bracket (Ann leaves once it has begun).
+  const a = new SquadsClient({ base, name: "Ann", cookie: ann.cookie });
+  const b = new SquadsClient({ base, name: "Bo", cookie: bo.cookie });
+  await a.join(lobby, ann.party.party!.placed!.pass);
+  await b.join(lobby, bo.party.party!.placed!.pass);
+  await a.until(() => a.lobby?.phase === "bracket", 120_000, "the bracket");
+  a.send({ t: "leave" });
+  await expect.poll(() => a.closed).toBe(true);
+  // Written through the rank's path: the leave's mark (no fee: nothing to compare with, so not a placement match), her 5th with no rank
+  // points, no rank row.
+  const me = ((await (await fetch(`${base}/api/me`, { headers: { cookie: ann.cookie } })).json()) as { user: { id: string } }).user.id;
+  await expect.poll(() => localSql(page, "SELECT mode, kind, rp FROM ranked_conduct WHERE user_id = ?", me), { timeout: 20_000 }).toEqual([{ mode: "squads", kind: "leave", rp: 0 }]);
+  expect(await localSql(page, "SELECT mode, placement, rp, ranked FROM results WHERE user_id = ? AND lobby = ?", me, lobby)).toEqual([{ mode: "squads", placement: 5, rp: null, ranked: 0 }]);
+  expect(await localSql(page, "SELECT games FROM ranked_modes WHERE user_id = ?", me)).toEqual([]);
+  // The results screen's answer, beside its XP: not counted, "Placement 0/3".
+  const answer = (await (await fetch(`${base}/api/xp?game=${lobby}`, { headers: { cookie: ann.cookie } })).json()) as { rank?: unknown };
+  expect(answer.rank).toMatchObject({ mode: "squads", counted: false, rp: null, rank: { label: `Placement 0/${MODE_RANKS.squads.placements}` } });
+  for (const c of [a, b]) c.close();
+  ann.party.close();
+  bo.party.close();
 });
 
 test("a test lobby straight at the final (SQUADS_TEST): its people play; Next round ends it; no rewards", async ({ baseURL }) => {
