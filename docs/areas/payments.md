@@ -59,8 +59,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
   item returns, chargebacks, closing and the email path (PR 9, above). Not yet: Stripe (PR 8: the checkout, the webhook that credits, the
-  refund seam's real call, Dashboard refunds, the retry), the admin tab (PR 10), the public pages (PR 11; drafts in `docs/drafts/payments/`).
-  Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
+  refund seam's real call, Dashboard refunds, the retry), the admin tab (PR 10). Nothing calls the checkout or the credit yet but tests
+  and the stand-in checkout.
+- **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
+  Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
+  number from `PAYMENTS` and `SHOP.prices.key`; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
+  the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
+  chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
+  data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
+  them (`handbook/route.ts`, `PAGE_PATHS`). A change to who may buy, refunds, the hold, closing or what purchases store changes these
+  words in the same PR.
 - **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
   USD, before tax); everything else costs coins. Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
@@ -182,9 +190,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 ## Settings
 
-`PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `refundDays`, `commentMax`, `maxDraws`; `buyers`
+`PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; today only the
+Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxDraws`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
-`days` 90, `tapGapMs` 60 000); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
+`days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: a closed account's keep, Reopen's window, PR 10); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
 
@@ -236,6 +245,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   computer: the Refund, its confirmation (Cancel), the message (Submit greyed until text, the thanks, the box's height), the row greyed
   with its reason, every row one height (refundable, past 14 days, refunded, held) at the project's width and at 320 px, each moment the
   app's own card with its buttons in the app's font and no text shadow, the returns' section, Escape, the held line (and Refundable 0).
+- `packages/app/test/handbook.test.ts`, "buying coins" (PR 11): the prices table against `PAYMENTS.packs`, the key's price, "not on sale
+  yet" only while `live` is off; the refund policy's numbers with changed settings; the terms' and the privacy policy's words with
+  `PAYMENTS` changed and the sections rendered again; Contact; /refunds, /prices and /contact. `e2e/handbook.spec.ts`: they land on their
+  sections, and the terms' "refund policy" link jumps there.
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
@@ -259,6 +272,14 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 - No age is asked of an account that couldn't buy anyway, and only the band is stored, never a birth date.
 
 ## Open items
+
+- **Before purchases open (PR 11's list; the decision of Dec 2):** erase a closed account once `PAYMENTS.closed.keepDays` pass (the terms
+  and the privacy policy promise it; PR 10 leaves it open); turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
+  Stripe setup, PR 8); Eric's answer on Quebec (coin packs not sold there until the purchase pages and the coin screen are in French:
+  then PR 12 adds `request.cf.regionCode` "QC" to the country line and the terms say so); the postal address and phone in Contact
+  (Eric); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). PR 12 makes `PAYMENTS.live` open buying.
+  **Within 7 years of the first sale:** erase a deleted account's kept sales records after `SALES_KEEP_YEARS` (the privacy policy says 7;
+  today they stay for good).
 
 - **Done in PR 7 (kept for reference):** render `GET /api/buy` as it is: each pack's `line` greyed (a tap shows it; while `held`, a tap also
   posts `/api/buy/tap`, at most once a minute), `askBand` asks the band question first (a birth month and year, worked out with core's
