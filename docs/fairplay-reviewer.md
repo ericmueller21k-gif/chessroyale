@@ -122,7 +122,9 @@ rest (`human.critMs`, `restMs`: a person usually thinks longer where it's hard),
 page was switched away from while it was their move; only their browser can see it, and people check messages too).
 **Three readings set on real games** (Dec 2, `reports/anticheat-real.md`), each over their window of games: `signals.second` is how much
 likelier their moves are from someone who plays the engine's second or third choice than from the person, and it can make a watch or a
-review (someone on that trick has few moves near the engine's best and almost no mistakes). `signals.rareFinds` counts, past move 15, the
+review (someone on that trick has few moves near the engine's best and almost no mistakes). Its `evidence` reads every game and makes the
+watch; its `reviewEvidence` leaves out games read below their rating (anchored, as an honest improver's often are) and makes the review.
+`signals.strongest` names the reason that put them at their level, with its evidence and bar. `signals.rareFinds` counts, past move 15, the
 moves near the engine's best in positions where a person at their level rarely finds one, against how many such a person would find
 (`z`); it never flags anyone (the evidence already weighs those moves), but a high `z` over many hard positions is worth a look. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
 recaptures come quickly and some moves come at once, while a relay spends about the same time on everything). It never flags anyone:

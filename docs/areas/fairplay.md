@@ -24,7 +24,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     matchmaking.md); every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles).
-  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars (core `duelLockSettings`,
+  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars, the 2nd/3rd check's too (the
+    #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
     (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer,
@@ -323,24 +324,29 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       did (`deep.inRange`, the #1127 review's S2: keeping the higher of the two raised honest improvers' reviews by a third or more). Past
       the range a game it read is read twice, as the devices' numbers and as its own, and the higher level stands (S4).
     - Numbers that differed from ours against `disputeWatch` different opponents: a watch, while that's on (off since the #1127 review).
-    - **Set on real games** (Dec 2; [2026-12-02-anticheat-real-games.md](../decisions/2026-12-02-anticheat-real-games.md), numbers in
-      `reports/anticheat-real.md`), each over the window's games, on the devices' read:
+    - **Set on real games** (Dec 2; [2026-12-02-anticheat-real-games.md](../decisions/2026-12-02-anticheat-real-games.md), the review's
+      fixes [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md), numbers in
+      `reports/anticheat-real.md`), each over the window's games; the first two within Maia's range on the read the main check takes there
+      (the deep check's numbers where it read a game, so the deep check, "Weigh now" and the deep-read release can lower them: the #1155
+      review's S3):
       - **An engine's 2nd or 3rd choice** (anticheat `duelSecondChances`, `duelSecondRatio`; Fable's idea 3): someone who plays the engine's
         second or third move every time is rarely near its best, so the main check reads them as a strong person. Each counted, priced move
         within Maia's range is read against a player who picks the judge's 2nd or 3rd best move (their outcomes from the check's own `near`
-        and `sound` counts, half each, `second.mix` of it), as a mixture; `second.watch` evidence a watch, `second.review` a review, with
-        `minGames` solid games.
+        and `sound` counts, half each, `second.mix` of it), as a mixture; `second.watch` evidence a watch, `second.review` a review over
+        the games not anchored (an anchored game counts toward its watch only, as the main check's: the #1155 review's M2), each with
+        `minGames` solid games. The anchored re-read of real clean improvers: the report's "Anchored improvers".
       - **Hard finds** (anticheat `duelFinds`; Eric's idea, Dec 1): past ply `finds.from`, the counted moves near the engine's best where a person
         at the level finds that at most `human.findMax` of the time, against the number such a person would find there (a z-score), once
-        such a person would find `finds.minExpected` or more. Shown as a fact and never a flag (`finds.watch` is off): on real players it
+        such a person would find `finds.minExpected` or more. Shown as a fact and never a flag (`finds.watch` null): on real players it
         separated the marked ones best of all (AUC 0.73), but as a watch it caught no one the level didn't already, since the evidence
         weighs the same moves.
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
-        spread of think times, each against clean real players' (`timing.clean`, by speed), added up. Shown as a fact and never a flag
-        (`timing.watch` is off): over ten games on our own numbers it told marked players from clean ones too weakly (AUC 0.58), though on
-        Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
+        spread of think times, each against clean real players' (`timing.clean`, by speed), added up; a window of mixed speeds reads the
+        games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite
+        "never" could be reached: the #1155 review's S2): over ten games on our own numbers it told marked players from clean ones too
+        weakly (AUC 0.58), though on Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
       - **The bars of the games and the fast path** were lowered on real players (Dec 2: `fast.one` 8 and `fast.two` 11, `levels` 10
         and 14): 236 clean real players over 30 games never came near the old ones (the highest one game 5.8, the highest run 7.3). Past
         Maia's range they stay as set (#1126's N3).
@@ -354,7 +360,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     before). Residents are never acted on. The level
     is kept for the review page while it's watch or review (`fairplay_duel`); when it falls back to none while the case still holds
     them on a 1 v 1 reason, a note says so for a person to release them (N3).
-  - **The review page:** the `1v1` tab lists flagged players with their level, evidence, case and signals. A case page's "1 v 1 games"
+  - **The review page:** the `1v1` tab lists flagged players with their level, evidence, case and signals, reviews first, then by the
+    level's strongest reason past its bar (`signals.strongest`: the check whose evidence is furthest past its bar at that level; the #1155
+    review's S1, so a review by the 2nd/3rd check alone isn't listed last), each row's 2nd/3rd check, hard finds and timing shown. A case page's "1 v 1 games"
     shows the level with its reasons and facts, "Weigh their 1 v 1 games now" (`duel:weigh`), and each game: who scored it (the counts,
     a shared device, a device that lied), whether it waits for the deep check and why, and two reads when the deep check read it (each
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
@@ -385,6 +393,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   meets one at once, and a pooled one waits `crossAfterMs` (20 s) for a resident unless another pooled new account is in range. Residents
   standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
   ([2026-12-02-rank-protection-pool-tell.md](../decisions/2026-12-02-rank-protection-pool-tell.md)).
+- **1 v 1, the engine's 1st and 2nd/3rd choices mixed:** a cheater who plays both splits the evidence across two mixtures that never
+  combine (the report's top 3 at random: reviewed 44% within 10 games, against 93% and 69% for each alone). A three-way mixture would read
+  both (the #1155 review's nit; [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md)).
+- **1 v 1's gaps on real games** (the report's "What the numbers don't show"): Maia's levels read on Lichess's ratings, not our own
+  pool's; an active player's exposure over a year at the fitted rate.
 
 ## Where the code is
 

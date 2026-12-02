@@ -321,7 +321,7 @@ const outcomeOf = (best: number, exp: number, rank: number): 0 | 1 | 2 =>
   duelOutcome({ rank, loss: Math.max(0, (best - exp) * 100) });
 
 /** The judge's scored moves, best first, with their ranks as the check counts them. */
-function ranked(j: Judged): { move: string; exp: number; rank: number }[] {
+export function ranked(j: Judged): { move: string; exp: number; rank: number }[] {
   const s = [...(j.scores ?? [])].sort((a, b) => b[1] - a[1]);
   return s.map(([move, exp]) => ({
     move,
@@ -331,7 +331,7 @@ function ranked(j: Judged): { move: string; exp: number; rank: number }[] {
 }
 
 /** A ply with the move played replaced (an engine user's), as the check would record it. */
-function replaced(s: Side, j: Judged, move: string): DuelMove | null {
+export function replaced(s: Side, j: Judged, move: string): DuelMove | null {
   const m = duelMove(s, j);
   if (!m || !j.scores) return null;
   const r = ranked(j).find((x) => x.move === move);

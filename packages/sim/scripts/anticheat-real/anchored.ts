@@ -32,7 +32,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, write
 import { tmpdir } from "node:os";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
-import { duelAnchor, duelGameAnchored, duelLevel } from "@chessroyale/anticheat";
+import { duelAnchor, duelGameAnchored, duelLevel, duelMixture, duelRatios, duelSkip, type DuelGameInput } from "@chessroyale/anticheat";
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
@@ -40,8 +40,8 @@ import { CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, type GameRec, typ
 import { judgeSide, toUci, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { CHUNK, chunkGames, fileSize } from "./scan.ts";
-import { allMoves, gameInput, replay } from "./analyze.ts";
-import { median, per1000 } from "./stats.ts";
+import { allMoves, gameInput, ranked, replaced, replay } from "./analyze.ts";
+import { median, per1000, quantile } from "./stats.ts";
 
 const D = FAIRPLAY.duel;
 const A = D.human.anchor;
@@ -369,8 +369,13 @@ function read(dir: string): void {
     if (!a) by.set(s.key, (a = []));
     a.push(s);
   }
-  type Read = { rise: number; anchored: number; games: number; levels: string[]; watch: number | null; review: number | null; fastMax: number; runMax: number; secondMax: number | null; secondReviewMax: number | null; why: string[] };
+  type Lv = { review: number | null; watch: number | null };
+  type Read = { rise: number; prep: Lv; prepFree: Lv; ownFree: Lv; anchored: number; games: number; levels: string[]; watch: number | null; review: number | null; fastMax: number; runMax: number; secondMax: number | null; secondReviewMax: number | null; why: string[] };
   const rows: Read[] = [];
+  const pairsReview: number[] = [];
+  const pairsAll: number[] = [];
+  const R = RANKED_1V1.rating;
+  const PREP = 8;
   for (const [, list] of by) {
     list.sort((a, b) => a.n - b.n);
     const games: { side: Side; judged: Judged[] }[] = [];
@@ -403,7 +408,37 @@ function read(dir: string): void {
       if (g.aboveRun && g.aboveRun.evidence >= g.aboveRun.watch) why.add("past Maia's range");
       if (why.size === before) why.add("an anchored game or two");
     }
-    rows.push({ rise: list[list.length - 1]!.rating - list[0]!.then, anchored: list.filter((s) => s.anchored).length, games: games.length, levels: r.levels, watch: r.watch, review: r.review, fastMax: r.fastMax, runMax: r.runMax, secondMax, secondReviewMax, why: [...why] });
+    // (Two games in a row, the fast path's second path: every pair with fast.minCounted counted moves, over the moves a review reads and
+    // over all of them (an anchored game's watch). The fitted tail left it out: the #1155 review's should 4.)
+    for (let k = 0; k + 1 < inputs.length; k++) {
+      const rs = [...duelRatios(inputs[k + 1]!), ...duelRatios(inputs[k]!)];
+      const rev = rs.filter((x) => !x.above && !x.anchored);
+      if (rev.length >= D.fast.minCounted) pairsReview.push(duelMixture(rev).evidence);
+      if (rs.filter((x) => !x.above).length >= D.fast.minCounted) pairsAll.push(duelMixture(rs.filter((x) => !x.above)).evidence);
+    }
+    // (Engine preparation planted on a real person (the review's should 4: the sim's prepared players rose from 415 to 907 per 1,000 at
+    // 2100): their first PREP counted moves of every game the judge's best, the rest their own. Read as the game reads them (anchored), and
+    // with no anchor (the level from their rating alone; Maia's prices stay those at the anchored level, a lower person, so this reads them
+    // no lower than it would).)
+    const prepped = games.map((g) => {
+      let left = PREP;
+      const moves = allMoves(g.side, g.judged).map((m) => {
+        const j = g.judged.find((x) => x.ply === m.ply);
+        if (!left || !j || duelSkip(m) !== null || !m.human) return m;
+        left--;
+        const best = ranked(j)[0]?.move;
+        return (best ? replaced(g.side, j, best) : null) ?? m;
+      });
+      return gameInput(g.side, moves);
+    });
+    const free = (gi: DuelGameInput): DuelGameInput => {
+      const a = duelAnchor({ r: gi.rating!, rd: gi.rd ?? R.minRd }, null);
+      return { ...gi, level: a.level, above: a.above, anchor: null };
+    };
+    const prepRead = replay(prepped);
+    const prepFree = replay(prepped.map(free));
+    const ownFree = replay(inputs.map(free));
+    rows.push({ rise: list[list.length - 1]!.rating - list[0]!.then, prep: { review: prepRead.review, watch: prepRead.watch }, prepFree: { review: prepFree.review, watch: prepFree.watch }, ownFree: { review: ownFree.review, watch: ownFree.watch }, anchored: list.filter((s) => s.anchored).length, games: games.length, levels: r.levels, watch: r.watch, review: r.review, fastMax: r.fastMax, runMax: r.runMax, secondMax, secondReviewMax, why: [...why] });
   }
   const n = rows.length;
   const reviewed = rows.filter((r) => r.review !== null).length;
@@ -416,6 +451,9 @@ function read(dir: string): void {
     `Reviewed ${reviewed} (${per1000(reviewed, n)} per 1,000); at watch or review ${watched} (${per1000(watched, n)} per 1,000).`,
     `Highest one game (fast path, one-game scale) ${Math.max(0, ...rows.map((r) => r.fastMax)).toFixed(2)}, median ${median(rows.map((r) => r.fastMax)).toFixed(2)}; highest run over the games a review reads ${Math.max(0, ...rows.map((r) => r.runMax)).toFixed(2)}.`,
     `2nd/3rd choice over the window, anchored games included (its watch): highest ${sec.length ? Math.max(...sec).toFixed(2) : "–"}, 90th percentile ${q(sec, 0.9).toFixed(2)}, median ${q(sec, 0.5).toFixed(2)} (the watch ${D.second.watch}); over the games a review reads: highest ${secR.length ? Math.max(...secR).toFixed(2) : "–"} (the review ${D.second.review}).`,
+    `Two games in a row (the fast path's ${D.fast.two}): ${pairsReview.length} pairs over the moves a review reads: median ${quantile(pairsReview, 0.5).toFixed(2)}, 99th ${quantile(pairsReview, 0.99).toFixed(2)}, highest ${Math.max(0, ...pairsReview).toFixed(2)}, at or over the bar ${pairsReview.filter((x) => x >= D.fast.two).length}; ${pairsAll.length} pairs over all their moves (an anchored pair's watch): 99th ${quantile(pairsAll, 0.99).toFixed(2)}, highest ${Math.max(0, ...pairsAll).toFixed(2)}, at or over ${pairsAll.filter((x) => x >= D.fast.two).length}.`,
+    `Their own games with no anchor (the level from their rating alone, as the first run read everyone): reviewed ${rows.filter((r) => r.ownFree.review !== null).length}, at watch or review ${rows.filter((r) => r.ownFree.watch !== null).length}.`,
+    `Engine preparation planted (their first ${PREP} counted moves of every game the judge's best): as the game reads them (anchored), reviewed ${rows.filter((r) => r.prep.review !== null).length} (${per1000(rows.filter((r) => r.prep.review !== null).length, n)} per 1,000), at watch or review ${rows.filter((r) => r.prep.watch !== null).length}; with no anchor, reviewed ${rows.filter((r) => r.prepFree.review !== null).length} (${per1000(rows.filter((r) => r.prepFree.review !== null).length, n)} per 1,000), at watch or review ${rows.filter((r) => r.prepFree.watch !== null).length}.`,
     `At watch or review by reason: ${["one game", "the run", "2nd/3rd", "past Maia's range", "an anchored game or two"].map((w) => `${w} ${rows.filter((r) => r.why.includes(w)).length}`).join(", ")}.`,
   ];
   for (const l of lines) console.log(l);
