@@ -142,7 +142,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 | His lines | `packages/app/src/godKing.ts` (against the Hidden Boss: `characters/recluse-lines.ts`) |
 | Power tips (the boss and he explaining a power) | `packages/app/src/power-tips.ts`, said from `useMomentSpeech` in `components/BossPowers.tsx` |
 | The boss screens | `packages/app/src/screens/Boss.tsx`, the boss parts of `Crowd.tsx` and `Play.tsx` |
-| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't"): `src/characters/god-king-sounds.ts`; his menu's select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (D, how loud); his menu and every page open and close silently (Eric, Dec 2) |
+| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't"): `src/characters/god-king-sounds.ts`; his menu's open, close and select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (select D; which open/close pair, G, H or I; how loud) |
 
 ## Settings
 

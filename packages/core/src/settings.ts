@@ -5090,15 +5090,18 @@ export type RideLoopSound = { readonly kind: "loop"; readonly rate: number; read
 export type RideStepSound = { readonly kind: "steps"; readonly level: number; readonly boings: readonly number[]; readonly lengthS: number; readonly on: "takeoff" | "landing" };
 
 /**
- * The menu sound, ours, made in code (Eric, Dec 2: "it's still too obnoxious and sharp and loud. Now we just need to make our own
- * sound"; app: `menu-sounds.ts`): an item tapped or equipped, a God King command chosen. It replaced a cut from a CC0 8-bit pack.
- * Pages and menus open and close silently (Eric, Dec 2: "this open and close. I don't want that in the game at all").
+ * The menu sounds, ours, made in code (Eric, Dec 2: "it's still too obnoxious and sharp and loud. Now we just need to make our own
+ * sound"; app: `menu-sounds.ts`): an item tapped or equipped, a God King command chosen (`select`), a page or his menu opening and
+ * closing. They replaced three cuts from a CC0 8-bit pack.
  * - `select`: "D", a two-note square blip in the style of a classic console role-playing game's menu cursor (Eric, Dec 2: "I think D
  *   is good for the select", of three candidates D, E and F).
- * - `level`: its loudness, where 1 is as made (about 2 dB under a move's knock as the ear weighs it). Louder or softer: this one
- *   number (0.7 is 3 dB down).
+ * - `openClose`: which open/close pair plays, each closer to the pack's pair (Eric, Dec 2: "different variations I can try that are
+ *   closer to the original one"). "G": the pack's stepped shape in a soft square wave. "H": thinner and quicker, a pulse wave. "I":
+ *   the steps slurred into one gliding note.
+ * - `level`: all three sounds' loudness, where 1 is as made (select about 2 dB under a move's knock as the ear weighs it, open and
+ *   close about 3.5 dB under). Louder or softer: this one number (0.7 is 3 dB down).
  */
-export const MENU_SOUND: { readonly select: "D"; readonly level: number } = { select: "D", level: 1 };
+export const MENU_SOUND: { readonly select: "D"; readonly openClose: "G" | "H" | "I"; readonly level: number } = { select: "D", openClose: "G", level: 1 };
 
 /**
  * Outfits (Eric, Nov 10; docs/decisions/2026-11-10-outfit-slot.md): an outfit hides every other worn item. `eyewear`: face items

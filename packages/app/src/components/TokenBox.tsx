@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tokenGotLine } from "@chessroyale/core";
 import { battleToken, tokenSeen, type TokenMatch } from "../boss-tokens.ts";
+import { play } from "../sound.ts";
 import { TokenArt } from "./TokenArt.tsx";
 
 /**
@@ -18,6 +19,7 @@ export function TokenBox({ match }: { match: TokenMatch & object }) {
   }, [match]);
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
+    play("menuClose");
     tokenSeen.add(match);
     setToken(null);
   };

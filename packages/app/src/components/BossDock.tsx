@@ -135,6 +135,7 @@ export function BossDock({
     match.usePowerUp();
   }, [match]);
   const onTap = useCallback(() => {
+    play(menu ? "menuClose" : "menuOpen");
     setMenu(!menu);
   }, [menu]);
   // (A computer has the admins' testing items in the title line instead: Hud.tsx, .match-tools.)
@@ -820,7 +821,7 @@ function CommandMenu({ strike, struck, onPick }: { strike?: StrikeState; struck:
           key={it.label}
           class={`gk-command-item${at === i ? " at" : ""}`}
           disabled={it.off}
-          onPointerEnter={() => !it.off && at !== i && setAt(i)}
+          onPointerEnter={() => !it.off && at !== i && (play("menuOpen"), setAt(i))}
           onFocus={() => setAt(i)}
           onClick={() => onPick(it.strike)}
         >

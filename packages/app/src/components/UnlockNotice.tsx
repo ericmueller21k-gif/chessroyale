@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { bossDef } from "@chessroyale/core";
+import { play } from "../sound.ts";
 import { unlockNoticeText, useUnlockNotice } from "../unlocks.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
 
@@ -13,6 +14,7 @@ export function UnlockNotice() {
   const [id, close] = useUnlockNotice();
   const ok = useRef<HTMLButtonElement>(null);
   const done = () => {
+    play("menuClose");
     close();
   };
   // (A layout effect, as the token box's: an Escape the moment it shows closes it.)
