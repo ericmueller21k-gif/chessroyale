@@ -17,6 +17,8 @@
  *   - the ledger (ledger.ts): its rows stay, under the account's random ledger id, which goes, so they name nobody;
  *   - purchases and refunds (purchases.ts, Nov 26): sales records, kept for tax as DELETED_ID's (their unspent coins closed in the
  *     ledger with every balance), without a refund's comment;
+ *   - a closed account's hashed email and Google id (closed_identities, Dec 2), with no account, so a new account made with either
+ *     can't buy again: PAYMENTS.closed.barYears years;
  *   - fair play's file on an account that's banned, in review or in the engine pool: the case, its log, the hashed email and Google
  *     id (fairplay_identities) and the device markers, under the deleted account's random id, so deleting never gets
  *     around fair play (a new account with the same identity is banned again, or goes back to review or the pool). Everything
@@ -33,7 +35,7 @@ import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
-import { purchasesDownload, refundsErase } from "./purchases.ts";
+import { barCutoff, closedBefore, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
@@ -45,6 +47,8 @@ export interface EraseContext {
   /** The account is banned, in review or in the engine pool: fair play's file on it stays (with these hashed identities). */
   keepFairPlay: boolean;
   identities: [kind: string, hash: string][];
+  /** The account's sign-in identities, hashed (identityHashes), whatever its case: kept in closed_identities when it's closed. */
+  signIn: [kind: string, hash: string][];
   /** Who erased it, for fair play's log: "player" (Delete account), "admin:<email>" or "schedule" (an EraseBy's). */
   by: string;
   /** Why, for fair play's log. */
@@ -224,11 +228,26 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
     // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
     // (PR 10's log: what and when, never who). Deleting: both are sales records, kept for tax as DELETED_ID's, naming nobody: the purchases
-    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day.
+    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day. A closed account
+    // (the 2nd chargeback) also leaves its email and Google id hashed in closed_identities, with no account (Dec 2), so a new account made
+    // with either can't buy; the download says whether this account's are there (`closedAccountBefore`), never another account's.
     name: "purchases",
-    tables: ["purchases", "refunds", "payments_log"],
-    export: (sql, u) => purchasesDownload(sql, u.id),
-    erase: (u) => refundsErase(u.id, DELETED_ID),
+    tables: ["purchases", "refunds", "payments_log", "closed_identities"],
+    export: async (sql, u) => ({ ...(await purchasesDownload(sql, u.id)), closedAccountBefore: await closedBefore(sql, u, Date.now()) }),
+    erase: (u, { now, signIn }) => [
+      ...refundsErase(u.id, DELETED_ID),
+      // (Only while it's closed as the batch runs: a Reopen meanwhile refuses an erase by its guard anyway; the latest erase's time.)
+      ...signIn.map(([kind, hash]) =>
+        stmt(
+          `INSERT INTO closed_identities (kind, hash, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL)
+           ON CONFLICT (kind, hash) DO UPDATE SET at = excluded.at`,
+          kind,
+          hash,
+          now,
+          u.id,
+        ),
+      ),
+    ],
   },
   {
     // Boingo's claw machine (claw.ts, Nov 6): every play the player made (which boss's token, won or not, the crate it won, when).
@@ -440,10 +459,12 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
   // (`purgeFairPlay`: a test account, deleted by an admin's call (test-accounts.ts): its case was never evidence about a person.)
   const keepFairPlay = !opts.purgeFairPlay && (status === "banned" || status === "review" || status === "pool");
   const e = opts.erasedBy;
+  const signIn = await identityHashes(user);
   const ctx: EraseContext = {
     now,
     keepFairPlay,
-    identities: keepFairPlay ? await identityHashes(user) : [],
+    identities: keepFairPlay ? signIn : [],
+    signIn,
     by: e?.by ?? "player",
     why: e?.why ?? "the player deleted their account",
   };
@@ -494,6 +515,8 @@ const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
  * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
  */
 export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
+  // (A closed account's hashed identities, kept PAYMENTS.closed.barYears years after its erase: older ones go first.)
+  await sql.run("DELETE FROM closed_identities WHERE at <= ?", barCutoff(now));
   const cutoff = now - KEEP_DAYS * DAY;
   const due = await sql.all<{ id: string }>(
     `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id

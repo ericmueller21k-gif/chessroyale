@@ -56,6 +56,9 @@ import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, shopOpId } from "./purchases.ts";
+import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
+// (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
+export { identityHashes, normalizeEmail, sha256 };
 import { isBlockedText, isReservedName } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
@@ -525,10 +528,6 @@ function b64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 export const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-export async function sha256(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /** The emoji icons from before the icon builder (still accepted for older accounts). */
 export const ICONS = ["♟", "♞", "♝", "♜", "♛", "♚", "🦁", "🦊", "🐺", "🦅", "🐉", "🔥", "⚡", "👑", "🎯", "🧠"] as const;
@@ -571,24 +570,6 @@ export function cleanEmail(email: unknown): string | null {
   return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
 }
 
-/**
- * An email as one person's address (fair play's ban evasion): lower case, without a "+tag", and for Gmail without dots
- * (Gmail ignores them), so a.b+2@gmail.com and ab@gmail.com are the same.
- */
-export function normalizeEmail(email: string): string {
-  const [local = "", domain = ""] = email.trim().toLowerCase().split("@");
-  const base = local.split("+")[0]!;
-  const gmail = domain === "gmail.com" || domain === "googlemail.com";
-  return `${gmail ? base.replace(/\./g, "") : base}@${gmail ? "gmail.com" : domain}`;
-}
-
-/** An account's sign-in identities as fair play keeps them for a ban: hashed. */
-export async function identityHashes(u: Pick<User, "email" | "google_sub">): Promise<[string, string][]> {
-  const out: [string, string][] = [];
-  if (u.email) out.push(["email", await sha256(`email:${normalizeEmail(u.email)}`)]);
-  if (u.google_sub) out.push(["google", await sha256(`google:${u.google_sub}`)]);
-  return out;
-}
 
 /**
  * A deleted account's results keep this as their account (account-data.ts): no account has it (ids are 16 random

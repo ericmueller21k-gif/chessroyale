@@ -186,6 +186,11 @@ export interface BuyFacts {
   paused: boolean;
   /** `users.closed_at` is set (two chargebacks, PR 9). */
   closed: boolean;
+  /**
+   * The account's email or Google id was a closed account's, erased since (the server's `closed_identities`, Dec 2): it can't buy, and
+   * sees the hold's line (no reason, no date).
+   */
+  barred: boolean;
   /** `users.hold_until`: held while now is before it. */
   holdUntil: number | null;
   /** The request's country (`request.cf.country`, two capital letters), or null: unknown, so not sold. */
@@ -212,7 +217,8 @@ export interface BuyPack {
  * May this account buy, and if not, why (GET /api/buy; PR 7's coin screen renders it): the one answer.
  *   - `line`: the greyed line for every Buy (signed out, paused, closed, held, the country, under 16), or null.
  *   - `askBand`: a Buy asks the band question first (never answered, or an under-18 band due again); every pack is tappable then.
- *   - `held`: the line is a hold's, so a greyed Buy's tap is counted (POST /api/buy/tap; the admins' "Buy taps while held").
+ *   - `held`: the line is a hold's, so a greyed Buy's tap is posted (POST /api/buy/tap; the admins' "Buy taps while held": the server
+ *     counts it only while `users.hold_until` is ahead, so a barred account's taps aren't counted).
  *   - `leftCents`: the 16-17 band's money left this month (null: no cap applies now).
  *   - `packs`: each pack with its own line: the account's, or the cap's when its price is more than what's left, or null.
  */
@@ -238,7 +244,7 @@ export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
       ? BUY_LINES.paused
       : f.closed
         ? BUY_LINES.closed
-        : heldAt(f.holdUntil, now)
+        : f.barred || heldAt(f.holdUntil, now)
           ? BUY_LINES.held
           : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
             ? BUY_LINES.country
