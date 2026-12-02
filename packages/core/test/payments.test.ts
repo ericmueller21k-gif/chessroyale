@@ -244,7 +244,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { signedIn: true, paused: false, closed: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 
@@ -261,8 +261,11 @@ describe("who may buy: the month, the lines, the rule", () => {
       [{ signedIn: false, paused: true, closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.guest],
       [{ paused: true, closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.paused],
       [{ paused: true }, BUY_LINES.paused],
-      [{ closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.closed],
+      [{ closed: true, barred: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.closed],
       [{ holdUntil: now + DAY, country: "FR" }, BUY_LINES.held],
+      // (A closed account's email or Google id on a new account: the hold's line, with no date: Dec 2.)
+      [{ barred: true, country: "FR" }, BUY_LINES.held],
+      [{ barred: true }, BUY_LINES.held],
       [{ country: "FR" }, BUY_LINES.country],
       [{ country: null }, BUY_LINES.country],
       [{ country: "XX" }, BUY_LINES.country],

@@ -24,6 +24,7 @@ import {
 } from "@chessroyale/core";
 import type { Sql, Stmt, User } from "./accounts.ts";
 import { SIGNED_IN } from "./friends.ts";
+import { identityHashes } from "./identity.ts";
 import { RateLimiter } from "./limits.ts";
 import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
 
@@ -43,6 +44,9 @@ import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spend
  *   - **Who may buy** (Nov 26, PR 6; core's buyAnswer, the whole rule): signed in, buying not paused (PAUSE_PAYMENTS), 16 or older by
  *     the band answered at the first Buy, 16-17 at most PAYMENTS.buyers.minorCapCents a buying month, in the US or Canada, not held, not
  *     closed; one open checkout at a time. buyStatus is the answer the coin screen renders; recordCheckout refuses by the same rule, and its statement holds it too.
+ *   - **A closed account's email can't buy again** (Dec 2, Eric; docs/decisions/2026-12-02-closed-email-cant-buy.md): closing an account
+ *     keeps its email and Google id hashed (closed_identities) until PAYMENTS.closed.barYears years after its erase (Reopen drops them), and a new account with either
+ *     sees the hold's line (core's BuyFacts `barred`). It plays as any other.
  *   - **Deleting an account** keeps its purchase and refund rows as the shared "deleted" account's (sales records, for tax): ledger.ts
  *     eraseMoves closes their unspent coins with every balance and drops each purchase's `ref`; refundsErase drops the comments and
  *     each refund's op id (a new random one), so no kept row leads to the ledger. "Download my data" has them all.
@@ -120,6 +124,16 @@ export const PURCHASES_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS payments_log_user ON payments_log (user_id, at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS payments_log_op ON payments_log (op_id)`,
+  // A closed account's sign-in identities, hashed as fair play hashes a ban's (identity.ts identityHashes: `kind` "email", its address
+  // normalized, or "google"), written by the chargeback that closes the account and again as it's erased (closedIdentityRows; Dec 2), so
+  // a new account made with either can't buy (buyStatus: `barred`); Reopen deletes them. No account and no address: only the hash and
+  // when it was written (`at`, the latest erase's). Kept PAYMENTS.closed.barYears years (the schedule's eraseClosed deletes older rows; buyStatus ignores them meanwhile).
+  `CREATE TABLE IF NOT EXISTS closed_identities (
+    kind TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (kind, hash)
+  )`,
 ];
 
 /**
@@ -167,6 +181,46 @@ const openSince = (now: number) => now - PAYMENTS.buyers.checkoutMinutes * 60_00
 const SPENT = `COALESCE((SELECT SUM(MAX(cents - refunded_cents, 0)) FROM purchases WHERE user_id = ?1 AND created_at >= ?2 AND status NOT IN ('expired', 'unclaimed')
   AND NOT (status = 'pending' AND created_at > ?3)), 0)`;
 
+/** Rows of closed_identities still kept at `now` are written after this (PAYMENTS.closed.barYears years of 365 days). */
+export const barCutoff = (now: number) => now - PAYMENTS.closed.barYears * 365 * DAY_MS;
+
+/**
+ * SQL true when one of `hashes` (identityHashes) is a closed account's still kept, its parameters numbered from ?`from`: the cutoff
+ * (barCutoff), then each kind and hash. No hashes (a guest): false.
+ */
+function barSql(hashes: [string, string][], from: number): { sql: string; params: unknown[] } {
+  if (!hashes.length) return { sql: "0", params: [] };
+  const each = hashes.map((_, i) => `(kind = ?${from + 1 + 2 * i} AND hash = ?${from + 2 + 2 * i})`).join(" OR ");
+  return { sql: `EXISTS (SELECT 1 FROM closed_identities WHERE at > ?${from} AND (${each}))`, params: hashes.flat() };
+}
+
+/**
+ * Keep a closed account's sign-in identities (`signIn`, identityHashes) in closed_identities, written `at` now, while the account is
+ * closed as the batch runs (and `when` holds): by the chargeback that closes it (so a new account with the same email can't buy during
+ * its 90 days either) and again by its erase (account-data.ts), which refreshes `at` so the barYears count from the erase. Reopen deletes
+ * them (payments-admin.ts).
+ */
+export const closedIdentityRows = (signIn: [string, string][], userId: string, now: number, when: Cond = cond("1")): Stmt[] =>
+  signIn.map(([kind, hash]) =>
+    stmt(
+      `INSERT INTO closed_identities (kind, hash, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL) AND ${when.sql}
+       ON CONFLICT (kind, hash) DO UPDATE SET at = excluded.at`,
+      kind,
+      hash,
+      now,
+      userId,
+      ...when.params,
+    ),
+  );
+
+/** Is this sign-in (its email or Google id) a closed account's: closed now, or erased less than PAYMENTS.closed.barYears years ago? */
+export async function closedBefore(sql: Sql, u: { email: string | null; google_sub: string | null }, now: number): Promise<boolean> {
+  const hashes = await identityHashes(u);
+  if (!hashes.length) return false;
+  const bar = barSql(hashes, 1);
+  return !!(await sql.first<{ hit: number }>(`SELECT ${bar.sql} AS hit`, barCutoff(now), ...bar.params))?.hit;
+}
+
 /** The account's buying columns as stored, with this month's spend: one read. Null: no such account. */
 interface BuyRow {
   email: string | null;
@@ -176,9 +230,18 @@ interface BuyRow {
   buy_band: string | null;
   buy_band_at: number | null;
   spent: number;
+  /** Its email or Google id was a closed account's (closedBefore). */
+  barred: boolean;
 }
-const readBuyRow = (sql: Sql, userId: string, now: number) =>
-  sql.first<BuyRow>(`SELECT email, google_sub, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent FROM users WHERE id = ?1`, userId, buyMonthStart(now), openSince(now));
+async function readBuyRow(sql: Sql, userId: string, now: number): Promise<BuyRow | null> {
+  const row = await sql.first<Omit<BuyRow, "barred">>(
+    `SELECT email, google_sub, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent FROM users WHERE id = ?1`,
+    userId,
+    buyMonthStart(now),
+    openSince(now),
+  );
+  return row && { ...row, barred: await closedBefore(sql, row, now) };
+}
 
 /**
  * The facts core's buyAnswer needs, from the account as stored now (never a session's view of it), the request's country, and whether
@@ -188,6 +251,7 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean): B
   signedIn: !!row && !buyRefusal(row),
   paused,
   closed: row?.closed_at != null,
+  barred: !!row?.barred,
   holdUntil: row?.hold_until ?? null,
   country,
   band: isBuyBand(row?.buy_band) ? row.buy_band : null,
@@ -351,8 +415,10 @@ export async function recordCheckout(
   if (no) return { ok: false, message: no };
   // (The account as it is now: signed in, open, not held, a band that may buy and, for 16-17, the month's spend with this price under
   // the cap; and no checkout of its open. ?1 the account, ?2 the month's start, ?3 the open checkouts' start (both SPENT's too), ?4-?9
-  // the row, ?10 the cap. The band's time to ask again, the country and the pause were checked just before: time only moves on, and the
-  // request's country and the switches it read are the same.)
+  // the row, ?10 the cap, ?11 on the bar (barSql: not a closed account's email or Google id, as this view has them; the stored ones
+  // were read just before, and an email is only ever added). The band's time to ask again, the country and the pause were checked just
+  // before: time only moves on, and the request's country and the switches it read are the same.)
+  const bar = barSql(await identityHashes(user), 11);
   await sql.run(
     `INSERT INTO purchases (session_id, ref, user_id, pack, coins, cents, created_at)
      SELECT ?4, ?5, ?1, ?6, ?7, ?8, ?9
@@ -361,6 +427,7 @@ export async function recordCheckout(
          AND (buy_band = '18+' OR (buy_band = '16-17' AND ${SPENT} + ?8 <= ?10))
      )
      AND NOT EXISTS (SELECT 1 FROM purchases WHERE user_id = ?1 AND status = 'pending' AND created_at > ?3)
+     AND NOT ${bar.sql}
      ON CONFLICT (session_id) DO NOTHING`,
     user.id,
     buyMonthStart(now),
@@ -372,6 +439,7 @@ export async function recordCheckout(
     pack.cents,
     now,
     PAYMENTS.buyers.minorCapCents,
+    ...(bar.params.length ? [barCutoff(now), ...bar.params] : []),
   );
   return (await recorded(sql, user.id, pack, sessionId)) ?? { ok: false, message: (await refusal(sql, user.id, pack, country, now, paused)) ?? BUY_LINES.retry };
 }
@@ -1122,6 +1190,8 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     const nonce = newId(9);
     const mine = cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ? AND status = ?)", opId, `new:${nonce}`);
     const legs = takeBackLegs(me.user, ref, take, p.remaining, ref);
+    // (Its sign-in identities, for the bar when this closes it: closedIdentityRows.)
+    const signIn = await identityHashes((await sql.first<{ email: string | null; google_sub: string | null }>("SELECT email, google_sub FROM users WHERE id = ?", me.user)) ?? { email: null, google_sub: null });
     await sql.batch([
       // (This attempt's row, only while the purchase is as read: its guard, and every statement after it checks it's this attempt's.)
       stmt(
@@ -1147,6 +1217,8 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
       holdCount(me.user, now, mine),
       stmt(`UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ? AND chargebacks >= 2 AND closed_at IS NULL AND ${mine.sql}`, now, me.user, ...mine.params),
       stmt(`DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL) AND ${mine.sql}`, me.user, me.user, ...mine.params),
+      // (Closed now or before: its email and Google id can't buy from now on, not only after the erase (the review of #1159, should 1).)
+      ...closedIdentityRows(signIn, me.user, now, mine),
       stmt("UPDATE refunds SET status = 'lost' WHERE op_id = ? AND status = ?", opId, `new:${nonce}`),
     ]);
     if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) {

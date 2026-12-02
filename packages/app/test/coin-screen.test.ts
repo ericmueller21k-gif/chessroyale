@@ -9,6 +9,7 @@ const facts = (f: Partial<BuyFacts>): BuyFacts => ({
   signedIn: true,
   paused: false,
   closed: false,
+  barred: false,
   holdUntil: null,
   country: "US",
   band: "18+",
