@@ -375,7 +375,7 @@ function read(dir: string): void {
   const pairsReview: number[] = [];
   const pairsAll: number[] = [];
   const R = RANKED_1V1.rating;
-  const PREP = 8;
+  const PREP = Number(process.env.ANCHOR_PREP ?? 8);
   for (const [, list] of by) {
     list.sort((a, b) => a.n - b.n);
     const games: { side: Side; judged: Judged[] }[] = [];

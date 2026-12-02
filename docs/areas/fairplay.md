@@ -398,6 +398,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   both (the #1155 review's nit; [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md)).
 - **1 v 1's gaps on real games** (the report's "What the numbers don't show"): Maia's levels read on Lichess's ratings, not our own
   pool's; an active player's exposure over a year at the fitted rate.
+- **1 v 1 and engine preparation** (the director's and Eric's call): the judge's best planted on real players' first counted moves after
+  theory in every game is reviewed 942 per 1,000 at eight a game (874 at the old bars) and 602 at four (243 at the old bars): the check
+  can't tell memorized engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
+  If deep preparation is a kind of player to keep, leave out moves that repeat the player's own earlier games past theory (the report's
+  "Anchored improvers").
 
 ## Where the code is
 

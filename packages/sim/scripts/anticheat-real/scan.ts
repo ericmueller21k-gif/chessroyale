@@ -35,11 +35,19 @@ export const CHUNK = 128 * 1024 * 1024;
 const MARGIN = 12 * 1024 * 1024;
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 
+/**
+ * The month's file size, from a HEAD request answered 200 (retried: a refused or throttled answer's own small body once read as the
+ * file's size, so two of the anchored re-read's ranges were never read).
+ */
 export function fileSize(): number {
-  const r = spawnSync("curl", ["-sSI", URL_], { encoding: "utf8" });
-  const m = /content-length:\s*(\d+)/i.exec(r.stdout);
-  if (!m) throw new Error(`no size for ${URL_}: ${r.stderr}`);
-  return Number(m[1]);
+  for (let attempt = 0; ; attempt++) {
+    const r = spawnSync("curl", ["-sSI", URL_], { encoding: "utf8" });
+    const ok = /^HTTP\/[\d.]+ 200/m.test(r.stdout ?? "");
+    const m = /content-length:\s*(\d+)/i.exec(r.stdout ?? "");
+    if (ok && m && Number(m[1]) > 1e9) return Number(m[1]);
+    if (attempt >= 5) throw new Error(`no size for ${URL_}: ${r.stdout?.split("\n")[0] ?? ""} ${r.stderr}`);
+    spawnSync("sleep", [String(10 * (attempt + 1))]);
+  }
 }
 
 /** Downloads bytes [from, to) to a file (curl: the proxy and its certificates), retrying. */

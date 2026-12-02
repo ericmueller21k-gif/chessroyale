@@ -23,6 +23,9 @@ batch runs 46853727622 and 46879735280).
   moves each (half their moves come after the game is decided), and many marked accounts look like smurfs or sandbaggers, which Lichess
   marks too and which no move check should catch (none of the 35 who lost far below their rating is caught by anything). The planted engine
   users are the catch that tells, and every-move users reach 93% within 10 games.
+- **Real improvers read anchored** (the #1155 review's re-read: 103 clean players who climbed past the anchor, their games 51 to 80):
+  none reviewed or at watch; their highest one game 4.9, run 9.0 and 2nd/3rd 4.7. **Engine preparation** planted on them reviews 942 per
+  1,000 at eight moves a game (874 at the old bars) and 602 at four (243): a choice for the director and Eric (below).
 - **An engine's 2nd or 3rd choice** is a new check (a watch at 6, a review at 20): real clean players top out at 2.5, a player on the
   engine's 2nd or 3rd choice every move reads 55 over 10 games and is reviewed within 10 games whenever they're within Maia's range (69% of
   all of them; past the range it doesn't read), where today's check reviewed 1%; on half the moves they're put at watch.
@@ -145,8 +148,10 @@ fitted past the 90th percentile (an exponential with the mean excess):
 8 and 14 keep the measured highest well under the bars (5.8 against 8, 7.3 against 14) and the fitted rate an order of magnitude inside
 the definition of done; 7 and 12 would add little catch for three times the risk. Past Maia's range the run's bars could come down by
 about 4 on these 61 players, but that gained only a few points of earlier catch and breaks the #1126 review's guard for a strong player's
-near-best surplus, so they stay. Real improvers and new accounts read no higher than anyone. Returning players (strong, on an account
-rated far below them) weren't measured, since a Lichess month doesn't show who's back from a break; the anchor holds them to a watch.
+near-best surplus, so they stay. Real improvers and new accounts read no higher than anyone. This run read every player from their rating
+alone (it kept 30 games a player, so their rating 50 games before was missing); 103 real improvers read anchored, as the game reads them,
+are below ("Anchored improvers"): none at watch. Returning players (strong, on an account rated far below them) weren't measured, since a
+Lichess month doesn't show who's back from a break; the anchor holds them to a watch, the 2nd/3rd check's too since the #1155 review.
 
 **Marked players** (catch, today's check at the new bars; the old bars' in brackets):
 
@@ -245,6 +250,73 @@ The sim's engine users at these settings: on every move, reviewed after one game
 day at 500 players ($3.71 a day), because nearly all of its Stockfish people reach watch and every game at watch goes to the deep check;
 no real clean player reached watch, so the real queue grows with real watches only.
 
+## Anchored improvers (the review's re-read)
+
+The first run extracted at most 30 games a player, so every side's rating 50 games before was missing and no real game was read
+**anchored** (held below the top of their rating by where they were 50 games before, as HunChess reads a player who climbs fast). The
+#1155 review's must 2 asked for real improvers read that way (`anchored.ts`; GitHub Actions runs 46902035451, the month's scan, and
+46905060428, the judging, from a throwaway branch, their output sealed under a key that never left the helper's box):
+
+- **Who:** of 227,586 sampled players, 1,688 had 80 or more games in their main speed and climbed past the anchor's 150 within 50 games
+  somewhere in their games 51 to 80. The first 330 in a fixed random order were labeled (292 clean, 9 marked) and the first 110 clean ones
+  with an anchored game were judged: their games 51 to 80, each read at the level the game reads it (`duelAnchor` with their rating 50
+  games before). 103 have all 30 games (16 sides in 2 of the month's 222 ranges went unread: a throttled size request, now retried):
+  3,090 games, 785 of them anchored; their rise from 50 games before their first game read to their last, median 192 and highest 933.
+- **None reviewed and none at watch** (95% range 0 to 36 per 1,000), anchored or read from their rating alone as the first run read
+  everyone. Their highest one game 4.9 (the bar 8), their highest run over the games a review reads 9.0 (the watch 10, the review 14).
+- **The 2nd/3rd check:** highest 4.7 with the anchored games in (its watch 6; 90th percentile 1.6, median 0.2), 4.2 over the games a review
+  reads (its review 20). Anchored games read higher than the first run's 2.5, as they're read against a weaker person, but nowhere near
+  the review's failing case (42.6 on ten anchored games of a 2nd/3rd chooser). Since must 2 an anchored game counts toward its watch only.
+- **Two games in a row:** 1,465 pairs over the moves a review reads: median 0.0, 99th percentile 2.8, highest 4.6 against the bar of 11;
+  2,048 pairs over all their moves (an anchored pair makes a watch): 99th 3.6, highest 7.0. None reached 11.
+- **Engine preparation planted on them** (the review's should 4; the judge's best on their first counted moves after theory in every
+  game, their own moves the rest; with no anchor, Maia's prices stay those at the anchored level, so it reads them no lower than it would):
+
+| Prepared moves a game | Old bars (11 / 15, 12 / 20, no 2nd/3rd) | Today's bars | Today's, no anchor | Old, no anchor |
+| --- | --- | --- | --- | --- |
+| 2 | – | 29 per 1,000 (19 at watch) | 49 | – |
+| 4 | 243 | 602 (95 of 103 at watch) | 777 | 388 |
+| 8 | 874 | 942 | 990 | 961 |
+
+  An engine's moves are an engine's moves, so the check can't tell memorized engine lines from engine use: eight a game read as an
+  engine user at any bars, which is the sim's 907 per 1,000 too. The lowered bars matter at four a game (243 to 602 per 1,000) and two a
+  game reviews few. How deep real players prepare past public theory every game is what decides it: the sim's "Repeats", measured on real
+  players, finds a game's path past public theory repeating one of their own earlier games for 0.05 (1500) to 0.21 (2600) of their own
+  moves a game, far from four. **For the director and Eric:** a player who prepares four or more engine moves past masters' theory in
+  every game would be pooled most of the time, and stay pooled while they play it. If that's a kind of player HunChess should keep, the
+  check could leave out moves that repeat the player's own earlier games past theory (prepared lines recur; an engine user's don't).
+  Not built: a named later item.
+
+## What the numbers don't show
+
+The #1155 review's evidence gaps (its should 4), each said here; the re-read above narrows two of them with fresh data.
+
+- **The fitted tail leaves out two games in a row.** The 0.38 per 1,000 above adds the one-game path and the run; the fast path's second
+  path, the newest two games in a row against `fast.two`, went from 15 to 11 and isn't in it, since the first run's clean games weren't
+  kept in pairs for a fit. The re-read's clean pairs are above ("Anchored improvers"): 1,465 over the moves a review reads peaked at 4.6
+  (99th percentile 2.8) against the bar of 11, and none of 2,048 over all moves reached it. 103 improvers is a small sample for a tail,
+  so it's a check, not a fit.
+- **"Over 30 games" hides an active player's exposure.** The fitted 44 per million clean games over the one-game bar, with about 26% of
+  games long enough for it, is about 11 per million games. Over a year that's 0.4% of players who play one ranked game a day, 1.2% at three
+  a day and 4% at ten (0.5%, 1.4% and 4.5% with the run's own tail, a block of 30 games at a time). Both are fitted past the highest game
+  any clean player played (5.8 against the bar of 8), so they are a model's extrapolation, not a count. Since Dec 2 a review pools them
+  quietly rather than holding their rank, and the pool's release frees an honest player after a median 30 pool games, about 6 days
+  (`reports/anticheat-pool.md`); a person sees every pooling. Real HunChess players' tails replace this fit once they exist.
+- **Within Maia's range the clean sample at random is about 175.** 61 of the 236 at random were read past Maia's range, by their own
+  bars, so the games' and the fast path's bars were tested on about 175 of them: 0 reviewed, a 95% range of 0 to 21 per 1,000 (the 236
+  together: 0 to 16). The 51 improvers and 108 new accounts add more within the range, but they were picked on purpose, not at random.
+- **The sim's engine-prepared players rose** from 415 to 907 per 1,000 reviewed at 2100 and from 735 to 980 at 1500 (`reports/fairplay-duel.md`).
+  They are the sim's Stockfish people (whose plain rows rose from 6 to 105 at these bars, above) with the strong engine's moves for the
+  first 8 moves after the book in every game: the lower bars read the 8 prepared moves on top of play that already reads like an engine's
+  2nd or 3rd choice. On real people (the re-read, above) eight prepared moves a game are reviewed 874 per 1,000 at the old bars and 942 at
+  today's, so the sim's rise is mostly its people; four a game rise from 243 to 602, which is where the lowered bars bite.
+- **Maia's level is read at Lichess's ratings.** Maia-3 learned from Lichess games at Lichess ratings, and these players were read at their
+  Lichess ratings, so the two scales matched. HunChess's hidden rating is its own pool's: if it runs lower than Lichess's for the same
+  strength, everyone is read against a weaker person than they are and reads stronger (more evidence for every honest player); if it runs
+  higher, the check goes easier on everyone. Once a few hundred real players have 30 or more ranked games, compare their evidence and
+  their share of moves near the engine's best, by rating band, against this report's clean players; a steady shift is an offset to add to
+  the level.
+
 ## How to run it
 
 All of it runs offline in this repository; nothing is sent anywhere but the two Lichess hosts (`database.lichess.org` for the month,
@@ -266,5 +338,11 @@ npx tsx packages/sim/scripts/anticheat-real/judge.ts mistakes 0 1     # Maia at 
 npx tsx packages/sim/scripts/anticheat-real/judge.ts shard
 npx tsx packages/sim/scripts/anticheat-real/judge.ts merge <unzipped report artifact>
 npx tsx packages/sim/scripts/anticheat-real/timing.ts                 # timing on Lichess's evaluations (~4 min)
+# the anchored re-read (the #1155 review): a key pair, then two batch runs from a throwaway branch, each runner's output sealed
+npx tsx packages/sim/scripts/anticheat-real/anchored.ts keys          # prints ANCHOR_PUB=… for batch.yml's env; the private key stays in the cache
+# batch.yml job=packages/sim/scripts/anticheat-real/anchored.ts args=scan, 40 runners × 4, env ANCHOR_PUB=…; its report artifact unzipped:
+npx tsx packages/sim/scripts/anticheat-real/anchored.ts plan <dir>    # clean improvers (Lichess labels), the plan: git add -f on the throwaway branch
+# batch.yml … args=judge, 40 runners × 6, env ANCHOR_PUB=…; its report artifact unzipped:
+npx tsx packages/sim/scripts/anticheat-real/anchored.ts read <dir>    # the numbers (ANCHOR_PREP: prepared moves a game; FAST_ONE etc.: other bars)
 npx tsx packages/sim/scripts/anticheat-real/analyze.ts                # the tables (DECIDED, ONLY_GAP: experiments)
 ```
