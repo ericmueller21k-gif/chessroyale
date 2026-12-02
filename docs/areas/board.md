@@ -113,6 +113,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     list (check in `e2e/solo.spec.ts`); the results review reads `--app-h` (check in `e2e/boss-review.spec.ts`). The phone rules (eight
     `--app-h` less a room in `styles.css`) are to move into `board-size.css` as `--bd-room` (listed, not done).
     [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md).
+  - **An upright tablet** (Dec 2; [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md)): a touch screen taller than
+    wide takes the phone's layout at any width (`src/media.ts` rewrites every width query), and from 700 px wide the phone's column is the
+    window's width (`--col`), so the board is the width less the gutters with the dock under it (996 px at 1024 × 1366). Check:
+    `e2e/boss-dock.spec.ts`, the "tablet 1024x1366" size (the board at least 90% of the width, the dock reaching the bottom fifth).
   - **Real screens** (Nov 25; docs/decisions/2026-11-25-real-screens.md): every computer layout is checked at **laptop 1536 × 730**
     (1080p at Windows' recommended 125%, scale 1.25: Eric's), **laptop 1280 × 600** (1080p at 150%, 1.5), **laptop 1366 × 650**
     (768p, 1) and **desktop 1920 × 960** (1), not only 1280 × 800 / 1440 × 900 / 1920 × 1080 (`REAL_SCREENS`, `realLayout` in

@@ -12,6 +12,7 @@ import { syncLights } from "../characters/lights.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { useEffect, useState } from "preact/hooks";
 import { STRIP_BULBS } from "../characters/effects/hollow.ts";
+import { media } from "../media";
 
 /**
  * Hollow's powers on screen: his cover of the dark (his cast from the board's corner, the darkness pouring onto its
@@ -168,9 +169,9 @@ export function stripLit(bulbs: number, yoursPlayed: boolean): number {
 /** styles.css' computer (its strip is the wide one, under its wider rage meter). */
 const COMPUTER = "(min-width: 900px) and (min-height: 600px)";
 function useComputer(): boolean {
-  const [on, setOn] = useState(() => matchMedia(COMPUTER).matches);
+  const [on, setOn] = useState(() => matchMedia(media(COMPUTER)).matches);
   useEffect(() => {
-    const mq = matchMedia(COMPUTER);
+    const mq = matchMedia(media(COMPUTER));
     const fn = () => setOn(mq.matches);
     mq.addEventListener("change", fn);
     fn();
