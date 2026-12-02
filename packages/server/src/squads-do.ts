@@ -207,9 +207,9 @@ export class SquadsLobby extends DurableObject<Env> {
     if (fairChanged) this.fairStored = record.fairV ?? 0;
     countCall("squads.persist");
     const close = squadsClosing(record, this.connectedNow(closing));
-    // (Rewards waiting: a wake to try again if this write fails.)
+    // (Rewards waiting: a wake to try again if this write fails, and when one held for fair play's picks may go anyway.)
     const retry = record.rewardQueue.length ? Date.now() + SQUADS_LOBBY.rewardRetrySeconds * 1000 : null;
-    const times = [core.nextAlarm, close?.at, retry].filter((t): t is number => typeof t === "number");
+    const times = [core.nextAlarm, close?.at, retry, heldUntil(record, Date.now())].filter((t): t is number => typeof t === "number");
     if (times.length) await this.ctx.storage.setAlarm(Math.min(...times));
     else await this.ctx.storage.deleteAlarm();
     if (record.rewardQueue.length) this.ctx.waitUntil(this.writeRewards());
@@ -265,7 +265,9 @@ export class SquadsLobby extends DurableObject<Env> {
     try {
       await ensureSchema(sql, this.env.DB);
       const signedInOnly = signInRequired(await withSecrets(this.env));
-      done = await writeRewardQueue(sql, rec, signedInOnly, isPaused(this.env, "rewards"), caseMailer(this.env));
+      // (A reward waits while its person has picks still with fair play's judge, a while: SquadsCore.fairOpen.)
+      const open = (playerId: string) => this.record === rec && this.core().fairOpen(playerId);
+      done = await writeRewardQueue(sql, rec, signedInOnly, isPaused(this.env, "rewards"), caseMailer(this.env), open);
     } catch (e) {
       done.failure = e;
     }
@@ -277,7 +279,15 @@ export class SquadsLobby extends DurableObject<Env> {
     if (done.failure) console.log(`squads ${rec.code}: ${rec.rewardQueue.length} rewards not written yet, kept to try again (${String(done.failure)})`);
     // (Not once the lobby has closed, or a new one has its code. A store that fails: written again next time, paying nothing more. A
     // failure is stored too: the reward that failed keeps when it first did, its `failedAt`.)
-    if ((done.written || done.failure) && this.record === rec) await this.ctx.storage.put("lobby", lobbyValue(rec)).catch(() => undefined);
+    // (Fair play's picks too, once a written reward took its person's out of the record.)
+    if ((done.written || done.failure) && this.record === rec) {
+      const fairChanged = (rec.fairV ?? 0) !== this.fairStored;
+      const stored = await this.ctx.storage
+        .put({ lobby: lobbyValue(rec), ...(fairChanged ? { fair: rec.fair ?? {} } : {}) })
+        .then(() => true)
+        .catch(() => false);
+      if (stored && fairChanged) this.fairStored = rec.fairV ?? 0;
+    }
     return !done.failure;
   }
 
@@ -296,9 +306,12 @@ export class SquadsLobby extends DurableObject<Env> {
     if (!this.record) return false;
     const close = squadsClosing(this.record, this.connectedNow());
     if (!close || close.at > Date.now()) return false;
-    // Rewards not written yet (D1 failing): it stays until they are, trying again, up to SQUADS_LOBBY.rewardRetryHours.
-    if (!(await this.writeRewards()) && Date.now() < close.at + SQUADS_LOBBY.rewardRetryHours * 3_600_000) {
-      await this.ctx.storage.setAlarm(Date.now() + SQUADS_LOBBY.rewardRetrySeconds * 1000);
+    // Rewards not written yet (D1 failing, or one held a moment for fair play's picks): it stays until they are, trying again, up to
+    // SQUADS_LOBBY.rewardRetryHours.
+    const written = await this.writeRewards();
+    if ((!written || !!this.record?.rewardQueue.length) && Date.now() < close.at + SQUADS_LOBBY.rewardRetryHours * 3_600_000) {
+      const now = Date.now();
+      await this.ctx.storage.setAlarm(Math.min(now + SQUADS_LOBBY.rewardRetrySeconds * 1000, this.record ? (heldUntil(this.record, now) ?? Infinity) : Infinity));
       return false;
     }
     await this.close(close.reason);
@@ -976,27 +989,40 @@ export class SquadsParty extends DurableObject<Env> {
   }
 }
 
+/** When the first reward held for fair play's picks may go anyway (writeRewardQueue), if one may still be held at `now`. */
+export function heldUntil(rec: Pick<SquadsRecord, "rewardQueue">, now: number): number | null {
+  const at = rec.rewardQueue.flatMap((r) => (r.queuedAt !== undefined && r.queuedAt + SQUADS_LOBBY.fairHoldMs > now ? [r.queuedAt + SQUADS_LOBBY.fairHoldMs] : []));
+  return at.length ? Math.min(...at) : null;
+}
+
 /**
  * The lobby's rewards waiting (`rewardQueue`), written in order, each taken out once written. At the first that fails, it and those
  * after it wait for the next try, every one of them marked (its `failedAt`, the first time: one window for the queue). Answers how
  * many went, the players the daily cap refused, and the failure (null: none left waiting). Each goes with its person's fair play (the
- * record's `fair`, as recorded by then; `mail`: fair play's emails).
+ * record's `fair`, as recorded by then; `mail`: fair play's emails), taken out of the record once written (the review's m5). One whose
+ * person still has picks with the judge (`open`) waits for them, up to SQUADS_LOBBY.fairHoldMs after it was queued (the known gap).
  */
 export async function writeRewardQueue(
   sql: Sql,
-  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair">,
+  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair" | "fairV">,
   signedInOnly: boolean,
   paused: boolean,
   mail?: CaseMailer,
+  open?: (playerId: string) => boolean,
 ): Promise<{ written: number; refused: string[]; failure: unknown }> {
   let written = 0;
   const refused: string[] = [];
   for (const r of [...rec.rewardQueue]) {
     const now = Date.now();
+    if (r.queuedAt !== undefined && now < r.queuedAt + SQUADS_LOBBY.fairHoldMs && open?.(r.playerId)) continue;
     try {
       const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail });
       const i = rec.rewardQueue.indexOf(r);
       if (i >= 0) rec.rewardQueue.splice(i, 1);
+      if (rec.fair?.[r.playerId]) {
+        delete rec.fair[r.playerId];
+        rec.fairV = (rec.fairV ?? 0) + 1;
+      }
       written++;
       if (out === "refused") refused.push(r.playerId);
     } catch (e) {
