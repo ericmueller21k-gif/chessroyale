@@ -96,7 +96,7 @@ The admins' draft list notes the same. Nothing else changes for players.
   places, then in `linkPooled` alone; the purge; the device markers in `setCase`; the SQL order; N5; the Google path; the named pooling line.
 
 ### Tests run
-`npm run typecheck`. `vitest run packages/server packages/anticheat`: 128 files, 2,132 tests passed. App `handbook.test.ts` (the legal
+`npm run typecheck`. `vitest run packages/server packages/anticheat`: 128 files, 2,135 tests passed (after the review fixes). App `handbook.test.ts` (the legal
 pages) passed. e2e: the server's fair-play files are a shared foundation, so CI runs every spec.
 
 ### Note
