@@ -125,8 +125,9 @@ likelier their moves are from someone who plays the engine's second or third cho
 review (someone on that trick has few moves near the engine's best and almost no mistakes). `signals.rareFinds` counts, past move 15, the
 moves near the engine's best in positions where a person at their level rarely finds one, against how many such a person would find
 (`z`); it makes a watch only. `signals.timing` reads how their think time relates to their moves (a person's long thinks end worse, their
-recaptures come quickly and some moves come at once, while a relay spends about the same time on everything); it makes a watch only,
-because a bad connection or a slow phone changes timing too, so weigh it last.
+recaptures come quickly and some moves come at once, while a relay spends about the same time on everything). It never flags anyone:
+over ten games it told marked players from clean ones too weakly, so it's a fact for you, and a bad connection or a slow phone changes
+timing too, so weigh it last.
 **The deep check** (`duels[].deep`, `signals.deep`): the full network on our residents' host reads reported games, the new games of a
 player at watch or review, and some others, over the move played, the judge's best and the moves Maia gives a person a real chance.
 Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the

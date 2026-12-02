@@ -930,7 +930,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const timing = duelTiming(recent, d);
   const solidIn = dev.solid >= d.minGames;
   const secondReview = solidIn && second.evidence >= d.second.review;
-  const extraWatch = (solidIn && (second.evidence >= d.second.watch || (rareFinds.z !== null && rareFinds.z >= d.finds.watch))) || timing.score >= d.timing.watch;
+  const extraWatch = (solidIn && (second.evidence >= d.second.watch || (rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch))) || timing.score >= d.timing.watch;
   const base: DuelLevel = decided === "none" && lied ? "watch" : decided;
   const level: DuelLevel = base === "review" || secondReview ? "review" : base === "watch" || extraWatch ? "watch" : "none";
   // Facts for a person, never points (Dec 1, simplified): strength against what their rating shows, results, the climb, mistakes.
@@ -1015,7 +1015,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     ...(solidIn && second.evidence >= d.second.watch
       ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
       : []),
-    ...(solidIn && rareFinds.z !== null && rareFinds.z >= d.finds.watch
+    ...(solidIn && rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch
       ? [`past move ${Math.round(d.finds.from / 2)} they found ${rareFinds.finds} moves near the engine's best where a person at their level finds about ${rareFinds.expected} (z ${rareFinds.z}; the bar ${d.finds.watch}, a watch)`]
       : []),
     ...(timing.score >= d.timing.watch

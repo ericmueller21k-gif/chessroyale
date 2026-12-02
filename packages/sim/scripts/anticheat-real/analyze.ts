@@ -292,7 +292,7 @@ export function replay(inputs: DuelGameInput[]): Replay {
       run: g.reviewEvidence,
       above: g.aboveRun ? g.aboveRun.evidence - g.aboveRun.bar : null,
       second: solid ? g.second.evidence : null,
-      findsZ: solid ? g.rareFinds.z : null,
+      findsZ: solid && g.rareFinds.expected >= D.finds.minExpected ? g.rareFinds.z : null,
       timing: g.timing.score,
     });
   }

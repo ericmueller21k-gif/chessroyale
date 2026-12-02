@@ -5826,9 +5826,10 @@ export const FAIRPLAY = {
     second: { mix: 0.9, watch: 6, review: 10 },
     /**
      * Hard finds (Dec 2, real games; core duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score; the highest
-     * clean real player's was 2.9 over 30 games).
+     * clean real player's was 2.9 over 30 games), once a person at the level would find `minExpected` or more there (fewer hard positions
+     * than that and one lucky find reads as a z of 3: a clean real player's 3 finds against 0.61 in 3 games did).
      */
-    finds: { from: 30, watch: 3.2 },
+    finds: { from: 30, watch: 3.2, minExpected: 1.5 },
     /**
      * Timing (Dec 2, real games; core duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read

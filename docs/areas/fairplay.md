@@ -248,8 +248,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       - **Timing** (core `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
-        spread of think times, each against clean real players' (`timing.clean`, by speed), added up; `timing.watch` a watch, never a review
-        (a bad connection or a slow phone changes someone's timing).
+        spread of think times, each against clean real players' (`timing.clean`, by speed), added up. Shown as a fact and never a flag
+        (`timing.watch` is off): over ten games on our own numbers it told marked players from clean ones too weakly (AUC 0.58), though on
+        Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
+      - **The bars of the games and the fast path** were lowered on real players (Dec 2: `fast.one` 8 and `fast.two` 11, `levels` 10
+        and 14): 236 clean real players over 30 games never came near the old ones (the highest one game 5.8, the highest run 7.3). Past
+        Maia's range they stay as set (#1126's N3).
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
     measured in the report, "Mistakes"), think time at critical moments against the rest, and page switches: each move's count of the

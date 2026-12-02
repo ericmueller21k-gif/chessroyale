@@ -10,6 +10,7 @@ import {
   duelDeepOrder,
   duelDeepTier,
   duelFastGame,
+  duelFinds,
   duelFullTop,
   duelGameAbove,
   duelGameAnchored,
@@ -626,5 +627,31 @@ describe("a game's speed and each move's clock (timing's inputs, from the game's
   });
   it("the mover's bank before each ply: less their earlier thinks, plus an increment for each earlier move", () => {
     expect(duelClocks(180_000, 2_000, [1_000, 3_000, 10_000, 4_000, 5_000])).toEqual([180_000, 180_000, 181_000, 179_000, 173_000]);
+  });
+});
+
+describe("hard finds (Dec 2, real games; Eric's idea): moves near the engine's best where a person at the level rarely finds one", () => {
+  /** A game: a person's moves before move 15, then `finds` of the engine's best in rare positions and `misses` good moves there. */
+  const findsGame = (k: number, finds: number, misses = 0) => {
+    const g = humanGame(k, 8);
+    const late = Array.from({ length: finds + misses }, (_, i) => move(30 + 2 * i, i < finds ? 0 : 3, { ...rare, ...(i < finds ? { best: "a2a3" } : {}) }));
+    return { ...g, moves: [...g.moves, ...late] };
+  };
+  const quiet = { ...d, fast: { ...d.fast, one: 999, two: 999 }, levels: { watch: 999, review: 999 } } as unknown as typeof d;
+  it("counted past ply finds.from, against what a person at the level would find there", () => {
+    const f = duelFinds([findsGame(0, 4, 4)]);
+    expect(f.moves).toBe(8);
+    expect(f.finds).toBe(4);
+    expect(f.expected).toBeGreaterThan(0.5);
+    expect(f.expected).toBeLessThan(1.5);
+    expect(f.z!).toBeGreaterThan(2);
+  });
+  it("a watch once enough hard positions were played: a short lucky stretch never makes one", () => {
+    const lucky = [0, 1, 2].map((k) => findsGame(k, 1));
+    expect(duelFinds(lucky).expected).toBeLessThan(d.finds.minExpected);
+    expect(duelLevel(lucky, 1500, NOW, quiet).level).toBe("none");
+    const steady = [0, 1, 2].map((k) => findsGame(k, 6));
+    expect(duelFinds(steady).expected).toBeGreaterThanOrEqual(d.finds.minExpected);
+    expect(duelLevel(steady, 1500, NOW, quiet)).toMatchObject({ level: "watch", reasons: expect.arrayContaining([expect.stringMatching(/^past move 15 they found 18 moves near the engine's best/)]) });
   });
 });
