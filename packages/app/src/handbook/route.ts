@@ -2,10 +2,17 @@
  * The Handbook's addresses (small and pure: the app asks these at start, before the Handbook's chunk loads). Its own is /handbook, a
  * section `#hb-<id>`. The old ones keep working (they're linked from outside: the landing page, emails, old shares): /privacy and
  * /terms open their sections, /copyright the terms' copyright line, and /faq with an old `#faq-<id>` the section that took it over.
+ * /refunds, /prices and /contact (payments PR 11, Dec 2) open theirs, as /privacy does.
  */
 
+/** The addresses that open the Handbook at a section of the same name (the terms' copyright line for /copyright). */
+export const PAGE_PATHS = ["privacy", "terms", "copyright", "refunds", "prices", "contact"] as const;
+const pagePath = new RegExp(`^/(${PAGE_PATHS.join("|")})/?$`);
+/** The section an address like /refunds names, or null. */
+export const pageOf = (path: string): string | null => pagePath.exec(path)?.[1] ?? null;
+
 /** Every address that opens the Handbook. */
-export const handbookPathOf = (path: string): boolean => /^\/(handbook|faq|privacy|terms|copyright)\/?$/.test(path);
+export const handbookPathOf = (path: string): boolean => /^\/(handbook|faq)\/?$/.test(path) || pageOf(path) !== null;
 
 /**
  * The FAQ's old anchors (sections and headings, Oct 11 to Dec 1), by where they live now. An anchor not listed that the Handbook
@@ -31,7 +38,7 @@ export const OLD_FAQ_IDS: Readonly<Record<string, string>> = {
 
 /** The section (or heading) an address opens the Handbook at: null for the top. `has` says whether the page has an anchor. */
 export function handbookTarget(path: string, hash: string, has: (id: string) => boolean): string | null {
-  const page = /^\/(privacy|terms|copyright)\/?$/.exec(path)?.[1];
+  const page = pageOf(path);
   if (page) return page;
   const id = hash.startsWith("#hb-") ? hash.slice(4) : hash.startsWith("#faq-") ? hash.slice(5) : "";
   if (!id) return null;
