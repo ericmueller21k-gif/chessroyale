@@ -38,7 +38,7 @@ import { guestTap } from "../signup-prompt.ts";
 /** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
 export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
 import { isPaused, useServerStatus } from "../status.ts";
-import { ChatNotice } from "../components/ChatNotice.tsx";
+import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
 import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -1044,6 +1044,8 @@ export function HomeScreen({
       )}
       {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
       <ChatNotice />
+      {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
+      <PointsBackNotice />
       {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
       <ChargebackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}

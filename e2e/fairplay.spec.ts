@@ -242,7 +242,10 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
   // A pooled player alone: a resident in line takes the game at once, as anyone's, so the queue screen's counter shows no tell (the #1139
   // delta review's D3: a wait of 2 to 8 s was still slower than ranked's 0 s median).
+  // (Lone is established: 40 rated games. A pooled new account waits for a resident as long as an honest new one does, crossAfterMs:
+  // Rank Protection's pool tell, tested in duel-queue.test.ts.)
   const p3 = await player("Lone", "pooled");
+  await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
   const res = await player("Rez", "resident");
   const started = Date.now();
   const [c, r] = [await ask(p3), await ask(res)];
@@ -409,6 +412,65 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   // The reviewer's API reads the same; never a ban.
   const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
   expect(detail).toMatchObject({ case: { status: "pool" }, duel: { level: "review" } });
+});
+
+test("Rank Protection (Dec 2): a person's ban on the review page gives each opponent back the rank points they lost to the banned player; the case page shows the total; the opponent's next visit shows the notice once, with OK", async ({ page, browser }) => {
+  // Hal (placed, 1000 on the ladder) lost a ranked game to Carl (18 points) and beat him in another (nothing to give back for that one).
+  await named(page, "Honest Hal");
+  await page.goto("/?debug");
+  const hal = await myId(page);
+  const carlPage = await (await browser.newContext()).newPage();
+  await named(carlPage, "Cheat Carl");
+  await carlPage.goto("/?debug");
+  const carl = await myId(carlPage);
+  await carlPage.context().close();
+  await localSql(page, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1600, 60, 40, 20, 20, 0, 1000, ?, 1018, 0)", hal, Date.now());
+  const now = Date.now();
+  const game = (id: string, result: string, halPoints: number, endedAt: number) =>
+    localSql(
+      page,
+      `INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points)
+       VALUES (?, ?, ?, 'blitz', ?, 'resign', 'e2e4 e7e5', '1000,1000', ?, ?, 'e2e', ?, ?)`,
+      id,
+      carl,
+      hal,
+      result,
+      endedAt - 300_000,
+      endedAt,
+      -halPoints,
+      halPoints,
+    );
+  await game(`RPLOST-${now}`, "1-0", -18, now - 3_600_000);
+  await game(`RPWON-${now}`, "0-1", 15, now - 1_800_000);
+  // A person bans Carl on his case page: the points go back at once, and the page says how many.
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  await admin.goto(`/admin/fairplay/case/${carl}`);
+  await admin.getByPlaceholder("Reason (for the log; required)").fill("e2e: engine moves");
+  await admin.getByRole("button", { name: "Ban (can't sign in)" }).click();
+  await expect(admin.getByText("Done.", { exact: true })).toBeVisible();
+  await expect(admin.locator(".card", { hasText: /^Rank Protection:/ })).toHaveText("Rank Protection: 18 rank points given back to 1 player over 1 match");
+  expect((await localSql<{ ladder: number }>(page, "SELECT ladder FROM ranked_1v1 WHERE user_id = ?", hal))[0]!.ladder).toBe(1018);
+  // Hal's next visit: the notice, never naming Carl or the game; OK, and it's gone for good.
+  await page.goto("/");
+  const notice = page.getByRole("dialog", { name: "Rank Protection" });
+  await expect(notice).toHaveText(/A recent opponent was found playing unfairly\. You've been given back 18 rank points\./);
+  await expect(notice).not.toContainText("Carl");
+  await notice.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  // A second ban decision pays nothing more.
+  await admin.goto(`/admin/fairplay/case/${carl}`);
+  await admin.getByPlaceholder("Reason (for the log; required)").fill("e2e: still banned");
+  await admin.getByRole("button", { name: "Ban (can't sign in)" }).click();
+  await expect(admin.getByText("Done.", { exact: true })).toBeVisible();
+  await expect(admin.locator(".card", { hasText: /^Rank Protection:/ })).toHaveText("Rank Protection: 18 rank points given back to 1 player over 1 match");
+  expect((await localSql<{ ladder: number }>(page, "SELECT ladder FROM ranked_1v1 WHERE user_id = ?", hal))[0]!.ladder).toBe(1018);
+  await admin.context().close();
 });
 
 test("the admins' Payments tab (Dec 2, payments PR 10): beside Fair play; a player found by id, their purchases; Refund everything asked first, then what happened, and greyed once done; Lift hold and Reopen greyed with why", async ({ page, browser }) => {

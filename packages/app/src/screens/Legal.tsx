@@ -161,15 +161,19 @@ export function Privacy() {
           <p>
             Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1, 50 v 50 and Squads
             ranks and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
-            each time you left a ranked game early. Games against a bot, and games called off before the first moves, aren't kept.
+            each time you left a ranked game early. When an opponent is banned for cheating and we give you back the rank points you lost
+            to them, we keep when it happened, the mode and how many points (never who it was). Games against a bot, and games called
+            off before the first moves, aren't kept.
           </p>
         }
-        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, and balancing the game."
+        why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, giving back points lost to cheaters, and balancing the game."
         kept={
           <>
-            with your account. A ranked 1 v 1 game usually {RANKED_1V1.gamesKeepDays} days, and longer only while a fair-play review or
-            a ban appeal of a player in it is open. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your
-            ranks go and your results stay without your name (below).
+            with your account. A ranked 1 v 1 game's moves and think times usually {RANKED_1V1.gamesKeepDays} days, and longer only while
+            a fair-play review or a ban appeal of a player in it is open. The rest of the game's record (who played it, when, how it ended,
+            the rank points it moved and the hidden ratings it started from) stays with your account, so we can give back points you lost
+            to a player we ban later. Each time you left early, {LEAVES.keepDays} days. If you delete your account, your ranks go and your
+            results stay without your name (below).
           </>
         }
       />
@@ -384,7 +388,8 @@ export function Privacy() {
         </li>
         <li>
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
-          so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
+          so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
+          rating in each of those games go when its moves do. The record of
           changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
           played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
           the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.

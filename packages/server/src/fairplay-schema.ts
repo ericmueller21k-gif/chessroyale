@@ -140,8 +140,29 @@ export const FAIRPLAY_SCHEMA = [
     detail TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS anticheat_events_kind ON anticheat_events (kind, at)`,
+  // (Rank Protection's listing asks whether a release undid one player's game: rank-protection.ts.)
   `CREATE INDEX IF NOT EXISTS anticheat_events_user ON anticheat_events (user_id, kind, game)`,
   `CREATE INDEX IF NOT EXISTS anticheat_events_opp ON anticheat_events (opp)`,
+  // Rank Protection's points back (Dec 2; rank-protection.ts): one row per player, ranked match and player a person banned, for what that
+  // banned player cost them there (two banned players in one 50 v 50 each owe their own: the review of #1143, 2). Listed in the ban's own
+  // write (again by the schedule for a day, or as a kept case's account is deleted), paid once (`paid_at`, the paying try's `nonce`),
+  // shown to the player once (`seen_at`). `points`: what comes back (0 once paid if they had no ladder to give it to). `cheater`: the
+  // banned account (the key's last part; the case page's total; never shown to the player, never in their download; null once a
+  // paid row's banned account is deleted, which the key allows: a unique index treats each null as its own).
+  `CREATE TABLE IF NOT EXISTS rank_protection (
+    user_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    match TEXT NOT NULL,
+    cheater TEXT,
+    points INTEGER NOT NULL,
+    listed_at INTEGER NOT NULL,
+    paid_at INTEGER,
+    nonce TEXT,
+    seen_at INTEGER
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS rank_protection_key ON rank_protection (user_id, mode, match, cheater)`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_cheater ON rank_protection (cheater)`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_due ON rank_protection (listed_at) WHERE paid_at IS NULL`,
 ];
 
 const DAY = 86_400_000;
@@ -211,6 +232,11 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
       now,
     ),
     s("DELETE FROM anticheat_pool WHERE user_id = ?", from),
+    // (Rank Protection's give-backs, rank-protection.ts: the guest's become the account's, one a match; a ban's list names the account.)
+    s("UPDATE OR IGNORE rank_protection SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM rank_protection WHERE user_id = ?", from),
+    s("UPDATE OR IGNORE rank_protection SET cheater = ?1 WHERE cheater = ?2", to, from),
+    s("DELETE FROM rank_protection WHERE cheater = ? AND paid_at IS NULL", from),
     s("INSERT OR IGNORE INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT device, ?1, first_seen, last_seen FROM fairplay_devices WHERE user_id = ?2", to, from),
     s("DELETE FROM fairplay_devices WHERE user_id = ?", from),
     s("UPDATE reports SET reporter = ?1 WHERE reporter = ?2", to, from),

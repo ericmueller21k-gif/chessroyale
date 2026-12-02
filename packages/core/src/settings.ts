@@ -3898,6 +3898,16 @@ export const RANKED_1V1 = {
    */
   match: { startRange: 100, perSecond: 10, perRd: 1, maxRange: 1000 },
   /**
+   * Rank Protection's new accounts (Eric, Dec 2: "new accounts don't budge your rating as much if you lose ... we try to avoid pairing
+   * proven accounts with new ones. New pairs with new even if rank disparity is higher between them"; docs/decisions/2026-12-02-rank-
+   * protection.md; numbers reports/rank-protection.md). An account with fewer than `games` rated games is new (smurfs and fresh cheaters
+   * are new accounts). A loss to a new account costs `lossShare` of its rank points (the hidden rating moves as ever: Glicko already
+   * weighs a game against an unsure rating less). In the queue (core pairUp) two new accounts meet within the usual range plus `widen`;
+   * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
+   * `crossAfterMs` or more.
+   */
+  newAccounts: { games: 10, lossShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
    * goes to the larger (Black games − White games) over each player's last `recentGames` ranked games; a tie, to the one who had
@@ -4025,6 +4035,27 @@ export const MODE_RANKS = {
  * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
 export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+
+/**
+ * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a
+ * person bans a player for unfair play, everyone who lost rank points to them in a ranked match gets those points back, once a match.
+ *   - `crowdMatchMs`: a 50 v 50 result is in the banned player's match when it has their lobby code and ended within this long of
+ *     theirs (a code is free again once its lobby closes, so the time tells two matches apart);
+ *   - `placementLoss`: what a 1 v 1 placement game lost to them at even odds gives back, and the most one gives back (a placement
+ *     moves no points: the loss lowers the placed rank through the hidden rating). It scales with the loser's expected score E in
+ *     that game, from its `pre`: 2 × placementLoss × E, rounded (core placementBack), so 100 at even, 34 at E 0.17, 2 at E 0.01. A
+ *     flat 50 could be farmed by losing placements to a much stronger partner: five lost to a 2300 placed a 1500 newcomer about 60
+ *     lower and gave back 250 (the delta review of #1143, 2, Dec 2). Measured with core's rankedGame, a placement lost instead of
+ *     scored as expected costs about 101 RP at even, 45 at E 0.17 and 4 at E 0.01, so the give-back stays at or under the real cost.
+ *     One amount from the game's own odds, since re-placing without that game would replay every placement game;
+ *   - `payBatch`: the give-backs one run pays at most, `payChunk` to a D1 batch with one read back (the rest wait for the next run:
+ *     the ban's own, then the 15-minute schedule). A run is about 3 statements a give-back, plus the re-listing's 2 a ban (up to
+ *     `relistMax`): 50 keeps a run at up to about 260 of D1's 1,000 queries an invocation, beside the schedule's other jobs;
+ *   - `relistHours`, `relistMax`: the schedule lists again what each ban a person decided in the last `relistHours` owes (a game or
+ *     result written after the ban), at most `relistMax` bans a run (2 statements each).
+ * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
+ */
+export const RANK_PROTECTION = { crowdMatchMs: 3 * 3_600_000, placementLoss: 100, payBatch: 50, payChunk: 25, relistHours: 24, relistMax: 50 };
 
 /**
  * Leaving ranked games early (phase L1, 1 v 1; Eric, Nov 9: "Quitting during time control. Yeah, that's fine. Quitting

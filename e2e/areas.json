@@ -996,6 +996,10 @@
       "paths": ["packages/chess/src/theory.ts", "packages/chess/src/theory-data.ts"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
+    "Rank Protection (Dec 2): points back on a person's ban, the notice, new accounts in the queue": {
+      "paths": ["packages/server/src/rank-protection.ts", "packages/app/src/components/ChatNotice.tsx"],
+      "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
+    },
     "the admins' Payments tab (Dec 2, payments PR 10: refunds, chargebacks, holds, closures, Find, Refund everything, Lift hold, Reopen)": {
       "paths": ["packages/server/src/payments-admin.ts"],
       "specs": ["e2e/fairplay.spec.ts"]

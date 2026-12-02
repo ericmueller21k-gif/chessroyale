@@ -21,6 +21,7 @@ import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
+import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
 
 export interface AdminEnv extends AccountEnv {
   /**
@@ -519,6 +520,8 @@ export interface CaseDetail {
   duels: DuelEvidence[];
   /** Their 1 v 1 level now, from their checked games since the case's last decision (core duelLevel; null: a resident, or a deleted account). */
   duel: DuelVerdict | null;
+  /** Rank Protection's points back from their ban (rank-protection.ts): given back so far, to how many players in how many matches, and what waits. */
+  pointsBack: { points: number; players: number; matches: number; waiting: number };
 }
 
 /** Everything about one case: the player, reports, each match's signals and judged picks, the log and appeals. */
@@ -565,6 +568,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   const theCase = kept ?? (await caseOf(sql, userId));
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
   const duel = await duelEvidence(sql, userId);
+  const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: !!(u.email || u.google_sub), email: opts.email ? u.email : null, onlineMatches: online },
@@ -593,6 +597,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     sameDevice,
     duels: duel.games,
     duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel) : null,
+    pointsBack,
   };
 }
 
@@ -645,6 +650,8 @@ export async function handleAdmin(
     if (m && m[2] && request.method === "POST") {
       const b = (await request.json().catch(() => ({}))) as { decision?: unknown; reason?: unknown; notice?: unknown };
       const r = await decide(sql, m[1]!, b.decision, by, b.reason, now, { notice: b.notice, mail });
+      // (A ban's points back, listed in its write: paid now, or by the schedule. rank-protection.ts.)
+      if (r.ok && r.status === "banned") await payPointsBackNow(sql, env, now);
       return r.ok ? json({ ok: true, status: r.status, by }) : json({ message: r.message }, r.status);
     }
     return json({ message: "Not found" }, 404);
@@ -693,6 +700,7 @@ export async function handleAdmin(
         action === "appeal"
           ? await decideAppeal(sql, Number(form.get("appeal")), form.get("outcome"), by, form.get("reply"), now, mail)
           : await decide(sql, m[1]!, action, by, form.get("reason"), now, { notice: form.get("notice"), mail });
+      if (r.ok && "status" in r && r.status === "banned") await payPointsBackNow(sql, env, now);
       note = r.ok ? "Done." : r.message;
     }
     return Response.redirect(`${url.origin}/admin/fairplay/case/${m[1]}?note=${encodeURIComponent(note)}`, 303);
@@ -1009,6 +1017,13 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   return `<div class="card">${head}<br>${by}${counts}${lies}${wait}${duelReadHtml("The judge's numbers", c)}${g.deep ? duelReadHtml("The deep check (the full network on our residents' host)", g.deep) : ""}</div>`;
 }
 
+/** Rank Protection's line on a case (rank-protection.ts): the points their ban gave back, and any still waiting (the next run pays them). */
+function pointsBackCard(p: CaseDetail["pointsBack"]): string {
+  if (!p.matches && !p.waiting) return "";
+  const waiting = p.waiting ? ` · <b>${p.waiting} more waiting</b> (paid by the next run; PAUSE_POINTS_BACK holds them)` : "";
+  return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
+}
+
 function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
@@ -1040,6 +1055,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in (Google)") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· ${esc(c.reason)} · updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}` : ""}</div>
 ${appealForm}
+${pointsBackCard(d.pointsBack)}
 ${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post"><input type="text" name="reason" placeholder="Reason (optional)"><button class="clear" name="action" value="release">Release</button></form></div>` : ""}
 <h2>Decide</h2>${decision}
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
