@@ -24647,21 +24647,12 @@ body.mo-on .mm-scrim {
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
+/* The field (Dec 2): one canvas, its sky, the rising moon and its front drawn on it together, so the moon never shows apart from the land. */
 .mo-field {
   z-index: 1;
 }
-.mo-front {
-  z-index: 2;
-}
 .mo-close {
   z-index: 3;
-}
-/* The moon rising (Nov 20): the field's own, lifted, over the field's sky and under its front (the hills, the barn, the grass) and him. */
-.mo-bigmoon {
-  position: absolute;
-  z-index: 1;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
 }
 /* The moon's light on the two of them in the close-up: a wash from its side, lighting what's lit and keeping the dark lines (overlay). */
 .mo-lit {

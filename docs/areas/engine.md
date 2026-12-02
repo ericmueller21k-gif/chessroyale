@@ -61,7 +61,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   spot-checked, not cross-checked. Knocked-out players'
   devices keep judging while their page is open.
 - **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
-  run the judge's own job on each of its positions after the book (no bots: the top 8 at `engineNodes` and the pick; chess
+  run the judge's own job on each of its positions after the book and opening theory (no bots: the top 8 at `engineNodes` and the pick; chess
   `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
   taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
   job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,

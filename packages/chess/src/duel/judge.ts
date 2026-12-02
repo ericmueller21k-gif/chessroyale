@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, FAIRPLAY, duelScoredClasses, type DuelMove } from "@c
 import { START_FEN, applyMove, legalMoves } from "../rules.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { judgedBoard, type JudgeJob, type JudgeReport } from "../judge.ts";
+import { theoryPlies } from "../theory.ts";
 
 /** The position before each move of a game (index: ply), from the starting position. */
 export function duelPositions(moves: readonly string[]): string[] {
@@ -31,13 +32,19 @@ function legalOf(fen: string): string[] {
 }
 
 /**
- * The plies a finished game's devices score, both sides': from the book on (`signals.bookPlies`), each with more than one legal move and
- * a position Stockfish takes (engine.ts never sends one it refuses), at most `duel.maxPlies` of them.
+ * The first ply that can count: past the book (`signals.bookPlies`) and past opening theory (theory.ts: every move into a known position,
+ * from the start, is preparation and never evidence; once a move leaves theory, everything after it counts).
+ */
+export const duelCountFrom = (moves: readonly string[], book: number = FAIRPLAY.signals.bookPlies): number => Math.max(book, theoryPlies(moves));
+
+/**
+ * The plies a finished game's devices score, both sides': from the book and theory on (duelCountFrom), each with more than one legal move
+ * and a position Stockfish takes (engine.ts never sends one it refuses), at most `duel.maxPlies` of them.
  */
 export function duelJudgePlies(moves: readonly string[], book: number = FAIRPLAY.signals.bookPlies, max: number = FAIRPLAY.duel.maxPlies): number[] {
   const fens = duelPositions(moves);
   const out: number[] = [];
-  for (let ply = book; ply < moves.length && out.length < max; ply++) {
+  for (let ply = duelCountFrom(moves, book); ply < moves.length && out.length < max; ply++) {
     const fen = fens[ply]!;
     if (legalOf(fen).length > 1 && !stockfishRefuses(fen)) out.push(ply);
   }
