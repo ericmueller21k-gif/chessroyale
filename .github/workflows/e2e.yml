@@ -113,16 +113,14 @@ jobs:
   # The shards and `perf` run in Playwright's own image (Nov 6), matching the lockfile's @playwright/test: Chromium, its
   # system libraries and fonts come with it. Installing them on the runner took 10-23 s, but 8 of 60 shards took 2-13
   # minutes (apt's fonts at 18 kB/s from the runner's mirror). Bump the tag with @playwright/test; the first step checks.
-  # (--ipc=host: Chromium's shared memory, as Playwright's Docker docs advise. --cap-add=SYS_NICE: playwright.config.ts starts the local
-  # server at nice -10, so two browsers drawing the town can't hold it off the CPU for seconds: Dec 2,
-  # docs/decisions/2026-12-02-e2e-server-autogroup.md. Not on `perf`, whose frame budgets were measured without it.)
+  # (--ipc=host: Chromium's shared memory, as Playwright's Docker docs advise.)
   shard:
     needs: plan
     name: ${{ format('shard {0} of {1}', matrix.shard, needs.plan.outputs.total) }}
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
-      options: --ipc=host --cap-add=SYS_NICE
+      options: --ipc=host
     # A full run's shard tests for about 20 minutes; the rest is headroom for a stalled test and its retry.
     timeout-minutes: 60
     strategy:

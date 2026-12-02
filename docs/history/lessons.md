@@ -1374,5 +1374,6 @@ second for each process's CPU, state and priority. During each stall the server'
 nice alone did nothing in the container (it counts only inside the session's group); dropping Chromium's own boosts made it worse;
 raising the session's group fixed it. The same files in Playwright's image on GitHub's runners gave CI's numbers.
 
-**The fix:** run as root, the server starts above the browsers (its session's group and its nice at -10), and CI's shard container
-may do that (`--cap-add=SYS_NICE`). docs/decisions/2026-12-02-e2e-server-autogroup.md.
+**The fix:** run as root, the server starts above the browsers (its session's group and its nice at -10). Giving CI's container
+SYS_NICE so the same could take there was tried and dropped: Chromium used it too, and a page's own script went unanswered for 55 s.
+CI's shorter stalls stay open. docs/decisions/2026-12-02-e2e-server-autogroup.md.
