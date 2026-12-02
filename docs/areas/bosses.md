@@ -25,6 +25,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   XP's rules and storage: [accounts.md](accounts.md), "XP and levels".
   Nov 25 (round 2c): on a computer, no move of yours to review (resigned at once, the mate test) makes the result's column the page's,
   centered (`es-no-review`); his words over his head on every screen, with room kept for two lines (end-screen.css).
+  Dec 2: on a computer the review's board is as big as its column and the window's height allow (no 680 px cap; 880 px at 1920 × 1080),
+  its caption two lines high so a step never moves the page, and the result's column centered beside it:
+  [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`.
 
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
@@ -876,7 +879,8 @@ below):
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
 - **The shared game frame on a computer (Nov 26; [decision](../decisions/2026-11-26-boss-frame.md)).** From 1100 px wide with a mouse, Boss
-  alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, and the
+  alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, the
+  crowd's reveal (`CrowdReveal`, `WatchScreen`: the God King's move and his Last Stand play in it; Dec 2, [decision](../decisions/2026-12-02-gk-banner-no-shift.md)) and the
   Hidden Boss's phase change and phase 2, which keep phase 1's boxes; a Battle Tower floor keeps its own) take the 50 v 50's frame (`board-size.css`: the same `--cf-*`
   sizes, gap and drawing step): the left column (a raid's scoreboard, its table from the board's top down to over the boss, who stands under
   it on the board's foot and never covers it, its rows scrolling (`board-foot.ts`); Boss alone's boss column,

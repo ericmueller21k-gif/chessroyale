@@ -67,6 +67,8 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
   useLayoutEffect(() => {
     history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
     const mine = () => closeRef.current();
+    // (A layer over a layer (the coin pop-up over the inventory): closing it gives the back gesture back to the one under it.)
+    const under = active;
     active = mine;
     const el = root.current;
     if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>(".fd-back") ?? el).focus({ preventScroll: true });
@@ -91,7 +93,7 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
     addEventListener("keydown", keys, true);
     return () => {
       removeEventListener("keydown", keys, true);
-      if (active === mine) active = null;
+      if (active === mine || active === null) active = under;
       // (Closed by its Back, Escape or its screen moving on: its step goes too. Closed by the back gesture: that took it already.)
       if (ours()) {
         skip++;
