@@ -356,8 +356,7 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
 
 ## Open items
 
-- **Before purchases open (PR 11's list; the decision of Dec 2):** erase a closed account once `PAYMENTS.closed.keepDays` pass (the terms
-  and the privacy policy promise it; PR 10 leaves it open); turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
+- **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Eric's answer on Quebec (coin packs not sold there until the purchase pages and the coin screen are in French:
   then PR 12 adds `request.cf.regionCode` "QC" to the country line and the terms say so); the postal address and phone in Contact
   (Eric); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). PR 12 makes `PAYMENTS.live` open buying.
