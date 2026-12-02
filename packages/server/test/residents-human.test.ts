@@ -135,6 +135,14 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
     expect(posts[1]).toEqual({ game: "G2", side: "b", level: 1800, failed: true });
   });
 
+  it("an anchored side's deep read is posted with its prices at the review level (`topPrices`: the #1157 review's N2)", async () => {
+    const { api, calls } = server([], [{ ...deepSide, top: 1900 }]);
+    const top = { "9": [0.4, 0.3, 0.2] as [number, number, number] };
+    await humanPass(api, world, { ...work(false), deep: async (ask) => ({ scores: {}, prices: {}, ...(ask.top !== undefined ? { topPrices: top } : {}) }) }, new Map());
+    const posts = calls.filter((c) => c.method === "POST" && c.path === "/api/admin/residents/deep").map((c) => c.body as { topPrices?: object; level?: number });
+    expect(posts).toEqual([{ game: "G2", side: "b", level: 1800, scores: {}, prices: {}, topPrices: top }]);
+  });
+
   it("D1 (the #1127 delta review): any other refusal (a network error, a 5xx, a 409) isn't held against the side", async () => {
     for (const status of [0, 409, 500, 503]) {
       const { api, calls } = server([], [deepSide], status);
