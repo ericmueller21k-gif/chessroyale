@@ -2499,7 +2499,7 @@ export function App() {
     const page = profileOpen ? (
       <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
     ) : l.page === "shop" ? (
-      <ShopScreen key={l.tab ?? "shop"} initial={l.tab} onBack={closeTownLayer} />
+      <ShopScreen key={l.tab ?? "shop"} initial={l.tab} onBack={closeTownLayer} onHandbook={townNav.handbook} />
     ) : l.page === "profile" ? (
       <PlayerProfileScreen
         target={l.you!}
@@ -2751,6 +2751,7 @@ export function App() {
       <FrontFrame page="shop" nav={nav}>
       <ShopScreen
         initial={showShop === "locker" || showShop === "chat" ? showShop : undefined}
+        onHandbook={nav.handbook}
         onBack={() => {
           setShowShop(false);
           if (location.pathname === "/shop") history.replaceState(null, "", "/");

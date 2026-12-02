@@ -30717,82 +30717,334 @@ piece.bd-smashed {
   font-size: 18px;
   line-height: 1;
 }
-.coins-page {
-  width: min(640px, 100%);
-  margin-inline: auto;
+/* The coin pop-up (Eric, Dec 2: "a whole screen pop up with an X in the top right ... the same blue style that you did for the crates";
+   screens/Coins.tsx CoinsPopup). Most of the screen over the page, a dimmed back around it; the crate room's blue in light mode too, as
+   the crate room is. Scrolls inside itself on a short screen; nothing under it scrolls. On a computer, the five packs in one row and the
+   card as tall as its content. */
+.coins-scrim {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  background: rgba(4, 5, 14, 0.62);
 }
-.coins-page .fd-page-head h1 {
-  flex: 1;
+.coins-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  height: 100%;
+  max-height: 780px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 12px 12px 10px;
+  color: #eef0ff;
+  font-family: Archivo, system-ui, sans-serif;
+  border: 3px solid #f4f4f4;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 18px 50px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(130% 48% at 50% 8%, color-mix(in srgb, #2a3a9a 92%, #fff) 0%, color-mix(in srgb, #2a3a9a 55%, #070814) 50%, #0a0b18 100%);
 }
-.coins-earn .fd-sub,
-.coins-notes p {
-  line-height: 1.45;
+.coins-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
 }
-.coins-notes p {
-  margin: 0 0 4px;
-  font-size: 14px;
-  color: var(--fd-sub);
+.coins-pop-head .ff-title {
+  margin: 0 0 0 4px;
+  font-size: 13px;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+}
+.coins-balance {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: -6px;
+}
+.coins-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-earn {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c8ccf2;
+  text-align: center;
 }
 /* (One line box above the packs, always there: the account's line, the month's money left, or what a tap said. Two lines' room, its
    words centered, so a short line or none never moves the packs.) */
 .coins-lead {
   display: grid;
   place-items: center;
-  min-height: 42px;
+  min-height: 34px;
   margin: 0;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--fd-panel);
-  color: var(--fd-sub);
+  padding: 0 8px;
+  color: #ffe08a;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
   line-height: 1.3;
 }
 .coins-packs {
   display: grid;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 .coins-pack {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  padding: 8px 12px;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 8px 10px;
   border-radius: 14px;
-  background: var(--fd-panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  /* (2 px like Best value's gold, so a new Best value changes a color and never a size.) */
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+/* (A pile of the game's coin, bigger with the pack, on a soft gold glow.) */
+.coins-pile {
+  position: relative;
+  width: 96px;
+  height: 66px;
+}
+.coins-pile::before {
+  content: "";
+  position: absolute;
+  inset: -6px -14px;
+  background: radial-gradient(closest-side, rgba(255, 206, 77, 0.38), transparent);
+}
+.coins-pile .coin-icon {
+  position: absolute;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.coins-pile.n6 {
+  width: 110px;
+  height: 70px;
+}
+.coins-pile.n1 .coin-icon:nth-child(1) { left: 28px; top: 19px; }
+.coins-pile.n2 .coin-icon:nth-child(1) { left: 14px; top: 22px; }
+.coins-pile.n2 .coin-icon:nth-child(2) { left: 42px; top: 16px; }
+.coins-pile.n3 .coin-icon:nth-child(1) { left: 4px; top: 24px; }
+.coins-pile.n3 .coin-icon:nth-child(2) { left: 28px; top: 14px; }
+.coins-pile.n3 .coin-icon:nth-child(3) { left: 52px; top: 24px; }
+.coins-pile.n4 .coin-icon:nth-child(1) { left: 0; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(2) { left: 20px; top: 14px; }
+.coins-pile.n4 .coin-icon:nth-child(3) { left: 40px; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(4) { left: 58px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(1) { left: 0; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(2) { left: 18px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(3) { left: 36px; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(4) { left: 54px; top: 14px; }
+.coins-pile.n6 .coin-icon:nth-child(5) { left: 70px; top: 28px; }
+.coins-pile.n6 .coin-icon:nth-child(6) { left: 35px; top: 4px; }
 .coins-pack-text {
   display: grid;
-  gap: 2px;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  text-align: center;
 }
-.coins-pack-text strong {
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
+.coins-pack-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c8ccf2;
 }
-.coins-pack-text span {
-  font-size: 13px;
-  color: var(--fd-muted);
+.coins-pack-n strong {
+  margin-right: 4px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-pack-play {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #aab1e2;
+}
+.coins-more {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #7ee08f;
+  color: #0b2a12;
+  font-size: 11px;
+  font-weight: 800;
 }
 .coins-buy {
-  min-width: 84px;
-  background: var(--fd-gold);
-  color: var(--fd-gold-ink);
-  font-weight: 800;
+  width: 100%;
+  max-width: 150px;
+  height: 40px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 12px;
+  color: #2a1a00;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 18px rgba(255, 204, 77, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Best value (computed: payments.ts bestValue): gold-edged, its ribbon on the top edge. */
+.coins-pack.best {
+  border-color: #ffd24a;
+  background: linear-gradient(180deg, rgba(255, 210, 74, 0.22), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    0 0 22px rgba(255, 210, 74, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+/* A phone's last card alone on its row (today the 6,000, Best value): the whole width, its pile on the left, its words over its price
+   on the right (the words wrap, so nothing overlaps from 320 px up). */
+.coins-pack.wide {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  justify-items: start;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 22px 14px 14px;
+}
+.coins-pack.wide .coins-pile {
+  grid-row: 1 / 3;
+}
+.coins-pack.wide .coins-pack-text {
+  justify-items: start;
+  text-align: left;
+}
+.coins-pack.wide .coins-buy {
+  max-width: 180px;
+  margin-top: 0;
+}
+.coins-pack.best .coins-more {
+  top: 18px;
+}
+.coins-ribbon {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 12px 5px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 1px 1px 0 #5a0016;
+  background: linear-gradient(#ff5f7e, #d8264f);
+  border: 2px solid #fff;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 3px 0 #0b0b1a;
 }
 /* (Greyed, never removed: a tap still shows why. Eric, Nov 18.) */
-.coins-pack.greyed .coins-buy {
-  background: var(--fd-panel-2);
-  color: var(--fd-dim);
-}
-.coins-pack.greyed .coin-icon {
+.coins-pack.greyed {
   filter: grayscale(1);
-  opacity: 0.6;
+  opacity: 0.55;
+}
+.coins-pack.greyed .coins-buy {
+  background: linear-gradient(#5a5e74, #43465a);
+  color: #c9cce0;
+  box-shadow: 0 4px 0 #2a2c3a;
 }
 .coins-tax {
+  margin: 2px 0 0;
   text-align: center;
+  font-size: 11.5px;
+  color: #9097c8;
+}
+.coins-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.coins-foot-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #cfd3ff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .coins-scrim {
+    padding: 40px;
+  }
+  .coins-pop {
+    height: auto;
+    gap: 12px;
+    padding: 18px 22px 14px;
+  }
+  .coins-packs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .coins-pack,
+  .coins-pack.wide {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    justify-items: center;
+    row-gap: 4px;
+    padding: 18px 8px 14px;
+  }
+  .coins-pack.wide .coins-pile {
+    grid-row: auto;
+  }
+  .coins-pack.wide .coins-pack-text {
+    justify-items: center;
+    text-align: center;
+  }
+  .coins-pack.wide .coins-buy {
+    max-width: 150px;
+    margin-top: 4px;
+  }
+  .coins-foot {
+    margin-top: 14px;
+  }
 }
 .coin-dialog-back {
   z-index: 70;
@@ -31017,4 +31269,15 @@ piece.bd-smashed {
 }
 .fd-delete-refund {
   font-weight: 600;
+}
+/* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
+   birth-date selects in the card's own colors, light and dark. */
+.refund-card .coin-never,
+.refund-card .coin-checkout-pack {
+  justify-content: center;
+}
+.refund-card .coin-born select {
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  border: 1px solid var(--fd-line);
 }
