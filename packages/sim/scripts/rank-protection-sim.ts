@@ -143,7 +143,8 @@ function run(rate: number, on: boolean, seed: number) {
       ] as const) {
         const pts = g.change.points;
         if (pts !== null) rpMoved += Math.abs(pts);
-        if (pts !== null && pts < 0 && me.kind === "established") lostTo[opp.kind] += -pts;
+        // (Only to an account still new: a newcomer or smurf past its first N.games returns as an established player.)
+        if (pts !== null && pts < 0 && me.kind === "established" && isNew(opp)) lostTo[opp.kind] += -pts;
         if (me.kind === "newcomer" && isNew(me)) {
           if (pts !== null && pts < 0) fresh.lost[opp.kind] += -pts;
           if (pts === null && sc === 0) fresh.placementLost[opp.kind]++;
