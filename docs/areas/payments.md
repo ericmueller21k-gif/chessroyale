@@ -48,7 +48,17 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   home the next time the app opens (`chargebackNotice` in `/api/me` while `chargebacks` > `chargeback_seen`; **`POST /api/buy/notice`**).
   **The 2nd closes the account** in the same batch (`closed_at`, `closed_reason` "chargebacks", every session ended); its sign-in is
   refused by email (403, `BUY_LINES.closed`) and Google (`?signin=closed`, the same line on home) (`closedSignIn`, api.ts). The device isn't
-  banned. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
+  banned. **Others see a closed account as a deleted one** (Dec 2; [2026-12-02-closed-accounts.md](../decisions/2026-12-02-closed-accounts.md)):
+  no profile (404, "No such player."), out of friends' lists, requests, invites, blocks and the player search and refused as a target
+  (`friends.ts`: "No such player.", as for a deleted one), off every ladder and its count (`LEFT_OUT`, ranked-schema.ts), and
+  "Deleted account" in its opponents' 1 v 1 games and their downloads (`rankedSummary`, `rankedDownload`); its rows stay (they still count
+  toward a friend's caps), so a Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** as Delete account erases
+  it, by the Worker's 15-minute schedule (`eraseClosed`, account-data.ts; the oldest closing first, at most `erasePerRun` (5) a run, each in
+  its own batch; the live hub forgets it): from the closing's own minute on day 90, the moment Reopen stops. Its erase is
+  `deleteAccount` with an `EraseBy` whose first statement is its `payments_log` row ("erase", by `schedule`), written only while the account
+  is still closed past its 90 days and its fair-play case is as read; otherwise its `by` is NULL, which the table refuses, so the whole
+  batch is refused (a Reopen or another run meanwhile; a case changed meanwhile is read again once). A banned one keeps fair play's file
+  while the ban stands, as Delete account keeps it. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
   is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
   hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts.
 - **The email path** (PR 9; Eric, Dec 2): the coin screen's line asks players to email support with their order number. Support refunds
@@ -81,11 +91,19 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   (`hold_until` = now; the count stays, so the next refund or chargeback starts a new hold), **Reopen** (`closed_at` and `closed_reason`
   cleared, so it signs in again; while less than `PAYMENTS.closed.keepDays` (90) days have passed since the closing, the write alone
   deciding; the page says "before" that minute, else greyed with the date; its chargebacks stay counted, so another closes it again; at
-  its next sign-in it sees the chargeback message once more, for the 2nd that closed it, and its words still hold). **The log**
+  its next sign-in it sees the chargeback message once more, for the 2nd that closed it, and its words still hold), **Download data** and
+  **Erase** (Dec 2; `dataActions`, also on fair play's case page, posting here with `from=fairplay`; for a closed or banned account, which
+  can't sign in to Settings; greyed with why for an open account or a deleted one): Download answers the file "Download my data" gives
+  (`adminDownload`: `accountDownload` with the live hub's chat lines), for support to email to the account's verified owner (the confirm
+  says so), and logs it; Erase deletes it at once as Delete account does (`eraseAccount`: `deleteAccount` with an `EraseBy` guarded by
+  "still closed or banned", its fair-play case as read; refused meanwhile, read again once, else "Nothing was erased"), a banned one keeping
+  fair play's file, then back to the list (or the case page while fair play's file stays). **The log**
   (`payments_log`): who (`admin:<email>`), when, the account, what, and what it did, written only when the action changed something,
   always in the batch of the change it records: Lift hold's and Reopen's with the change, Refund everything's and Refund in full's in the
   first refund's batch, before any money is sent (so a request cut off there still names the admin), saying "Started on N purchases …
-  and not finished" or "pending" until the action ends, then what it did. Its details give days, never a time of day.
+  and not finished" or "pending" until the action ends, then what it did; Erase's with the erase (then the deleted account's, day only);
+  Download's before the file is made, though it changes nothing (it hands out everything kept about a person). Its details give days,
+  never a time of day.
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
   item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Not yet: Stripe (PR 8: the
@@ -193,8 +211,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- | --- |
 | `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | For good (as `deleted`'s once the account goes, without `ref`) |
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
-| `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`), when, the account, what (refund everything, refund in full, lift hold, reopen) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
-| `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account |
+| `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
+| `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
 
 ## Code
 
@@ -208,7 +226,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
 | The `purchase` kind: `leg.purchase`, `spendLegs`, `takeBackLegs` (a refund's or chargeback's coins), `leg.shopItemOut` (an item return), `HOLDINGS`, the merge and the erase | `packages/server/src/ledger.ts` |
 | Support's refund by order number (`POST /api/admin/payments/refund`; logged through `refundOrder`) | `packages/server/src/ops-admin.ts` |
-| The admins' Payments tab (`/admin/payments`): the lists, `findAccount`, `refundAll`, `refundOrder`, `liftHold`, `reopen`, `reopenRefusal`, the log | `packages/server/src/payments-admin.ts` (Refund everything's rule: purchases.ts `refundEverything`, `claimable`, `claimPurchase`) |
+| The admins' Payments tab (`/admin/payments`): the lists, `findAccount`, `refundAll`, `refundOrder`, `liftHold`, `reopen`, `reopenRefusal`, Download and Erase (`dataActions`, `dataRefusal`, `adminDownload`, `eraseAccount`; fair play's case page shows `dataActions` too: admin.ts), the log | `packages/server/src/payments-admin.ts` (Refund everything's rule: purchases.ts `refundEverything`, `claimable`, `claimPurchase`) |
+| A closed account erased after its 90 days (`eraseClosed`), and an erase by someone other than the player (`EraseBy`, `deleteAccount`'s `erasedBy`) | `packages/server/src/account-data.ts`; the Worker's schedule: `index.ts` `scheduled` |
+| A closed account seen as a deleted one: the profile (`publicProfile`), friends (`friendsState`, `friendsOnline`, `target`, `searchSql`), the ladders (`LEFT_OUT`), 1 v 1 games (`rankedSummary`, `rankedDownload`) | `accounts.ts`, `friends.ts`, `ranked-schema.ts`, `ranked.ts` |
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |
 | The delete confirmation's refundable offer | `packages/app/src/components/AccountData.tsx` |
 | The coin shop's spend | `packages/server/src/accounts.ts` (`buyItem`) |
@@ -218,7 +238,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 `PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `refundDays`, `commentMax`, `maxDraws`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
-`days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
+`days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
 
@@ -287,6 +307,17 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   JSON route logs too; the download (what and when, no admin) and deleting (Lift hold's, Reopen's and Refund everything's rows kept as
   `deleted`'s, the day only, in their details too, and no `op_id`). `e2e/fairplay.spec.ts`, "the admins' Payments tab" (computer): the tab from Fair play, Find,
   greyed Lift hold and Reopen with why, Refund everything cancelled then accepted, the note, greyed after, the log and the lists.
+- `packages/server/test/closed-accounts.test.ts` (Dec 2): the erase after 90 days (the moment before kept and Reopen still working; day 90
+  to the millisecond erased, Reopen refused; nothing anywhere names the account; the sales rows the deleted account's; the log row the
+  schedule's with only its day; again: nothing), the same rows gone as a twin's Delete account, two runs at once erase once, a Reopen
+  landing between the run's read and its batch refuses it, banned too (fair play's file kept, its log naming the schedule; a ban landing
+  mid-erase read again), `erasePerRun` a run oldest first, and wired into the Worker's schedule; Download and Erase (shown beside Reopen on
+  every account, greyed with why for an open or deleted one, each confirm's words; the file as the player's own, logged; an open account
+  refused; Erase of a closed account and again; a banned one from fair play's case page, its file kept, back to the case, greyed after;
+  refused when reopened meanwhile; a player's POST and another site's); others see a closed account as a deleted one (profile, friends'
+  lists, requests, invites, blocks, online, the search, a request, invite and block refused, the ladder and its count, 1 v 1 games and the
+  download's, all matching a deleted twin, and back after a Reopen). Each guard's removal fails its test (checked by hand, Dec 2).
+  `e2e/public-profile.spec.ts`, "a tap on another player's name…": a closed player's page answers 404 and shows "No such player.".
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
@@ -348,10 +379,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `refunded_cents` the pre-tax part of Stripe's amount, which includes tax; dedupe on `stripe_ref`, a UNIQUE index). Closing an account or
   starting a hold should expire its open checkout (as deleting does). The Payments tab's Refunds list names kind `dashboard` already.
 - **Done in PR 10:** the Payments tab's Refund in full (support's route), Refund everything, Lift hold, and Reopen within the 90 days.
-  **Still open (the director's call; not in PR 10's brief):** erasing a closed account once its 90 days pass (closed accounts are kept
-  until then, and Reopen greys after them); beside Reopen, **Download and Erase** for one closed or banned account (it can't sign in to
-  Settings, so it emails support for its data: the privacy page says so; the review's finding 4); and others see a closed account as a
-  deleted one (the design's words; not built).
+  **Done Dec 2** ([2026-12-02-closed-accounts.md](../decisions/2026-12-02-closed-accounts.md)): a closed account erased once its 90 days
+  pass, Download and Erase for a closed or banned account, and others seeing a closed account as a deleted one (all above). **For PR 8:**
+  when `chargeback()` answers `closed`, have the live hub forget the account (`liveHub(env).forgetAccount(id)`: its chat lines and
+  presence), as Delete account's route does; nothing closes an account before PR 8's webhook calls it.
 - **For PR 8 (Stripe):** refund an `unclaimed` purchase at once (found by its row's status, never by the credit's answer alone).
   Deleting an account expires its open Checkout Sessions (each is open up to 30 minutes). Send no `client_reference_id`: the credit
   matches on our row (session → account). If Stripe must carry something, the director's call is the purchase's `ref`; weigh first
