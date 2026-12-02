@@ -58,4 +58,4 @@ We never want you to feel like you lost ranked points unfairly (add this line bu
 - **The player-facing text** (Chess first in the Handbook, and the ranked screen's info), the director's draft for Eric:
   > **Rank Protection.** If you lose rating to a player we later confirm was cheating, you get every point back. New accounts are paired
   > with other new accounts whenever possible, even across a bigger rating gap, and if you do lose to a new account, it costs you fewer
-  > points. Every ranked point you lose should be lost fairly at the board, and if it wasn't, we give it back.
+  > points. Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.
