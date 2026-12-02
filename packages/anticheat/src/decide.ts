@@ -63,7 +63,8 @@ const counted = (g: Pick<DuelGameInput, "moves">) => g.moves.filter((m) => duelS
  * A pooled player's ranked 1 v 1 pool games read again (after each pool game is checked; the same rules the pool sim ran). `games`: their
  * games since they were pooled (any order; the lock reads the newest `duel.windowGames`, the release as many as it needs); `rating`: their 1 v
  * 1 rating when pooled (the pool sim: the live one made no difference, and the one a release restores is the simpler to keep); `pricing`:
- * their pool games still waiting for Maia's prices (the release waits).
+ * their pool games still waiting for Maia's prices (the release waits). The lock reads 1 v 1's last `windowDays`; the release reads every
+ * pool game given, however old (the delta review's D1: at 68% short sides, ten solid games take about 31 pool games).
  *   - Locked already: nothing (a person decides).
  *   - **The lock** (any mode's pooling): the games at `lockTimes` times the review bars reach review.
  *   - **The release** (1 v 1's pooling, not a second one): the newest `release.games` solid games (each with `release.minCounted` counted
@@ -87,7 +88,9 @@ export function poolRead(games: readonly DuelGameInput[], rating: number | null,
   if (window.length < s.release.games) return { ...out, action: "none", why: `${window.length} of ${s.release.games} solid pool games` };
   if (waitingDeep) return { ...out, action: "none", why: "pool games waiting for the deep check" };
   if (pricing) return { ...out, action: "none", why: "pool games waiting for prices" };
-  const clean = duelLevel(window, rating, now, { ...d, windowGames: s.release.games });
+  // (Every solid pool game since the pooling, however old: a pooled player who plays less than about a ranked game a day must still get
+  // out (the delta review's D1). The lock above keeps 1 v 1's `windowDays`.)
+  const clean = duelLevel(window, rating, now, { ...d, windowGames: s.release.games, windowDays: Infinity });
   if (clean.level !== "none") return { ...out, clean, action: "none", why: `pool games at ${clean.level}` };
   return { ...out, clean, action: "release", why: `released: ${s.release.games} clean pool games` };
 }

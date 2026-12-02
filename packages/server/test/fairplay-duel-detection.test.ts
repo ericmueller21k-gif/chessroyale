@@ -821,6 +821,16 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(await s.sql.first(`SELECT 1 AS n WHERE ${RELEASE_WATCH("?1", "?2")}`, s.ann.id, T0)).toBeTruthy();
   });
 
+  it("the release reads every pool game since the pooling: ten solid games four days apart release (the delta review's D1)", async () => {
+    // (36 days from the first to the last: before, the release read only the last 30 days, so a player who plays this rarely never got out.)
+    const s = await pooled(T0);
+    const DAY = 24 * 60 * MIN;
+    for (let k = 0; k < FAIRPLAY.anticheat.release.games; k++) await poolGame(s, 160 + k, T0 + (k * 4 + 1) * DAY, "human");
+    expect(FAIRPLAY.anticheat.release.games * 4 - 4).toBeGreaterThan(FAIRPLAY.duel.windowDays);
+    expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat", reason: expect.stringMatching(/released: 10 clean pool games/) });
+    expect((await ev(s.sql, s.ann.id)).length).toBe(FAIRPLAY.anticheat.release.games);
+  });
+
   it("short games never count toward the release, and never stand in its way: the newest ten solid pool games are read (the #1139 review's M2)", async () => {
     const s = await pooled(T0);
     // (Twelve games, every third a short one: eight solid, not yet. Before, a short one among the newest ten started the count again.)

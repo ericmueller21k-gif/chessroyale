@@ -1059,15 +1059,14 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
 
 /**
  * A player's checked games as core's duelLevel reads them: the newest first, ended after `since` (the case's last decision weighed the
- * rest). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
+ * rest) and within the last `days` (1 v 1's `windowDays`; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
  * not one the program failed to price (the delta review's N3: a side it can't price would hold the level for as long as it's in the window).
  */
-export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = FAIRPLAY.duel.windowGames): Promise<DuelGameInput[]> {
-  const d = FAIRPLAY.duel;
+export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = FAIRPLAY.duel.windowGames, days: number = FAIRPLAY.duel.windowDays): Promise<DuelGameInput[]> {
   const rows = await sql.all<GameRow>(
     `SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND checked IS NOT NULL ORDER BY ended_at DESC LIMIT ?4`,
     userId,
-    Math.max(since, now - d.windowDays * DAY),
+    Number.isFinite(days) ? Math.max(since, now - days * DAY) : since,
     now,
     max * 2,
   );
@@ -1167,13 +1166,16 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
  * or, for a player 1 v 1 pooled (the row's `mode`), the release after `release.games` solid, deep-checked pool games read clean together
  * (setCase undoes the pool's rating changes). A second pooling is never released on its own, and a locked player's games aren't read.
- * Read at the rating they had when pooled. The newest `release.read` pool games are read, so short games can be passed over.
+ * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games
+ * can be passed over and a player who plays rarely still gets out (the delta review's D1).
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
   if (pool.lockedAt !== null) return "none";
   const pricing = { n: 0 };
-  const games = await duelInputs(sql, userId, now, pool.since, pricing, FAIRPLAY.anticheat.release.read);
+  // (Every pool game since the pooling, however old: the release mustn't need ten solid games within 30 days (the delta review's D1); the
+  // lock still reads only the last `windowDays` of them, in poolRead.)
+  const games = await duelInputs(sql, userId, now, pool.since, pricing, FAIRPLAY.anticheat.release.read, Infinity);
   const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
   const read = poolRead(games, rating, now, { again: pool.again, locked: false, mode: pool.mode }, pricing.n);
   if (read.action === "lock" && (await lockPool(sql, userId, now))) {

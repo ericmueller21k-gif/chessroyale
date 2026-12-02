@@ -94,6 +94,24 @@ describe("a pooled player's pool games", () => {
     expect(poolRead([...clean(s.release.games - 1), engineGame(30), humanGame(31, 4)], 1500, NOW, pooled).action).not.toBe("release");
   });
 
+  it("the release reads every pool game since the pooling, however old; the lock keeps 1 v 1's 30 days (the delta review's D1)", () => {
+    // (Ten solid games four days apart: 36 days from the first to the last. Before, only the last 30 days were read: never out.)
+    const now = 60 * DAY;
+    const spread = Array.from({ length: s.release.games }, (_, i) => humanGame(i, 24, { at: now - i * 4 * DAY }));
+    expect(spread.at(-1)!.at).toBeLessThan(now - d.windowDays * DAY);
+    expect(poolRead(spread, 1500, now, pooled)).toMatchObject({ action: "release", solid: s.release.games });
+    // (The ten are read together, however old: engine games among them past 30 days still keep them in. Before, the clean read saw only
+    // the last 30 days' eight and released them.)
+    const mixed = spread.map((g, i) => (i >= s.release.games - 2 ? engineGame(i, 24, { at: g.at }) : g));
+    const r = poolRead(mixed, 1500, now, pooled);
+    expect(r).toMatchObject({ action: "none", solid: s.release.games });
+    expect(r.clean!.level).not.toBe("none");
+    // (Engine games older than 30 days never lock anyone; the same games within them do.)
+    const old = [engineGame(1, 24, { at: now - 40 * DAY }), engineGame(2, 24, { at: now - 36 * DAY }), engineGame(3, 24, { at: now - 32 * DAY })];
+    expect(poolRead(old, 1500, now, pooled)).toMatchObject({ action: "none", lock: { level: "none" } });
+    expect(poolRead(old.map((g) => ({ ...g, at: g.at + 20 * DAY })), 1500, now, pooled).action).toBe("lock");
+  });
+
   it("waits for the deep check's read of each, and for prices", () => {
     const games = clean(s.release.games);
     games[3] = { ...games[3]!, deep: undefined, deepWait: true };
