@@ -301,42 +301,48 @@ function moonRide(r: number): Buf {
   });
 }
 
-/** Hollow's Bulb: a bulb's electric hum that flickers, a soft crackle of the filament at each flicker. */
-function hollowBulb(r: number): Buf {
-  /** The flickers: when, how long, how far down (1: out). */
-  const dips = [
-    [0.17, 0.035, 0.75],
-    [0.215, 0.02, 0.55],
-    [0.53, 0.05, 0.85],
-    [0.6, 0.025, 0.6],
-    [0.83, 0.03, 0.7],
-  ] as const;
+/**
+ * Hollow's Smog (Eric, Dec 2: the bulb is gone, "replaced with the Cloud"; PR #1055: a small dark cloud of his board smoke, bobbing,
+ * its billows churning, its wisps curling, a few tiny glints): a soft, gloomy whoosh that swells and settles once a second over a low
+ * rumble, a quicker curl of smoke through it, and three faint glints (E minor: E6, G6, B6). No hum, no crackle.
+ */
+function hollowSmog(r: number): Buf {
   return loop(r, 31, (lay, next) => {
-    const hum = tone(r, 1, () => 1, []).map((_, i) => {
-      const t = i / r;
-      let v = 0;
-      for (let h = 1; h <= 10; h++)
-        v +=
-          (Math.sin(TAU * 60 * h * t + h) * (h < 3 ? 0.2 * h : 1)) / h ** 0.5;
-      let level = 1;
-      for (const [at, d, depth] of dips)
-        if (t >= at && t < at + d)
-          level = Math.min(
-            level,
-            1 - depth * Math.sin((Math.PI * (t - at)) / d),
-          );
-      return v * level;
-    });
-    lay(0, lp(hum, r, 1400), 0.5);
-    // (Its buzz: a little bright noise pulsing at 120 Hz, the mains' beat.)
-    const buzz = bp(hiss(r, 1, next), r, 2600, 2).map(
-      (v, i) => v * Math.abs(Math.sin((TAU * 60 * i) / r)),
+    // (Every swell and sweep is once or twice a second: it repeats with no seam.)
+    const swell = (t: number) => 0.5 - 0.5 * Math.cos(TAU * t);
+    lay(
+      0,
+      lp(hiss(r, 1, next), r, 220).map(
+        (v, i) => v * (0.7 + 0.3 * swell(i / r)),
+      ),
+      0.8,
     );
-    lay(0, buzz, 0.12);
-    for (const [at] of dips) {
-      lay(at, tick(r, next, 0.012, 1800, 1.5, 0.003), 0.6);
-      lay(at + 0.006, tick(r, next, 0.01, 2700, 2, 0.002), 0.35);
-    }
+    const billow = sweep(hiss(r, 1, next), r, (t) => 280 + 320 * swell(t), 0.8);
+    lay(
+      0,
+      billow.map((v, i) => v * (0.5 + 0.5 * swell(i / r))),
+      0.9,
+    );
+    const curl = sweep(
+      hiss(r, 1, next),
+      r,
+      (t) => 450 + 250 * Math.sin(TAU * 2 * t),
+      1.2,
+    );
+    lay(0, curl, 0.35);
+    for (const [at, f] of [
+      [0.21, 1318.5],
+      [0.58, 1568],
+      [0.86, 1975.5],
+    ] as const)
+      lay(
+        at,
+        ring(r, f, 0.09, [
+          [1, 1],
+          [2.01, 0.1],
+        ]),
+        0.06,
+      );
   });
 }
 
@@ -664,7 +670,7 @@ const MAKERS: Record<
 > = {
   "riding-chirp": { kind: "steps", lengthS: 0.16, count: 4, make: chirpRide },
   "moon-ride": { kind: "loop", make: moonRide },
-  "hollow-bulb": { kind: "loop", make: hollowBulb },
+  "hollow-bulb": { kind: "loop", make: hollowSmog },
   "smudgy-brush": { kind: "loop", make: smudgyBrush },
   "alfil-howdah": { kind: "loop", make: alfilHowdah },
   "balloon-pup": { kind: "loop", make: balloonPup },
