@@ -3981,9 +3981,26 @@ export const RANKED_1V1 = {
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
    * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more
-   * than `clockShare` of what its clock has left).
+   * than `clockShare` of what its clock has left). An engine that hasn't answered `stallMs` past its think (an error, a paused or
+   * hung worker) is given up on, and the bot plays a legal move at random, as a resident does while Maia is down.
+   *
+   * `draw`: how the bot answers your draw offer (Eric, Dec 2: a bot that never answered locked the game;
+   * docs/decisions/2026-12-02-bot-draw-offer.md; `botTakesDraw` in @chessroyale/chess/duel). It answers `answerMs` after the offer,
+   * as a person might, from a quick look by its Stockfish (`evalNodes`) if that's back by then, else from the material on the board.
+   * Its expected score (0 to 1, 0.5 level; Stockfish's WDL, so 0.06 is about half a pawn): it takes the draw when clearly worse (below
+   * 0.5 − `behind`) at any point; once `fromPly` plies are played, when level or worse (below 0.5 + `level`); with `fewPieces` or fewer
+   * pieces besides kings and pawns, when no better than `fewLevel` above level. Otherwise it declines, so in the opening it plays on. With no
+   * look in time: behind by `behindMaterial` or more (pawn 1, knight and bishop 3, rook 5, queen 9), or at most 1 ahead with few pieces once
+   * `fromPly` plies are played.
    */
-  bot: { maiaMin: 600, maiaMax: 2500, thinkMs: [600, 2600] as readonly [number, number], clockShare: 0.05 },
+  bot: {
+    maiaMin: 600,
+    maiaMax: 2500,
+    thinkMs: [600, 2600] as readonly [number, number],
+    clockShare: 0.05,
+    stallMs: 4000,
+    draw: { answerMs: [600, 1100] as readonly [number, number], evalNodes: 40_000, behind: 0.2, level: 0.06, fromPly: 30, fewPieces: 4, fewLevel: 0.12, behindMaterial: 3 },
+  },
 };
 
 /**
