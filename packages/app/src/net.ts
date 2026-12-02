@@ -80,7 +80,8 @@ import {
 } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, Phase, RushView, DodgeRun, SimulView, Standing, VoteView } from "./game.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
-import { account } from "./account.ts";
+import { account, noteGuestCrowdPlayed } from "./account.ts";
+import { openSignUp } from "./signup-prompt.ts";
 import { crumb } from "./problems.ts";
 import { trackCamo } from "./camo.ts";
 import { evalBarOn } from "./prefs.ts";
@@ -724,6 +725,11 @@ export class NetMatch implements GameView {
         if (m.ended) return this.goneNow("ended");
         // Banned for fair play: the ban notice, with its appeal.
         if (m.banned) showBanNotice();
+        // (A guest's 50 v 50 today was played already, Dec 2: Solo queue greys, and the sign-up prompt.)
+        if (m.signUp) {
+          noteGuestCrowdPlayed();
+          openSignUp();
+        }
         this.error = m.message;
         this.closed = true;
         return this.emit();
