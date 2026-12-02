@@ -12,8 +12,10 @@ The review of #1139 (`review.md` on `review/anticheat-unify`) and the director's
   Squads and the crowd share one mode ("crowd"): one score and one table read them both, so a separate name would change nothing.
 - **M2: the release reads the newest 10 solid games**, passing short ones over (and games the deep check gave up on); a game it still means
   to read holds the release. The newest 60 pool games are read for it (`release.read`; the sim keeps as many, where it kept 10). Real games' share of short sides was measured with the game's own
-  judge on Lichess games (`reports/duel-short-games.md`), and the pool sim reran with each game's counted moves drawn from it
-  (`reports/anticheat-pool.md`).
+  judge on Lichess games (`reports/duel-short-games.md`: 68% of 1,120 sides are short), and the pool sim reran with each game's counted
+  moves drawn from it (`reports/anticheat-pool.md`): honest players released after a median 30 pool games (6 days), 1.6 per 1,000 pooled,
+  none locked. A solid game at 8 counted moves would make it 19 games (4 days) but free three times as many release gamers: 12 stays,
+  and the director decides.
 - **M3: a pooled ticket's wait for a resident is drawn per ticket from 2 to 8 s** (`residentAfterMs`), by the ticket's id: nothing stored,
   the same on every batch. A setting can't draw, so `queue.ts` gained the five-line `residentWaitMs`.
 - **m1: `closePool` is one batch whose every write needs the row**, rather than the brief's `DELETE … RETURNING` first: the same effect,

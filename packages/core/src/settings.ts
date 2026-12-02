@@ -5454,8 +5454,9 @@ export const FAIRPLAY = {
      * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
      * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
      * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
-     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 92% of pooled engine users still
-     * cheating there locked (median 4 pool games); 2.5 if a run shows an honest player locked at 2. Past Maia's range only the starting
+     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
+     * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
+     * player locked at 2. Past Maia's range only the starting
      * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
      * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
      */
@@ -5465,7 +5466,8 @@ export const FAIRPLAY = {
      * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
      * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
      * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
-     * sim's release gamers). 10 sent the fewest honest players to a person (108 against 163 at 7), for about a day more in the pool. On
+     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
+     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
      * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
      * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
      * that share (40: 82%).

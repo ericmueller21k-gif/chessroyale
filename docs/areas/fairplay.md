@@ -29,7 +29,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **1 v 1's release** (a "1v1" row): their newest `release.games` (10) *solid* pool games (`release.minCounted` (12) counted moves each
     and the deep check's read) below watch together, nothing waiting for prices or the deep check. Short games (a resignation, a quick
     loss, a decided game, one the deep check gave up on) are passed over: never counted and never in the way (before, one short game among
-    the newest 10 started the count again). The newest `release.read` (60) pool games are read for it.
+    the newest 10 started the count again). The newest `release.read` (60) pool games are read for it. With real games' length (68% of
+    sides short) the sim releases honest players after a median 30 pool games, 6 days (`reports/anticheat-pool.md`).
   - **The crowd's release** (a "crowd" row, a first pooling): the pool tab's "Looks human now" (core `looksHuman`, `FAIRPLAY.release`:
     their newest 10 pooled matches of 8+ counted moves, each deep-checked, human together) applied automatically after each recorded
     match and deep re-check (`crowdPoolAct`, `reports/fairplay-release.md`: 29 to 88% of honest players within 20 matches, none of the
