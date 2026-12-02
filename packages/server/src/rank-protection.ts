@@ -20,8 +20,11 @@
  *     nor, in 1 v 1, for a game they played while in the silent pool after their row's record was taken (a 1 v 1 release puts their 1 v 1
  *     rank back to that record, and a ban means they're a cheater too; a game before it is paid: the delta 3 review's R1). 50 v 50 pays
  *     a player pooled then as anyone (the #1139 delta review): no release puts crowd rank points back (a pooled player's crowd results
- *     move their points as anyone's), and the crowd's release is automatic now, so a victim in a pool match is often an honest player
- *     released later. Their hidden rating, record and placements stay as played. A pooled player
+ *     move their points as anyone's). The crowd's release is one look, which frees few part-time engine users (87 and 91 in 1,000 in
+ *     the sim; a look after every match freed 465 and 554), so most stay pooled, unbanned, until a person decides, as do players
+ *     pooled from a review. Most of a pool match's victims are such engine users, and `honest` pays them too, as a banned player's
+ *     pool-match victims: harmless while pooled players stay off the leaderboards and a later ban holds their results (the #1139
+ *     delta 2 review). Their hidden rating, record and placements stay as played. A pooled player
  *     paid for an earlier 1 v 1 game keeps it through a release (the pool's saved rank gains it too). A row waits while its player has
  *     no rank in that mode yet (still in placements).
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).

@@ -19,8 +19,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   pooled them (`decide.ts`, `fairplay-pool.ts`):
   - **Pooled** quietly (`setCase` opens the pool's row, `fairplay-pool.ts`: when, the `mode` that pooled them ("1v1", "crowd", or none: a
     person's, evasion's, a pooling from a review, a row adopted from before Dec 2), a second pooling, the lock, their 1 v 1 record then).
-    Ranked 1 v 1 pairs them only with other pooled players or with a resident in range, at once, as a resident takes anyone's ticket (no
-    wait: any wait was slower than ranked's 0 s median, a tell; the delta review's D3; matchmaking.md); every other queue as the engine
+    Ranked 1 v 1 pairs them only with other pooled players or with a resident in range, as a resident takes anyone's ticket (no wait of
+    the pool's own, a tell; the delta review's D3; a pooled new account after `crossAfterMs`, as an honest one: the delta 2 review;
+    matchmaking.md); every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles).
   - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars (core `duelLockSettings`,
@@ -69,8 +70,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   not Squads yet (a named follow-up: open items). Not a banned opponent, nor a 1 v 1 game they played in the silent pool after its row's
   record was taken (after `MAX(since, snap_at)`, the bound a release undoes from), or one with an `undone` event: a 1 v 1 release puts
   their 1 v 1 rank back to that record. 50 v 50 pays a player pooled then as anyone: no release puts crowd
-  rank points back (a pooled player's crowd results move their points as anyone's), and the crowd's release is automatic, so a pool
-  match's victim is often an honest player released later (the #1139 delta review). Residents are paid as anyone: they count everywhere
+  rank points back (a pooled player's crowd results move their points as anyone's). The crowd's one look frees few part-time engine users
+  (87 and 91 in 1,000), so most stay pooled, unbanned, until a person decides, as do players pooled from a review: most of a pool match's
+  victims are such engine users, paid as a banned player's victims too, which is harmless while pooled players stay off the leaderboards and
+  a later ban holds their results (the #1139 delta 2 review). Residents are paid as anyone: they count everywhere
   a player counts. One row a player, match and banned player (the unique key), so two banned players in one
   match each give back their own, and a second ban decision or a retry pays nothing more. The 15-minute schedule lists again
   (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result

@@ -53,28 +53,37 @@ export const PAIR_BY_RATING: MatchRules = {
       .filter(duelTicketComplete)
       // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
       .filter((t) => !(Number(t.info?.notBefore) > now))
-      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.pool === true || t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
-    return pairUp(entries, now, RANKED_1V1, poolMayMeet).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
+    return pairUp(entries, now, RANKED_1V1, poolMayMeet, residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
 /**
- * A ticket's rated games (Rank Protection's new accounts, core pairUp); a ticket from before Dec 2 has none: established. A pooled or
- * resident ticket counts none either (the review of #1143, 4): the pool's own rules pair them (poolMayMeet), so a new account in the
- * pool still meets a resident in a busy queue, and a resident takes anyone.
+ * A ticket's rated games (Rank Protection's new accounts, core pairUp); a ticket from before Dec 2 has none: established. A resident's
+ * counts none (a resident is established, whoever it meets). A pooled ticket keeps its games, so a pooled new account waits for a
+ * resident as an honest new account does (the #1139 delta 2 review: counting none paired it at once, where an honest one waits
+ * `crossAfterMs`, a tell), and `residentTakes` keeps a busy queue from stranding it.
  */
 const ticketGames = (g: unknown): number | undefined => (typeof g === "number" && Number.isFinite(g) && g >= 0 ? g : undefined);
 
 /**
  * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2): a pooled player (the ticket's `pool`, set by the server from the account
- * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait: a resident in range takes a
- * pooled ticket as it would anyone's (pairUp: the longest-waiting first, the closest rating), and two pooled players in line meet as any
- * two players do. Any wait would be slower than ranked's 0 s median, a tell (the #1139 delta review's D3). Everyone else meets everyone
- * else, residents included.
+ * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait of its own: a resident in
+ * range takes a pooled ticket as it would anyone's (pairUp: the longest-waiting first, the closest rating; a pooled new account after
+ * `crossAfterMs`, as an honest one meets an established player: residentTakes), and two pooled players in line meet as any two players
+ * do. Any wait of the pool's own would be slower than an honest player's, a tell (the #1139 delta review's D3). Everyone else meets
+ * everyone else, residents included.
  */
 export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: boolean; resident: boolean }): boolean {
   return a.pool === b.pool || (a.pool ? b.resident : a.resident);
 }
+
+/**
+ * A resident takes a pooled player across Rank Protection's kinds (a pooled new account, core pairUp) after `crossAfterMs` as it takes
+ * an honest new account, but whatever else the resident could do: a pooled player meets nobody but the pooled and residents, so the
+ * usual test (the resident has nobody of its own kind in range) would strand them in any busy queue (the #1139 delta 2 review).
+ */
+export const residentTakes = (a: { pool: boolean }, b: { resident: boolean }): boolean => a.pool && b.resident;
 
 /** A ranked 1 v 1 ticket that carries its player (an account id and the player as the game shows them). */
 export function duelTicketComplete(t: Ticket): boolean {

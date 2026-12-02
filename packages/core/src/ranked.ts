@@ -377,9 +377,17 @@ const sameOwner = (a: PairingEntry, b: PairingEntry) => a.uid === b.uid || (!!a.
  * Rank Protection (Eric, Dec 2: "we try to avoid pairing proven accounts with new ones. New pairs with new even if rank disparity is
  * higher between them"; RANKED_1V1.newAccounts): a new account (isNewAccount) meets another new one within the range plus `widen`, and
  * an established player another established one within the range. A new account and an established one meet only when neither has
- * anyone of their own kind in range now and the longer wait is `crossAfterMs` or more.
+ * anyone of their own kind in range now and the longer wait is `crossAfterMs` or more. `anyKind(a, b)` (the server's: a fair play
+ * resident for a pooled player, who can meet nobody else) lets `b` take `a` across kinds after `crossAfterMs` whatever else `b` could
+ * do: `a` still meets their own kind first.
  */
-export function pairUp<T extends PairingEntry>(entries: readonly T[], now: number, s: Settings = RANKED_1V1, may: (a: T, b: T) => boolean = () => true): [T, T][] {
+export function pairUp<T extends PairingEntry>(
+  entries: readonly T[],
+  now: number,
+  s: Settings = RANKED_1V1,
+  may: (a: T, b: T) => boolean = () => true,
+  anyKind: (a: T, b: T) => boolean = () => false,
+): [T, T][] {
   const waiting = [...entries].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   const taken = new Set<string>();
   const pairs: [T, T][] = [];
@@ -409,7 +417,7 @@ export function pairUp<T extends PairingEntry>(entries: readonly T[], now: numbe
   for (const a of waiting) {
     if (taken.has(a.id)) continue;
     // (Their own kind first; else the other kind, only someone with nobody of their own kind in range either.)
-    const best = closest(a, false) ?? closest(a, true, lonely);
+    const best = closest(a, false) ?? closest(a, true, (b) => anyKind(a, b) || lonely(b));
     if (!best) continue;
     taken.add(a.id);
     taken.add(best.id);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CAPACITY, TOWN_TABLES, rankView } from "@chessroyale/core";
+import { CAPACITY, RANKED_1V1, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_BY_RATING, QueueCore, queueName, type QueueConfig } from "../src/queue.ts";
@@ -206,9 +206,10 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(t.admit(T0, 0, PAIR_BY_RATING).map((g) => g.tickets.map((x) => x.info?.uid))).toEqual([["p4", "r4"]]);
   });
 
-  it("a pooled new account still meets a resident in a busy queue: pooled and resident tickets count no games, so the pool's rules pair them (the review of #1143, P4)", () => {
+  it("a pooled new account still meets a resident in a busy queue: after crossAfterMs, whatever else the resident could do (residentTakes; the review of #1143, P4; #1139's delta 2 review)", () => {
     const q = new QueueCore(cfg(), T0, nextId);
-    // A pooled account with 3 rated games (new) waits 25 s; then a resident and an established player join, all near one rating.
+    // A pooled account with 3 rated games (new) waits 25 s; then a resident and an established player join, all near one rating: the
+    // resident could meet the established player, its own kind, but takes the pooled one (who can meet nobody else).
     const fresh = q.enqueue(null, T0, { ...info("fresh", 1500), games: 3, pool: true });
     const late = T0 + 25_000;
     // (Its app asks again, as it does every few seconds: the ticket stays in line.)
@@ -222,6 +223,24 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     q2.enqueue(null, T0, { ...info("newbie", 1500), games: 2 });
     q2.enqueue(null, T0, { ...info("rez2", 1500), games: 400, resident: true });
     expect(q2.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+  });
+
+  it("an honest and a pooled new account, each alone with a resident, pair at crossAfterMs (20 s) and not before: the pool's search is as long as anyone's (#1139's delta 2 review)", () => {
+    const cross = RANKED_1V1.newAccounts.crossAfterMs;
+    for (const pool of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const n = q.enqueue(null, T0, { ...info("newbie", 1500), games: 3, ...(pool ? { pool: true } : {}) });
+      const r = q.enqueue(null, T0, { ...info("rez", 1510), games: 400, resident: true });
+      for (const at of [T0, T0 + cross / 2, T0 + cross - 1]) {
+        // (Both apps ask again every few seconds, as they do: the tickets stay in line.)
+        q.enqueue(n.id, at);
+        q.enqueue(r.id, at);
+        expect(q.admit(at, 0, PAIR_BY_RATING), `${pool ? "pooled" : "honest"} at ${at - T0} ms`).toEqual([]);
+      }
+      q.enqueue(n.id, T0 + cross);
+      q.enqueue(r.id, T0 + cross);
+      expect(q.admit(T0 + cross, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid)), pool ? "pooled" : "honest").toEqual([["newbie", "rez"]]);
+    }
   });
 
   it("the silent pool read again on each ask: a ticket made before the account was pooled (or released) is dropped, so the next ask makes one as it is now", () => {

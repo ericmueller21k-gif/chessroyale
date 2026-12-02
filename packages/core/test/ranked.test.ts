@@ -447,6 +447,10 @@ describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)",
     expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40), e("est2", 1560, 40)], now))).toEqual([["est", "est2"]]);
     // Tickets with no games (from before Dec 2) pair as established players, as before.
     expect(ids(pairUp([e("a", 1500, undefined), e("b", 1550, undefined)], now))).toEqual([["a", "b"]]);
+    // `anyKind` (the server's: a resident for a pooled player): after crossAfterMs, whatever else "est" could do; never before.
+    const anyKind = (a: { id: string }, b: { id: string }) => a.id === "n1" && b.id === "est";
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs - 1), e("est", 1550, 40), e("est2", 1560, 40)], now, undefined, undefined, anyKind))).toEqual([["est", "est2"]]);
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40), e("est2", 1560, 40)], now, undefined, undefined, anyKind))).toEqual([["n1", "est"]]);
   });
 });
 
