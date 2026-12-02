@@ -22,7 +22,13 @@ only pool until more games are played to confirm or auto release".
    - **Auto-release** after **7 to 10 clean games** (Eric, Dec 2: "7-10 is fine. Honest players will get slaughtered by cheaters, then we
      move them back and reward them back their lost points, no harm done"; the exact number in that range from the real-games data), quietly back to the
      normal pool, **rating changes from pool games undone** on release; a pool game against a later-confirmed cheater feeds points-back.
-   - Confirmation: more games past a higher bar → a person's review → ban (never automatic).
+   - **Locked in the pool (Eric, Dec 2):** "if a cheater is a cheater, I'm almost certain they will cheat harder to win vs other
+     cheaters, not turn it off, so what we should really do is also observe those in the pool ... and if they continue to cheat, and reach
+     the next threshold of near certainty, they are stuck there forever unless manually removed even if they turn it off." So: pool games
+     keep being scored; past a near-certainty bar the player is **locked** in the pool (no auto-release, even after clean games); only a
+     person can remove them. The case still goes to a person for a ban decision and the appeal stays open.
+   - Confirmation: the locked case is reviewed by a person for a ban (a ban is never automatic).
+   - **Terms:** say plainly that matchmaking may pair players we suspect of cheating with each other (no signals named).
 4. One package (`packages/anticheat`, or the private repo if Eric has made it), one settings block, one case page showing every mode.
    The 50 v 50 suspicion score retires once the sim shows the new scorer at least as good.
 
