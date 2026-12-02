@@ -37,6 +37,13 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => {
   if (e.touches.length > 1) e.preventDefault();
 }, { passive: false });
+// No browser menu on the game's drawings (Eric, Dec 2: a right-click in Chess Town said "Save image as", "like every screen is just an
+// image"): the town, the board's pieces, the art and the GIF-like sprites are canvases, images and SVG, and a right-click or a long
+// press on them does nothing, as in any game. Text, links and fields keep the browser's menu (copy, paste, open in a new tab).
+document.addEventListener("contextmenu", (e) => {
+  const t = e.target;
+  if (t instanceof Element && t.closest("canvas, img, svg, video")) e.preventDefault();
+});
 
 // A ban means you can't sign in (Eric, Nov 13; ban.ts): every answer the page gets is looked at for the server's ban answer, from
 // the first request on; a device that remembers the ban asks the server once whether it still holds.

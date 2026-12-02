@@ -4225,6 +4225,16 @@ export const SQUADS_LOBBY = {
 export const GOD_KING_SHOP = false;
 
 /**
+ * The God King's Last Stand warning, as the blundered move lands (the red "??"): ours, made in code (app: `god-king-sounds.ts`). It
+ * replaced a CC0 8-bit alarm and copies its four warbling beeps over an impact, with the harsh top taken out (Eric, Dec 2: "turn it to
+ * about half of the volume it is now ... a little obnoxiously loud"; "They should just be trying to match what we already have").
+ * - `sound`: "W4", the faithful copy (Eric, Dec 2: "W4 is good", of W4, W5 a touch rounder and W6 a touch lower).
+ * - `level`: its loudness, where 1 is half the old alarm's as the ear weighs it (6 dB down), a little under a move's knock. Louder or
+ *   softer: this one number (0.7 is 3 dB down).
+ */
+export const GOD_KING_WARN: { readonly sound: "W4"; readonly level: number } = { sound: "W4", level: 1 };
+
+/**
  * The shop's Chat packs tab (Eric, Nov 8: "the chat packs go away"). Off hides the tab and every pack in the shop, and the
  * quick-chat picker offers only the free default lines. Nothing is deleted: owned packs still send (their lines work for
  * whoever has them), and the server keeps its records and purchase code.
@@ -4388,11 +4398,14 @@ export const PAYMENTS = {
    * A closed account (the 2nd chargeback; the design's section 4 and call 5): its data is kept `keepDays` days so an admin's Reopen
    * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
    * Once they pass, the Worker's 15-minute schedule erases it as "Delete account" erases it (account-data.ts eraseClosed, Dec 2):
-   * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits.
+   * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits. Its email and Google id are kept
+   * hashed from the closing until `barYears` years after that erase (purchases.ts `closed_identities`, Dec 2), so a new account made with either can't buy
+   * (it plays as any other): as long as the sales records that hold its chargebacks (the privacy policy's 7 years).
    */
   closed: {
     keepDays: 90,
     erasePerRun: 5,
+    barYears: 7,
   },
   /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
   admin: {
@@ -5078,6 +5091,25 @@ export const RIDE_SOUND = {
     "boingo-pogo": { kind: "steps", level: 0.3, boings: [0, 0.245, 0.49, 0.735], lengthS: 0.245, on: "takeoff" },
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
+    // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
+    // made); Eric's OK on these eight. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane wait for his
+    // second listen: docs/decisions/2026-12-02-ride-sounds-all.md.)
+    /** Moon's Ride: its sparkle only (Eric: "Just the sparkly is enough"). */
+    "moon-ride": { kind: "loop", rate: 1 },
+    /** Hollow's Smog (the ride's id is still the bulb's): a round, low rumble breathing, a gust, faint glints; no hiss. */
+    "hollow-bulb": { kind: "loop", rate: 1 },
+    /** Giraffe Gallop: the gallop only. */
+    "jefferson-giraffe": { kind: "loop", rate: 1 },
+    /** Rodeo Bull: the bucking stomps only. */
+    "rodeo-bull": { kind: "loop", rate: 1 },
+    /** The Log Roller: the log rolling, its stub knocking round, quick feet. */
+    "log-roller": { kind: "loop", rate: 1 },
+    /** Brush Ride: two strokes, up and back, one a square (Eric: "the pace of you moving tile to tile"), each over its whole step. */
+    "smudgy-brush": { kind: "steps", level: 0.3, boings: [0, 0.09], lengthS: 0.09, on: "start" },
+    /** Cheetah Shoes: a soft sneaker's tap a square (45 ms a square: RIDES.speed), as the shoe lands. */
+    "cheetah-shoes": { kind: "steps", level: 0.3, boings: [0, 0.09, 0.18, 0.27], lengthS: 0.09, on: "landing" },
+    /** Pen Pony: a hollow wooden clip-clop a square, as the knight lands from its skip. */
+    "pen-pony": { kind: "steps", level: 0.3, boings: [0, 0.14, 0.28, 0.42], lengthS: 0.14, on: "landing" },
   } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
 } as const;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */
@@ -5086,8 +5118,11 @@ export const RIDE_SOUND = {
  * `synth`: made in code, not a file: a boss's own synthesized sound (`birdie`: his train run, looped where birdie-sounds.ts says).
  */
 export type RideLoopSound = { readonly kind: "loop"; readonly rate: number; readonly bright?: boolean; readonly synth?: "birdie" };
-/** A ride with a one-shot on every step (RIDE_SOUND). */
-export type RideStepSound = { readonly kind: "steps"; readonly level: number; readonly boings: readonly number[]; readonly lengthS: number; readonly on: "takeoff" | "landing" };
+/**
+ * A ride with a one-shot on every step (RIDE_SOUND): `boings` where each starts in its file (s), `lengthS` each; `on` the moment in the
+ * step it plays: the drawn hop's take-off or landing, or the step's start (a sound that spans the whole step: the brush's stroke).
+ */
+export type RideStepSound = { readonly kind: "steps"; readonly level: number; readonly boings: readonly number[]; readonly lengthS: number; readonly on: "takeoff" | "landing" | "start" };
 
 /**
  * Outfits (Eric, Nov 10; docs/decisions/2026-11-10-outfit-slot.md): an outfit hides every other worn item. `eyewear`: face items

@@ -99,7 +99,6 @@ const SAMPLE_FILES = {
   gkSlash: "/sounds/god-king/slash.mp3",
   gkCutIn: "/sounds/god-king/cutin.mp3",
   // His Last Stand (same packs, see the credits).
-  gkWarn: "/sounds/god-king/warn.mp3",
   gkLastLeap: "/sounds/god-king/last-leap.mp3",
   gkLastCrash: "/sounds/god-king/last-crash.mp3",
   gkLastSlashes: "/sounds/god-king/last-slashes.mp3",
@@ -575,6 +574,11 @@ const zebraRoom = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, c
 export const TIMBER_BUILD = ["timberTap", "timberWhack", "timberKnock"] as const satisfies readonly SoundName[];
 /** The God King tapped with no charges left: his soft "can't" (god-king-sounds.ts). */
 const kingCant = (t: number) => buffer(godKingSound("cant", ctx!.sampleRate), t);
+/**
+ * His Last Stand's warning, ours, made in code (god-king-sounds.ts; Eric, Dec 2: "W4 is good"): it was warn.mp3, a CC0 8-bit alarm
+ * played at 0.85, "a little obnoxiously loud". How loud: settings.ts GOD_KING_WARN.
+ */
+const gkWarn = (t: number) => buffer(godKingSound("warn", ctx!.sampleRate), t);
 /** One of the Roman candle's shots: a whistle (one of three, its pitch a little either way), now and then a crackle at its top. */
 function grexWhistle(t: number) {
   const w = whistlePick(Math.random(), Math.random(), Math.random());
@@ -1318,7 +1322,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   gkHit: (t) => sample("gkHit", t, 0.8),
   gkSlash: (t) => sample("gkSlash", t, 0.85),
   gkCutIn: (t) => sample("gkCutIn", t, 0.85),
-  gkWarn: (t) => sample("gkWarn", t, 0.85),
+  gkWarn,
   gkLastLeap: (t) => sample("gkLastLeap", t, 0.8),
   gkLastCrash: (t) => sample("gkLastCrash", t, 0.95),
   gkLastSlashes: (t) => sample("gkLastSlashes", t, 0.7),
@@ -2136,6 +2140,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   zebraKiss: [["zebra", "kiss"]],
   zebraClink: [["zebra", "clink"]],
   kingCant: [["godKing", "cant"]],
+  gkWarn: [["godKing", "warn"]],
   clawCoin: [["claw", "coin"]],
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],

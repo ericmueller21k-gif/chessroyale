@@ -525,6 +525,13 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-11-15-pogo-boings.md](../decisions/2026-11-15-pogo-boings.md)): no loop, no fade; each step your walker begins (its `onStep`,
   `rideStep`) plays the next of its 4 boings (low, mid, low, high) as its own one-shot, so they overlap, on the audio clock at the hop's
   take-off (`on`; the ride's move frames play once a step: take-off 22.5 ms into a 90 ms step). A tap (2 squares) is 2 boings.
+  **Every ride sounds** (Dec 2, Eric: "get sound bites for all the [riders] that don't have any yet";
+  [2026-12-02-ride-sounds-all.md](../decisions/2026-12-02-ride-sounds-all.md)). Moon's Ride, Hollow's Smog (`hollow-bulb`), Giraffe
+  Gallop, Rodeo Bull and the Log Roller are loops. Brush Ride (two strokes, from each step's start: `on: "start"`), Cheetah Shoes (a tap
+  as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
+  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
+  Paper Crane are made but silent until Eric OKs them (the test's `WAITING`). The test holds every ride's file under the loudest Eric
+  has OK'd, with nothing over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
   animation, frame and view the last frame drew, which way it faced, your box, foot and head on screen, your step's time, your trail's
@@ -662,7 +669,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   only its `seeThru` pieces where it lists them: Rolling Dough's doors and near walls, never its table, Nov 11). Its roof: dark stone
   and stalactites (`roof: "cave"`, the mockup's). **The Shopkeeper:** Hollow's dog (`characters/sidekicks/hollowdog.ts`, baked as
   the others; not a town bot: Glim stays Hollow's kid in the town) on (5, 2) and (6, 2) behind the 30 px counter, drawn at (5.5, 2.4);
-  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Bulb; the chat's
+  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
