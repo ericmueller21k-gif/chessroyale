@@ -23,7 +23,9 @@ import {
   duelMixture,
   duelMoveRatio,
   duelOutcome,
+  duelClocks,
   duelSecondChances,
+  duelSpeedOf,
   duelSecondRatio,
   duelSkip,
   duelTiming,
@@ -588,5 +590,14 @@ describe("timing: time against quality, each player their own control (Dec 2, re
     const short = { ...g, moves: g.moves.map((m) => ({ ...m, clockMs: 5_000 })) };
     expect(duelTiming([short]).moves).toBe(0);
     expect(duelTiming([{ ...g, moves: g.moves.slice(0, 20) }])).toMatchObject({ moves: 20, rho: null, cv: null, score: 0 });
+  });
+});
+
+describe("a game's speed and each move's clock (timing's inputs, from the game's control and think times)", () => {
+  it("speeds by Lichess's estimated duration; HunChess's 1+1 and 2+1 are bullet, 3+2 and 5+3 blitz, 10+5 rapid", () => {
+    expect([duelSpeedOf(60, 1), duelSpeedOf(120, 1), duelSpeedOf(180, 2), duelSpeedOf(300, 3), duelSpeedOf(600, 5)]).toEqual(["bullet", "bullet", "blitz", "blitz", "rapid"]);
+  });
+  it("the mover's bank before each ply: less their earlier thinks, plus an increment for each earlier move", () => {
+    expect(duelClocks(180_000, 2_000, [1_000, 3_000, 10_000, 4_000, 5_000])).toEqual([180_000, 180_000, 181_000, 179_000, 173_000]);
   });
 });

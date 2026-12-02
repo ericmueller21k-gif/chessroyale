@@ -537,6 +537,23 @@ export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd">, games: n
 /** A clock's speed, by Lichess's names (estimated duration: base + 40 × increment; under 3 minutes bullet, under 8 blitz, else rapid). */
 export type DuelSpeed = "bullet" | "blitz" | "rapid";
 
+/** A clock's speed from its numbers (Lichess's estimated duration: base + 40 × increment, in seconds). */
+export const duelSpeedOf = (baseSeconds: number, incrementSeconds: number): DuelSpeed => {
+  const est = baseSeconds + 40 * incrementSeconds;
+  return est < 180 ? "bullet" : est < 480 ? "blitz" : "rapid";
+};
+
+/** Each ply's mover's clock before it (ms), from the game's think times by ply: the bank, less their earlier thinks, plus an increment for each earlier move. */
+export function duelClocks(baseMs: number, incrementMs: number, times: readonly number[]): number[] {
+  const left = [baseMs, baseMs];
+  return times.map((t, ply) => {
+    const side = ply % 2;
+    const before = left[side]!;
+    left[side] = before - Math.max(0, t) + incrementMs;
+    return Math.max(0, Math.round(before));
+  });
+}
+
 /** A player's timing over some games (core duelTiming): each part null when there are too few moves to read it. */
 export interface DuelTiming {
   /** Moves read (played with time to think, past move 8), and those with a loss read (not decided nor forced). */

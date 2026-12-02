@@ -20,7 +20,7 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
+import { FAIRPLAY, duelAnchor, duelClocks, duelControl, duelSpeedOf, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -168,15 +168,20 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
 }
 
 /** A side's check as core's duelLevel reads it (null: not done). `opp`: the other side's stored check (the lies this side's device told). */
-function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | "ended_at" | "pre">, c: Color, check: DuelCheck | null, mine: Stored | undefined, opp: Stored | undefined): DuelGameInput | null {
+function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | "ended_at" | "pre" | "control" | "times">, c: Color, check: DuelCheck | null, mine: Stored | undefined, opp: Stored | undefined): DuelGameInput | null {
   if (!check?.done) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
+  // (Timing reads each move's clock before it and the game's speed: Dec 2, real games.)
+  const ctl = duelControl(row.control);
+  const clocks = duelClocks(ctl.baseSeconds * 1000, ctl.incrementSeconds * 1000, splitTimes(row));
+  const clocked = (ms: readonly DuelMove[]) => ms.map((m) => (clocks[m.ply] === undefined ? m : { ...m, clockMs: clocks[m.ply]! }));
   return {
     id: row.id,
     at: row.ended_at,
-    moves: check.moves,
+    moves: clocked(check.moves),
     source: check.src,
-    ...(check.deep?.length ? { deep: check.deep } : {}),
+    speed: duelSpeedOf(ctl.baseSeconds, ctl.incrementSeconds),
+    ...(check.deep?.length ? { deep: clocked(check.deep) } : {}),
     score: scoreOf(row.result, c),
     rating: pre[c]?.r ?? null,
     opp: pre[other(c)]?.r ?? null,
@@ -213,8 +218,9 @@ interface GameRow {
   ended_at: number;
   checked: string | null;
   pre: string | null;
+  control: string;
 }
-const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre";
+const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre, control";
 const splitMoves = (r: Pick<GameRow, "moves">) => (r.moves ? r.moves.split(" ") : []);
 const splitTimes = (r: Pick<GameRow, "times">) => (r.times ? r.times.split(",").map(Number) : []);
 const splitAway = (r: Pick<GameRow, "away">) => (r.away ? r.away.split(",").map(Number) : []);
