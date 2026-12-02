@@ -4387,9 +4387,12 @@ export const PAYMENTS = {
   /**
    * A closed account (the 2nd chargeback; the design's section 4 and call 5): its data is kept `keepDays` days so an admin's Reopen
    * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
+   * Once they pass, the Worker's 15-minute schedule erases it as "Delete account" erases it (account-data.ts eraseClosed, Dec 2):
+   * at most `erasePerRun` accounts a run, each in its own batch, so a run stays well inside D1's limits.
    */
   closed: {
     keepDays: 90,
+    erasePerRun: 5,
   },
   /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
   admin: {
@@ -5532,7 +5535,7 @@ export const FAIRPLAY = {
     /**
      * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
      * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
-     * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * `fast.one`, `fast.two`, `levels.review`, `second.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
      * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
      * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
      * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
@@ -5846,7 +5849,10 @@ export const FAIRPLAY = {
      * with their ranges, are in reports/fairplay-duel.md). A game read past Maia's range (`human.levelMax`) has its own bars (`above`). A
      * game anchored below who they are now: a watch from `one`, or `two` over two in a row, never a review.
      */
-    fast: { one: 11, two: 15, minCounted: 12 },
+    // (Dec 2, real games: 11 and 15 before. 236 clean real players over 30 games never came within 5 of 11 on one game: the highest of
+    // 1,834 clean games was 5.8, and a tail fitted past their 90th percentile gives 0.4 per 1,000 reviewed over 30 games at these bars and
+    // the run's 14. reports/anticheat-real.md, "The bars".)
+    fast: { one: 8, two: 11, minCounted: 12 },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
@@ -5915,7 +5921,8 @@ export const FAIRPLAY = {
      * review (within Maia's range, not anchored). The evidence alone decides (Dec 1, simplified: accuracy, results and a climb once added
      * points that never changed a level; the case page shows them as facts).
      */
-    levels: { watch: 12, review: 20 },
+    // (Dec 2, real games: 12 and 20 before; the highest clean real player's run over 30 games was 7.3.)
+    levels: { watch: 10, review: 14 },
     /**
      * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
      * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
@@ -5930,6 +5937,52 @@ export const FAIRPLAY = {
      * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
      */
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    /**
+     * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
+     * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games
+     * not anchored (with `minGames` solid games of them; an anchored game counts toward the watch only, as the main check's: the #1155
+     * review's M2). Read on the deep check's numbers where it read a game (as the main check: S3). The lock doubles `review` (M1). The
+     * bars are set on real clean players (reports/anticheat-real.md).
+     */
+    // (Dec 2: 361 clean real players' highest over 30 games was 2.5; the planted every-move chooser reads 55 over 10 games, half the
+    // moves 12. The review sits far past real people because the sim's held-out model, Stockfish at a reduced skill, picks among its own
+    // top moves and so reads as this player: a review at 10 put 700 per 1,000 of them in review, at 20 about 40 more than none.)
+    second: { mix: 0.9, watch: 6, review: 20 },
+    /**
+     * Hard finds (Dec 2, real games; anticheat duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score), once a
+     * person at the level would find `minExpected` or more there (fewer hard positions than that and one lucky find reads as a z of 3: a
+     * clean real player's 3 finds against 0.61 in 3 games did). Off as a flag: at 3.2 or 2.5 it caught no marked player the level didn't
+     * already, since the main evidence weighs the same moves; shown to the reviewer as a fact (reports/anticheat-real.md). `watch` null:
+     * never a flag (the #1155 review's S2: a finite "never" can still be reached).
+     */
+    finds: { from: 30, watch: null as number | null, minExpected: 1.5 },
+    /**
+     * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
+     * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
+     * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     */
+    timing: {
+      calm: { bullet: 10, blitz: 20, rapid: 40 },
+      slow: { bullet: 4, blitz: 8, rapid: 20 },
+      fastMs: 1000,
+      minMoves: 60,
+      minScored: 30,
+      minRecaptures: 6,
+      minSlow: 8,
+      /**
+       * A watch from this score (never a review). Off (Dec 2): on the game's own numbers over the check's 10 games it separated the marked
+       * players too little (AUC 0.58) to flag anyone, so it's shown to the reviewer as a fact. reports/anticheat-real.md, "Timing". Null:
+       * never a flag (the #1155 review's S2: the score has no ceiling, so 999 was reachable: 80 moves at 0.3 s and 8 recaptures at 299 s
+       * read 1,173).
+       */
+      watch: null as number | null,
+      clean: {
+        bullet: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        blitz: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
+      } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
+    },
   },
 } as const;
 
@@ -6905,7 +6958,10 @@ export const AUTOCHESS: AutoChessSettings = {
  *   `wave`: the online target moves with the residents' own daily shapes (more when more of their evenings overlap) and a slow
  *   swell of `amplitude` every `periodMinutes`, held between `min` and `max` times the target (30: about 15 to 54), so the count
  *   comes in waves, not a flat line. At most `startsPerMinute` sessions begin in a minute.
- * - `ratings`: each resident's Maia rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings).
+ * - `ratings`: each resident's rating, fixed by its name: the bots' bell curve (BOT_LOBBY.ratings), or, for `top.share` of the names,
+ *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
+ *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
+ *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
  * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident). `hourWeights`: how likely a
  *   resident is to be on at each local hour (evening peak 18-23, a lunch bump), `weekend` times more on Saturdays and Sundays.
  * - `keenness`: each resident's chance of playing on a given day; `sessions` a day (1-3) of `sessionMinutes` (10-60), at least
@@ -6915,7 +6971,8 @@ export const AUTOCHESS: AutoChessSettings = {
  *   dropping and coming back.
  * - `duel`: ranked 1 v 1. `zones`: the shares of Bullet, Blitz and Rapid as a resident's favorite (a slow resident's is Rapid).
  *   `queue`: how residents enter the queue (at most `maxWaiting` of them unpaired at once, each `gapSeconds` apart), so one is
- *   often alone in line and a person who queues meets them within seconds. Think times, resigning and draws: see each field.
+ *   often alone in line and a person who queues meets them within seconds. `bands`: the line's rating bands (each number starts the
+ *   next): the gate lets in a resident of a band nobody in line holds first, so a player at any rating finds one near (Dec 2). Think times, resigning and draws: see each field.
  * - `beatSeconds`: the heartbeat to the server; `summaryMinutes`: the log's summary; `homePollMs` / `gamePollMs`: the live line
  *   (/api/live) on home and during a game, as the app polls it (FRONT_DOOR.livePollMs, the 30 s heartbeat).
  * - `host`: the always-on host (the Cloudflare Container `ResidentsHost`, packages/server/src/residents-host.ts; docs/areas/ops.md,
@@ -6930,7 +6987,13 @@ export const RESIDENTS = {
   targetOnline: 30,
   wave: { min: 0.5, max: 1.8, amplitude: 0.25, periodMinutes: 90 },
   startsPerMinute: 3,
-  ratings: { mean: 1150, sd: 250, min: 600, max: 2200, step: 100 },
+  ratings: { mean: 1150, sd: 250, min: 600, max: 2200, step: 100, top: { share: 0.35, min: 1800, max: 2900 } },
+  /**
+   * Past Maia's top rating (`maiaTop`: Maia-3's range, FAIRPLAY.duel.human.levelMax), a resident plays Maia's draw at `maiaTop` and, on a
+   * share of its moves, Stockfish's best at `nodes`: none at `maiaTop`, rising evenly to `maxShare` at `fullAt` (the spread's top).
+   * Stockfish runs in its own process beside Maia, started on the first such move (the lite build, as the judge).
+   */
+  strength: { maiaTop: 2500, fullAt: 2900, maxShare: 0.5, nodes: 50_000 },
   regions: [
     { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3] },
     { name: "europe", share: 25, offsets: [0, 1, 1, 2] },
@@ -6948,7 +7011,7 @@ export const RESIDENTS = {
   dropChance: 0.02,
   duel: {
     zones: { bullet: 25, blitz: 50, rapid: 25 },
-    queue: { maxWaiting: 3, gapSeconds: [2, 25] as readonly [number, number] },
+    queue: { maxWaiting: 5, gapSeconds: [2, 25] as readonly [number, number], bands: [1400, 1900, 2300, 2600] as readonly number[] },
     /**
      * A resident's vote comes this long after the vote opens (ms): as a person's, so the other player sees its pawn move (Nov 25: the
      * vote now closes a beat after both have picked, RANKED_1V1.voteBothPickedMs). The app's bot game picks the same way.

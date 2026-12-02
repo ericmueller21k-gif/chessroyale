@@ -201,6 +201,25 @@ describe("alerts to Discord", () => {
     expect(await check(morning + DAY)).toEqual(["digest"]);
   });
 
+  it("the digest says how many closed accounts' scheduled erase failed and is still waiting (the review of #1154, S2); nothing while none is", async () => {
+    const { check, posts, sql } = await setup();
+    const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central
+    expect(await check(morning)).toEqual(["digest"]);
+    expect(posts[0]!.content).not.toContain("Closed accounts");
+    // Two accounts' marks (account-data.ts eraseClosed), and rows that only look alike: an erased account's kept mark (no op_id) and another op.
+    const row = (user: string, op: string | null) =>
+      sql.run("INSERT INTO payments_log (at, by, user_id, action, detail, op_id) VALUES (?, 'schedule', ?, 'erase failed', 'x', ?)", morning, user, op);
+    await row("u1", "erasefail:u1");
+    await row("u2", "erasefail:u2");
+    await row("deleted", null);
+    await row("u3", "erasefailz");
+    expect(await check(morning + DAY)).toEqual(["digest"]);
+    expect(posts[1]!.content).toContain(
+      "**Closed accounts:** 2 past their 90 days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <https://",
+    );
+    expect(posts[1]!.content).toContain("/admin/payments>");
+  });
+
   it("the digest names the Hidden Boss's fights with no result yesterday too (UTC days), not only since midnight UTC (the delta review of #683, m2)", async () => {
     const { check, posts, sql } = await setup();
     const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central, 14:05 UTC
