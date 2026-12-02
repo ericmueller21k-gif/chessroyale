@@ -1312,6 +1312,21 @@ only to see their reveal. **The fix:** a shared signal (`crate-open/cover.ts`) s
 one Open tap (`openTap`) for every button; and a recorder (`watchOpening`) holds a winter crate's and a boss crate's "Open now" to the same
 first frames, with the room drawing none under it. docs/decisions/2026-12-02-boss-crate-open.md.
 
+## A drip a computer never heard (Dec 2, 2026)
+
+**What happened:** main's run on 74b18a49 went red on a retry-only pass in `smudgy.spec.ts:283` on the computer: the strike showed his
+rook, the paint dripped, but the sound log had no `smudgyDrip`.
+
+**Why:** on a computer a boss casts where he stands (`InPlace`), so his figure's own draw loop (`BossCharacter`) plays the cast's cues,
+as it draws each frame. Since Oct the corner sprites (`SpriteAnim`) play the cues of frames a slow tick jumped past (Wrangler's tug, the
+plip); the figure's loop never did. Smudgy's `drip` sits on a 60 ms frame, and a tick over 60 ms on a busy runner skipped it. A player on a
+busy computer missed it the same way, and every boss's short cued frame in his bar was at the same risk.
+
+**How it was found:** the spec with the page's CPU slowed 6x through CDP: see the decision note for the counts before and after.
+
+**The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
+plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
+
 ## A crate opening that stumbled as it began (Dec 2, 2026)
 
 Right after #1133, Eric opened Beta Crate Series 001 from its page: "still is like a little wonky, like right when the animation starts."
