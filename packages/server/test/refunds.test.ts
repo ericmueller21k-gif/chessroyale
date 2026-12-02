@@ -256,7 +256,7 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await rowOf(sql, "cs_test_ha_4")).toEqual({ remaining: 200, status: "paid", refunded_cents: 0 });
     expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 3, hold_until: T0 + 3 + 90 * DAY });
     // Support's email path still refunds it, and counts (restarting the 90 days).
-    expect(await claimRefund(sql, orders[3], T0 + 6, m.send)).toMatchObject({ ok: true, coins: 200 });
+    expect(await claimRefund(sql, orders[3]!, T0 + 6, m.send)).toMatchObject({ ok: true, coins: 200 });
     expect(await countsOf(sql, ha.id)).toMatchObject({ refund_count: 4, hold_until: T0 + 6 + 90 * DAY });
     // Once the hold ends, Refund is back (inside a purchase's own 14 days).
     const later = T0 + 6 + 90 * DAY + 60_000;
