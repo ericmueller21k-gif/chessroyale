@@ -10496,8 +10496,9 @@ body:has(.fd-root) {
   display: grid;
   place-items: center;
 }
+/* (About half the window's width: the size is index.html's --splash-logo, shared with the shell's splash.) */
 .fd-splash .fd-logo {
-  font-size: 34px;
+  font-size: var(--splash-logo, 34px);
 }
 
 /* -- Shared pieces -- */
