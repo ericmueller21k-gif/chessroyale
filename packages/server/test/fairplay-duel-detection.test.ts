@@ -4,7 +4,7 @@ import { duelAnchorLevel } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
-import { caseDetail, handleAdmin } from "../src/admin.ts";
+import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRelevel, duelRun, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
@@ -113,12 +113,13 @@ async function program(sql: Sql, games: Record<string, string[]>, who: Who, at: 
     }
   }
 }
-/** The deep check: every side its list names, each ply's group scored by `score`, priced at `at` chances. */
-async function deep(sql: Sql, score: (ply: number) => (m: string, p: boolean) => number, chances: readonly [number, number], at: number) {
+/** The deep check: every side its list names (or only `only`'s), each ply's group scored by `score`, priced at `at` chances. */
+async function deep(sql: Sql, score: (ply: number) => (m: string, p: boolean) => number, chances: readonly [number, number], at: number, only?: "w" | "b") {
   for (let i = 0; i < 20; i++) {
-    const { sides } = await residentsDeepList(sql, 20, at);
-    if (!sides.length) return;
-    for (const s of sides) {
+    const { sides } = (await residentsDeepList(sql, 20, at)) as { sides: { game: string; side: "w" | "b"; moves: string[]; level: number; plies: { ply: number; best: string | null }[] }[] };
+    const mine = only ? sides.filter((x) => x.side === only) : sides;
+    if (!mine.length) return;
+    for (const s of mine) {
       const fens = duelPositions(s.moves);
       const scores = Object.fromEntries(
         s.plies.map((p) => {
@@ -712,7 +713,8 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     const moves = line(2000 + k, plies);
     const id = await agreed(s, moves, at, { w: ann === "engine" ? () => engine : human, b: human });
     await price(s.sql, { w: ann === "engine" ? RARE : PLAIN, b: PLAIN }, at + 2 * MIN);
-    await deep(s.sql, ann === "engine" ? () => engine : human, ann === "engine" ? RARE : PLAIN, at + 3 * MIN);
+    // (Ann's side only: Bob's, a new account's, may wait at tier 2, and he plays as a person.)
+    await deep(s.sql, ann === "engine" ? () => engine : human, ann === "engine" ? RARE : PLAIN, at + 3 * MIN, "w");
     return id;
   }
   /** Ann with a ranked record (one game played), then pooled by detection at `at`. */
@@ -750,6 +752,10 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     const log = await s.sql.all<{ action: string; by: string; reason: string }>("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
     expect(log.at(-1)).toMatchObject({ action: "locked", by: "anticheat", reason: expect.stringMatching(/^locked in the pool \(2 times the review bars\)/) });
     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
+    // (The pool tab and the morning digest name the lock, for a person.)
+    expect((await poolPlayers(s.sql)).find((p) => p.userId === s.ann.id)).toMatchObject({ locked: expect.any(Number), release: null });
+    expect(await caseOf(s.sql, s.bob.id)).toBeNull();
+    expect(await fairPlayDigest(s.sql, T0 + 50 * MIN)).toMatch(/Engine pool: 1; locked, for a person to review for a ban, 1: </);
     // A game after the lock: neither device is asked; our program scores Bob's moves alone; Ann's side is never checked, priced or deep-read.
     const moves = line(2100);
     const id = await s.play(moves, T0 + 60 * MIN);

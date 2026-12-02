@@ -331,15 +331,18 @@ export async function poolPlayers(sql: Sql, opts: { limit?: number; after?: stri
  * ("Release?"), however big the pool. The digest and the pool tab read it, so the quiet ones past the tab's latest 200 are never left
  * out (the review of #1088, N1).
  */
-export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[] }> {
+export async function poolRelease(sql: Sql, size = 200): Promise<{ count: number; suggest: string[]; locked: string[] }> {
   const suggest: string[] = [];
+  // (HunChess AntiCheat's lock: pooled until a person removes them, for a person to review for a ban.)
+  const locked: string[] = [];
   let count = 0;
   let after = "";
   for (;;) {
     const page = await poolPlayers(sql, { limit: size, after });
     count += page.length;
     suggest.push(...page.filter((p) => p.release === "suggest").map((p) => p.userId));
-    if (page.length < size) return { count, suggest };
+    locked.push(...page.filter((p) => p.locked !== null).map((p) => p.userId));
+    if (page.length < size) return { count, suggest, locked };
     after = page.at(-1)!.userId;
   }
 }
@@ -361,7 +364,7 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const human = pool.suggest;
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.count}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
