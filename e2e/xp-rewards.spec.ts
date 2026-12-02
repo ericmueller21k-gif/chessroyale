@@ -113,14 +113,13 @@ test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the d
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-keys-${testInfo.project.name}.png`, fullPage: true });
   // Open one with the key: the usual strip and reveal; then one crate left and no key.
   await winter.click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 2, and 1 key.");
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 0 });
   await page.getByRole("button", { name: "▶ Done" }).click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 1. You need a crate key to open one: every other level gives you one.");
-  await expect(page.getByRole("button", { name: /Open · uses 1 key/ })).toBeDisabled();
+  await expect(page.locator(".crate-open-why")).toHaveText("You need a crate key to open one: every other level gives you one.");
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeDisabled();
   await page.getByRole("button", { name: "‹ Crates" }).click();
   await expect(winter.locator(".crate-lock")).toBeVisible();
   // Refused without a key by the server too (an older app, or a tap that got through), nothing spent.

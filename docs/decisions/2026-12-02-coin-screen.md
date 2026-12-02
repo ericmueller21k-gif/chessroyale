@@ -18,13 +18,17 @@ Calls made here:
    holds the ledger rows it keys.) Pending and expired checkouts aren't listed.
 5. **"or about N games of play"** at 35 coins a game, "about 140 an hour" (`PAYMENTS.screen`). One line box above the packs is never
    empty: what a tap said, the account's line, the 16-17 money left, or "Tap a price to buy."
-6. **The packs are the server's** (review M2): once `GET /api/buy` answers, the screen draws its packs, with its coins and prices, in its
-   order, and the checkout shows the server's pack. The app's own packs are only the greyed placeholders while it loads. A pack the app
-   knows that the answer left out keeps its place, greyed, and a tap says "That coin pack isn't sold." So a cached app never shows a price
-   the server won't charge, and the box never shrinks.
+6. **The packs are the server's** (review M2): once `GET /api/buy` answers, the screen draws its packs, with its coins and prices, and
+   the checkout shows the server's pack. The app's own packs are only the greyed placeholders while it loads. The rows keep the app's
+   order, so nothing moves as the answer arrives: a pack the app knows that the answer left out keeps its place, greyed, and a tap says
+   "That coin pack isn't sold." Any pack only the server sells (a newer deploy than the app) comes after them (the delta review's n1).
+   So a cached app never shows a price the server won't charge, and the box never shrinks.
 7. **Guests where sign-in is set up** (review m1): the profile's coin line and Settings → Purchases show greyed, and a tap opens the
    sign-up prompt, as Open locker beside the line does. The server refused them already.
 8. **The profile's line** (review m3): both numbers come from one read of `/api/buy/purchases`; "…" while it loads or if it fails.
 9. **Refunds' words** (review m2): "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions
    asked. You can also return up to 2 items in all that you bought with coins, and get those coins back." The 2 item returns are for the
    account's whole life (Eric, Dec 2: "2 refunds per account").
+10. **A kept sale keeps only its checkout's day too** (PR 7's delta review D1): deleting an account cuts a kept purchase's `created_at`
+   to its day, as its `paid_at` already was. Support finds a kept row by its order number, and its exact `created_at` led to its credit's
+   ledger legs (they follow within minutes), and from them to the account's whole history.

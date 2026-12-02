@@ -577,8 +577,13 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       ),
     ),
     // (Only the day of a kept sale: its exact time is its credit legs' `created_at`, which would lead back to the account's ledger rows
-    // (delta review D1). As deleting does to results.)
-    stmt("UPDATE purchases SET remaining = 0, ref = NULL, paid_at = paid_at - paid_at % 86400000, user_id = ? WHERE user_id = ?", keptAs, userId),
+    // (delta review D1). Its checkout's too: support finds a kept row by its order number, and its credit legs follow its exact
+    // `created_at` within minutes (PR 7's delta review D1). As deleting does to results.)
+    stmt(
+      "UPDATE purchases SET remaining = 0, ref = NULL, paid_at = paid_at - paid_at % 86400000, created_at = created_at - created_at % 86400000, user_id = ? WHERE user_id = ?",
+      keptAs,
+      userId,
+    ),
     ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
