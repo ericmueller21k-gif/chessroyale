@@ -15,6 +15,7 @@
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts select pre|marked     # adds to sample.json (sample-<mode>.json: the batch)
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts extract pre|marked    # that batch's sides, put first in sides.jsonl
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts run <slot> <slots>
+ *   npx tsx packages/sim/scripts/anticheat-real/judge.ts shard | batch | merge <dir>     # the same on GitHub Actions (batch.yml)
  */
 import {
   appendFileSync,
@@ -24,7 +25,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { createGunzip, gunzipSync } from "node:zlib";
+import { createGunzip, gunzipSync, gzipSync } from "node:zlib";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { Chess } from "chess.js";
@@ -593,6 +594,93 @@ async function batch(): Promise<void> {
   process.exit(0);
 }
 
+/** The sides already judged, by "key:g", in every judged-*.jsonl of the cache. */
+function judgedKeys(): Set<string> {
+  const done = new Set<string>();
+  for (const f of readdirSync(CACHE).filter((x) =>
+    /^judged-\d+\.jsonl$/.test(x),
+  ))
+    for (const l of readFileSync(CACHE + f, "utf8").split("\n"))
+      if (l)
+        try {
+          const o = JSON.parse(l) as { key: string; g: string };
+          done.add(o.key + ":" + o.g);
+        } catch {
+          // (Cut off.)
+        }
+  return done;
+}
+
+/**
+ * `shard`: the sides of sides.jsonl not judged yet, as the batch's shard file (an index, the side, the level and the moves: no names,
+ * ids, times or labels), and the index's map back to the cache (`batch-map.json`). Commit the shard file on the branch the batch runs
+ * on, and drop it once the results are merged.
+ */
+function shard(): void {
+  const done = judgedKeys();
+  const out: string[] = [];
+  const map: Record<number, string> = {};
+  for (const l of readFileSync(CACHE + "sides.jsonl", "utf8").split("\n")) {
+    if (!l) continue;
+    const s = JSON.parse(l) as Side;
+    if (done.has(s.key + ":" + s.g)) continue;
+    map[out.length] = s.key + ":" + s.g;
+    out.push(
+      JSON.stringify({
+        i: out.length,
+        side: s.side,
+        level: s.level,
+        moves: s.moves,
+      }),
+    );
+  }
+  mkdirSync(ROOT + "packages/sim/data/anticheat-real-batch/", {
+    recursive: true,
+  });
+  writeFileSync(
+    ROOT + "packages/sim/data/anticheat-real-batch/sides.jsonl.gz",
+    gzipSync(out.join("\n") + "\n"),
+  );
+  writeFileSync(CACHE + "batch-map.json", JSON.stringify(map));
+  console.log(`shard file: ${out.length} sides`);
+}
+
+/** `merge <dir>`: a batch's judged-*.jsonl (the run's `report` artifact, unzipped) back into the cache by index, as judged-100.jsonl. */
+function merge(dir: string): void {
+  const map = JSON.parse(
+    readFileSync(CACHE + "batch-map.json", "utf8"),
+  ) as Record<string, string>;
+  const done = judgedKeys();
+  const files: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(d + "/" + e.name);
+      else if (/^judged-\d+\.jsonl$/.test(e.name)) files.push(d + "/" + e.name);
+    }
+  };
+  walk(dir);
+  let added = 0;
+  for (const f of files)
+    for (const l of readFileSync(f, "utf8").split("\n")) {
+      if (!l) continue;
+      const o = JSON.parse(l) as { i: number; plies: Judged[] };
+      const kg = map[String(o.i)];
+      if (!kg || done.has(kg)) continue;
+      const cut = kg.lastIndexOf(":");
+      appendFileSync(
+        CACHE + "judged-100.jsonl",
+        JSON.stringify({
+          key: kg.slice(0, cut),
+          g: kg.slice(cut + 1),
+          plies: o.plies,
+        }) + "\n",
+      );
+      done.add(kg);
+      added++;
+    }
+  console.log(`merged ${added} sides from ${files.length} files`);
+}
+
 /**
  * `mistakes <slot> <slots>` (Fable's idea 2, run after the judging on `MIST_PLAYERS` players a group, fit and held-out halves alike):
  * each judged mistake's move priced by Maia at MISTAKE_LEVELS, written to mist-<slot>.jsonl as { key, g, lv: { ply: chances } }.
@@ -689,5 +777,7 @@ if (process.argv[1]?.endsWith("judge.ts")) {
   else if (cmd === "mistakes")
     await mistakes(Number(process.argv[3]), Number(process.argv[4]));
   else if (cmd === "batch") await batch();
+  else if (cmd === "shard") shard();
+  else if (cmd === "merge") merge(process.argv[3] ?? ".");
   else console.log("select | extract | run <slot> <slots>");
 }

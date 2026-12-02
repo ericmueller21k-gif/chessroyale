@@ -259,9 +259,11 @@ npx tsx packages/sim/scripts/anticheat-real/judge.ts select marked    # the mark
 npx tsx packages/sim/scripts/anticheat-real/judge.ts extract pre      # their sides (then `extract marked`)
 npx tsx packages/sim/scripts/anticheat-real/judge.ts run <k> 4        # one per core: the judge and Maia (~1,200 sides an hour on 4 cores)
 npx tsx packages/sim/scripts/anticheat-real/judge.ts mistakes 0 1     # Maia at five levels on mistakes (MIST_PLAYERS a group)
-# or on GitHub Actions: the sides left as packages/sim/data/anticheat-real-batch/sides.jsonl.gz (index, side, level, moves), then
-#   batch.yml with job=packages/sim/scripts/anticheat-real/judge.ts, args=batch, ref=<branch>, 40 runners × 4 (docs/areas/ops.md),
-#   and each runner's reports/anticheat-real-batch/judged-<i>.jsonl merged back by index
+# or on GitHub Actions (docs/areas/ops.md, "Batch jobs"): the sides not judged yet as a shard file with no names (index, side, level,
+# moves), committed with `git add -f` on the branch while the run goes; batch.yml with job=packages/sim/scripts/anticheat-real/judge.ts,
+# args=batch, ref=<branch>, 40 runners × 4; then the run's `report` artifact merged back by index, and the shard file dropped
+npx tsx packages/sim/scripts/anticheat-real/judge.ts shard
+npx tsx packages/sim/scripts/anticheat-real/judge.ts merge <unzipped report artifact>
 npx tsx packages/sim/scripts/anticheat-real/timing.ts                 # timing on Lichess's evaluations (~4 min)
 npx tsx packages/sim/scripts/anticheat-real/analyze.ts                # the tables (DECIDED, ONLY_GAP: experiments)
 ```
