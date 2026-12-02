@@ -6,7 +6,7 @@
  * and votes. Each site draws with its own seeded source, exactly once, so nothing drawn after it shifts.
  */
 import { TIMEOUT_MOVE, type TimeoutMoveSettings } from "@chessroyale/core";
-import { exchangeNet, legalMoves, materialSlips } from "./rules.ts";
+import { exchangeNet, legalMoves } from "./rules.ts";
 import { allowsMateInOne } from "./squads/board.ts";
 
 /** A move the judge scored: its loss in points against the round's best (the runner's `scored`, best first). */
@@ -16,13 +16,26 @@ export interface ScoredMove {
 }
 
 /**
+ * Whether a move is safe: by the exchange check (`exchangeNet`) it leaves no more to be taken than the position forces, by less
+ * than `materialPawns` (the floor: nothing, or, when every move allowed loses material, as a fork does, the least any of them
+ * loses; passing up a capture never counts), and it allows no mate in one. A move the check can't read counts as giving nothing up.
+ */
+function safeFor(fen: string, moves: readonly string[], s: TimeoutMoveSettings): (m: string) => boolean {
+  const net = new Map(moves.map((m) => [m, exchangeNet(fen, m) ?? 0] as const));
+  const forced = Math.min(0, Math.max(...net.values()));
+  return (m) => net.get(m)! > forced - s.materialPawns && !allowsMateInOne(fen, m);
+}
+
+/**
  * The moves the timeout move is drawn from (sorted, so every device draws the same; never empty while a move is allowed).
  * `allowed`: the moves that may be played (null: every legal move); `exclude`: moves to leave out unless nothing else may
- * be played (Squads' Pairs: never the partner's pick).
- * - With `scored` (the judge's numbers, best first): the safe moves below its top `skipTop`; none, the lowest-ranked safe
- *   one of the top (the best always is: it loses nothing and gives up no more than itself).
- * - Without (or none of them allowed): the moves that give up no material by the exchange check and allow no mate in one;
- *   none, the one the exchange check rates best.
+ * be played (Squads' Pairs: never the partner's pick). In order:
+ * 1. with `scored` (the judge's numbers, best first): the safe moves below its top `skipTop` that lose at most `lossCap`
+ *    points against the best open, at random;
+ * 2. none: the least-bad safe move below the top (it may pass up a win, as when the other side has just hung a piece);
+ * 3. none safe below the top: the lowest-ranked safe move of the top (the best is, but for a mate in one it allows);
+ * 4. without numbers (or none of them allowed: Squads decides a half without an engine): the safe moves allowed, at random;
+ *    none, the one the exchange check rates best.
  */
 export function timeoutChoices(
   fen: string,
@@ -34,22 +47,19 @@ export function timeoutChoices(
   const all = allowed ?? legalMoves(fen);
   const open = exclude.length && all.some((m) => !exclude.includes(m)) ? all.filter((m) => !exclude.includes(m)) : all;
   if (!open.length) return [];
+  const safe = safeFor(fen, open, s);
   const ranked = scored.filter((m) => open.includes(m.move));
   if (ranked.length) {
-    // (Its loss against the best still open, and what it gives up against what that move gives up.)
     const best = ranked[0]!;
-    const slips = materialSlips(fen, best.move, ranked.map((m) => m.move), s.materialPawns);
-    const safe = ranked.filter((m) => m.loss - best.loss <= s.lossCap && slips.get(m.move) !== "gave");
-    const below = safe.filter((m) => ranked.indexOf(m) >= s.skipTop);
-    if (below.length) return below.map((m) => m.move).sort();
-    return [safe.filter((m) => ranked.indexOf(m) < s.skipTop).at(-1)!.move];
+    const below = ranked.slice(s.skipTop).filter((m) => safe(m.move));
+    const close = below.filter((m) => m.loss - best.loss <= s.lossCap);
+    if (close.length) return close.map((m) => m.move).sort();
+    if (below.length) return [below[0]!.move];
+    return [ranked.slice(0, s.skipTop).filter((m) => safe(m.move)).at(-1)?.move ?? best.move];
   }
-  // No numbers: the exchange check's best is the reference; a move leaving more than it to be taken, or a mate in one, isn't safe.
-  const nets = open.map((m) => ({ move: m, net: exchangeNet(fen, m) ?? -Infinity })).sort((a, b) => b.net - a.net || (a.move < b.move ? -1 : 1));
-  const ref = nets[0]!.move;
-  const slips = materialSlips(fen, ref, open, s.materialPawns);
-  const safe = open.filter((m) => slips.get(m) !== "gave" && !allowsMateInOne(fen, m));
-  return safe.length ? [...safe].sort() : [ref];
+  const fine = open.filter(safe);
+  if (fine.length) return [...fine].sort();
+  return [[...open].sort((a, b) => (exchangeNet(fen, b) ?? -Infinity) - (exchangeNet(fen, a) ?? -Infinity) || (a < b ? -1 : 1))[0]!];
 }
 
 /**

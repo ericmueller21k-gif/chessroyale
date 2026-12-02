@@ -56,7 +56,7 @@ const B = DASH_BEATS;
 export const DASH_WORDS = {
   scramble: (moves: number, seconds: number) => `Your next ${moves} moves: ${seconds} seconds each`,
   slap: "He stole time off your clock",
-  flag: "Out of time: a random move was played for you",
+  flag: "Out of time: a safe move was played for you",
 } as const;
 
 /** What a slap took, as the flying chip says it ("−30s"). */

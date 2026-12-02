@@ -266,7 +266,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // Dash, a lanky, cocky cheetah in a backwards orange cap and a teal and orange track jacket, with a chess clock (Eric's design
   // and art approved Nov 1; his name Nov 3, not "Blitz", the time control): Clock Slap, each capture of his steals time from
   // your clock; and Time Scramble, after the usual warning, your next five moves get three seconds each. Out of time against him
-  // is never a loss: a random legal move is played for you (bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
+  // is never a loss: the timeout move is played for you (TIMEOUT_MOVE; bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
   // reports/dash-sim.md). Admins first: BOSS_ADMIN_FIRST in settings.ts (the test links `?boss=dash`, `&power=clockslap`,
   // `&power=scramble`).
   { id: "dash", name: "Dash", icon: "🐆", kit: "Dash", offset: -250, powers: { passive: "clockslap", ultimate: "scramble" } },
@@ -1338,7 +1338,7 @@ export interface WorkshopState {
  * - `slap`: his last Clock Slap (after crowd move `at`, his capture): `ms` taken from your clock (`bank`: from the battle's
  *   time bank, Boss alone and a Boss Battle party; else off your next move's clock, a raid's move timer).
  * - `slaps`: his slaps this battle; `stolen`: the ms they took in all.
- * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the random legal move played for you.
+ * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the timeout move played for you (TIMEOUT_MOVE).
  * - `flags`: how many this battle.
  */
 export interface DashState {

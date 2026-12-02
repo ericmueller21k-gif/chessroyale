@@ -341,6 +341,11 @@ interface RaidPatch {
    * doesn't blunder. With a `tier` that makes him its match, games run deep, as Eric's did (Chandy, Nov 24, run H).
    */
   best?: boolean;
+  /**
+   * Dash (id dash): every crowd move runs out of time, so every one is the timeout move (TIMEOUT_MOVE: his flag), for the question
+   * whether doing nothing beats playing (Eric, Dec 2; reports/timeout-move.md). Against the same battles with the crowd's own picks.
+   */
+  flagAll?: boolean;
 }
 
 /** His best capture of the piece on `sq` (`fen`: him to move), by the exchange check (pawns), or null: none. */
@@ -1047,7 +1052,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           const think = (scrambled ? lognormal(dash.rushSec, 0.35) : lognormal(pickSec, 0.6)) * 1000;
           dash.bankMs = Math.max(0, dash.bankMs + BOSS_CLOCK.incrementSeconds * 1000 - Math.min(think, allowed));
           dash.minBankMs = Math.min(dash.minBankMs, dash.bankMs);
-          if (think > allowed) {
+          if (think > allowed || patch.flagAll) {
             // (Out of time: nobody picked; his rules play a random legal move for the crowd.)
             dash.flags++;
             if (scrambled) dash.scrambleFlags++;

@@ -43,8 +43,11 @@ describe("the timeout move's rule", () => {
     for (const m of ["e2e4", "g1f3", "c2c4"]) expect(hangs(KNIGHT, "d5c3", m)).toBe(true);
   });
 
-  it("only top moves safe: the lowest-ranked safe one of them, so a forced move is still found", () => {
-    expect(timeoutChoices(KNIGHT, null, scored(["d5c3", 0], ["d5e3", 1], ["e2e4", 2], ["g1f3", 3], ["d5f4", 14]))).toEqual(["d5e3"]);
+  it("nothing safe close enough below the top: the least-bad safe move below it; nothing safe below it: the lowest-ranked safe top move", () => {
+    // (d5f4 loses more than lossCap but gives nothing up: it, the least-bad safe one below the top, as when passing up a win.)
+    expect(timeoutChoices(KNIGHT, null, scored(["d5c3", 0], ["d5e3", 1], ["e2e4", 2], ["g1f3", 3], ["d5f4", 14], ["d5b4", 20]))).toEqual(["d5f4"]);
+    // (Every move below the top leaves the knight to be taken: the worst safe one of the top, so a forced move is still found.)
+    expect(timeoutChoices(KNIGHT, null, scored(["d5c3", 0], ["d5e3", 1], ["e2e4", 2], ["g1f3", 3], ["c2c4", 4]))).toEqual(["d5e3"]);
     // (Only the best safe: it, as ever.)
     expect(timeoutChoices(KNIGHT, null, scored(["d5c3", 0], ["e2e4", 2], ["g1f3", 3]))).toEqual(["d5c3"]);
   });
