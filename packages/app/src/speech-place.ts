@@ -28,6 +28,8 @@ export interface Place {
   at: number;
   /** Narrower than its own width (px, its border box), its words wrapped to fit the room there is: a tablet's figure between the menu and the board. */
   width?: number;
+  /** In the speech font's smaller size (`fit1`, 8 px) as well: the narrowest rooms. */
+  small?: boolean;
 }
 
 /** The gap between the bubble's edge and the head it points at: the tail's length and a little air. */
@@ -155,6 +157,28 @@ export function bubbleBounds(e: Element, margin = 4): Box {
   return { left: minX + margin, top: margin, right: maxX - margin, bottom: innerHeight - margin };
 }
 
+/** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */
+export const TAIL_REACH = 40;
+
+/**
+ * Whether a bubble `e` standing at `box` (page px), its tail pointing `tail`, still fits by a speaker whose head is `head`: its tail still
+ * reaches his head (over it, or level with it beside him, no more than TAIL_REACH further off than it was placed), it's clear of his head
+ * and a tail's length around it, inside its room, and over none of the things it never covers. A line keeps its place while it does
+ * (SpeechBox).
+ */
+export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail): boolean {
+  const far = BUBBLE_GAP + TAIL_REACH;
+  const reaches =
+    tail === "down"
+      ? box.left < head.right && box.right > head.left && head.top - box.bottom <= far
+      : box.top < head.bottom && box.bottom > head.top && (tail === "left" ? box.left - head.right : head.left - box.right) <= far;
+  if (!reaches) return false;
+  const b = bubbleBounds(e);
+  const reach = 8;
+  const near = { left: head.left - reach, top: head.top - reach, right: head.right + reach, bottom: head.bottom + reach };
+  return box.left >= b.left - 0.5 && box.top >= b.top - 0.5 && box.right <= b.right + 0.5 && box.bottom <= b.bottom + 0.5 && !hits(box, near) && visibleBoxes(HARD_SEL, e).every((o) => !hits(box, o));
+}
+
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;
 
@@ -164,27 +188,38 @@ export const BUBBLE_MIN_W = 96;
  * own size (`w`, `h`: its width set by its CSS, not by a placement), so a caller can tell when its words or font changed. Undefined when
  * it isn't laid out.
  */
-export function placeBubble(e: HTMLElement, head: Box): { place: Place | null; w: number; h: number } | undefined {
+export function placeBubble(e: HTMLElement, head: Box, ownSmall = false): { place: Place | null; w: number; h: number } | undefined {
   if (!e.getClientRects().length) return undefined;
-  // (Its own size, a placement's width taken off for the measure: offsetWidth and offsetHeight, not its box, which its entrance moves.)
+  // (Its own size, a placement's width and font taken off for the measure (`ownSmall`: its own fit step made it small): offsetWidth and
+  // offsetHeight, not its box, which its entrance moves.)
   const was = e.style.width;
+  const wasSmall = e.classList.contains("fit1");
   e.style.width = "";
+  e.classList.toggle("fit1", ownSmall);
   const w = e.offsetWidth;
   const h = e.offsetHeight;
   if (!w || !h) {
     e.style.width = was;
+    e.classList.toggle("fit1", wasSmall);
     return undefined;
   }
   const hard = visibleBoxes(HARD_SEL, e);
   const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
   const bounds = bubbleBounds(e);
   let place = choosePlace(w, h, head, bounds, hard, soft);
-  for (let tw = w - 16; !place && tw >= BUBBLE_MIN_W; tw -= 16) {
-    e.style.width = `${tw}px`;
-    const nw = e.offsetWidth;
-    const p = choosePlace(nw, e.offsetHeight, head, bounds, hard, soft);
-    if (p) place = { ...p, width: tw };
+  // (Narrower a step at a time; then in the smaller font, from its own width down.)
+  const small = ownSmall;
+  for (const fit of small ? [true] : [false, true]) {
+    if (place) break;
+    e.classList.toggle("fit1", fit);
+    e.style.width = "";
+    for (let tw = e.offsetWidth - (fit ? 0 : 16); !place && tw >= BUBBLE_MIN_W * (fit ? 8 / 9 : 1); tw -= 8) {
+      e.style.width = `${tw}px`;
+      const p = choosePlace(e.offsetWidth, e.offsetHeight, head, bounds, hard, soft);
+      if (p) place = { ...p, width: tw, ...(fit && !small ? { small: true } : {}) };
+    }
   }
+  e.classList.toggle("fit1", wasSmall);
   e.style.width = was;
   return { place, w, h };
 }

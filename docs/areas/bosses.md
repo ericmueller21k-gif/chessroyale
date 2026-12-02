@@ -722,9 +722,10 @@ below):
   the boss beside the board and the God King in the dock, phone and computer; docs/decisions/2026-12-02-bubbles-above-heads.md): his
   head is read from his canvas as drawn now, and the box stands above it, its tail pointing down, when the room up to the next panel
   (the board, the bars, the dock's row, the top tools, the side panels, your pawn) or the screen's top holds it; else beside him on the
-  side with more room, its tail at his head; narrowed (its words wrapped, at least 96 px) before it gives up; never over his head, the
-  board's squares, the bars or the menu. Through a line it only rises with his head. The phone's boss bar and the results keep their
-  own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
+  side with more room, its tail at his head; narrowed (its words wrapped, at least 96 px, then the 8 px font) before it gives up; never
+  over his head, the board's squares, the bars or the menu. A line keeps its place for its whole life, across the screens it outlives,
+  and is placed again only when that place stops fitting (his head come up into it or gone 40 px further from its tail, off the
+  screen, over the board). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most
   220 px): a long line wraps in it, at the speech font's 9 px, and the box keeps its size and place for the line's whole life, through
   every screen the line outlives (yours, his). (Eric, Nov 15: Don Dough's box was right at first, then grew and slid under the menu as the

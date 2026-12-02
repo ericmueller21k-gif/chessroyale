@@ -195,11 +195,11 @@ test("Hollow's darkness on a computer: he casts where he stands, by the board's 
       expect(f.caster, `${w}: no figure at the board's corner`).toBeNull();
       expect(f.shown, `${w}: his figure where he stands shows`).toBe(true);
       expect(f.fig, `${w}: his figure stays where it stands`).toEqual(rest);
-      // (His words, while up, open over him: their right edge his box's, their bottom over it; or, where that would put them under the
-      // computer's side menu, moved just clear of it (speech.tsx, Nov 11: nothing hidden under the menu).)
+      // (His words, while up, stand over his head (speech-place.ts, Eric, Dec 2), across his box so they're with him, and clear of the
+      // computer's side menu (Nov 11: nothing hidden under the menu).)
       if (f.words) {
-        if (f.menu && f.words[0] <= f.menu[2] + 1 && f.words[2] > f.box[2]) expect(f.words[0], `${w}: his words just clear of the menu`).toBeGreaterThanOrEqual(f.menu[2] - 1);
-        else expect(f.words[2], `${w}: his words with him`).toBe(f.box[2]);
+        if (f.menu) expect(f.words[0], `${w}: his words clear of the menu`).toBeGreaterThanOrEqual(f.menu[2] - 1);
+        expect(f.words[0] < f.box[2] && f.words[2] > f.box[0], `${w}: his words with him`).toBe(true);
         expect(f.words[3], `${w}: over him`).toBeLessThanOrEqual(f.box[1]);
       }
     }

@@ -13,9 +13,13 @@ What changed:
   and stands the bubble there with its tail pointing down. Without that room it goes beside him on the side with more room, level with
   his head and its tail pointing at him. It never covers his head, the board's squares, the bars or the menu, and it may cover the
   moves panel only when it stands beside him. When neither fits at its own width it narrows a step at a time (its words wrapped, at
-  least 96 px), and only then keeps its CSS place. It's measured before the first paint and again every 100 ms and on a resize.
-- **Through one line a bubble only rises** with his head and never sinks back onto it. Dash's slap straightens him up after his line
-  starts; a box placed for the crouch would have touched his cap. A figure that moves sideways (a run) is placed afresh.
+  least 96 px), then tries the speech font's smaller 8 px step, and only then keeps its CSS place. On a 1024 px tablet Dash stands in a
+  92 px sliver between the menu and the board, and his words now go above him there instead of over the board.
+- **A line keeps its place for its whole life** (Eric's Nov 15 rule), carried by its key across the screens it outlives: a new screen's
+  box takes the place before its first paint, even before his figure has drawn. It's placed again only when that place stops fitting:
+  his head has come up into it (Dash's slap straightens him up after his line starts), his head has gone more than 40 px further from
+  its tail than it was placed (the Hidden Boss kneeling as he's beaten), it would be off the screen or over the board or the bars, or
+  its words or font changed its size. Checked every 100 ms and on a resize.
 - **Who uses it:** a boss beside the board (`BossCharacter` place `side`) and the God King in the dock, on phones and computers. The
   phone's boss bar keeps its in-bar bubble, which is already the "beside" case since there's no room above him there. The results
   screen keeps its own centered bubble (Eric, Nov 7 and 9), and Dash's "Hang on" on the board's middle keeps its own place.
