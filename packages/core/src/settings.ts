@@ -5455,15 +5455,18 @@ export const FAIRPLAY = {
      * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
      * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
      * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 92% of pooled engine users still
-     * cheating there locked (median 4 pool games); 2.5 if a run shows an honest player locked at 2.
+     * cheating there locked (median 4 pool games); 2.5 if a run shows an honest player locked at 2. Past Maia's range only the starting
+     * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
+     * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
      */
     lockTimes: 2,
     /**
-     * The automatic release (Eric, Dec 2: "7-10 is fine"): their newest `games` ranked 1 v 1 pool games, each with `minCounted` counted
-     * moves or more and read by the deep check, below watch together at the rating they had when pooled; nothing of theirs waiting for
-     * prices. Losing or resigning short games never counts, so it can't be gamed by throwing (the sim's release gamers). 10 sent the fewest
-     * honest players to a person (108 against 163 at 7), for about a day more in the pool. On release their 1 v 1 rating, deviation,
-     * rank points, peak and streak go back to what they were when pooled.
+     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
+     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
+     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: __SHORT__ of
+     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
+     * sim's release gamers). 10 sent the fewest honest players to a person (108 against 163 at 7), for about a day more in the pool. On
+     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled.
      */
     release: { games: 10, minCounted: 12 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */

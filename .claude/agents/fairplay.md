@@ -17,7 +17,7 @@ Read `CLAUDE.md` and `.claude/LESSONS.md` first, then your area page, `docs/area
 
 | What | Where |
 | --- | --- |
-| HunChess AntiCheat (pure, tested): the standard record, each mode's adapter, the scorers (signals, the suspicion score, 1 v 1's level, the boss results guard) and the decision (the silent pool, the lock, the release) | `packages/anticheat/src/`; every threshold in `FAIRPLAY` in core `settings.ts` (the pool's in `FAIRPLAY.anticheat`) |
+| HunChess AntiCheat (pure, tested): the crowd's adapters, the scorers (signals, the suspicion score, 1 v 1's level, the boss results guard) and the pool's rules (the lock, 1 v 1's release) | `packages/anticheat/src/`; every threshold in `FAIRPLAY` in core `settings.ts` (the pool's in `FAIRPLAY.anticheat`) |
 | The silent pool's rows and Rank Protection's events | `packages/server/src/fairplay-pool.ts` |
 | Recording each human pick's signals during a match | `packages/server/src/lobby.ts` (only the recording: `noteFair`, which calls anticheat's `crowdPicks`) |
 | Reports, flags, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts` (D1 tables in `fairplay-schema.ts`), emails in `fairplay-mail.ts` |
