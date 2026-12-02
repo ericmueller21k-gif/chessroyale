@@ -4100,6 +4100,12 @@ export const SQUADS_LOBBY = {
   rewardRetrySeconds: 60,
   rewardRetryHours: 24,
   /**
+   * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
+   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
+   * trips. Its XP and coins arrive up to this much later.
+   */
+  fairHoldMs: 12_000,
+  /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
    * Checked as the reward is written (squads-do.ts writeReward), in the same statement. A squad of one party and bots
