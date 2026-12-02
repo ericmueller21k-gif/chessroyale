@@ -1,4 +1,4 @@
-# Delete account: 14 days to change your mind (Opus, xhigh; accounts and stored data; FULL lane)
+# PARKED (Eric, Dec 2: "we don't need to do the 14-day thing right now ... maybe we can do it later ... a permanent closure with no grace period is fine"). Delete account: 14 days to change your mind (Opus, xhigh; accounts and stored data; FULL lane)
 
 **Eric, Dec 2:** "if somebody wants their account deleted, or like their data ... we could easily just put like a button that says ...
 delete account and wipe data, but ... there could be a case where somebody logs onto somebody's account, so we'd want somewhere to
