@@ -1123,10 +1123,10 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
 
 /**
  * A player's checked games as core's duelLevel reads them: the newest first, ended after `since` (the case's last decision weighed the
- * rest) and within the last `days` (1 v 1's `windowDays`; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
+ * rest) and within the last `days` (the slow total's `slow.days` and `slow.games`, which hold 1 v 1's window: Fable's 1.1; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
  * not one the program failed to price (the delta review's N3: a side it can't price would hold the level for as long as it's in the window).
  */
-export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = FAIRPLAY.duel.windowGames, days: number = FAIRPLAY.duel.windowDays): Promise<DuelGameInput[]> {
+export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = Math.max(FAIRPLAY.duel.windowGames, FAIRPLAY.duel.slow.games), days: number = Math.max(FAIRPLAY.duel.windowDays, FAIRPLAY.duel.slow.days)): Promise<DuelGameInput[]> {
   const rows = await sql.all<GameRow>(
     `SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND checked IS NOT NULL ORDER BY ended_at DESC LIMIT ?4`,
     userId,
@@ -1386,8 +1386,10 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
   const rows = await sql.all<GameRow & { control: string; reason: string; name: string | null }>(
     `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, u.name FROM ranked_1v1_games g
      LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
-     WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.moves != '' ORDER BY g.ended_at DESC LIMIT 30`,
+     WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.moves != '' ORDER BY g.ended_at DESC LIMIT ?2`,
     userId,
+    // (At least the slow total's games, so the page's level is the one detection worked out.)
+    Math.max(30, FAIRPLAY.duel.slow.games),
   );
   const inputs: DuelGameInput[] = [];
   const games = rows.map((r): DuelEvidence => {

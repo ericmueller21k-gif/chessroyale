@@ -5913,6 +5913,14 @@ export const FAIRPLAY = {
     minGames: 3,
     minCounted: 8,
     /**
+     * The slow total (Fable's 1.1, Dec 2; anticheat duelSlowTotal): the run over the games goes on past the window, to the newest `games`
+     * of the last `days` since the case's last decision, so engine help on a third of the moves adds up. Past `windowGames` the run's
+     * evidence allows an honest player `step` a game, and counts the results' evidence (anticheat duelResults: how much likelier their
+     * results are from someone playing one of `results.gains` points above their rating), at most `results.share` of the moves' evidence
+     * (results corroborate, never flag alone; null: results aren't read). `games` at `windowGames` or under: no slow total.
+     */
+    slow: { games: 10, days: 90, step: 0, results: null } as { games: number; days: number; step: number; results: { gains: readonly number[]; share: number } | null },
+    /**
      * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
      * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
      * that sooner and flag more honest players (reports/fairplay-duel.md).
