@@ -1364,12 +1364,13 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   let top: number | null = null;
   if (rating !== null) {
     // (The engine pool is left out of everyone's "Top N%": a pooled player's own is worked out among the rest and them, so it looks
-    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts.)
+    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
+    // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
       top = topPercent(above + 1, total);
     }
   }

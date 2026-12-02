@@ -50,11 +50,17 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   refused by email (403, `BUY_LINES.closed`) and Google (`?signin=closed`, the same line on home) (`closedSignIn`, api.ts). The device isn't
   banned. **Others see a closed account as a deleted one** (Dec 2; [2026-12-02-closed-accounts.md](../decisions/2026-12-02-closed-accounts.md)):
   no profile (404, "No such player."), out of friends' lists, requests, invites, blocks and the player search and refused as a target
-  (`friends.ts`: "No such player.", as for a deleted one), off every ladder and its count (`LEFT_OUT`, ranked-schema.ts), and
-  "Deleted account" in its opponents' 1 v 1 games and their downloads (`rankedSummary`, `rankedDownload`); its rows stay (they still count
-  toward a friend's caps), so a Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** as Delete account erases
+  (`friends.ts`: "No such player.", as for a deleted one), off every ladder and its count (`LEFT_OUT`, ranked-schema.ts) and out of
+  the profile's "Top N%" count, "Deleted account" in its opponents' 1 v 1 games (`rankedSummary`), unnamed in the others' downloads (1 v 1
+  games, friends, requests, blocks, invites: `rankedDownload`, account-data.ts), and not among a Battle Tower party copy's mates (`GET
+  /api/tower`; tower.ts `namesOf`); its rows stay (they still count toward a friend's caps; its id stays in the copy's `members`), so a
+  Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** as Delete account erases
   it, by the Worker's 15-minute schedule (`eraseClosed`, account-data.ts; the oldest closing first, at most `erasePerRun` (5) a run, each in
-  its own batch; the live hub forgets it): from the closing's own minute on day 90, the moment Reopen stops. Its erase is
+  its own batch; the live hub forgets it, also when the batch's answer is lost): from the closing's own minute on day 90, the moment Reopen
+  stops. An erase that fails (twice in a run) is counted on /admin/ops and **marked**: one `payments_log` row ("erase failed", by
+  `schedule`, `op_id` `erasefail:<id>`, its time the last failure), and a marked account goes after every other one due, so a few that keep
+  failing never hold up the rest; the morning digest says how many are marked (alerts.ts), and the mark goes with the account's other log
+  rows when it's finally erased. Its erase is
   `deleteAccount` with an `EraseBy` whose first statement is its `payments_log` row ("erase", by `schedule`), written only while the account
   is still closed past its 90 days and its fair-play case is as read; otherwise its `by` is NULL, which the table refuses, so the whole
   batch is refused (a Reopen or another run meanwhile; a case changed meanwhile is read again once). A banned one keeps fair play's file
@@ -328,7 +334,10 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
   refused; Erase of a closed account and again; a banned one from fair play's case page, its file kept, back to the case, greyed after;
   refused when reopened meanwhile; a player's POST and another site's); others see a closed account as a deleted one (profile, friends'
   lists, requests, invites, blocks, online, the search, a request, invite and block refused, the ladder and its count, 1 v 1 games and the
-  download's, all matching a deleted twin, and back after a Reopen). Each guard's removal fails its test (checked by hand, Dec 2).
+  download's, a Tower party copy's mates, the profile's "Top N%", all matching a deleted twin; the friends part of the others' downloads
+  without its name; and back after a Reopen). The review fixes (Dec 2): erases that keep failing passed over, marked and counted; a lost
+  answer still forgotten by the live hub; an admin's Erase refused twice answers why instead of an error page; its note without the name.
+  Each guard's removal fails its test (checked by hand, Dec 2). `alerts.test.ts`: the digest's line for marked accounts.
   `e2e/public-profile.spec.ts`, "a tap on another player's name…": a closed player's page answers 404 and shows "No such player.".
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's

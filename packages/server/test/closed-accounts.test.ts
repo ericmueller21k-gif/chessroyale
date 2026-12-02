@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PAYMENTS, RANKED_1V1 } from "@chessroyale/core";
+import { PAYMENTS, RANKED_1V1, topPercent, towerPool } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, publicProfile, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount, eraseClosed } from "../src/account-data.ts";
 import { esc, handleAdmin } from "../src/admin.ts";
@@ -10,6 +10,7 @@ import { forgetTopPlaces, rankedSummary } from "../src/ranked-schema.ts";
 import { rankedDownload } from "../src/ranked.ts";
 import { PAY_LINES, eraseAccount, handlePaymentsAdmin, reopen } from "../src/payments-admin.ts";
 import { answerBand, chargeback, creditPurchase, orderNumber, recordCheckout } from "../src/purchases.ts";
+import { commitPartyFloor, preparePartyFloor, towerState } from "../src/tower.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -86,6 +87,23 @@ function afterRead(sql: Sql, marker: string, then: () => Promise<unknown>): Sql 
   };
 }
 const CASE_READ = "FROM fairplay_cases WHERE user_id = ?";
+/**
+ * `sql`, whose batches naming one of `ids` (each one's erase) throw, as a D1 limit on a very long history might. `lost`: the batch is
+ * applied first, and only its answer is lost.
+ */
+function erasesFail(sql: Sql, ids: Set<string>, lost = false): Sql {
+  return {
+    run: (q, ...p) => sql.run(q, ...p),
+    first: (q, ...p) => sql.first(q, ...p),
+    all: (q, ...p) => sql.all(q, ...p),
+    batch: async (s) => {
+      if (!s.some((x) => x.params.some((v) => typeof v === "string" && ids.has(v)))) return sql.batch(s);
+      if (lost) await sql.batch(s);
+      throw new Error("D1_ERROR: too many SQL variables");
+    },
+  };
+}
+const marks = (sql: Sql) => sql.all<{ user_id: string; by: string; action: string; op_id: string }>("SELECT user_id, by, action, op_id FROM payments_log WHERE action = 'erase failed' ORDER BY user_id");
 
 describe("a closed account is erased once its 90 days pass (the Worker's schedule)", () => {
   it("day 90 to the millisecond, where Reopen stops: erased as Delete account erases it; the moment before, kept and Reopen still works", async () => {
@@ -197,6 +215,43 @@ describe("a closed account is erased once its 90 days pass (the Worker's schedul
     expect(await eraseClosed(sql, now)).toEqual({ erased: 2, failed: 0 });
   });
 
+  it("erases that keep failing never hold up the rest: each failure is passed to `failed`, marked, and tried after every other one due (the review of #1154, S2)", async () => {
+    const { sql } = await world();
+    const per = PAYMENTS.closed.erasePerRun;
+    // As many accounts as a run erases, closed first, whose erase always fails; then two more, closed later.
+    const stuck = [];
+    for (let i = 0; i < per; i++) stuck.push(await closed(sql, `s${i}@example.com`, T0 + i * 1000));
+    const later = [await closed(sql, "la@example.com", T0 + DAY), await closed(sql, "lb@example.com", T0 + DAY + 1)];
+    const broken = erasesFail(sql, new Set(stuck.map((u) => u.id)));
+    const errors: unknown[] = [];
+    const now = T0 + KEEP + 2 * DAY;
+    // The first run tries the oldest: each fails twice (read again once), is counted, passed to `failed` and marked.
+    expect(await eraseClosed(broken, now, undefined, (e) => errors.push(e))).toEqual({ erased: 0, failed: per });
+    expect(errors.map(String)).toEqual(Array(per).fill("Error: D1_ERROR: too many SQL variables"));
+    expect(await marks(sql)).toEqual(stuck.map((u) => ({ user_id: u.id, by: "schedule", action: "erase failed", op_id: `erasefail:${u.id}` })).sort((a, b) => (a.user_id < b.user_id ? -1 : 1)));
+    // The next run: the two never tried go first, then the failed ones again (one mark each, moved to this run).
+    expect(await eraseClosed(broken, now + 15 * 60_000)).toEqual({ erased: 2, failed: per - 2 });
+    for (const u of later) expect(await exists(sql, u.id)).toBe(false);
+    expect(await marks(sql)).toHaveLength(per);
+    const at = await sql.all<{ user_id: string; at: number }>("SELECT user_id, at FROM payments_log WHERE action = 'erase failed' ORDER BY at, user_id");
+    expect(at.filter((r) => r.at === now + 15 * 60_000).map((r) => r.user_id).sort()).toEqual(stuck.slice(0, per - 2).map((u) => u.id).sort());
+    // Fixed: each erased in turn; its mark becomes the deleted account's, its day only, like its other log rows.
+    expect(await eraseClosed(sql, now + 30 * 60_000)).toEqual({ erased: per, failed: 0 });
+    expect(await marks(sql)).toEqual(Array(per).fill({ user_id: "deleted", by: "schedule", action: "erase failed", op_id: null }));
+    for (const u of stuck) expect(await rowsNaming(sql, u.id)).toEqual([]);
+  });
+
+  it("an erase whose answer is lost (D1 applied it): the live hub forgets the account anyway; nothing is counted twice or marked (the review of #1154, nit 3)", async () => {
+    const { sql } = await world();
+    const gil = await closed(sql, "gil@example.com");
+    const forgot: string[] = [];
+    expect(await eraseClosed(erasesFail(sql, new Set([gil.id]), true), T0 + KEEP, async (id) => void forgot.push(id))).toEqual({ erased: 0, failed: 0 });
+    expect(await exists(sql, gil.id)).toBe(false);
+    expect(forgot).toEqual([gil.id]);
+    expect(await logRows(sql, "erase")).toHaveLength(1);
+    expect(await marks(sql)).toEqual([]);
+  });
+
   it("wired in: the Worker's 15-minute schedule erases a closed account past its 90 days and leaves a younger one", async () => {
     vi.useFakeTimers();
     const { default: worker } = await import("../src/index.ts");
@@ -293,7 +348,8 @@ describe("Download and Erase for a closed or banned account (the Payments tab an
     const shut = await closed(w.sql, "shut@example.com", now - DAY);
     const r = (await w.post(shut.id, { action: "erase", from: "payments" }, w.ericCookie))!;
     expect(r.status).toBe(303);
-    expect([pathOf(r), noteOf(r)]).toEqual(["/admin/payments", "Erased shut's account, as Delete account erases it. Its sales records stay, naming nobody."]);
+    // (The note leaves the name out: it's in the address, so the browser's history and the request logs.)
+    expect([pathOf(r), noteOf(r)]).toEqual(["/admin/payments", "Erased the account, as Delete account erases it. Its sales records stay, naming nobody."]);
     expect(await rowsNaming(w.sql, shut.id)).toEqual([]);
     expect(await logRows(w.sql, "erase")).toEqual([
       { at: dayStart(now), by: ERIC, user_id: "deleted", action: "erase", detail: `closed ${dayOf(now - DAY)} (chargebacks): erased at once, as Delete account erases it` },
@@ -313,12 +369,12 @@ describe("Download and Erase for a closed or banned account (the Payments tab an
     const before = (await (await w.casePage(cat.id, w.ericCookie)).text()).replace(/\n/g, "");
     expect(before).toContain("<h2>Account data</h2>");
     expect(before).toContain(
-      `<form class="row" method="post" action="/admin/payments/account/${cat.id}" data-confirm="${esc("Erase cat's account now? Everything is erased as Delete account erases it, and it can't be reopened. Sales records stay, naming nobody. Fair play's file on it stays while the ban stands.")}"><input type="hidden" name="action" value="erase"><input type="hidden" name="from" value="fairplay"><button class="ban">Erase</button>`,
+      `<form class="row" method="post" action="/admin/payments/account/${cat.id}" data-confirm="${esc("Erase cat's account now? Everything is erased as Delete account erases it. Sales records stay, naming nobody. Fair play's file on it stays while the ban stands.")}"><input type="hidden" name="action" value="erase"><input type="hidden" name="from" value="fairplay"><button class="ban">Erase</button>`,
     );
     const r = (await w.post(cat.id, { action: "erase", from: "fairplay" }, w.ericCookie))!;
     expect([pathOf(r), noteOf(r)]).toEqual([
       `/admin/fairplay/case/${cat.id}`,
-      "Erased cat's account, as Delete account erases it. Its sales records stay, naming nobody. Fair play's file on it stays (its case, log, hashed identities and device markers).",
+      "Erased the account, as Delete account erases it. Its sales records stay, naming nobody. Fair play's file on it stays (its case, log, hashed identities and device markers).",
     ]);
     expect(await exists(w.sql, cat.id)).toBe(false);
     expect((await w.sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", cat.id))?.status).toBe("banned");
@@ -351,6 +407,25 @@ describe("Download and Erase for a closed or banned account (the Payments tab an
   });
 });
 
+describe("an admin's Erase refused twice, or its answer lost (the review of #1154, nits 3 and 4)", () => {
+  it("refused twice while still closed: no error page, it says it failed and nothing changed; a lost answer: the live hub forgets it anyway", async () => {
+    const { sql } = await world();
+    const now = Date.now();
+    const fin = await closed(sql, "fin@example.com", now - DAY);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await eraseAccount(erasesFail(sql, new Set([fin.id])), ERIC, fin.id, now)).toEqual({ erased: false, keptFairPlay: false, message: PAY_LINES.eraseFailed });
+    expect(logged.mock.calls.map((c) => String(c[0]))).toEqual(["admin erase: refused twice, the account still closed or banned (Error: D1_ERROR: too many SQL variables)"]);
+    logged.mockRestore();
+    expect(await exists(sql, fin.id)).toBe(true);
+    expect(await logRows(sql, "erase")).toEqual([]);
+    // D1 applied the batch but its answer was lost: the next read finds it gone, so the live hub forgets it.
+    const forgot: string[] = [];
+    expect(await eraseAccount(erasesFail(sql, new Set([fin.id]), true), ERIC, fin.id, now, async (id) => void forgot.push(id))).toEqual({ erased: false, keptFairPlay: false, message: PAY_LINES.dataGone });
+    expect(await exists(sql, fin.id)).toBe(false);
+    expect(forgot).toEqual([fin.id]);
+  });
+});
+
 describe("others see a closed account as a deleted one (the design's words): profiles, friends, leaderboards, match history", () => {
   /** Two players, Ann and the soon-closed Bo, who know each other every way: friends, a request each way, an invite, a block, a ranked game. */
   async function pair() {
@@ -380,6 +455,14 @@ describe("others see a closed account as a deleted one (the design's words): pro
       T0,
       T0 + 60_000,
     );
+    // A Battle Tower party climb: Ann and Bo, one floor begun together (each holds a copy naming the other).
+    const read = await preparePartyFloor(w.sql, [ann.id, bo.id], T0, { pool: towerPool(), seed: 777 });
+    if (!read.ok) throw new Error(`refused: ${JSON.stringify(read)}`);
+    expect(await commitPartyFloor(w.sql, read.prep, { id: "f00000000000000001", startedAt: T0, lobby: "ROOMA" }, T0, new Set())).toBe(true);
+    // Ratings for the profile's "Top N%" (shown from FRONT_DOOR.percentileMinPlayers, 10, with Bo left out too): Bo and Cy above Ann, eight below.
+    const rated = [ann, bo, cy, du, ed];
+    for (let i = 0; i < 6; i++) rated.push(await signedIn(w.sql, `x${i}@example.com`));
+    for (const [i, u] of rated.entries()) await w.sql.run("UPDATE users SET rating = ? WHERE id = ?", [1500, 1600, 1550][i] ?? 1000, u.id);
     forgetLadderTops();
     forgetTopPlaces();
     return { ...w, ann, bo, cy, du, ed };
@@ -405,7 +488,19 @@ describe("others see a closed account as a deleted one (the design's words): pro
       total: (await ladderTop(w.sql)).total,
       annGames: (await rankedSummary(w.sql, w.ann.id)).recent.map((g) => g.opponent),
       annDownload: ((await rankedDownload(w.sql, w.ann.id)) as { games: { opponent: string | null }[] }).games.map((g) => g.opponent),
+      annTower: (await towerState(w.sql, w.ann.id, towerPool())).runs.party?.mates ?? null,
+      annTop: (await publicProfile(w.sql, w.ann.id, T0 + 2 * DAY))?.topPercent ?? null,
     };
+  }
+  /** Each row naming Bo in the others' "Download my data" (friends, requests, blocks, invites): its name, by whose download and list. */
+  async function boInDownloads(w: Awaited<ReturnType<typeof pair>>) {
+    const out: Record<string, (string | null)[]> = {};
+    for (const [who, u] of [["ann", w.ann], ["cy", w.cy], ["du", w.du], ["ed", w.ed]] as const) {
+      const me = (await w.sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", u.id))!;
+      const lists = (await accountDownload(w.sql, me, T0 + 2 * DAY)).friends as Record<string, { id?: string; name?: string | null }[]>;
+      for (const [k, rows] of Object.entries(lists)) for (const r of rows) if (r.id === w.bo.id) (out[`${who}.${k}`] ??= []).push(r.name ?? null);
+    }
+    return out;
   }
 
   it("closed: everything a deleted account shows (no profile, out of every list and the search, off the ladder, 'Deleted account' in games); reopened: back", async () => {
@@ -426,7 +521,11 @@ describe("others see a closed account as a deleted one (the design's words): pro
       total: 2,
       annGames: [{ id: w.bo.id, name: "bo", look: {} }],
       annDownload: ["bo"],
+      annTower: [{ uid: w.bo.id, name: "bo" }],
+      annTop: topPercent(3, 11),
     });
+    const named = { "ann.friends": ["bo"], "cy.requestsReceived": ["bo"], "cy.invitesReceived": ["bo"], "du.blocked": ["bo"], "ed.requestsSent": ["bo"] };
+    expect(await boInDownloads(w)).toEqual(named);
     // Closed: as a deleted account would be. (A deleted Bo: its twin below.)
     await closeNow(w.sql, w.bo.id);
     const closedView = await seen(w);
@@ -442,8 +541,13 @@ describe("others see a closed account as a deleted one (the design's words): pro
       total: 1,
       annGames: [{ id: "deleted", name: "Deleted account", look: null }],
       annDownload: [null],
+      // (The Tower's party copy still holds Bo's id, for a Reopen; GET names no mate it can't find: the review of #1154, S1.)
+      annTower: [],
+      annTop: topPercent(2, 10),
     };
     expect(closedView).toEqual(gone);
+    // The others' downloads keep their rows (still kept), without the closed account's name, as ranked's games give it (nit 5).
+    expect(await boInDownloads(w)).toEqual(Object.fromEntries(Object.entries(named).map(([k, v]) => [k, v.map(() => null)])));
     // Nothing reaches it: a friend request, an invite or a block, each as to an account that's gone.
     expect(await sendRequest(w.sql, w.du.id, w.bo.id, false, T0 + 2 * DAY)).toEqual({ ok: false, message: FRIEND_TEXT.noPlayer, status: 404 });
     expect(await sendInvite(w.sql, w.ann.id, w.bo.id, "crowd", "FGHJK", false, T0 + 2 * DAY)).toMatchObject({ ok: false });
@@ -453,7 +557,9 @@ describe("others see a closed account as a deleted one (the design's words): pro
     await reopen(w.sql, ERIC, w.bo.id, T0 + 2 * DAY);
     const reopened = await seen(w);
     expect(reopened).toEqual(open);
+    expect(await boInDownloads(w)).toEqual(named);
     await deleteAccount(w.sql, user, T0 + 2 * DAY);
     expect(await seen(w)).toEqual(gone);
+    expect(await boInDownloads(w)).toEqual({});
   });
 });

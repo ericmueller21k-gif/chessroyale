@@ -53,6 +53,7 @@ export const PAY_LINES = {
   dataOpen: "Only for a closed or banned account, which can't sign in. An open account downloads and deletes its own data in Settings.",
   dataGone: "The account was deleted: nothing of it is left to download or erase.",
   eraseChanged: "Nothing was erased: the account is no longer closed or banned.",
+  eraseFailed: "Nothing was erased: the erase failed twice. Try again; the error is in the Worker's logs.",
 } as const;
 
 // ---------------- The actions ----------------
@@ -190,10 +191,13 @@ export async function adminDownload(
  * happened, and whether it was erased.
  */
 export async function eraseAccount(sql: Sql, by: string, userId: string, now: number, forget?: (id: string) => Promise<unknown>): Promise<{ erased: boolean; keptFairPlay: boolean; message: string }> {
+  const forgetIt = () => forget?.(userId)?.catch((e: unknown) => console.error(`account erased, but the live hub kept its chat lines and presence (${String(e)})`));
   // (Read, then the batch, whose guard refuses it if the account changed since: read again and tried once more, as a spend is.)
   for (let attempt = 0; ; attempt++) {
     const s = await dataState(sql, userId);
     const why = dataRefusal(s);
+    // (Gone after a refused or lost batch: erased by it (its answer lost), another press or the schedule; the live hub forgets it anyway.)
+    if (attempt && !s.user) await forgetIt();
     if (why) return { erased: false, keptFairPlay: false, message: attempt && s.user ? PAY_LINES.eraseChanged : why };
     const was = [s.closedAt !== null ? `closed ${day(s.closedAt)} (${s.closedReason ?? "no reason recorded"})` : "", s.banned ? "banned" : ""].filter(Boolean).join(", ");
     const erasedBy: EraseBy = {
@@ -207,13 +211,19 @@ export async function eraseAccount(sql: Sql, by: string, userId: string, now: nu
     try {
       kept = (await deleteAccount(sql, s.user!, now, { erasedBy })).keptFairPlay;
     } catch (e) {
-      // (Refused by its guard: reopened, the ban lifted, erased by another press or the schedule, or its case changed meanwhile.)
-      if (attempt) throw e;
-      continue;
+      // (Refused by its guard: reopened, the ban lifted, erased by another press or the schedule, or its case changed meanwhile. A
+      // second refusal: why, if the account changed again; else it failed, and the error is logged.)
+      if (!attempt) continue;
+      const again = await dataState(sql, userId);
+      if (!again.user) await forgetIt();
+      if (dataRefusal(again)) return { erased: false, keptFairPlay: false, message: again.user ? PAY_LINES.eraseChanged : PAY_LINES.dataGone };
+      console.error(`admin erase: refused twice, the account still closed or banned (${String(e)})`);
+      return { erased: false, keptFairPlay: false, message: PAY_LINES.eraseFailed };
     }
-    await forget?.(userId)?.catch((e: unknown) => console.error(`account erased, but the live hub kept its chat lines and presence (${String(e)})`));
+    await forgetIt();
     const fair = kept ? " Fair play's file on it stays (its case, log, hashed identities and device markers)." : "";
-    return { erased: true, keptFairPlay: kept, message: `Erased ${s.user!.name}'s account, as Delete account erases it. Its sales records stay, naming nobody.${fair}` };
+    // (No name: the note goes into the page's address, so the browser's history and the Worker's request logs: the review of #1154, nit 2.)
+    return { erased: true, keptFairPlay: kept, message: `Erased the account, as Delete account erases it. Its sales records stay, naming nobody.${fair}` };
   }
 }
 
@@ -243,7 +253,7 @@ ${action(
   "Erase",
   "ban",
   why,
-  `Erase ${name}'s account now? Everything is erased as Delete account erases it, and it can't be reopened. Sales records stay, naming nobody.${keeps}`,
+  `Erase ${name}'s account now? Everything is erased as Delete account erases it${s.closedAt !== null ? ", and it can't be reopened" : ""}. Sales records stay, naming nobody.${keeps}`,
   `Erases it now, as Delete account does.${s.closedAt !== null ? " It can't be reopened after." : ""}${keeps}`,
   back,
 )}`;

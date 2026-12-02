@@ -238,18 +238,19 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // Friends, requests, blocks, invites and the caps' counts (friends.ts; docs/areas/accounts.md, "Data stored by
     // friends"). The settings are on the account (users.allow_invites, hide_online). Who has blocked the player isn't
-    // in the download, as the app never shows it either.
+    // in the download, as the app never shows it either. A closed account's name isn't given, as for an opponent in ranked's
+    // games (ranked.ts rankedDownload): it's seen as a deleted one (Dec 2). Its rows stay, as they're still kept.
     name: "friends",
     tables: ["friends", "friend_requests", "blocks", "invites", "friend_limits"],
     export: async (sql, u) => {
       const named = (q: string) => all(sql, q, u.id);
       return {
-        friends: await named("SELECT f.friend_id AS id, u.name, f.since FROM friends f LEFT JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? ORDER BY f.since"),
-        requestsSent: await named("SELECT r.to_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.to_id WHERE r.from_id = ? ORDER BY r.at"),
-        requestsReceived: await named("SELECT r.from_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.at"),
-        blocked: await named("SELECT b.blocked_id AS id, u.name, b.at FROM blocks b LEFT JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? ORDER BY b.at"),
-        invitesSent: await named("SELECT i.to_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.to_id WHERE i.from_id = ?"),
-        invitesReceived: await named("SELECT i.from_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.from_id WHERE i.to_id = ?"),
+        friends: await named("SELECT f.friend_id AS id, u.name, f.since FROM friends f LEFT JOIN users u ON u.id = f.friend_id AND u.closed_at IS NULL WHERE f.user_id = ? ORDER BY f.since"),
+        requestsSent: await named("SELECT r.to_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.to_id AND u.closed_at IS NULL WHERE r.from_id = ? ORDER BY r.at"),
+        requestsReceived: await named("SELECT r.from_id AS id, u.name, r.at FROM friend_requests r LEFT JOIN users u ON u.id = r.from_id AND u.closed_at IS NULL WHERE r.to_id = ? ORDER BY r.at"),
+        blocked: await named("SELECT b.blocked_id AS id, u.name, b.at FROM blocks b LEFT JOIN users u ON u.id = b.blocked_id AND u.closed_at IS NULL WHERE b.user_id = ? ORDER BY b.at"),
+        invitesSent: await named("SELECT i.to_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.to_id AND u.closed_at IS NULL WHERE i.from_id = ?"),
+        invitesReceived: await named("SELECT i.from_id AS id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i LEFT JOIN users u ON u.id = i.from_id AND u.closed_at IS NULL WHERE i.to_id = ?"),
         limits: await named("SELECT kind, window_start, n FROM friend_limits WHERE user_id = ?"),
       };
     },
@@ -447,21 +448,52 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
 const KEEP_DAYS = PAYMENTS.closed.keepDays;
 /** SQL on a users row: closed PAYMENTS.closed.keepDays days or more before ?, the moment Reopen stops (payments-admin.ts reopen's guard). */
 const PAST_KEEP = "closed_at IS NOT NULL AND closed_at <= ?";
+/**
+ * A failed scheduled erase's mark (the review of #1154, S2): one payments_log row per account, its `op_id` this and the account's id,
+ * its `at` the last failure. The schedule tries accounts without one first, then the ones whose last failure is oldest, so a few that
+ * keep failing never hold up the rest. Visible on the account's page and in the morning digest (alerts.ts). The erase that finally
+ * succeeds keeps it with the account's other payments_log rows (purchases.ts refundsErase: the deleted account's, its day only, no
+ * op_id), so a mark left means the account is still waiting.
+ */
+export const ERASE_FAILED_OP = "erasefail:";
+
+/** A failed scheduled erase's mark (ERASE_FAILED_OP), written or moved to `now`, while the account is still there and due. */
+const markFailed = (sql: Sql, id: string, now: number, cutoff: number) =>
+  sql.run(
+    `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
+     SELECT ?, 'schedule', ?, 'erase failed', ?, ? || ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND ${PAST_KEEP})
+     ON CONFLICT (op_id) DO UPDATE SET at = excluded.at`,
+    now,
+    id,
+    `${KEEP_DAYS} days after its closing, the scheduled erase failed: nothing was erased, and it's tried again after the others due (the error is on /admin/ops)`,
+    ERASE_FAILED_OP,
+    id,
+    id,
+    cutoff,
+  );
 
 /**
  * Closed accounts whose PAYMENTS.closed.keepDays days have passed (the payments design's call 5: "data kept 90 days for a Reopen, then
- * erased"), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), the oldest closing first, at most
- * PAYMENTS.closed.erasePerRun a run, each in its own batch (one transaction), so a run stays well inside D1's limits and one that fails
- * never holds up the rest. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once
- * erase it once). A banned one keeps fair play's file while the ban stands, as Delete account keeps it. `forget`: the live hub forgets
- * the account (its chat lines and presence), as Delete account's route has it do. Answers how many it erased, and how many failed (each
- * thrown error is passed to `failed`; the account is tried again next run).
+ * erased"), erased as "Delete account" erases them: the Worker's 15-minute schedule (index.ts), at most PAYMENTS.closed.erasePerRun a
+ * run, each in its own batch (one transaction), so a run stays well inside D1's limits. The oldest closing first, but an account whose
+ * erase failed before goes after every other one due (ERASE_FAILED_OP), so one that keeps failing never holds up the rest, in a run or
+ * across runs. Each is an EraseBy "schedule": refused when the account was reopened or erased meanwhile (two runs at once erase it
+ * once). A banned one keeps fair play's file while the ban stands, as Delete account keeps it. `forget`: the live hub forgets the
+ * account (its chat lines and presence), as Delete account's route has it do. Answers how many this run erased, and how many failed: each
+ * failure is passed to `failed` (logged and counted on /admin/ops) and leaves its mark; the account is tried again on a later run.
  */
 export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) => Promise<unknown>, failed?: (e: unknown) => void): Promise<{ erased: number; failed: number }> {
   const cutoff = now - KEEP_DAYS * DAY;
-  const due = await sql.all<{ id: string }>(`SELECT id FROM users WHERE ${PAST_KEEP} ORDER BY closed_at, id LIMIT ?`, cutoff, PAYMENTS.closed.erasePerRun);
+  const due = await sql.all<{ id: string }>(
+    `SELECT u.id FROM users u LEFT JOIN payments_log f ON f.op_id = ? || u.id
+     WHERE ${PAST_KEEP} ORDER BY COALESCE(f.at, 0), u.closed_at, u.id LIMIT ?`,
+    ERASE_FAILED_OP,
+    cutoff,
+    PAYMENTS.closed.erasePerRun,
+  );
   let erased = 0;
   let fails = 0;
+  const forgetIt = (id: string) => forget?.(id)?.catch((e: unknown) => console.error(`closed account erased, but the live hub kept its chat lines and presence (${String(e)})`));
   for (const { id } of due) {
     const user = await getUser(sql, id);
     if (!user) continue;
@@ -472,25 +504,28 @@ export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) =
       action: "erase",
       detail: `${KEEP_DAYS} days after its closing: erased as Delete account erases it`,
     };
-    // (Refused by its guard: reopened or erased meanwhile (skipped), or its fair-play case changed since the read (tried once more, from a
-    // fresh read). Failing again while still due: counted, and the next run tries again.)
-    const stillDue = async () => !!(await sql.first(`SELECT 1 AS ok FROM users WHERE id = ? AND ${PAST_KEEP}`, id, cutoff));
-    let done = false;
-    for (let attempt = 0; attempt < 2 && !done; attempt++) {
+    // (Refused by its guard, or its answer lost: reopened meanwhile (skipped); erased meanwhile (gone: by this batch whose answer was
+    // lost, another run or an admin, so the live hub forgets it anyway, and the run whose answer came back counts it); or its fair-play
+    // case changed since the read (tried once more, from a fresh read). Failing again while still due: counted, marked and passed over.)
+    let outcome: "erased" | "gone" | "reopened" | "failed" | null = null;
+    for (let attempt = 0; !outcome; attempt++) {
       try {
         await deleteAccount(sql, user, now, { erasedBy });
-        done = true;
+        outcome = "erased";
       } catch (e) {
-        if (!(await stillDue())) break;
-        if (attempt) {
+        const row = await sql.first<{ due: number }>(`SELECT (${PAST_KEEP}) AS due FROM users WHERE id = ?`, cutoff, id);
+        if (!row) outcome = "gone";
+        else if (!row.due) outcome = "reopened";
+        else if (attempt) {
+          outcome = "failed";
           fails++;
           failed?.(e);
+          await markFailed(sql, id, now, cutoff).catch((m: unknown) => console.error(`a closed account's erase failed, and so did its mark (${String(m)})`));
         }
       }
     }
-    if (!done) continue;
-    erased++;
-    await forget?.(id)?.catch((e: unknown) => console.error(`closed account erased, but the live hub kept its chat lines and presence (${String(e)})`));
+    if (outcome === "erased") erased++;
+    if (outcome === "erased" || outcome === "gone") await forgetIt(id);
   }
   return { erased, failed: fails };
 }
