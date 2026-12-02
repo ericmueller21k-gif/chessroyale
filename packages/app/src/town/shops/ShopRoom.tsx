@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -50,7 +50,7 @@ import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
 import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
-import { BossCrateArt, CrateOpening } from "../../screens/Crates.tsx";
+import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
 import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
 import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
@@ -65,7 +65,7 @@ import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./le
 import { pressKey, squareUnder } from "./tap.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
 import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
-import { play, unlockAudio, type SoundName } from "../../sound.ts";
+import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
 import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
 import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
@@ -79,6 +79,7 @@ import { CLAW_PLAY, clawPose, newPose as newClawPose } from "../../claw/view.ts"
 import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
+import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -666,6 +667,10 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     setGot(null);
     setOpening(false);
   };
+  // (Its opening's sounds made ahead as its card shows, as a crate's page does as it opens: Dec 2.)
+  useEffect(() => {
+    if (got) warmCrateSounds();
+  }, [got]);
   // While the pop-up (or its opening) is up, Escape is Later, and only that: the card under it stays open, and you stay in the room.
   // (A layout effect, as every pop-up's: LESSONS.md, Nov 11. Capturing, so the room's and the town's own Escape never see it.)
   const gotOpen = !!got;
@@ -793,9 +798,8 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
               class="town-btn primary"
               ref={openNow}
               onClick={() => {
-                // (A tap: the moment a phone allows sound, so the strip's clicks are heard; as the Crates tab's Open.)
-                unlockAudio();
-                play("menuSelect");
+                // (The Crates tab's own Open tap: Crates.tsx `openTap`.)
+                openTap();
                 setOpening(true);
               }}
             >
@@ -4703,9 +4707,12 @@ function startRoom(
     }
     keys.start();
   };
+  /** Frames drawn (the tests' `__shopCam().frames`: none under a crate opening, Dec 2). */
+  let framesN = 0;
   const frame = (now: number) => {
     raf = 0;
     if (!alive) return;
+    framesN++;
     // (`?report`, frame-report.ts: the room's frames go into the town's run, marked "in a room"; `?fps` counts them.)
     REC?.begin(now);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -4795,8 +4802,9 @@ function startRoom(
     onWarm();
   };
   warmTimer = window.setTimeout(warmed, S.warmMaxMs);
+  // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room. crate-open/cover.ts.)
   const run = () => {
-    if (raf || !alive || document.hidden) return;
+    if (raf || !alive || document.hidden || openingUp()) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   };
@@ -4812,6 +4820,7 @@ function startRoom(
     run();
   };
   document.addEventListener("visibilitychange", onVisibility);
+  const offOpening = onOpeningUp((on) => (on ? halt() : run()));
   const ro = new ResizeObserver(() => {
     if (resize()) draw(performance.now());
   });
@@ -5032,7 +5041,7 @@ function startRoom(
   /** (Tests) The camera: its zoom, where it looks, and the claw machine's close-up (0 to 1), with the claw's pose and the play's stage. */
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */
@@ -5362,6 +5371,7 @@ function startRoom(
       // (Out of the Funhouse: its claw machine's controls close; any play is already done on the server.)
       if (cab) closeClawMachine();
       halt();
+      offOpening();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("keydown", onKey);

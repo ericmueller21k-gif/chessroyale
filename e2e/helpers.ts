@@ -1059,3 +1059,70 @@ export async function endGaps(page: Page, root: string) {
     return { token: parseFloat(getComputedStyle(top).rowGap) * (parseFloat(getComputedStyle(top).zoom) || 1), gaps, spread, grow };
   }, root);
 }
+
+/** One frame of a crate opening, as `watchOpening` records it. */
+export type OpeningFrame = { t: number; x: number | null; opening: boolean; banner: boolean; room: number | null };
+
+/**
+ * Records a crate opening frame by frame (Dec 2, Eric on a boss crate's: "it should function the same";
+ * docs/decisions/2026-12-02-boss-crate-open.md), from the moment its layer is inserted (a MutationObserver, so its first frame too) until
+ * its reveal card shows: each frame's strip position, whether "Opening…" shows, whether Transcendent's banner is up, and how many frames
+ * the shop room under it has drawn (null outside a room). Call it before the tap that opens; await the answer it gives after the tap.
+ */
+export async function watchOpening(page: Page): Promise<() => Promise<OpeningFrame[]>> {
+  await page.evaluate(() => {
+    const rec = { frames: [] as unknown[], done: false };
+    (window as unknown as { __opening: typeof rec }).__opening = rec;
+    const t0 = performance.now();
+    const sample = () => {
+      const track = document.querySelector<HTMLElement>(".cox-stage:not(.cox-ahead) .cox-track.sharp");
+      const room = (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? null;
+      rec.frames.push({
+        t: Math.round(performance.now() - t0),
+        x: track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : null,
+        opening: document.querySelector(".cox-status")?.textContent === "Opening…",
+        banner: !!document.querySelector(".fischer-stage"),
+        room,
+      });
+    };
+    const tick = () => {
+      sample();
+      const card = document.querySelector<HTMLElement>(".crate-opening .reveal-card");
+      if (card && getComputedStyle(card).visibility === "visible") rec.done = true;
+      else requestAnimationFrame(tick);
+    };
+    const mo = new MutationObserver(() => {
+      if (!document.querySelector(".cox-layer")) return;
+      mo.disconnect();
+      sample();
+      requestAnimationFrame(tick);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  });
+  return async () => {
+    await page.waitForFunction(() => (window as unknown as { __opening: { done: boolean } }).__opening.done, null, { timeout: 60_000 });
+    return page.evaluate(() => (window as unknown as { __opening: { frames: OpeningFrame[] } }).__opening.frames);
+  };
+}
+
+/**
+ * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip drawn and still under "Opening…" from the
+ * layer's first frame, then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
+ * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
+ */
+export function expectOpeningStart(frames: OpeningFrame[], pullPx: number) {
+  const at = (f: OpeningFrame) => `at ${f.t} ms: ${JSON.stringify(f)}`;
+  expect(frames.length, "frames recorded").toBeGreaterThan(30);
+  expect(frames[0], "its first frame: the strip drawn and at rest, under Opening…").toMatchObject({ x: 0, opening: true });
+  for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);
+  // (The first strip only: Transcendent's banner and its second strip come after it stops.)
+  const banner = frames.findIndex((f) => f.banner);
+  const first = (banner < 0 ? frames : frames.slice(0, banner)).filter((f) => !f.opening);
+  const go = first.findIndex((f) => f.x! < 0);
+  expect(go, "the strip spins").toBeGreaterThan(0);
+  for (const f of first.slice(0, go)) expect(f.x! >= 0 && f.x! <= pullPx + 0.5, `only the pull-back before the spin ${at(f)}`).toBe(true);
+  const spin = first.slice(go);
+  const end = spin.reduce((m, f, i) => (f.x! < spin[m]!.x! ? i : m), 0);
+  for (let i = 1; i <= end; i++) expect(spin[i]!.x!, `the spin goes one way ${at(spin[i]!)}`).toBeLessThanOrEqual(spin[i - 1]!.x! + 0.5);
+  expect(new Set(frames.map((f) => f.room)).size, `the room under it drew no frames: ${frames[0]!.room} → ${frames.at(-1)!.room}`).toBe(1);
+}

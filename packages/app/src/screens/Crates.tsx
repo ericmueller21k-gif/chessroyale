@@ -660,8 +660,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   // The Open: a tap on the button or the pop-up's Open, the same.
   const startOpen = () => {
     // (A tap: the moment a phone allows sound, so the strip's clicks are heard.)
-    unlockAudio();
-    play("menuSelect");
+    openTap();
     setOpening(true);
   };
   const look = CRATE_LOOKS[crate.look];
@@ -883,8 +882,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
         class="ff-button crate-open-btn"
         disabled={!row.canOpen}
         onClick={() => {
-          unlockAudio();
-          play("menuSelect");
+          openTap();
           setOpening(true);
         }}
       >
@@ -1000,6 +998,17 @@ export function BossCrateArt({ crate }: { crate: BossCrateDef }) {
       </span>
     </span>
   );
+}
+
+/**
+ * The tap that starts any crate's opening (its page's Open, the Welcome Crate's, a boss crate's "Open now" in its shop and at the claw
+ * machine), one for all (Dec 2): the moment a phone allows sound, so the strip's clicks are heard, the tap's own sound, and the
+ * opening's sounds made ahead in the worker.
+ */
+export function openTap() {
+  unlockAudio();
+  play("menuSelect");
+  warmCrateSounds();
 }
 
 /**
