@@ -772,12 +772,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
   const [askOpen, setAskOpen] = useState(false);
-  // "Colors and purity" starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page).
-  const [colorsOpen, setColorsOpen] = useState(false);
-  // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
-  // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
-  const [bonusOpen, setBonusOpen] = useState(false);
-  const bonusCrates = bonusPool(admin).length;
   // (The opening's sounds made ahead in the sound worker as its page opens, once sound is on: before the Open's tap.)
   useEffect(() => warmCrateSounds(), []);
   // Escape closes the pop-up, and only it: captured here so the shop's own Escape (back) doesn't also run.
@@ -839,7 +833,42 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           />
         </div>
       )}
-      <CrateInside crate={crate} onPeek={openPeek} />
+      <CrateOdds crate={crate} admin={admin} onPeek={openPeek} />
+      {!boss && crateSwitchesHere() && (
+        <div class="test-switches">
+          <span class="muted small">Testing:</span>
+          <label class="check small">
+            <input type="checkbox" checked={forceFischer} onChange={(e) => setForceFischer(e.currentTarget.checked)} /> Land on Transcendent
+          </label>
+          <label class="check small">
+            <input type="checkbox" checked={forceShiny} onChange={(e) => setForceShiny(e.currentTarget.checked)} /> Shiny
+          </label>
+          <label class="check small">
+            <input type="checkbox" checked={!!forceBonus} onChange={(e) => setForceBonus(e.currentTarget.checked)} /> Bonus crate
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A crate's odds: what's inside, the bonus crates, and the colors and purity (Dec 2). Memoized by the crate (and whether you're an admin, for the
+ * bonus line): the page round it draws again as an opening starts and as its answer brings your locker back, and these rows (an item's
+ * picture each) are the same each time. Drawn again then, they took the phone's main thread on the opening's first frames (Eric, Dec 2:
+ * "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md).
+ */
+const CrateOdds = memo(
+  function CrateOdds({ crate, admin, onPeek }: { crate: CrateDef; admin: boolean; onPeek: (it: PeekItem) => void }) {
+    // "Colors and purity" starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page).
+    const [colorsOpen, setColorsOpen] = useState(false);
+    // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
+    // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
+    const [bonusOpen, setBonusOpen] = useState(false);
+    const bonusCrates = bonusPool(admin).length;
+    return (
+      <>
+      <CrateInside crate={crate} onPeek={onPeek} />
       {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
       <details class="odds-more odds-bonus" open={bonusOpen}>
         <summary
@@ -884,23 +913,12 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           ))}
         </div>
       </details>
-      {!boss && crateSwitchesHere() && (
-        <div class="test-switches">
-          <span class="muted small">Testing:</span>
-          <label class="check small">
-            <input type="checkbox" checked={forceFischer} onChange={(e) => setForceFischer(e.currentTarget.checked)} /> Land on Transcendent
-          </label>
-          <label class="check small">
-            <input type="checkbox" checked={forceShiny} onChange={(e) => setForceShiny(e.currentTarget.checked)} /> Shiny
-          </label>
-          <label class="check small">
-            <input type="checkbox" checked={!!forceBonus} onChange={(e) => setForceBonus(e.currentTarget.checked)} /> Bonus crate
-          </label>
-        </div>
-      )}
-    </div>
-  );
-}
+      </>
+    );
+  },
+  // (`onPeek` is new each time the page draws, and always opens the same preview: only the crate and the bonus line matter.)
+  (a, b) => a.crate === b.crate && a.admin === b.admin,
+);
 
 /**
  * A Welcome Crate's page (Eric, Nov 6): the crate, its name, "Thank you for being an early tester!", "Not tradeable", its meter and state
@@ -1106,6 +1124,8 @@ export function CrateOpening({
   const [stage, setStage] = useState<"spin" | "fischer" | "spin2">("spin");
   // The card has formed (the reveal is shown: the crate is seen).
   const [shown, setShown] = useState(!!resume);
+  // The first strip has shown (Dec 2: it waits unseen under "Opening…" until everything it needs is in, then holds still a beat).
+  const [stripUp, setStripUp] = useState(false);
   const [round, setRound] = useState(0);
   // The bonus crate's card (Nov 24): up a beat after the item's card has formed, until its OK (`bonusSeen`: its OK tapped).
   const [bonusUp, setBonusUp] = useState<BonusRoll | null>(null);
@@ -1122,6 +1142,7 @@ export function CrateOpening({
     setError(null);
     setStage("spin");
     setShown(false);
+    setStripUp(false);
     setBonusUp(null);
     setBonusSeen(false);
     setCalming(false);
@@ -1192,8 +1213,8 @@ export function CrateOpening({
     setShown(false);
     // (Its sounds made ahead in the sound worker, while the server answers: none is made on the opening's frames.)
     warmCrateSounds();
-    // (Under "Opening…": the server's answer, and the strip's first sounds made in the worker, up to a short wait.)
-    const ready = crateSoundsReady(1500);
+    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait) and the fonts.)
+    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready]);
     opener(crate.id, force)
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it).
@@ -1244,7 +1265,7 @@ export function CrateOpening({
           <CrateName name={crate.name} />
         </h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? (!result ? "Opening…" : "")}
+          {error ?? ((!result || !stripUp) && !still ? "Opening…" : "")}
         </p>
       </div>
       <div class="cox-room">
@@ -1264,6 +1285,7 @@ export function CrateOpening({
               cardClass={result ? revealClass(result.item) : ""}
               cardBody={fischer ? null : details}
               go={!!strips}
+              onShown={() => setStripUp(true)}
               onStop={
                 fischer
                   ? () => {
