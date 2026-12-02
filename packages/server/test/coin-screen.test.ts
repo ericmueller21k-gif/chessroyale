@@ -160,6 +160,7 @@ describe("the stand-in checkout and the Purchases page", () => {
     const cookie = `hc_session=${g.token}`;
     const r = await call(env, "/api/buy/fake", { method: "POST", cookie, country: "US", headers: asJson, body: JSON.stringify({ pack: PAYMENTS.packs[0]!.id }) });
     expect([r.status, await r.json()]).toEqual([409, { message: BUY_LINES.guest }]);
-    expect(await (await call(env, "/api/buy/purchases", { cookie })).json()).toEqual({ coins: expect.any(Number), refundable: 0, purchases: [] });
+    // (PR 9: with the item returns, none to make: a guest can't return anything, the route refusing it.)
+    expect(await (await call(env, "/api/buy/purchases", { cookie })).json()).toEqual({ coins: expect.any(Number), refundable: 0, purchases: [], returns: { left: PAYMENTS.itemReturns, items: [] } });
   });
 });

@@ -4294,6 +4294,12 @@ export const PAYMENTS = {
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
   commentMax: 500,
   /**
+   * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
+   * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
+   * earned). No time limit, and no money moves, so they don't count toward the hold.
+   */
+  itemReturns: 2,
+  /**
    * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
    * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
    * pack 200, so a spend draws on 3 at most. A price that could need more (above about 20 × 200 coins) needs the draws passed as one
