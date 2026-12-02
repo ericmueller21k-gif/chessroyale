@@ -23,8 +23,23 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     read, below watch together, nothing waiting for prices: back to the usual queues (`setCase` "watch" by "anticheat", logged as a
     release, so the closer watch follows), their 1 v 1 rating, deviation, rank points, peak and streak put back to the row's record. A
     pooling within `againDays` (90) of any release goes to a person instead (never released on its own; a note in the log).
-  - **Rank Protection's hook** (the next job; nothing pays yet): `anticheat_events`, one `undone` per ranked game a release undid (the
-    opponent and the rank points it moved), one `confirmed` per ban (from the pool, locked or not) and one `lifted` per ban lifted.
+  - **Its events:** `anticheat_events`, one `undone` per ranked game a release undid (the opponent and the rank points it moved), one
+    `confirmed` per ban (from the pool, locked or not) and one `lifted` per ban lifted. Rank Protection (below) reads `undone`.
+- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md);
+  `rank-protection.ts`, table `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag,
+  the pool, evasion or a guest's merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a
+  ranked match we still keep: 1 v 1's games (the other side's stored `white_points`/`black_points` below 0), and 50 v 50's results of
+  the same match (its lobby code, within `crowdMatchMs`) that finished behind them with `rp` below 0; Squads once its rank is recorded.
+  Not a banned opponent, nor a game they played in the silent pool (pooled since before it, or an `undone` event: a release puts that
+  back). One row a player and match (the key), so a second ban decision, two cheaters in one match or a retry pay nothing more. Paid
+  (`payPointsBack`: the row marked with its try's nonce, then the ladder and peak up by its points, and a pooled player's saved rank
+  too) right after the review page's ban, and on the 15-minute schedule until done; `PAUSE_POINTS_BACK` holds the paying. Exactly the
+  stored points (a leave's fee included); the hidden rating, the record and placements stay as played. A ban lifted keeps what was paid
+  and forgets what wasn't (`forgetOwed`, also when a kept case is decided any way but a ban, review or the pool). An account deleted
+  while its case is open lists its opponents as it goes (`pointsBackErase`), paid if a person bans it. The player's next home visit
+  shows "A recent opponent was found playing unfairly. You've been given back N rank points." once (per mode when more than one; the
+  chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`, `POST /api/me/points-back` up to the notice's `upTo`). The case
+  page shows the total given back and what waits. The download has each give-back's time, mode and points.
   - Only 1 v 1 pool games lock or release, the mode the pool sim measured: a player pooled by the crowd who never plays 1 v 1 keeps a
     person's Release. Players pooled before Dec 2 adopt a row on their next pool game. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
@@ -291,6 +306,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | HunChess AntiCheat (pure): the standard record, the adapters, the decision; and the scorers it holds: the crowd's signals and score, 1 v 1's level, the boss results guard | `packages/anticheat/src/` (`record.ts`, `adapters.ts`, `decide.ts`, `fairplay.ts`, `duel-fairplay.ts`, `boss-guard.ts`); thresholds `FAIRPLAY` in core settings.ts |
 | The silent pool's rows, its lock and release, Rank Protection's events | `packages/server/src/fairplay-pool.ts` (tables `anticheat_pool`, `anticheat_events` in `fairplay-schema.ts`); the 1 v 1 read in `fairplay-duel.ts` (`poolAct`); its matchmaking `queue.ts` (`poolMayMeet`) |
 | Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`); Squads: `squads-fair.ts` (pure), `squads-lobby.ts` (`askFair`, `fairDue`, `noteFair`), `squads-do.ts` (`writeReward`) |
+| Rank Protection's points back: the listing, paying, the notice, the case page's total, the download and deleting | `packages/server/src/rank-protection.ts` (table `rank_protection` in `fairplay-schema.ts`); `setCase` in `fairplay.ts`; the pay after a ban in `admin.ts`, the schedule in `index.ts`; app `components/ChatNotice.tsx` (`PointsBackNotice`), `account.ts` (`pointsBackLine`, `pointsBackSeen`) |
 | Reports, cases, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts`, tables `fairplay-schema.ts`, emails `fairplay-mail.ts` |
 | The deep re-check | `packages/server/src/fairplay-deep.ts`, `fairplay-engine.ts`; the cron in `wrangler.jsonc`, `scheduled()` in `index.ts` |
 | Opening theory (the set, where a game leaves it; its builder; real games' measurements for the sim) | chess `theory.ts`, `src/theory-data.ts`, `scripts/build-theory.ts`; sim `scripts/theory-real.ts` → `packages/sim/data/theory-real.json` |
@@ -303,7 +319,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 ## Settings
 
-`FAIRPLAY` in settings.ts (HunChess AntiCheat's pool: `FAIRPLAY.anticheat`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_REVIEW_TOKEN`, `RESEND_API_KEY`,
+`FAIRPLAY` in settings.ts (HunChess AntiCheat's pool: `FAIRPLAY.anticheat`; Rank Protection's points back: `RANK_PROTECTION`, its kill
+switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_REVIEW_TOKEN`, `RESEND_API_KEY`,
 `EMAIL_FROM`. The support address is core's `SUPPORT_EMAIL`, the one source for the ban line, the ban emails and the app's mailto link.
 
 ## Tests
@@ -333,7 +350,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   without the engine server; chess `theory.test.ts`: the set, a game scored from the move that leaves theory, no way back in, the book
   still never counted), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
-  and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
+  and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost
+  game's points, once; a won game nothing; a second ban decision or a retry nothing more; lifted keeps them; never a flag, the pool or
+  evasion; the kill switch; banned opponents and pool games; 50 v 50; the notice once; the case page; the download and deleting) and app
+  `points-back.test.ts` (the notice's line).
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident after the wait; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
@@ -341,7 +361,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   account's games, posted through `/api/1v1/judge` by both devices, put it in the silent pool on their own, on the `1v1` tab; the review token
   is set in `playwright.config.ts`); Squads: `e2e/squads.spec.ts`, "fair play (Dec 2)" (a real lobby's picks judged on another
   player's device and written as the player resigns the moment a half with a pick the game counts is played (the bots' Start vote can
-  put her first picks in the book), its pick waited for when still with the judge; on the case page as squads).
+  put her first picks in the book), its pick waited for when still with the judge; on the case page as squads); Rank Protection
+  (`fairplay.spec.ts`, phone and computer: a ban on the case page gives the opponent their lost points and the page says how many; the
+  opponent's notice once, with OK; a second ban decision pays nothing more).
 
 ## Rules for this area
 

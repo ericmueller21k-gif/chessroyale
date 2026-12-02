@@ -6,7 +6,7 @@ import { caseDetail } from "../src/admin.ts";
 import { decide, setCase } from "../src/fairplay.ts";
 import { closePool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
-import { payPointsBack, payPointsBackNow, pointsBackNotice, pointsBackSeen } from "../src/rank-protection.ts";
+import { listOwed, payPointsBack, payPointsBackNow, pointsBackNotice, pointsBackSeen } from "../src/rank-protection.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -176,6 +176,19 @@ describe("50 v 50: each result of the banned player's match that finished behind
     await payPointsBack(sql, T0 + 61 * MIN);
     expect((await sql.first<{ ladder: number }>("SELECT ladder FROM ranked_modes WHERE user_id = ? AND mode = 'crowd'", ann))!.ladder).toBe(512);
     expect((await pointsBackNotice(sql, ann))?.modes).toEqual([{ mode: "crowd", points: 12 }]);
+  });
+});
+
+describe("the listing's reads", () => {
+  it("1 v 1 by the games' players, 50 v 50 by the banned player's results and their match's lobby code: never a whole table", async () => {
+    const { sql, cheat } = await setup();
+    const [duel, crowd] = listOwed(cheat, T0);
+    const plan = async (q: string, p: unknown[]) => (await sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`, ...p)).map((r) => r.detail).join(" | ");
+    const c = await plan(crowd!.sql, crowd!.params);
+    expect(c).toMatch(/results_user/);
+    expect(c).toMatch(/results_lobby_rp/);
+    expect(c).not.toMatch(/SCAN (results|r|c)\b(?! USING)/);
+    expect(await plan(duel!.sql, duel!.params)).not.toMatch(/SCAN ranked_1v1_games\b(?! USING)/);
   });
 });
 

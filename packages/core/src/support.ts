@@ -17,5 +17,11 @@ export const BANNED_LINE = `Your account has been banned. For more information, 
  * points unfairly (add this line but make it stronger)"): the Handbook's Chess first and the Ranks pop-up. The rules: RANKED_1V1.newAccounts,
  * RANK_PROTECTION; docs/decisions/2026-12-02-rank-protection.md.
  */
-export const RANK_PROTECTION_LINE =
-  "If you lose rating to a player we later confirm was cheating, you get every point back. New accounts are paired with other new accounts whenever possible, even across a bigger rating gap, and if you do lose to a new account, it costs you fewer points. Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.";
+export const RANK_PROTECTION_TEXT = {
+  cheaters: "If you lose rating to a player we later confirm was cheating, you get every point back.",
+  newPairs: "New accounts are paired with other new accounts whenever possible, even across a bigger rating gap",
+  newLosses: "if you do lose to a new account, it costs you fewer points",
+  promise: "Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.",
+};
+/** Eric's line whole (the Ranks pop-up); the Handbook gives it as a point with three under it (no point over 60 words). */
+export const RANK_PROTECTION_LINE = `${RANK_PROTECTION_TEXT.cheaters} ${RANK_PROTECTION_TEXT.newPairs}, and ${RANK_PROTECTION_TEXT.newLosses}. ${RANK_PROTECTION_TEXT.promise}`;

@@ -55,10 +55,10 @@ Crowd · 50 v 50
 
 - 100 players, one game of chess, from the first move. Two teams of 50: your team plays White or Black all game.
 - How are moves picked? The first vote before move 1, then how it starts, then the clock. Nobody voting means Strong. Each turn everyone on the side to move picks a move before the clock runs out, and then:
-- Strong: of your team's 3 most-picked moves, the engine's best is played. If another of them is close to it (within 3% of its chances of winning, about a third of a pawn), one of the close ones is drawn, each equally likely.
-- Majority: your team's top pick, sometimes the 2nd or 3rd: one of the 3 most-picked moves is drawn by how many picked each, so if 30 pick one move, 15 another and 5 a third, they're played 60%, 30% and 10% of the time. A big majority always wins: a move 70% or more of the team picked is always played, even a blunder.
-- Chaos: any move someone on your team picked, each equally likely, however many picked it.
-- Pick nothing and a move is picked for you, one of the engine's top 5, but it never counts in the pick (a missed move). If nobody on your team picked, one of the engine's top moves is played.
+  - Strong: of your team's 3 most-picked moves, the engine's best is played. If another of them is close to it (within 3% of its chances of winning, about a third of a pawn), one of the close ones is drawn, each equally likely.
+  - Majority: your team's top pick, sometimes the 2nd or 3rd: one of the 3 most-picked moves is drawn by how many picked each, so if 30 pick one move, 15 another and 5 a third, they're played 60%, 30% and 10% of the time. A big majority always wins: a move 70% or more of the team picked is always played, even a blunder.
+  - Chaos: any move someone on your team picked, each equally likely, however many picked it.
+  - Pick nothing and a move is picked for you, one of the engine's top 5, but it never counts in the pick (a missed move). If nobody on your team picked, one of the engine's top moves is played.
 - Every pick is scored (see How your moves are scored), against the rest of your own team. The cuts: after moves 14, 18, 22, 26, 30, 33, 39 and 42, the lowest scorers on each side go out, the same number from each, leaving 34, 23, 15, 10, 6, 4 and 2 a side (the 4 v 4 plays the longest, moves 34-39). The moves are the board's own, whatever the start. At each cut, everyone who goes through keeps half their score and builds on it from there.
 - The 1 v 1: from move 43, each side's last player picks alone, and their pick is played, to the end of the game.
 - A tie at the cut line goes through: everyone tied exactly with the last player through stays in, and the cuts still to come take the extra, a little at each. So does anyone within 0.1 points of that player (the bubble). Only the last cut, into the 1 v 1, breaks a tie: fewer points given away before the opening allowance goes through, then less thinking time, then a coin.
@@ -134,6 +134,7 @@ Squads: Mercenary
 
 - Rank points: about +20 for a win and −20 for a loss against a player at your level, about 0 for a draw; more for beating someone stronger, less for beating someone weaker. Behind them is a hidden rating, worked out from your results and whom you played them against: when your rank is lower than it, you gain more and lose less (up to 10 RP more or less), so your rank settles where your play is. A win never costs you points.
 - Placements: your first 5 games show "Placement 1/5", "2/5" and so on; after the last of them you're placed by your hidden rating, at most Radiant V.
+- Rank Protection (Dec 2): an account with fewer than 10 rated games is new. A loss to a new account costs 50% of its rank points (rounded down). New accounts meet each other first, within 300 more rating than usual, and meet an established player only when neither has their own kind in range and one has waited 20 seconds. When a person bans a player for unfair play, everyone who lost rank points to them in a ranked match we still keep (1 v 1 and 50 v 50) gets exactly those points back, once a match, and a notice on their next visit that never names who. A placement game, a game in the silent pool and a banned opponent get nothing; the hidden rating stays as played.
 - Coins: a ranked game pays coins as every game does (Coins): more for a longer game, 15 coins more for a win and 5 coins for a draw. A called-off game and a bot game pay nothing.
 - Quick chat works as in other online matches, and you can mute the other player.
 

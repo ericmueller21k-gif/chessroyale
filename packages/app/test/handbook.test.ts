@@ -23,11 +23,11 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
   });
 
-  it("Chess first is the director's text for Eric (Dec 1), about 250 words, and names no engine or signal", () => {
+  it("Chess first is the director's text for Eric (Dec 1), about 250 words and Rank Protection's (Dec 2), and names no engine or signal", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
-    expect(words(t)).toBeLessThanOrEqual(280);
-    for (const claim of ["1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't come back with a new account"]) expect(t).toContain(claim);
+    expect(words(t)).toBeLessThanOrEqual(350);
+    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't come back with a new account"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)

@@ -45,7 +45,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
-  placements, still uncertain, meet at once, and settled ones at 160); never two accounts on one device (fair play's
+  placements, still uncertain, meet at once, and settled ones at 160). **Rank Protection's new accounts** (Eric, Dec 2;
+  `RANKED_1V1.newAccounts`; [the decision](../decisions/2026-12-02-rank-protection.md); numbers `reports/rank-protection.md`): an account
+  with fewer than `games` (10) rated games is new (the ticket carries `games`, read by `duelEntrant`; a ticket without it is
+  established). Two new accounts meet within the range plus `widen` (300); a new account and an established player meet only when
+  neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. Never two accounts on one device (fair play's
   device cookie, hashed, on the ticket). A ticket is only made with its player: one being seated (its game opening) is
   still known, so its ask waits for the game; a game that couldn't be opened (`create` answered no, or the call threw)
   puts the pair back at the front of the line at once, still searching, and the next batch tries again (a second later,
@@ -211,7 +215,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     ([fairplay.md](fairplay.md)), kept a minute per ladder in each Worker instance. Falling below the floor is Radiant 1 again.
   - **Rank points a game:** 2 × 20 × (the result − the expected result from the two hidden ratings): ±20 between
     equals, more for beating someone stronger, less for beating someone weaker; plus 0.05 × (hidden rating − the
-    ladder's rating), that adjustment within ±10 (a draw: half). A win never takes points, a loss never gives them.
+    ladder's rating), that adjustment within ±10 (a draw: half). A win never takes points, a loss never gives them. A loss to a new
+    account (fewer than `newAccounts.games` rated games) costs `newAccounts.lossShare` (half) of its points, rounded toward less
+    (core `lossToNew`; Rank Protection, Dec 2); the hidden rating moves as ever.
     The ladder's rating: 800 at Wood 5 0, +1600/2800 a point (2400 at the top tiers' floor).
   - **Placements:** the first 5 rated games show "Placement N/5"; the fifth places the player from the hidden rating,
     at most Radiant 5 0 (2400). Aborted games don't count.
@@ -360,6 +366,7 @@ by the clock (`voteAt`); everything else comes as a message.
 | `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points, pre, judged, fair_at, server_wait (0, or the waiting side's engine-server tier + 1); partial indexes `ranked_1v1_games_settle` and `ranked_1v1_games_wait`, Dec 1) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's checks by side (both devices' or the engine server's); the rank points it moved for each side (from Oct 28); each side's hidden rating, deviation and games before it (from Dec 1); the devices' numbers until its check settles, when it settled, whether a side waits for the engine server | `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); on account deletion that player becomes "deleted" in it; the download has a player's games (opponent by name, not the check) |
 
 | `ranked_modes` (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match; PK (user_id, mode); partial index `ranked_modes_board` (mode, ladder DESC, user_id DESC) WHERE ladder IS NOT NULL; Nov 30) | A player's rank in one mode ("crowd": 50 v 50): the hidden rating, counted matches, 1st places, the ladder (null until placed), the peak, when and which match last moved it (`last_match`: lobby code and result time) | With the account; deleted with it; in the download (`modeRanks`); a guest's moves to an account without one in that mode on sign-in |
+| `rank_protection` (user_id, mode, match, points, cheater, listed_at, paid_at, nonce, seen_at; PK (user_id, mode, match); Dec 2) | Rank Protection's points back ([fairplay.md](fairplay.md)): each ranked match a player lost rank points in to a player a person banned, the points, when it was paid and when its notice was read; the banned account (the case page's total; never shown to the player) | With the account; deleted with it; in the download (`rankProtection`: when, the mode, the points); a guest's moves to the account on sign-in |
 | `results.rp` (Nov 30) | The rank points a 50 v 50 result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 
 No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
@@ -398,6 +405,7 @@ entry says the same.
 floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving early: the fees, the dodge lockouts and their
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
+Rank Protection: `RANKED_1V1.newAccounts` (new accounts' pairing and losses), `RANK_PROTECTION` and `PAUSE_POINTS_BACK` (points back).
 The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; off until the director's look), the
 kill switch `PAUSE_MODE_RANKS`.
 
@@ -405,7 +413,7 @@ kill switch `PAUSE_MODE_RANKS`.
 
 - Unit: `packages/core/test/ranked.test.ts` (every pair of picks and missing picks, Glicko-1, the ladder's labels,
   placements, promotion and demotion, the floor, rank points with the expected result, farming bounded, pairing's
-  widening, deviations and devices, coins), `packages/chess/test/duel-rules.test.ts` (the vote and the start, first
+  widening, deviations and devices, coins; Rank Protection's new accounts: half a loss to one, new with new first), `packages/chess/test/duel-rules.test.ts` (the vote and the start, first
   moves and the abort, Fischer clocks, flags and the draw when the other side can't mate, every ending, repetition by
   position (castling rights, en passant), resign and abort, draw offers), `packages/server/test/duel-room.test.ts` (the
   timeline, no-shows, aborts, moves and refusals, a resent ply never played twice, checkmate handed over, recording
@@ -449,6 +457,8 @@ kill switch `PAUSE_MODE_RANKS`.
   (the baked picture is the drawing, every rank's emblem in it, `?rank=`'s values), `e2e/ranked-tiers.spec.ts` (the
   versus screen's emblems, a division up's result, home's panel and the profile, `?rank=` for an admin and not a
   player, the loops still under reduced motion), and the stills: `npx tsx scripts/frames-ranked-tiers.ts <dir> [url]`.
+- Simulation (Rank Protection, Dec 2): `npx tsx packages/sim/scripts/rank-protection-sim.ts` → `reports/rank-protection.md` (a queue
+  with new accounts, smurfs and fresh cheaters, the rules on and off: waits, games against new accounts, rank points lost and given back).
 - Simulation: `npx tsx packages/sim/scripts/ranked-1v1-sim.ts` → `reports/ranked-1v1.md` (synthetic players with a
   known strength through core's own functions: convergence, the rank distribution, the scale, waits and gaps,
   sandbagging, trading wins). Run it again after changing `RANKED_1V1`'s rating, points, placements or pairing.
