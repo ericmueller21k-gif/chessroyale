@@ -21,8 +21,12 @@ evidence 118 against a review bar of 14 and stayed at watch. The anchor was buil
   So the change's read is already measured on real improvers (`reports/anticheat-real.md`).
 - The 1 v 1 sim's held-out people (Stockfish at a reduced skill, which reads more like an engine than real players do): steady players
   unchanged (67 per 1,000 within 30 games); improving 1300 to 1800 in 50 games, reviewed within 100 games, 244 → 590 per 1,000; 1500 to
-  1800 in 100 games 415 → 454; returning 400 stronger 306 → 354. The numbers for engine users, before → after, are in the PR body and
-  `reports/fairplay-duel.md`.
+  1800 in 100 games 415 → 454; returning 400 stronger 306 → 354. Engine users: a climb of 1500 to 1800 as a person, then the engine
+  on every move (Fable's probe as a career), reviewed within 3 engine games 49% → 100% (half were never reviewed before); the slow
+  climber within 100 games 4.5% → 76%; the engine on 40% of moves within 30 games 75% → 93%; the engine's 2nd or 3rd choice every move 51% → 67%. Paired
+  runs on the same draws (batch 46932101083 with `DUEL_NOTOP=1`, 46932075753 without).
+- The pool sim (`reports/anticheat-pool.md`): honest players pooled 28.6 → 28.4 per 1,000, improvers 32.6 → 38.9 and returning players
+  45.8 → 51.6 (each within the other's range), none locked at 2 times the bars.
 - A second Maia pricing for anchored games only, and one more Maia call a ply in the deep check of an anchored side.
 
 **Calls made here.** The top is the top of their rating at the game (`duelAnchor` with no anchor: rating plus 2 deviations), the level
