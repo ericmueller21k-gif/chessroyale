@@ -31,3 +31,31 @@ deviation), and today's `duelLevel`, replayed one game at a time.
 marked account may have cheated in another month. If a large share of the marked-and-gone players' games read like an honest person's on
 every measure, the report says so and gives the catch among those whose games do show engine use, rather than lowering the false-review
 bar to reach 90%.
+
+## What came of it (Dec 2, the same day)
+
+Numbers: `reports/anticheat-real.md`. 236 clean players at random over 30 games, plus 51 fast improvers and 108 new accounts picked on
+purpose, 236 marked-and-gone and 154 marked players, through the game's own judge, Maia's pricing and `duelLevel`.
+
+1. **False reviews: met.** No clean player reviewed or watched, at the old bars or the new (0 of 361); a tail fitted past clean players'
+   90th percentile gives 0.3 to 0.4 per 1,000 over 30 games at the new bars.
+2. **Catch: not met, and not readable on Lichess's marks.** Marked accounts include smurfs and sandbaggers, and their games give the check
+   about 8 counted moves each, half their moves coming after the game is decided. At the new bars 8% of the marked-and-gone are reviewed
+   within 10 games (21% of those whose results were far above their rating). The catch that tells is engine users planted on real
+   positions: on every move 93% within 10 games, 87% within 5. The 90% was not reached by lowering the false-review bar below what the
+   data supports, as this note said it wouldn't be.
+3. **New checks:** an engine's 2nd or 3rd choice ships (a watch at 6, a review at 20). Hard finds and timing ship as facts for the
+   reviewer, never flags: as flags they added no catch at a bar clean players don't cross. The level a player's mistakes read at stays out.
+
+**The calls made:**
+- **Bars lowered on real data** (one game 8 and two 11, the run 14, a watch 10): real honest players read far lower than the sim's
+  held-out people, who are Stockfish at a reduced skill (Fable's point 10, the brief's "set the bars on real people instead of a weakened
+  engine"). Past Maia's range they stay, because lowering them there broke the #1126 review's guard for a strong player's surplus and
+  gained little.
+- **The sim disagrees** and is reported beside the real numbers, not used to set them: its held-out people weaken themselves by picking
+  among their own top moves, which is exactly the 2nd/3rd-choice pattern and reads more engine-like than any real player did. A review
+  at 10 for that check put 700 per 1,000 of them in review; 20 keeps the real margin eightfold. The director and Eric see both.
+- **Lowered past the brief's wording:** this note's rule was to raise a bar when the tail says too many would cross; the brief also asked
+  to "re-set the bars" on real data, and the data supported lowering them, so they were lowered with the same tail test.
+- **Compute on GitHub Actions** (the director, Dec 2): the last 6,872 sides judged on 40 runners from a shard file with no names, ids,
+  times or labels (an index, the side, the level, the moves), merged back by index here.
