@@ -16,3 +16,16 @@ false-review and catch rates, real improvers, and test clock use and second-choi
 data supports it, replace the separate paths with one running sum per move (Fable 10). Also refit the server bars on real 2400+ games
 (#1126 S2). Network: database.lichess.org and lichess.org's API must be reachable; if the proxy refuses them, stop and report the host
 (the director asks Eric). Check Lichess's terms and the API's rate limits first; never more than they allow.
+
+**Added Dec 2, from Fable's exploratory look (`git show origin/review/fable-duel-ideas:ideas.md`, its probes on that branch). Do these as
+part of the real-data step, each measured on real labeled games before anything ships:**
+1. **Time against quality, each player their own control** (Fable's best: on 176k real Lichess blitz games with Lichess's later fair-play
+   marks, timing alone separated marked accounts as well as accuracy, independently of it). Read a whole month, split by time control,
+   fit one small score on timing plus accuracy; watch-level evidence only, never a review alone (bad connections, slow phones).
+2. **The level a player's own mistakes read at** vs their rating (separates every sim part-timer from Maia people, fails on the
+   held-out ones): run Fable's deciding test on ~200 real players (~2 h on the residents' host). Needs the existing anchoring.
+3. **Rank shape** (good-but-not-best share vs mistakes): a small extra bar that closes the "engine's 2nd or 3rd choice" evasion (sim 91%).
+4. **Eric's idea (Dec 1), test it beside these:** past the opening, count per game the "hard finds" (strong moves players at that level
+   almost never find) and compare a player's steady rate over many games with the real baseline at their rating.
+5. Lichess's marks (CC0 games, public account flags) are the labeled set for refitting the bars on real cheaters and real honest players.
+Exam games (steering watched players into sharp positions with residents) is a design call for Eric later; don't build it.
