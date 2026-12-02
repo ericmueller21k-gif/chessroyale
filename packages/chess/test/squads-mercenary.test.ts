@@ -150,8 +150,24 @@ const ofKind = <K extends SquadsEvent["kind"]>(events: SquadsEvent[], kind: K) =
 const moverOn = (m: SquadsMatch, board: number) => halfDuties(m).duties.find((d) => d.board === board)!.players[0]!;
 
 describe("Squads modes: the Mode vote", () => {
-  it("is the first vote: Classic, Mercenary, and a third mode shown as Coming soon that can't be voted for", () => {
+  it("players' Mode vote: Classic, then Mercenary's card and the third mode both Coming soon, neither votable (Dec 2)", () => {
     const votes = squadsVotes();
+    expect(votes[0]!.options.map((o) => [o.id, o.label, !!o.disabled])).toEqual([
+      ["classic", "Classic", false],
+      ["soon-mercenary", "Coming soon", true],
+      ["soon", "Coming soon", true],
+    ]);
+    expect([0, 1, 2].map((i) => votable(votes[0]!, i))).toEqual([true, false, false]);
+    // A vote for Mercenary's place in a players' lobby counts as Classic.
+    expect(rulesFromVotes({ mode: 1 }).mode).toBe("classic");
+    expect(heldVotes(null)[0]!.options[1]!.id).toBe("soon-mercenary");
+    // Bots in a players' lobby vote Classic, whatever their lean.
+    const ids = Array.from({ length: 31 }, (_, i) => `bot${i}`);
+    expect(botModeVotes(mulberry32(3), ids, 8000, 0, { ...SQUADS, modeVote: { classicLean: [0, 0] } }, false).every((v) => v.option === 0)).toBe(true);
+  });
+
+  it("a test lobby's Mode vote: Classic, Mercenary, and a third mode shown as Coming soon that can't be voted for", () => {
+    const votes = squadsVotes(SQUADS, true);
     expect(votes[0]!.id).toBe("mode");
     expect(votes[0]!.options.map((o) => [o.id, o.label, !!o.disabled])).toEqual([
       ["classic", "Classic", false],
@@ -166,9 +182,9 @@ describe("Squads modes: the Mode vote", () => {
 
   it("nobody voting is Classic; a forced mode (a test lobby's link) holds no Mode vote and sets it", () => {
     expect(rulesFromVotes({}).mode).toBe("classic");
-    expect(rulesFromVotes({ mode: 1 }).mode).toBe("mercenary");
+    expect(rulesFromVotes({ mode: 1 }, SQUADS, null, true).mode).toBe("mercenary");
     // (A Coming-soon result, which the machinery never gives, still falls back to the default.)
-    expect(rulesFromVotes({ mode: 2 }).mode).toBe("classic");
+    expect(rulesFromVotes({ mode: 2 }, SQUADS, null, true).mode).toBe("classic");
     expect(heldVotes("mercenary").map((v) => v.id)).toEqual(["start", "clock"]);
     expect(heldVotes(null).map((v) => v.id)).toEqual(["mode", "start", "clock"]);
     expect(rulesFromVotes({ mode: 0 }, SQUADS, "mercenary").mode).toBe("mercenary");

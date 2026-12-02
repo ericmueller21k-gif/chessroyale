@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LATE_CUE_MS, framesSince, spriteFrameAt } from "../src/components/BossEffect.tsx";
 import { PIG } from "../src/characters/pig.ts";
+import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
+import { SKIP_STEP_MS, showing, skippedFrames } from "../src/components/BossCharacter.tsx";
 
 /**
  * A sprite's sounds come from its frames' cues as each frame is drawn. A slow frame on a busy phone can jump past a short
@@ -57,5 +59,48 @@ describe("a sprite's cue sounds survive a skipped frame", () => {
     expect(cues(throwAt + LATE_CUE_MS + 100)).not.toContain("throw");
     // (Drawn on time: only the frame shown.)
     expect(framesSince(PIG, "lasso", null, at(0), { now: 1_000, since: 1_000 })).toEqual([at(0)]);
+  });
+});
+
+/**
+ * A boss's figure where it stands (a computer's cast in place, every beat in a phone's bar) plays its frames' cues as it draws them
+ * too: a slow tick that jumps past a short frame still plays its sound (CI main, Dec 2: Smudgy's 60 ms `drip` never played on a
+ * computer, smudgy.spec.ts). `skippedFrames` looks again over the gap between two drawings.
+ */
+describe("a boss figure's cue sounds survive a skipped frame", () => {
+  const kit = bossKit("Smudgy")!;
+  const strike = kit.ch.anims.strike!;
+  const since = 1_000;
+  const at = (t: number) => showing(kit, { anim: "strike" as never, loop: "idle", key: "unmask", shot: "strike" }, t, since);
+  const cueAt = (name: string) => {
+    let t = 0;
+    for (const f of strike.frames) {
+      if (f.cue === name) return t;
+      t += f.ms;
+    }
+    throw new Error(name);
+  };
+  const cues = (from: number, to: number) => skippedFrames(at, since + from, since + to).map((s) => kit.ch.anims[s.anim]!.frames[s.frame]!.cue);
+
+  it("a tick from before the drip to past it (its 60 ms frame never drawn): the drip is still due", () => {
+    const drip = cueAt("drip");
+    expect(at(since + drip - 10).frame + 2).toBeLessThanOrEqual(at(since + drip + 150).frame);
+    expect(cues(drip - 10, drip + 150)).toContain("drip");
+  });
+
+  it("a tick from the strike's first frame to its loop: the drip and the thump are due", () => {
+    const total = strike.frames.reduce((s, f) => s + f.ms, 0);
+    expect(at(since + total + 50).anim).toBe("idle");
+    expect(cues(10, total + 50)).toEqual(expect.arrayContaining(["drip", "thump"]));
+  });
+
+  it("ticks on time skip nothing; a gap older than LATE_CUE_MS isn't looked at", () => {
+    for (let t = 0; t < 1_200; t += 16) expect(skippedFrames(at, since + t, since + t + 16)).toEqual([]);
+    expect(cues(-LATE_CUE_MS - 500, cueAt("drip") + LATE_CUE_MS + 100)).not.toContain("drip");
+  });
+
+  it("every boss's cued frame lasts over two of the look's steps: none falls between two looks, and a tick that short skips none", () => {
+    for (const k of Object.values(BOSS_KITS))
+      for (const [name, a] of Object.entries(k.ch.anims)) for (const [i, f] of a.frames.entries()) if (f.cue) expect(f.ms, `${k.ch.id} ${name} ${i}`).toBeGreaterThan(2 * SKIP_STEP_MS);
   });
 });

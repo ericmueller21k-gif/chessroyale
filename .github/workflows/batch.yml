@@ -1,0 +1,147 @@
+# Sims and other long batch jobs, spread over many runners (Eric, Dec 2: "One machine? Don't we have 40 on GitHub"). Run by hand
+# only: never on a push or a pull request. docs/areas/ops.md, "Batch jobs on GitHub Actions", has how a helper starts one and
+# fetches its report (REST). The steps themselves are scripts/batch.sh, which also runs locally.
+#
+# Each runner plays `procs` shards side by side (a runner has 4 cores; the duel sim is one thread), so 40 runners are 160 shards.
+# Each uploads its partial results; `merge` joins them into the report the job writes today (reports/…), uploads it as the `report`
+# artifact and puts its first lines on the run's page. Jobs that don't shard (playtest, a script that ignores SHARD) run whole on
+# one runner unless more are asked for, each runner's reports kept side by side.
+name: batch
+run-name: ${{ format('batch {0} {1} ({2} runners, {3})', inputs.job, inputs.args, inputs.shards, inputs.ref || github.ref_name) }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "fairplay-duel, squads, playtest, or a script path (run with npx tsx; SHARD=i/N is set)"
+        required: true
+        default: fairplay-duel
+      shards:
+        description: "Runners (playtest: 1). Each plays `procs` shards."
+        default: "40"
+      procs:
+        description: "Shards per runner (blank: 4 for fairplay-duel, else 1; squads already uses 4 engines)"
+        default: ""
+      ref:
+        description: "The git ref to run (blank: the one dispatched)"
+        default: ""
+      args:
+        description: "The script's arguments, e.g. '400 30' for fairplay-duel"
+        default: ""
+      env:
+        description: "Extra environment, KEY=VALUE separated by ';' (e.g. DUEL_HELD_X=3;DUEL_SETS=a:fast.one=10)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      runners: ${{ steps.p.outputs.runners }}
+      list: ${{ steps.p.outputs.list }}
+      procs: ${{ steps.p.outputs.procs }}
+    steps:
+      - id: p
+        env:
+          JOB: ${{ inputs.job }}
+          SHARDS: ${{ inputs.shards }}
+          PROCS: ${{ inputs.procs }}
+        run: |
+          n=${SHARDS:-40}
+          [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le 200 ] || { echo "::error::shards must be 1 to 200"; exit 1; }
+          [ "$JOB" = playtest ] && n=1
+          p=$PROCS
+          [ -n "$p" ] || { [ "$JOB" = fairplay-duel ] && p=4 || p=1; }
+          [[ "$p" =~ ^[1-8]$ ]] || { echo "::error::procs must be 1 to 8"; exit 1; }
+          echo "runners=$n" >> "$GITHUB_OUTPUT"
+          echo "procs=$p" >> "$GITHUB_OUTPUT"
+          echo "list=$(seq -s, 0 $((n - 1)) | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    name: ${{ format('runner {0} of {1}', matrix.runner, needs.plan.outputs.runners) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.plan.outputs.list) }}
+    env:
+      JOB: ${{ inputs.job }}
+      ARGS: ${{ inputs.args }}
+      RUNNER: ${{ matrix.runner }}
+      RUNNERS: ${{ needs.plan.outputs.runners }}
+      PROCS: ${{ needs.plan.outputs.procs }}
+      OUT: batch-out
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # (Only KEY=VALUE pairs with plain names, written to the job's environment: never pasted into a script.)
+      - name: Extra environment
+        env:
+          EXTRA: ${{ inputs.env }}
+        run: |
+          printf '%s\n' "$EXTRA" | tr ';' '\n' | while IFS= read -r kv; do
+            [ -n "$kv" ] || continue
+            [[ "$kv" =~ ^[A-Z][A-Z0-9_]*= ]] && [[ ! "$kv" =~ ^(GITHUB_|RUNNER|SHARD|PATH=|NODE_OPTIONS=) ]] || { echo "::error::bad env entry: $kv"; exit 1; }
+            echo "$kv" >> "$GITHUB_ENV"
+          done
+      - run: bash scripts/batch.sh shard
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard-${{ matrix.runner }}
+          path: batch-out/
+          retention-days: 3
+
+  merge:
+    needs: [plan, shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      JOB: ${{ inputs.job }}
+      ARGS: ${{ inputs.args }}
+      SHARDS_DIR: shards
+      OUT: report
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Extra environment
+        env:
+          EXTRA: ${{ inputs.env }}
+        run: |
+          printf '%s\n' "$EXTRA" | tr ';' '\n' | while IFS= read -r kv; do
+            [ -n "$kv" ] || continue
+            [[ "$kv" =~ ^[A-Z][A-Z0-9_]*= ]] && [[ ! "$kv" =~ ^(GITHUB_|RUNNER|SHARD|PATH=|NODE_OPTIONS=) ]] || { echo "::error::bad env entry: $kv"; exit 1; }
+            echo "$kv" >> "$GITHUB_ENV"
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - name: Every shard's results are here
+        if: ${{ needs.shard.result != 'success' }}
+        run: echo "::warning::a shard failed (${{ needs.shard.result }}); the merge below stops if its results are missing"
+      - run: bash scripts/batch.sh merge
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: report/
+          retention-days: 14

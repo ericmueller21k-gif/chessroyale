@@ -683,6 +683,36 @@ describe("auto chess: the fight", () => {
     expect(withPiece("7k/6pp/8/8/8/8/R7/4K3 b - - 0 1", "b8", "P")).toBe("1P5k/6pp/8/8/8/8/R7/4K3 b - - 0 1");
   });
 
+  it("the next move waits for the step's showing: a promise onStep returns holds the fight until it settles (a cash-in's pawn drawn on its square)", async () => {
+    const onlyCashIn = "K7/1P6/2n5/8/8/8/8/7k w - - 0 1";
+    const w: Army = { color: "w", king: "e1", board: { a2: "p" }, bench: [] };
+    const b: Army = { color: "b", king: "e8", board: { a7: "p" }, bench: [] };
+    const start = fightStart(w, b);
+    let release!: () => void;
+    const shown = new Promise<void>((r) => (release = r));
+    const asked: number[] = [];
+    const playing = playFight(start.fen, {
+      pick: async (g) => (asked.push(g.moves.length), null),
+      wait: noWait,
+      rng: mulberry32(4),
+      onStep: (s) => (s.ply === 1 ? shown : undefined),
+      cfg: { ...AUTOCHESS, moveCap: 2 },
+    });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(asked).toEqual([0]);
+    release();
+    await playing;
+    expect(asked.slice(0, 2)).toEqual([0, 1]);
+    // The fight's last move waits too: the result comes once the step has shown.
+    let done = false;
+    let show!: () => void;
+    const last = playFight(onlyCashIn, { pick: async () => null, wait: noWait, rng: mulberry32(1), onStep: () => new Promise<void>((r) => (show = r)) }).then((r) => ((done = true), r));
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(done).toBe(false);
+    show();
+    expect(await last).toMatchObject({ end: "king_alone", cashIns: { w: 1, b: 0 } });
+  });
+
   /** Moves played in order, by ply. */
   const script = (plies: string[]) => async (g: FightSoFar) => plies[g.moves.length] ?? null;
 

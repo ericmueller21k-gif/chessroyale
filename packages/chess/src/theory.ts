@@ -14,9 +14,13 @@ import { START_FEN, applyMove } from "./rules.ts";
 /** A position's key: the board, the side to move, castling and en passant (chess.js writes en passant only when it can be taken). */
 export const theoryKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
 
-/** A key's 32-bit hash (FNV-1a). A position outside the set of 15,000 matches one in it by chance about once in 290,000 lookups. */
-export function theoryHash(key: string): number {
-  let h = 0x811c9dc5;
+/**
+ * A key's 32-bit hash (FNV-1a from the set's own starting value). A position outside the set of 15,000 matches one in it by chance about
+ * once in 290,000 lookups; the build picks the starting value so that no position one move from the set's does (a game leaves theory
+ * there, and only there would a match let a move go unscored).
+ */
+export function theoryHash(key: string, basis: number = data.basis): number {
+  let h = basis;
   for (let i = 0; i < key.length; i++) {
     h ^= key.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
@@ -40,8 +44,8 @@ function theorySet(): Set<number> {
 /** Whether a position is in the theory set. */
 export const isTheory = (fen: string): boolean => theorySet().has(theoryHash(theoryKey(fen)));
 
-/** How many positions the set holds, and its masters bar (games). */
-export const theoryInfo = (): { size: number; bar: number } => ({ size: theorySet().size, bar: data.bar });
+/** How many positions the set holds, its masters bar (games) and the last month of masters games counted. */
+export const theoryInfo = (): { size: number; bar: number; until: string } => ({ size: theorySet().size, bar: data.bar, until: data.until });
 
 /**
  * How many of a game's first plies are theory: each moved into a known position, every one before it too. Ply `k` (0-based) is theory

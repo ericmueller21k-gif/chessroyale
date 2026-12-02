@@ -97,7 +97,7 @@ chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-
   the sides "you" and "your opponent" ("Fight stalled (60 moves each): you gained 2 pawns." or "... the edge." under a pawn, "Your opponent gained 3+ pawns
   and held it for 6 moves."; the decisions: [endings](../decisions/2026-10-21-autochess-endings.md), [gains](../decisions/2026-10-21-autochess-gain.md)). **A side left
   with only its king loses at once** (both: a draw), and so does a side that starts the fight with only its king. **No promotion: a pawn that moves onto its last rank cashes in:** it lands there, a
-  coin sounds, a "+2" floats up from the square, and it leaves the board; its owner gets **2 gold** (`cashInGold`; Eric, Nov 1: "they give 2 points, even though they only cost one"; was 1) with the next round's
+  coin sounds, a "+2" floats up from the square, and it leaves the board (its 220 ms stay counts from the first frame that draws it there, and the next move waits for that frame, so a busy phone never skips it; Dec 2); its owner gets **2 gold** (`cashInGold`; Eric, Nov 1: "they give 2 points, even though they only cost one"; was 1) with the next round's
   pay ("+ 1 from cash-ins" in the result's gold line). The engine knows every one of these rules inside its search (the counters are part
   of its position, and it judges a stall as the fight does) but the early end, which only stops a fight it is winning anyway; the fight
   plays by the engine's own rules code, so the two never disagree. Stockfish isn't loaded on this screen.
@@ -198,6 +198,7 @@ Test switches (where they work): `?quick=1` short steps (buy 7 s with the last 2
   also the gold row's), and a test measures the board, your row and the dock's top in every step at 320 x 568, 390 x 844 and 1280 x 800.
 - Every size comes from the tokens in `.ac-root` (`--fw` from the width and the room left: `--a`; the cards are `(--fw - --k) / 4` square): change a row and you change its token. The layouts test (Nov 8) checks the board square, the action box its width, the cards' ratio, the hexagon's words centered, the benches, everything inside the screen, at the widest gold (999) and income (+200).
 - Every message is a few words on one or two lines over the board's foot (a test lays each one in at 320). A new message goes in that test's list.
+- An Auto Chess spec opens an address with `openAutoChess(page, url)` (`e2e/autochess-helpers.ts`), never a bare `page.goto`: the first draw waits on the screen's chunk and the sign-in options (the test switches), and one of them took over expect's 5 s on a busy CI shard (Dec 2). It waits up to the app's own limit for that request (`FRONT_DOOR.accountTimeoutMs`). A player's plain `/autochess` draws without waiting on the sign-in options.
 - A seed in an e2e test fixes the shop, the kings and the bot's lock time (with lock-in on); changing how a roll is made (the shop's seeding, its odds or its slots) changes
   every seed's fixture: re-pick them (a small script over the pure code finds one: the spec's header says what each is). The shop rolls by level, so a test that needs a rook or a queen in
   the first shop starts at `?level=N`. Taking out the odds' fifth slot and rolling by level (v7) changed every seed's kinds, not its squares.

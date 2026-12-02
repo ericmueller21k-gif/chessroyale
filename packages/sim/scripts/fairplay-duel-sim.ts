@@ -82,8 +82,16 @@ const rng = () => draw();
  * Every career draws from its own stream, seeded by its draw, pool and place, so a shard of the careers (SHARD=i/N, on GitHub's runners)
  * plays each exactly as one box does, and the merge (DUEL_MERGE=<dir>) gives the same report.
  */
-const seedCareer = (seed: number, shape: string, idx: number) => {
-  draw = mulberry32((Math.imul(seed + ["long", "short", "mix"].indexOf(shape), 0x9e3779b1) ^ Math.imul(idx + 1, 0x85ebca6b)) >>> 0);
+const streams = new Map<number, string>();
+const seedCareer = (seed: number, shape: Shape, idx: number) => {
+  // (The draw, the pool and the place each with its own multiplier, so no two careers share a stream: with `seed + pool` instead,
+  // (1201, short) played (1202, long)'s streams. A repeat is a wrong report, so it stops the run.)
+  const s = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(SHAPES.indexOf(shape) + 1, 0xc2b2ae35) ^ Math.imul(idx + 1, 0x85ebca6b)) >>> 0;
+  const key = `${seed}:${shape}:${idx}`;
+  const had = streams.get(s);
+  if (had !== undefined && had !== key) throw new Error(`careers ${had} and ${key} share a stream`);
+  streams.set(s, key);
+  draw = mulberry32(s);
 };
 const rand = randUint(rng);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
@@ -495,7 +503,8 @@ const deepOf = (p: Played): DuelMove[] =>
 const gamesOf = (c: Career): DuelGameInput[] => c.played.map(gameOf);
 
 /** Game lengths: "long" (about 24 counted moves), "short" (one bank game, about 12), or "mix" (12 to 36). */
-type Shape = "long" | "short" | "mix";
+const SHAPES = ["long", "short", "mix"] as const;
+type Shape = (typeof SHAPES)[number];
 
 function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAMES): Career {
   const rate = kind.rate?.() ?? 0;
