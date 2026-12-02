@@ -13677,10 +13677,26 @@ a.fd-row-link {
   .boss-results > .results-review {
     min-width: 0;
   }
-  /* The review's board: about double (the column's width, 680 px at most), and no taller than the window leaves room for the
-     stepper, the board and its text (no scroll; 184: the page's own padding too, Nov 25: 180 left a 4 px scroll at 1280 x 600). */
+  /* (The review is the taller column once its board fills the window's height: the result's column sits in the middle beside it.) */
+  .boss-results > .results-top:has(~ .results-review) {
+    align-self: center;
+  }
+  /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
+     it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
+     no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. */
   .breakdown.inline {
-    width: min(680px, 100%, calc(100vh - 184px));
+    --bm-room: 200px;
+    width: min(100%, calc(100vh - var(--bm-room)));
+  }
+  .breakdown.inline:has(> .brilliant-line) {
+    --bm-room: 234px;
+  }
+  /* The caption under the board keeps two lines' height whatever its length, so stepping never changes the column's height (which
+     would move the page as it re-centers). */
+  .breakdown.inline .bm-text {
+    height: 32px;
+    line-height: 16px;
   }
 }
 .fd-bar {
