@@ -637,7 +637,8 @@ describe("hard finds (Dec 2, real games; Eric's idea): moves near the engine's b
     const late = Array.from({ length: finds + misses }, (_, i) => move(30 + 2 * i, i < finds ? 0 : 3, { ...rare, ...(i < finds ? { best: "a2a3" } : {}) }));
     return { ...g, moves: [...g.moves, ...late] };
   };
-  const quiet = { ...d, fast: { ...d.fast, one: 999, two: 999 }, levels: { watch: 999, review: 999 } } as unknown as typeof d;
+  // (The level's other paths off, and a bar for hard finds: off in the settings since Dec 2, where it caught no one the level didn't.)
+  const quiet = { ...d, fast: { ...d.fast, one: 999, two: 999 }, levels: { watch: 999, review: 999 }, finds: { ...d.finds, watch: 3.2 } } as unknown as typeof d;
   it("counted past ply finds.from, against what a person at the level would find there", () => {
     const f = duelFinds([findsGame(0, 4, 4)]);
     expect(f.moves).toBe(8);
@@ -646,8 +647,10 @@ describe("hard finds (Dec 2, real games; Eric's idea): moves near the engine's b
     expect(f.expected).toBeLessThan(1.5);
     expect(f.z!).toBeGreaterThan(2);
   });
-  it("a watch once enough hard positions were played: a short lucky stretch never makes one", () => {
+  it("off as a flag in the settings; with a bar, a watch once enough hard positions were played and never on a short lucky stretch", () => {
     const lucky = [0, 1, 2].map((k) => findsGame(k, 1));
+    expect(d.finds.watch).toBeGreaterThan(100);
+    expect(duelLevel([0, 1, 2].map((k) => findsGame(k, 6)), 1500, NOW, { ...quiet, finds: d.finds } as unknown as typeof d).level).toBe("none");
     expect(duelFinds(lucky).expected).toBeLessThan(d.finds.minExpected);
     expect(duelLevel(lucky, 1500, NOW, quiet).level).toBe("none");
     const steady = [0, 1, 2].map((k) => findsGame(k, 6));
