@@ -14,7 +14,7 @@
  *   npx tsx packages/sim/scripts/anticheat-real/analyze.ts
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { DUEL_TIMING_PARTS, FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, duelTiming, mixtureFit, mulberry32, type DuelGameInput, type DuelMove, type DuelTiming } from "@chessroyale/core";
+import { DUEL_TIMING_PARTS, FAIRPLAY, duelFastGame, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, duelTiming, mixtureFit, mulberry32, type DuelGameInput, type DuelMove, type DuelTiming } from "@chessroyale/core";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { CACHE, MONTH, groupOf, splitOf, type Group, type Speed } from "./common.ts";
 import { BANDS, MISTAKE_LEVELS, bandOf, maiaChance, type Judged, type Side } from "./judge.ts";
@@ -26,6 +26,21 @@ const D = FAIRPLAY.duel;
 const RD = 60;
 // (An experiment: DECIDED=0.01 counts positions up to 0.99 either way instead of the check's 0.97. The pre-search passed over 0.995.)
 if (process.env.DECIDED) (FAIRPLAY.signals as { decided: number }).decided = Number(process.env.DECIDED);
+// (Candidate bars, read with the shipping code: FAST_ONE, FAST_TWO, REVIEW, WATCH; SECOND_WATCH, SECOND_REVIEW, FINDS_WATCH, TIMING_WATCH.)
+{
+  const n = (k: string) => (process.env[k] === undefined ? undefined : Number(process.env[k]));
+  const fast = FAIRPLAY.duel.fast as { one: number; two: number };
+  const lv = FAIRPLAY.duel.levels as { watch: number; review: number };
+  const sec = FAIRPLAY.duel.second as { watch: number; review: number };
+  if (n("FAST_ONE") !== undefined) fast.one = n("FAST_ONE")!;
+  if (n("FAST_TWO") !== undefined) fast.two = n("FAST_TWO")!;
+  if (n("REVIEW") !== undefined) lv.review = n("REVIEW")!;
+  if (n("WATCH") !== undefined) lv.watch = n("WATCH")!;
+  if (n("SECOND_WATCH") !== undefined) sec.watch = n("SECOND_WATCH")!;
+  if (n("SECOND_REVIEW") !== undefined) sec.review = n("SECOND_REVIEW")!;
+  if (n("FINDS_WATCH") !== undefined) (FAIRPLAY.duel.finds as { watch: number }).watch = n("FINDS_WATCH")!;
+  if (n("TIMING_WATCH") !== undefined) (FAIRPLAY.duel.timing as { watch: number }).watch = n("TIMING_WATCH")!;
+}
 // (An experiment: ONLY_GAP=999 counts only moves, which the crowd's rules skip; Maia prices how hard each is for a person.)
 if (process.env.ONLY_GAP) (FAIRPLAY.signals as { onlyGap: number }).onlyGap = Number(process.env.ONLY_GAP);
 
@@ -491,6 +506,30 @@ function main(): void {
     ["Past Maia's range: the run's evidence less its bar", full.map((r) => r.replay.aboveMax).filter((v): v is number => v !== null), 0],
   ] as const)
     if (x.length) say(`| ${label} (${x.length}) | ${quantile(x, 0.5).toFixed(1)} | ${quantile(x, 0.9).toFixed(1)} | ${quantile(x, 0.99).toFixed(1)} | ${quantile(x, 0.995).toFixed(1)} | ${Math.max(...x).toFixed(1)} | ${bar} |`);
+  say();
+  // The fast path's tail, game by game: every clean game's one-game evidence (core duelFastGame, within Maia's range and not anchored).
+  const gameFast = clean.flatMap((r) => r.p.games.map((g) => duelFastGame(gameInput(g.side, allMoves(g.side, g.judged))))).filter((f) => f.counted >= D.fast.minCounted);
+  const ev = gameFast.map((f) => f.evidence);
+  say(`Clean games with ${D.fast.minCounted}+ counted moves: ${ev.length}; one-game evidence median ${quantile(ev, 0.5).toFixed(1)}, 99th ${quantile(ev, 0.99).toFixed(1)}, 99.9th ${quantile(ev, 0.999).toFixed(1)}, highest ${ev.length ? Math.max(...ev).toFixed(1) : "–"}; at or over ${D.fast.one}: ${ev.filter((x) => x >= D.fast.one).length}; over half of it: ${ev.filter((x) => x >= D.fast.one / 2).length}.`);
+  say();
+  // The tail past what was seen: an exponential fitted past the 90th percentile (the mean excess), for the one-game evidence of clean
+  // games and each clean player's strongest run; per player over 30 games, from their eligible games (12+ counted moves) and their run.
+  const tail = (x: number[], at: number) => {
+    const x0 = quantile(x, 0.9);
+    const over = x.filter((v) => v > x0);
+    const theta = over.length ? mean(over.map((v) => v - x0)) : 1;
+    return at <= x0 ? x.filter((v) => v >= at).length / x.length : 0.1 * Math.exp(-(at - x0) / Math.max(0.01, theta));
+  };
+  const eligible = gameFast.length / Math.max(1, clean.reduce((t, r) => t + r.p.games.length, 0));
+  const runs = full.map((r) => r.replay.runMax);
+  say("| Bars (one game / the run) | A clean game over the one-game bar (fitted) | A clean player's run over the run bar (fitted) | A clean player reviewed over 30 games (fitted, per 1,000) |");
+  say("| --- | --- | --- | --- |");
+  for (const [one, run] of [[D.fast.one, D.levels.review], [9, 16], [8, 14], [7, 12]] as const) {
+    const pg = tail(ev, one);
+    const pr = tail(runs, run);
+    const per = 1 - (1 - pg) ** (30 * eligible) * (1 - pr);
+    say(`| ${one} / ${run} | ${(1e6 * pg).toFixed(1)} per million | ${(1000 * pr).toFixed(2)} per 1,000 | ${(1000 * per).toFixed(2)} |`);
+  }
   say();
   // Timing on the game's own numbers (core duelTiming over 10-game windows).
   say(`Timing's clean means and spreads (fit half, first 10 games; ${DUEL_TIMING_PARTS.map(([k]) => k).join(", ")}): ${JSON.stringify(params)}`);
