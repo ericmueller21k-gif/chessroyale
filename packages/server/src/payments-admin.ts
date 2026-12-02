@@ -19,7 +19,7 @@
  */
 import { PAYMENTS, heldAt } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
-import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, userFromToken, type Sql, type Stmt, type User } from "./accounts.ts";
+import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, userFromToken, type Sql, type Stmt, type User } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
@@ -126,11 +126,18 @@ export function reopenRefusal(closedAt: number | null, now: number): string | nu
  * nit 6). Refused: reopenRefusal says why.
  */
 export async function reopen(sql: Sql, by: string, userId: string, now: number): Promise<string> {
-  const u = await sql.first<{ closed_at: number | null; closed_reason: string | null }>("SELECT closed_at, closed_reason FROM users WHERE id = ?", userId);
+  const u = await sql.first<{ closed_at: number | null; closed_reason: string | null; email: string | null; google_sub: string | null }>(
+    "SELECT closed_at, closed_reason, email, google_sub FROM users WHERE id = ?",
+    userId,
+  );
   if (!u || u.closed_at === null) return PAY_LINES.notClosed;
   const guard = ["id = ? AND closed_at = ? AND closed_at > ?", userId, u.closed_at, now - KEEP_DAYS * DAY] as const;
+  const reopening = cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1));
   await sql.batch([
-    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
+    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, reopening),
+    // (Its email and Google id may buy again: the bar its closing wrote goes with it (purchases.ts closedIdentityRows). The same
+    // mailbox's bar from another closed account goes too: Reopen says this person may buy.)
+    ...(await identityHashes(u)).map(([kind, hash]) => stmt(`DELETE FROM closed_identities WHERE kind = ? AND hash = ? AND ${reopening.sql}`, kind, hash, ...reopening.params)),
     stmt(`UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE ${guard[0]}`, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);
