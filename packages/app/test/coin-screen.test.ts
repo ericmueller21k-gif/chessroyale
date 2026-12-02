@@ -63,6 +63,20 @@ describe("each pack's tap follows the server's answer", () => {
     expect(packRows(capped).map((r) => r.greyed)).toEqual(PAYMENTS.packs.map((p) => p.cents > 1000));
   });
 
+  it("the rows keep this app's order: a pack the server left out greyed in its place, then any pack only the server sells (delta review n1)", () => {
+    // A newer deploy dropped the second pack, added one, and lists its packs in another order.
+    const all = buyAnswer(facts({}), NOW).packs;
+    const added = { id: "coins-9000", coins: 9000, cents: 7999, line: null };
+    const status = { ...buyAnswer(facts({}), NOW), packs: [added, ...all.filter((p) => p.id !== all[1]!.id).reverse()] };
+    expect(packRows(status).map((r) => [r.pack.id, r.greyed])).toEqual([
+      ...PAYMENTS.packs.map((p, i) => [p.id, i === 1]),
+      [added.id, false],
+    ]);
+    // The dropped pack's tap says it isn't sold; the added one's goes to the checkout.
+    expect(packTap(status, all[1]!.id)).toEqual({ kind: "line", line: BUY_LINES.noPack, held: false });
+    expect(packTap(status, added.id)).toEqual({ kind: "checkout", pack: added });
+  });
+
   it("a held tap is posted at most once a minute", () => {
     const t = 1_000_000_000;
     expect(heldTapDue(t)).toBe(true);
