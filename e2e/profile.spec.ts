@@ -559,6 +559,23 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await expect(page.locator(".coins-pack.best .coins-ribbon")).toHaveText("BEST VALUE");
   await expect(page.locator(".coins-pack[data-pack='coins-520'] .coins-more")).toHaveText("+4%");
   await expect(page.locator(".coins-pack[data-pack='coins-200'] .coins-more")).toHaveCount(0);
+  // Nothing overlaps on any phone width (320 to 430 px): each card's coins, words and price apart and inside its card.
+  const size = page.viewportSize()!;
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const clashes = await page.locator(".coins-pack").evaluateAll((cards) =>
+      cards.flatMap((card) => {
+        const c = card.getBoundingClientRect();
+        const parts = [".coins-pile", ".coins-pack-text", ".coins-buy"].map((s) => card.querySelector(s)!.getBoundingClientRect());
+        const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+        const inside = (a: DOMRect) => a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && a.top >= c.top - 0.5 && a.bottom <= c.bottom + 0.5;
+        const bad = [!apart(parts[0]!, parts[1]!), !apart(parts[1]!, parts[2]!), !apart(parts[0]!, parts[2]!), ...parts.map((p) => !inside(p))];
+        return bad.some(Boolean) ? [card.getAttribute("data-pack")] : [];
+      }),
+    );
+    expect(clashes, `${width} px`).toEqual([]);
+  }
+  await page.setViewportSize(size);
   // ✕, Escape and the back gesture each close it, and the shop stays.
   await layer.getByRole("button", { name: "Close" }).click();
   await expect(layer).toHaveCount(0);

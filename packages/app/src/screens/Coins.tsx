@@ -269,10 +269,12 @@ export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHan
             {lead}
           </p>
           <div class="coins-packs">
-            {rows.map(({ pack: p, greyed }) => {
+            {rows.map(({ pack: p, greyed }, i) => {
               const more = morePercent(p, sold);
+              // (A phone's last card alone on its row is the wide one, whichever is Best value, so a new Best value never moves a card.)
+              const wide = i === rows.length - 1 && rows.length % 2 === 1;
               return (
-                <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}${p.id === best ? " best" : ""}`} data-pack={p.id}>
+                <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}${p.id === best ? " best" : ""}${wide ? " wide" : ""}`} data-pack={p.id}>
                   {p.id === best && <span class="coins-ribbon">BEST VALUE</span>}
                   {more !== null && <span class="coins-more">+{more}%</span>}
                   <span class={`coins-pile n${pileSize(p.coins)}`} aria-hidden="true">
