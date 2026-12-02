@@ -1,0 +1,25 @@
+# Review: PR #1130, guests limited + email choices (head e4886d4b)
+
+Read-only, full lane. One High (a guest gets around the daily 50 v 50 from inside the app), three Medium, four Low or nit. The other
+locks hold on the server. Signed-in players never hit a lock, and a guest's merge works as before. The migration is safe and re-runnable
+(the schema fingerprint picks up `guest_crowd` and the two columns). The download and erase cover them.
+
+| # | Sev | Where | The failing case | Fix (one line) |
+|---|-----|-------|------------------|----------------|
+| 1 | **High** | `server/src/guest-crowd.ts:92-95`; reached by `api.ts:649` and `AccountData.tsx:29` | A guest plays today's 50 v 50, then taps Settings, Delete account. The erase also deletes the device's `d:` row "of the same games". The app starts again as a new guest on the same device, and the day is free: another game, as often as they like. **Confirmed** with a scratch test: after `deleteAccount(guest)`, `guestCrowdPlayed(newGuest, same device)` is false and a second claim gives `"new"`. | Erase only the account's own `u:` rows, as the merge does. The `d:` row names no account, and the purge removes it within `GUEST.keepDays` (the privacy item already says so). |
+| 2 | Med | `app/src/components/SignIn.tsx:138` (`up = verb === "Sign up"`); `app/src/account.ts:491-504`; `server/src/accounts.ts:1173` | A new player uses the **Sign in** view (shown first) with a new email or Google account. The server asks their age, and `finishPendingSignIn` sends the code or Google again without `emails`. The account is stored NULL/NULL, and the first box reads as yes. They never saw either box. That breaks the privacy line "Anything else we send only if you agreed … unless you untick it when you sign up". | Show the two boxes with the age question, which every new account passes, and send them with the pending sign-in. |
+| 3 | Med | `docs/decisions/2026-12-02-email-choices.md:8-9` | The note covers only the US and the EU/UK. Legal.tsx:65 names "the US and Canada first". Under Canada's CASL, commercial email needs express consent, and the CRTC says a pre-checked box isn't express consent. Promotional "game updates" count as commercial. | Pre-tick box 1 only where `countryOf(request)` is the US; leave it unticked elsewhere. Add Canada to the note, and CAN-SPAM's postal-address rule for the later emails. |
+| 4 | Med | `core/src/guest.ts:23` (the prompt) | The prompt says "we never send you marketing emails unless you say yes". Box 1, with game updates, is pre-ticked, and NULL reads as yes (#2). The note itself treats game updates as marketing in the EU. | Name box 2's content: "…and we never email you offers or sponsors' news unless you say yes." |
+| 5 | Low | `app/src/screens/Legal.tsx:114` vs `Settings.tsx:467-471` | The privacy policy says "You can change both in Settings", but both rows are disabled ("coming soon"). | Write "You'll be able to change both in Settings before we send any", or turn the rows on (the PATCH already works). |
+| 6 | Low | `server/src/lobby-do.ts:689-696` | A seated guest reconnects mid-match after the XP day turns at 08:00 UTC. Every hello claims `xpDayStart(now)`, so this lobby takes the **new** day's game. | Skip the claim when the account already holds a seat here (as `seated`, `lobby-do.ts:644`). |
+| 7 | Low | `Legal.tsx:140`; `guest-crowd.ts:16-21, 81-83` | The policy says "the day you played and the random identifier". The table also keeps the guest account, the match's code and the time. "2 days" is up to 3 (`day < xpDayStart(now) − 2 days`). | Write "the day and match you played, your guest account and the random identifier…, kept up to 3 days". |
+| 8 | nit | `handbook/content.ts:359`; `PlayerProfile.tsx:421`, `Home.tsx:973` | "…opens everything else, XP included." is a tag-on fragment (writing.md). The profile's **Open locker** and the hero pawn open the prompt but aren't greyed like the other locks. | Write "Signing up is free and opens everything else, including XP." Add `guest-locked` to Open locker. |
+
+**What holds.** Ranked 1 v 1, Squads, 50 v 50 Party, private lobbies and raids all go through `mayPlay` without `crowd`, so a guest gets
+401. A guest's seat is never read into the mode ranks, and everyone else's ranks are unaffected. Shop, locker and buy POSTs are refused,
+and no webhook sits under them. The town (`here`, `hidden`, the chat, challenge notes), the Tower (`/api/tower*` and its party routes)
+and a locked boss's result are refused too. The cap holds across two tabs (one D1 batch each), on reload into the same lobby and for a
+new guest on the same device (until #1). Leaving before the start, the fill moment included (an `early` leave frees the seat; checked in
+the scratch test), gives the day back. Too-young devices are refused at `mayPlay` and at hello. Signed-in players and a guest who signs
+in mid-session are never limited (`limitedGuest` and `isSignedIn`). The `emails` cookie is SameSite=Lax, so it survives the Google
+callback. A guest's result written after the merge has deleted the guest is skipped by `IF_ACCOUNT`.
