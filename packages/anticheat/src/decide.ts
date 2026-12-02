@@ -90,7 +90,7 @@ export function poolRead(games: readonly DuelGameInput[], rating: number | null,
   if (pricing) return { ...out, action: "none", why: "pool games waiting for prices" };
   // (Every solid pool game since the pooling, however old: a pooled player who plays less than about a ranked game a day must still get
   // out (the delta review's D1). The lock above keeps 1 v 1's `windowDays`.)
-  const clean = duelLevel(window, rating, now, { ...d, windowGames: s.release.games, windowDays: Infinity });
+  const clean = duelLevel(window, rating, now, { ...d, windowGames: s.release.games, windowDays: Infinity } as DuelSettings);
   if (clean.level !== "none") return { ...out, clean, action: "none", why: `pool games at ${clean.level}` };
   return { ...out, clean, action: "release", why: `released: ${s.release.games} clean pool games` };
 }

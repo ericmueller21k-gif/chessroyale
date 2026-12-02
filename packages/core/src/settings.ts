@@ -5447,6 +5447,12 @@ export const FAIRPLAY = {
     matches: 10,
     maxPerf: 2200,
     maxEvidence: 4,
+    /**
+     * The crowd's automatic release looks once (the #1139 delta review's D2): "Looks human now" over the first `lookAt` pool matches only,
+     * a fixed set, so it reads them once, as the simulation measured (reports/fairplay-release.md, "One look"). A look after every match
+     * freed engine users the sim never let out. The pool tab's "Release?" for a person still reads the newest `matches`.
+     */
+    lookAt: 20,
     watchDays: 30,
     top3: { at2000: 0.705, per100: 0.0169, over: 0.12 },
     like: { top3: -1.5, evidence: 0.04, at2000: -1.055, per100: 0.0202, over: 0.07 },
