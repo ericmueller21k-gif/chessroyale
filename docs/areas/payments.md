@@ -127,8 +127,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   a credit (it stops new checkouts).
 - **A hold** (the quiet flag, the design's section 3): `holdCount` (a statement in a refund's, a support refund's and a chargeback's
   batch, guarded by their op; item returns don't count) adds 1 to `refund_count`; the 3rd (`PAYMENTS.hold.after`) sets `hold_until` 90 days on (`days`), each after
-  starts them again, never shortening a later end. Held until the moment before `hold_until`. While held only buying stops (refunds,
-  earning, spending all work). **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
+  starts them again, never shortening a later end. Held until the moment before `hold_until`. While held, buying stops and the player's
+  Refund is greyed (PR 9; support's email path still refunds); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
   `held_taps`, at most one a minute an account (`tapGapMs`, in each Worker instance's memory as the API's limits), never when not held
   (nor closed, nor a guest's row: its statement checks all three); answers {counted}.
 - **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` today), then the oldest purchase's
@@ -221,7 +221,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   profile's line and Purchases.
 - `packages/server/test/refunds.test.ts` (PR 9): a pack untouched (the money by the session, never the ref; once), earned first (the
   unspent part, in proportion; items stay), the 14 days' edge, spent, another account's order and a made-up one, two refunds at once,
-  the money failing (pending), the 3rd refund's hold (refunds still work while held); the comment (once, empty, too long, another's,
+  the money failing (pending), the 3rd refund's hold (Refund greyed and refused while held, support's path still refunds, back after it; a hold starting
+  mid-refund); a spend and an item return landing between a refund's read and its write; a dispute on a purchase refunded in full (not
+  counted); support's route and its log line; a closed account's late session refused; the comment (once, empty, too long, another's,
   erased with the account); item returns (back into the purchase, refundable again; as earned; a refunded purchase's share as earned; the
   3rd refused, two at once; bought again; free, a starter, not owned); chargebacks (below zero, once, the message once, earned pays it
   back; after a part refund; the 2nd closes; a deleted account's); the email path (any age, typed any way, after a part refund, a deleted
@@ -229,7 +231,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   through the whole Worker. `packages/core/test/payments.test.ts`, "refunds": `refundOffer`, `taxBack`, `cleanComment`, the returns' line.
   `packages/app/test/coin-screen.test.ts`: Eric's words word for word. `e2e/profile.spec.ts`, "refunds (payments PR 9)", phone and
   computer: the Refund, its confirmation (Cancel), the message (Submit greyed until text, the thanks, the box's height), the row greyed
-  with its reason and the same height, the returns' section, Escape.
+  with its reason, every row one height (refundable, past 14 days, refunded, held) at the project's width and at 320 px, each moment the
+  app's own card with its buttons in the app's font and no text shadow, the returns' section, Escape, the held line.
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
