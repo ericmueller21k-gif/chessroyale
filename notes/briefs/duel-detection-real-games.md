@@ -29,3 +29,5 @@ part of the real-data step, each measured on real labeled games before anything 
    almost never find) and compare a player's steady rate over many games with the real baseline at their rating.
 5. Lichess's marks (CC0 games, public account flags) are the labeled set for refitting the bars on real cheaters and real honest players.
 Exam games (steering watched players into sharp positions with residents) is a design call for Eric later; don't build it.
+
+**Eric, Dec 2:** "Build whatever you think. It all sounds good and has value. The timing one and the 2nd/3rd engine cheater seem big." So: build all of 1-5 (each proven on real labeled games before it ships), timing and the 2nd/3rd-choice check first.
