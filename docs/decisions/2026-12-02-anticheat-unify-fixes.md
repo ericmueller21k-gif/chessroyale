@@ -11,7 +11,7 @@ The review of #1139 (`review.md` on `review/anticheat-unify`) and the director's
   10's protection: a ban-level player stops meeting honest people), with no mode, so the review is never closed with nobody looking.
   Squads and the crowd share one mode ("crowd"): one score and one table read them both, so a separate name would change nothing.
 - **M2: the release reads the newest 10 solid games**, passing short ones over (and games the deep check gave up on); a game it still means
-  to read holds the release. The newest 40 pool games are read for it. Real games' share of short sides was measured with the game's own
+  to read holds the release. The newest 60 pool games are read for it (`release.read`; the sim keeps as many, where it kept 10). Real games' share of short sides was measured with the game's own
   judge on Lichess games (`reports/duel-short-games.md`), and the pool sim reran with each game's counted moves drawn from it
   (`reports/anticheat-pool.md`).
 - **M3: a pooled ticket's wait for a resident is drawn per ticket from 2 to 8 s** (`residentAfterMs`), by the ticket's id: nothing stored,

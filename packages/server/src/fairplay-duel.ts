@@ -1167,13 +1167,13 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
  * or, for a player 1 v 1 pooled (the row's `mode`), the release after `release.games` solid, deep-checked pool games read clean together
  * (setCase undoes the pool's rating changes). A second pooling is never released on its own, and a locked player's games aren't read.
- * Read at the rating they had when pooled. The newest `release.games` × 4 pool games are read, so short games can be passed over.
+ * Read at the rating they had when pooled. The newest `release.read` pool games are read, so short games can be passed over.
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
   if (pool.lockedAt !== null) return "none";
   const pricing = { n: 0 };
-  const games = await duelInputs(sql, userId, now, pool.since, pricing, FAIRPLAY.anticheat.release.games * 4);
+  const games = await duelInputs(sql, userId, now, pool.since, pricing, FAIRPLAY.anticheat.release.read);
   const rating = pool.snap?.rating ?? games.at(-1)?.rating ?? null;
   const read = poolRead(games, rating, now, { again: pool.again, locked: false, mode: pool.mode }, pricing.n);
   if (read.action === "lock" && (await lockPool(sql, userId, now))) {

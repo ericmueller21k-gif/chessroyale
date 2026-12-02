@@ -5463,12 +5463,14 @@ export const FAIRPLAY = {
     /**
      * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
      * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
-     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: __SHORT__ of
+     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
      * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
      * sim's release gamers). 10 sent the fewest honest players to a person (108 against 163 at 7), for about a day more in the pool. On
-     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled.
+     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
+     * that share (40: 82%).
      */
-    release: { games: 10, minCounted: 12 },
+    release: { games: 10, minCounted: 12, read: 60 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**

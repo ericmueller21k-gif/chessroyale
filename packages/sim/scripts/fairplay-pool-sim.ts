@@ -470,7 +470,8 @@ export function runPool(lib: PoolLib): void {
               // (An engine user playing their own moves in the pool, to get out or to lose, is "clean"; one still using the engine there is "cheat".)
               me.poolVs.push(opp ? (opp.kind.honest ? "honest" : (opp.kind.gamer && opp.kind.gamer !== "cycle") || opp.poolMode === "off" ? "clean" : "cheat") : "resident");
               me.poolGames.push(rec);
-              if (me.poolGames.length > D.windowGames) me.poolGames.shift();
+              // (As many as the server reads for the release, FAIRPLAY.anticheat.release.read: short ones are passed over.)
+              if (me.poolGames.length > FAIRPLAY.anticheat.release.read) me.poolGames.shift();
             } else {
               const delta = me.r.rating - old;
               if (opp) me.normalLog.push({ opp: opp.id, delta });
