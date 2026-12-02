@@ -390,7 +390,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
 - **Residents, the host** (Nov 25; `residents-host.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",
   the cron keeps it up while `RESIDENTS_HOST_ON` is "1", else stops it; a new secret restarts it; Access refusing it ends the container
-  (exit 78). One program at a time (`--force`). About $52 a month. Tests: `residents-host`, `residents-start`, `residents-program`.
+  (exit 78). One program at a time (`--force`). About $52 a month. Residents past Maia's top (2,500) play a share of Stockfish's moves
+  (`RESIDENTS.strength`: 50,000 nodes, about 0.1 s a search on one core; about 1% of a core with ~4 of them online), in one more Stockfish
+  process beside Maia: the same host (Dec 2). Tests: `residents-host`, `residents-start`, `residents-program`.
 - **Errors and player reports** (below): every device reports its errors, the server its own, players report bugs
   and send feedback and ideas, and admins read them all on `/admin/ops`.
 - **Health** (below): one snapshot of the game for an admin (`/admin/ops`) or a script (`npm run ops:report`).
@@ -567,7 +569,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
 - **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart. "Still happening" at most hourly, "recovered" after two checks under. State: D1 `meta` "alerts" (D1's own page in memory).
-- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
+- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
   change or a minute on, at most every `CAPACITY.presence.lobbyReportMs`) as `squads:CODE` (its codes come from the
   same letters as Crowd's: a bare code could be a Crowd lobby's) and is forgotten as it closes. It counts for the

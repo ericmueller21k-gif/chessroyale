@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { createLobbyFromHome, joinFromInvite, named, settled, switchesOff, test } from "./helpers.ts";
+import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test } from "./helpers.ts";
 import { DEMO_ID, MOCKUP_LOOK, demoProfile, rankAt, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
 
@@ -817,6 +817,13 @@ test("a tap on another player's name opens the public profile; Challenge sends t
   await ann.page.getByRole("button", { name: "Challenge" }).click();
   await expect(ann.page.getByRole("heading", { name: /^Lobby [A-Z2-9]{5}$/ })).toBeVisible();
   await expect(bo.page.locator(".fr-toast")).toContainText("Ann Pub invited you to a Crowd lobby", { timeout: 25_000 });
+
+  // Bo's account closed (payments PR 9's 2nd chargeback): others see it as a deleted one (Dec 2), so his page answers as a deleted
+  // account's does (account-delete.spec): no such player.
+  await localSql(ann.page, "UPDATE users SET chargebacks = 2, closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", Date.now(), bo.id);
+  expect((await ann.page.request.get(`/api/profile/${bo.id}`)).status()).toBe(404);
+  await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await expect(ann.page.locator(".pp.pp-failed .pp-note")).toHaveText("No such player.");
 });
 
 test("Add Friend, Block and Report from the page: a request, the ••• menu with today's two-tap block, today's report sheet", { tag: "@phone-only" }, async ({ browser }) => {

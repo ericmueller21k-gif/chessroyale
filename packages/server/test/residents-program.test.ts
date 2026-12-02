@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { RESIDENTS, mulberry32 } from "@chessroyale/core";
+import { RESIDENTS, botRatingOf, mulberry32 } from "@chessroyale/core";
 import { ICONS, cleanName } from "../src/accounts.ts";
-import { profileOf, profilesFor } from "../../../scripts/residents/profiles.ts";
+import { lineBandOf, nextInLine, profileOf, profilesFor, stockfishShare } from "../../../scripts/residents/profiles.ts";
+import { QueueGate } from "../../../scripts/residents/gate.ts";
 import { DAY, HOUR, MINUTE, Scheduler, isWeekend, localDay, localHour, planDay, targetAt } from "../../../scripts/residents/schedule.ts";
 import { chooseZone, gamePlan, material, materialEdge, shouldResign, thinkMs } from "../../../scripts/residents/play.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "../../../scripts/residents/lifecycle.ts";
@@ -41,16 +42,55 @@ describe("residents' profiles", () => {
     expect(profilesFor(names, 5).map((p) => p.name)).toEqual(names.slice(0, 5));
   });
 
-  it("rate along the bots' bell curve: 600 to 2200 in steps of 100, around 1150", () => {
-    const r = profiles.map((p) => p.rating);
-    for (const x of r) {
-      expect(x % 100).toBe(0);
-      expect(x).toBeGreaterThanOrEqual(600);
-      expect(x).toBeLessThanOrEqual(2200);
+  it("rate along the bots' bell curve (600 to 2200 in steps of 100, around 1150, each as before), or evenly over the top spread (Dec 2)", () => {
+    const { top } = RESIDENTS.ratings;
+    const bell = profiles.filter((p) => p.rating === botRatingOf(`resident:${p.name}`, { ratings: RESIDENTS.ratings }));
+    const spread = profiles.filter((p) => !bell.includes(p));
+    for (const p of profiles) expect(p.rating % 100).toBe(0);
+    for (const p of bell) {
+      expect(p.rating).toBeGreaterThanOrEqual(600);
+      expect(p.rating).toBeLessThanOrEqual(2200);
     }
-    const mean = r.reduce((a, b) => a + b, 0) / r.length;
+    const mean = bell.reduce((a, p) => a + p.rating, 0) / bell.length;
     expect(mean).toBeGreaterThan(1050);
     expect(mean).toBeLessThan(1250);
+    // (About `top.share` of them on the spread, and every step of it held: a pooled player at any rating finds one.)
+    expect(spread.length / profiles.length).toBeGreaterThan(top.share - 0.1);
+    expect(spread.length / profiles.length).toBeLessThan(top.share + 0.1);
+    for (let r = top.min; r <= top.max; r += 100) expect(profiles.filter((p) => p.rating === r).length, `at ${r}`).toBeGreaterThanOrEqual(1);
+    for (const p of spread) expect(p.rating).toBeGreaterThanOrEqual(top.min);
+  });
+
+  it("play Maia alone up to its top, then a share of Stockfish's moves rising to the spread's top (Dec 2)", () => {
+    const { maiaTop, fullAt, maxShare } = RESIDENTS.strength;
+    expect(stockfishShare(1200)).toBe(0);
+    expect(stockfishShare(maiaTop)).toBe(0);
+    expect(stockfishShare((maiaTop + fullAt) / 2)).toBeCloseTo(maxShare / 2);
+    expect(stockfishShare(fullAt)).toBe(maxShare);
+    expect(stockfishShare(fullAt + 500)).toBe(maxShare);
+    expect(fullAt).toBe(RESIDENTS.ratings.top.max);
+  });
+
+  it("enter the line a band nobody in line holds first, so a player at any rating finds one near (Dec 2)", async () => {
+    const bands = RESIDENTS.duel.queue.bands;
+    expect(lineBandOf(600)).toBe(0);
+    expect(lineBandOf(bands[0]!)).toBe(1);
+    expect(lineBandOf(2900)).toBe(bands.length);
+    const rng = mulberry32(7);
+    // (Waiting: two of band 0 and one of band 4; band 0 already in line: the band 4 one goes, whatever the draw.)
+    for (let i = 0; i < 20; i++) expect(nextInLine([0, 0, 4], [0, 1], rng)).toBe(2);
+    // (Every waiter's band held: any of them.)
+    const seen = new Set(Array.from({ length: 50 }, () => nextInLine([0, 1], [0, 1], rng)));
+    expect(seen).toEqual(new Set([0, 1]));
+    // The gate itself (no gaps): of two 1,100s and a 2,700 waiting, the first two in are always of different bands.
+    const gate = new QueueGate(mulberry32(3), { ...RESIDENTS.duel.queue, gapSeconds: [0, 0] });
+    const inLine: number[] = [];
+    for (const r of [1100, 1100, 2700]) void gate.enter(r).then(() => inLine.push(r));
+    gate.tick(0);
+    gate.tick(10_000);
+    await Promise.resolve();
+    gate.close();
+    expect(inLine.sort()).toEqual([1100, 2700]);
   });
 
   it("live mostly in the Americas, then Europe, then Asia and Oceania", () => {

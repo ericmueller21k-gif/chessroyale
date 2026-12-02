@@ -20,6 +20,7 @@ import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { liveHub } from "./live-hub.ts";
+import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
 
 export interface AdminEnv extends AccountEnv {
@@ -708,7 +709,8 @@ export async function handleAdmin(
   if (cm) {
     const d = await caseDetail(sql, cm[1]!, { email: true, lines: true });
     const bosses = d ? { flag: await bossFlagOf(sql, cm[1]!), battles: await bossBattles(sql, cm[1]!, 0, BOSS_PAGE_BATTLES) } : null;
-    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!), "fairplay") : notFound();
+    // (Download and Erase for a closed or banned account, as on the Payments tab: payments-admin.ts dataActions.)
+    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay")), "fairplay") : notFound();
   }
   // The engine pool's download, a file a page (?after=<userId>): pooled players, the evidence and how they do in the pool (JSON, no emails).
   if (url.pathname === "/admin/fairplay/pool.json") {
@@ -1029,7 +1031,7 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }): string {
+function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   const decision = `<form class="row" method="post">
@@ -1066,6 +1068,7 @@ ${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
 <p class="muted">The button also sends their 20 newest 1 v 1 games (below) to the deep check on our residents' host, ahead of everything else; each takes a few minutes, and its read shows on the game once it's done.</p>
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
+${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports

@@ -160,7 +160,11 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
   the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
   session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
-  Settings, so the privacy page says it emails support for its data. **Reopen** (PR 10, the admins' Payments tab; [payments.md](payments.md)):
+  Settings, so the privacy page says it emails support for its data; an admin's **Download data** and **Erase** (the Payments tab and fair
+  play's case page, for a closed or banned account; Dec 2) give support the file "Download my data" gives, or erase it as Delete account
+  does. Others see a closed account as a deleted one (no profile, in nobody's friends lists or search, off the ladders, "Deleted account"
+  in 1 v 1 games), and after `PAYMENTS.closed.keepDays` (90) days the Worker's schedule erases it as Delete account erases it
+  (`eraseClosed`; [payments.md](payments.md)). **Reopen** (PR 10, the admins' Payments tab; [payments.md](payments.md)):
   within `PAYMENTS.closed.keepDays` (90) days of the closing, an admin clears `closed_at` and `closed_reason`, so the account signs in
   again by email and Google (nothing else to undo: its sessions ended as it closed). Its chargebacks stay counted, so another one closes it
   again; after the 90 days the button shows greyed with the closing's date.
@@ -204,6 +208,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     account's (sales records, for tax), their unspent coins closed in the ledger, a refund's comment erased, and with no key left that
     joins them to the ledger (a purchase's `ref` set to NULL, a refund given a random op id). A guest can't buy; a
     guest's merge would move any rows with their ledger legs. (Nothing is sold yet; the privacy page's lines come with PR 8.)
+  - **An erase that isn't the player's** (Dec 2): an admin's Erase of a closed or banned account and the schedule's erase of a closed one
+    after its 90 days run the same `deleteAccount`, with an `EraseBy`: its `payments_log` row first in the batch, which refuses the whole
+    batch if the account no longer qualifies or its fair-play case changed since the read; fair play's log names the admin or `schedule`.
   - **Every table is accounted for:** each is in a store in `ACCOUNT_STORES` (`account-data.ts`) or listed in
     `NO_ACCOUNT_DATA`. `account-data.test.ts` fails on a table in neither, from the schema or any `CREATE TABLE` in
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two

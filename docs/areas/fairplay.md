@@ -21,7 +21,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     person's, evasion's, a pooling from a review, a row adopted from before Dec 2), a second pooling, the lock, their 1 v 1 record then).
     Ranked 1 v 1 pairs them only with other pooled players or with a resident in range, as a resident takes anyone's ticket (no wait of
     the pool's own, a tell; the delta review's D3; a pooled new account after `crossAfterMs`, as an honest one: the delta 2 review;
-    matchmaking.md); every other queue as the engine
+    matchmaking.md). Residents reach the pool's ratings (Dec 2, [residents-spread](../decisions/2026-12-02-residents-spread.md)): about a
+    third of them spread evenly over 1,800 to 2,900 (`RESIDENTS.ratings.top`), the line holds a resident of each rating band first, and
+    past Maia's top they play a share of Stockfish's moves; a resident whose label changes has its 1 v 1 rating set to it once, with a
+    placement's deviation (`residentLabel`), so it never sits below its strength; a pooled ticket at 2,600 now waits a median 10 s for one (206 s before),
+    as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles).
   - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars, the 2nd/3rd check's too (the
@@ -378,8 +382,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
   reviewer never bans (409: a ban is a person's), decides appeals nor changes a ban, and
   reads no email: admins are "admin", typed addresses "[email]" (`forReviewer`; Nov 10). A player's page also has chat moderation's section (warn, chat
-  ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation"), and a box on the list opens any
-  player's page by id or profile link.
+  ban, lift, reset the name and icon; admins only: [chat.md](chat.md), "Moderation") and an Account data card (Dec 2: **Download data**
+  and **Erase** for a banned or closed account, greyed with why otherwise; the Payments tab's actions, [payments.md](payments.md); an
+  erased banned account keeps its file, as when the player deletes it), and a box on the list opens any player's page by id or profile
+  link.
 - **Emails:** a ban notice (the ban screen's line, with the admin's note if any), a ban lifted ("Sign in again to play online") and a
   review cleared go to the player's sign-in address through Resend. An appeal turned down says to email support; neither email says solo stays open.
 
@@ -387,8 +393,6 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 - **The one look reaches few crowd poolings:** a case in review pools with no mode (D5), so the one look applies only to crowd poolings
   that skip a review, such as a deep read that lifts a watch to the ban level (the #1139 delta 2 review).
-- **Residents' ratings:** residents sit at 600 to 2,200, so a pooled player far above that waits while the range widens: give residents a
-  spread that reaches pooled ratings before launch (the #1139 delta 2 review, D3).
 - **Pooled new accounts and who is in line:** where honest new accounts are in range (most of the queue at launch), an honest new account
   meets one at once, and a pooled one waits `crossAfterMs` (20 s) for a resident unless another pooled new account is in range. Residents
   standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
