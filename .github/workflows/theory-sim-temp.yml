@@ -1,5 +1,5 @@
 # TEMPORARY (removed in this branch before it's merged; never on main): opening theory's two paired, pooled sim runs, theory on and off
-# (DUEL_NOTHEORY=1), on GitHub's runners (Eric, Dec 2: "One machine? Don't we have 40 on GitHub"), until batch.yml is on main. Runs only
+# (DUEL_NOTHEORY=1), and with repeats (DUEL_REPEATS=1), on GitHub's runners (Eric, Dec 2: "One machine? Don't we have 40 on GitHub"), until batch.yml is on main. Runs only
 # on a push to this branch that changes this file. Each runner plays four shards of one run side by side; a merge job per run joins them
 # into reports/fairplay-duel.md as one box writes it, uploaded as `report-on` and `report-off`.
 name: theory-sim (temporary)
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [on, off]
+        run: [repeats]
         runner: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v7
@@ -36,6 +36,7 @@ jobs:
         run: |
           mkdir -p out
           if [ "$RUN" = off ]; then export DUEL_NOTHEORY=1; fi
+          if [ "$RUN" = repeats ]; then export DUEL_REPEATS=1; fi
           total=80
           pids=()
           for k in 0 1 2 3; do
@@ -62,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [on, off]
+        run: [repeats]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -81,6 +82,7 @@ jobs:
         run: |
           mkdir -p report
           if [ "$RUN" = off ]; then export DUEL_NOTHEORY=1; fi
+          if [ "$RUN" = repeats ]; then export DUEL_REPEATS=1; fi
           ls shards/*.json | wc -l
           NODE_OPTIONS=--max-old-space-size=12288 DUEL_MERGE=shards DUEL_OUT="report/fairplay-duel-$RUN.md" npx tsx packages/sim/scripts/fairplay-duel-sim.ts $ARGS 2>&1 | tee report/merge.log
           head -n 12 "report/fairplay-duel-$RUN.md" >> "$GITHUB_STEP_SUMMARY"
