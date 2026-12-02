@@ -46,7 +46,11 @@ export default defineConfig({
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
     // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
-    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
+    // (`nice -n -10` where we may (root: CI's Playwright image, a helper's container): Chromium run as root raises its own browser, GPU
+    // and compositor threads to nice -8, and a page drawing hard (the town's WebGL, drawn on the CPU here) then held the server, at
+    // nice 0, off the CPU for up to 8 s: requests hung and the dev proxy dropped them, failing whatever waited (Dec 2,
+    // docs/decisions/2026-12-02-server-above-chromium.md). Cloudflare's servers never share a player's CPU, so the server comes first here too.)
+    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && ${process.getuid?.() === 0 ? "{ echo -10 > /proc/self/autogroup; } 2>/dev/null; " : ""}npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,
