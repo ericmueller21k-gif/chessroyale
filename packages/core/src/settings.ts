@@ -4218,6 +4218,13 @@ export const CRATE_OPEN = {
    */
   pullMs: 280,
   pullPx: 16,
+  /**
+   * How long the strip shows, still, before its pull-back (Eric, Dec 2: "You click open on a crate. It waits until it's fully ready, and
+   * then it loads, and it sits there and shows, doesn't ... move at all. Then it starts and does its little slingshot startup
+   * animation"; "it's not a consistent feel"). The strip waits unseen under "Opening…" for the server's answer, its sounds and its fonts,
+   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before the first strip only.
+   */
+  stillMs: 400,
 } as const;
 
 /**
