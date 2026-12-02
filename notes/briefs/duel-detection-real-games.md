@@ -31,3 +31,13 @@ part of the real-data step, each measured on real labeled games before anything 
 Exam games (steering watched players into sharp positions with residents) is a design call for Eric later; don't build it.
 
 **Eric, Dec 2:** "Build whatever you think. It all sounds good and has value. The timing one and the 2nd/3rd engine cheater seem big." So: build all of 1-5 (each proven on real labeled games before it ships), timing and the 2nd/3rd-choice check first.
+
+**How to run it (Dec 2, director; Eric is spending a weekly reset on a 48-hour push, so jobs run in parallel):** branch
+`claude/anticheat-real-games` from `origin/claude/duel-detection-theory` (the newest detection code: #1127 + theory, both still open;
+merge them in again as they move). Phase 1, now: the data pipeline (a Lichess month by time control with clocks and evals where present,
+account marks via the public API within its rate limits, cached and not committed; a held-out split) and offline measurement scripts in
+`packages/sim`, producing `reports/anticheat-real.md`: real honest and marked players through today's `duelLevel`, then the timing score,
+the 2nd/3rd-choice check, the mistake level and Eric's hard-finds count, each with its separation and false-flag rate on real players.
+Phase 2: wire the ones that pass into core with bars set on the real data, and state the definition of done BEFORE looking at the final
+numbers (proposal: <= 5 per 1,000 real honest players reviewed over 30 games; >= 90% of marked accounts that were active in the month
+caught within 10 games; say if the data says otherwise). Push at each real step; PR body to `notes/pr-body.md`.
