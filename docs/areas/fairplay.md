@@ -297,8 +297,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   computer; reporting; the engine pool; the boss results guard; 1 v 1: two real browsers score a finished game alike, and a cheating
   account's games, posted through `/api/1v1/judge` by both devices, put it in review on their own, on the `1v1` tab; the review token
   is set in `playwright.config.ts`); Squads: `e2e/squads.spec.ts`, "fair play (Dec 2)" (a real lobby's picks judged on another
-  player's device and written as the player resigns the moment her third half is played, its pick waited for; on the case page as
-  squads).
+  player's device and written as the player resigns the moment a half with a pick the game counts is played (the bots' Start vote can
+  put her first picks in the book), its pick waited for when still with the judge; on the case page as squads).
 
 ## Rules for this area
 
