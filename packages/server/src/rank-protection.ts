@@ -11,8 +11,9 @@
  *     purgeDuelGames; 50 v 50's results with their rank points; Squads once its rank is recorded). An account deleted while its case is
  *     open lists its opponents as it goes (account-data.ts), paid if a person bans it later.
  *   - **What comes back:** 1 v 1: exactly the points the game's own row says the opponent lost (`white_points` / `black_points`, never
- *     below Wood 5 0: core rankedGame), and for a placement game they lost, RANK_PROTECTION.placementLoss (a placement moves no points:
- *     it lowers the placed rank through the hidden rating). 50 v 50: a result is the average of one pair per opponent, so the banned
+ *     below Wood 5 0: core rankedGame), and for a placement game they lost, core placementBack from the game's odds (a placement moves
+ *     no points: it lowers the placed rank through the hidden rating; RANK_PROTECTION.placementLoss at even, less against a stronger
+ *     player, so losing placements to a strong partner can't be farmed). 50 v 50: a result is the average of one pair per opponent, so the banned
  *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
  *     party (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
  *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent, nor
@@ -22,7 +23,7 @@
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
  * PAUSE_POINTS_BACK rests the paying (index.ts, admin.ts).
  */
-import { RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
+import { GLICKO_Q, RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 
@@ -46,25 +47,35 @@ const honest = (who: string) =>
 /**
  * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a row already listed stays as it is), for
  * the ban's own write and the schedule's re-listing. 1 v 1: each game where the other side's stored points are below 0, or a placement
- * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for RANK_PROTECTION.placementLoss. 50 v 50: each
+ * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for core placementBack of its odds. 50 v 50: each
  * result of the same match (its lobby code, within RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them
  * and moved its player's rank points down: the pair's share, ceil(−rp ÷ opponents). A tie in place is left out (half the place part
  * either way: the pair is near even). Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
  */
 export function listOwed(cheater: string, now: number): Stmt[] {
+  // (A placement game: core placementBack, 2 × placementLoss × E at most placementLoss, E the loser's expected score from the game's
+  // `pre` as core expectedScore has it: 1 ÷ (1 + 10^(−g(their rd) × (mine − theirs) ÷ 400)), g(rd) = 1 ÷ √(1 + 3q²rd² ÷ π²). SQLite's
+  // math functions, which D1 has. A row that would give back 0 isn't listed.)
   return [
     stmt(
       `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)
-       SELECT o.opp, '1v1', o.id, ?1, CASE WHEN o.pts IS NULL THEN ?3 ELSE -o.pts END, ?2 FROM (
-         SELECT id, ended_at, CASE WHEN white_id = ?1 THEN black_id ELSE white_id END AS opp, CASE WHEN white_id = ?1 THEN black_points ELSE white_points END AS pts,
-           CASE WHEN white_id = ?1 THEN result = '1-0' ELSE result = '0-1' END AS lost, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.g' ELSE '$.w.g' END) AS g
-         FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id
-       ) o
-       WHERE (o.pts < 0 OR (o.pts IS NULL AND o.lost AND o.g < ?4)) AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}`,
+       SELECT opp, '1v1', id, ?1, points, ?2 FROM (
+         SELECT o.opp, o.id, CASE WHEN o.pts IS NOT NULL THEN -o.pts
+           ELSE MIN(?3, CAST(round(2.0 * ?3 * (1.0 / (1 + pow(10.0, (-(1.0 / sqrt(1 + ?5 * o.crd * o.crd)) * (o.mr - o.cr)) / 400.0)))) AS INTEGER)) END AS points
+         FROM (
+           SELECT id, ended_at, CASE WHEN white_id = ?1 THEN black_id ELSE white_id END AS opp, CASE WHEN white_id = ?1 THEN black_points ELSE white_points END AS pts,
+             CASE WHEN white_id = ?1 THEN result = '1-0' ELSE result = '0-1' END AS lost, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.g' ELSE '$.w.g' END) AS g,
+             json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.r' ELSE '$.w.r' END) AS mr, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.r' ELSE '$.b.r' END) AS cr,
+             json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.rd' ELSE '$.b.rd' END) AS crd
+           FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id
+         ) o
+         WHERE (o.pts < 0 OR (o.pts IS NULL AND o.lost AND o.g < ?4)) AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}
+       ) WHERE points > 0`,
       cheater,
       now,
       RANK_PROTECTION.placementLoss,
       RANKED_1V1.placements.games,
+      (3 * GLICKO_Q * GLICKO_Q) / (Math.PI * Math.PI),
     ),
     stmt(
       `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)

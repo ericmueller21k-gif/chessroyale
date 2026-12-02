@@ -1,4 +1,4 @@
-import { RANKED_1V1, type DuelControl } from "./settings.ts";
+import { RANKED_1V1, RANK_PROTECTION, type DuelControl } from "./settings.ts";
 import type { ItemLook } from "./crates.ts";
 
 /**
@@ -302,6 +302,17 @@ export const isNewAccount = (games: number, s: Settings = RANKED_1V1): boolean =
  */
 export function lossToNew(points: number, me: Pick<RankedRecord, "games">, opp: Pick<RankedRecord, "games">, s: Settings = RANKED_1V1): number {
   return points < 0 && !isNewAccount(me.games, s) && isNewAccount(opp.games, s) ? 0 - Math.floor(-points * s.newAccounts.lossShare) : points;
+}
+
+/**
+ * Rank Protection's give-back for a 1 v 1 placement game lost to a player a person banned (a placement moves no points: the loss lowers
+ * the placed rank through the hidden rating). It scales with the loser's expected score in that game, `expected` (expectedScore from
+ * the game's `pre`): 2 × RANK_PROTECTION.placementLoss × expected, rounded, at most placementLoss (what a loss at even odds gives back).
+ * A flat amount could be farmed by losing placements to a much stronger partner (the delta review of #1143, 2). The server's listing
+ * works out the same in SQL (rank-protection.ts listOwed).
+ */
+export function placementBack(expected: number, s: typeof RANK_PROTECTION = RANK_PROTECTION): number {
+  return Math.min(s.placementLoss, Math.round(2 * s.placementLoss * expected));
 }
 
 /**

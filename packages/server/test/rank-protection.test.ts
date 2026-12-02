@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RANKED_1V1, RANK_PROTECTION } from "@chessroyale/core";
+import { RANKED_1V1, RANK_PROTECTION, expectedScore, placementBack, rankedGame, ratingNow, type RankedRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, profile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { caseDetail } from "../src/admin.ts";
@@ -50,6 +50,13 @@ const points = async (sql: Sql, id: string, u: string) => {
   return g.white_id === u ? g.white_points : g.black_points;
 };
 const owed = (sql: Sql, u: string) => sql.all<{ mode: string; match: string; points: number; paid_at: number | null }>("SELECT mode, match, points, paid_at FROM rank_protection WHERE user_id = ? ORDER BY match", u);
+/** What a placement game `loser` lost gives back by core's math, from the game's own `pre`: placementBack of their expected score. */
+const placementOwed = async (sql: Sql, id: string, loser: string) => {
+  const g = (await sql.first<{ white_id: string; pre: string }>("SELECT white_id, pre FROM ranked_1v1_games WHERE id = ?", id))!;
+  const pre = JSON.parse(g.pre) as Record<"w" | "b", { r: number; rd: number }>;
+  const [me, them] = g.white_id === loser ? [pre.w, pre.b] : [pre.b, pre.w];
+  return placementBack(expectedScore({ rating: me.r, rd: me.rd }, { rating: them.r, rd: them.rd }));
+};
 
 describe("a person's ban gives back what each opponent lost (1 v 1)", () => {
   it("exactly each lost game's stored rank points, once; a game they won gives nothing; the hidden rating and record stay as played", async () => {
@@ -190,22 +197,68 @@ describe("1 v 1: the review of #1143", () => {
     expect(await ladder(sql, ann)).toBe(3);
   });
 
-  it("a placement game lost to them gives back RANK_PROTECTION.placementLoss once the player is placed (waiting till then); a placement game won or drawn, nothing", async () => {
+  it("a placement game lost to them gives back core placementBack of its odds once the player is placed (waiting till then); a placement game won or drawn, nothing", async () => {
     const { sql, cheat } = await setup();
     const nia = await newcomer(sql, "Nia");
-    await play(sql, cheat, nia, "1-0", T0 + 10 * MIN); // lost, her 1st placement game
+    const g = await play(sql, cheat, nia, "1-0", T0 + 10 * MIN); // lost, her 1st placement game
     await play(sql, nia, cheat, "1/2-1/2", T0 + 11 * MIN); // drawn: nothing
     await play(sql, cheat, nia, "0-1", T0 + 12 * MIN); // won: nothing
     await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 20 * MIN);
-    expect((await owed(sql, nia)).map((r) => r.points)).toEqual([RANK_PROTECTION.placementLoss]);
+    // (A 1500 newcomer against a 1600: her expected score about 0.36, so about 72 of the 100 a loss at even gives back.)
+    const back = await placementOwed(sql, g, nia);
+    expect(back).toBeGreaterThan(50);
+    expect(back).toBeLessThan(RANK_PROTECTION.placementLoss);
+    expect((await owed(sql, nia)).map((r) => r.points)).toEqual([back]);
     // Still in placements: it waits (no ladder to give it to), and holds nothing else up.
     expect(await payPointsBack(sql, T0 + 21 * MIN)).toEqual({ paid: 0, points: 0, failed: 0 });
     const bo = (await createGuest(sql, T0, "Bo")).user.id;
     for (let i = 0; i < 2; i++) await play(sql, nia, bo, "1-0", T0 + (30 + i) * MIN);
     const placed = await ladder(sql, nia);
     expect(placed).not.toBeNull();
-    expect(await payPointsBack(sql, T0 + 40 * MIN)).toEqual({ paid: 1, points: RANK_PROTECTION.placementLoss, failed: 0 });
-    expect(await ladder(sql, nia)).toBe(placed + RANK_PROTECTION.placementLoss);
+    expect(await payPointsBack(sql, T0 + 40 * MIN)).toEqual({ paid: 1, points: back, failed: 0 });
+    expect(await ladder(sql, nia)).toBe(placed + back);
+  });
+
+  it("losing placements to a much stronger partner can't be farmed: five lost by a 1500 newcomer to a 2300, 2100 or 1900 give back less than they cost against scoring as expected (the delta review of #1143, 2)", async () => {
+    for (const [rating, rd] of [
+      [2300, 150],
+      [2100, 150],
+      [1900, 150],
+      [2300, 350],
+    ] as const) {
+      const { sql, cheat } = await setup();
+      await sql.run("UPDATE ranked_1v1 SET rating = ?, rd = ? WHERE user_id = ?", rating, rd, cheat);
+      const nia = await newcomer(sql, "Nia");
+      // What scoring as expected in the same five games would have placed her at (core's rankedGame, from the same records).
+      let mine: RankedRecord | null = null;
+      let theirs: RankedRecord = { rating, rd, games: 40, wins: 20, losses: 20, draws: 0, ladder: 900, lastAt: T0 };
+      const games: string[] = [];
+      for (let i = 0; i < RANKED_1V1.placements.games; i++) {
+        const at = T0 + (10 + i) * MIN;
+        const id = i % 2 ? await play(sql, nia, cheat, "0-1", at) : await play(sql, cheat, nia, "1-0", at);
+        games.push(id);
+        if (!mine) {
+          const pre = JSON.parse((await sql.first<{ pre: string }>("SELECT pre FROM ranked_1v1_games WHERE id = ?", id))!.pre) as { b: { r: number; rd: number } };
+          expect(pre.b).toMatchObject({ r: 1500, rd: RANKED_1V1.rating.startRd });
+          mine = { rating: pre.b.r, rd: pre.b.rd, games: 0, wins: 0, losses: 0, draws: 0, ladder: null, lastAt: null };
+        }
+        const e = expectedScore(ratingNow(mine, at), ratingNow(theirs, at));
+        [mine, theirs] = [rankedGame(mine, theirs, e, at).next, rankedGame(theirs, mine, 1 - e, at).next];
+      }
+      const placed = await ladder(sql, nia);
+      const expected = mine!.ladder!;
+      // The listing works out each game's give-back as core does, from its own `pre`.
+      const backs = await Promise.all(games.map((id) => placementOwed(sql, id, nia)));
+      await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 20 * MIN);
+      expect((await owed(sql, nia)).map((r) => r.points)).toEqual(backs.filter((b) => b > 0));
+      await payPointsBack(sql, T0 + 21 * MIN);
+      const back = (await ladder(sql, nia)) - placed;
+      expect(back).toBe(backs.reduce((a, b) => a + b, 0));
+      // Nothing positive: placed plus the give-back stays under where scoring as expected would have placed her (a flat 50 a game
+      // gave back 250, more than it cost against a 2300 or a 2100).
+      expect(placed + back).toBeLessThan(expected);
+      if (rating >= 2100) expect(placed + 5 * 50).toBeGreaterThan(expected);
+    }
   });
 
   it("the schedule lists again what the last day's bans owe: a game recorded after the ban is paid; a ban older than relistHours isn't read (the review's 7)", async () => {
@@ -467,5 +520,21 @@ describe("the notice, the case page and the account's data", () => {
     expect((await decide(sql, cheat, "ban", ADMIN, "engine use", T0 + 30 * MIN)).ok).toBe(true);
     expect(await payPointsBack(sql, T0 + 31 * MIN)).toEqual({ paid: 1, points: lost, failed: 0 });
     expect(await ladder(sql, ann)).toBe(1000);
+  });
+
+  it("an account deleted while in review: a placement game lost to it, already slim, is listed from its odds before its side of the game is cleared (the delta review of #1143, 1)", async () => {
+    const { sql, cheat } = await setup();
+    const nia = (await createGuest(sql, T0, "Nia")).user.id;
+    const g = await play(sql, cheat, nia, "1-0", T0 + 10 * MIN);
+    const back = await placementOwed(sql, g, nia);
+    const slim = T0 + 10 * MIN + RANKED_1V1.gamesKeepDays * 86_400_000 + 1;
+    await purgeDuelGames(sql, slim);
+    await setCase(sql, cheat, "review", "detection", "flagged", slim + MIN);
+    await deleteAccount(sql, (await getUser(sql, cheat))!, slim + 2 * MIN);
+    expect((await owed(sql, nia)).map((r) => r.points)).toEqual([back]);
+    // Its side (White) keeps nothing of its own; Nia's stays.
+    const row = (await sql.first<{ white_id: string; white_points: number | null; pre: string }>("SELECT white_id, white_points, pre FROM ranked_1v1_games WHERE id = ?", g))!;
+    expect(row).toMatchObject({ white_id: "deleted", white_points: null });
+    expect(Object.keys(JSON.parse(row.pre) as object)).toEqual(["b"]);
   });
 });

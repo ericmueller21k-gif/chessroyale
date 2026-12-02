@@ -443,6 +443,47 @@ describe("keeping, the profile and the account", () => {
     expect(plan).toMatch(/ranked_1v1_games_full/);
   });
 
+  it("a deleted account's side of its games keeps nothing of its own once slim: its rank points and its part of `pre` go as a game is slimmed, and at once in one already slim; the opponent's side stays (the delta review of #1143, 1)", async () => {
+    const { sql, a, b } = await setup();
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    // (All three placed, so each game stores both sides' rank points.)
+    for (const u of [a, b, c]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1600, 60, 40, 20, 20, 0, 1000, ?)", u.id, T0);
+    const DAY = 86_400_000;
+    const keep = RANKED_1V1.gamesKeepDays * DAY;
+    // Ann's old game with Bob (slim before she deletes), her recent one with Cy (still whole), and Bob's with Cy (nobody deleted).
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old", endedAt: T0 + 6 * MIN }), notHeld);
+    await purgeDuelGames(sql, T0 + 6 * MIN + keep + 1);
+    await recordDuel(sql, game(c.id, a.id, "1-0", { id: "recent", endedAt: T0 + keep + 10 * MIN }), notHeld);
+    await recordDuel(sql, game(b.id, c.id, "0-1", { id: "others", endedAt: T0 + keep + 20 * MIN }), notHeld);
+    const row = (id: string) =>
+      sql.first<{ white_id: string; black_id: string; white_points: number | null; black_points: number | null; pre: string | null; moves: string }>(
+        "SELECT white_id, black_id, white_points, black_points, pre, moves FROM ranked_1v1_games WHERE id = ?",
+        id,
+      );
+    const side = async (id: string) => {
+      const r = (await row(id))!;
+      return { ...r, pre: r.pre === null ? null : (JSON.parse(r.pre) as Record<string, unknown>) };
+    };
+    const before = { old: await side("old"), recent: await side("recent"), others: await side("others") };
+    expect(before.old).toMatchObject({ moves: "", white_points: expect.any(Number), black_points: expect.any(Number) });
+    expect(Object.keys(before.old.pre!).sort()).toEqual(["b", "w"]);
+    await deleteAccount(sql, a, T0 + keep + 30 * MIN);
+    // Already slim: her side (White) is cleared at once; Bob's stays as it was.
+    expect(await side("old")).toEqual({ ...before.old, white_id: DELETED_ID, white_points: null, pre: { b: before.old.pre!.b } });
+    // Still whole (fair play may still check Cy against it): only the name goes for now.
+    expect(await side("recent")).toEqual({ ...before.recent, black_id: DELETED_ID });
+    // Slimmed: her side (Black) goes with the moves; Cy's stays. A game without her is slimmed as ever.
+    await purgeDuelGames(sql, T0 + 2 * keep + 30 * MIN);
+    expect(await side("recent")).toEqual({ ...before.recent, black_id: DELETED_ID, moves: "", black_points: null, pre: { w: before.recent.pre!.w } });
+    expect(await side("others")).toEqual({ ...before.others, moves: "" });
+    // Bob and Cy still see each game, with their own points.
+    expect((await profile(sql, b)).ranked1v1!.recent.map((g) => [g.opponent.id, g.points])).toEqual([
+      [c.id, before.others.white_points],
+      [DELETED_ID, before.old.black_points],
+    ]);
+    expect((await profile(sql, c)).ranked1v1!.recent.map((g) => g.points)).toEqual([before.others.black_points, before.recent.white_points]);
+  });
+
   it("the profile (yours and anyone's) shows the rank and the record; a banned player's shows none", async () => {
     const { sql, a, b } = await setup();
     expect((await profile(sql, a)).ranked1v1).toEqual({ rank: rankView(null), games: 0, wins: 0, losses: 0, draws: 0, peak: null, streak: 0, recent: [] });

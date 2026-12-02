@@ -342,11 +342,16 @@ export async function purgeConduct(sql: Sql, now: number): Promise<void> {
  * before it (`pre`), so Rank Protection gives back every point at any age (the review of #1143, 1; rank-protection.ts) and the profile
  * and the color history still see it. Its moves, think times and page switches go, and so do fair play's checks (`checked`, `judged`):
  * fair play reads it as gone (settled, waiting for nothing; the case page lists only games with moves). `moves = ''` marks it, and
- * ranked_1v1_games_full reads only the games not yet slimmed.
+ * ranked_1v1_games_full reads only the games not yet slimmed. A side whose account was deleted ("deleted") keeps nothing of its own:
+ * its rank points and its part of `pre` go as the game is slimmed (rankedErase clears them at once in a game already slim), as a
+ * deleted account's results lose their rating and rank points. The other side's stays theirs (the delta review of #1143, 1).
  */
 export async function purgeDuelGames(sql: Sql, now: number): Promise<void> {
   await sql.run(
-    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0
+    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0,
+       white_points = CASE WHEN white_id = '${DELETED_ID}' THEN NULL ELSE white_points END, black_points = CASE WHEN black_id = '${DELETED_ID}' THEN NULL ELSE black_points END,
+       pre = CASE WHEN white_id = '${DELETED_ID}' AND black_id = '${DELETED_ID}' THEN json_remove(pre, '$.w', '$.b') WHEN white_id = '${DELETED_ID}' THEN json_remove(pre, '$.w')
+         WHEN black_id = '${DELETED_ID}' THEN json_remove(pre, '$.b') ELSE pre END
      WHERE moves != '' AND ended_at < ?2
        AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
        AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`,
@@ -395,11 +400,18 @@ export async function rankedDownload(sql: Sql, userId: string): Promise<unknown>
   };
 }
 
-/** Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs). */
+/**
+ * Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs).
+ * In a game already slim its rank points and its part of `pre` go now; in one still whole they go as it's slimmed (purgeDuelGames), so
+ * fair play's checks of the opponent keep the game they were played against until then. Rank Protection lists what a kept case's
+ * opponents lost before this (account-data.ts: rankProtection's erase comes first).
+ */
 export function rankedErase(userId: string): Stmt[] {
   return [
     stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
     stmt("DELETE FROM ranked_conduct WHERE user_id = ?", userId),
+    stmt("UPDATE ranked_1v1_games SET white_points = NULL, pre = json_remove(pre, '$.w') WHERE white_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET black_points = NULL, pre = json_remove(pre, '$.b') WHERE black_id = ? AND moves = ''", userId),
     stmt("UPDATE ranked_1v1_games SET white_id = ? WHERE white_id = ?", DELETED_ID, userId),
     stmt("UPDATE ranked_1v1_games SET black_id = ? WHERE black_id = ?", DELETED_ID, userId),
   ];
