@@ -669,7 +669,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   only its `seeThru` pieces where it lists them: Rolling Dough's doors and near walls, never its table, Nov 11). Its roof: dark stone
   and stalactites (`roof: "cave"`, the mockup's). **The Shopkeeper:** Hollow's dog (`characters/sidekicks/hollowdog.ts`, baked as
   the others; not a town bot: Glim stays Hollow's kid in the town) on (5, 2) and (6, 2) behind the 30 px counter, drawn at (5.5, 2.4);
-  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Bulb; the chat's
+  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its

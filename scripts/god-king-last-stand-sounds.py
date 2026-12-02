@@ -1,12 +1,13 @@
 """
 The God King's Last Stand sounds, cut from two CC0 packs (see packages/app/public/sounds/god-king/CREDITS.md):
-the blunder warning, the leap, the crash, the 25 slashes, two grunts of agony and the death groan.
+the leap, the crash, the 25 slashes, two grunts of agony and the death groan. (The blunder warning is made in code since Dec 2:
+packages/app/src/characters/god-king-sounds.ts.)
 
     # unzip both packs into one folder first:
     #   https://opengameart.org/content/512-sound-effects-8-bit-style  -> <dir>/retro/
     #   https://opengameart.org/content/male-gruntyelling-sounds       -> <dir>/yell/
     python3 scripts/god-king-last-stand-sounds.py <dir> [name ...]   # needs numpy and ffmpeg
-    # names (default: all): warn leap crash slashes grunts groan
+    # names (default: all): leap crash slashes grunts groan
 """
 import subprocess, numpy as np, os, random, sys
 SR = 44100
@@ -52,14 +53,6 @@ def save(x, name, af=None, peak_db=-3.0):
     cmd += ["-ar", "44100", "-ac", "1", "-b:a", "96k", os.path.join(OUT, name)]
     subprocess.run(cmd, input=x.astype(np.float32).tobytes(), check=True)
     print("wrote", name, f"{len(x) / SR:.2f}s")
-
-# The warning as the blunder lands: two urgent low-health beeps, a little lower and grittier, over a soft low thud.
-if want("warn"):
-    beeps = trim(load(f"{R}/General Sounds/Alarms/Low health Alarms/sfx_lowhealth_alarmloop3.wav"))[: int(0.36 * SR)]
-    beeps = pitch(beeps, -3)
-    thud = pitch(trim(load(f"{R}/General Sounds/Impacts/sfx_sounds_impact12.wav")), -5)[: int(0.16 * SR)]
-    thud *= np.linspace(1, 0, len(thud)) ** 2
-    save(mix([(0, beeps, 1.0), (0, thud, 0.35)]), "warn.mp3", "acrusher=bits=10:mode=log:aa=1:samples=2:mix=0.25,afade=t=out:st=0.38:d=0.12", -5.0)
 
 # The leap: a heavy jump up out of the dock, then a falling whistle into the crash (which comes 0.75 s later).
 if want("leap"):
