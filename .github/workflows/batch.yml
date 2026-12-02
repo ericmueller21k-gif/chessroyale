@@ -9,7 +9,7 @@
 name: batch
 run-name: ${{ format('batch {0} {1} ({2} runners, {3})', inputs.job, inputs.args, inputs.shards, inputs.ref || github.ref_name) }}
 on:
-  # TEMPORARY (removed before the PR): the first real run, before the file is on main.
+  # TEMPORARY (removed before the PR): the first real runs, before the file is on main.
   push:
     branches: [claude/sim-on-actions]
     paths: [.github/workflows/batch.yml]
