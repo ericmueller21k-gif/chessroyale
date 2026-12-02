@@ -202,8 +202,8 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
       setMoment({ kind: "checkout", pack: packId });
     }
   };
-  // (The account's line above the packs, else the 16-17 band's money left this month, else what a tap said.)
-  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? null : "Loading…");
+  // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
+  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? COIN_WORDS.tapPrice : "Loading…");
   const packOf = (id: string) => PAYMENTS.packs.find((p) => p.id === id)!;
   return (
     <div class="fd-page coins-page">
@@ -224,8 +224,8 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
 
       <section class="fd-section">
         <h2 class="fd-label">COIN PACKS</h2>
-        <p class={`coins-lead${lead ? "" : " empty"}`} role="status">
-          {lead ?? ""}
+        <p class="coins-lead" role="status">
+          {lead}
         </p>
         <div class="coins-packs">
           {PAYMENTS.packs.map((p) => {

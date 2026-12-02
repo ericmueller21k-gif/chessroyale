@@ -28,6 +28,7 @@ export const COIN_WORDS = {
   fake: "Payments aren't connected yet, so this stands in for the payment page. No money is charged.",
   fakeOff: "Test payments are off on this site.",
   noPurchases: "You haven't bought any coins.",
+  tapPrice: "Tap a price to buy.",
 } as const;
 
 /** "or about N games of play" under a pack (Eric, Nov 17: "every pack shows 'or about N games of play'"). */

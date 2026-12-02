@@ -5,11 +5,19 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 ## How it works today
 
+- **The coin screen** (PR 7, Dec 2; [2026-12-02-coin-screen.md](../decisions/2026-12-02-coin-screen.md); `screens/Coins.tsx`, the app's
+  `payments.ts`): the shop's coin count opens it. A heads-up comes first at every visit until its "Don't show this again" is ticked
+  (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then Play to earn, the packs (each "or about N games
+  of play"; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
+  at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), and the notes (refunds, the email
+  path). Your profile shows "Total coins N · Refundable N"; it, Settings → ACCOUNT and the coin screen open **Purchases** (`GET
+  /api/buy/purchases`: the coins, the refundable total, each paid purchase with its order number, the ledger reference, newest first).
+  **The checkout is a stand-in** until PR 8: `POST /api/buy/fake` (only where TEST_SWITCHES is on) records and credits at once through
+  `recordCheckout` and `creditPurchase`; the app's `checkout()` is the one function PR 8 replaces, and PR 8 deletes `fakeCheckout`.
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
-  who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). Not yet: the coin screen and the
-  profile's line (PR 7), Stripe (PR 8: the checkout, the webhook that credits), refunds, chargebacks and their messages, closing and its
+  who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Not yet: Stripe (PR 8: the checkout, the webhook that credits), refunds, chargebacks and their messages, closing and its
   sign-in refusal (PR 9), the admin tab (PR 10), the public pages (PR 11; drafts in `docs/drafts/payments/`). Nothing calls the
-  checkout or the credit yet but tests; nothing in the app calls `/api/buy` yet (PR 7).
+  checkout or the credit yet but tests and the stand-in checkout.
 - **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
   USD, before tax); everything else costs coins. Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
@@ -115,7 +123,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- |
 | The rules, pure: packs, `spendPlan`, `refundableCoins`, `inRefundWindow`, `boughtOf`; who may buy: `buyAnswer`, `checkoutLine`, `BUY_LINES`, `capLine`, the bands (`buyBandOf`, `bandDue`, `bandAfter`), `buyMonthStart` | `packages/core/src/payments.ts` |
 | The tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
-| `GET /api/buy`, `POST /api/buy/band`, `POST /api/buy/tap` (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
+| The coin screen, the heads-up, the band question, the stand-in checkout, Purchases, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packTap`, `checkout`) |
+| The heads-up's flag, `purchaseList`, `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
+| `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap` (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
 | The `purchase` kind: `leg.purchase`, `spendLegs`, `HOLDINGS`, the merge and the erase | `packages/server/src/ledger.ts` |
 | The coin shop's spend | `packages/server/src/accounts.ts` (`buyItem`) |
@@ -125,7 +135,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 `PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `refundDays`, `commentMax`, `maxDraws`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
-`days` 90, `tapGapMs` 60 000). The month turns with `XP.dayStartUtcHour`.
+`days` 90, `tapGapMs` 60 000); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
 
@@ -153,6 +163,12 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   meanwhile), the draws' cap under D1's 100 values, the database's CHECK, refundable, the download and deleting (a deleted buyer's
   kept rows lead to no ledger row; paid after deleting: unclaimed), a guest's merge, the reconciliation and the backfill covering
   the kind.
+- `packages/server/test/coin-screen.test.ts` (PR 7): the heads-up's flag (from this site only, a guest's too), the stand-in checkout
+  (404 without TEST_SWITCHES; the rule's refusals, the cap; `first`), the Purchases list (newest first, its order numbers the refs,
+  refundable for 14 days, unpaid checkouts left out). `packages/app/test/coin-screen.test.ts`: each pack's tap from the server's
+  answer, held taps once a minute, the words (Eric's, word for word) and numbers. `e2e/profile.spec.ts`, "buying coins": the heads-up
+  until ticked (after a reload too), the band, the stand-in checkout, the pop-up once, packs greyed per line in the same box, the
+  profile's line and Purchases.
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's three:
   the pending row, the payment and its status, and a pending checkout marked expired), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
   through the spend).
@@ -173,7 +189,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 ## Open items
 
-- **For PR 7 (the coin screen):** render `GET /api/buy` as it is: each pack's `line` greyed (a tap shows it; while `held`, a tap also
+- **Done in PR 7 (kept for reference):** render `GET /api/buy` as it is: each pack's `line` greyed (a tap shows it; while `held`, a tap also
   posts `/api/buy/tap`, at most once a minute), `askBand` asks the band question first (a birth month and year, worked out with core's
   `buyBandOf`, only the band posted to `/api/buy/band`; its heading `BUY_LINES.band` or the screen's own), `leftCents` for 16-17.
   The pause comes in the answer (`line`: "Buying is paused for a moment."); `/api/status` lists `payments` among the parts resting too.

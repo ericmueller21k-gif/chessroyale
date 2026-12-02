@@ -30218,9 +30218,6 @@ piece.bd-smashed {
   text-align: center;
   line-height: 1.3;
 }
-.coins-lead.empty {
-  background: transparent;
-}
 .coins-packs {
   display: grid;
   gap: 8px;

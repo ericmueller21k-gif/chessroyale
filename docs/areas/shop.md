@@ -49,6 +49,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   gesture close it (one history step of its own: App.tsx's popstate asks `layerTakesPop` first); no key reaches the screen under
   it (a capture-phase guard), and the pop-ups inside it (the delete dialog, the gambling warning, the shop's note) take their own Escape
   in the capture phase too. Its opener owns it: when that screen goes, so does the layer.
+- **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
+  the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen".
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). **Look only: no purchase is wired**; a price tapped shows the pop-up "Buying opens soon." (Stripe and coin
   purchases come next; who may buy coins is decided on the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "Everything in the shop is 50% off during beta." (from `SHOP.discount`). Then the **special
