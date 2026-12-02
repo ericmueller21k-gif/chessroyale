@@ -5823,7 +5823,10 @@ export const FAIRPLAY = {
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` (with `minGames`
      * solid games). The bars are set on real clean players (reports/anticheat-real.md).
      */
-    second: { mix: 0.9, watch: 6, review: 10 },
+    // (Dec 2: 361 clean real players' highest over 30 games was 2.5; the planted every-move chooser reads 55 over 10 games, half the
+    // moves 12. The review sits far past real people because the sim's held-out model, Stockfish at a reduced skill, picks among its own
+    // top moves and so reads as this player: a review at 10 put 700 per 1,000 of them in review, at 20 about 40 more than none.)
+    second: { mix: 0.9, watch: 6, review: 20 },
     /**
      * Hard finds (Dec 2, real games; core duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score), once a
      * person at the level would find `minExpected` or more there (fewer hard positions than that and one lucky find reads as a z of 3: a
