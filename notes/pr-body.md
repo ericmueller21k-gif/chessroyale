@@ -68,7 +68,8 @@ Searches gave up about as often: none in the busy and middling queues; in the qu
 - Checks changed (old → new), none guarding an `eric.md` rule:
   - `duel-queue.test.ts` "a pooled new account still meets a resident in a busy queue: pooled and resident tickets count no games, so the pool's rules pair them…" → "…after crossAfterMs, whatever else the resident could do (residentTakes…)": the name and comment only; the same tickets, waits and pairs expected. It fails without `residentTakes` (probed: the pooled new account stranded).
   - Added, none changed: `duel-queue.test.ts` "an honest and a pooled new account, each alone with a resident, pair at crossAfterMs (20 s) and not before…" (fails with pooled tickets counting no games again, probed); core `ranked.test.ts`'s new-accounts test gains two `anyKind` lines (before `crossAfterMs` the two established players meet; after, the hooked one takes the new account).
-- Typecheck green; server `duel-queue` and `rank-protection`, core `ranked` green (3 files, 97 tests).
+- The merge with `claude/anticheat-unify` at `ccdff6aa` (its delta 2 fixes P1, m1 and n1, with main's #1152), no conflicts. fairplay.md's new "Open items" gains the pooled new accounts' wait (1) above.
+- Typecheck green after the merge; server `duel-queue`, `rank-protection`, `engine-pool` and `fairplay-bosses`, core `ranked` green (5 files, 132 tests).
 
 **Follow-ups**: Squads victims of a banned player get nothing until `listOwed` lists Squads (the director's call: Squads ranked is off for players; ranked.md's "Open items"). The pool snapshot covers 1 v 1 only, so 50 v 50's rank needs one before it goes live; when a release restores crowd points, the crowd listing leaves out pool matches again, as 1 v 1's does. Eric's line "if you do lose to a new account, it costs you fewer points" now holds for established players only (a new account's loss to another costs in full); the Handbook keeps his words.
 

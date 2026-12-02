@@ -360,6 +360,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   that skip a review, such as a deep read that lifts a watch to the ban level (the #1139 delta 2 review).
 - **Residents' ratings:** residents sit at 600 to 2,200, so a pooled player far above that waits while the range widens: give residents a
   spread that reaches pooled ratings before launch (the #1139 delta 2 review, D3).
+- **Pooled new accounts and who is in line:** where honest new accounts are in range (most of the queue at launch), an honest new account
+  meets one at once, and a pooled one waits `crossAfterMs` (20 s) for a resident unless another pooled new account is in range. Residents
+  standing in as new accounts would remove it, at the cost of more rules in `pairUp`: the director's call
+  ([2026-12-02-rank-protection-pool-tell.md](../decisions/2026-12-02-rank-protection-pool-tell.md)).
 
 ## Where the code is
 
