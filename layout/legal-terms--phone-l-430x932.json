@@ -1,0 +1,37 @@
+{
+ "screen": "legal-terms",
+ "size": "phone-l-430x932",
+ "url": "http://localhost:8788/handbook#hb-terms",
+ "window": {
+  "w": 430,
+  "h": 932
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 21631,
+  "at": 17082
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": -17082,
+    "w": 430,
+    "h": 22563
+   },
+   "past": "top,bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": -17082,
+  "w": 430,
+  "h": 22563
+ },
+ "phase": null
+}

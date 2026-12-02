@@ -1,0 +1,32 @@
+{
+ "screen": "crowd-lobby",
+ "size": "phone-s-360x740",
+ "url": "http://localhost:8788/lobby/N7FU7?nolanding&debug&pace=quick&pool=lskcrubj",
+ "window": {
+  "w": 360,
+  "h": 740
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [
+  {
+   "el": "div.qrow",
+   "hidesY": 0,
+   "hidesX": 593
+  }
+ ],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 360,
+  "h": 740
+ },
+ "phase": "lobby"
+}

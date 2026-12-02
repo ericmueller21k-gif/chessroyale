@@ -1,0 +1,34 @@
+{
+ "screen": "colosseum",
+ "size": "phone-s-360x740",
+ "url": "http://localhost:8788/colosseum?fast",
+ "window": {
+  "w": 360,
+  "h": 740
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 85,
+  "y": 407,
+  "w": 216,
+  "h": 216,
+  "ofShortSide": 0.6,
+  "ofHeight": 0.29,
+  "ofWidth": 0.6
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 360,
+  "h": 740
+ },
+ "phase": null
+}

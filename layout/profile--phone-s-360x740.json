@@ -1,0 +1,37 @@
+{
+ "screen": "profile",
+ "size": "phone-s-360x740",
+ "url": "http://localhost:8788/profile",
+ "window": {
+  "w": 360,
+  "h": 740
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 1077,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 1817
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 360,
+  "h": 1817
+ },
+ "phase": null
+}

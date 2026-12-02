@@ -1,0 +1,37 @@
+{
+ "screen": "profile-other",
+ "size": "phone-390x844",
+ "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+ "window": {
+  "w": 390,
+  "h": 844
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 112,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 956
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 390,
+  "h": 956
+ },
+ "phase": null
+}

@@ -1,0 +1,26 @@
+{
+ "screen": "town-room",
+ "size": "phone-390x844",
+ "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+ "window": {
+  "w": 390,
+  "h": 844
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 390,
+  "h": 844
+ },
+ "phase": null
+}

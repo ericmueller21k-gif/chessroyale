@@ -1,0 +1,49 @@
+{
+ "screen": "tower-game",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 369,
+  "y": 103,
+  "w": 616,
+  "h": 616,
+  "ofShortSide": 0.8,
+  "ofHeight": 0.8,
+  "ofWidth": 0.45
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble",
+   "text": "They're after your queen. Move her or shield her!",
+   "box": {
+    "x": 1163,
+    "y": 468,
+    "w": 185,
+    "h": 81
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
+  }
+ ],
+ "banners": [],
+ "main": {
+  "x": 10,
+  "y": 0,
+  "w": 1346,
+  "h": 768
+ },
+ "phase": "play"
+}

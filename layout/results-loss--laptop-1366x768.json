@@ -1,0 +1,49 @@
+{
+ "screen": "results-loss",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 720,
+  "y": 136,
+  "w": 568,
+  "h": 568,
+  "ofShortSide": 0.74,
+  "ofHeight": 0.74,
+  "ofWidth": 0.42
+ },
+ "bubbles": [
+  {
+   "el": "div.bc-bubble",
+   "text": "Snap! I win!",
+   "box": {
+    "x": 224,
+    "y": 233,
+    "w": 117,
+    "h": 32
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.boss-char-sprite"
+   ]
+  }
+ ],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 1366,
+  "h": 768
+ },
+ "phase": "results"
+}

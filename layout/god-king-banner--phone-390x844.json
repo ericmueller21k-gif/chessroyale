@@ -1,0 +1,58 @@
+{
+ "screen": "god-king-banner",
+ "size": "phone-390x844",
+ "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+ "window": {
+  "w": 390,
+  "h": 844
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 14,
+  "y": 153,
+  "w": 360,
+  "h": 360,
+  "ofShortSide": 0.92,
+  "ofHeight": 0.43,
+  "ofWidth": 0.92
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble.fit1",
+   "text": "I've waited all day for a worthy fight.",
+   "box": {
+    "x": 26,
+    "y": 561,
+    "w": 214,
+    "h": 47
+   },
+   "overBoard": 0,
+   "overFigures": []
+  }
+ ],
+ "banners": [
+  {
+   "el": "div.fight-banner.king-cut",
+   "box": {
+    "x": 14,
+    "y": 153,
+    "w": 362,
+    "h": 362
+   }
+  }
+ ],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": "reveal",
+ "moved": {}
+}

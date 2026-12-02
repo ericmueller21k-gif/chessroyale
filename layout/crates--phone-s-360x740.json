@@ -1,0 +1,37 @@
+{
+ "screen": "crates",
+ "size": "phone-s-360x740",
+ "url": "http://localhost:8788/shop?crates",
+ "window": {
+  "w": 360,
+  "h": 740
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 1964,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 2704
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 360,
+  "h": 2704
+ },
+ "phase": null
+}

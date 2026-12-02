@@ -1,0 +1,45 @@
+{
+ "screen": "duel-result-loss",
+ "size": "phone-390x844",
+ "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+ "window": {
+  "w": 390,
+  "h": 844
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 485,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 1329
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": {
+  "x": 16,
+  "y": 931,
+  "w": 357,
+  "h": 357,
+  "ofShortSide": 0.92,
+  "ofHeight": 0.42,
+  "ofWidth": 0.92
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": null
+}

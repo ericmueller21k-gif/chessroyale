@@ -1,0 +1,45 @@
+{
+ "screen": "review",
+ "size": "phone-390x844",
+ "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+ "window": {
+  "w": 390,
+  "h": 844
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 395,
+  "at": 381
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": -381,
+    "w": 390,
+    "h": 1239
+   },
+   "past": "top,bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": {
+  "x": 16,
+  "y": 444,
+  "w": 357,
+  "h": 357,
+  "ofShortSide": 0.92,
+  "ofHeight": 0.42,
+  "ofWidth": 0.92
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": "results"
+}

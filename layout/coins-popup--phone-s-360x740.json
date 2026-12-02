@@ -1,0 +1,43 @@
+{
+ "screen": "coins-popup",
+ "size": "phone-s-360x740",
+ "url": "http://localhost:8788/shop",
+ "window": {
+  "w": 360,
+  "h": 740
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 374,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 1114
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [
+  {
+   "el": "div.coins-pop",
+   "hidesY": 82,
+   "hidesX": 0
+  }
+ ],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 360,
+  "h": 1114
+ },
+ "phase": null
+}

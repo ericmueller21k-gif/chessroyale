@@ -1,0 +1,34 @@
+{
+ "screen": "colosseum",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/colosseum?fast",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 984,
+  "y": 174,
+  "w": 360,
+  "h": 360,
+  "ofShortSide": 0.47,
+  "ofHeight": 0.47,
+  "ofWidth": 0.26
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 1366,
+  "h": 768
+ },
+ "phase": null
+}

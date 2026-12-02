@@ -1,0 +1,37 @@
+{
+ "screen": "crate-reveal",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/shop?crates",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 121,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 1366,
+    "h": 889
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 1366,
+  "h": 889
+ },
+ "phase": null
+}

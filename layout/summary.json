@@ -1,0 +1,9905 @@
+{
+ "boss-power--phone-s-360x740": {
+  "screen": "boss-power",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble.fit1",
+    "text": "A boss? I've toppled taller towers.",
+    "box": {
+     "x": 26,
+     "y": 531,
+     "w": 209,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-power--phone-390x844": {
+  "screen": "boss-power",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble.fit1",
+    "text": "My blade is yours. Tap me when it counts.",
+    "box": {
+     "x": 26,
+     "y": 561,
+     "w": 214,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-power--phone-l-430x932": {
+  "screen": "boss-power",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Hold the center, and hold your nerve.",
+    "box": {
+     "x": 26,
+     "y": 601,
+     "w": 254,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-power--tablet-1024x1366": {
+  "screen": "boss-power",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "canvas.boss-char-sprite",
+    "box": {
+     "x": -19,
+     "y": 486,
+     "w": 105,
+     "h": 104
+    },
+    "past": "left"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 96,
+   "y": 121,
+   "w": 464,
+   "h": 464,
+   "ofShortSide": 0.45,
+   "ofHeight": 0.34,
+   "ofWidth": 0.45
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble.fit1",
+    "text": "Yoink! That time's mine now, cuz.",
+    "box": {
+     "x": 0,
+     "y": 443,
+     "w": 220,
+     "h": 49
+    },
+    "overBoard": 56,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-power--laptop-1366x768": {
+  "screen": "boss-power",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 358,
+   "y": 63,
+   "w": 640,
+   "h": 640,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.47
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Yoink! That time's mine now, cuz.",
+    "box": {
+     "x": 98,
+     "y": 405,
+     "w": 200,
+     "h": 52
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-power--wide-2048x1152": {
+  "screen": "boss-power",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 577,
+   "y": 63,
+   "w": 1024,
+   "h": 1024,
+   "ofShortSide": 0.89,
+   "ofHeight": 0.89,
+   "ofWidth": 0.5
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 12,
+   "y": 0,
+   "w": 2025,
+   "h": 1152
+  },
+  "phase": "boss",
+  "moved": {}
+ },
+ "boss-start--phone-s-360x740": {
+  "screen": "boss-start",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "A boss? I've toppled taller towers.",
+    "box": {
+     "x": 26,
+     "y": 531,
+     "w": 209,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "boss-start--phone-390x844": {
+  "screen": "boss-start",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "My blade is yours. Tap me when it counts.",
+    "box": {
+     "x": 26,
+     "y": 561,
+     "w": 214,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "boss-start--phone-l-430x932": {
+  "screen": "boss-start",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Hold the center, and hold your nerve.",
+    "box": {
+     "x": 26,
+     "y": 601,
+     "w": 254,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "boss-start--tablet-1024x1366": {
+  "screen": "boss-start",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "canvas.boss-char-sprite",
+    "box": {
+     "x": -19,
+     "y": 486,
+     "w": 105,
+     "h": 104
+    },
+    "past": "left"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 96,
+   "y": 121,
+   "w": 464,
+   "h": 464,
+   "ofShortSide": 0.45,
+   "ofHeight": 0.34,
+   "ofWidth": 0.45
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Steel's ready. Say the word.",
+    "box": {
+     "x": 710,
+     "y": 405,
+     "w": 250,
+     "h": 52
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "boss-start--laptop-1366x768": {
+  "screen": "boss-start",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 358,
+   "y": 63,
+   "w": 640,
+   "h": 640,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.47
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "The board is set. Let the reckoning begin.",
+    "box": {
+     "x": 1170,
+     "y": 473,
+     "w": 178,
+     "h": 66
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "play"
+ },
+ "boss-start--wide-2048x1152": {
+  "screen": "boss-start",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 577,
+   "y": 63,
+   "w": 1024,
+   "h": 1024,
+   "ofShortSide": 0.89,
+   "ofHeight": 0.89,
+   "ofWidth": 0.5
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Hold the center, and hold your nerve.",
+    "box": {
+     "x": 1815,
+     "y": 801,
+     "w": 146,
+     "h": 81
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 12,
+   "y": 0,
+   "w": 2025,
+   "h": 1152
+  },
+  "phase": "play"
+ },
+ "coins-popup--phone-s-360x740": {
+  "screen": "coins-popup",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 374,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1114
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [
+   {
+    "el": "div.coins-pop",
+    "hidesY": 82,
+    "hidesX": 0
+   }
+  ],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1114
+  },
+  "phase": null
+ },
+ "coins-popup--phone-390x844": {
+  "screen": "coins-popup",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 260,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1104
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1104
+  },
+  "phase": null
+ },
+ "coins-popup--phone-l-430x932": {
+  "screen": "coins-popup",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 182,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1114
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 1114
+  },
+  "phase": null
+ },
+ "coins-popup--tablet-1024x1366": {
+  "screen": "coins-popup",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "coins-popup--laptop-1366x768": {
+  "screen": "coins-popup",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "coins-popup--wide-2048x1152": {
+  "screen": "coins-popup",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "colosseum--phone-s-360x740": {
+  "screen": "colosseum",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 85,
+   "y": 407,
+   "w": 216,
+   "h": 216,
+   "ofShortSide": 0.6,
+   "ofHeight": 0.29,
+   "ofWidth": 0.6
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "colosseum--phone-390x844": {
+  "screen": "colosseum",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 84,
+   "y": 440,
+   "w": 248,
+   "h": 248,
+   "ofShortSide": 0.64,
+   "ofHeight": 0.29,
+   "ofWidth": 0.64
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "colosseum--phone-l-430x932": {
+  "screen": "colosseum",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 91,
+   "y": 467,
+   "w": 275,
+   "h": 275,
+   "ofShortSide": 0.64,
+   "ofHeight": 0.29,
+   "ofWidth": 0.64
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "colosseum--tablet-1024x1366": {
+  "screen": "colosseum",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 745,
+   "y": 174,
+   "w": 256,
+   "h": 256,
+   "ofShortSide": 0.25,
+   "ofHeight": 0.19,
+   "ofWidth": 0.25
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "colosseum--laptop-1366x768": {
+  "screen": "colosseum",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 984,
+   "y": 174,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.47,
+   "ofHeight": 0.47,
+   "ofWidth": 0.26
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "colosseum--wide-2048x1152": {
+  "screen": "colosseum",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/colosseum?fast",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1656,
+   "y": 174,
+   "w": 368,
+   "h": 368,
+   "ofShortSide": 0.32,
+   "ofHeight": 0.32,
+   "ofWidth": 0.18
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "crate-opening--phone-s-360x740": {
+  "screen": "crate-opening",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 62,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 802
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 802
+  },
+  "phase": null
+ },
+ "crate-opening--phone-390x844": {
+  "screen": "crate-opening",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 71,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 915
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 915
+  },
+  "phase": null
+ },
+ "crate-opening--phone-l-430x932": {
+  "screen": "crate-opening",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 884,
+     "w": 374,
+     "h": 78
+    },
+    "past": "bottom"
+   },
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 970,
+     "w": 374,
+     "h": 106
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "crate-opening--tablet-1024x1366": {
+  "screen": "crate-opening",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "crate-opening--laptop-1366x768": {
+  "screen": "crate-opening",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 121,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 889
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 889
+  },
+  "phase": null
+ },
+ "crate-opening--wide-2048x1152": {
+  "screen": "crate-opening",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "crate-page--phone-s-360x740": {
+  "screen": "crate-page",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 62,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 802
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 802
+  },
+  "phase": null
+ },
+ "crate-page--phone-390x844": {
+  "screen": "crate-page",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 71,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 915
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 915
+  },
+  "phase": null
+ },
+ "crate-page--phone-l-430x932": {
+  "screen": "crate-page",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 884,
+     "w": 374,
+     "h": 78
+    },
+    "past": "bottom"
+   },
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 970,
+     "w": 374,
+     "h": 106
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "crate-page--tablet-1024x1366": {
+  "screen": "crate-page",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "crate-page--laptop-1366x768": {
+  "screen": "crate-page",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 121,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 889
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 889
+  },
+  "phase": null
+ },
+ "crate-page--wide-2048x1152": {
+  "screen": "crate-page",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "crate-reveal--phone-s-360x740": {
+  "screen": "crate-reveal",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 62,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 802
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 802
+  },
+  "phase": null
+ },
+ "crate-reveal--phone-390x844": {
+  "screen": "crate-reveal",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 71,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 915
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 915
+  },
+  "phase": null
+ },
+ "crate-reveal--phone-l-430x932": {
+  "screen": "crate-reveal",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 884,
+     "w": 374,
+     "h": 78
+    },
+    "past": "bottom"
+   },
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 28,
+     "y": 970,
+     "w": 374,
+     "h": 106
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "crate-reveal--tablet-1024x1366": {
+  "screen": "crate-reveal",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "crate-reveal--laptop-1366x768": {
+  "screen": "crate-reveal",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 121,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 889
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 889
+  },
+  "phase": null
+ },
+ "crate-reveal--wide-2048x1152": {
+  "screen": "crate-reveal",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "crates--phone-s-360x740": {
+  "screen": "crates",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1964,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 2704
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 2704
+  },
+  "phase": null
+ },
+ "crates--phone-390x844": {
+  "screen": "crates",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1703,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 2547
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 2547
+  },
+  "phase": null
+ },
+ "crates--phone-l-430x932": {
+  "screen": "crates",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1598,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 2530
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 2530
+  },
+  "phase": null
+ },
+ "crates--tablet-1024x1366": {
+  "screen": "crates",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1092,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 2458
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 2458
+  },
+  "phase": null
+ },
+ "crates--laptop-1366x768": {
+  "screen": "crates",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1674,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 2442
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 2442
+  },
+  "phase": null
+ },
+ "crates--wide-2048x1152": {
+  "screen": "crates",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop?crates",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1290,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 2048,
+     "h": 2442
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 2442
+  },
+  "phase": null
+ },
+ "crowd-end--phone-s-360x740": {
+  "screen": "crowd-end",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "crowd-end--phone-390x844": {
+  "screen": "crowd-end",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "crowd-end--phone-l-430x932": {
+  "screen": "crowd-end",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "crowd-end--tablet-1024x1366": {
+  "screen": "crowd-end",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "crowd-end--laptop-1366x768": {
+  "screen": "crowd-end",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 93,
+   "y": 0,
+   "w": 1180,
+   "h": 768
+  },
+  "phase": "results"
+ },
+ "crowd-end--wide-2048x1152": {
+  "screen": "crowd-end",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 358,
+   "y": 0,
+   "w": 1332,
+   "h": 1152
+  },
+  "phase": "results"
+ },
+ "crowd-lobby--phone-s-360x740": {
+  "screen": "crowd-lobby",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/lobby/N7FU7?nolanding&debug&pace=quick&pool=lskcrubj",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 593
+   }
+  ],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": "lobby"
+ },
+ "crowd-lobby--phone-390x844": {
+  "screen": "crowd-lobby",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/lobby/W2E7S?nolanding&debug&pace=quick&pool=lsu3t7lg",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 563
+   }
+  ],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": "lobby"
+ },
+ "crowd-lobby--phone-l-430x932": {
+  "screen": "crowd-lobby",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/lobby/QCAXB?nolanding&debug&pace=quick&pool=lsakcenf",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 523
+   }
+  ],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": "lobby"
+ },
+ "crowd-lobby--tablet-1024x1366": {
+  "screen": "crowd-lobby",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": "lobby"
+ },
+ "crowd-lobby--laptop-1366x768": {
+  "screen": "crowd-lobby",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/lobby/K9MPH?nolanding&debug&pace=quick&pool=lsorumni",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": "lobby"
+ },
+ "crowd-lobby--wide-2048x1152": {
+  "screen": "crowd-lobby",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/lobby/78UV3?nolanding&debug&pace=quick&pool=ls7jl3an",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": "lobby"
+ },
+ "crowd-match--phone-s-360x740": {
+  "screen": "crowd-match",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/lobby/N7FU7?nolanding&debug&pace=quick&pool=lskcrubj",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "watching"
+ },
+ "crowd-match--phone-390x844": {
+  "screen": "crowd-match",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/lobby/W2E7S?nolanding&debug&pace=quick&pool=lsu3t7lg",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "crowd-match--phone-l-430x932": {
+  "screen": "crowd-match",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/lobby/QCAXB?nolanding&debug&pace=quick&pool=lsakcenf",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "crowd-match--tablet-1024x1366": {
+  "screen": "crowd-match",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 771
+   },
+   {
+    "el": "div.qrow.emoji",
+    "hidesY": 0,
+    "hidesX": 188
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 96,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "crowd-match--laptop-1366x768": {
+  "screen": "crowd-match",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/lobby/K9MPH?nolanding&debug&pace=quick&pool=lsorumni",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "aside.tower-side",
+    "hidesY": 936,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 458,
+   "y": 44,
+   "w": 584,
+   "h": 584,
+   "ofShortSide": 0.76,
+   "ofHeight": 0.76,
+   "ofWidth": 0.43
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "play"
+ },
+ "crowd-match--wide-2048x1152": {
+  "screen": "crowd-match",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/lobby/78UV3?nolanding&debug&pace=quick&pool=ls7jl3an",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "aside.tower-side",
+    "hidesY": 464,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 632,
+   "y": 44,
+   "w": 1056,
+   "h": 1056,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.92,
+   "ofWidth": 0.52
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 32,
+   "y": 0,
+   "w": 1984,
+   "h": 1152
+  },
+  "phase": "watching"
+ },
+ "duel-game--phone-s-360x740": {
+  "screen": "duel-game",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 626
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 90,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-game--phone-390x844": {
+  "screen": "duel-game",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 596
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 90,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-game--phone-l-430x932": {
+  "screen": "duel-game",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 556
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 90,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-game--tablet-1024x1366": {
+  "screen": "duel-game",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 114,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-game--laptop-1366x768": {
+  "screen": "duel-game",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 294,
+   "y": 52,
+   "w": 656,
+   "h": 656,
+   "ofShortSide": 0.85,
+   "ofHeight": 0.85,
+   "ofWidth": 0.48
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 15,
+   "y": 0,
+   "w": 1336,
+   "h": 768
+  },
+  "phase": null
+ },
+ "duel-game--wide-2048x1152": {
+  "screen": "duel-game",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 443,
+   "y": 52,
+   "w": 1040,
+   "h": 1040,
+   "ofShortSide": 0.9,
+   "ofHeight": 0.9,
+   "ofWidth": 0.51
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 164,
+   "y": 0,
+   "w": 1720,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "duel-queue--phone-s-360x740": {
+  "screen": "duel-queue",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lswmeiew",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "duel-queue--phone-390x844": {
+  "screen": "duel-queue",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsrgn3y9",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "duel-queue--phone-l-430x932": {
+  "screen": "duel-queue",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsc57q5n",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "duel-queue--tablet-1024x1366": {
+  "screen": "duel-queue",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsmet08i",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "duel-queue--laptop-1366x768": {
+  "screen": "duel-queue",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lshdftgg",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "duel-queue--wide-2048x1152": {
+  "screen": "duel-queue",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lspmgb0y",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "duel-result-loss--phone-s-360x740": {
+  "screen": "duel-result-loss",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 559,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1299
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 3
+   }
+  ],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-loss--phone-390x844": {
+  "screen": "duel-result-loss",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 485,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1329
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-loss--phone-l-430x932": {
+  "screen": "duel-result-loss",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 437,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1369
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-loss--tablet-1024x1366": {
+  "screen": "duel-result-loss",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 114,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-loss--laptop-1366x768": {
+  "screen": "duel-result-loss",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 294,
+   "y": 52,
+   "w": 656,
+   "h": 656,
+   "ofShortSide": 0.85,
+   "ofHeight": 0.85,
+   "ofWidth": 0.48
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 15,
+   "y": 0,
+   "w": 1336,
+   "h": 768
+  },
+  "phase": null
+ },
+ "duel-result-loss--wide-2048x1152": {
+  "screen": "duel-result-loss",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 443,
+   "y": 52,
+   "w": 1040,
+   "h": 1040,
+   "ofShortSide": 0.9,
+   "ofHeight": 0.9,
+   "ofWidth": 0.51
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 164,
+   "y": 0,
+   "w": 1720,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "duel-result-win--phone-s-360x740": {
+  "screen": "duel-result-win",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 559,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1299
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 3
+   }
+  ],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-win--phone-390x844": {
+  "screen": "duel-result-win",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 485,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1329
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-win--phone-l-430x932": {
+  "screen": "duel-result-win",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 437,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1369
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 931,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-win--tablet-1024x1366": {
+  "screen": "duel-result-win",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 114,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "duel-result-win--laptop-1366x768": {
+  "screen": "duel-result-win",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 294,
+   "y": 52,
+   "w": 656,
+   "h": 656,
+   "ofShortSide": 0.85,
+   "ofHeight": 0.85,
+   "ofWidth": 0.48
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 15,
+   "y": 0,
+   "w": 1336,
+   "h": 768
+  },
+  "phase": null
+ },
+ "duel-result-win--wide-2048x1152": {
+  "screen": "duel-result-win",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 443,
+   "y": 52,
+   "w": 1040,
+   "h": 1040,
+   "ofShortSide": 0.9,
+   "ofHeight": 0.9,
+   "ofWidth": 0.51
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 164,
+   "y": 0,
+   "w": 1720,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "friends--phone-s-360x740": {
+  "screen": "friends",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "friends--phone-390x844": {
+  "screen": "friends",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "friends--phone-l-430x932": {
+  "screen": "friends",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "friends--tablet-1024x1366": {
+  "screen": "friends",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "friends--laptop-1366x768": {
+  "screen": "friends",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "friends--wide-2048x1152": {
+  "screen": "friends",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/friends?nolanding",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "god-king-banner--phone-s-360x740": {
+  "screen": "god-king-banner",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble.fit1",
+    "text": "Raise your banners. This one ends on our terms.",
+    "box": {
+     "x": 26,
+     "y": 531,
+     "w": 209,
+     "h": 59
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 14,
+     "y": 153,
+     "w": 332,
+     "h": 332
+    }
+   }
+  ],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "reveal",
+  "moved": {}
+ },
+ "god-king-banner--phone-390x844": {
+  "screen": "god-king-banner",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble.fit1",
+    "text": "I've waited all day for a worthy fight.",
+    "box": {
+     "x": 26,
+     "y": 561,
+     "w": 214,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 14,
+     "y": 153,
+     "w": 362,
+     "h": 362
+    }
+   }
+  ],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "reveal",
+  "moved": {}
+ },
+ "god-king-banner--phone-l-430x932": {
+  "screen": "god-king-banner",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Stand tall. Kings bow to no beast.",
+    "box": {
+     "x": 26,
+     "y": 601,
+     "w": 254,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 14,
+     "y": 153,
+     "w": 402,
+     "h": 402
+    }
+   }
+  ],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "reveal",
+  "moved": {}
+ },
+ "god-king-banner--tablet-1024x1366": {
+  "screen": "god-king-banner",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 96,
+   "y": 121,
+   "w": 464,
+   "h": 464,
+   "ofShortSide": 0.45,
+   "ofHeight": 0.34,
+   "ofWidth": 0.45
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Every crowd needs a champion. Today, I'm yours.",
+    "box": {
+     "x": 710,
+     "y": 391,
+     "w": 250,
+     "h": 66
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 96,
+     "y": 121,
+     "w": 464,
+     "h": 464
+    }
+   }
+  ],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "reveal",
+  "moved": {}
+ },
+ "god-king-banner--laptop-1366x768": {
+  "screen": "god-king-banner",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 369,
+   "y": 63,
+   "w": 640,
+   "h": 640,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.47
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Sixty-four squares, and not one of them is theirs.",
+    "box": {
+     "x": 1181,
+     "y": 459,
+     "w": 167,
+     "h": 81
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 369,
+     "y": 63,
+     "w": 640,
+     "h": 640
+    }
+   }
+  ],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "reveal",
+  "moved": {
+   "board": {
+    "before": [
+     358,
+     63,
+     640,
+     640
+    ],
+    "during": [
+     369,
+     63,
+     640,
+     640
+    ]
+   },
+   "dock": {
+    "before": [
+     358,
+     709,
+     640,
+     34
+    ],
+    "during": [
+     369,
+     709,
+     640,
+     34
+    ]
+   },
+   "around": {
+    "div.board.hb": {
+     "before": [
+      358,
+      63,
+      640,
+      640
+     ],
+     "during": [
+      369,
+      63,
+      640,
+      640
+     ]
+    },
+    "div.power-board": {
+     "before": [
+      358,
+      63,
+      640,
+      640
+     ],
+     "during": [
+      369,
+      63,
+      640,
+      640
+     ]
+    },
+    "div.timer-bar": {
+     "before": [
+      358,
+      57,
+      640,
+      6
+     ],
+     "during": null
+    },
+    "div.timer-bar.below": {
+     "before": [
+      358,
+      703,
+      640,
+      6
+     ],
+     "during": null
+    },
+    "div.board-wrap": {
+     "before": [
+      358,
+      63,
+      640,
+      640
+     ],
+     "during": [
+      369,
+      63,
+      640,
+      640
+     ]
+    },
+    "div.board-row": {
+     "before": [
+      358,
+      63,
+      640,
+      640
+     ],
+     "during": [
+      344,
+      63,
+      690,
+      640
+     ]
+    },
+    "div.boss-bar.has-char": {
+     "before": [
+      358,
+      6,
+      640,
+      49
+     ],
+     "during": [
+      369,
+      6,
+      640,
+      49
+     ]
+    },
+    "div.gm-tools": {
+     "before": [
+      1026,
+      21,
+      330,
+      28
+     ],
+     "during": [
+      1022,
+      21,
+      280,
+      28
+     ]
+    },
+    "div.board-area": {
+     "before": [
+      358,
+      63,
+      640,
+      640
+     ],
+     "during": [
+      344,
+      63,
+      690,
+      640
+     ]
+    },
+    "div.boss-dock.dk-pawn": {
+     "before": [
+      358,
+      709,
+      640,
+      34
+     ],
+     "during": [
+      369,
+      709,
+      640,
+      34
+     ]
+    },
+    "section.mv-side": {
+     "before": [
+      1026,
+      63,
+      330,
+      368
+     ],
+     "during": [
+      1022,
+      63,
+      280,
+      247
+     ]
+    }
+   }
+  }
+ },
+ "god-king-banner--wide-2048x1152": {
+  "screen": "god-king-banner",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 564,
+   "y": 63,
+   "w": 1024,
+   "h": 1024,
+   "ofShortSide": 0.89,
+   "ofHeight": 0.89,
+   "ofWidth": 0.5
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "I'll be watching. Call me if it gets ugly.",
+    "box": {
+     "x": 1808,
+     "y": 809,
+     "w": 180,
+     "h": 66
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [
+   {
+    "el": "div.fight-banner.king-cut",
+    "box": {
+     "x": 564,
+     "y": 63,
+     "w": 1024,
+     "h": 1024
+    }
+   }
+  ],
+  "main": {
+   "x": 52,
+   "y": 0,
+   "w": 1945,
+   "h": 1152
+  },
+  "phase": "reveal",
+  "moved": {
+   "board": {
+    "before": [
+     577,
+     63,
+     1024,
+     1024
+    ],
+    "during": [
+     564,
+     63,
+     1024,
+     1024
+    ]
+   },
+   "dock": {
+    "before": [
+     577,
+     1093,
+     1024,
+     34
+    ],
+    "during": [
+     564,
+     1093,
+     1024,
+     34
+    ]
+   },
+   "around": {
+    "div.board.hb": {
+     "before": [
+      577,
+      63,
+      1024,
+      1024
+     ],
+     "during": [
+      564,
+      63,
+      1024,
+      1024
+     ]
+    },
+    "div.power-board": {
+     "before": [
+      577,
+      63,
+      1024,
+      1024
+     ],
+     "during": [
+      564,
+      63,
+      1024,
+      1024
+     ]
+    },
+    "div.timer-bar": {
+     "before": [
+      577,
+      57,
+      1024,
+      6
+     ],
+     "during": null
+    },
+    "div.timer-bar.below": {
+     "before": [
+      577,
+      1087,
+      1024,
+      6
+     ],
+     "during": null
+    },
+    "div.board-wrap": {
+     "before": [
+      577,
+      63,
+      1024,
+      1024
+     ],
+     "during": [
+      564,
+      63,
+      1024,
+      1024
+     ]
+    },
+    "div.board-row": {
+     "before": [
+      577,
+      63,
+      1024,
+      1024
+     ],
+     "during": [
+      538,
+      63,
+      1077,
+      1024
+     ]
+    },
+    "div.boss-bar.has-char": {
+     "before": [
+      577,
+      6,
+      1024,
+      49
+     ],
+     "during": [
+      564,
+      6,
+      1024,
+      49
+     ]
+    },
+    "div.gm-tools": {
+     "before": [
+      1629,
+      21,
+      340,
+      28
+     ],
+     "during": [
+      1601,
+      21,
+      340,
+      28
+     ]
+    },
+    "div.board-area": {
+     "before": [
+      577,
+      63,
+      1024,
+      1024
+     ],
+     "during": [
+      538,
+      63,
+      1077,
+      1024
+     ]
+    },
+    "div.boss-dock.dk-pawn": {
+     "before": [
+      577,
+      1093,
+      1024,
+      34
+     ],
+     "during": [
+      564,
+      1093,
+      1024,
+      34
+     ]
+    },
+    "section.mv-side": {
+     "before": [
+      1629,
+      63,
+      340,
+      682
+     ],
+     "during": [
+      1601,
+      63,
+      340,
+      439
+     ]
+    },
+    "div.tower-space": {
+     "before": [
+      244,
+      0,
+      305,
+      1152
+     ],
+     "during": [
+      284,
+      0,
+      240,
+      1152
+     ]
+    },
+    "div.screen.game": {
+     "before": [
+      549,
+      0,
+      1420,
+      1152
+     ],
+     "during": [
+      524,
+      0,
+      1473,
+      1152
+     ]
+    },
+    "div.arena": {
+     "before": [
+      244,
+      0,
+      1793,
+      1152
+     ],
+     "during": [
+      284,
+      0,
+      1713,
+      1152
+     ]
+    },
+    "nav.fd-side": {
+     "before": [
+      12,
+      0,
+      232,
+      1152
+     ],
+     "during": [
+      52,
+      0,
+      232,
+      1152
+     ]
+    },
+    "div.gm-main": {
+     "before": [
+      244,
+      0,
+      1793,
+      1152
+     ],
+     "during": [
+      284,
+      0,
+      1713,
+      1152
+     ]
+    },
+    "div.gm-frame.gm-labels": {
+     "before": [
+      12,
+      0,
+      2025,
+      1152
+     ],
+     "during": [
+      52,
+      0,
+      1945,
+      1152
+     ]
+    }
+   }
+  }
+ },
+ "god-king-menu--phone-s-360x740": {
+  "screen": "god-king-menu",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "god-king-menu--phone-390x844": {
+  "screen": "god-king-menu",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "god-king-menu--phone-l-430x932": {
+  "screen": "god-king-menu",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "god-king-menu--tablet-1024x1366": {
+  "screen": "god-king-menu",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 96,
+   "y": 121,
+   "w": 464,
+   "h": 464,
+   "ofShortSide": 0.45,
+   "ofHeight": 0.34,
+   "ofWidth": 0.45
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "god-king-menu--laptop-1366x768": {
+  "screen": "god-king-menu",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 358,
+   "y": 63,
+   "w": 640,
+   "h": 640,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.47
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "play"
+ },
+ "god-king-menu--wide-2048x1152": {
+  "screen": "god-king-menu",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 577,
+   "y": 63,
+   "w": 1024,
+   "h": 1024,
+   "ofShortSide": 0.89,
+   "ofHeight": 0.89,
+   "ofWidth": 0.5
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 12,
+   "y": 0,
+   "w": 2025,
+   "h": 1152
+  },
+  "phase": "play"
+ },
+ "handbook--phone-s-360x740": {
+  "screen": "handbook",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 25002,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 25742
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 25742
+  },
+  "phase": null
+ },
+ "handbook--phone-390x844": {
+  "screen": "handbook",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 23316,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 24160
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 24160
+  },
+  "phase": null
+ },
+ "handbook--phone-l-430x932": {
+  "screen": "handbook",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 21631,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 22563
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 22563
+  },
+  "phase": null
+ },
+ "handbook--tablet-1024x1366": {
+  "screen": "handbook",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 19856,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 21222
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 21222
+  },
+  "phase": null
+ },
+ "handbook--laptop-1366x768": {
+  "screen": "handbook",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 16050,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 16818
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 16818
+  },
+  "phase": null
+ },
+ "handbook--wide-2048x1152": {
+  "screen": "handbook",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/handbook",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 15897,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 2048,
+     "h": 17049
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 17049
+  },
+  "phase": null
+ },
+ "home--phone-s-360x740": {
+  "screen": "home",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "home--phone-390x844": {
+  "screen": "home",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "home--phone-l-430x932": {
+  "screen": "home",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "home--tablet-1024x1366": {
+  "screen": "home",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "home--laptop-1366x768": {
+  "screen": "home",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 801,
+   "y": 63,
+   "w": 200,
+   "h": 200,
+   "ofShortSide": 0.26,
+   "ofHeight": 0.26,
+   "ofWidth": 0.15
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "home--wide-2048x1152": {
+  "screen": "home",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1145,
+   "y": 233,
+   "w": 232,
+   "h": 232,
+   "ofShortSide": 0.2,
+   "ofHeight": 0.2,
+   "ofWidth": 0.11
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "ladder--phone-s-360x740": {
+  "screen": "ladder",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "ladder--phone-390x844": {
+  "screen": "ladder",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "ladder--phone-l-430x932": {
+  "screen": "ladder",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "ladder--tablet-1024x1366": {
+  "screen": "ladder",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "ladder--laptop-1366x768": {
+  "screen": "ladder",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "ladder--wide-2048x1152": {
+  "screen": "ladder",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/ladder",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "legal-terms--phone-s-360x740": {
+  "screen": "legal-terms",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 25002,
+   "at": 19504
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -19504,
+     "w": 360,
+     "h": 25742
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -19504,
+   "w": 360,
+   "h": 25742
+  },
+  "phase": null
+ },
+ "legal-terms--phone-390x844": {
+  "screen": "legal-terms",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 23316,
+   "at": 18355
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -18355,
+     "w": 390,
+     "h": 24160
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -18355,
+   "w": 390,
+   "h": 24160
+  },
+  "phase": null
+ },
+ "legal-terms--phone-l-430x932": {
+  "screen": "legal-terms",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 21631,
+   "at": 17082
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -17082,
+     "w": 430,
+     "h": 22563
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -17082,
+   "w": 430,
+   "h": 22563
+  },
+  "phase": null
+ },
+ "legal-terms--tablet-1024x1366": {
+  "screen": "legal-terms",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 19856,
+   "at": 15693
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -15693,
+     "w": 1024,
+     "h": 21222
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -15693,
+   "w": 1024,
+   "h": 21222
+  },
+  "phase": null
+ },
+ "legal-terms--laptop-1366x768": {
+  "screen": "legal-terms",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 16050,
+   "at": 12728
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -12728,
+     "w": 1366,
+     "h": 16818
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -12728,
+   "w": 1366,
+   "h": 16818
+  },
+  "phase": null
+ },
+ "legal-terms--wide-2048x1152": {
+  "screen": "legal-terms",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/handbook#hb-terms",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 15897,
+   "at": 12728
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -12728,
+     "w": 2048,
+     "h": 17049
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": -12728,
+   "w": 2048,
+   "h": 17049
+  },
+  "phase": null
+ },
+ "locker--phone-s-360x740": {
+  "screen": "locker",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "locker--phone-390x844": {
+  "screen": "locker",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "locker--phone-l-430x932": {
+  "screen": "locker",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "locker--tablet-1024x1366": {
+  "screen": "locker",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "locker--laptop-1366x768": {
+  "screen": "locker",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "locker--wide-2048x1152": {
+  "screen": "locker",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "profile--phone-s-360x740": {
+  "screen": "profile",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1077,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1817
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1817
+  },
+  "phase": null
+ },
+ "profile--phone-390x844": {
+  "screen": "profile",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 943,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1787
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1787
+  },
+  "phase": null
+ },
+ "profile--phone-l-430x932": {
+  "screen": "profile",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 810,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1742
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 1742
+  },
+  "phase": null
+ },
+ "profile--tablet-1024x1366": {
+  "screen": "profile",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 424,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1790
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1790
+  },
+  "phase": null
+ },
+ "profile--laptop-1366x768": {
+  "screen": "profile",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 473,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 1241
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 1241
+  },
+  "phase": null
+ },
+ "profile--wide-2048x1152": {
+  "screen": "profile",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/profile",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 89,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 2048,
+     "h": 1241
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1241
+  },
+  "phase": null
+ },
+ "profile-other--phone-s-360x740": {
+  "screen": "profile-other",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 216,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 956
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 956
+  },
+  "phase": null
+ },
+ "profile-other--phone-390x844": {
+  "screen": "profile-other",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 112,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 956
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 956
+  },
+  "phase": null
+ },
+ "profile-other--phone-l-430x932": {
+  "screen": "profile-other",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 24,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 956
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 956
+  },
+  "phase": null
+ },
+ "profile-other--tablet-1024x1366": {
+  "screen": "profile-other",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "profile-other--laptop-1366x768": {
+  "screen": "profile-other",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 114,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 882
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 882
+  },
+  "phase": null
+ },
+ "profile-other--wide-2048x1152": {
+  "screen": "profile-other",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/profile/demo-hunchess?nolanding",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "quests--phone-s-360x740": {
+  "screen": "quests",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "quests--phone-390x844": {
+  "screen": "quests",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "quests--phone-l-430x932": {
+  "screen": "quests",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "quests--tablet-1024x1366": {
+  "screen": "quests",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "quests--laptop-1366x768": {
+  "screen": "quests",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 801,
+   "y": 63,
+   "w": 200,
+   "h": 200,
+   "ofShortSide": 0.26,
+   "ofHeight": 0.26,
+   "ofWidth": 0.15
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "quests--wide-2048x1152": {
+  "screen": "quests",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1145,
+   "y": 233,
+   "w": 232,
+   "h": 232,
+   "ofShortSide": 0.2,
+   "ofHeight": 0.2,
+   "ofWidth": 0.11
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "results-loss--phone-s-360x740": {
+  "screen": "results-loss",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 469,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1209
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 34,
+     "y": 182,
+     "w": 134,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.fx-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-loss--phone-390x844": {
+  "screen": "results-loss",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 395,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1239
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 39,
+     "y": 182,
+     "w": 134,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.fx-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-loss--phone-l-430x932": {
+  "screen": "results-loss",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 347,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1279
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 59,
+     "y": 182,
+     "w": 134,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-loss--tablet-1024x1366": {
+  "screen": "results-loss",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 491,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1857
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 992,
+   "h": 992,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 356,
+     "y": 182,
+     "w": 134,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-loss--laptop-1366x768": {
+  "screen": "results-loss",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 720,
+   "y": 136,
+   "w": 568,
+   "h": 568,
+   "ofShortSide": 0.74,
+   "ofHeight": 0.74,
+   "ofWidth": 0.42
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 224,
+     "y": 233,
+     "w": 117,
+     "h": 32
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": "results"
+ },
+ "results-loss--wide-2048x1152": {
+  "screen": "results-loss",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1061,
+   "y": 136,
+   "w": 952,
+   "h": 952,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.46
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Snap! I win!",
+    "box": {
+     "x": 422,
+     "y": 351,
+     "w": 175,
+     "h": 48
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": "results"
+ },
+ "results-win--phone-s-360x740": {
+  "screen": "results-win",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 469,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1209
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 34,
+     "y": 182,
+     "w": 107,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-win--phone-390x844": {
+  "screen": "results-win",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 395,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1239
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 39,
+     "y": 182,
+     "w": 107,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-win--phone-l-430x932": {
+  "screen": "results-win",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 347,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1279
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 59,
+     "y": 182,
+     "w": 107,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-win--tablet-1024x1366": {
+  "screen": "results-win",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 491,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1857
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 825,
+   "w": 992,
+   "h": 992,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 356,
+     "y": 182,
+     "w": 107,
+     "h": 37
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "results-win--laptop-1366x768": {
+  "screen": "results-win",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 720,
+   "y": 136,
+   "w": 568,
+   "h": 568,
+   "ofShortSide": 0.74,
+   "ofHeight": 0.74,
+   "ofWidth": 0.42
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 224,
+     "y": 233,
+     "w": 93,
+     "h": 32
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": "results"
+ },
+ "results-win--wide-2048x1152": {
+  "screen": "results-win",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1061,
+   "y": 136,
+   "w": 952,
+   "h": 952,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.46
+  },
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Oh, snap…",
+    "box": {
+     "x": 422,
+     "y": 351,
+     "w": 140,
+     "h": 48
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": "results"
+ },
+ "review--phone-s-360x740": {
+  "screen": "review",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 469,
+   "at": 455
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -455,
+     "w": 360,
+     "h": 1209
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 370,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "review--phone-390x844": {
+  "screen": "review",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 395,
+   "at": 381
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -381,
+     "w": 390,
+     "h": 1239
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 444,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "review--phone-l-430x932": {
+  "screen": "review",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 347,
+   "at": 333
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -333,
+     "w": 430,
+     "h": 1279
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 492,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "review--tablet-1024x1366": {
+  "screen": "review",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 491,
+   "at": 477
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": -477,
+     "w": 1024,
+     "h": 1857
+    },
+    "past": "top,bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 348,
+   "w": 992,
+   "h": 992,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "review--laptop-1366x768": {
+  "screen": "review",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 720,
+   "y": 136,
+   "w": 568,
+   "h": 568,
+   "ofShortSide": 0.74,
+   "ofHeight": 0.74,
+   "ofWidth": 0.42
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": "results"
+ },
+ "review--wide-2048x1152": {
+  "screen": "review",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&clock=60&laststand=0&boss=gingerbread",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1061,
+   "y": 136,
+   "w": 952,
+   "h": 952,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.46
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": "results"
+ },
+ "settings--phone-s-360x740": {
+  "screen": "settings",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 2215,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 2955
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 2955
+  },
+  "phase": null
+ },
+ "settings--phone-390x844": {
+  "screen": "settings",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 2014,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 2858
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 2858
+  },
+  "phase": null
+ },
+ "settings--phone-l-430x932": {
+  "screen": "settings",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1883,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 2815
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 2815
+  },
+  "phase": null
+ },
+ "settings--tablet-1024x1366": {
+  "screen": "settings",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1445,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 2811
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 2811
+  },
+  "phase": null
+ },
+ "settings--laptop-1366x768": {
+  "screen": "settings",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1966,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1366,
+     "h": 2734
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 2734
+  },
+  "phase": null
+ },
+ "settings--wide-2048x1152": {
+  "screen": "settings",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/settings",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1590,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 2048,
+     "h": 2742
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 2742
+  },
+  "phase": null
+ },
+ "shop--phone-s-360x740": {
+  "screen": "shop",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 374,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1114
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1114
+  },
+  "phase": null
+ },
+ "shop--phone-390x844": {
+  "screen": "shop",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 260,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1104
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1104
+  },
+  "phase": null
+ },
+ "shop--phone-l-430x932": {
+  "screen": "shop",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 182,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1114
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 1114
+  },
+  "phase": null
+ },
+ "shop--tablet-1024x1366": {
+  "screen": "shop",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "shop--laptop-1366x768": {
+  "screen": "shop",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "shop--wide-2048x1152": {
+  "screen": "shop",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/shop",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "signin--phone-s-360x740": {
+  "screen": "signin",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 1029,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1769
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1769
+  },
+  "phase": null
+ },
+ "signin--phone-390x844": {
+  "screen": "signin",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 863,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1707
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1707
+  },
+  "phase": null
+ },
+ "signin--phone-l-430x932": {
+  "screen": "signin",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 846,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1778
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 1778
+  },
+  "phase": null
+ },
+ "signin--tablet-1024x1366": {
+  "screen": "signin",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "signin--laptop-1366x768": {
+  "screen": "signin",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.landing-side",
+    "hidesY": 102,
+    "hidesX": 0
+   }
+  ],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "signin--wide-2048x1152": {
+  "screen": "signin",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "squads-end--phone-s-360x740": {
+  "screen": "squads-end",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/squads/EVUVE?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-end--phone-390x844": {
+  "screen": "squads-end",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/squads/N9MDB?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-end--phone-l-430x932": {
+  "screen": "squads-end",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/squads/EYFZ7?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-end--tablet-1024x1366": {
+  "screen": "squads-end",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/squads/4XE2Y?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-end--laptop-1366x768": {
+  "screen": "squads-end",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/squads/34235?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 93,
+   "y": 0,
+   "w": 1180,
+   "h": 768
+  },
+  "phase": null
+ },
+ "squads-end--wide-2048x1152": {
+  "screen": "squads-end",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/squads/RAH6W?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 358,
+   "y": 0,
+   "w": 1332,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "squads-game--phone-s-360x740": {
+  "screen": "squads-game",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/squads/8DTMF?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.sq-to-list",
+    "hidesY": 6,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 211,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-game--phone-390x844": {
+  "screen": "squads-game",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/squads/4ZKC7?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 219,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-game--phone-l-430x932": {
+  "screen": "squads-game",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/squads/GY9BS?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 229,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-game--tablet-1024x1366": {
+  "screen": "squads-game",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/squads/MXGNZ?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 150,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-game--laptop-1366x768": {
+  "screen": "squads-game",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/squads/2TPNH?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.sq-standings-rows",
+    "hidesY": 150,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 458,
+   "y": 52,
+   "w": 584,
+   "h": 584,
+   "ofShortSide": 0.76,
+   "ofHeight": 0.76,
+   "ofWidth": 0.43
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": null
+ },
+ "squads-game--wide-2048x1152": {
+  "screen": "squads-game",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/squads/F3CTS?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 632,
+   "y": 52,
+   "w": 1056,
+   "h": 1056,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.92,
+   "ofWidth": 0.52
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 32,
+   "y": 0,
+   "w": 1984,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "squads-party--phone-s-360x740": {
+  "screen": "squads-party",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/?nolanding&debug&pool=ls6y8ekf",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "squads-party--phone-390x844": {
+  "screen": "squads-party",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lszmbtq0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "squads-party--phone-l-430x932": {
+  "screen": "squads-party",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/?nolanding&debug&pool=ls0y0lfz",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "squads-party--tablet-1024x1366": {
+  "screen": "squads-party",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsastfju",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "squads-party--laptop-1366x768": {
+  "screen": "squads-party",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/?nolanding&debug&pool=ls3x6x9j",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 801,
+   "y": 63,
+   "w": 200,
+   "h": 200,
+   "ofShortSide": 0.26,
+   "ofHeight": 0.26,
+   "ofWidth": 0.15
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "squads-party--wide-2048x1152": {
+  "screen": "squads-party",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lstkyodt",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1145,
+   "y": 233,
+   "w": 232,
+   "h": 232,
+   "ofShortSide": 0.2,
+   "ofHeight": 0.2,
+   "ofWidth": 0.11
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "squads-votes--phone-s-360x740": {
+  "screen": "squads-votes",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/squads/8DTMF?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-votes--phone-390x844": {
+  "screen": "squads-votes",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/squads/4ZKC7?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-votes--phone-l-430x932": {
+  "screen": "squads-votes",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/squads/GY9BS?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 70,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-votes--tablet-1024x1366": {
+  "screen": "squads-votes",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/squads/MXGNZ?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 96,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-votes--laptop-1366x768": {
+  "screen": "squads-votes",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/squads/2TPNH?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.sq-standings-rows",
+    "hidesY": 150,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 458,
+   "y": 44,
+   "w": 584,
+   "h": 584,
+   "ofShortSide": 0.76,
+   "ofHeight": 0.76,
+   "ofWidth": 0.43
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": null
+ },
+ "squads-votes--wide-2048x1152": {
+  "screen": "squads-votes",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/squads/F3CTS?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 632,
+   "y": 44,
+   "w": 1056,
+   "h": 1056,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.92,
+   "ofWidth": 0.52
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 32,
+   "y": 0,
+   "w": 1984,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "squads-watch--phone-s-360x740": {
+  "screen": "squads-watch",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/squads/EVUVE?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.sq-to-list",
+    "hidesY": 6,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 14,
+   "y": 211,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-watch--phone-390x844": {
+  "screen": "squads-watch",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/squads/N9MDB?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 219,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-watch--phone-l-430x932": {
+  "screen": "squads-watch",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/squads/EYFZ7?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 229,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-watch--tablet-1024x1366": {
+  "screen": "squads-watch",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/squads/4XE2Y?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 150,
+   "w": 628,
+   "h": 628,
+   "ofShortSide": 0.61,
+   "ofHeight": 0.46,
+   "ofWidth": 0.61
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": null
+ },
+ "squads-watch--laptop-1366x768": {
+  "screen": "squads-watch",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/squads/34235?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [
+   {
+    "el": "div.sq-standings-rows",
+    "hidesY": 150,
+    "hidesX": 0
+   }
+  ],
+  "board": {
+   "x": 458,
+   "y": 52,
+   "w": 584,
+   "h": 584,
+   "ofShortSide": 0.76,
+   "ofHeight": 0.76,
+   "ofWidth": 0.43
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": null
+ },
+ "squads-watch--wide-2048x1152": {
+  "screen": "squads-watch",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/squads/RAH6W?nolanding&debug&clock=90,0,3,0",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 632,
+   "y": 52,
+   "w": 1056,
+   "h": 1056,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.92,
+   "ofWidth": 0.52
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 32,
+   "y": 0,
+   "w": 1984,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "tower-card--phone-s-360x740": {
+  "screen": "tower-card",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "tower-card--phone-390x844": {
+  "screen": "tower-card",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "tower-card--phone-l-430x932": {
+  "screen": "tower-card",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "tower-card--tablet-1024x1366": {
+  "screen": "tower-card",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "tower-card--laptop-1366x768": {
+  "screen": "tower-card",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "tower-card--wide-2048x1152": {
+  "screen": "tower-card",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "tower-clerk--phone-s-360x740": {
+  "screen": "tower-clerk",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "tower-clerk--phone-390x844": {
+  "screen": "tower-clerk",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "tower-clerk--phone-l-430x932": {
+  "screen": "tower-clerk",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "tower-clerk--tablet-1024x1366": {
+  "screen": "tower-clerk",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "tower-clerk--laptop-1366x768": {
+  "screen": "tower-clerk",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "tower-clerk--wide-2048x1152": {
+  "screen": "tower-clerk",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "tower-game--phone-s-360x740": {
+  "screen": "tower-game",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 331,
+   "h": 331,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.45,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Eyes on your queen. She's in danger!",
+    "box": {
+     "x": 26,
+     "y": 531,
+     "w": 209,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "tower-game--phone-390x844": {
+  "screen": "tower-game",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 360,
+   "h": 360,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Eyes on your queen. She's in danger!",
+    "box": {
+     "x": 26,
+     "y": 561,
+     "w": 214,
+     "h": 47
+    },
+    "overBoard": 0,
+    "overFigures": []
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "tower-game--phone-l-430x932": {
+  "screen": "tower-game",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 14,
+   "y": 153,
+   "w": 400,
+   "h": 400,
+   "ofShortSide": 0.93,
+   "ofHeight": 0.43,
+   "ofWidth": 0.93
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Guard the queen!",
+    "box": {
+     "x": 128,
+     "y": 601,
+     "w": 152,
+     "h": 34
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "tower-game--tablet-1024x1366": {
+  "screen": "tower-game",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 96,
+   "y": 121,
+   "w": 464,
+   "h": 464,
+   "ofShortSide": 0.45,
+   "ofHeight": 0.34,
+   "ofWidth": 0.45
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "Eyes on your queen. She's in danger!",
+    "box": {
+     "x": 710,
+     "y": 405,
+     "w": 250,
+     "h": 52
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "play"
+ },
+ "tower-game--laptop-1366x768": {
+  "screen": "tower-game",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 369,
+   "y": 103,
+   "w": 616,
+   "h": 616,
+   "ofShortSide": 0.8,
+   "ofHeight": 0.8,
+   "ofWidth": 0.45
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "They're after your queen. Move her or shield her!",
+    "box": {
+     "x": 1163,
+     "y": 468,
+     "w": 185,
+     "h": 81
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 10,
+   "y": 0,
+   "w": 1346,
+   "h": 768
+  },
+  "phase": "play"
+ },
+ "tower-game--wide-2048x1152": {
+  "screen": "tower-game",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 576,
+   "y": 103,
+   "w": 1000,
+   "h": 1000,
+   "ofShortSide": 0.87,
+   "ofHeight": 0.87,
+   "ofWidth": 0.49
+  },
+  "bubbles": [
+   {
+    "el": "div.gk-bubble",
+    "text": "They're after your queen. Move her or shield her!",
+    "box": {
+     "x": 1796,
+     "y": 810,
+     "w": 178,
+     "h": 81
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
+   }
+  ],
+  "banners": [],
+  "main": {
+   "x": 66,
+   "y": 0,
+   "w": 1917,
+   "h": 1152
+  },
+  "phase": "play"
+ },
+ "tower-result--phone-s-360x740": {
+  "screen": "tower-result",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 365,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 1105
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 721,
+   "w": 328,
+   "h": 328,
+   "ofShortSide": 0.91,
+   "ofHeight": 0.44,
+   "ofWidth": 0.91
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "tower-result--phone-390x844": {
+  "screen": "tower-result",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 291,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1135
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 721,
+   "w": 357,
+   "h": 357,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.42,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "tower-result--phone-l-430x932": {
+  "screen": "tower-result",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 243,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 430,
+     "h": 1175
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 721,
+   "w": 397,
+   "h": 397,
+   "ofShortSide": 0.92,
+   "ofHeight": 0.43,
+   "ofWidth": 0.92
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "tower-result--tablet-1024x1366": {
+  "screen": "tower-result",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 387,
+   "at": 0
+  },
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1753
+    },
+    "past": "bottom"
+   }
+  ],
+  "scrollers": [],
+  "board": {
+   "x": 16,
+   "y": 721,
+   "w": 992,
+   "h": 992,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "phase": "results"
+ },
+ "tower-result--laptop-1366x768": {
+  "screen": "tower-result",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 720,
+   "y": 136,
+   "w": 568,
+   "h": 568,
+   "ofShortSide": 0.74,
+   "ofHeight": 0.74,
+   "ofWidth": 0.42
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": "results"
+ },
+ "tower-result--wide-2048x1152": {
+  "screen": "tower-result",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": {
+   "x": 1061,
+   "y": 136,
+   "w": 952,
+   "h": 952,
+   "ofShortSide": 0.83,
+   "ofHeight": 0.83,
+   "ofWidth": 0.46
+  },
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": "results"
+ },
+ "tower-room--phone-s-360x740": {
+  "screen": "tower-room",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "tower-room--phone-390x844": {
+  "screen": "tower-room",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "tower-room--phone-l-430x932": {
+  "screen": "tower-room",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "tower-room--tablet-1024x1366": {
+  "screen": "tower-room",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "tower-room--laptop-1366x768": {
+  "screen": "tower-room",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "tower-room--wide-2048x1152": {
+  "screen": "tower-room",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day&win=1",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "town--phone-s-360x740": {
+  "screen": "town",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "town--phone-390x844": {
+  "screen": "town",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "town--phone-l-430x932": {
+  "screen": "town",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "town--tablet-1024x1366": {
+  "screen": "town",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "town--laptop-1366x768": {
+  "screen": "town",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "town--wide-2048x1152": {
+  "screen": "town",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?sky=day",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "town-card--phone-s-360x740": {
+  "screen": "town-card",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "town-card--phone-390x844": {
+  "screen": "town-card",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "town-card--phone-l-430x932": {
+  "screen": "town-card",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "town-card--tablet-1024x1366": {
+  "screen": "town-card",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "town-card--laptop-1366x768": {
+  "screen": "town-card",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "town-card--wide-2048x1152": {
+  "screen": "town-card",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ },
+ "town-room--phone-s-360x740": {
+  "screen": "town-room",
+  "size": "phone-s-360x740",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 360,
+   "h": 740
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 740
+  },
+  "phase": null
+ },
+ "town-room--phone-390x844": {
+  "screen": "town-room",
+  "size": "phone-390x844",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 390,
+   "h": 844
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844
+  },
+  "phase": null
+ },
+ "town-room--phone-l-430x932": {
+  "screen": "town-room",
+  "size": "phone-l-430x932",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 430,
+   "h": 932
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 932
+  },
+  "phase": null
+ },
+ "town-room--tablet-1024x1366": {
+  "screen": "town-room",
+  "size": "tablet-1024x1366",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 1024,
+   "h": 1366
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 1366
+  },
+  "phase": null
+ },
+ "town-room--laptop-1366x768": {
+  "screen": "town-room",
+  "size": "laptop-1366x768",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 1366,
+   "h": 768
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768
+  },
+  "phase": null
+ },
+ "town-room--wide-2048x1152": {
+  "screen": "town-room",
+  "size": "wide-2048x1152",
+  "url": "http://localhost:8788/town?debug&pace=quick&sky=day",
+  "window": {
+   "w": 2048,
+   "h": 1152
+  },
+  "page": {
+   "scrollX": 0,
+   "scrollY": 0,
+   "at": 0
+  },
+  "cut": [],
+  "scrollers": [],
+  "board": null,
+  "bubbles": [],
+  "banners": [],
+  "main": {
+   "x": 0,
+   "y": 0,
+   "w": 2048,
+   "h": 1152
+  },
+  "phase": null
+ }
+}

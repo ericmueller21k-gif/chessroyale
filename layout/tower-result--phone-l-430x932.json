@@ -1,0 +1,45 @@
+{
+ "screen": "tower-result",
+ "size": "phone-l-430x932",
+ "url": "http://localhost:8788/tower?debug&pace=quick&sky=day&win=1",
+ "window": {
+  "w": 430,
+  "h": 932
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 243,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 430,
+    "h": 1175
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": {
+  "x": 16,
+  "y": 721,
+  "w": 397,
+  "h": 397,
+  "ofShortSide": 0.92,
+  "ofHeight": 0.43,
+  "ofWidth": 0.92
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": "results"
+}

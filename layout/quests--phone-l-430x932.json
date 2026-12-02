@@ -1,0 +1,26 @@
+{
+ "screen": "quests",
+ "size": "phone-l-430x932",
+ "url": "http://localhost:8788/?nolanding&quests=squad-up:1,fifty-fifty,regular:3",
+ "window": {
+  "w": 430,
+  "h": 932
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 430,
+  "h": 932
+ },
+ "phase": null
+}

@@ -1,0 +1,34 @@
+{
+ "screen": "duel-game",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 294,
+  "y": 52,
+  "w": 656,
+  "h": 656,
+  "ofShortSide": 0.85,
+  "ofHeight": 0.85,
+  "ofWidth": 0.48
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 15,
+  "y": 0,
+  "w": 1336,
+  "h": 768
+ },
+ "phase": null
+}

@@ -1,0 +1,26 @@
+{
+ "screen": "locker",
+ "size": "wide-2048x1152",
+ "url": "http://localhost:8788/shop",
+ "window": {
+  "w": 2048,
+  "h": 1152
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 2048,
+  "h": 1152
+ },
+ "phase": null
+}

@@ -1,0 +1,45 @@
+{
+ "screen": "crowd-match",
+ "size": "tablet-1024x1366",
+ "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+ "window": {
+  "w": 1024,
+  "h": 1366
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [
+  {
+   "el": "div.qrow",
+   "hidesY": 0,
+   "hidesX": 771
+  },
+  {
+   "el": "div.qrow.emoji",
+   "hidesY": 0,
+   "hidesX": 188
+  }
+ ],
+ "board": {
+  "x": 14,
+  "y": 96,
+  "w": 628,
+  "h": 628,
+  "ofShortSide": 0.61,
+  "ofHeight": 0.46,
+  "ofWidth": 0.61
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": "play"
+}
