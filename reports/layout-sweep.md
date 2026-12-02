@@ -151,6 +151,25 @@ The other computer screens with a board and a side column already span the board
 the boss battle's and tower's Moves panel stops over the God King by design, and the boss result has scaled with the window's height since
 Nov 28. Not changed.
 
+## The upright tablet's pages, scaled up (Dec 2, Eric via the director)
+
+Eric, on the tablet stills: the phone's pages on a tablet should be "the same as mobile", just bigger: a card "roughly 75%" of the width,
+"fill up a good chunk of the screen starting at the center ... not edge to edge; some padding is OK", and a short page using most of the
+height. One rule for all of them (`styles.css`, the upright tablet's block): a zoom, `--tz`, that makes the phone's widest column (560 px)
+78% of the window, or less where the window's height (as a 1000 px phone) is the limit: 1.37 at 1024 × 1366 (the column 75%), 1.02 at
+768 × 1024. Zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, quests, settings, the
+Handbook, the legal pages, and their pop-ups), sign-in, and an end screen with no board (the 50 v 50's and Squads' "You resigned", whose stack
+is 520 px there, so about 70% of the window). Inside a zoom the browser multiplies `vw` and `dvh` too, so the column's width and the app's
+height are divided back by it. Screens with a board at the window's width (every game, the results with their review) are not zoomed.
+- The height bound is 1000 px, not 900: the 50 v 50's lobby, laid out on a 560 × 955 "phone", ran 56 px past the window.
+- Content pages scroll further (they're bigger), as on a phone: the shop scrolls 99 px (a phone's 182 to 374).
+- Squads' "You resigned" is short: about 70% of the width, a sixth of the height, centered. Nothing in it to fill more.
+- **The crate opening** (the audit's item 8): an upright tablet took the phone's scale 1, a 430 px strip in a 1024 px blue room. Its stage
+  is scaled up whole to the window as a computer's is (`OpenLayer`, up to 1.8): the strip about 72% of the width, the reveal's card about
+  71%. Its title stays the phone's size.
+- Check: `e2e/landing.spec.ts`, "demo loop", at 1024 × 1366: the sign-in column 70 to 80% of the width, centered, nothing sideways.
+- Stills: every screen at 1024 × 1366, `tablet/` on `stills/layout-sweep`.
+
 ## Not mine, seen in passing
 
 - **Upright tablets:** the boss battle (a 464 px board, the boss cut off at the left), the Colosseum's overlay squeezed into a corner,

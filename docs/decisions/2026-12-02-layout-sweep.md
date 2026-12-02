@@ -26,3 +26,11 @@ Eric, at 2048 × 1152: "size up everything to fit the height of the board ... li
 end page) is the laptop's at 1366 × 768 scaled by the board's height over the laptop's (`--dv-z`, at most 1.6) on windows taller than 768 px.
 My calls: in play too, since the end page's board must stay where the game's was; only the 1 v 1, since the other board-and-column screens
 already span the board.
+
+## The upright tablet's pages scaled up (Dec 2, Eric via the director)
+
+Eric: the phone's pages on a tablet "the same as mobile", just bigger, about 75% of the width, not edge to edge. One zoom (`--tz`, styles.css)
+for the front door's column, sign-in and the end screens without a board: the 560 px column at 78% of the width, capped by the height as a
+1000 px phone (1.37 at 1024 × 1366). The crate opening's stage scales up whole on a tablet too (up to 1.8). My calls: the results with a
+review board stay as they are (the board already fills the width); the end screens' stack is 520 px there (about 70%); the height bound is
+1000 px because 900 let the 50 v 50's lobby run past the window.

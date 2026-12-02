@@ -28,6 +28,12 @@ so #1174 lands with it. Lane: **targeted** (CSS, a markup move and a stills tool
   end page, is the laptop's scaled up to span the board's height (Eric: "size up everything to fit the height of the board"). The board
   keeps its size; the block re-centers. Laptops (768 px and shorter), phones and tablets are unchanged. Before and after: `wide/`.
 - `npm run stills:layout -- <out> -g <case>` runs just those cases (the `-g` was dropped).
+- On an upright tablet the phone's pages are the phone's layout zoomed up to about 75% of the width (Eric: "the same as mobile", just
+  bigger, not edge to edge): home, the shop, crates, the locker, profiles, the ladder, friends, quests, settings, the Handbook, the legal
+  pages and their pop-ups, sign-in, and the 50 v 50's and Squads' "You resigned" (their card about 70%). Game screens and results with a
+  board are unchanged. Phones and computers are unchanged.
+- The crate opening on an upright tablet: the strip and the reveal's card scaled up to about 72% of the width (they were the phone's 430 px
+  in the middle of the blue room).
 
 ### Checks changed (old → new)
 - `e2e/solo.spec.ts`, "strong play is never cut …": added at its end: the move-by-move list's board as wide as the list or the window's
@@ -42,6 +48,8 @@ so #1174 lands with it. Lane: **targeted** (CSS, a markup move and a stills tool
   the board's height from the board's top, the chat's foot within 6% from its foot. It fails on the old CSS at 2048 × 1152 (132 px down).
 - `e2e/helpers.ts` `endGaps`: the one gap read at the zoom the stack is drawn at, its parents' included (`currentCSSZoom`); was its own
   zoom only. Same result wherever nothing above it is zoomed (resign and boss-result specs pass unchanged).
+- `e2e/landing.spec.ts`, "landing: demo loop …": added at 1024 × 1366: the sign-in column 70 to 80% of the width, centered, nothing
+  sideways (the zoom every page and short end screen takes).
 - Q2 (both short end screens in the middle): no change; `e2e/resign.spec.ts`'s `endPage` already checks both centered.
 - No check removed. Eric's guard tests are untouched.
 

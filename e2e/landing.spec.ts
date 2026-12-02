@@ -117,6 +117,17 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
     expect(await boxes(page), `${size.width}: back to Sign in`).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${size.width}`).toBeLessThanOrEqual(0);
   }
+  // An upright tablet, 1024 × 1366 (Dec 2, Eric: the phone's page "the same as mobile", just bigger, "not edge to edge"): the phone's column
+  // zoomed to about three quarters of the width, centered, nothing sideways (every front-door page and short end screen takes the same zoom).
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  const col = await page.locator(".screen.landing").evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { share: r.width / innerWidth, off: Math.abs(r.left + r.width / 2 - innerWidth / 2), across: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(col.share, "tablet: the column's share of the width").toBeGreaterThan(0.7);
+  expect(col.share, "tablet: not edge to edge").toBeLessThan(0.8);
+  expect(col.off, "tablet: centered").toBeLessThanOrEqual(2);
+  expect(col.across, "tablet: nothing sideways").toBeLessThanOrEqual(0);
   await page.setViewportSize(vp);
   // FAQ answers open.
   await page.getByText("Why do I need an account to play online?").click();

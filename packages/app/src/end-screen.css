@@ -291,7 +291,7 @@
   --cs-h: 80px;
   box-sizing: border-box;
   flex: none;
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   height: var(--cs-h);
   margin: 0 auto;
   overflow: hidden;
@@ -429,7 +429,7 @@
 /* The bar: the landing slot, your name, your level; the bar; 0, where you are, the level's end. */
 .es-track {
   box-sizing: border-box;
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   height: 80px;
   margin: 0 auto;
   padding: 8px 12px 7px;
@@ -639,7 +639,7 @@
 /* The quests this match moved: their rows, as many as there are (Nov 25: no empty rows kept); none (or still asking) one line. */
 .es-quests {
   box-sizing: border-box;
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   margin: 0 auto;
   display: grid;
   grid-template-rows: 16px;
@@ -897,7 +897,7 @@
   flex-direction: column-reverse;
   align-items: stretch;
   flex-wrap: nowrap;
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   margin: 0 auto;
   gap: var(--es-gap-in, 6px);
 }
@@ -912,7 +912,7 @@
 .dv-result-actions.dv-stacked {
   flex-direction: column;
   align-items: stretch;
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   margin: 0 auto;
   gap: var(--es-gap-in, 6px);
 }
@@ -1095,7 +1095,7 @@
 
 /* The 50 v 50's stage table: the column's width (the bar's and the buttons'), never the page's. */
 .es-screen .stage-table {
-  width: min(340px, 100%);
+  width: min(var(--es-col, 340px), 100%);
   margin: 0 auto;
 }
 
