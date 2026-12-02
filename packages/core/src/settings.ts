@@ -4296,6 +4296,11 @@ export const PAYMENTS = {
   ] as readonly { id: string; coins: number; cents: number }[],
   /** The one currency (Stripe's code). A paid session in any other is never credited. */
   currency: "usd",
+  /**
+   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). Today only the Handbook reads it:
+   * while it's off, its Prices section says coin packs aren't on sale yet (payments PR 11). PR 12 makes it the switch that opens buying.
+   */
+  live: false as boolean,
   /** A purchase's unspent coins can be refunded for this many days after it was paid (24-hour days from the payment). */
   refundDays: 14,
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */

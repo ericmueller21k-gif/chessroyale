@@ -469,7 +469,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(() => location.pathname === "/settings");
   /**
    * The HunChess Handbook (Eric, Dec 1: it replaced the FAQ and the legal pages), and where its Back goes: Settings, home (the
-   * wordmark's "Chess first ⓘ", the side menu) or, opened by its address (/handbook, /faq, /privacy, /terms, /copyright), the page before.
+   * wordmark's "Chess first ⓘ", the side menu) or, opened by its address (/handbook, /faq, /privacy, /terms, /copyright, /refunds, /prices, /contact), the page before.
    */
   const [handbook, setHandbook] = useState<null | "home" | "settings" | "link">(() => (handbookPathOf(location.pathname) ? "link" : null));
   /** Opens the Handbook, at a section if one's named (its address says which: the screen reads it). */

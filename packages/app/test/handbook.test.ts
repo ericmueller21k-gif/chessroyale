@@ -2,12 +2,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, CROWD_VOTES, LEAVES, RANKED_1V1, SQUADS, adminFirst, controlLabel, isPlayable, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
-import { OLD_FAQ_IDS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
+import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
 import { powersLine } from "../src/power-words.ts";
+import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
+import { Contact, Privacy, SALES_KEEP_YEARS, Terms } from "../src/screens/Legal.tsx";
 
 /**
  * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): Chess first first, then the live modes, bosses, fair
@@ -19,8 +21,8 @@ const page = handbookPage();
 const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.blocks);
 
 describe("the Handbook's contents", () => {
-  it("Chess first comes first, then the modes, bosses, fair play, crates and XP; the privacy policy and the terms close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "privacy", "terms"]);
+  it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1), about 250 words, and names no engine or signal", () => {
@@ -127,6 +129,98 @@ describe("the Handbook's numbers come from the settings", () => {
   });
 });
 
+/** A legal section's words as a player reads them: its JSX walked (components called), blocks spaced, whitespace folded. */
+const textOf = (v: unknown): string => {
+  if (v == null || typeof v === "boolean") return "";
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (Array.isArray(v)) return v.map(textOf).join("");
+  const node = v as { type: unknown; props: { children?: unknown } };
+  if (typeof node.type === "function") return textOf((node.type as (p: unknown) => unknown)(node.props));
+  const kids = textOf(node.props?.children);
+  return /^(p|li|h3|h4|ul|ol|div|aside)$/.test(String(node.type)) ? ` ${kids} ` : kids;
+};
+const legal = (c: () => unknown) => textOf(c()).replace(/\s+/g, " ");
+
+describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part, the privacy policy's and Contact", () => {
+  const P = PAYMENTS;
+  it("Coins and prices: every pack as the coin screen sells it, a key's price, and \"not on sale yet\" only while PAYMENTS.live is off", () => {
+    const t = text("prices");
+    const table = page.sections.find((s) => s.id === "prices")!.blocks.find((b) => b.kind === "table");
+    expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
+    expect(t).toContain(`A crate key costs ${SHOP.prices.key} coins, about ${dollars(SHOP.prices.key)}.`);
+    expect(t).toContain(COIN_WORDS.headsUp);
+    expect(t).toContain("Prices are in US dollars, before tax.");
+    expect(P.live).toBe(false);
+    expect(t).toContain("Coin packs aren't on sale yet.");
+    const open = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live: true } });
+    expect(plainText(open.sections.find((s) => s.id === "prices")!.blocks)).not.toContain("on sale yet");
+  });
+
+  it("the refund policy: the days, the item returns, the pause and its line, the email path, each from the settings", () => {
+    const t = text("refunds");
+    expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
+    expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
+    expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
+    expect(P.hold.after).toBe(3);
+    expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
+    expect(t).toContain(`email ${SUPPORT_EMAIL} with your order number`);
+    // (Eric's words: opened items stay "as a thanks".)
+    expect(t).toContain("stays yours as a thanks for trying HunChess");
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, refundDays: 30, itemReturns: 1, hold: { ...P.hold, after: 2, days: 60 } } });
+    const o = plainText(other.sections.find((s) => s.id === "refunds")!.blocks);
+    expect(o).toContain("for 30 days after you buy them");
+    expect(o).toContain("return up to 1 item you bought");
+    expect(o).toContain("After a 2nd refund or chargeback on an account, buying coins and refunds in Purchases are paused for 60 days, and each one after that starts the 60 days again.");
+  });
+
+  it("the terms' Buying coins: who may buy, the monthly limit, the band asked again, chargebacks never contested, closing and the keep, every number from PAYMENTS", () => {
+    const t = legal(Terms);
+    const B = P.buyers;
+    expect(t).toContain(`To buy coins, you must be signed in, ${B.minAge} or older, and in the United States or Canada.`);
+    expect(t).toContain(`If you're ${B.minAge} or ${B.adultAge - 1}, you can spend up to ${dollars(B.minorCapCents)} before tax in each calendar month.`);
+    expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
+    expect(t).toContain("We never contest a chargeback.");
+    expect(t).toContain("A second closes the account.");
+    expect(t).toContain("it doesn't count against you");
+    expect(t).toContain(`A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
+    expect(t).not.toContain("never bought with real money");
+    // The numbers are read, never typed: change the settings and the words follow.
+    const was = { b: { ...B }, keep: P.closed.keepDays };
+    const m = P as unknown as { buyers: Record<string, unknown>; closed: { keepDays: number } };
+    try {
+      Object.assign(m.buyers, { minAge: 17, adultAge: 19, minorCapCents: 2550, askAgainMonths: 4, countries: ["US"] });
+      m.closed.keepDays = 45;
+      const c = legal(Terms);
+      expect(c).toContain("you must be signed in, 17 or older, and in the United States.");
+      expect(c).toContain("If you're 17 or 18, you can spend up to $25.50 before tax");
+      expect(c).toContain("every 4 months until you're 19.");
+      expect(c).toContain("We keep its data for 45 days");
+      expect(legal(Privacy)).toContain("under 17, 17 or 18, or 19 or older");
+    } finally {
+      Object.assign(m.buyers, was.b);
+      m.closed.keepDays = was.keep;
+    }
+  });
+
+  it("the privacy policy's Purchases: what's kept, why and how long, the kept sales records, and Stripe", () => {
+    const t = legal(Privacy);
+    expect(t).toContain("Purchases If you buy coins: each purchase");
+    expect(t).toContain("never your card number");
+    expect(t).toContain(`never your birth date`);
+    expect(t).toContain(`stay as sales records for ${SALES_KEEP_YEARS} years, under one shared "deleted" account, with only the day and without your note`);
+    expect(t).toContain(`everything is kept for ${P.closed.keepDays} days in case it was a mistake`);
+    expect(t).toContain("Stripe takes payments for coins on its own page");
+  });
+
+  it("Contact: the one address, what to include, never a card number or a sign-in code; the postal address and phone still Eric's blanks", () => {
+    const t = legal(Contact);
+    expect(t).toContain(`Email ${SUPPORT_EMAIL} about anything`);
+    expect(t).toContain("give its order number");
+    expect(t).toContain("Never send your card number or a sign-in code.");
+    expect(t).toContain("HunChess LLC, [postal address], [phone].");
+  });
+});
+
 describe("the credits (in the terms)", () => {
   it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and no AI-generated music or sounds", () => {
     const blocks = parse(CREDITS);
@@ -158,15 +252,16 @@ describe("the full internal handbook stays internal (Eric, Dec 1: \"not forward 
 
 describe("the Handbook's addresses (handbook/route.ts)", () => {
   const has = (id: string) => handbookAnchors(page).includes(id);
-  it("opens from /handbook, the old /faq, /privacy, /terms and /copyright; nothing else", () => {
-    for (const p of ["/handbook", "/faq", "/privacy", "/terms", "/copyright", "/faq/"]) expect(handbookPathOf(p), p).toBe(true);
-    for (const p of ["/", "/settings", "/faqs", "/handbook/x"]) expect(handbookPathOf(p), p).toBe(false);
+  it("opens from /handbook, the old /faq, /privacy, /terms, /copyright, /refunds, /prices and /contact; nothing else", () => {
+    for (const p of ["/handbook", "/faq", "/privacy", "/terms", "/copyright", "/faq/", "/refunds", "/prices", "/contact", "/refunds/"]) expect(handbookPathOf(p), p).toBe(true);
+    for (const p of ["/", "/settings", "/faqs", "/handbook/x", "/refund", "/contact/x"]) expect(handbookPathOf(p), p).toBe(false);
   });
 
-  it("/privacy and /terms open their sections, /copyright the terms' copyright line", () => {
-    expect(handbookTarget("/privacy", "", has)).toBe("privacy");
-    expect(handbookTarget("/terms", "", has)).toBe("terms");
-    expect(handbookTarget("/copyright", "", has)).toBe("copyright");
+  it("/privacy, /terms, /refunds, /prices and /contact open their sections, /copyright the terms' copyright line", () => {
+    for (const p of PAGE_PATHS) {
+      expect(handbookTarget(`/${p}`, "", has)).toBe(p);
+      expect(has(p), p).toBe(true);
+    }
   });
 
   it("an old FAQ deep link lands on the section that took it over; one it can't place opens at the top", () => {
