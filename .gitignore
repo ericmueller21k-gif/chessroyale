@@ -24,3 +24,6 @@ stills-out/
 
 # The opening theory crawl's cache (build-theory.ts): the set is data/theory.json
 packages/chess/data/theory-cache/
+
+# Fair play on real games (packages/sim/scripts/anticheat-real): the Lichess cache, never committed
+packages/sim/data/anticheat-real/
