@@ -166,10 +166,10 @@ export default {
           const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env) });
           if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
         }
-        // Ranked 1 v 1's checks (fairplay-duel.ts): games whose devices had their time settle; then the engine server's, in order, within 1 v 1's
-        // share of the day's budget (none without an engine server: the devices' numbers stand).
-        await duelRun(sql, search, Date.now())
-          .then((r) => (r.settled || r.searches) && console.log(`fair play 1 v 1: ${r.settled} games settled, ${r.searches} searches, ${r.sides} sides checked`))
+        // Ranked 1 v 1's checks (fairplay-duel.ts): games our residents' program didn't score in time settle with what came (its deep
+        // check runs on its own host: residents.ts).
+        await duelRun(sql, Date.now())
+          .then((r) => r.settled && console.log(`fair play 1 v 1: ${r.settled} games settled`))
           .catch(failed("fairplay-duel"));
       })().catch(failed("scheduled")),
     );

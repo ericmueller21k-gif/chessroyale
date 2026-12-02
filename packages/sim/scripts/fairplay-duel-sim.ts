@@ -13,17 +13,23 @@
  * network at 1M nodes: another engine than the judge, as a real cheater's is). A game is one side of a bank game and the moves after the
  * book of another's (about 24 counted moves a side, a real blitz game's); `short` rows use one bank game (about 12). Results: drawn from
  * Elo's expected score between the player's strength that game and an honest opponent's near their rating; the hidden rating moves by
- * Glicko-1 as ranked's does (core's glickoUpdate). Past Maia's range the engine server checks a player's games once they're at watch (the
- * newest of them first, then every new one): its full-depth search is emulated on the bank (fairplay-duel-deep.ts), and those games are
- * read with `cheatServer` and the `above.server` bars.
+ * Glicko-1 as ranked's does (core's glickoUpdate). Once a player is at watch the deep check reads their new games (and, past Maia's range,
+ * the newest game there): its full-network search is emulated on the bank (fairplay-duel-deep.ts) over the group of 8 production searches
+ * (core duelDeepGroup). Within Maia's range its read replaces the devices' for that game; past the range the game is read both ways, the
+ * higher level standing (`above.deep`'s bars; `deep.inRange`, the #1127 review's S2).
+ * Careers keep only the positions and the moves played; each game's checked moves are built when it's scored (8 GB was not enough to keep
+ * them all).
  *
  *   npx tsx packages/sim/scripts/fairplay-duel-sim.ts [players=400] [games=30]
  *
- * DUEL_SETS='name:fast.one=10,levels.evidenceMin=14;…' adds threshold sets to compare; DUEL_GRID=1 prints one line a set (honest flags,
+ * DUEL_SETS='name:fast.one=10,above.review.start=18;…' adds threshold sets to compare; DUEL_GRID=1 prints one line a set (honest flags,
  * every-move users after game 1, part-timers within 5, climbers' gain) instead of the report. DUEL_HELD_X=3 plays three times as many
  * held-out people of each kind (the honest number the bars are set on; 10 per 1,000 is 2 people of 200). DUEL_GROUPS=held,cheat plays only
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
- * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only.
+ * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
+ * (the devices' numbers only: the floor). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
+ * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
+ * S3, two draws of the people for every number; DUEL_SEED one).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -31,7 +37,9 @@ import { fileURLToPath } from "node:url";
 import {
   FAIRPLAY,
   RANKED_1V1,
+  duelAboveBar,
   duelAnchor,
+  duelDeepGroup,
   duelFastGame,
   duelRatios,
   duelGameLevel,
@@ -63,7 +71,10 @@ const PLAYERS = Number(process.argv[2] ?? 400);
 const GAMES = Number(process.argv[3] ?? 30);
 /** Climbers' and improvers' careers. */
 const LONG_GAMES = 100;
-const rng = mulberry32(1201);
+/** The draws pooled (the #1127 review's S3: the honest numbers are two draws of the people, the bars chosen on neither alone). */
+const SEEDS = (process.env.DUEL_SEEDS ?? process.env.DUEL_SEED ?? "1201,1202").split(",").map(Number);
+let draw = mulberry32(SEEDS[0]!);
+const rng = () => draw();
 const rand = randUint(rng);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const D = FAIRPLAY.duel;
@@ -138,6 +149,13 @@ function loss(pos: Pos, move: string): number {
   return Math.max(0, (pos.bestExp - e) * 100);
 }
 
+/**
+ * In a ply whose judge's top 8 are all sound, our residents' program scores Maia's moves of chance `human.scoreChance` or more that the
+ * judge didn't (here: the judge's own numbers for them, which the bank has) before it prices the ply. DUEL_UNSCORED=1 leaves them unscored
+ * (their chance reads as a mistake's, as before Dec 1, simplified), to measure what it changes.
+ */
+const SCORE_MAIA = process.env.DUEL_UNSCORED ? null : D.human.scoreChance;
+const fullPos = (pos: Pos) => pos.cls.near.size + pos.cls.good.size >= D.human.fullTop && pos.legal > D.human.fullTop;
 const gridOf = (level: number) => Math.max(DUEL_MAIA_GRID[0]!, Math.min(DUEL_MAIA_GRID.at(-1)!, Math.round(level / 100) * 100));
 
 /** Maia's chances at `level` (the nearest 100) summed over the judge's scored moves near the best and good, and its chance of `move`. */
@@ -155,6 +173,10 @@ function humanAt(pos: Pos, level: number, move: string): { human: [number, numbe
     else if (m === move && !pickScored) {
       if (pl <= FAIRPLAY.deep.nearBestLoss) near += p;
       else if (pl <= D.goodLoss) good += p;
+    } else if (SCORE_MAIA !== null && p >= SCORE_MAIA && fullPos(pos) && pos.exp.has(m)) {
+      const lm = loss(pos, m);
+      if (lm <= FAIRPLAY.deep.nearBestLoss) near += p;
+      else if (lm <= D.goodLoss) good += p;
     }
     if (m === move) played = p;
   }
@@ -180,32 +202,39 @@ function checked(pos: Pos, move: string, level: number | null): DuelMove {
     legal: pos.legal,
     ...(pos.recapture ? { recapture: true } : {}),
     thinkMs: 0,
+    // (The judge's top moves near the best or good: core duelFullTop leaves the ply out when all 8 are.)
+    sound: pos.cls.near.size + pos.cls.good.size,
     ...(h ? { human: h.human, humanPlayed: h.played } : {}),
   };
 }
 
 /**
- * A move as the engine server's check records it (its full-depth search: fairplay-duel-deep.ts), priced at `level` over its own classes;
- * null where the server's search wasn't emulated (a position the judge doesn't count).
+ * A move as the deep check records it (its full-network search: fairplay-duel-deep.ts), over the group production searches (core
+ * duelDeepGroup: the move played, the judge's best, Maia's moves with a real chance at the level, then her next likeliest; those the
+ * emulation searched), priced at `level` over the group's own classes; null where the search wasn't emulated (a position the judge doesn't
+ * count). The emulation searched these moves in groups of at most 8 with others; production searches the one group: the numbers differ in
+ * detail.
  */
-function serverChecked(pos: Pos, move: string, judged: DuelMove, level: number): DuelMove | null {
+function deepChecked(pos: Pos, move: string, judged: DuelMove, level: number): DuelMove | null {
   const ds = deepBank![pos.fen];
-  if (!ds || Object.keys(ds).length < 2) return null;
-  const entries = Object.entries(ds);
-  let best = entries[0]![0];
-  for (const [m, e] of entries) if (e > ds[best]!) best = m;
+  if (!ds) return null;
+  const maia = pos.mg[gridOf(level)]!;
+  const group = duelDeepGroup(move, pos.best, maia.map(([m, p]) => ({ move: m, p }))).filter((m) => ds[m] !== undefined);
+  if (group.length < 2) return null;
+  let best = group[0]!;
+  for (const m of group) if (ds[m]! > ds[best]!) best = m;
   const bestExp = ds[best]!;
-  const losses = entries.map(([, e]) => Math.max(0, (bestExp - e) * 100)).sort((a, b) => a - b);
+  const losses = group.map((m) => Math.max(0, (bestExp - ds[m]!) * 100)).sort((a, b) => a - b);
   const mine = ds[move];
-  // (A move the emulation didn't search: the server's search would read it a mistake, as the judge did.)
+  // (A move the emulation didn't search: the search would read it a mistake, as the judge did.)
   const l = mine === undefined ? Math.max(D.goodLoss + 0.01, judged.loss) : Math.max(0, (bestExp - mine) * 100);
-  const cls = duelScoredClasses(entries.map(([m, e]) => ({ move: m, expected: e })));
+  const cls = duelScoredClasses(group.map((m) => ({ move: m, expected: ds[m]! })));
   const near = new Set(cls.near);
   const good = new Set(cls.good);
   let hn = 0;
   let hg = 0;
   let played = 0;
-  for (const [m, p] of pos.mg[gridOf(level)]!) {
+  for (const [m, p] of maia) {
     if (near.has(m)) hn += p;
     else if (good.has(m)) hg += p;
     if (m === move) played = p;
@@ -215,7 +244,7 @@ function serverChecked(pos: Pos, move: string, judged: DuelMove, level: number):
     move,
     best,
     loss: Math.round(l * 100) / 100,
-    rank: mine === undefined ? entries.length + 1 : 1 + entries.filter(([, e]) => e > mine + 1e-9).length,
+    rank: mine === undefined ? group.length + 1 : 1 + group.filter((m) => ds[m]! > mine + 1e-9).length,
     bestExp,
     gap: losses.length > 1 ? losses[1]! : null,
     near: losses.filter((x) => x <= FAIRPLAY.deep.nearBestLoss).length,
@@ -288,6 +317,8 @@ interface Kind {
   plays?: (c: Ctx) => number;
   gameShare?: number;
   from?: number;
+  /** Engine-checked opening preparation: their first `prep` moves after the book in each game are the strong engine's (S1's honest top player). */
+  prep?: number;
 }
 
 const at = (base: number) => () => base;
@@ -301,6 +332,12 @@ const TOP_RATINGS = [2400, 2500, 2600, 2700];
 const PART_RATINGS = [1200, 1500, 1800, 2100];
 /** New accounts seeded from other modes (an engine user's rating there). */
 const SEEDED = [1900, 2100, 2300];
+/** Honest players with engine-checked preparation: their first moves after the book, every game, are the strong engine's. */
+const PREP_MOVES = 8;
+const PREP: [number, Kind["group"]][] = [
+  [2100, "heldMore"],
+  [2600, "heldTop"],
+];
 const NEW_ENGINE = "Engine every move, a brand-new account";
 
 const KINDS: Kind[] = [
@@ -370,6 +407,10 @@ const KINDS: Kind[] = [
     plays: (c) => 1200 + 2000 * (0.2 + (0.2 * c.n) / LONG_GAMES),
   },
   { name: "Fast climber: from 1200, the engine on 60% of moves", group: "climb", level: at(1200), start: "settled", rated: 1200, games: LONG_GAMES, cheat: (p) => (rng() < 0.6 ? engineMove(p) : null), plays: () => lerp(1200, 0.6) },
+  // (Dec 1, simplified; the #1126 review's S1: honest players the bank's ceiling and memorized preparation left out. Last, so the draws of
+  // every kind above stay as they were.)
+  ...PREP.map(([l, group]): Kind => ({ name: `Stockfish's limited strength at ${l} with engine-checked preparation (their first ${PREP_MOVES} moves after the book), settled (held out)`, group, level: at(l), start: "settled", rated: l, pick: "skill", prep: PREP_MOVES })),
+  { name: "Stockfish's limited strength at 2900, settled (held out)", group: "heldTop", level: at(2900), start: "settled", rated: 2900, pick: "skill" },
 ];
 
 /** Maia's chance a person at `level` makes a mistake here (the critical-moment cheater's switch: they sense the danger, the engine finds the way). */
@@ -384,16 +425,17 @@ const HOUR = 3_600_000;
 const KEEP_PLAYED = !!process.env.DUEL_COMPOSITE;
 const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
 
-/** One game as played: the positions and moves (to price again at another level for the look-back). */
+/**
+ * One game as played: its positions and moves, and what the check needs to read it (the level they were read at, past Maia's range or not,
+ * the ratings): its checked moves are built when it's scored (gameOf, deepOf), never kept.
+ */
 interface Played {
   moves: { pos: Pos; move: string }[];
+  input: Omit<DuelGameInput, "moves" | "source">;
 }
 
 interface Career {
   kind: Kind;
-  games: DuelGameInput[];
-  /** Each game as the engine server's check would read it, for a game past Maia's range (null: within the range). */
-  server: (DuelGameInput | null)[];
   played: Played[];
   /** Their rating after each game. */
   ratings: number[];
@@ -401,19 +443,25 @@ interface Career {
   pre: { r: number; rd: number }[];
 }
 
-/** Game lengths and what the devices sent: "long" (about 24 counted moves), "short" (one bank game, about 12), or "mix" (S6's). */
+/** A game as the devices' check (or our program's) reads it. */
+const gameOf = (p: Played): DuelGameInput => ({ ...p.input, source: "devices", moves: p.moves.map(({ pos, move }) => checked(pos, move, p.input.level ?? null)) });
+/** The same game as the deep check reads it (its moves where the search was emulated). */
+const deepOf = (p: Played): DuelMove[] =>
+  p.moves.map(({ pos, move }) => deepChecked(pos, move, checked(pos, move, p.input.level ?? null), p.input.level ?? D.human.levelMax)).filter((m): m is DuelMove => m !== null);
+const gamesOf = (c: Career): DuelGameInput[] => c.played.map(gameOf);
+
+/** Game lengths: "long" (about 24 counted moves), "short" (one bank game, about 12), or "mix" (12 to 36). */
 type Shape = "long" | "short" | "mix";
 
 function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAMES): Career {
   const rate = kind.rate?.() ?? 0;
   const settled = kind.start === "settled";
   let me = settled ? { rating: kind.rated!, rd: RANKED_1V1.rating.minRd } : { rating: kind.rated ?? RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd };
-  const out: DuelGameInput[] = [];
-  const server: (DuelGameInput | null)[] = [];
   const played: Played[] = [];
   const ratings: number[] = [];
   const pre: { r: number; rd: number }[] = [];
   const A = D.human.anchor.games;
+  const prepUntil = kind.prep ? FAIRPLAY.signals.bookPlies + 2 * kind.prep : 0;
   for (let n = 0; n < maxGames; n++) {
     pre.push({ r: me.rating, rd: me.rd });
     // (A settled account has played at its rating before: its rating `A` games ago is that.)
@@ -425,25 +473,19 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const len = shape === "mix" ? (rng() < 0.4 ? 1 : rng() < 2 / 3 ? 2 : 3) : shape === "long" ? 2 : 1;
     const game = len === 1 ? first : len === 2 ? [...first, ...more()] : [...first, ...more(), ...more()];
     const on = (!kind.gameShare || rng() < kind.gameShare) && n >= (kind.from ?? 0);
-    // A person's form varies from game to game (a good day): conservative for false flags.
-    const own = Math.max(800, Math.min(2600, kind.level(n) + 100 * gauss()));
+    // A person's form varies from game to game (a good day): conservative for false flags. (Stockfish's limited strength reaches 3190;
+    // Maia's grid stops at 2600.)
+    const own = Math.max(800, Math.min(kind.pick === "skill" ? 3190 : 2600, kind.level(n) + 100 * gauss()));
     const ctx: Ctx = { n, on, rate, level: own };
-    const moves: DuelMove[] = [];
-    const pl: Played = { moves: [] };
-    for (const pos of game.filter((p) => p.ply % 2 === color)) {
+    const pl: Played["moves"] = [];
+    game.forEach((pos, i) => {
+      if (pos.ply % 2 !== color) return;
       const mine = kind.pick === "skill" ? skillMove(pos, own) : maiaPick(pos, own, kind.pick === "likeliest");
-      const engine = kind.cheat ? kind.cheat(pos, mine, ctx) : null;
-      const move = engine ?? mine;
-      moves.push(checked(pos, move, level));
-      pl.moves.push({ pos, move });
-    }
-    // (Past Maia's range, the same moves as the engine server's check reads them: every move, its own scores, priced again.)
-    const serverMoves = above ? pl.moves.map(({ pos, move }, j) => serverChecked(pos, move, moves[j]!, level)).filter((m): m is DuelMove => m !== null) : null;
-    // (The mix: the other device stopped partway, or their own never scored.)
-    let missing = 0;
-    const devices = shape === "mix" ? rng() : 1;
-    if (devices < 0.15) missing = moves.splice(Math.floor(moves.length * 0.6)).length;
-    else if (devices < 0.3) for (const m of moves) m.alone = true;
+      // (Preparation: the opening of the game's first part, its first moves after the book, from memory: the strong engine's.)
+      const prepared = i < first.length && pos.ply < prepUntil ? pos.cheat[0]! : null;
+      const engine = prepared ?? (kind.cheat ? kind.cheat(pos, mine, ctx) : null);
+      pl.push({ pos, move: engine ?? mine });
+    });
     // The opponent: honest, paired near the player's rating, their rating their strength.
     const opp = Math.max(800, me.rating + (rng() * 2 - 1) * 150);
     const strength = kind.plays ? kind.plays(ctx) : own;
@@ -451,14 +493,11 @@ function career(kind: Kind, shape: Shape = "long", maxGames = kind.games ?? GAME
     const draw = 0.1 * (1 - Math.abs(2 * e - 1));
     const r = rng();
     const score = r < e - draw / 2 ? 1 : r < e + draw / 2 ? 0.5 : 0;
-    out.push({ id: `g${n}`, at: n * HOUR, moves, source: "devices", score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null, ...(missing ? { missing } : {}) });
-    server.push(serverMoves ? { ...out.at(-1)!, moves: serverMoves, source: "server", missing: undefined } : null);
-    // (Kept only for DUEL_COMPOSITE's diagnostics: the report's careers would need gigabytes for it.)
-    if (KEEP_PLAYED) played.push(pl);
+    played.push({ moves: pl, input: { id: `g${n}`, at: n * HOUR, score, rating: me.rating, opp, rd: me.rd, level, above, anchor: then?.r ?? null } });
     me = glickoUpdate(me, { rating: opp, rd: 80 }, score);
     ratings.push(me.rating);
   }
-  return { kind, games: out, server, played, ratings, pre };
+  return { kind, played, ratings, pre };
 }
 
 const rankOf: Record<DuelLevel, number> = { none: 0, watch: 1, review: 2 };
@@ -466,51 +505,57 @@ const rankOf: Record<DuelLevel, number> = { none: 0, watch: 1, review: 2 };
 interface Scored extends Career {
   /**
    * Their level after each game, the highest so far; the game of their first review (−1: none) and how (fast, games, past Maia's range on
-   * the devices' numbers or on the engine server's check); the games the server checked by then (or by the end).
+   * the devices' numbers, or on the deep check's read); the games the deep check read by then (or by the end).
    */
   levels: DuelLevel[];
   flagAt: number;
-  how: "fast" | "games" | "above" | "server" | null;
+  how: "fast" | "games" | "above" | "deep" | null;
   checked: number;
+  /** Mistakes against those a person at their level makes over their first 10 games (within the range): the z-score (null: none read). */
+  missZ: number | null;
 }
 
+const NO_DEEP = !!process.env.DUEL_NODEEP;
+
 /**
- * Each career's level after each game with a settings set (the highest reached so far). The look-back isn't read here: it raises a watch
- * only (the v2 review's V1), and a career here never falls back from one, so it would change nothing.
- * Past Maia's range, the engine server: once a player there is at watch, the games the verdict names (`deepFirst`) and every later game
- * are read as its check reads them (as production sends them, at tier 0), assumed checked before their next game. Within the range the
- * server isn't modeled (its budget reaches few of those games: the devices' numbers stand, as in #1120's report).
+ * Each career's level after each game with a settings set (the highest reached so far). The deep check: once a player is at watch, every
+ * later game, and past Maia's range the game the verdict names (`deepFirst`), are read as it reads them too (production asks for them at
+ * tiers 0 and 1), each assumed read before their next game; the higher level of the two reads stands. Reported games, upsets and new
+ * accounts, which production also sends, aren't modeled.
  */
-function levels(c: Career, d: DuelSettings): Scored {
+function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
+  const games = gamesOf(c);
+  const deep: (DuelMove[] | undefined)[] = [];
   const out: DuelLevel[] = [];
   let top: DuelLevel = "none";
   let flagAt = -1;
   let how: Scored["how"] = null;
-  let serverFrom = Infinity;
+  let watchFrom = Infinity;
   const asked = new Set<number>();
-  const byServer = (i: number) => !!c.server[i] && (i >= serverFrom || asked.has(i));
-  let checked = 0;
-  for (let n = 0; n < c.games.length; n++) {
+  const read = (i: number) => deepOn && (i >= watchFrom || asked.has(i));
+  const withDeep = (i: number): DuelGameInput => (read(i) ? { ...games[i]!, deep: (deep[i] ??= deepOf(c.played[i]!)) } : games[i]!);
+  let checkedN = 0;
+  for (let n = 0; n < games.length; n++) {
     // (Once flagged for review, the rest doesn't matter here: a person looks.)
     if (top === "review") {
       out.push(top);
       continue;
     }
     const from = Math.max(0, n + 1 - d.windowGames);
-    const games = c.games.slice(from, n + 1).map((g, j) => (byServer(from + j) ? c.server[from + j]! : g));
-    const v = duelLevel(games, c.ratings[n]!, n * HOUR + 1, d);
+    const v = duelLevel(games.slice(from, n + 1).map((_, j) => withDeep(from + j)), c.ratings[n]!, n * HOUR + 1, d);
     if (v.level === "review") {
       flagAt = n;
       const run = v.signals.aboveRun;
-      how = v.signals.fast && v.signals.fast.evidence >= v.signals.fast.bar ? "fast" : run && run.evidence >= run.bar ? (run.server ? "server" : "above") : "games";
+      how = v.signals.read === "deep" ? "deep" : v.signals.fast && v.signals.fast.evidence >= v.signals.fast.bar ? "fast" : run && run.evidence >= run.bar ? "above" : "games";
     }
     if (rankOf[v.level] > rankOf[top]) top = v.level;
     out.push(top);
-    if (v.level !== "none" && v.signals.above > 0) serverFrom = Math.min(serverFrom, n + 1);
+    if (v.level !== "none") watchFrom = Math.min(watchFrom, n + 1);
     for (const id of v.deepFirst) asked.add(Number(id.slice(1)));
   }
-  for (let i = 0; i < c.games.length; i++) if (byServer(i) && (flagAt < 0 || i <= flagAt)) checked++;
-  return { ...c, levels: out, flagAt, how, checked };
+  for (let i = 0; i < games.length; i++) if (read(i) && (flagAt < 0 || i <= flagAt)) checkedN++;
+  const ten = duelLevel(games.slice(0, 10), c.ratings[Math.min(9, c.ratings.length - 1)]!, 9 * HOUR + 1, d);
+  return { ...c, levels: out, flagAt, how, checked: checkedN, missZ: ten.signals.mistakes.z };
 }
 
 const t0 = Date.now();
@@ -520,7 +565,10 @@ const HELD_X = Number(process.env.DUEL_HELD_X ?? 1);
 const GROUPS = process.env.DUEL_GROUPS ? new Set(process.env.DUEL_GROUPS.split(",")) : null;
 const countOf = (k: Kind) => (k.group === "cheat" || k.group === "cheatTop" || k.group === "climb" ? N_CHEAT : k.group === "held" || k.group === "heldMore" || k.group === "heldTop" ? Math.round(N_HONEST * HELD_X) : N_HONEST);
 const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: countOf(k) }, () => career(k, shape)));
-const all = careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
+const all = SEEDS.flatMap((seed) => {
+  draw = mulberry32(seed);
+  return careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
+});
 console.log(`careers played in ${Math.round((Date.now() - t0) / 1000)} s`);
 
 // ---------------- The engine user's chances against the judge, fitted (duel.cheat) ----------------
@@ -555,7 +603,7 @@ function irls(data: { x: number[]; y: number }[]): number[] {
 }
 const cheatData: { x: number[]; o: number }[] = [];
 for (const c of all.filter((s) => s.kind.name.startsWith("Engine every move")))
-  for (const g of c.games)
+  for (const g of gamesOf(c))
     for (const m of g.moves)
       if (duelSkip(m) === null) cheatData.push({ x: [1, m.gap !== null && m.gap >= D.hardGap ? 1 : 0, m.near >= 2 ? 1 : 0], o: duelOutcome(m) });
 // (No engine users played (DUEL_GROUPS): the settings' own.)
@@ -563,15 +611,6 @@ const cheatBest = cheatData.length ? irls(cheatData.map((d) => ({ x: d.x, y: d.o
 const cheatGood = cheatData.length ? irls(cheatData.map((d) => ({ x: d.x, y: d.o <= 1 ? 1 : 0 }))) : [...D.cheat.good];
 const cheatProfile = [0, 1, 2].map((o) => cheatData.filter((d) => d.o === o).length / cheatData.length);
 console.log(`fitted cheat: { best: ${JSON.stringify(cheatBest)}, good: ${JSON.stringify(cheatGood)} }; profile ${cheatProfile.map((x) => x.toFixed(3)).join(" / ")}`);
-// (The same against the engine server's check: the engine users' games past Maia's range as it reads them; `duel.cheatServer`.)
-const serverData: { x: number[]; o: number }[] = [];
-for (const c of all.filter((s) => s.kind.name.startsWith("Engine every move")))
-  for (const g of c.server)
-    for (const m of g?.moves ?? []) if (duelSkip(m) === null) serverData.push({ x: [1, m.gap !== null && m.gap >= D.hardGap ? 1 : 0, m.near >= 2 ? 1 : 0], o: duelOutcome(m) });
-const serverBest = serverData.length ? irls(serverData.map((d) => ({ x: d.x, y: d.o === 0 ? 1 : 0 }))) : [...D.cheatServer.best];
-const serverGood = serverData.length ? irls(serverData.map((d) => ({ x: d.x, y: d.o <= 1 ? 1 : 0 }))) : [...D.cheatServer.good];
-const serverProfile = [0, 1, 2].map((o) => serverData.filter((d) => d.o === o).length / Math.max(1, serverData.length));
-console.log(`fitted cheatServer: { best: ${JSON.stringify(serverBest)}, good: ${JSON.stringify(serverGood)} }; profile ${serverProfile.map((x) => x.toFixed(3)).join(" / ")} (${serverData.length} moves)`);
 if (process.env.DUEL_FIT) process.exit(0);
 
 // ---------------- The information per move: v1 against v2 ----------------
@@ -582,8 +621,9 @@ function information(subs: Career[], d: DuelSettings = D): { v1: number; v2: num
   let v2 = 0;
   let n = 0;
   for (const c of subs) {
-    const st = duelStrengths(c.games.slice(0, 10));
-    c.games.slice(0, 10).forEach((g, i) => {
+    const gs = gamesOf(c).slice(0, 10);
+    const st = duelStrengths(gs);
+    gs.forEach((g, i) => {
       for (const m of g.moves) {
         if (duelSkip(m) !== null) continue;
         v1 += duelMoveEvidence(m, st[i]!).evidence;
@@ -600,11 +640,33 @@ if (process.env.DUEL_DIAG) {
   const q = (xs: number[], f: number) => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))]!;
   for (const k of KINDS) {
     const subs = all.filter((c) => c.kind === k);
-    const ev = subs.flatMap((s) => s.games.map((g) => duelFastGame(g, dd).evidence)).sort((a, b) => a - b);
-    const g1 = subs.map((s) => duelFastGame(s.games[0]!, dd).evidence).sort((a, b) => a - b);
-    const run5 = subs.map((s) => duelLevel(s.games.slice(0, 5), s.ratings[4]!, 4 * HOUR + 1, dd).signals.verified).sort((a, b) => a - b);
+    const ev = subs.flatMap((s) => gamesOf(s).map((g) => duelFastGame(g, dd).evidence)).sort((a, b) => a - b);
+    const g1 = subs.map((s) => duelFastGame(gameOf(s.played[0]!), dd).evidence).sort((a, b) => a - b);
+    const run5 = subs.map((s) => duelLevel(gamesOf(s).slice(0, 5), s.ratings[4]!, 4 * HOUR + 1, dd).signals.reviewEvidence).sort((a, b) => a - b);
     const inf = information(subs.slice(0, 50), dd);
     console.log(`${k.name.slice(0, 44).padEnd(44)} game ev med ${q(ev, 0.5).toFixed(1)} p99 ${q(ev, 0.99).toFixed(1)} p99.9 ${q(ev, 0.999).toFixed(1)} max ${ev.at(-1)!.toFixed(1)} | g1 p10 ${q(g1, 0.1).toFixed(1)} med ${q(g1, 0.5).toFixed(1)} | 5 games med ${q(run5, 0.5).toFixed(1)} p99 ${q(run5, 0.99).toFixed(1)} max ${run5.at(-1)!.toFixed(1)} | v1 ${inf.v1.toFixed(2)} v2 ${inf.v2.toFixed(2)}`);
+  }
+  process.exit(0);
+}
+
+if (process.env.DUEL_DIAG2) {
+  // Past Maia's range: each kind's per-game evidence (every priced move, the devices' read), its spread, and the rating going in.
+  const from = Number(process.env.DUEL_DIAG2) || 0;
+  for (const k of KINDS.filter((x) => x.group === "heldTop" || x.group === "cheatTop")) {
+    const subs = all.filter((c) => c.kind === k);
+    const ev: number[] = [];
+    const rs: number[] = [];
+    for (const c of subs)
+      c.played.forEach((p) => {
+        if (!p.input.above) return;
+        const g = gameOf(p);
+        ev.push(duelFastGame({ ...g, moves: g.moves.filter((m) => m.ply >= from) }).all);
+        rs.push(p.input.rating! + 2 * Math.min(p.input.rd ?? 350, RANKED_1V1.rating.minRd));
+      });
+    const mean = ev.reduce((a, b) => a + b, 0) / Math.max(1, ev.length);
+    const sd = Math.sqrt(ev.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, ev.length));
+    const q = (f: number) => [...ev].sort((a, b) => a - b)[Math.floor(f * (ev.length - 1))] ?? NaN;
+    console.log(`${k.name.slice(0, 70).padEnd(70)} n ${ev.length} mean ${mean.toFixed(2)} sd ${sd.toFixed(2)} p99 ${q(0.99).toFixed(1)} top ${Math.round(rs.reduce((a, b) => a + b, 0) / Math.max(1, rs.length))}`);
   }
   process.exit(0);
 }
@@ -616,7 +678,7 @@ if (process.env.DUEL_COMPOSITE) {
   const dd = withSet(`human.blend=${blendS ?? D.human.blend}`);
   const q = (xs: number[], f: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(f * xs.length))]!;
   const gameEv = (c: Career, i: number) => {
-    const g = c.games[i]!;
+    const g = gameOf(c.played[i]!);
     const level = duelGameLevel(g, dd);
     const counted = g.moves.filter((m) => duelSkip(m) === null);
     const rs = counted.map((m) => duelMoveRatio(m, level, dd));
@@ -636,7 +698,7 @@ if (process.env.DUEL_COMPOSITE) {
     const one: number[] = [];
     const five: number[] = [];
     for (const c of subs) {
-      const per = c.games.slice(0, 10).map((_, i) => gameEv(c, i));
+      const per = c.played.slice(0, 10).map((_, i) => gameEv(c, i));
       for (const x of per) one.push(Math.max(0, duelMixture(x.rs).evidence - Math.max(0, x.lift)));
       const f = per.slice(0, 5);
       five.push(Math.max(0, duelMixture(f.flatMap((x) => x.rs)).evidence - Math.max(0, f.reduce((t, x) => t + x.lift, 0))));
@@ -663,7 +725,7 @@ function withSet(spec: string, base: DuelSettings = D): DuelSettings {
     const keys = path!.split(".");
     let o = d as Record<string, unknown>;
     for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
-    o[keys.at(-1)!] = value!.startsWith("[") ? JSON.parse(value!) : Number(value);
+    o[keys.at(-1)!] = value!.startsWith("[") ? JSON.parse(value!) : Number.isNaN(Number(value)) ? value : Number(value);
   }
   return d as unknown as DuelSettings;
 }
@@ -692,14 +754,14 @@ const byKind = (subs: Scored[]) => {
   for (const s of subs) m.set(s.kind, [...(m.get(s.kind) ?? []), s]);
   return m;
 };
-const score = (subs: Career[], d: DuelSettings) => subs.map((c) => levels(c, d));
+const score = (subs: Career[], d: DuelSettings, deepOn = !NO_DEEP) => subs.map((c) => levels(c, d, deepOn));
 /** Honest flags per 1,000 within their career (30 games, an improver's 100), for a group. */
 function honestRate(scored: Scored[], group: Kind["group"]): { rate: number; worst: number; worstName: string; fast: number } {
   const g = scored.filter((s) => s.kind.group === group);
   let worst = 0;
   let worstName = "";
   for (const [k, subs] of byKind(g)) {
-    const r = within(subs, subs[0]!.games.length);
+    const r = within(subs, subs[0]!.played.length);
     if (r > worst) {
       worst = r;
       worstName = k.name;
@@ -721,8 +783,22 @@ if (process.env.DUEL_GRID) {
       const how = (["fast", "games"] as const).map((w) => `${w} ${per1000(sc.filter((x) => x.kind.group === "held" && x.how === w).length / n)}`).join("/");
       parts.push(`held ${per1000(held.rate)} of ${n} (worst ${per1000(held.worst)}; ${how}; watch ${per1000(sc.filter((x) => x.kind.group === "held" && x.levels.at(-1) !== "none").length / n)})`);
     }
-    for (const [k, g] of bk) if (k.group === "heldMore" || k.group === "heldTop") parts.push(`${k.name.replace("Stockfish's limited strength ", "").replace(" (held out)", "").slice(0, 40)} ${per1000(within(g, g[0]!.games.length))} (w ${per1000(watchWithin(g, g[0]!.games.length))}, srv ${(g.reduce((t, x) => t + x.checked, 0) / g.length).toFixed(2)})`);
+    for (const [k, g] of bk) if (k.group === "heldMore" || k.group === "heldTop") parts.push(`${k.name.replace("Stockfish's limited strength ", "").replace(" (held out)", "").slice(0, 40)} ${per1000(within(g, g[0]!.played.length))} (w ${per1000(watchWithin(g, g[0]!.played.length))}, deep ${(g.reduce((t, x) => t + x.checked, 0) / g.length).toFixed(2)})`);
     if (has("honest")) parts.push(`people ${per1000(honestRate(sc, "honest").rate)}`);
+    // (Mistakes against those a person at their level makes, first 10 games: the held-out's 1st and 0.1th percentiles, and each engine
+    // kind's share below them.)
+    if (has("held") && has("cheat")) {
+      const hz = sc.filter((x) => x.kind.group === "held").map((x) => x.missZ).filter((z): z is number => z !== null);
+      const q1 = quant(hz, 0.01);
+      const q01 = quant(hz, 0.001);
+      const below = (name: string, q: number) => {
+        const x = get(name);
+        const zs = (x ?? []).map((y) => y.missZ).filter((z): z is number => z !== null);
+        return zs.length ? pct(zs.filter((z) => z < q).length / zs.length) : "–";
+      };
+      const ks = ["The engine's 2nd or 3rd choice every move, settled at 1500", "Engine on 30% of moves, settled at 1500", "Engine on 40% of moves, settled at 1500", "Engine every move, settled at 1500", "Engine at critical moments only (where a person at their level goes wrong), settled at 1500"];
+      parts.push(`mistakes z: held p1 ${q1.toFixed(2)} p0.1 ${q01.toFixed(2)}; below p1/p0.1: ${ks.map((k) => `${k.replace(", settled at 1500", "").replace(" (where a person at their level goes wrong)", "").slice(0, 24)} ${below(k, q1)}/${below(k, q01)}`).join(", ")}`);
+    }
     if (has("stress")) parts.push(`stress ${per1000(honestRate(sc, "stress").rate)}`);
     const rate = (name: string, n: number) => {
       const g = get(name);
@@ -736,7 +812,7 @@ if (process.env.DUEL_GRID) {
     if (has("cheatTop"))
       for (const k of KINDS.filter((x) => x.group === "cheatTop")) {
         const g = get(k.name)!;
-        parts.push(`${k.name.replace("Engine every move, ", "").replace("settled at ", "").replace(" (where a person at their level goes wrong)", "")} ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(g, n))).join("/")} (w5 ${pct(watchWithin(g, 5))}, srv ${pct(g.filter((x) => x.how === "server").length / g.length)})`);
+        parts.push(`${k.name.replace("Engine every move, ", "").replace("settled at ", "").replace(" (where a person at their level goes wrong)", "")} ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(g, n))).join("/")} (w5 ${pct(watchWithin(g, 5))}, deep ${pct(g.filter((x) => x.how === "deep").length / g.length)})`);
       }
     for (const k of KINDS.filter((x) => x.group === "climb")) {
       const g = get(k.name);
@@ -763,83 +839,218 @@ const hHeld = honestRate(sc, "held");
 const hStress = honestRate(sc, "stress");
 const nHeld = sc.filter((s) => s.kind.group === "held").length;
 const g = (name: string) => [...bk.entries()].find(([k]) => k.name === name)![1];
-const careerOf = (x: Scored[]) => x[0]!.games.length;
-/** A held-out row's reviews and watches per 1,000 over its career. */
+const careerOf = (x: Scored[]) => x[0]!.played.length;
+/** A rate per 1,000 with its 95% range (Wilson's): k of n. */
+function range(k: number, n: number): string {
+  const z = 1.96;
+  const c = (k + (z * z) / 2) / (n + z * z);
+  const h = (z * Math.sqrt((k * (n - k)) / n + (z * z) / 4)) / (n + z * z);
+  return `${per1000(k / n)} (${(1000 * Math.max(0, c - h)).toFixed(1)} to ${(1000 * Math.min(1, c + h)).toFixed(1)})`;
+}
+const flagged = (x: Scored[], n = careerOf(x)) => x.filter((s) => s.flagAt >= 0 && s.flagAt < n).length;
+/** A held-out row's reviews (with the range) and watches per 1,000 over its career. */
 const heldRow = (name: string) => {
   const x = g(name);
-  return `${per1000(within(x, careerOf(x)))} reviewed (${per1000(watchWithin(x, careerOf(x)))} at watch)`;
+  return `${range(flagged(x), x.length)} reviewed (${per1000(watchWithin(x, careerOf(x)))} at watch)`;
 };
 const IMPROVE_FAST = "Stockfish's limited strength improving 1300 to 1800 over 50 games, then on (held out)";
 const IMPROVE_SLOW = "Stockfish's limited strength improving 1500 to 1800 over 100 games (held out)";
 const RETURNING = "Stockfish's limited strength at 1800 on an account settled at 1400 (held out: a returning player)";
-const SEEDED_HELD = [[2000, 2100]].map(([seed, l]) => ({ seed: seed!, l: l!, name: `Stockfish's limited strength at ${l} on a new account seeded at ${seed} (held out)` }));
+const SEEDED_HELD = "Stockfish's limited strength at 2100 on a new account seeded at 2000 (held out)";
+const PREP_NAME = (l: number) => `Stockfish's limited strength at ${l} with engine-checked preparation (their first ${PREP_MOVES} moves after the book), settled (held out)`;
 const CRIT = "Engine at critical moments only (where a person at their level goes wrong), settled at 1500";
 const SECOND = "The engine's 2nd or 3rd choice every move, settled at 1500";
+const barText = (b: { start: number; step: number }) => `${b.start} over one game, ${b.step} more for each game after (${[2, 3, 5, 10].map((k) => `${duelAboveBar(b, k)} over ${k}`).join(", ")})`;
 
-out("# Fair play in ranked 1 v 1: simulated engine users and honest players (v3: past Maia's range, and part-timers)");
+out("# Fair play in ranked 1 v 1: simulated engine users and honest players (v4: simplified)");
 out();
-out(`Generated by \`packages/sim/scripts/fairplay-duel-sim.ts\` (${Math.round(N_HONEST * HELD_X).toLocaleString("en-US")} held-out people of each kind, ${N_HONEST.toLocaleString("en-US")} of each other honest kind, ${N_CHEAT.toLocaleString("en-US")} engine users of each type; ${GAMES} ranked games each, ${LONG_GAMES} for climbers and improvers). Every game is checked and scored by the server's own code (core \`duel-fairplay.ts\`, \`FAIRPLAY.duel\` in settings.ts). The decisions: \`docs/decisions/2026-12-01-duel-detection-v2.md\`, \`docs/decisions/2026-12-01-duel-detection-top.md\`.`);
+out(`Generated by \`packages/sim/scripts/fairplay-duel-sim.ts\` (${(Math.round(N_HONEST * HELD_X) * SEEDS.length).toLocaleString("en-US")} held-out people of each kind, ${(N_HONEST * SEEDS.length).toLocaleString("en-US")} of each other honest kind, ${(N_CHEAT * SEEDS.length).toLocaleString("en-US")} engine users of each type; ${GAMES} ranked games each, ${LONG_GAMES} for climbers and improvers; ${SEEDS.length === 1 ? `one draw of the people (seed ${SEEDS[0]})` : `${SEEDS.length} draws of the people pooled (seeds ${SEEDS.join(" and ")}), so no number rests on the draw the bars were chosen on`}). Every game is checked and scored by the server's own code (core \`duel-fairplay.ts\`, \`FAIRPLAY.duel\` in settings.ts). Each honest number has its 95% range beside it: the sample is a few hundred people a kind, so a rate of 5 per 1,000 is 3 people. The decisions: \`docs/decisions/2026-12-01-duel-detection-v2.md\`, \`-top.md\`, \`-simplify.md\`.`);
 out();
 const at0 = lines.length;
 out("## How it's simulated");
 out();
-out(`- **Positions:** the fair-play bank (\`fairplay-bank.ts\`, ${positions.length.toLocaleString("en-US")} positions in ${bankGames.length} games), each judged by the browser engine's search at the game's budget (top 8 and any other move picked): what both players' devices run on a finished game. A game joins one side of a bank game to the moves after the book of another's: about 24 counted moves a side, a real blitz game's.`);
-out(`- **The honest number** is the **held-out** one: people who pick as Stockfish's own limited strength does (\`src/skill.ts\`, v1's honest players), another model of people than Maia, the one that scores them, so it measures how the check behaves when people don't play like Maia (real people don't, each in their own way). The bars are set on the held-out people at a steady level, settled and new. The other held-out rows are people improving, returning stronger than their rating, and playing past Maia's range (2400 to 2800, settled or new accounts seeded high: the honest number for the \`above\` bars). **People drawn from Maia** are listed last and never as the honest number: Maia scoring its own picks reads them as people by construction (a model's own samples read as its own), so their 0 is circular. **Stress cases:** Maia's likeliest move every time, Maia's people far from their rating.`);
-out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100; the program reads it at the exact level). The level is who they were going in (core \`duelAnchor\`): the lower of their rating now plus ${H.anchor.rdTimes} deviations and their rating ${H.anchor.games} games before (plus its ${H.anchor.rdTimes} deviations then) plus ${H.anchor.growth}; a new account's 1500 ± 350 reads as a 2200. Past ${H.levelMax} (Maia's range, decided with a settled deviation: from about 2380, a new account seeded high from other modes too) the game is read at ${H.levelMax} and only its own bars read it (below, "Past Maia's range"). A game read below the top of their rating, held down by their rating ${H.anchor.games} games before (an improver's, or a returning player's), counts toward a watch only.`);
-out(`- **Engine users** copy a stronger engine than the judge (the bank's full-network engine at 1M nodes, its top move 85% of the time, else its second), as a real cheater's app is never our judge: near the judge's best ${pct(cheatProfile[0]!)} of the time, good ${pct(cheatProfile[1]!)}, a mistake ${pct(cheatProfile[2]!)} (fitted here: \`duel.cheat\` best ${JSON.stringify(cheatBest)}, good ${JSON.stringify(cheatGood)}; in settings ${JSON.stringify(D.cheat.best)}, ${JSON.stringify(D.cheat.good)}). Their own moves are Maia's at their level.`);
-out(`- **The engine server past Maia's range:** its check (the full network at ${FAIRPLAY.deep.nodes.toLocaleString("en-US")} nodes over every legal move) is emulated on the bank's counted positions (\`fairplay-duel-deep.ts\`: Stockfish 19's WebAssembly build at the same nodes over the moves anyone here plays or Maia prices; the server runs 17.1 natively, so its numbers differ in detail). Engine users are near its best ${pct(serverProfile[0]!)} of the time, good ${pct(serverProfile[1]!)}, a mistake ${pct(serverProfile[2]!)} (fitted: \`duel.cheatServer\` best ${JSON.stringify(serverBest)}, good ${JSON.stringify(serverGood)}; in settings ${JSON.stringify(D.cheatServer.best)}, ${JSON.stringify(D.cheatServer.good)}). Their engine is the same family as the emulated server (Stockfish's full network), so a real cheater's engine agrees with ours less than this: the catch past the range is the optimistic side; held-out people's numbers don't depend on it. Once a player past the range is at watch, the games the verdict names (\`deepFirst\`, the newest ${D.above.serverGames}) and every later game are read as its check reads them, each assumed checked before their next game (production sends them at tier 0; the schedule takes a side in about 45 minutes, and 1 v 1's ${D.server.daily} searches a day are about ${(D.server.daily / 100).toFixed(1)} sides). Within the range the server isn't modeled: the devices' numbers stand, as in the reports before.`);
+out(`- **Positions:** the fair-play bank (\`fairplay-bank.ts\`, ${positions.length.toLocaleString("en-US")} positions in ${bankGames.length} games), each judged by the browser engine's search at the game's budget (top 8 and any other move picked): what both players' devices run on a finished game, and what our residents' program runs on any ply they didn't agree on. A game joins one side of a bank game to the moves after the book of another's: about 24 counted moves a side, a real blitz game's. Every ply is scored by someone, so a device that stops or never sends its numbers changes nothing here.`);
+out(`- **The honest number** is the **held-out** one: people who pick as Stockfish's own limited strength does (\`src/skill.ts\`, v1's honest players), another model of people than Maia, the one that scores them. The bars are set on the held-out people at a steady level, settled and new. The other held-out rows are people improving, returning stronger than their rating, new accounts seeded high, players with engine-checked opening preparation (their first ${PREP_MOVES} moves after the book, every game, are the strong engine's), and players past Maia's range (2400 to 2900). **People drawn from Maia** are listed last and never as the honest number: Maia scoring its own picks reads them as people by construction. **Stress cases:** Maia's likeliest move every time, Maia's people far from their rating.`);
+out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100). In a ply whose judge's top ${H.fullTop} are all near the best or good, Maia's moves of ${pct(H.scoreChance)} or more the judge didn't score are scored first (below, "Unscored moves"). The level is who they were going in (core \`duelAnchor\`); past ${H.levelMax} (from about 2380) the game is read at ${H.levelMax} and only its own bars read it. A game read below the top of their rating, held down by their rating ${H.anchor.games} games before, counts toward a watch only.`);
+out(`- **Engine users** copy a stronger engine than the judge (the bank's full-network engine at 1M nodes, its top move 85% of the time, else its second): near the judge's best ${pct(cheatProfile[0]!)} of the time, good ${pct(cheatProfile[1]!)}, a mistake ${pct(cheatProfile[2]!)} (fitted here: \`duel.cheat\` best ${JSON.stringify(cheatBest)}, good ${JSON.stringify(cheatGood)}; in settings ${JSON.stringify(D.cheat.best)}, ${JSON.stringify(D.cheat.good)}). Their own moves are Maia's at their level.`);
+out(`- **The deep check** (the full network at ${FAIRPLAY.deep.nodes.toLocaleString("en-US")} nodes on our residents' host, one search a position over ${D.deep.group} moves: the move played, the judge's best, the moves Maia gives a person at the level ${pct(D.deep.realChance)} or more, then her next likeliest) is emulated on the bank (\`fairplay-duel-deep.ts\`: the same WebAssembly build, which searched these moves in groups of up to 8 with others). Once a player is at watch, every later game and, past Maia's range, the game the verdict names are read by it too, each assumed read before their next game. Within Maia's range its read replaces the devices' for that game; past the range the game is read both ways and the higher level stands. Reported games, upsets and new accounts, which production also sends, aren't modeled. Its engine and the sim's cheater are both Stockfish's full network, so the catch on its read is the optimistic side. A Maia move the emulation didn't search is missing from the group and its chance reads as a mistake's, which makes honest moves near the best read a little more like an engine's than production would.`);
 out(`- **Results and ratings:** each game's result is drawn from Elo's expected score between the player's strength that game and an honest opponent paired within 150 of their rating (10% draws between equals); the hidden rating moves by Glicko-1. An engine user's strength is an assumption: ${ENGINE} on every move; their own plus that share of the way to ${ENGINE} on part of them; a climber's 1200 + 2000 × its share.`);
-out(`- **Flagged** below is review (a person decides; their rank held), all detection does in 1 v 1. Three ways there: **the fast path** (one game's evidence ${D.fast.one}+ over ${D.fast.minCounted}+ agreed counted moves, or the newest two in a row ${D.fast.two}+); **past Maia's range**, their own bars (below); **over the games** (the strongest run of the newest ${D.windowGames}: evidence ${D.levels.evidenceMin} and ${D.levels.review} of the evidence's points, ${D.minGames}+ games). Accuracy, results, the climb's points and the look-back raise a watch only (a person weighs them on the case page), so the look-back isn't read here: a career here never falls back from a watch. **Watch** is from ${D.levels.watch} points with ${D.levels.watchEvidence} evidence.`);
-out("- **Clock use** isn't simulated: there are no real 1 v 1 times here, honest or not, to show it separates (below).");
+out(`- **Flagged** below is review (a person decides; their rank held). Three ways there, the evidence alone deciding: **the fast path** (one game's evidence ${D.fast.one}+ over ${D.fast.minCounted}+ counted moves, or the newest two in a row ${D.fast.two}+); **past Maia's range**, every run of their games there against its own bar (below); **over the games** (the strongest run of the newest ${D.windowGames}: evidence ${D.levels.review}, ${D.minGames}+ games). **Watch** is from ${D.levels.watch}. Accuracy, results, the climb, mistakes and page switches are facts on the case page, never points, so the sim doesn't read them.`);
+out("- **Clock use and page switches** aren't simulated: there are no real 1 v 1 times or switches here, honest or not (below).");
 out();
 
 out("## Honest players: reviews per 1,000");
 out();
-out(`| Person | Group | Review within 10 games | Within their career | Of them by the fast path | Of them past Maia's range | Watch within their career | Rating at the end (median) |`);
-out("| --- | --- | --- | --- | --- | --- | --- | --- |");
+out(`| Person | Group | Review within 10 games | Within their career (95% range) | Of them by the fast path | Of them past Maia's range | Of them on the deep check's read | Watch within their career | Games the deep check read (mean) | Rating at the end (median) |`);
+out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 const groupName: Record<string, string> = { held: "held out, steady", heldMore: "held out", heldTop: "held out, past Maia's range", honest: "Maia's own (circular)", stress: "stress" };
 for (const grp of ["held", "heldMore", "heldTop", "stress", "honest"] as const)
   for (const [k, x] of bk) {
     if (k.group !== grp) continue;
     const n = careerOf(x);
-    out(`| ${k.name}${n !== GAMES ? ` (${n} games)` : ""} | ${groupName[grp]} | ${per1000(within(x, 10))} | ${per1000(within(x, n))} | ${per1000(x.filter((s) => s.how === "fast").length / x.length)} | ${per1000(x.filter((s) => s.how === "above" || s.how === "server").length / x.length)} | ${per1000(watchWithin(x, n))} | ${Math.round(median(x.map((s) => s.ratings.at(-1)!)))} |`);
+    out(`| ${k.name}${n !== GAMES ? ` (${n} games)` : ""} | ${groupName[grp]} | ${per1000(within(x, 10))} | ${range(flagged(x), x.length)} | ${per1000(x.filter((s) => s.how === "fast").length / x.length)} | ${per1000(x.filter((s) => s.how === "above").length / x.length)} | ${per1000(x.filter((s) => s.how === "deep").length / x.length)} | ${per1000(watchWithin(x, n))} | ${(x.reduce((t, s) => t + s.checked, 0) / x.length).toFixed(2)} | ${Math.round(median(x.map((s) => s.ratings.at(-1)!)))} |`);
   }
 out();
-out(`Held out, steady (Stockfish's limited strength at 1500 to 2100, settled and new): **${per1000(hHeld.rate)} per 1,000** reviewed within ${GAMES} games (${nHeld.toLocaleString("en-US")} people; the worst kind ${per1000(hHeld.worst)}). Stress cases: ${per1000(hStress.rate)} (the worst ${per1000(hStress.worst)}: ${hStress.worstName}). People drawn from Maia: ${per1000(hIn.rate)}, circular as said above.`);
+const heldAll = sc.filter((s) => s.kind.group === "held");
+out(`Held out, steady (Stockfish's limited strength at 1500 to 2100, settled and new): **${range(heldAll.filter((s) => s.flagAt >= 0).length, heldAll.length)} per 1,000** reviewed within ${GAMES} games (${nHeld.toLocaleString("en-US")} people; the worst kind ${per1000(hHeld.worst)}). Stress cases: ${per1000(hStress.rate)} (the worst ${per1000(hStress.worst)}: ${hStress.worstName}). People drawn from Maia: ${per1000(hIn.rate)}, circular as said above.`);
 out();
 
 out("## Engine users: flagged for review within N games");
 out();
-out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Median games | Watch within 5 | By the fast path | By the engine server's check |");
+out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Median games | Watch within 5 | By the fast path | On the deep check's read |");
 out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const [k, x] of bk) {
   if (k.group !== "cheat" && k.group !== "cheatTop") continue;
-  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(x, n))).join(" | ")} | ${gamesTo(x)} | ${pct(watchWithin(x, 5))} | ${pct(x.filter((s) => s.how === "fast").length / x.length)} | ${pct(x.filter((s) => s.how === "server").length / x.length)} |`);
+  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(x, n))).join(" | ")} | ${gamesTo(x)} | ${pct(watchWithin(x, 5))} | ${pct(x.filter((s) => s.how === "fast").length / x.length)} | ${pct(x.filter((s) => s.how === "deep").length / x.length)} |`);
 }
 out();
-// Past Maia's range (Dec 1, top players).
+
+// Past Maia's range, with the devices-only floor (the #1126 review's S4: a cheater who plays faster than the deep check reads).
 const tops = [...bk.entries()].filter(([k]) => k.group === "heldTop");
 const topNames = TOP_RATINGS.map((r) => `Engine every move, settled at ${r}`);
 const topCheats = [...bk.entries()].filter(([k]) => k.group === "cheatTop");
-const tbl = (t: readonly (readonly [number, number])[]) => t.map(([k, b]) => `${b} over ${k === 1 ? "one game" : `${k} in a row`}`).join(", ");
+const floorKinds = KINDS.filter((k) => k.group === "cheatTop" || k.group === "heldTop");
+const floor = byKind(score(all.filter((c) => floorKinds.includes(c.kind)), set.d, false));
 out("## Past Maia's range");
 out();
-out(`A player whose rating plus 2 settled deviations is past ${H.levelMax} (about 2380) is measured against a weaker person than they are, so an honest player's evidence grows with their games there (held-out people at 2700 read about ${Math.round(median(g("Stockfish's limited strength at 2700, settled (held out)").map((s) => s.games.reduce((t, x) => t + duelFastGame(x).agreed, 0) / s.games.length)) * 10) / 10} a game on the devices' numbers). Their games count only toward their own bars, the newest of them in a row, their agreed moves together: a review from ${tbl(D.above.review)} on the devices' numbers; from ${tbl(D.above.server)} when the engine server checked every game of the run; a watch from ${tbl(D.above.watch)}, and at watch the newest ${D.above.serverGames} of those games go to the engine server first. #1120 had one game's bars only (a review from 16): engine users on every move settled at 2400 were reviewed 3% after game 1, 6% within 5 games and 13% within 30.`);
+const ev2700 = (() => {
+  const x = g("Stockfish's limited strength at 2700, settled (held out)").slice(0, 200);
+  return Math.round(median(x.map((s) => gamesOf(s).reduce((t, gm) => t + duelFastGame(gm).all, 0) / s.played.length)) * 10) / 10;
+})();
+out(`A player whose rating plus 2 settled deviations is past ${H.levelMax} (about 2380) is measured against a weaker person than they are, so an honest player's evidence grows with their games there (held-out people at 2700 read about ${ev2700} a game on the devices' numbers). Their games count only toward their own bars, every run of their games there in a row, their moves together: a review from ${barText(D.above.review)} on the devices' numbers; from ${barText(D.above.deep)} when the deep check read every game of the run; a watch from ${barText(D.above.watch)}. At watch there, the newest game the deep check hasn't read goes to it (tier 1, once a watch), and their new games do (tier 0). A run of 4 games has a bar now (the table had none between 3 and 5).`);
 out();
-out("| Held-out person | Reviewed within 30 games (per 1,000) | Of them on the engine server's check | At watch (per 1,000) | Games the engine server checked a person (mean) | People it checked any (per 1,000) |");
+out("| Held-out person | Reviewed within their career (per 1,000, 95% range) | Of them on the deep check's read | Devices only (the floor) | At watch (per 1,000) | Games the deep check read (mean) |");
 out("| --- | --- | --- | --- | --- | --- |");
-for (const [k, x] of tops) out(`| ${k.name.replace(" (held out)", "")} | ${per1000(within(x, careerOf(x)))} | ${per1000(x.filter((s) => s.how === "server").length / x.length)} | ${per1000(watchWithin(x, careerOf(x)))} | ${(x.reduce((t, s) => t + s.checked, 0) / x.length).toFixed(2)} | ${per1000(x.filter((s) => s.checked > 0).length / x.length)} |`);
+for (const [k, x] of tops) {
+  const f = floor.get(k)!;
+  out(`| ${k.name.replace(" (held out)", "")} | ${range(flagged(x), x.length)} | ${per1000(x.filter((s) => s.how === "deep").length / x.length)} | ${per1000(flagged(f) / f.length)} | ${per1000(watchWithin(x, careerOf(x)))} | ${(x.reduce((t, s) => t + s.checked, 0) / x.length).toFixed(2)} |`);
+}
 out();
-out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Watch within 2 | Games the engine server checked before the review (median) |");
+out("| Engine user | After 1 | 2 | 3 | 5 | 10 | 30 | Devices only (the floor): within 5 / 10 / 30 | Games the deep check read before the review (median) |");
 out("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const [k, x] of topCheats) {
   const before = x.filter((s) => s.flagAt >= 0).map((s) => s.checked);
-  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(x, n))).join(" | ")} | ${pct(watchWithin(x, 2))} | ${before.length ? median(before) : "–"} |`);
+  const f = floor.get(k)!;
+  out(`| ${k.name} | ${[1, 2, 3, 5, 10, 30].map((n) => pct(within(x, n))).join(" | ")} | ${[5, 10, 30].map((n) => pct(within(f, n))).join(" / ")} | ${before.length ? median(before) : "–"} |`);
 }
 out();
 const topHonest = tops.flatMap(([, x]) => x);
-out(`Held out past the range: **${per1000(topHonest.filter((s) => s.flagAt >= 0).length / topHonest.length)} per 1,000** reviewed within 30 games (${topHonest.length.toLocaleString("en-US")} people; the worst kind ${per1000(Math.max(...tops.map(([, x]) => within(x, careerOf(x)))))}), ${per1000(topHonest.filter((s) => watchWithin([s], careerOf([s])) > 0).length / topHonest.length)} at watch; the engine server checked ${(topHonest.reduce((t, s) => t + s.checked, 0) / topHonest.length).toFixed(2)} of each one's games on average. Engine users on every move settled at 2400 to 2700: ${topNames.map((n) => `${n.replace("Engine every move, settled at ", "")} ${pct(within(g(n), 5))}`).join(", ")} reviewed within 5 games. A cheater playing faster than the engine server checks (1 v 1's ${D.server.daily} searches a day are about ${(D.server.daily / 100).toFixed(1)} sides, shared with disputes and reports) waits for it: the review comes in days, not games.`);
+const topFloor = tops.flatMap(([k]) => floor.get(k)!);
+out(`Held out past the range: **${range(topHonest.filter((s) => s.flagAt >= 0).length, topHonest.length)} per 1,000** reviewed within their careers (${topHonest.length.toLocaleString("en-US")} people; the worst kind ${per1000(Math.max(...tops.map(([, x]) => within(x, careerOf(x)))))}), ${per1000(topHonest.filter((s) => watchWithin([s], careerOf([s])) > 0).length / topHonest.length)} at watch; on the devices' numbers alone ${per1000(topFloor.filter((s) => s.flagAt >= 0).length / topFloor.length)}. Engine users on every move settled at 2400 to 2700, within 5 games: ${topNames.map((n) => `${n.replace("Engine every move, settled at ", "")} ${pct(within(g(n), 5))}`).join(", ")}; on the devices' numbers alone (the floor, a cheater who plays faster than the deep check reads): ${topNames.map((n) => `${n.replace("Engine every move, settled at ", "")} ${pct(within(floor.get(KINDS.find((k) => k.name === n)!)!, 5))}`).join(", ")}.`);
 out();
+
+// The deep check's queue (the brief's item 3): from the honest careers, how many sides a watch sends it.
+const sideCost = (() => {
+  const sample = all.filter((c) => c.kind.group === "held").slice(0, 100).flatMap((c) => c.played.slice(0, 5));
+  return sample.reduce((t, p) => t + deepOf(p).filter((m) => duelSkip(m) === null).length, 0) / sample.length;
+})();
+const SEARCH_S = 7.6;
+const readShare = (grp: Kind["group"]) => {
+  const x = sc.filter((s) => s.kind.group === grp);
+  return x.reduce((t, s) => t + s.checked, 0) / x.reduce((t, s) => t + s.played.length, 0);
+};
+const steadyShare = readShare("held");
+const moreShare = readShare("heldMore");
+const DAILY = 500;
+const GAMES_A_DAY = 4;
+const sidesDay = DAILY * GAMES_A_DAY;
+const assumedOther = 0.06;
+const deepSides = Math.round(sidesDay * (0.8 * steadyShare + 0.2 * moreShare + assumedOther));
+const cpuS = deepSides * sideCost * SEARCH_S;
+out("## The deep check's queue");
+out();
+out(`Who it reads: tier 0 reported games and the new games of a player at watch or review, tier 1 a watched player's other games, the verdict's ask past Maia's range and upsets, tier 2 new accounts and fast risers. In the careers above, a watch sends it ${pct(steadyShare)} of a steady held-out player's games and ${pct(moreShare)} of an improver's or returning player's. A side has about ${sideCost.toFixed(0)} counted positions, one search each.`);
+out();
+out(`- **At ${DAILY} daily players** playing ${GAMES_A_DAY} ranked games each (${sidesDay.toLocaleString("en-US")} sides a day), four in five steady and one in five improving or returning, with another ${pct(assumedOther)} of sides for reports, upsets and new accounts (an assumption: the sim doesn't play them): **about ${deepSides} sides a day**.`);
+out(`- **On our residents' host:** a search is about ${SEARCH_S} s of one vCPU (the full network at 2,000,000 nodes in Node's WebAssembly, measured here), so a side is about ${((sideCost * SEARCH_S) / 60).toFixed(1)} minutes: ${deepSides} sides is ${(cpuS / 3600).toFixed(1)} vCPU-hours a day, **$${(cpuS * 0.00002).toFixed(2)} a day** at Containers' $0.00002 a vCPU-second, and one vCPU reads about ${Math.round(86_400 / (sideCost * SEARCH_S))} sides a day. It keeps up with one vCPU beside the residents' judge and Maia's pricing (the host needs \`standard-3\`, 2 vCPU, once the residents and the judging take the first).`);
+out(`- **On the engine server:** its 250 searches a day for 1 v 1 were about 2.5 sides at every legal move (about 100 searches a side); one group of ${D.deep.group} a position makes a side about ${sideCost.toFixed(0)} searches, so about ${Math.round(250 / sideCost)} sides a day, at about ${((4.5 * sideCost) / 100).toFixed(1)}¢ a side (the first decision's 4.5¢ for 100 searches): ${deepSides} sides would be about $${((deepSides * 4.5 * sideCost) / 10_000).toFixed(2)} a day and ${Math.round(deepSides * sideCost).toLocaleString("en-US")} searches, ${deepSides * sideCost > 3000 ? "past" : "within"} its ${(3000).toLocaleString("en-US")} a day for every mode.`);
+{
+  const launchCpu = sidesDay * sideCost * SEARCH_S;
+  out(`- **At launch** nearly every account is new (fewer than ${D.deep.newGames} games), so every side waits at tier 2: about ${sidesDay.toLocaleString("en-US")} sides a day at ${DAILY} players, for each account's first ${(D.deep.newGames / GAMES_A_DAY).toFixed(1)} days. Reading them all is ${(launchCpu / 3600).toFixed(0)} vCPU-hours a day (US$ ${(launchCpu * 0.00002).toFixed(2)}), about ${Math.ceil(launchCpu / 86_400)} vCPUs. One vCPU reads about ${Math.round(86_400 / (sideCost * SEARCH_S))} a day, so most of tier 2 goes unread then: a tier 2 or 3 wait ends ${D.deep.waitDays} days after its game (the devices' numbers stand; the #1127 review's S5), and reported games and watched or reviewed players' (tiers 0 and 1) always come first.`);
+}
+out(`- **The call:** the residents' host, about ${((4.5 * sideCost) / 100 / ((sideCost * SEARCH_S * 0.00002) * 100)).toFixed(0)} times cheaper a side and with room to grow by adding a vCPU. The engine server keeps the crowd's deep re-check.`);
+out();
+
+// The deep read within Maia's range (the #1127 review's S2): "replace" (settings.ts) against "higher" (#1127 before), the same careers.
+{
+  const higherD: DuelSettings = { ...D, deep: { ...D.deep, inRange: "higher" } };
+  const inRangeKinds = all.filter((c) => c.kind.group === "held" || c.kind.group === "heldMore" || c.kind.group === "cheat");
+  const hi = byKind(score(inRangeKinds, higherD));
+  const honestKind = (k: Kind) => k.group === "held" || k.group === "heldMore";
+  const cell = (k: Kind, x: Scored[]) => (honestKind(k) ? range(flagged(x), x.length) : `${pct(within(x, 5))} / ${pct(within(x, 30))}`);
+  out("## The deep read within Maia's range");
+  out();
+  out(`Within Maia's range the deep check's numbers replace the devices' for the games it read (\`deep.inRange\` "replace", as main's server check did: the #1127 review's S2). Keeping the higher of the two reads instead ("higher", what #1127 first did), scored on the same careers: honest people reviewed per 1,000 within their careers, engine users flagged within 5 / 30 games.`);
+  out();
+  out("| Kind | Replace (settings.ts) | Higher |");
+  out("| --- | --- | --- |");
+  for (const [k, x] of hi) out(`| ${k.name} | ${cell(k, g(k.name))} | ${cell(k, x)} |`);
+  out();
+}
+
+// Unscored moves (the brief's item 4): Maia's chance on moves the judge never scored, over the bank's counted positions.
+{
+  const lv = [1100, 1500, 1900, 2300, 2500];
+  const rows: { full: boolean; out: number[]; sound: number[] }[] = [];
+  for (const pos of positions) {
+    const probe: DuelMove = { ply: pos.ply, move: pos.best, best: pos.best, loss: 0, rank: 1, bestExp: pos.bestExp, gap: pos.gap, near: pos.near, legal: pos.legal, ...(pos.recapture ? { recapture: true } : {}), thinkMs: 0 };
+    if (duelSkip(probe) !== null) continue;
+    const scored = new Set(pos.top);
+    const full = pos.cls.near.size + pos.cls.good.size >= H.fullTop && pos.legal > H.fullTop;
+    const o: number[] = [];
+    const sd: number[] = [];
+    for (const l of lv) {
+      let a = 0;
+      let b = 0;
+      for (const [m, p] of pos.mg[l] ?? []) {
+        if (scored.has(m)) continue;
+        a += p;
+        const e = pos.exp.get(m);
+        if (e !== undefined && (pos.bestExp - e) * 100 <= D.goodLoss) b += p;
+      }
+      o.push(a);
+      sd.push(b);
+    }
+    rows.push({ full, out: o, sound: sd });
+  }
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const over = (xs: number[]) => xs.filter((x) => x > 0.2).length / Math.max(1, xs.length);
+  const fullN = rows.filter((r) => r.full).length;
+  out("## Unscored moves");
+  out();
+  out(`The judge scores its top 8 and the move played; the human-move check sums Maia's chances over the scored moves near the best and good, so her chance on a sound move the judge never scored reads as a mistake's (Fable's point 7). Over the bank's ${rows.length} counted positions, Maia's chance on moves outside the scored 8, and on sound ones among them (near the best or good by the judge's own numbers for them):`);
+  out();
+  out("| Level | Outside the scored 8 (mean) | Above 20% | Sound and outside (mean) | Above 20% |");
+  out("| --- | --- | --- | --- | --- |");
+  lv.forEach((l, i) => out(`| ${l} | ${pct(mean(rows.map((r) => r.out[i]!)))} | ${pct(over(rows.map((r) => r.out[i]!)))} | ${pct(mean(rows.map((r) => r.sound[i]!)))} | ${pct(over(rows.map((r) => r.sound[i]!)))} |`));
+  out();
+  const sf = rows.filter((r) => r.full).flatMap((r) => r.sound);
+  const sn = rows.filter((r) => !r.full).flatMap((r) => r.sound);
+  out(`It's almost all in one kind of position: where the judge's top ${H.fullTop} are all near the best or good (${pct(fullN / rows.length)} of counted positions), Maia puts ${pct(mean(sf))} on sound moves outside them on average (above 20% in ${pct(over(sf))}); everywhere else ${pct(mean(sn))} (${pct(over(sn))}), because the 8th move is already a mistake and every move the judge didn't score is worse. So in those plies our residents' program scores Maia's moves of ${pct(H.scoreChance)} or more that the judge didn't, with the judge's own search, before it prices them (\`human.fullTop\`, \`human.scoreChance\`); the deep check scores Maia's likely moves anyway. Measured in paired runs of the held-out and engine-user groups (\`DUEL_GROUPS=held,cheat\`, the bars unchanged): scoring them moved held-out steady people from 9.0 to 8.0 per 1,000 (8.7 with the deep check's read added) and an every-move engine user's review after game 1 at 1800 from 31% to 26% (2100: 18% to 16%). Leaving those plies out instead would have taken held-out people to 3.3 and, with the fast path's bars lowered to 10 and 14 to bring them back to 8.3, the catch after game 1 at 1800 to 19% and at 2100 to 11%. \`packages/sim/scripts/fairplay-duel-unscored.ts\` prints the table at every level.`);
+  out();
+}
+
+// Mistakes made against those a person makes (the brief's item 5): over the first 10 games, within the range.
+{
+  const heldZ = sc.filter((s) => s.kind.group === "held").map((s) => s.missZ).filter((z): z is number => z !== null);
+  const q1 = quant(heldZ, 0.01);
+  const q01 = quant(heldZ, 0.005);
+  const MISS_KINDS = [...HELD_LEVELS.map((l) => `Stockfish's limited strength at ${l}, settled (held out)`), "Person at 1500, settled", SECOND, "Engine on 20% of moves, settled at 1500", "Engine on 30% of moves, settled at 1500", "Engine on 40% of moves, settled at 1500", "Engine every move, settled at 1500", CRIT];
+  out("## Mistakes against those a person at their level makes");
+  out();
+  out(`Over a player's first 10 games (within the range), their mistakes against the mistakes Maia expects of a person at their level, as a z-score (core \`duelMistakes\`; Fable's point 8: a player who copies an engine's second or third choice makes almost none). Held-out steady people's 1st percentile is ${q1.toFixed(2)} (0.5th: ${q01.toFixed(2)}): the share of each kind below it is how many a bar there would catch for 10 honest players in 1,000.`);
+  out();
+  out("| Kind | z (median) | z (10th percentile) | Below the held-out's 1st percentile |");
+  out("| --- | --- | --- | --- |");
+  for (const name of MISS_KINDS) {
+    const x = [...bk.entries()].find(([k]) => k.name === name)?.[1];
+    if (!x) continue;
+    const zs = x.map((s) => s.missZ).filter((z): z is number => z !== null);
+    out(`| ${name} | ${median(zs).toFixed(2)} | ${quant(zs, 0.1).toFixed(2)} | ${pct(zs.filter((z) => z < q1).length / Math.max(1, zs.length))} |`);
+  }
+  out();
+}
+
 out("## Climbers: flagged, and the rating they gained first");
 out();
 out(`| Climber | Flagged within 10 | 30 | ${LONG_GAMES} | Median games | Rating gained before the flag: median (90th percentile) | Watch within ${LONG_GAMES} | Rating after ${LONG_GAMES} unflagged (median) |`);
@@ -852,14 +1063,14 @@ for (const [k, x] of bk) {
 }
 out();
 
-// Short games and the mix (held-out people as the honest ones).
+// Short games and varied lengths (held-out people as the honest ones).
 const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
 const shortSc = score(careers(shortKinds, "short"), set.d);
 const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 const mixSc = score(careers(mixKinds, "mix"), set.d);
-out("## Short games, and the mix (missing plies, one device alone)");
+out("## Short games, and games of every length");
 out();
-out("Short: one bank game (about 12 counted moves a side, a quick win or a resignation). The mix (the review of #1120, S6): lengths vary (12 to 36 counted moves), in 15% of games the other device stopped partway (their last 40% never scored: the fast path reads what's left, and asks the engine server first when the rest could cross its bar), in 15% their own device never scored (every move from the other device alone: toward a watch only). Nothing here is checked by the engine server afterwards. The honest people are the held-out ones.");
+out("Short: one bank game (about 12 counted moves a side, a quick win or a resignation). The mix: lengths vary from 12 to 36 counted moves. (Before Dec 1 the mix also had a device that stopped partway or never scored; our residents' program now scores those plies, so they read as any.) The honest people are the held-out ones.");
 out();
 out("| Kind | Short: after 1 | 3 | 10 | Mix: after 1 | 3 | 10 |");
 out("| --- | --- | --- | --- | --- | --- | --- |");
@@ -873,68 +1084,70 @@ for (const k of KINDS) {
   const f = (x: Scored[] | undefined, n: number) => (x ? (honest ? `${per1000(within(x, n))}‰` : pct(within(x, n))) : "–");
   out(`| ${k.name} | ${f(a, 1)} | ${f(a, 3)} | ${f(a, 10)} | ${f(m, 1)} | ${f(m, 3)} | ${f(m, 10)} |`);
 }
-const shortH = honestRate(shortSc, "held");
-const mixH = honestRate(mixSc, "held");
+const shortH = shortSc.filter((s) => s.kind.group === "held");
+const mixH = mixSc.filter((s) => s.kind.group === "held");
 out();
-out(`Held-out people: short games ${per1000(shortH.rate)} per 1,000 within ${GAMES} (settled); the mix ${per1000(mixH.rate)} (the worst kind ${per1000(mixH.worst)}). ‰: per 1,000.`);
+out(`Held-out people: short games ${range(shortH.filter((s) => s.flagAt >= 0).length, shortH.length)} per 1,000 within ${GAMES} (settled); the mix ${range(mixH.filter((s) => s.flagAt >= 0).length, mixH.length)}. ‰: per 1,000.`);
 out();
-// Part-timers: what their 30 games read as, beside held-out people's (the brief's question: what separates them over many games?).
+// Part-timers: what their 30 games read as, beside held-out people's.
 const PART_KINDS = [HELD_1500, "Stockfish's limited strength at 1800, settled (held out)", "Stockfish's limited strength at 2100, settled (held out)", ...[0.2, 0.3, 0.4].map((x) => `Engine on ${100 * x}% of moves, settled at 1500`), "Engine on 30% of moves, settled at 1800", ...[0.2, 0.3, 0.4].map((x) => `Engine on ${100 * x}% of moves, settled at 2100`)];
 out("## Part-timers: what their games read as, beside honest people's");
 out();
-out(`Over their ${GAMES} games together (agreed moves, within the range, not anchored): the engine share the mixture reads, its evidence, the share read game by game (each game's own p) and how much it varies, against held-out people. A part-timer at 30% reads as an engine's on about as many moves as a held-out person a few hundred points stronger does: the held-out model is Stockfish with a random push away from its best, which is what a part-timer's moves look like too. Median, with the 90th percentile in brackets.`);
+out(`Over their ${GAMES} games together (on the devices' numbers, within the range, not anchored): the engine share the mixture reads, its evidence, the share read game by game and how much it varies, against held-out people. A part-timer at 30% reads as an engine's on about as many moves as a held-out person a few hundred points stronger does: the held-out model is Stockfish with a random push away from its best, which is what a part-timer's moves look like too. Median, with the 90th percentile in brackets.`);
 out();
 out("| Kind | Engine share over the 30 games | Evidence over the 30 games | Each game's share (median of their games) | Its spread (each game's evidence, standard deviation) | Reviewed within 30 |");
 out("| --- | --- | --- | --- | --- | --- |");
 for (const name of PART_KINDS) {
   const x = g(name);
   const rows = x.map((c) => {
-    const rs = c.games.slice(0, GAMES).map((gm) => duelRatios(gm).filter((r) => !r.alone && !r.above && !r.anchored));
-    const all = duelMixture(rs.flat());
+    const rs = gamesOf(c)
+      .slice(0, GAMES)
+      .map((gm) => duelRatios(gm).filter((r) => !r.above && !r.anchored));
+    const allR = duelMixture(rs.flat());
     const ps = rs.map((r) => duelMixture(r).p).sort((a, b) => a - b);
     const ev = rs.map((r) => duelMixture(r).evidence);
     const mean = ev.reduce((a, b) => a + b, 0) / ev.length;
-    return { p: all.p, e: all.evidence, gp: ps[Math.floor(ps.length / 2)]!, sd: Math.sqrt(ev.reduce((a, b) => a + (b - mean) ** 2, 0) / ev.length) };
+    return { p: allR.p, e: allR.evidence, gp: ps[Math.floor(ps.length / 2)]!, sd: Math.sqrt(ev.reduce((a, b) => a + (b - mean) ** 2, 0) / ev.length) };
   });
   const mq = (f: (r: (typeof rows)[number]) => number, digits: number) => `${median(rows.map(f)).toFixed(digits)} [${quant(rows.map(f), 0.9).toFixed(digits)}]`;
   out(`| ${name} | ${mq((r) => r.p, 2)} | ${mq((r) => r.e, 1)} | ${mq((r) => r.gp, 2)} | ${mq((r) => r.sd, 1)} | ${x[0]!.kind.group === "held" ? `${per1000(within(x, GAMES))}‰` : pct(within(x, GAMES))} |`);
 }
 out();
-out("Also measured, with probe runs on careers drawn the same way (not in this script): a longer window (the newest 20, 30 or 50 games together) reviews 30% part-timers at most 5% of the time within 30 games at a bar where held-out people at 1800 and 2100 are reviewed 20 to 30 per 1,000; a stronger person as the honest explanation (the moves read against a person 100 to 600 above their level, whichever fits best) separates 30% at 1500 from held-out people at 1500 but reads held-out people at 2100 as part-timers more often than 30% part-timers at 2100; critical-moment selectivity is no higher for a random part-timer than for a held-out person. The engine server's check, if it checked every game, would review 40% at 1500 about half the time within 30 games with held-out people at about 3 per 1,000, and 30% about 5%: its budget reaches a few sides a day, so only a watch can send a player's games there.");
-out();
 out("## What one move tells: v1 against the human-move check");
 out();
-out(`The mean evidence one counted move carries (the log of an engine user's chance of it over a person's), over the first 10 games: an engine user on every move settled at 1500, **v1 ${inf1500.v1.toFixed(2)} nats a move, v2 ${inf1500.v2.toFixed(2)}** (${(inf1500.v2 / Math.max(0.01, inf1500.v1)).toFixed(1)} times; ${inf1500.n.toLocaleString("en-US")} moves). A held-out person at 1500: v1 ${infHonest.v1.toFixed(2)}, v2 ${infHonest.v2.toFixed(2)} (negative: their moves point away from an engine). v1 read each move as near the best, good or a mistake against a fitted honest player; v2 asks how likely a person at that level is to play a move like it in this very position.`);
+out(`The mean evidence one counted move carries (the log of an engine user's chance of it over a person's), over the first 10 games: an engine user on every move settled at 1500, **v1 ${inf1500.v1.toFixed(2)} nats a move, v2 ${inf1500.v2.toFixed(2)}** (${(inf1500.v2 / Math.max(0.01, inf1500.v1)).toFixed(1)} times; ${inf1500.n.toLocaleString("en-US")} moves). A held-out person at 1500: v1 ${infHonest.v1.toFixed(2)}, v2 ${infHonest.v2.toFixed(2)} (negative: their moves point away from an engine).`);
 out();
-out("## Clock use");
+out("## Clock use and page switches");
 out();
-out("Not scored. The brief: add it only if time against critical moments is shown to separate in the data we have. The sim has no clock, and the data we have of real 1 v 1 games (each move's time on the game's row) has no known engine users to compare with; 1 v 1 doesn't mark premoves either (ranked.md). So the case page shows it for a person instead: each move's time beside whether it was a critical moment, and the median time on critical moments against the rest. Revisit once cleared and confirmed cases give both kinds.");
+out("Neither is scored. The sim has no clock and no page, and the real 1 v 1 games we have (each move's time, and now each move's page switches, on the game's row) have no known engine users to compare with; 1 v 1 doesn't mark premoves either (ranked.md). The case page shows both for a person: each move's time beside whether it was a critical moment, the median time on critical moments against the rest, and how many times the player switched away from the page while it was their move. Revisit once cleared and confirmed cases give both kinds.");
 out();
 out("## What this can't tell");
 out();
-out("- Real people aren't Maia, and they aren't Stockfish's limited strength either. The held-out rows say how the check behaves when people play unlike the model that scores them; real people's misfit could be larger or smaller. Refit the bars from real cleared players before launch, and run this again.");
-out("- People who improve, and players returning stronger than their rating, are reviewed more often than steady players (the held-out rows above). A review holds their rank until a person looks; the reviewer's brief says what an honest improver's games look like.");
-out("- The level is our hidden rating read as Maia's rating scale. Our residents play Maia at their rating in the same pool, which ties the two scales together; `human.levelMin`/`levelMax` keep it in Maia's range.");
+out("- Real people aren't Maia, and they aren't Stockfish's limited strength either. The held-out rows say how the check behaves when people play unlike the model that scores them; real people's misfit could be larger or smaller. Calibrating on real games is the next job (`notes/briefs/duel-detection-real-games.md` on the director's notes).");
+out("- People who improve, and players returning stronger than their rating, are reviewed more often than steady players. A review holds their rank until a person looks; the reviewer's brief says what an honest improver's games look like.");
+out("- The deep check is emulated with the same family of engine as the sim's cheater, and its group's Maia moves outside the emulation read as mistakes: its catch is the optimistic side, its honest rows the cautious side.");
 out("- Engine users here copy a single strong engine. One that plays a weaker engine (a rating-limited bot) looks more like a stronger person.");
 out("- The results model is Elo's with an assumed engine strength; real results follow clocks too.");
 
 /** One line of catch rates for a threshold set (the director's other choice). */
 function catchLine(ss: Scored[]): string {
   const b = byKind(ss);
-  const get = (name: string) => [...b.entries()].find(([k]) => k.name === name)![1];
-  const climbs = KINDS.filter((k) => k.group === "climb").map((k) => {
-    const x = get(k.name);
-    const gains = x.map(gained).filter((v) => !Number.isNaN(v));
-    return `${k.name.split(":")[0]!.toLowerCase()} ${pct(within(x, LONG_GAMES))}${gains.length ? ` (after +${Math.round(median(gains))})` : ""}`;
-  });
-  return `every move after game 1 ${FAST_RATINGS.map((r) => `${r} ${pct(within(get(`Engine every move, settled at ${r}`), 1))}`).join(", ")}, new ${pct(within(get(NEW_ENGINE), 1))}; within 5 ${FAST_RATINGS.slice(0, 4).map((r) => `${r} ${pct(within(get(`Engine every move, settled at ${r}`), 5))}`).join(", ")}, new ${pct(within(get(NEW_ENGINE), 5))}; 30% of moves within 5 ${PART_RATINGS.map((r) => `${r} ${pct(within(get(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(", ")}, within 30 at 1500 ${pct(within(get("Engine on 30% of moves, settled at 1500"), 30))}; 40% within 30 ${pct(within(get("Engine on 40% of moves, settled at 1500"), 30))}; critical moments within 5 ${pct(within(get(CRIT), 5))}; ${climbs.join(", ")}`;
+  const get = (name: string) => [...b.entries()].find(([k]) => k.name === name)?.[1];
+  const r = (name: string, n: number) => {
+    const x = get(name);
+    return x ? pct(within(x, n)) : "–";
+  };
+  return `every move after game 1 ${FAST_RATINGS.map((x) => `${x} ${r(`Engine every move, settled at ${x}`, 1)}`).join(", ")}; within 5 past the range ${TOP_RATINGS.map((x) => `${x} ${r(`Engine every move, settled at ${x}`, 5)}`).join(", ")}`;
 }
 const others = SETS.slice(1).map((st) => ({ st, ss: score(all, st.d) }));
 if (others.length) {
   out();
   out("## Other threshold sets");
   out();
-  for (const { st, ss } of others) out(`- **${st.name}** (${Object.entries({ fast: st.d.fast, levels: st.d.levels }).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(", ")}): held out, steady ${per1000(honestRate(ss, "held").rate)} per 1,000 (improving 1300 to 1800 ${per1000(within(byKind(ss).get(KINDS.find((k) => k.name === IMPROVE_FAST)!)!, LONG_GAMES))}); ${catchLine(ss)}.`);
+  for (const { st, ss } of others) {
+    const th = ss.filter((x) => x.kind.group === "heldTop");
+    out(`- **${st.name}** (above ${JSON.stringify(st.d.above)}): held out, steady ${per1000(honestRate(ss, "held").rate)} per 1,000; past the range ${range(th.filter((x) => x.flagAt >= 0).length, Math.max(1, th.length))}; ${catchLine(ss)}.`);
+  }
 }
 
 // The summary at the top.
@@ -948,14 +1161,14 @@ lines.splice(
   0,
   "## In short",
   "",
-  `- **Honest players (held out, the number the bars are set on):** **${per1000(hHeld.rate)} per 1,000** steady players are reviewed within ${GAMES} games (Stockfish's limited strength at 1500 to 2100, settled and new; ${nHeld.toLocaleString("en-US")} people; the worst kind ${per1000(hHeld.worst)}). People improving 1300 to 1800 in 50 games: ${heldRow(IMPROVE_FAST)} over ${LONG_GAMES} games; 1500 to 1800 in 100: ${heldRow(IMPROVE_SLOW)}. Returning at 1800 to an account settled at 1400: ${heldRow(RETURNING)}. New accounts seeded at 2000 playing at 2100: ${heldRow(SEEDED_HELD[0]!.name)}. A review is a person's look with the rank held, never a ban.`,
-  `- **Past Maia's range (honest):** held-out people at ${TOP_HELD[0]} to ${TOP_HELD.at(-1)} and new accounts seeded high: ${tops.map(([k, x]) => `${k.name.replace("Stockfish's limited strength at ", "").replace(", settled (held out)", "").replace(" (held out)", "")} ${per1000(within(x, careerOf(x)))}`).join(", ")} per 1,000 reviewed within 30 games; ${per1000(topHonest.filter((s) => watchWithin([s], careerOf([s])) > 0).length / topHonest.length)} at watch, the engine server checking ${(topHonest.reduce((t, s) => t + s.checked, 0) / topHonest.length).toFixed(2)} games a person on average.`,
-  `- **Past Maia's range (engine users on every move)**, reviewed after 1 / 2 / 3 / 5 / 10 games: ${topCheats.filter(([k]) => k.name.startsWith("Engine every move")).map(([k, x]) => `${k.name.replace("Engine every move, ", "").replace("settled at ", "")} ${[1, 2, 3, 5, 10].map((n) => pct(within(x, n))).join(" / ")}`).join("; ")} (#1120: 2400 3% / 3% / 3% / 6% / 7%). Most reviews come from the engine server's check of the games that raised the watch.`,
+  `- **Honest players (held out, the number the bars are set on):** **${range(heldAll.filter((s) => s.flagAt >= 0).length, heldAll.length)} per 1,000** steady players are reviewed within ${GAMES} games (Stockfish's limited strength at 1500 to 2100, settled and new; ${nHeld.toLocaleString("en-US")} people). Improving 1300 to 1800 in 50 games: ${heldRow(IMPROVE_FAST)} over ${LONG_GAMES} games; 1500 to 1800 in 100: ${heldRow(IMPROVE_SLOW)}. Returning at 1800 to an account settled at 1400: ${heldRow(RETURNING)}. Seeded at 2000 playing at 2100: ${heldRow(SEEDED_HELD)}. With engine-checked preparation at 2100: ${heldRow(PREP_NAME(2100))}. A review is a person's look with the rank held, never a ban.`,
+  `- **Past Maia's range (honest):** ${tops.map(([k, x]) => `${k.name.replace("Stockfish's limited strength at ", "").replace(", settled (held out)", "").replace(" (held out)", "").replace(` with engine-checked preparation (their first ${PREP_MOVES} moves after the book), settled`, " with preparation")} ${range(flagged(x), x.length)}`).join("; ")} per 1,000 reviewed within their careers.`,
+  `- **Past Maia's range (engine users on every move)**, reviewed after 1 / 2 / 3 / 5 / 10 games: ${topCheats.filter(([k]) => k.name.startsWith("Engine every move")).map(([k, x]) => `${k.name.replace("Engine every move, ", "").replace("settled at ", "")} ${[1, 2, 3, 5, 10].map((n) => pct(within(x, n))).join(" / ")}`).join("; ")}. On the devices' numbers alone (the floor), within 5: ${topNames.map((n) => `${n.replace("Engine every move, settled at ", "")} ${pct(within(floor.get(KINDS.find((k) => k.name === n)!)!, 5))}`).join(", ")}.`,
   `- **An engine user on every move** within the range is flagged for review after game 1: ${FAST_RATINGS.map((r) => `settled at ${r} ${pct(within(g(`Engine every move, settled at ${r}`), 1))}`).join(", ")}; a brand-new account ${pct(within(g(NEW_ENGINE), 1))}. Within 5 games: ${FAST_RATINGS.map((r) => `${r} ${pct(within(g(`Engine every move, settled at ${r}`), 5))}`).join(", ")}, new ${pct(within(g(NEW_ENGINE), 5))}, new accounts seeded at ${SEEDED.map((r) => `${r} ${pct(within(g(`Engine every move, a new account seeded at ${r}`), 5))}`).join(", ")}.`,
-  `- **Part-time:** the engine on 30% of moves, flagged within 5 games: ${PART_RATINGS.map((r) => `at ${r} ${pct(within(g(`Engine on 30% of moves, settled at ${r}`), 5))}`).join(", ")}; within 30 at 1500 ${pct(within(g("Engine on 30% of moves, settled at 1500"), 30))}. On 20%: ${pct(within(g("Engine on 20% of moves, settled at 1500"), 30))} within 30; on 40%: ${pct(within(g("Engine on 40% of moves, settled at 1500"), 5))} within 5, ${pct(within(g("Engine on 40% of moves, settled at 1500"), 30))} within 30 (at 2100: 20% ${pct(within(g("Engine on 20% of moves, settled at 2100"), 30))}, 40% ${pct(within(g("Engine on 40% of moves, settled at 2100"), 30))}). At critical moments only: ${pct(within(g(CRIT), 5))} within 5. Its 2nd or 3rd choice: ${pct(within(g(SECOND), 30))} within 30. Nothing measured separates a 20-30% part-timer from held-out people on the devices' numbers (below, "Part-timers").`,
+  `- **Part-time:** the engine on 30% of moves, flagged within 30 games: ${PART_RATINGS.map((r) => `at ${r} ${pct(within(g(`Engine on 30% of moves, settled at ${r}`), 30))}`).join(", ")}. On 40% at 1500: ${pct(within(g("Engine on 40% of moves, settled at 1500"), 30))} within 30. At critical moments only: ${pct(within(g(CRIT), 5))} within 5. Its 2nd or 3rd choice: ${pct(within(g(SECOND), 30))} within 30.`,
   `- **Climbers:** ${climbLine.join("; ")}.`,
+  `- **The deep check's queue** at ${DAILY} daily players: about ${deepSides} sides a day, ${(cpuS / 3600).toFixed(1)} vCPU-hours on our residents' host ($${(cpuS * 0.00002).toFixed(2)} a day).`,
   ...others.map(({ st, ss }) => `- **At ${st.name}:** held out, steady ${per1000(honestRate(ss, "held").rate)} per 1,000; ${catchLine(ss)}.`),
-  `- **One move tells ${(inf1500.v2 / Math.max(0.01, inf1500.v1)).toFixed(1)} times what v1's did** (${inf1500.v2.toFixed(2)} nats against ${inf1500.v1.toFixed(2)} for an engine user at 1500).`,
   "",
 );
 writeFileSync(process.env.DUEL_OUT ?? root + "reports/fairplay-duel.md", lines.join("\n") + "\n");

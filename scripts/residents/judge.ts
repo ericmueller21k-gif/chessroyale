@@ -1,7 +1,7 @@
 /**
- * Fair play's 1 v 1 check of the residents' games (the review of #1120, M3; server fairplay-duel.ts, docs/areas/fairplay.md "1 v 1"):
- * a person who queues meets a resident within seconds, and a resident's client is no person's device, so this program scores the
- * person's moves itself, with the judge's own job (chess duel/judge.ts: the top 8 at the game's engine budget, then the pick) on the
+ * Fair play's 1 v 1 second scorer (the review of #1120, M3; Dec 1, simplified: no side is left alone; server fairplay-duel.ts,
+ * docs/areas/fairplay.md "1 v 1"): in a game against a resident (a resident's client is no person's device) the person's moves, and in a
+ * game between two people every ply their devices didn't agree on, this program scores itself, with the judge's own job (chess duel/judge.ts: the top 8 at the game's engine budget, then the pick) on the
  * same Stockfish build the app runs (the WebAssembly lite build, deterministic on any machine: reports/judge-determinism.md), in its own
  * process beside Maia's. Its numbers are ours, so the server counts them as agreed.
  *
@@ -14,7 +14,7 @@
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { runQuickJob, type JudgeReport, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
-import { duelJudgeJob, duelPositions } from "@chessroyale/chess/duel";
+import { duelJudgeJob, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { isPausedAnswer, type Api } from "./client.ts";
 
 /** Plies posted at once, games asked for at once, and the wait between asks when nothing is waiting (ms). */
@@ -45,7 +45,7 @@ async function scoreGame(api: Api, world: JudgeWorld, e: UciEngine, g: { game: s
   let batch: Record<string, JudgeReport> = {};
   const send = async (): Promise<boolean> => {
     if (!Object.keys(batch).length) return true;
-    const r = await api.request("POST", "/api/admin/residents/judge", { admin: true, body: { game: g.game, reports: batch } });
+    const r = await api.request("POST", "/api/admin/residents/judge", { admin: true, body: { game: g.game, reports: batch, version: { engine: duelJudgeVersion() } } });
     batch = {};
     if (isPausedAnswer(r)) world.paused("POST /api/admin/residents/judge");
     if (r.status !== 200) world.error(`judge-${r.status}`);

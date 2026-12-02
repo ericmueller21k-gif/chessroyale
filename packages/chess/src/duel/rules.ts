@@ -65,6 +65,11 @@ export interface DuelState {
   moves: string[];
   sans: string[];
   times: number[];
+  /**
+   * Times each mover's page was switched away from while it was their move, by ply (the mover's own count: fair play's case page only,
+   * never scored). Missing in a game from before Dec 1.
+   */
+  away?: number[];
   /** How often each position has stood (board, side to move, castling, en passant): threefold repetition. */
   reps: Record<string, number>;
   /** Each side's time left (ms) as of `turnAt`; the side to move's runs from there once the clocks run. */
@@ -227,7 +232,7 @@ export function pick(s0: DuelState, c: Color, zone: unknown, now: number, rules:
  * A move (UCI) by `c`. It must be their turn and legal (a promotion names its piece). The mover's thinking comes off
  * their clock once the clocks run, and the increment goes on. Then the game's end, if it has come.
  */
-export function move(s0: DuelState, c: Color, uci: unknown, now: number, rules: DuelRules = duelRules()): Acted & { san?: string } {
+export function move(s0: DuelState, c: Color, uci: unknown, now: number, rules: DuelRules = duelRules(), away = 0): Acted & { san?: string } {
   const s = tick(s0, now, rules);
   if (s.phase === "over") return { ok: false, reason: "over", state: s };
   if (s.phase !== "play") return { ok: false, reason: "phase", state: s };
@@ -257,6 +262,7 @@ export function move(s0: DuelState, c: Color, uci: unknown, now: number, rules: 
     moves: [...s.moves, uci],
     sans: [...s.sans, played.san],
     times: [...s.times, thought],
+    away: [...(s.away ?? []), ...Array<number>(Math.max(0, s.moves.length - (s.away?.length ?? 0))).fill(0), Number.isInteger(away) && away > 0 ? Math.min(away, 99) : 0],
     reps,
     clocks,
     turnAt: now,
