@@ -50,7 +50,7 @@ import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
 import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
-import { BossCrateArt, CrateOpening } from "../../screens/Crates.tsx";
+import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
 import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
 import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
@@ -65,7 +65,7 @@ import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./le
 import { pressKey, squareUnder } from "./tap.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
 import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
-import { play, unlockAudio, type SoundName } from "../../sound.ts";
+import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
 import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
 import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
@@ -79,6 +79,7 @@ import { CLAW_PLAY, clawPose, newPose as newClawPose } from "../../claw/view.ts"
 import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
+import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -666,6 +667,10 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     setGot(null);
     setOpening(false);
   };
+  // (Its opening's sounds made ahead as its card shows, as a crate's page does as it opens: Dec 2.)
+  useEffect(() => {
+    if (got) warmCrateSounds();
+  }, [got]);
   // While the pop-up (or its opening) is up, Escape is Later, and only that: the card under it stays open, and you stay in the room.
   // (A layout effect, as every pop-up's: LESSONS.md, Nov 11. Capturing, so the room's and the town's own Escape never see it.)
   const gotOpen = !!got;
@@ -793,9 +798,8 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
               class="town-btn primary"
               ref={openNow}
               onClick={() => {
-                // (A tap: the moment a phone allows sound, so the strip's clicks are heard; as the Crates tab's Open.)
-                unlockAudio();
-                play("menuSelect");
+                // (The Crates tab's own Open tap: Crates.tsx `openTap`.)
+                openTap();
                 setOpening(true);
               }}
             >
@@ -4795,8 +4799,9 @@ function startRoom(
     onWarm();
   };
   warmTimer = window.setTimeout(warmed, S.warmMaxMs);
+  // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room. crate-open/cover.ts.)
   const run = () => {
-    if (raf || !alive || document.hidden) return;
+    if (raf || !alive || document.hidden || openingUp()) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   };
@@ -4812,6 +4817,7 @@ function startRoom(
     run();
   };
   document.addEventListener("visibilitychange", onVisibility);
+  const offOpening = onOpeningUp((on) => (on ? halt() : run()));
   const ro = new ResizeObserver(() => {
     if (resize()) draw(performance.now());
   });
@@ -5362,6 +5368,7 @@ function startRoom(
       // (Out of the Funhouse: its claw machine's controls close; any play is already done on the server.)
       if (cab) closeClawMachine();
       halt();
+      offOpening();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("keydown", onKey);
