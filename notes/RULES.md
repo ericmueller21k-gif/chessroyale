@@ -250,3 +250,8 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **Legal calls are ours (Eric, Nov 30):** decide policies, terms, privacy and consumer law here, with reasoning; never "a lawyer's call". Eric gives only facts, sign-ups, filings, money. (CLAUDE.md, docs/decisions/2026-11-30-legal-calls.md)
 - **Never `git stash` in a worktree:** the stash list is shared by every worktree of the repo, so a `stash pop` with nothing stashed pops another branch's old stash (Nov 30). Commit or check `git status` first.
 - **The repo stays public until version 1 (Eric, Dec 1):** free CI minutes on a public repo; Eric flips it private at v1 (plan CI cost then). Never a secret in it.
+- **Heavy compute runs on GitHub Actions, split into shards (Eric, Dec 2: "One machine? Don't we have 40 on GitHub ... How do you keep
+  forgetting this, has this been stalling us?").** Sims, judging real games, calibration and any batch job longer than ~10 minutes run as a
+  matrix of runners (the repo is public: standard runners are free; up to ~40 at once), never on one helper's box. Briefs say so. A helper
+  that's about to run something long on its own box stops and uses the sharded workflow instead. Until that workflow exists on main, a
+  helper puts one on a data branch that runs only on push to that branch.
