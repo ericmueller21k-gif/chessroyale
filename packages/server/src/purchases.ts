@@ -107,7 +107,8 @@ export const PURCHASES_SCHEMA = [
   // the closing's day; never a ledger ref, an op id or a time of day). Written only when the action changed something. `op_id`: a row
   // written in a refund's own batch (refundEverything, claimSession's `also`) is found by it to say at the end what the action did, and
   // Refund everything's counted row holds `claimall:<ref>` (its count's key, once); NULL for the rest. Deleting the account keeps each row
-  // as the shared "deleted" account's with only its day and no op_id (refundsErase), as the refunds it records are kept.
+  // as the shared "deleted" account's with only its day and no op_id (refundsErase), as the refunds it records are kept; a row whose batch
+  // comes after the delete is written that way (adminLogRow). (Its op_id needs no COLUMNS entry: the table never shipped without it.)
   `CREATE TABLE IF NOT EXISTS payments_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,
@@ -622,6 +623,37 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
   // Their op_id goes: Refund everything's holds a ledger ref. Their details carry no time of day: payments-admin.ts writes only days.)
   stmt("UPDATE payments_log SET user_id = ?, at = at - at % 86400000, op_id = NULL WHERE user_id = ?", keptAs, userId),
 ];
+
+/** The shared deleted account (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
+const DELETED = "deleted";
+
+/**
+ * An admin's row in payments_log (PR 10: payments-admin.ts's actions, and refundEverything's), for the batch of the change it records and
+ * written only when `guard` holds (the change applies): who (`by`), when, the account, what, and what it did (`detail`: days, never a time
+ * of day, since a kept row's time is cut to its day when the account goes; PR 10's review, finding 2). `opId`: a SQL value, to find the
+ * row again and say what happened in the end. The batch itself checks that the account is still there: one deleted since the action read
+ * it (a delete between the read and this batch) gets its row as refundsErase leaves a kept one, the shared deleted account's with only the
+ * day and no op_id (PR 10's delta review, finding 1). A row that is the deleted account's already (a kept sale's Refund in full) is written
+ * as it is.
+ */
+export function adminLogRow(by: string, userId: string, action: string, detail: string, now: number, guard: Cond, opId: Cond = cond("NULL")): Stmt {
+  const live = userId === DELETED ? cond("1") : cond("EXISTS (SELECT 1 FROM users WHERE id = ?)", userId);
+  return stmt(
+    `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
+     SELECT CASE WHEN live THEN ? ELSE ? END, ?, CASE WHEN live THEN ? ELSE ? END, ?, ?, CASE WHEN live THEN ${opId.sql} END
+     FROM (SELECT ${live.sql} AS live) WHERE ${guard.sql}`,
+    now,
+    now - (now % DAY_MS),
+    by,
+    userId,
+    DELETED,
+    action,
+    detail,
+    ...opId.params,
+    ...live.params,
+    ...guard.params,
+  );
+}
 
 /** Does the coin screen open with its heads-up (PR 7; Eric, Dec 2)? Yes until its "Don't show this again" is ticked. */
 export async function buyHeadsUp(sql: Sql, userId: string): Promise<boolean> {
@@ -1246,19 +1278,21 @@ async function claimSession(sql: Sql, sessionId: string, now: number, send: Send
 
 /**
  * The purchases Refund everything would refund now (the account's paid or part-refunded purchases that were credited to it: a `ref`),
- * newest first (ties by session): the Payments tab greys the button while there are none.
+ * newest first (ties by session): the Payments tab greys the button while there are none. The first one's `ref` is a press's count key
+ * (refundEverything), so it's read with the rest.
  */
-export async function claimable(sql: Sql, userId: string): Promise<{ session_id: string; cents: number; refunded_cents: number }[]> {
+export async function claimable(sql: Sql, userId: string): Promise<{ session_id: string; ref: string; cents: number; refunded_cents: number }[]> {
   return sql.all(
-    "SELECT session_id, cents, refunded_cents FROM purchases WHERE user_id = ? AND ref IS NOT NULL AND status IN ('paid', 'part_refunded') ORDER BY paid_at DESC, session_id",
+    "SELECT session_id, ref, cents, refunded_cents FROM purchases WHERE user_id = ? AND ref IS NOT NULL AND status IN ('paid', 'part_refunded') ORDER BY paid_at DESC, session_id",
     userId,
   );
 }
 
 /**
  * What Refund everything did: the purchases it refunded, their coins taken back and money (before tax), how many sent; and any it
- * couldn't. `counted`: whether it counted toward the hold (not when an earlier Refund everything of the same purchases did); `logId`: its
- * log row's op_id (written in its first refund's batch), or null when it refunded nothing.
+ * couldn't. `counted`: whether it counted toward the hold (not when an earlier Refund everything of the same purchases did); `gone`: the
+ * account was deleted before its first refund's batch (or just after), so its log row is the deleted account's and nothing counts;
+ * `logId`: its log row's op_id (written in its first refund's batch), or null when it refunded nothing or the account is gone.
  */
 export interface ClaimAll {
   purchases: number;
@@ -1267,51 +1301,63 @@ export interface ClaimAll {
   sent: number;
   missed: { session: string; message: string }[];
   counted: boolean;
+  gone: boolean;
   logId: string | null;
 }
 
-/** Refund everything's count key (the design's call 4): `claimall:<ref>`, the ref of the account's newest paid purchase. */
+/** Refund everything's count key (the design's call 4): `claimall:<ref>`, the ref of the newest purchase a press read to refund. */
 export const claimAllKey = (ref: string) => `claimall:${ref}`;
 
 /**
  * Refund everything (the design's section 3, "parent or unauthorized claims", and call 4; the admins' Payments tab, PR 10): every
  * purchase of the account still `paid` or `part_refunded` refunded in full by support's own path (claimSession: op `claim:<ref>` each, at
- * any age, spent coins too, below zero if they must), and it **counts as one refund** toward the hold, whatever the timing. The count's key
- * is `claimall:<ref>` of the account's newest paid purchase, whatever its status now: no refund changes it, so every press on the same
- * purchases has the same key, even one that starts while another is sending money (PR 10's review, finding 1). The first refund that
- * goes through writes the admin's log row (`by`) in its own batch, before any money is sent (finding 3): the row that holds the key
- * counts (holdCount guarded on it); a later press's row, when the key is taken, holds `<key>:<nonce>` and doesn't count. The row says it
- * started; payments-admin.ts refundAll then writes what it did. A purchase refunded by someone else meanwhile is left as it is; one that
- * can't go through is listed. Opened items stay. A purchase paid since an earlier press makes a new key, so its Refund everything counts.
+ * any age, spent coins too, below zero if they must), and it **counts as one refund** toward the hold, whatever the timing.
+ *   - A press's key purchase is the newest one it read to refund (claimable's first, read with the rest: PR 10's delta review, nit 3).
+ *     The first of its refunds that goes through writes the admin's log row (`by`) in its own batch, before any money is sent (PR 10's
+ *     review, finding 3), and that batch decides the count: the press counts only if its key purchase was paid after the key purchase of
+ *     every counted Refund everything of the account. A counted row holds its key, `claimall:<ref>` (op_id is unique); a press that
+ *     doesn't count holds `claimall:<ref>:<nonce>` and says so.
+ *   - So it counts once for two presses at once, for a press that starts while another sends money (the review's finding 1), and for a
+ *     retry after a cut-off, even when a newer purchase was paid and refunded in between (the delta review's finding 2). A purchase paid
+ *     after the last counted press's key purchase makes a new key, so a Refund everything that refunds it counts: it's a new claim.
+ *   - The row says it started; payments-admin.ts refundAll then writes what it did. An account deleted before that batch gets its row as
+ *     the deleted account's, and nothing counts (adminLogRow; the delta review's finding 1).
+ * A purchase refunded by someone else meanwhile is left as it is; one that can't go through is listed. Opened items stay.
  */
 export async function refundEverything(sql: Sql, userId: string, by: string, now: number, send: SendRefund = standInRefund): Promise<({ ok: true } & ClaimAll) | { ok: false; message: string }> {
   const rows = await claimable(sql, userId);
-  const newest = await sql.first<{ ref: string }>("SELECT ref FROM purchases WHERE user_id = ? AND ref IS NOT NULL AND paid_at IS NOT NULL ORDER BY paid_at DESC, session_id LIMIT 1", userId);
-  if (!rows.length || !newest) return { ok: false, message: PAY_ADMIN_LINES.nothing };
+  const newest = rows[0];
+  if (!newest) return { ok: false, message: PAY_ADMIN_LINES.nothing };
   const key = claimAllKey(newest.ref);
   const mine = `${key}:${newId(6)}`;
   const started = PAY_ADMIN_LINES.started(rows.length, rows.reduce((s, r) => s + r.cents - r.refunded_cents, 0));
-  // (This press's log row, in its first refund's batch: the key's if no press has it yet, else its own; the count only with the key.)
+  // (A counted Refund everything whose key purchase is this press's or newer covers it: newer is paid later, or at the same time with its
+  // session first, as claimable sorts. Checked in the batch.)
+  const covered = cond(
+    `EXISTS (SELECT 1 FROM payments_log l JOIN purchases k ON l.op_id = 'claimall:' || k.ref JOIN purchases n ON n.session_id = ?
+     WHERE l.user_id = ? AND k.user_id = ? AND (k.paid_at > n.paid_at OR (k.paid_at = n.paid_at AND k.session_id <= n.session_id)))`,
+    newest.session_id,
+    userId,
+    userId,
+  );
+  // (This press's log row, in its first refund's batch: its own op_id when covered, else the key; the count only when it took the key.)
   const logged: ClaimAlso = (ours) => [
-    stmt(
-      `INSERT INTO payments_log (at, by, user_id, action, detail, op_id)
-       SELECT ?, ?, ?, 'refund everything', ?, CASE WHEN EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?) THEN ? ELSE ? END WHERE ${ours.sql}`,
-      now,
-      by,
-      userId,
-      started,
-      key,
-      mine,
-      key,
-      ...ours.params,
-    ),
-    holdCount(userId, now, cond(`${ours.sql} AND NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?)`, ...ours.params, mine)),
+    adminLogRow(by, userId, "refund everything", started, now, ours, cond(`CASE WHEN ${covered.sql} THEN ? ELSE ? END`, ...covered.params, mine, key)),
+    holdCount(userId, now, cond(`${ours.sql} AND EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?) AND NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?)`, ...ours.params, key, mine)),
   ];
-  const done: ClaimAll = { purchases: 0, coins: 0, cents: 0, sent: 0, missed: [], counted: false, logId: null };
+  const done: ClaimAll = { purchases: 0, coins: 0, cents: 0, sent: 0, missed: [], counted: false, gone: false, logId: null };
+  let logging = true;
   for (const r of rows) {
-    const c = await claimSession(sql, r.session_id, now, send, false, done.logId ? undefined : logged);
+    const c = await claimSession(sql, r.session_id, now, send, false, logging ? logged : undefined);
     if (c.ok) {
-      done.logId ??= (await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", mine)) ? mine : key;
+      if (logging) {
+        // (Which row it wrote: the key's (it counted), its own, or neither (the account was deleted: the deleted account's, without one).)
+        logging = false;
+        const row = await sql.first<{ op_id: string }>("SELECT op_id FROM payments_log WHERE op_id IN (?, ?)", key, mine);
+        done.logId = row?.op_id ?? null;
+        done.counted = row?.op_id === key;
+        done.gone = !row;
+      }
       done.purchases++;
       done.coins += c.coins;
       done.cents += c.cents;
@@ -1321,7 +1367,7 @@ export async function refundEverything(sql: Sql, userId: string, by: string, now
     }
   }
   if (!done.purchases && !done.missed.length) return { ok: false, message: PAY_ADMIN_LINES.nothing };
-  return { ok: true, ...done, counted: done.logId === key };
+  return { ok: true, ...done };
 }
 
 /** The Payments tab's lines (admins read them; payments-admin.ts shows the rest). */

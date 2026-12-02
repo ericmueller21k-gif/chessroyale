@@ -52,6 +52,20 @@ const countsOf = (sql: Sql, id: string) =>
   sql.first<{ refund_count: number; hold_until: number | null; chargebacks: number; closed_at: number | null }>("SELECT refund_count, hold_until, chargebacks, closed_at FROM users WHERE id = ?", id);
 const logOf = (sql: Sql, id: string) => sql.all<{ at: number; by: string; action: string; detail: string }>("SELECT at, by, action, detail FROM payments_log WHERE user_id = ? ORDER BY id", id);
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** `sql`, with `then` run once just after the first read whose SQL has `marker` in it: a change landing between an action's read and its write. */
+function afterRead(sql: Sql, marker: string, then: () => Promise<unknown>): Sql {
+  let fired = false;
+  const hook = async <T>(rows: T, q: string): Promise<T> => {
+    if (!fired && q.includes(marker)) (fired = true), await then();
+    return rows;
+  };
+  return {
+    run: (q, ...p) => sql.run(q, ...p),
+    batch: (s) => sql.batch(s),
+    first: async <T>(q: string, ...p: unknown[]) => hook(await sql.first<T>(q, ...p), q),
+    all: async <T>(q: string, ...p: unknown[]) => hook(await sql.all<T>(q, ...p), q),
+  };
+}
 /** The money side, recorded: every call, and Stripe's answer. */
 function money() {
   const calls: Parameters<SendRefund>[0][] = [];
@@ -201,6 +215,65 @@ describe("Refund everything (claims): every purchase in full, at any age, spent 
     release();
     expect(await full).toMatchObject({ ok: true, sent: true });
     expect((await logOf(sql, ko.id)).map((l) => l.detail)).toEqual([`order ${order}: 200 coins taken back, $1.99 before tax, sent`]);
+  });
+
+  it("a retry after a cut-off counts nothing more, even when a newer purchase was paid and refunded in between; one paid after a press read what to refund counts (the delta review's finding 2 and nit 3)", async () => {
+    const { sql } = await world();
+    const lu = await signedIn(sql, "lu@example.com");
+    for (let i = 1; i <= 3; i++) await buy(sql, lu, 200, `cs_test_lu_${i}`, T0 + i);
+    // Press A refunds the newest (it counts: 1) and is cut off sending its money.
+    let reached!: () => void;
+    const atSend = new Promise<void>((r) => (reached = r));
+    void refundAll(sql, ERIC, lu.id, T0 + DAY, () => (reached(), new Promise(() => {})));
+    await atSend;
+    expect((await countsOf(sql, lu.id))?.refund_count).toBe(1);
+    // The player buys another and refunds it (2).
+    const o4 = await buy(sql, lu, 200, "cs_test_lu_4", T0 + DAY + 1);
+    expect(await refundCoins(sql, lu.id, o4, T0 + DAY + 2, money().send)).toMatchObject({ ok: true });
+    expect((await countsOf(sql, lu.id))?.refund_count).toBe(2);
+    // Pressed again: the rest refunded and not counted, as without the cut-off (a 3rd would start the hold).
+    expect(await refundAll(sql, ERIC, lu.id, T0 + DAY + 60_000, money().send)).toBe(`Refunded 2 purchases: 400 coins taken back and $3.98 before tax (2 sent, 0 pending). ${PAY_LINES.countedBefore}`);
+    expect(await countsOf(sql, lu.id)).toMatchObject({ refund_count: 2, hold_until: null });
+    expect(await ledgerMismatches(sql, lu.id)).toEqual([]);
+
+    // A purchase paid just after a press read what to refund isn't that press's: it counts, and so does the press that refunds it.
+    const mo = await signedIn(sql, "mo@example.com");
+    for (let i = 1; i <= 2; i++) await buy(sql, mo, 200, `cs_test_mo_${i}`, T0 + i);
+    const paidMeanwhile = afterRead(sql, "status IN ('paid', 'part_refunded')", () => buy(sql, mo, 200, "cs_test_mo_3", T0 + DAY - 1));
+    expect(await refundAll(paidMeanwhile, ERIC, mo.id, T0 + DAY, money().send)).toBe("Refunded 2 purchases: 400 coins taken back and $3.98 before tax (2 sent, 0 pending). It counts as one refund toward the hold.");
+    expect(await statusOf(sql, "cs_test_mo_3")).toBe("paid");
+    expect(await refundAll(sql, ERIC, mo.id, T0 + 2 * DAY, money().send)).toBe("Refunded 1 purchase: 200 coins taken back and $1.99 before tax (1 sent, 0 pending). It counts as one refund toward the hold.");
+    expect((await countsOf(sql, mo.id))?.refund_count).toBe(2);
+  });
+
+  it("an account deleted between a press's read and its first refund: the money goes back, and the row is the deleted account's with only the day, no op_id, and nothing counted (the delta review's finding 1)", async () => {
+    const { sql } = await world();
+    const at = T0 + DAY + 3_600_000;
+    // Refund everything: deleted just after it read what to refund.
+    const nia = await signedIn(sql, "nia@example.com");
+    for (let i = 1; i <= 2; i++) await buy(sql, nia, 200, `cs_test_nia_${i}`, T0 + i);
+    const m = money();
+    const deletedMeanwhile = afterRead(sql, "status IN ('paid', 'part_refunded')", () => deleteAccount(sql, nia, at - 1));
+    expect(await refundAll(deletedMeanwhile, ERIC, nia.id, at, m.send)).toBe(`Refunded 2 purchases: 0 coins taken back and $3.98 before tax (2 sent, 0 pending). ${PAY_LINES.deletedMeanwhile}`);
+    expect(m.calls.map((c) => c.session).sort()).toEqual(["cs_test_nia_1", "cs_test_nia_2"]);
+    // Refund in full: deleted just after it found the order.
+    const oz = await signedIn(sql, "oz@example.com");
+    const order = await buy(sql, oz, 200, "cs_test_oz_1");
+    const foundThenDeleted = afterRead(sql, "FROM purchases WHERE paid_at IS NOT NULL", () => deleteAccount(sql, oz, at - 1));
+    expect(await refundOrder(foundThenDeleted, ERIC, order, at, money().send, oz.id)).toMatchObject({ ok: true, coins: 0, cents: 199, sent: true });
+    // Nothing under the old ids; the rows as deleting leaves a kept one (they can't be found again to say what they did).
+    expect([...(await logOf(sql, nia.id)), ...(await logOf(sql, oz.id))]).toEqual([]);
+    expect(await logOf(sql, "deleted")).toEqual([
+      { at: at - (at % DAY), by: ERIC, action: "refund everything", detail: PAY_ADMIN_LINES.started(2, 398) },
+      { at: at - (at % DAY), by: ERIC, action: "refund in full", detail: `order ${order}: 0 coins taken back, $1.99 before tax, pending` },
+    ]);
+    expect(await sql.all("SELECT op_id FROM payments_log WHERE op_id IS NOT NULL")).toEqual([]);
+    // A kept sale's Refund in full on the deleted account itself is logged as before: its time, and "sent" once the money went.
+    const pi = await signedIn(sql, "pi@example.com");
+    const kept = await buy(sql, pi, 200, "cs_test_pi_1");
+    await deleteAccount(sql, pi, at);
+    expect(await refundOrder(sql, ERIC, kept, at + 1, money().send, "deleted")).toMatchObject({ ok: true, sent: true });
+    expect((await logOf(sql, "deleted")).at(-1)).toEqual({ at: at + 1, by: ERIC, action: "refund in full", detail: `order ${kept}: 0 coins taken back, $1.99 before tax, sent` });
   });
 });
 

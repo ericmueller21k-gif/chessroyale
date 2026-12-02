@@ -17,8 +17,8 @@ import { PAYMENTS, heldAt } from "@chessroyale/core";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, userFromToken, type Sql, type Stmt } from "./accounts.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
-import { cond, newId, type Cond } from "./ledger.ts";
-import { PAY_ADMIN_LINES, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
+import { cond, newId } from "./ledger.ts";
+import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
@@ -42,16 +42,9 @@ export const PAY_LINES = {
   pastKeep: (closedAt: number) => `Closed on ${day(closedAt)}: ${KEEP_DAYS} days have passed, so it can't be reopened.`,
   deleted: "A deleted account's kept sales are refunded one at a time with Refund in full. It has no hold and can't be reopened.",
   countedBefore: "It doesn't count toward the hold: an earlier Refund everything of the same purchases counted.",
+  deletedMeanwhile: "The account was deleted while the refunds went through, so nothing counts toward a hold.",
   unknown: "Choose an action on this page.",
 } as const;
-
-/**
- * One action on an account, written to payments_log in the batch of the change it records, only when `guard` holds (the change applies):
- * who, when, the account, what, and what it did. `opId`: to find the row again and say what happened in the end. Its detail gives days,
- * never a time of day (a kept row's time is cut to its day when the account goes; PR 10's review, finding 2).
- */
-const logRow = (by: string, userId: string, action: string, detail: string, now: number, guard: Cond, opId: string | null = null): Stmt =>
-  stmt(`INSERT INTO payments_log (at, by, user_id, action, detail, op_id) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`, now, by, userId, action, detail, opId, ...guard.params);
 
 // ---------------- The actions ----------------
 
@@ -67,7 +60,8 @@ export async function refundOrder(sql: Sql, by: string, typed: string, now: numb
   // (Its log row goes in the claim's own batch, as pending, so a request cut off while the money is sent still names the admin; then sent.)
   const opId = `full:${newId(9)}`;
   const detail = (c: { coins: number; cents: number }, sent: boolean) => `order ${cleanOrder(typed)}: ${plural(c.coins, "coin")} taken back, ${usd(c.cents)} before tax, ${sent ? "sent" : "pending"}`;
-  const r = await claimPurchase(sql, found.sessionId, now, send, (ours, c) => [logRow(by, found.userId, "refund in full", detail(c, false), now, ours, opId)]);
+  // (One deleted between findOrder and the claim: the row is the deleted account's, with the day and no op_id, so it stays pending.)
+  const r = await claimPurchase(sql, found.sessionId, now, send, (ours, c) => [adminLogRow(by, found.userId, "refund in full", detail(c, false), now, ours, cond("?", opId))]);
   if (r.ok && r.sent) await sql.run("UPDATE payments_log SET detail = ? WHERE op_id = ?", detail(r, true), opId);
   return r;
 }
@@ -84,8 +78,9 @@ export async function refundAll(sql: Sql, by: string, userId: string, now: numbe
   const missedLine = missed.length ? ` Not refunded: ${missed.join(" ")}` : "";
   if (!r.purchases) return `Nothing was refunded.${missedLine}`;
   const what = `${plural(r.purchases, "purchase")}: ${plural(r.coins, "coin")} taken back and ${usd(r.cents)} before tax (${num(r.sent)} sent, ${num(r.purchases - r.sent)} pending)`;
-  await sql.run("UPDATE payments_log SET detail = ? WHERE op_id = ?", `${what}.${r.counted ? "" : ` ${PAY_LINES.countedBefore}`}${missedLine}`, r.logId);
-  return `Refunded ${what}. ${r.counted ? "It counts as one refund toward the hold." : PAY_LINES.countedBefore}${missedLine}`;
+  // (Deleted meanwhile: its row is the deleted account's, without an op_id to find it by, so it says it started.)
+  if (r.logId) await sql.run("UPDATE payments_log SET detail = ? WHERE op_id = ?", `${what}.${r.counted ? "" : ` ${PAY_LINES.countedBefore}`}${missedLine}`, r.logId);
+  return `Refunded ${what}. ${r.gone ? PAY_LINES.deletedMeanwhile : r.counted ? "It counts as one refund toward the hold." : PAY_LINES.countedBefore}${missedLine}`;
 }
 
 /**
@@ -98,7 +93,7 @@ export async function liftHold(sql: Sql, by: string, userId: string, now: number
   const guard = ["id = ? AND hold_until = ? AND hold_until > ?", userId, u.hold_until, now] as const;
   const detail = `held until ${day(u.hold_until!)}; ${plural(u.refund_count, "refund or chargeback", "refunds and chargebacks")} counted; ${plural(u.held_taps, "Buy tap")} while held`;
   await sql.batch([
-    logRow(by, userId, "lift hold", detail, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
+    adminLogRow(by, userId, "lift hold", detail, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
     stmt(`UPDATE users SET hold_until = ? WHERE ${guard[0]}`, now, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'lift hold' AND at = ? AND by = ?", userId, now, by);
@@ -125,7 +120,7 @@ export async function reopen(sql: Sql, by: string, userId: string, now: number):
   if (!u || u.closed_at === null) return PAY_LINES.notClosed;
   const guard = ["id = ? AND closed_at = ? AND closed_at > ?", userId, u.closed_at, now - KEEP_DAYS * DAY] as const;
   await sql.batch([
-    logRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
+    adminLogRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
     stmt(`UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE ${guard[0]}`, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);

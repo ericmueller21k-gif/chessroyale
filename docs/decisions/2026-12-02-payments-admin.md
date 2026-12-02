@@ -7,15 +7,19 @@ Code: `packages/server/src/payments-admin.ts`; area page: [payments.md](../areas
 
 Calls made here:
 
-1. **Refund everything counts once, whatever the timing, by a key no refund changes.** Each purchase goes through PR 9's own claim
-   (`claim:<ref>`, at any age, spent coins too, below zero if it must). The count's key is `claimall:<ref>` of the account's newest paid
-   purchase, whatever its status now, so every press on the same purchases has the same key. The first refund that goes through writes the
-   press's log row in its own batch; the row that takes the key (`payments_log.op_id`, unique) counts toward the hold in that batch. A
-   later press takes `claimall:<ref>:<nonce>`, refunds what's left, doesn't count, and says so ("It doesn't count toward the hold: an
-   earlier Refund everything of the same purchases counted."). That covers a press that starts while another is sending money and a retry
-   after a cut-off. (The first version carried the count on the newest purchase's claim: a press starting during another's money step saw
-   a different newest purchase and counted again; the review's finding 1.) A purchase paid after a press makes a new key, so Refund
-   everything then counts again: it's a new claim. A purchase that can't go through is listed, and the rest still go.
+1. **Refund everything counts once, whatever the timing.** Each purchase goes through PR 9's own claim (`claim:<ref>`, at any age, spent
+   coins too, below zero if it must). A press's key purchase is the newest purchase it read to refund (read in the same query as the rest).
+   The first of its refunds that goes through writes the press's log row in its own batch, and that batch decides the count: the press
+   counts only if its key purchase was paid after the key purchase of every counted Refund everything on the account. The counted row holds
+   `claimall:<ref>` (`payments_log.op_id`, unique); a press that doesn't count holds `claimall:<ref>:<nonce>`, refunds what's left, and says
+   so ("It doesn't count toward the hold: an earlier Refund everything of the same purchases counted."). That covers two presses at once, a
+   press that starts while another is sending money, and a retry after a cut-off, even when a newer purchase was paid and refunded in
+   between. A purchase paid after the last counted press's key purchase makes a new key, so a Refund everything that refunds it counts
+   again: it's a new claim. A purchase that can't go through is listed, and the rest still go. History: the first version carried the
+   count on the newest purchase's claim, and a press starting during another's money step saw a different newest purchase and counted
+   again (the review's finding 1). The second keyed it on the account's newest paid purchase whatever its status, read apart from the
+   rest: a purchase paid and refunded between a cut-off and its retry made a new key, so the retry counted again (the delta review's
+   finding 2), and one paid between the two reads was counted by a press that didn't refund it (its nit 3).
 2. **The log is a new table, `payments_log`** (who, when, the account, what, and what it did). A row is written only when the action changed
    something, always in the batch of the change it records. Lift hold's and Reopen's row is in the change's batch. Refund everything's and
    Refund in full's row is in the first refund's batch, before any money is sent, so a request cut off while sending still names the admin
@@ -23,7 +27,8 @@ Calls made here:
    their refunds show which went.", and Refund in full's says "pending"; then what it did. Their refunds rows (kind `claim`) stay the
    money's own record. The details give days, never a time of day: Lift hold's and Reopen's carried the minute, which undid "only the day"
    once the account was deleted (finding 2). Deleting the account keeps the rows as the deleted account's, with only their day and no
-   `op_id` (Refund everything's holds a ledger ref), as the refunds rows. The download has what and when, never which admin, as chat
+   `op_id` (Refund everything's holds a ledger ref), as the refunds rows. An account deleted between an action's read and its batch gets its
+   row the same way, as the batch itself checks (the delta review's finding 1), and Refund everything then says nothing counts. The download has what and when, never which admin, as chat
    moderation's leaves out who.
 3. **Lift hold ends the hold now and keeps the count** (`hold_until` = now). The count is all time (the design's section 3), so the next
    refund or chargeback starts a new 90-day hold, as each one past the 3rd does. The Holds list keeps ended holds, shown as ended, so a

@@ -71,10 +71,12 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   origin checked, as fair play's), asked first (`data-confirm`: the browser's confirm, with what it does), then back with what happened;
   each greyed with why when it doesn't apply, and each does nothing a second time: **Refund everything** (`refundEverything`: every purchase
   still `paid` or `part_refunded` refunded in full through support's own claim, at any age, spent coins too, below zero if they must; it
-  counts as one refund toward the hold whatever the timing: its key is `claimall:<ref>` of the account's newest paid purchase, whatever its
-  status, which no refund changes, held by the first press's log row (`op_id`) and guarding `holdCount` in that press's first refund's
-  batch; a later press on the same purchases, even one that starts while the first is sending money or a retry after a cut-off, refunds
-  what's left, doesn't count, and says so; a purchase paid since makes a new key), **Refund in full** (one purchase, by its order number;
+  counts as one refund toward the hold whatever the timing: a press's key is `claimall:<ref>` of the newest purchase it read to refund, and
+  its first refund's batch writes its log row and counts (`holdCount`) only if that purchase was paid after the key purchase of every
+  counted press, whose row holds the key (`op_id`); a press on the same purchases, even one that starts while another is sending money or
+  a retry after a cut-off with a newer purchase paid and refunded in between, refunds what's left, doesn't count, and says so; a purchase
+  paid after the last counted press's key purchase counts again; an account deleted before that batch gets the deleted account's row and
+  no count), **Refund in full** (one purchase, by its order number;
   only that account's; a deleted account's kept sale counts toward no hold, and its confirm doesn't say it does), **Lift hold**
   (`hold_until` = now; the count stays, so the next refund or chargeback starts a new hold), **Reopen** (`closed_at` and `closed_reason`
   cleared, so it signs in again; while less than `PAYMENTS.closed.keepDays` (90) days have passed since the closing, the write alone
@@ -191,7 +193,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | --- | --- | --- |
 | `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | For good (as `deleted`'s once the account goes, without `ref`) |
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
-| `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`), when, the account, what (refund everything, refund in full, lift hold, reopen) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), a later press's `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes) |
+| `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`), when, the account, what (refund everything, refund in full, lift hold, reopen) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account |
 
 ## Code
@@ -273,7 +275,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   each purchase once, one count; the 3rd count starting the hold, a charged-back purchase left, a deleted account refused; the review's
   probe: a press that starts inside another's first money step refunds the rest, counts nothing more and says so, each press's row naming
   its admin, and a purchase paid since counts again; a request cut off in its money step: its row (the admin, "Started …") is there, and a
-  retry doesn't count again; Refund in full's row "pending" before the money, then "sent");
+  retry doesn't count again; Refund in full's row "pending" before the money, then "sent"; the delta review's probes: a retry after a
+  cut-off with a purchase paid and refunded in between doesn't count again, and one paid just after a press read what to refund counts
+  with the press that refunds it; an account deleted between a press's read and its first refund (both actions): the money goes back, the
+  rows are the deleted account's with only the day and no `op_id`, and nothing counts);
   Lift hold (buying back, the count kept and a new hold from the next refund, once, two at once, the log row); Reopen (day 89 signs in again,
   day 90 (the write's own guard) and 91 refused and still closed, once, the log row with the closing's day); the page (Not found for a player, no session or the reviewer's token; a
   player's POST and another origin change nothing; the tab bar on both pages; the lists newest first and paged; chargebacks' 1st, 2nd and
