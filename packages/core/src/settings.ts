@@ -4100,6 +4100,12 @@ export const SQUADS_LOBBY = {
   rewardRetrySeconds: 60,
   rewardRetryHours: 24,
   /**
+   * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
+   * last half, judged on players' devices) at most this long after it's queued (ms): 3 × botWork.answerMs, one or two devices' round
+   * trips. Its XP and coins arrive up to this much later.
+   */
+  fairHoldMs: 12_000,
+  /**
    * The daily cap (the outside review of Nov 10, finding 5): at most this many lobbies a UTC day pay an account their placement's
    * crates; the next that day pay none (XP and coins as usual: PLAY_COINS), and the placement says so.
    * Checked as the reward is written (squads-do.ts writeReward), in the same statement. A squad of one party and bots
@@ -4671,6 +4677,19 @@ export const AGE_GATE = {
   answerMinutes: 60,
   /** A "too young" answer stays on this device this long (400 days: the most a browser keeps a cookie). */
   tooYoungDays: 400,
+} as const;
+
+/**
+ * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
+ * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
+ * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
+ */
+export const GUEST = {
+  /** The first this many bosses in the boss menu's order (playableBosses, roster order) are a guest's. */
+  bosses: 3,
+  /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
+   *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
+  keepDays: 2,
 } as const;
 
 /**

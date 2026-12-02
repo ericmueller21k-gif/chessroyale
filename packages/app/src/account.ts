@@ -51,6 +51,16 @@ export interface Profile {
   xp?: number;
   /** Only when the read named the game this device keeps (`resume`, step 2): whether it's still your open solo game. */
   soloOpen?: boolean;
+  /** A signed-in account's email choices (Dec 2; Settings shows them): account, fair play and game updates; events, sponsors and offers. */
+  emails?: EmailChoices;
+  /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
+  guest?: { crowdPlayed: boolean };
+}
+
+/** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
+export interface EmailChoices {
+  updates: boolean;
+  offers: boolean;
 }
 
 /** A moderator's warning or chat ban, shown to you once (components/ChatNotice.tsx). */
@@ -68,8 +78,9 @@ export interface AccountState {
   /**
    * Sign-in options the server has set up (null until known; accounts false = no accounts here). `testSwitches`: the
    * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
+   * `updatesTicked`: the first email box starts ticked (the request is from the US; Dec 2, docs/decisions/2026-12-02-email-choices.md).
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean } | null;
   profile: Profile | null;
   /**
    * This device's answer to the age question, asked before any sign-in (AGE_GATE; null: not asked yet, or its "ok" was
@@ -456,9 +467,10 @@ async function sendAgeAnswer(ok: boolean): Promise<AgeAnswer> {
 /**
  * Answers the age question (before any sign-in): the birth month (1-12) and year are checked here, on the device, and
  * only the answer goes to the server. Too young is remembered at once, before the server hears, so a failed request
- * can't be retried with another answer. Throws the server's message if an "old enough" answer didn't reach it.
+ * can't be retried with another answer. Throws the server's message if an "old enough" answer didn't reach it. `emails`: the email
+ * boxes shown with the question a sign-in waits on (Dec 2): sent as it goes again, for the account it makes (the #1130 review's 2).
  */
-export async function answerAge(month: number, year: number): Promise<AgeAnswer> {
+export async function answerAge(month: number, year: number, emails?: EmailChoices): Promise<AgeAnswer> {
   const ok = oldEnough(month, year, new Date());
   if (!ok) {
     rememberTooYoung();
@@ -469,7 +481,7 @@ export async function answerAge(month: number, year: number): Promise<AgeAnswer>
   if (age === "under") rememberTooYoung();
   else {
     set({ age, ageNote: null });
-    await finishPendingSignIn();
+    await finishPendingSignIn(emails);
   }
   return age;
 }
@@ -478,17 +490,17 @@ export async function answerAge(month: number, year: number): Promise<AgeAnswer>
  * The sign-in that waited for the answer goes on (Nov 12): the email's code again (no new code, nothing typed again), or Google
  * once more (one more pick of the account). A finish that fails leaves its message, and the address, on the sign-in options.
  */
-async function finishPendingSignIn(): Promise<void> {
+async function finishPendingSignIn(emails?: EmailChoices): Promise<void> {
   const p = state.pending;
   if (!p) return;
   if (p.kind === "google") {
     set({ pending: null });
-    return signInWithGoogle(p.next);
+    return signInWithGoogle(p.next, emails);
   }
   // (The question stays up while the code goes again: success clears `pending`, the server asking again sets it again, and a
   // failure clears it with its note in one render, so the sign-in options open with the note ready. Review of PR #656.)
   try {
-    await verifyEmailCode(p.email, p.code);
+    await verifyEmailCode(p.email, p.code, emails);
   } catch (e) {
     set({ pending: null, ...(tooYoung() ? {} : { signInNote: { message: (e as Error).message, email: p.email } }) });
   }
@@ -869,13 +881,36 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  * Off to Google; it sends you back to `next` (this page by default). (A finished game's result still to be sent goes first, outliving
  * the page: a guest's open game is recorded as left as it joins an account, SOLO_ABANDON.)
  */
-export const signInWithGoogle = (next = location.pathname) => {
+export const signInWithGoogle = (next = location.pathname, emails?: EmailChoices) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  // (The email boxes, Dec 2: the account the callback makes keeps them.)
+  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}${emails ? `&emails=${emails.updates ? 1 : 0}${emails.offers ? 1 : 0}` : ""}`;
 };
 
 /** Online play needs signing in (once sign-in is set up); guests play solo against bots. */
 export const mustSignInToPlayOnline = () => !!state.config?.onlineNeedsSignIn && !state.profile?.user.signedIn;
+/**
+ * A guest where sign-in is set up (Dec 2, guest.ts): the first few bosses and one 50 v 50 a day; the rest shows greyed and opens the
+ * sign-up prompt (signup-prompt.ts). The same rule as mustSignInToPlayOnline, named for what it limits.
+ */
+export const limitedGuest = mustSignInToPlayOnline;
+/** A limited guest's 50 v 50 today is played (the server's word, GET /api/me; or PLAY's refusal since). */
+export const guestCrowdPlayed = () => limitedGuest() && !!state.profile?.guest?.crowdPlayed;
+/** PLAY or a lobby refused a guest's second 50 v 50 today: Solo queue greys at once, as the next read would say. */
+export function noteGuestCrowdPlayed(): void {
+  const p = state.profile;
+  if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
+}
+/** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
+export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
+  const p = state.profile;
+  if (!p?.user.signedIn) return;
+  try {
+    set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ emails: c }) }) });
+  } catch {
+    if (state.profile === p) set({ profile: { ...p } });
+  }
+}
 
 export async function sendEmailCode(email: string): Promise<void> {
   await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email }) });
@@ -884,13 +919,14 @@ export async function sendEmailCode(email: string): Promise<void> {
 /**
  * Signs in with an emailed code. The server may ask the age question first (Nov 12: an email with no account yet, or an account
  * from before the question): then the code is kept, here and on the server, and the answer sends it again (finishPendingSignIn).
+ * `emails`: the email boxes (Dec 2), kept by an account this makes.
  */
-export async function verifyEmailCode(email: string, code: string): Promise<void> {
+export async function verifyEmailCode(email: string, code: string, emails?: EmailChoices): Promise<void> {
   // (A finished game's result still to be sent goes first: a guest's open game is recorded as left as it joins an account.)
   await sendUnsentResult();
   try {
     // (Signing in uses an age answer up: the next sign-in into an account that hasn't answered asks again.)
-    set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code }) }), age: null, pending: null });
+    set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code, ...(emails ? { emails } : {}) }) }), age: null, pending: null });
   } catch (e) {
     if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
     throw e;

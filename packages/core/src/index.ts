@@ -27,6 +27,7 @@ export * from "./duel-fairplay.ts";
 export * from "./friends.ts";
 export * from "./pauses.ts";
 export * from "./age-gate.ts";
+export * from "./guest.ts";
 export * from "./pawn-color.ts";
 export * from "./xp.ts";
 export * from "./play-coins.ts";

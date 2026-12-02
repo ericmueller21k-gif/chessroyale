@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, discountLabel, shopPrice } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, giveItems, tapInTown, test, townTapPoint, wearItem, townReady } from "./helpers.ts";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -1642,6 +1642,9 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await byKey.click();
   await expect(got).toBeVisible();
   expect(await held()).toBe(2);
+  // (Frame by frame from its layer's first frame, Dec 2, Eric: "it should function the same" as the winter and beta crates': the same
+  // start as theirs (crate-banner.spec's first test), and the room under it draws no frames meanwhile.)
+  const watched = await watchOpening(page);
   await got.getByRole("button", { name: "Open now" }).click();
   await expect(got).toBeHidden();
   const opening = page.getByTestId("crate-opening");
@@ -1650,10 +1653,14 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect.poll(held, { message: "opened: one fewer held" }).toBe(1);
   const reveal = opening.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
+  const frames = await watched();
+  expectOpeningStart(frames, CRATE_OPEN.pullPx);
+  expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
-  // Done: back in the room, the card as it was.
+  // Done: back in the room, the card as it was, and the room drawing again.
   await reveal.getByRole("button", { name: "▶ Done" }).click();
   await expect(opening).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? 0)).toBeGreaterThan(frames.at(-1)!.room!);
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("You have 5 Boingo tokens and 0 crate keys.");
   expect((await crate.boundingBox())!).toEqual(before);

@@ -75,6 +75,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     opacity. Separate elements each faded show what's under through what's over, and each can be decoded and painted on its own frame.
   - A check that one layer is "over" another (z-index, a fetch done) can't see what the screen shows: read the drawn pixels, every
     frame, and look at the frames of the fade itself.
+- **A boss crate that opened over a busy room** (Dec 2, [story](../docs/history/lessons.md#a-boss-crate-that-opened-over-a-busy-room-dec-2-2026)):
+  - "The same component" isn't "the same experience": a thing opened from several places (a crate from its page, a shop, the claw
+    machine) is watched frame by frame from each of them, since what's under it differs.
+  - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
+    (`crate-open/cover.ts`), never one copy per opener.
 
 ## Measure what's on screen; don't trust a screenshot
 
