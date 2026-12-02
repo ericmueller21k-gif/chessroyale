@@ -12465,7 +12465,8 @@ button.fd-logo {
   font-size: 20px;
   font-weight: 800;
 }
-.su-body {
+.su-body,
+.su-have {
   margin: 0;
 }
 /* A guest's locked way in (Dec 2: the shop, Chess Town, a boss beyond a guest's, ranked): greyed in place, still a tap, which opens the

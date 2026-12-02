@@ -22,10 +22,10 @@ export function openSignUp(): boolean {
   return true;
 }
 
-/** Where the prompt's Sign up goes (App.tsx sets it: the sign-in box, at Sign up). */
-let signUpRoute: () => void = () => undefined;
-export const setSignUpRoute = (f: () => void): void => void (signUpRoute = f);
-export const goSignUp = (): void => signUpRoute();
+/** Where the prompt's Sign up (`up`) and its "Have an account? Sign in" go (App.tsx sets it: the sign-in box, at that view). */
+let signUpRoute: (up: boolean) => void = () => undefined;
+export const setSignUpRoute = (f: (up: boolean) => void): void => void (signUpRoute = f);
+export const goSignUp = (up = true): void => signUpRoute(up);
 
 export function closeSignUp(): void {
   if (!open) return;

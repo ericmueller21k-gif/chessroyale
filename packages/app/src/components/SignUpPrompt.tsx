@@ -5,7 +5,7 @@ import { closeSignUp, goSignUp, useSignUpPrompt } from "../signup-prompt.ts";
 
 /**
  * The sign-up prompt (Eric, Dec 2; signup-prompt.ts): a card in the middle of the screen, over whatever is there. "Sign up" opens the
- * sign-in box at Sign up; "Not now", ✕, Escape or a tap outside close it.
+ * sign-in box at Sign up, "Have an account? Sign in" at Sign in; "Not now", ✕, Escape or a tap outside close it.
  */
 export function SignUpPrompt() {
   const open = useSignUpPrompt();
@@ -39,6 +39,19 @@ export function SignUpPrompt() {
           Sign up
         </FdButton>
         <FdButton onClick={closeSignUp}>Not now</FdButton>
+        <p class="fd-sub su-have">
+          Have an account?{" "}
+          <button
+            type="button"
+            class="fd-link"
+            onClick={() => {
+              closeSignUp();
+              goSignUp(false);
+            }}
+          >
+            Sign in
+          </button>
+        </p>
       </div>
     </div>
   );

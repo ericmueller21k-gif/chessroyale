@@ -468,7 +468,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             Your account, fair play (like points returned after a cheater is caught) and game updates.
           </Toggle>
           <Toggle title="Events, sponsors and offers" checked={u.signedIn ? (profile?.emails?.offers ?? false) : false} disabled onChange={(on) => void saveEmailChoices({ offers: on })} />
-          <p class="fd-note">Email alerts are coming soon. Sign-in codes and security notices always come by email.</p>
+          <p class="fd-note">Email alerts are coming soon. We always email sign-in codes and decisions about your account, such as a ban.</p>
         </section>
       )}
 

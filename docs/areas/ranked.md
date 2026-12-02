@@ -29,7 +29,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
   clocks, no power-ups, no engine scoring. One tap queues (`/1v1`, or `startRanked1v1()` from any screen); no
   settings. Online needs an account wherever sign-in is set up (`mayPlay`, as every mode), so guests and under-13
-  devices can't queue there; banned players can't either.
+  devices can't queue there; banned players can't either. (A guest's one 50 v 50 a day, Dec 2, is never read into the mode ranks:
+  [accounts.md](accounts.md), "What a guest may play".)
 - **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
   paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start), the
   game is made with `town` and tells the hub when it ends (its close's last try after the close, never awaited); only such a game takes

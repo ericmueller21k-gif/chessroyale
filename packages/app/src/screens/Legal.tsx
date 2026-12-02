@@ -108,8 +108,9 @@ export function Privacy() {
         <li>There are no ads, no ad tracking and no analytics services, and we never sell your data.</li>
         <li>Guests play without signing in, so we never get their email.</li>
         <li>
-          We email you to sign you in and about your account's security. Anything else we send only if you agreed: news about your account,
-          fair play and game updates (on unless you untick it when you sign up), and events, sponsors and offers (off unless you tick it).
+          We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
+          send only if you agreed: news about your account, fair play and game updates (on unless you untick it when you sign up), and
+          events, sponsors and offers (off unless you tick it).
           You can change both in Settings, and every one of those emails has a link to stop them. We never share or sell your email
           address, and sponsors' offers come from us.
         </li>

@@ -580,8 +580,8 @@ export function App() {
   const [landingUp, setLandingUp] = useState(false);
   useEffect(
     () =>
-      setSignUpRoute(() => {
-        setLandingUp(true);
+      setSignUpRoute((up) => {
+        setLandingUp(up);
         chooseGuest(false);
       }),
     [],

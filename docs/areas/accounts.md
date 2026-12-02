@@ -6,6 +6,19 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 
 - **Guest by default.** The first visit makes a guest account with a session cookie (`hc_session`, HttpOnly, 365
   days). Guests get a profile and stats too.
+- **What a guest may play** (Dec 2, Eric: "super limited"; [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, the boss menu's
+  first `GUEST.bosses` (3) bosses, bots, and one public 50 v 50 per device and guest per XP day. The 50 v 50's lobby claims the day as the
+  guest takes a seat (`guest-crowd.ts`, table `guest_crowd`: the day, `d:<device marker>` or `u:<guest id>`, the lobby; kept
+  `GUEST.keepDays`, purged by the schedule); the same lobby again is the same game, a leave before the match starts gives it back, and
+  GET `/api/me` answers `guest.crowdPlayed`. Refused with `{message, signUp}`: a second 50 v 50 (PLAY 403, the lobby's error), the
+  shop's, locker's and buying's writes, `/api/town/here`, `/api/tower*`, and a Boss Battle result against another boss. Never on a
+  too-young device. The app greys each lock and opens the sign-up prompt (`signup-prompt.ts`, `components/SignUpPrompt.tsx`): on a
+  locked tap, and once on coming home after a guest's first finished game. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
+- **Email choices** (Dec 2; [2026-12-02-email-choices.md](../decisions/2026-12-02-email-choices.md)): Sign up's two boxes under its ways
+  in (account, fair play and game updates, ticked; events, sponsors and offers, not), sent with `/api/auth/email/start`'s `emails` or
+  Google's `?emails=10`, carried in `hc_emails` (HttpOnly, as long as the age answer) and kept by the account that never chose
+  (`users.email_updates`, `email_offers`; NULL: never asked, read as yes and no). `PATCH /api/me {emails}`; the profile's `emails`.
+  Settings' EMAIL rows show them greyed until we send any other email.
 - **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
   and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
   uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the
