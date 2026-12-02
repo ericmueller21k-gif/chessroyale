@@ -55,6 +55,8 @@ export interface Profile {
   emails?: EmailChoices;
   /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
   guest?: { crowdPlayed: boolean };
+  /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
+  chargebackNotice?: true;
 }
 
 /** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
