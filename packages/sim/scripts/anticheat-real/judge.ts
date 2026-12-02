@@ -33,6 +33,9 @@ import type { Label, PlayerTotals } from "./labels.ts";
 /** Games a side's player is read over, and the fewest a clean or a marked player needs. */
 export const GAMES = 30;
 const CLEAN_MIN = 30;
+/** Games judged for a marked-and-gone player and for a marked player still seen (catch within 10 games is the target). */
+const MARKED_GAMES = Number(process.env.MARKED_GAMES ?? 20);
+const MARKED_SEEN_GAMES = Number(process.env.MARKED_SEEN_GAMES ?? 12);
 const MARKED_MIN = 10;
 /** Clean players judged per rating band (their first game's rating), and the bands. */
 const PER_BAND = Number(process.env.PER_BAND ?? 50);
@@ -186,7 +189,8 @@ async function extract(mode: string): Promise<void> {
   for (const [key, list] of seq) {
     const p = want.get(key)!;
     list.sort((a, b) => a.rec[1] - b.rec[1]);
-    list.slice(0, GAMES).forEach(({ rec, side }, n) => {
+    // (A marked player's first MARKED_GAMES: catch within 10 games is what's asked; a clean player's first GAMES.)
+    list.slice(0, p.group === "clean" ? GAMES : p.group === "gone" ? MARKED_GAMES : MARKED_SEEN_GAMES).forEach(({ rec, side }, n) => {
       const uci = toUci(rec[11].split(" "));
       if (!uci) return;
       const inc = Number(rec[2].split("+")[1]);

@@ -5789,6 +5789,11 @@ export const FAIRPLAY = {
      * waiting: the devices' numbers stand.
      */
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3 },
+    /**
+     * An engine's 2nd or 3rd choice (Dec 2, real games; core duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
+     * `mix` of the chances (the rest the person's). Its bars are set on real clean players (reports/anticheat-real.md).
+     */
+    second: { mix: 0.9 },
   },
 } as const;
 

@@ -287,6 +287,33 @@ export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIR
 }
 
 /**
+ * An engine's 2nd or 3rd choice (Fable's idea 3; Eric, Dec 2: "the 2nd/3rd engine cheater seem big"): someone who plays the engine's second
+ * or third move every time is rarely near its best, so the main check reads them as a strong person. Here, each of the judge's 2nd and 3rd
+ * best moves has an outcome by the check's own counts (the first `near` scored moves are near the best, the first `sound` near the best or
+ * good, the rest mistakes), half each; `second.mix` of that, the rest the person's chances (a model that never says never). Null for a
+ * pick from before the scored classes were kept (no `sound`).
+ */
+export function duelSecondChances(m: Pick<DuelMove, "near" | "sound" | "legal">, person: readonly [number, number, number], d: DuelSettings = FAIRPLAY.duel): [number, number, number] | null {
+  if (m.sound === undefined) return null;
+  const ranks = [2, 3].filter((k) => k <= m.legal);
+  if (!ranks.length) return null;
+  const q = [0, 0, 0];
+  for (const k of ranks) q[k <= m.near ? 0 : k <= m.sound ? 1 : 2]! += 1 / ranks.length;
+  const w = d.second.mix;
+  return [0, 1, 2].map((i) => w * q[i]! + (1 - w) * person[i]!) as [number, number, number];
+}
+
+/** One counted move's ratio against an engine's 2nd or 3rd choice: how much likelier that player is to play a move of this outcome here than the person (null: not known). */
+export function duelSecondRatio(m: DuelMove, level: number, d: DuelSettings = FAIRPLAY.duel): number | null {
+  if (!m.human) return null;
+  const h = duelHumanClasses(m, level, d);
+  const q = duelSecondChances(m, h, d);
+  if (!q) return null;
+  const o = duelOutcome(m, d);
+  return q[o]! / h[o]!;
+}
+
+/**
  * A ply whose judge's top `human.fullTop` moves are all near the engine's best or good, in a position with more (Fable's point 7): the judge
  * never scored the rest, so our residents' program scores Maia's likely ones itself before it prices the ply (`human.scoreChance`).
  */

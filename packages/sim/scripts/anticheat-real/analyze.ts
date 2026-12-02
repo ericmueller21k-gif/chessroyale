@@ -14,7 +14,7 @@
  *   npx tsx packages/sim/scripts/anticheat-real/analyze.ts
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSkip, mixtureFit, mulberry32, type DuelGameInput, type DuelMove } from "@chessroyale/core";
+import { FAIRPLAY, duelHumanClasses, duelLevel, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, mulberry32, type DuelGameInput, type DuelMove } from "@chessroyale/core";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { CACHE, groupOf, type Group, type Speed } from "./common.ts";
 import { BANDS, MISTAKE_LEVELS, bandOf, maiaChance, type Judged, type Side } from "./judge.ts";
@@ -238,15 +238,9 @@ export function rankShape(games: { side: Side; moves: DuelMove[]; judged: Judged
       if (o === 0) b++;
       else if (o === 1) g++;
       else x++;
-      // An engine's 2nd or 3rd choice here: the outcome of each by the judge's numbers (a move not scored: a mistake).
-      const r = ranked(j);
-      const best = r[0]?.exp ?? m.bestExp;
-      const q = [0, 0, 0];
-      for (const k of [1, 2]) q[r[k] ? outcomeOf(best, r[k]!.exp, r[k]!.rank) : 2]! += 0.5;
-      const h = duelHumanClasses(m, gm.side.level);
-      // (Smoothed toward the person's chances: the model never says never.)
-      const p23 = 0.9 * q[o]! + 0.1 * h[o]!;
-      ratios.push(p23 / h[o]!);
+      // An engine's 2nd or 3rd choice here (core duelSecondRatio: the check's own counts, as the game would read it).
+      const r2 = duelSecondRatio(m, gm.side.level);
+      if (r2 !== null) ratios.push(r2);
     }
   }
   const fit = mixtureFit(ratios);
