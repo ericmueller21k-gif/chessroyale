@@ -1,4 +1,4 @@
-import { TOWN_TABLES, pawnColorOf, type ItemLook, type PawnColor } from "@chessroyale/core";
+import { GUEST_LINES, TOWN_TABLES, pawnColorOf, type ItemLook, type PawnColor } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { looksOf } from "./locker.ts";
 import { isBlockedText } from "./text-filter.ts";
@@ -85,7 +85,7 @@ export async function townHereResponse(
   request: Request,
   sql: Sql,
   hub: HereHub,
-  a: { token: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean },
+  a: { token: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean; guestsOut?: boolean },
   now: number,
 ): Promise<Response> {
   if (Number(request.headers.get("content-length")) > BODY_MAX) return json({ message: "Too big." }, 413);
@@ -102,7 +102,8 @@ export async function townHereResponse(
     }
   })();
   const room = !a.testSwitches ? "town" : typeof body.room === "string" && /^[\w-]{1,40}$/.test(body.room) ? `test:${body.room}` : `alone:${id ?? "guest"}`;
-  // A guest watches (no pawn, no names).
+  // A guest watches (no pawn, no names); where sign-in is set up, a guest has no town (Dec 2, guest.ts): the sign-up line.
+  if (!id && a.guestsOut) return json({ message: GUEST_LINES.town, signUp: true }, 403);
   if (!id) return json(body.leave === true ? { others: [], tables: [] } : await hub.townWatch(room));
   if (body.leave === true) {
     await hub.townHere(id, "", room, null);

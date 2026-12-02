@@ -4,6 +4,8 @@ Lane: the director (the match screens are the director's; other lanes add to the
 The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine.md).
 
 ## How it works today
+
+- **A guest's one 50 v 50 a day** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Solo queue for a guest where sign-in is set up, once per device and XP day; then Solo queue and PLAY grey with "Sign up to play more today". Party needs an account; Bots stay open. [accounts.md](accounts.md), "What a guest may play".
 - **Its queue while you browse** (Nov 10; [matchmaking.md](matchmaking.md), "Stepping out of a lobby"; home's rows: [hub.md](hub.md)): the 50 v 50
   lobby's Exit with "Keep me in the queue" keeps your seat as you look around ("Searching · 50 v 50", "Solo queue · 37 of 100"); the lobby
   filling takes you in. Home's Start with bots ("Play bots?", Yes) leaves the queue for you and 99 bots at once, at your last Bot level.

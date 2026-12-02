@@ -4192,10 +4192,24 @@ button.history-label {
 .signin-young {
   margin: 0;
 }
-/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. */
-.signin-box {
+/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. The view
+   (heading and step) shares its place with the unseen room for the tallest view where the box is `steady` (the landing). */
+.signin-box,
+.signin-view {
   display: grid;
   gap: 8px;
+}
+.signin-view {
+  align-content: start;
+}
+.signin-stack {
+  display: grid;
+}
+.signin-stack > * {
+  grid-area: 1 / 1;
+}
+.signin-reserve {
+  visibility: hidden;
 }
 .signin-title {
   margin: 0;
@@ -4279,6 +4293,26 @@ button.history-label {
 }
 .signin-msg {
   margin: 0;
+}
+/* The two email boxes (Dec 2), under whatever can make an account next: a box and its words, the words wrapping beside it. */
+.signin-emails {
+  display: grid;
+  gap: 6px;
+}
+.signin-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.signin-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
 }
 .or-line {
   display: flex;
@@ -4534,6 +4568,18 @@ button.history-label {
 }
 .signin-options .signin-row:is(.signin-email, .signin-born) > :last-child {
   flex: 1 0 196px;
+}
+/* Sign in's age question (an account new to us signing in) has the email boxes under it: the month, the year and Continue share a row
+   (Continue on its own line where they don't fit), so the view fits Sign in's box (the #1130 delta review; eric.md, "nothing shifts"). */
+.signin-options .signin-row.signin-born-go > * {
+  flex: 1 1 auto;
+}
+.signin-options .signin-row.signin-born-go > select {
+  padding: 0 8px;
+}
+.signin-options .signin-row.signin-born-go > .btn {
+  flex: 1 0 auto;
+  padding: 0 12px;
 }
 
 /* ---- Pre-game votes ----
@@ -12421,6 +12467,40 @@ button.fd-logo {
     border-radius: 22px;
   }
 }
+/* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
+   words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. */
+.fd-sheet-scrim.su-scrim {
+  z-index: 70;
+  align-items: center;
+  padding: 16px;
+}
+.fd-sheet.su-card {
+  position: relative;
+  width: min(100%, 420px);
+  border-radius: 22px;
+  padding: 22px 18px 18px;
+  text-align: center;
+}
+.su-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.su-title {
+  margin: 0 32px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.su-body,
+.su-have {
+  margin: 0;
+}
+/* A guest's locked way in (Dec 2: the shop, Chess Town, a boss beyond a guest's, ranked): greyed in place, still a tap, which opens the
+   sign-up prompt (signup-prompt.ts). Nothing hidden, nothing moved. */
+.guest-locked {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
 .fd-sheet-head {
   display: flex;
   align-items: center;
@@ -12983,6 +13063,47 @@ a.fd-row-link {
 .faq-table td {
   border-top: 1px solid var(--fd-line);
   color: var(--fd-text);
+}
+/* "Back to top" (screens/Handbook.tsx, Eric, Dec 2): a small pill that fades in over the page at the bottom center once the reader rests;
+   fixed, so it never pushes anything. Phones only: a computer's frame hides it. */
+.hb-top {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  transform: translateX(-50%);
+  height: 44px;
+  padding: 0 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 22px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hb-top.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (min-width: 1024px) {
+  .fd-root.framed .hb-top {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-top {
+    transition: none;
+  }
 }
 .faq-top {
   font-size: 13px;
@@ -24606,21 +24727,12 @@ body.mo-on .mm-scrim {
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
+/* The field (Dec 2): one canvas, its sky, the rising moon and its front drawn on it together, so the moon never shows apart from the land. */
 .mo-field {
   z-index: 1;
 }
-.mo-front {
-  z-index: 2;
-}
 .mo-close {
   z-index: 3;
-}
-/* The moon rising (Nov 20): the field's own, lifted, over the field's sky and under its front (the hills, the barn, the grass) and him. */
-.mo-bigmoon {
-  position: absolute;
-  z-index: 1;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
 }
 /* The moon's light on the two of them in the close-up: a wash from its side, lighting what's lit and keeping the dark lines (overlay). */
 .mo-lit {

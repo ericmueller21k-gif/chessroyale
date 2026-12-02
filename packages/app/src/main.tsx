@@ -7,6 +7,7 @@ import { loadStep } from "./loadbar.ts";
 import { BanScreen, useBanned } from "./components/FairPlay.tsx";
 import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
 import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
+import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -94,6 +95,8 @@ function Root() {
       <SearchBar />
       {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
       <GameInProgress />
+      {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
+      <SignUpPrompt />
     </ErrorBoundary>
   );
 }

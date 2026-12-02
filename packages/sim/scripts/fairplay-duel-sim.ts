@@ -15,7 +15,8 @@
  * Elo's expected score between the player's strength that game and an honest opponent's near their rating; the hidden rating moves by
  * Glicko-1 as ranked's does (core's glickoUpdate). Once a player is at watch the deep check reads their new games (and, past Maia's range,
  * the newest game there): its full-network search is emulated on the bank (fairplay-duel-deep.ts) over the group of 8 production searches
- * (core duelDeepGroup), and the game is read both ways, the higher level standing (past the range, `above.deep`'s bars).
+ * (core duelDeepGroup). Within Maia's range its read replaces the devices' for that game; past the range the game is read both ways, the
+ * higher level standing (`above.deep`'s bars; `deep.inRange`, the #1127 review's S2).
  * Careers keep only the positions and the moves played; each game's checked moves are built when it's scored (8 GB was not enough to keep
  * them all).
  *
@@ -27,9 +28,12 @@
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
  * (the devices' numbers only: the floor). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
- * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEED sets the draw (1201).
+ * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
+ * S3, two draws of the people for every number; DUEL_SEED one). On GitHub's runners (Eric, Dec 2: long runs never on one box): SHARD=i/N
+ * plays every N-th career (each seeded by its draw, pool and place) and writes its scorings to DUEL_SHARD_OUT; DUEL_MERGE=<dir> joins the
+ * shards' files into the same report one box writes.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import {
@@ -70,7 +74,17 @@ const PLAYERS = Number(process.argv[2] ?? 400);
 const GAMES = Number(process.argv[3] ?? 30);
 /** Climbers' and improvers' careers. */
 const LONG_GAMES = 100;
-const rng = mulberry32(Number(process.env.DUEL_SEED ?? 1201));
+/** The draws pooled (the #1127 review's S3: the honest numbers are two draws of the people, the bars chosen on neither alone). */
+const SEEDS = (process.env.DUEL_SEEDS ?? process.env.DUEL_SEED ?? "1201,1202").split(",").map(Number);
+let draw = mulberry32(SEEDS[0]!);
+const rng = () => draw();
+/**
+ * Every career draws from its own stream, seeded by its draw, pool and place, so a shard of the careers (SHARD=i/N, on GitHub's runners)
+ * plays each exactly as one box does, and the merge (DUEL_MERGE=<dir>) gives the same report.
+ */
+const seedCareer = (seed: number, shape: string, idx: number) => {
+  draw = mulberry32((Math.imul(seed + ["long", "short", "mix"].indexOf(shape), 0x9e3779b1) ^ Math.imul(idx + 1, 0x85ebca6b)) >>> 0);
+};
 const rand = randUint(rng);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const D = FAIRPLAY.duel;
@@ -592,14 +606,42 @@ function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
   return { ...c, levels: out, flagAt, how, checked: checkedN, missZ: ten.signals.mistakes.z };
 }
 
+if (process.env.POOL) {
+  // The silent pool's simulation (fairplay-pool-sim.ts), with this sim's bank, players and checks.
+  const { runPool } = await import("./fairplay-pool-sim.ts");
+  runPool({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
+  process.exit(0);
+}
+
 const t0 = Date.now();
 const N_HONEST = PLAYERS;
 const N_CHEAT = Math.round(PLAYERS / 2);
 const HELD_X = Number(process.env.DUEL_HELD_X ?? 1);
 const GROUPS = process.env.DUEL_GROUPS ? new Set(process.env.DUEL_GROUPS.split(",")) : null;
 const countOf = (k: Kind) => (k.group === "cheat" || k.group === "cheatTop" || k.group === "climb" ? N_CHEAT : k.group === "held" || k.group === "heldMore" || k.group === "heldTop" ? Math.round(N_HONEST * HELD_X) : N_HONEST);
-const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: countOf(k) }, () => career(k, shape)));
+// ---------------- Shards (GitHub's runners): SHARD=i/N plays every N-th career and writes its scores; DUEL_MERGE=<dir> joins them ----------------
+
+const SHARD = process.env.SHARD ? (process.env.SHARD.split("/").map(Number) as [number, number]) : null;
+/** A career's key (draw, pool, place): its scores in the shards' files are found by it. */
+const careerKey = new WeakMap<Career, string>();
+/** A pool's careers in order for every draw (only this shard's with SHARD; the merge plays them all again, which is cheap). */
+const careers = (kinds: Kind[], shape: Shape = "long") =>
+  SEEDS.flatMap((seed, si) => {
+    const out: Career[] = [];
+    let idx = 0;
+    for (const k of kinds)
+      for (let j = 0; j < countOf(k); j++, idx++) {
+        if (SHARD && (idx * SEEDS.length + si) % SHARD[1] !== SHARD[0]) continue;
+        seedCareer(seed, shape, idx);
+        const c = career(k, shape);
+        careerKey.set(c, `${seed}:${shape}:${idx}`);
+        out.push(c);
+      }
+    return out;
+  });
 const all = careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
+const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
+const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 console.log(`careers played in ${Math.round((Date.now() - t0) / 1000)} s`);
 
 // ---------------- The engine user's chances against the judge, fitted (duel.cheat) ----------------
@@ -756,7 +798,7 @@ function withSet(spec: string, base: DuelSettings = D): DuelSettings {
     const keys = path!.split(".");
     let o = d as Record<string, unknown>;
     for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
-    o[keys.at(-1)!] = value!.startsWith("[") ? JSON.parse(value!) : Number(value);
+    o[keys.at(-1)!] = value!.startsWith("[") ? JSON.parse(value!) : Number.isNaN(Number(value)) ? value : Number(value);
   }
   return d as unknown as DuelSettings;
 }
@@ -785,7 +827,48 @@ const byKind = (subs: Scored[]) => {
   for (const s of subs) m.set(s.kind, [...(m.get(s.kind) ?? []), s]);
   return m;
 };
-const score = (subs: Career[], d: DuelSettings, deepOn = !NO_DEEP) => subs.map((c) => levels(c, d, deepOn));
+/** The deep read within Maia's range kept as the higher of the two (#1127 before its review's S2), scored beside settings.ts. */
+const HIGHER_D: DuelSettings = { ...D, deep: { ...D.deep, inRange: "higher" } };
+const inRangeGroup = (k: Kind) => k.group === "held" || k.group === "heldMore" || k.group === "cheat";
+const floorGroup = (k: Kind) => k.group === "cheatTop" || k.group === "heldTop";
+type ScoreRow = Pick<Scored, "levels" | "flagAt" | "how" | "checked" | "missZ">;
+/** Which scoring a call is: a set (by index), the devices' numbers alone (the floor), or HIGHER_D. */
+const variantOf = (d: DuelSettings, deepOn: boolean) => (!deepOn ? "floor" : d === HIGHER_D ? "higher" : `s${SETS.findIndex((s) => s.d === d)}`);
+/** The shards' scores (`key|variant`), read by the merge; a career and scoring they didn't hold is scored here. */
+const cached = new Map<string, ScoreRow>();
+let missed = 0;
+if (process.env.DUEL_MERGE) {
+  const dir = process.env.DUEL_MERGE.replace(/\/?$/, "/");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")))
+    for (const [k, row] of Object.entries(JSON.parse(readFileSync(dir + f, "utf8")) as Record<string, ScoreRow>)) cached.set(k, row);
+  console.log(`merged ${cached.size} careers' scores from ${dir}`);
+}
+const score = (subs: Career[], d: DuelSettings, deepOn = !NO_DEEP) =>
+  subs.map((c): Scored => {
+    const row = cached.get(`${careerKey.get(c)}|${variantOf(d, deepOn)}`);
+    if (row) return { ...c, ...row };
+    missed++;
+    return levels(c, d, deepOn);
+  });
+
+// (A shard: score its careers in every pool with every scoring the report reads, write them, stop. The merge reads them back above.)
+if (SHARD) {
+  const rows: Record<string, ScoreRow> = {};
+  const put = (c: Career, d: DuelSettings, deepOn: boolean) => {
+    const { levels: lv, flagAt, how, checked, missZ } = levels(c, d, deepOn);
+    rows[`${careerKey.get(c)}|${variantOf(d, deepOn)}`] = { levels: lv, flagAt, how, checked, missZ };
+  };
+  for (const c of all) {
+    for (const s of SETS) put(c, s.d, !NO_DEEP);
+    if (floorGroup(c.kind)) put(c, SETS[0]!.d, false);
+    if (inRangeGroup(c.kind)) put(c, HIGHER_D, !NO_DEEP);
+  }
+  for (const c of [...careers(shortKinds, "short"), ...careers(mixKinds, "mix")]) put(c, SETS[0]!.d, !NO_DEEP);
+  const file = process.env.DUEL_SHARD_OUT ?? `${root}reports/fairplay-duel-shard-${SHARD[0]}.json`;
+  writeFileSync(file, JSON.stringify(rows));
+  console.log(`shard ${SHARD[0]}/${SHARD[1]}: ${Object.keys(rows).length} scorings in ${Math.round((Date.now() - t0) / 1000)} s -> ${file}`);
+  process.exit(0);
+}
 /** Honest flags per 1,000 within their career (30 games, an improver's 100), for a group. */
 function honestRate(scored: Scored[], group: Kind["group"]): { rate: number; worst: number; worstName: string; fast: number } {
   const g = scored.filter((s) => s.kind.group === group);
@@ -904,7 +987,7 @@ const barText = (b: { start: number; step: number }) => `${b.start} over one gam
 
 out("# Fair play in ranked 1 v 1: simulated engine users and honest players (v4: simplified)");
 out();
-out(`Generated by \`packages/sim/scripts/fairplay-duel-sim.ts\` (${Math.round(N_HONEST * HELD_X).toLocaleString("en-US")} held-out people of each kind, ${N_HONEST.toLocaleString("en-US")} of each other honest kind, ${N_CHEAT.toLocaleString("en-US")} engine users of each type; ${GAMES} ranked games each, ${LONG_GAMES} for climbers and improvers). Every game is checked and scored by the server's own code (core \`duel-fairplay.ts\`, \`FAIRPLAY.duel\` in settings.ts). Each honest number has its 95% range beside it: the sample is a few hundred people a kind, so a rate of 5 per 1,000 is 3 people. The decisions: \`docs/decisions/2026-12-01-duel-detection-v2.md\`, \`-top.md\`, \`-simplify.md\`.`);
+out(`Generated by \`packages/sim/scripts/fairplay-duel-sim.ts\` (${(Math.round(N_HONEST * HELD_X) * SEEDS.length).toLocaleString("en-US")} held-out people of each kind, ${(N_HONEST * SEEDS.length).toLocaleString("en-US")} of each other honest kind, ${(N_CHEAT * SEEDS.length).toLocaleString("en-US")} engine users of each type; ${GAMES} ranked games each, ${LONG_GAMES} for climbers and improvers; ${SEEDS.length === 1 ? `one draw of the people (seed ${SEEDS[0]})` : `${SEEDS.length} draws of the people pooled (seeds ${SEEDS.join(" and ")}), so no number rests on the draw the bars were chosen on`}). Every game is checked and scored by the server's own code (core \`duel-fairplay.ts\`, \`FAIRPLAY.duel\` in settings.ts). Each honest number has its 95% range beside it: the sample is a few hundred people a kind, so a rate of 5 per 1,000 is 3 people. The decisions: \`docs/decisions/2026-12-01-duel-detection-v2.md\`, \`-top.md\`, \`-simplify.md\`.`);
 out();
 const at0 = lines.length;
 out("## How it's simulated");
@@ -913,7 +996,7 @@ out(`- **Positions:** the fair-play bank (\`fairplay-bank.ts\`, ${positions.leng
 out(`- **The honest number** is the **held-out** one: people who pick as Stockfish's own limited strength does (\`src/skill.ts\`, v1's honest players), another model of people than Maia, the one that scores them. The bars are set on the held-out people at a steady level, settled and new. The other held-out rows are people improving, returning stronger than their rating, new accounts seeded high, players with engine-checked opening preparation (${PREP_DESC}), and players past Maia's range (2400 to 2900). **People drawn from Maia** are listed last and never as the honest number: Maia scoring its own picks reads them as people by construction. **Stress cases:** Maia's likeliest move every time, Maia's people far from their rating.`);
 out(`- **The human-move check** prices every counted move as our residents' program will: Maia's chances for a person at the game's level, summed over the judge's scored moves near the engine's best and good (the sim reads Maia at the nearest 100). In a ply whose judge's top ${H.fullTop} are all near the best or good, Maia's moves of ${pct(H.scoreChance)} or more the judge didn't score are scored first (below, "Unscored moves"). The level is who they were going in (core \`duelAnchor\`); past ${H.levelMax} (from about 2380) the game is read at ${H.levelMax} and only its own bars read it. A game read below the top of their rating, held down by their rating ${H.anchor.games} games before, counts toward a watch only.`);
 out(`- **Engine users** copy a stronger engine than the judge (the bank's full-network engine at 1M nodes, its top move 85% of the time, else its second): near the judge's best ${pct(cheatProfile[0]!)} of the time, good ${pct(cheatProfile[1]!)}, a mistake ${pct(cheatProfile[2]!)} (fitted here: \`duel.cheat\` best ${JSON.stringify(cheatBest)}, good ${JSON.stringify(cheatGood)}; in settings ${JSON.stringify(D.cheat.best)}, ${JSON.stringify(D.cheat.good)}). Their own moves are Maia's at their level.`);
-out(`- **The deep check** (the full network at ${FAIRPLAY.deep.nodes.toLocaleString("en-US")} nodes on our residents' host, one search a position over ${D.deep.group} moves: the move played, the judge's best, the moves Maia gives a person at the level ${pct(D.deep.realChance)} or more, then her next likeliest) is emulated on the bank (\`fairplay-duel-deep.ts\`: the same WebAssembly build, which searched these moves in groups of up to 8 with others). Once a player is at watch, every later game and, past Maia's range, the game the verdict names are read by it too, each assumed read before their next game; the game is read both ways and the higher level stands. Reported games, upsets and new accounts, which production also sends, aren't modeled. Its engine and the sim's cheater are both Stockfish's full network, so the catch on its read is the optimistic side. A Maia move the emulation didn't search is missing from the group and its chance reads as a mistake's, which makes honest moves near the best read a little more like an engine's than production would.`);
+out(`- **The deep check** (the full network at ${FAIRPLAY.deep.nodes.toLocaleString("en-US")} nodes on our residents' host, one search a position over ${D.deep.group} moves: the move played, the judge's best, the moves Maia gives a person at the level ${pct(D.deep.realChance)} or more, then her next likeliest) is emulated on the bank (\`fairplay-duel-deep.ts\`: the same WebAssembly build, which searched these moves in groups of up to 8 with others). Once a player is at watch, every later game and, past Maia's range, the game the verdict names are read by it too, each assumed read before their next game. Within Maia's range its read replaces the devices' for that game; past the range the game is read both ways and the higher level stands. Reported games, upsets and new accounts, which production also sends, aren't modeled. Its engine and the sim's cheater are both Stockfish's full network, so the catch on its read is the optimistic side. A Maia move the emulation didn't search is missing from the group and its chance reads as a mistake's, which makes honest moves near the best read a little more like an engine's than production would.`);
 out(`- **Results and ratings:** each game's result is drawn from Elo's expected score between the player's strength that game and an honest opponent paired within 150 of their rating (10% draws between equals); the hidden rating moves by Glicko-1. An engine user's strength is an assumption: ${ENGINE} on every move; their own plus that share of the way to ${ENGINE} on part of them; a climber's 1200 + 2000 × its share.`);
 out(`- **Flagged** below is review (a person decides; their rank held). Three ways there, the evidence alone deciding: **the fast path** (one game's evidence ${D.fast.one}+ over ${D.fast.minCounted}+ counted moves, or the newest two in a row ${D.fast.two}+); **past Maia's range**, every run of their games there against its own bar (below); **over the games** (the strongest run of the newest ${D.windowGames}: evidence ${D.levels.review}, ${D.minGames}+ games). **Watch** is from ${D.levels.watch}. Accuracy, results, the climb, mistakes and page switches are facts on the case page, never points, so the sim doesn't read them.`);
 out("- **Clock use and page switches** aren't simulated: there are no real 1 v 1 times or switches here, honest or not (below).");
@@ -949,7 +1032,7 @@ out();
 const tops = [...bk.entries()].filter(([k]) => k.group === "heldTop");
 const topNames = TOP_RATINGS.map((r) => `Engine every move, settled at ${r}`);
 const topCheats = [...bk.entries()].filter(([k]) => k.group === "cheatTop");
-const floorKinds = KINDS.filter((k) => k.group === "cheatTop" || k.group === "heldTop");
+const floorKinds = KINDS.filter(floorGroup);
 const floor = byKind(score(all.filter((c) => floorKinds.includes(c.kind)), set.d, false));
 out("## Past Maia's range");
 out();
@@ -1004,8 +1087,27 @@ out();
 out(`- **At ${DAILY} daily players** playing ${GAMES_A_DAY} ranked games each (${sidesDay.toLocaleString("en-US")} sides a day), four in five steady and one in five improving or returning, with another ${pct(assumedOther)} of sides for reports, upsets and new accounts (an assumption: the sim doesn't play them): **about ${deepSides} sides a day**.`);
 out(`- **On our residents' host:** a search is about ${SEARCH_S} s of one vCPU (the full network at 2,000,000 nodes in Node's WebAssembly, measured here), so a side is about ${((sideCost * SEARCH_S) / 60).toFixed(1)} minutes: ${deepSides} sides is ${(cpuS / 3600).toFixed(1)} vCPU-hours a day, **$${(cpuS * 0.00002).toFixed(2)} a day** at Containers' $0.00002 a vCPU-second, and one vCPU reads about ${Math.round(86_400 / (sideCost * SEARCH_S))} sides a day. It keeps up with one vCPU beside the residents' judge and Maia's pricing (the host needs \`standard-3\`, 2 vCPU, once the residents and the judging take the first).`);
 out(`- **On the engine server:** its 250 searches a day for 1 v 1 were about 2.5 sides at every legal move (about 100 searches a side); one group of ${D.deep.group} a position makes a side about ${sideCost.toFixed(0)} searches, so about ${Math.round(250 / sideCost)} sides a day, at about ${((4.5 * sideCost) / 100).toFixed(1)}¢ a side (the first decision's 4.5¢ for 100 searches): ${deepSides} sides would be about $${((deepSides * 4.5 * sideCost) / 10_000).toFixed(2)} a day and ${Math.round(deepSides * sideCost).toLocaleString("en-US")} searches, ${deepSides * sideCost > 3000 ? "past" : "within"} its ${(3000).toLocaleString("en-US")} a day for every mode.`);
+{
+  const launchCpu = sidesDay * sideCost * SEARCH_S;
+  out(`- **At launch** nearly every account is new (fewer than ${D.deep.newGames} games), so every side waits at tier 2: about ${sidesDay.toLocaleString("en-US")} sides a day at ${DAILY} players, for each account's first ${(D.deep.newGames / GAMES_A_DAY).toFixed(1)} days. Reading them all is ${(launchCpu / 3600).toFixed(0)} vCPU-hours a day (US$ ${(launchCpu * 0.00002).toFixed(2)}), about ${Math.ceil(launchCpu / 86_400)} vCPUs. One vCPU reads about ${Math.round(86_400 / (sideCost * SEARCH_S))} a day, so most of tier 2 goes unread then: a tier 2 or 3 wait ends ${D.deep.waitDays} days after its game (the devices' numbers stand; the #1127 review's S5), and reported games and watched or reviewed players' (tiers 0 and 1) always come first.`);
+}
 out(`- **The call:** the residents' host, about ${((4.5 * sideCost) / 100 / ((sideCost * SEARCH_S * 0.00002) * 100)).toFixed(0)} times cheaper a side and with room to grow by adding a vCPU. The engine server keeps the crowd's deep re-check.`);
 out();
+
+// The deep read within Maia's range (the #1127 review's S2): "replace" (settings.ts) against "higher" (#1127 before), the same careers.
+{
+  const hi = byKind(score(all.filter((c) => inRangeGroup(c.kind)), HIGHER_D));
+  const honestKind = (k: Kind) => k.group === "held" || k.group === "heldMore";
+  const cell = (k: Kind, x: Scored[]) => (honestKind(k) ? range(flagged(x), x.length) : `${pct(within(x, 5))} / ${pct(within(x, 30))}`);
+  out("## The deep read within Maia's range");
+  out();
+  out(`Within Maia's range the deep check's numbers replace the devices' for the games it read (\`deep.inRange\` "replace", as main's server check did: the #1127 review's S2). Keeping the higher of the two reads instead ("higher", what #1127 first did), scored on the same careers: honest people reviewed per 1,000 within their careers, engine users flagged within 5 / 30 games.`);
+  out();
+  out("| Kind | Replace (settings.ts) | Higher |");
+  out("| --- | --- | --- |");
+  for (const [k, x] of hi) out(`| ${k.name} | ${cell(k, g(k.name))} | ${cell(k, x)} |`);
+  out();
+}
 
 // Unscored moves (the brief's item 4): Maia's chance on moves the judge never scored, over the bank's counted positions.
 {
@@ -1083,9 +1185,7 @@ for (const [k, x] of bk) {
 out();
 
 // Short games and varied lengths (held-out people as the honest ones).
-const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
 const shortSc = score(careers(shortKinds, "short"), set.d);
-const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 const mixSc = score(careers(mixKinds, "mix"), set.d);
 out("## Short games, and games of every length");
 out();
@@ -1214,5 +1314,5 @@ lines.splice(
   "",
 );
 writeFileSync(process.env.DUEL_OUT ?? root + "reports/fairplay-duel.md", lines.join("\n") + "\n");
-console.log(`reports/fairplay-duel.md written in ${Math.round((Date.now() - t0) / 1000)} s`);
+console.log(`reports/fairplay-duel.md written in ${Math.round((Date.now() - t0) / 1000)} s${process.env.DUEL_MERGE ? `; ${missed} scorings weren't in the shards' files (scored here)` : ""}`);
 void duelHonest;

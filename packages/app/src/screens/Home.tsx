@@ -31,7 +31,12 @@ import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { QuestsBarIcon, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, mustSignInToPlayOnline } from "../account.ts";
+import { account, guestCrowdPlayed, limitedGuest, mustSignInToPlayOnline, youngGuest } from "../account.ts";
+import { GUEST_LINES, guestMayMeet } from "@chessroyale/core";
+import { guestTap } from "../signup-prompt.ts";
+
+/** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
+export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice } from "../components/ChatNotice.tsx";
 import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
@@ -237,14 +242,16 @@ export function BossMenu({
           {bosses.map((b) => {
             const elo = bossAloneElo(rating, b, difficulty);
             const vs = versus(elo, you);
+            // (A guest's locked boss: greyed, a tap the sign-up prompt.)
+            const shut = guestBossLocked(b.id);
             return (
               <button
                 type="button"
                 key={b.id}
-                class={`boss-row${value === b.id ? " on" : ""}`}
+                class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
-                aria-label={`${b.name}, ${elo}, ${vs.text}`}
-                onClick={() => onPick(b.id)}
+                aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
+                onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
                 <span class="br-icon" aria-hidden="true">
                   <BossPortrait boss={b} />
@@ -700,7 +707,13 @@ export function HomeScreen({
   // (50 v 50's Party, Nov 16: PLAY opens your party's queue screen. Not remembered: the stored pick stays Solo queue or Bots.)
   const [crowdParty, setCrowdParty] = useState(false);
   const soloOnly = !!onlineLocked;
-  const type = soloOnly ? "solo" : picked;
+  // A guest where sign-in is set up (Dec 2, guest.ts): Solo queue once a day (never on a device the age gate marked too young), Party
+  // and the rest locked: greyed, a tap opens the sign-up prompt (onSignIn). Once today's game is played, Solo queue and PLAY grey with
+  // "Sign up to play more today".
+  const crowdGuest = soloOnly && !youngGuest();
+  const guestPlayed = crowdGuest && guestCrowdPlayed();
+  const typeLocked = (t: "default" | "party" | "solo" | "botsoff") => soloOnly && t !== "solo" && (t === "party" || !crowdGuest || guestPlayed);
+  const type = soloOnly && !crowdGuest ? "solo" : picked;
   const partyPicked = crowdParty && !soloOnly && mode === "crowd";
   // (The option shown picked: Bots off has no button since Nov 9.)
   const option = partyPicked ? "party" : type === "botsoff" ? "default" : type;
@@ -708,7 +721,17 @@ export function HomeScreen({
   const [botBox, setBotBox] = useState(false);
   // (Nothing picked yet: the options show greyed, none selected and none tappable: Eric, Oct 25.)
   const pickType = (t: "default" | "party" | "solo") => {
-    if (!mode || (soloOnly && t !== "solo")) return;
+    if (!mode || (soloOnly && !crowdGuest && t !== "solo")) return;
+    // (A guest's Party, or Solo queue once today's is played: the sign-up prompt. Solo queue still becomes the pick, greyed, PLAY with
+    // its line.)
+    if (typeLocked(t)) {
+      if (t === "default") {
+        setCrowdParty(false);
+        setPicked(t);
+        saveMatchmaking(t);
+      }
+      return onSignIn();
+    }
     setCrowdParty(t === "party");
     if (t === "party") return;
     setPicked(t);
@@ -733,7 +756,7 @@ export function HomeScreen({
   const hiddenPicked = selectBosses().hidden.some((b) => b.id === pick);
   // A boss unlocked by a win, not yet won (the Stranger, Eric Nov 27): his card shows him, every way to play greyed, the line says how.
   const unlocks = useUnlocks();
-  const lockedPick = (id: string) => selectBosses().unlock.some((b) => b.id === id) && !unlocks.includes(id);
+  const lockedPick = (id: string) => (selectBosses().unlock.some((b) => b.id === id) && !unlocks.includes(id)) || guestBossLocked(id);
   // (A test link's boss, `?boss=` where test switches are allowed, starts whoever it names, as the Hidden Boss's does: the guard
   // tests meet every boss in BOSS_KITS that way. Online the server still checks the account's unlocks.)
   const unlockPicked = lockedPick(pick) && !bossInUrl();
@@ -757,6 +780,8 @@ export function HomeScreen({
   const partyNotice: HomeNotice | null = partyErr && !partyErrGone ? { text: partyErr, onDismiss: () => setPartyErrGone(true) } : null;
   const pickTile = (id: string) => {
     setPick(id);
+    // (A guest's locked boss: on the stage, START greyed with its line, and the sign-up prompt.)
+    if (guestBossLocked(id)) guestTap();
     const off = selectBosses().hidden.some((b) => b.id === id) || lockedPick(id);
     if (!off) rememberBossPick(id);
     if (leading && !off) bp!.choose(id, difficulty);
@@ -835,8 +860,11 @@ export function HomeScreen({
     const t = setTimeout(() => lockEnded((n) => n + 1), Math.max(0, lockUntil - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [lockUntil]);
+  // (A guest's 50 v 50 today is played and Solo queue is the pick: PLAY greys and opens the sign-up prompt.)
+  const crowdLocked = mode === "crowd" && guestPlayed && type !== "solo";
   const play = () => {
     if (!mode || resting || lockUntil) return;
+    if (crowdLocked) return onSignIn();
     if (mode === "squads") return onlineLocked ? onSignIn() : party ? onParty() : onSquads();
     if (mode === "1v1") return onlineLocked ? onSignIn() : onRanked1v1();
     // (Party: your party's queue screen, idle until its leader's Find match.)
@@ -877,7 +905,11 @@ export function HomeScreen({
     onlineLocked ? signIn("1 v 1") : <LeavesLine otherwise="Ranked chess vs one player near your level" />
   ) : mode === "classic" && type !== "solo" ? (
     "Classic is being reworked"
-  ) : onlineLocked ? (
+  ) : crowdLocked ? (
+    <button type="button" class="fd-link" onClick={onSignIn}>
+      {GUEST_LINES.crowdUsed}
+    </button>
+  ) : onlineLocked && type === "solo" ? (
     <>
       {soloLine} ·{" "}
       <button type="button" class="fd-link" onClick={onSignIn}>
@@ -1121,7 +1153,7 @@ export function HomeScreen({
                 </button>
               )}
               <p class="bs-line" role="status">
-                {unlockPicked ? unlockLine(pick) : partyLine}
+                {unlockPicked ? (guestBossLocked(pick) ? GUEST_LINES.boss : unlockLine(pick)) : partyLine}
               </p>
             </>
           )}
@@ -1236,7 +1268,7 @@ export function HomeScreen({
       ) : (
         <div class="fd-modes fd-types fd-three" role="radiogroup" aria-label="Matchmaking">
           {types.map((t) => {
-            const off = soloOnly && t.id !== "solo";
+            const off = typeLocked(t.id);
             const idle = !mode;
             return (
               <button
@@ -1244,9 +1276,10 @@ export function HomeScreen({
                 role="radio"
                 key={t.id}
                 aria-checked={!idle && option === t.id}
-                aria-disabled={idle || off || undefined}
+                // (A guest's locked option opens the sign-up prompt: greyed, but a tap that does something, so not aria-disabled.)
+                aria-disabled={idle || (off && !crowdGuest) || undefined}
                 class={`${option === t.id && !idle ? "on" : ""}${off ? " off" : ""}`}
-                title={off ? "Online: sign in to play" : undefined}
+                title={off ? (crowdGuest && t.id === "default" ? GUEST_LINES.crowdUsed : "Online: sign in to play") : undefined}
                 onClick={() => pickType(t.id)}
               >
                 {t.label}
@@ -1267,7 +1300,13 @@ export function HomeScreen({
         <span>{loading ? "Loading the engine…" : hint}</span>
       </div>
       {/* (Dimmed until a mode is picked: Eric, Oct 18.) */}
-      <button type="button" class="fd-play" data-tour="play" disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")} onClick={play}>
+      <button
+        type="button"
+        class={`fd-play${crowdLocked || (onlineLocked && (mode === "squads" || mode === "1v1")) ? " guest-locked" : ""}`}
+        data-tour="play"
+        disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")}
+        onClick={play}
+      >
         PLAY
       </button>
       {error && <p class="fd-error">{error}</p>}
@@ -1278,7 +1317,16 @@ export function HomeScreen({
   // of the device's time of day (day, dusk or night; picked as the page loads too, home-art/town.ts). Its own class, not PLAY's
   // (`fd-town`; styles.css gives both the same size at every width).
   const chessTownButton = (
-    <button type="button" class={`fd-town${off}`} inert={searching} data-tour="chess-town" onClick={onChessTown} data-picture={TOWN_PICTURE.id} data-sky={TOWN_SKY}>
+    <button
+      type="button"
+      class={`fd-town${off}${onlineLocked ? " guest-locked" : ""}`}
+      inert={searching}
+      data-tour="chess-town"
+      title={onlineLocked ? GUEST_LINES.town : undefined}
+      onClick={onChessTown}
+      data-picture={TOWN_PICTURE.id}
+      data-sky={TOWN_SKY}
+    >
       <Scene ch={TOWN_SCENE} dropBottom={TOWN_PICTURE.dropBottom} groundRow={TOWN_PICTURE.groundRow} class="fd-town-scene" />
       <span class="fd-town-label">Chess Town</span>
     </button>
@@ -1344,7 +1392,14 @@ export function HomeScreen({
               <QuestsBarIcon />
             </button>
           )}
-          <button type="button" class="fd-icon-btn fd-top-shop" data-tour="shop" aria-label="Shop & crates" onClick={onShop}>
+          <button
+            type="button"
+            class={`fd-icon-btn fd-top-shop${onlineLocked ? " guest-locked" : ""}`}
+            data-tour="shop"
+            aria-label="Shop & crates"
+            title={onlineLocked ? GUEST_LINES.shop : undefined}
+            onClick={onShop}
+          >
             <ShopIcon />
           </button>
           <button

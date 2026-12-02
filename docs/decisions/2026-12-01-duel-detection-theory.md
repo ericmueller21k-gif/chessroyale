@@ -36,23 +36,24 @@ its theory plies (`unpackAll`, and the oldest rows' `moves`). The bars, the evid
 helps beyond the set. On the same real players (their earlier games in the sample), a game's path past theory repeats one of their own
 for 0.01 to 0.21 of their moves a game, and of their 8 moves after the book only 0.1% to 3.8% were played in a position they'd had
 before, with the same move, path or not (the most at 2600 with 10 or more earlier games). Opponents vary too much for a repertoire past theory to
-come up again. In the sim, run paired on the prep kinds, carrying each game past theory by its path's repeats moved them from 803 to
-793 per 1,000 at 1500, 590 to 568 at 2100 and 37 to 35 at 2600, each inside its range.
+come up again. In the sim (pooled, paired), carrying each game past theory by its path's repeats moved the prep kind from 756 to 748 per
+1,000 at 1500, 445 to 423 at 2100 and 39 to 35 at 2600, each inside its range.
 
 **The sim** (`fairplay-duel-sim.ts`). Each game's first counting ply is drawn from the real games near the player's rating
 (`packages/sim/data/theory-real.json`). The prep kind plays masters' lines (each move as often as masters play it, while the set goes on)
 against a real opponent at its rating (Lichess's moves there, or masters' where fewer than 20 were seen), then the strong engine's moves
-for the rest of its first 8 moves after the book; a 1500 prep kind is added. Every ply's picks are drawn whether it's scored or not, so a
-run with `DUEL_NOTHEORY=1` plays the same moves and the two pair exactly.
+for the rest of its first 8 moves after the book; a 1500 prep kind is added. Every career draws from its own stream and every ply's picks
+are drawn whether it's scored or not, so a run with `DUEL_NOTHEORY=1` plays the same moves and the two pair exactly. Both runs pool two
+draws (#1127's S3) and ran on GitHub's runners (Eric, Dec 2), sharded by career and merged into the same report one box writes.
 
-**What it does** (per 1,000 reviewed within 30 games, paired against counting from the book). The prep kind: 1500 783 (885 without),
-2100 580 (795), 2600 32 (90). Held-out steady players 10.3 (9.7), and every other honest kind within its range of the paired run. Engine
-users in Maia's range are unchanged (after game 1: 1200 60%, 1500 43%, 1800 42% against 43%, 2100 18% against 21%; within 5, 98 to
-100%). Past the range, within 5 games: 2400 73% (74%), 2500 61% (68%), 2600 51% (57%), 2700 43% (50%); within 10: 100%, 96%, 89%, 85%
-(100%, 97%, 92%, 88%). That loss is the sim's theory plies being the bank's own positions, which carry evidence a real theory move
-wouldn't, so it's likely smaller in real games; the bars stay as they are.
+**What it does** (per 1,000 reviewed within 30 games, on #1127's fixes, paired against counting from the book). The prep kind: 1500
+756 (870 without), 2100 445 (697), 2600 39 (113). Held-out steady players 5.5 (4.8), and every other honest kind within its range of the
+paired run. Engine users in Maia's range are unchanged (after game 1 within a point; within 5, 98 to 100%). Past the range, within 5
+games: 2400 76% (79%), 2500 72% (76%), 2600 58% (65%), 2700 43% (49%); within 10: 99%, 98%, 95%, 88% (100%, 99%, 97%, 91%). That loss is
+the sim's theory plies being the bank's own positions, which carry evidence a real theory move wouldn't, so it's likely smaller in real
+games; the bars stay as they are.
 
-**What stays open.** The prep kind is still reviewed 580 times per 1,000 at 2100: it plays 8 engine-perfect moves after the book in every
+**What stays open.** The prep kind is still reviewed 445 times per 1,000 at 2100: it plays 8 engine-perfect moves after the book in every
 game, and real games leave theory about 1.4 of its moves in, so most of its prepared moves come in positions few people have reached. On
 the move level that's an engine's play, and no opening set can tell the two apart. The real data also suggests the prep kind overstates
 real preparation: players almost never meet the same position past theory twice (above), so memorized engine lines can't cover many of
