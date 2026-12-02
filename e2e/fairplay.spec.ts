@@ -238,7 +238,8 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   expect(ac).toBeTruthy();
   expect(bc).toBe(ac);
   expect(hc).toBeNull();
-  await honest.request.post(`/api/1v1/cancel?ticket=${h.ticket}`);
+  // (Out of line, so the resident below can't take the honest player instead: residents meet everyone.)
+  await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
   // A pooled player alone: a resident in line takes the game only once they've waited residentAfterMs.
   const p3 = await player("Lone", "pooled");
   const res = await player("Rez", "resident");
