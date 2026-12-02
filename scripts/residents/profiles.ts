@@ -16,6 +16,8 @@ export interface Profile {
   seed: number;
   /** The rating it plays at (BOT_LOBBY's bell curve, or the top spread: ratingOf; steps of 100). */
   rating: number;
+  /** The bots' bell curve's rating for its name: what it played at before the top spread (Dec 2). */
+  bellRating: number;
   region: string;
   /** Its home time zone: hours from UTC. */
   utcOffset: number;
@@ -67,7 +69,8 @@ export function profileOf(name: string, index: number, s: ResidentSettings = RES
   const icon = s.icons[Math.floor(rng() * s.icons.length)]!;
   // (The bots' curve, keyed by this resident's own name: a different draw from any bot's of the same name.)
   const rating = ratingOf(name, s);
-  return { index, name, seed, rating, region, utcOffset, keenness, behavior, zone, pawn, icon };
+  const bellRating = botRatingOf(`resident:${name}`, { ratings: s.ratings });
+  return { index, name, seed, rating, bellRating, region, utcOffset, keenness, behavior, zone, pawn, icon };
 }
 
 /**

@@ -1,6 +1,6 @@
 ## Residents' rating spread reaches pooled players' ratings
 
-Closes fair play's open item "Residents' ratings" (#1139 delta 2 review, D3). **Lane: targeted** (matchmaking and fair play: the residents' program and its settings; no server, protocol or stored-data change).
+Closes fair play's open item "Residents' ratings" (#1139 delta 2 review, D3). **Lane: targeted** (matchmaking and fair play: the residents' program, its settings, and the residents' sign-in route; see "Stored data" below).
 
 ### What changed
 - `RESIDENTS.ratings.top` (settings.ts): 35% of residents (picked by their own name's hash; everyone else keeps their bell rating exactly) take a rating spread evenly over 1,800-2,900.
@@ -23,19 +23,22 @@ Medians are now flat across ratings. The top's 90th percentile (about 70 s) depe
 ### Engine cost on the residents' host
 About 27 of the 200 residents sit past 2,500, so about 4 are online at a time. Each Stockfish search takes about 0.1 s on one core (measured: 50k nodes, the lite build in Node). With about 1 in 4 of their moves coming from Stockfish, that's roughly 1% of a core and one more Stockfish process (tens of MB). **Same host (standard-2, about $52 a month): no change.**
 
-### Caveat
-The queue reads a resident's earned 1 v 1 rating (Glicko, started at 1,500), not its Maia label. The estimate treats the two as equal. Residents moved to the spread start where their current rating stands and climb as they win. The residents' admin page shows where they settle.
+### A moved resident's rating (the director's follow-up)
+The queue reads a resident's earned 1 v 1 rating (Glicko, started at 1,500). A resident moved onto the top spread would have kept its old earned rating (about 1,500) while playing at up to 2,900. Until it climbed, it would have beaten honest players near 1,500 and taken their rank points. Now the program sends its label on sign-in (`POST /api/admin/residents`: `label`, plus `before`, the bell label it played at until Dec 2). When the label differs from the last one kept (D1 `meta`, key `resident-label:<id>`), the server sets the resident's `ranked_1v1` rating to the label, with a placement's deviation (350), once (`residentLabel`, residents.ts). Its games, results and ladder stay. A resident with no 1 v 1 row yet gets one at the label. Residents whose label didn't change keep their rating as it is.
+
+**Stored data:** this writes residents' own `ranked_1v1` rows and a `meta` key. There's no schema change, and it never touches a person's row. I've left it in the targeted lane; the director decides whether it goes full.
 
 ### Player-visible
 None directly: residents in 1 v 1 now range up to about 2,900 in strength.
 
 ### Checks changed (old → new)
 - `residents-program.test.ts` "rate along the bots' bell curve: 600 to 2200 in steps of 100, around 1150" → "…(each as before), or evenly over the top spread": the bell residents keep their exact ratings and mean, about `top.share` of residents are on the spread, and every 100-point step from 1,800 to 2,900 is held.
+- Added: `residents.test.ts` "a resident moved up the spread has its first ranked game paired and rated at its new label…": before the move, its earned 1,480 meets an honest 1,500 at once; after, its record and ticket are 2,700 with RD 350, it meets a 2,600 at once and not the 1,500, and the change happens once.
 - Added: `residents-program.test.ts` (Stockfish's share by rating; the gate lets in an open band first), `duel-queue.test.ts` (a pooled ticket at 2,600 meets any resident of its band within 28 s, ranked's measured honest 90th percentile; at 1,200 it meets the residents near it at once, as before).
 - None removed.
 
 ### Tests run
-`npm run typecheck`; `vitest` on `residents-program.test.ts`, `duel-queue.test.ts`, `packages/core/test/ranked.test.ts` (100 passed).
+`npm run typecheck`; `vitest` on `residents.test.ts`, `residents-program.test.ts`, `residents-start.test.ts`, `duel-queue.test.ts` (90 passed) and `packages/core/test/ranked.test.ts`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

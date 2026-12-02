@@ -92,7 +92,11 @@ export class Resident {
    * the common items it was seeded with are put on then, once.
    */
   async signIn(): Promise<{ ok: true; created: boolean } | { ok: false; status: number; message: string }> {
-    const r = await this.call("POST", "/api/admin/residents", { admin: true, body: { name: this.name, look: { pawn: this.profile.pawn, icon: this.profile.icon } } });
+    const r = await this.call("POST", "/api/admin/residents", {
+      admin: true,
+      // (Its label, and the bell rating it played at until Dec 2: a changed label sets its 1 v 1 rating to it, once; server residentLabel.)
+      body: { name: this.name, look: { pawn: this.profile.pawn, icon: this.profile.icon }, label: this.profile.rating, before: this.profile.bellRating },
+    });
     if (r.status !== 200 || typeof r.body?.id !== "string") return { ok: false, status: r.status, message: String(r.body?.message ?? r.body?.text ?? "") };
     this.id = r.body.id as string;
     this.world.residentIds.add(this.id);
