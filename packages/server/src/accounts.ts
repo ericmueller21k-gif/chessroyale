@@ -366,6 +366,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_name_signed ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
   // (The few test accounts, so 1 v 1's top places leave them out without scanning the table: ranked-schema.ts, topPlace.)
   `CREATE INDEX IF NOT EXISTS users_test ON users (id) WHERE test = 1`,
+  // (Closed accounts (payments PR 9; a few), so the rankings leave them out (ranked-schema.ts LEFT_OUT) and the schedule finds those past
+  // their 90 days (account-data.ts eraseClosed) without scanning the table.)
+  `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
@@ -1359,7 +1362,8 @@ export function raidStats(rows: ResultRow[]): RaidStats {
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
-    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ?",
+    // (A closed account is seen as a deleted one, Dec 2: no profile, as for an id that's gone.)
+    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ? AND closed_at IS NULL",
     userId,
   );
   if (!u) return null;
@@ -1373,12 +1377,13 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   let top: number | null = null;
   if (rating !== null) {
     // (The engine pool is left out of everyone's "Top N%": a pooled player's own is worked out among the rest and them, so it looks
-    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts.)
+    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
+    // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
       top = topPercent(above + 1, total);
     }
   }

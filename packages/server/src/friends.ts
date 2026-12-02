@@ -91,6 +91,9 @@ const isBlocking = async (sql: Sql, who: string, whom: string) => !!(await sql.f
 export const areFriends = async (sql: Sql, a: string, b: string) => !!(await sql.first("SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?", a, b));
 const countOf = async (sql: Sql, q: string, ...p: unknown[]) => (await sql.first<{ n: number }>(q, ...p))?.n ?? 0;
 const friendCount = (sql: Sql, id: string) => countOf(sql, "SELECT COUNT(*) AS n FROM friends WHERE user_id = ?", id);
+// (A closed account (payments PR 9; Dec 2) is seen as a deleted one: not a target, and in nobody's lists. Its rows stay for a Reopen
+// within PAYMENTS.closed.keepDays, after which it's erased (account-data.ts eraseClosed); until then they still count toward the caps.)
+const OPEN = "closed_at IS NULL";
 
 interface Target {
   id: string;
@@ -99,7 +102,7 @@ interface Target {
   allow_invites: string | null;
   dnd: number | null;
 }
-const target = (sql: Sql, id: string) => sql.first<Target>("SELECT id, email, google_sub, allow_invites, dnd FROM users WHERE id = ?", id);
+const target = (sql: Sql, id: string) => sql.first<Target>(`SELECT id, email, google_sub, allow_invites, dnd FROM users WHERE id = ? AND ${OPEN}`, id);
 const signedIn = (t: Pick<Target, "email" | "google_sub">) => !!(t.email || t.google_sub);
 
 /**
@@ -313,27 +316,27 @@ export async function friendsState(sql: Sql, meId: string, now: number, presence
   const [me, rows, requests, sent, invites, blocked] = await Promise.all([
     sql.first<{ allow_invites: string | null; hide_online: number | null; dnd: number | null }>("SELECT allow_invites, hide_online, dnd FROM users WHERE id = ?", meId),
     sql.all<FriendRow & { name: string; since: number }>(
-      "SELECT u.id, u.name, f.since, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ?",
+      `SELECT u.id, u.name, f.since, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND u.${OPEN}`,
       meId,
     ),
     sql.all<{ id: string; name: string; at: number }>(
       `SELECT u.id, u.name, r.at FROM friend_requests r JOIN users u ON u.id = r.from_id
-       WHERE r.to_id = ? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = r.to_id AND b.blocked_id = r.from_id)
+       WHERE r.to_id = ? AND u.${OPEN} AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = r.to_id AND b.blocked_id = r.from_id)
        ORDER BY r.at DESC LIMIT 100`,
       meId,
     ),
     sql.all<{ id: string; name: string; at: number }>(
-      "SELECT u.id, u.name, r.at FROM friend_requests r JOIN users u ON u.id = r.to_id WHERE r.from_id = ? ORDER BY r.at DESC",
+      `SELECT u.id, u.name, r.at FROM friend_requests r JOIN users u ON u.id = r.to_id WHERE r.from_id = ? AND u.${OPEN} ORDER BY r.at DESC`,
       meId,
     ),
     sql.all<{ from_id: string; name: string; kind: InviteKind; code: string; at: number; expires_at: number }>(
       `SELECT i.from_id, u.name, i.kind, i.code, i.at, i.expires_at FROM invites i JOIN users u ON u.id = i.from_id
-       WHERE i.to_id = ? AND i.expires_at > ? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = i.to_id AND b.blocked_id = i.from_id)
+       WHERE i.to_id = ? AND i.expires_at > ? AND u.${OPEN} AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = i.to_id AND b.blocked_id = i.from_id)
        ORDER BY i.at DESC LIMIT 50`,
       meId,
       now,
     ),
-    sql.all<{ id: string; name: string }>("SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? ORDER BY b.at DESC", meId),
+    sql.all<{ id: string; name: string }>(`SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? AND u.${OPEN} ORDER BY b.at DESC`, meId),
   ]);
   const live = await presenceRows(rows, now, presenceOf);
   const friends = rows
@@ -379,7 +382,7 @@ async function presenceRows(rows: FriendRow[], now: number, presenceOf?: Presenc
 
 /** Just who's online among your friends (the list's refresh while it's on screen): one D1 read and one hub call. */
 export async function friendsOnline(sql: Sql, meId: string, now: number, presenceOf?: PresenceOf): Promise<Record<string, Presence>> {
-  const rows = await sql.all<FriendRow>("SELECT u.id, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ?", meId);
+  const rows = await sql.all<FriendRow>(`SELECT u.id, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND u.${OPEN}`, meId);
   return presenceRows(rows, now, presenceOf);
 }
 
@@ -392,7 +395,7 @@ export const SIGNED_IN = "email IS NOT NULL OR google_sub IS NOT NULL";
 export const searchSql = (needSignIn: boolean) =>
   `SELECT u.id, u.name, u.icon, w.xp FROM users u LEFT JOIN wallets w ON w.user_id = u.id
    WHERE u.name >= ?1 COLLATE NOCASE AND u.name < ?2 COLLATE NOCASE AND u.id != ?3 AND u.test IS NOT 1
-     AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned')
+     AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AND u.${OPEN}
      ${needSignIn ? `AND (${SIGNED_IN})` : ""}
    ORDER BY u.name COLLATE NOCASE LIMIT ?4`;
 /** Its parameters: the range's top is the prefix and the highest character there is, so every name that starts with it sorts below. */

@@ -1061,7 +1061,9 @@ export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: tr
  * (`closed_at`, `closed_reason` "chargebacks"; every session ended; sign-in refused: closedSignIn), Eric: "the second chargeback closes
  * the account". Once per purchase, in one batch (its refunds row, kind `chargeback`, is this attempt's guard, so a retry or a second
  * event changes nothing). With no account (deleted, so the kept row has no `ref`; or a payment never credited, `unclaimed`): only the
- * row's record. `dispute`: Stripe's dispute id (kept as the refunds row's `stripe_ref`).
+ * row's record. `dispute`: Stripe's dispute id (kept as the refunds row's `stripe_ref`). Others then see the account as a deleted one
+ * (Dec 2: its profile, lists, ladders and games read only an open account's); its caller (PR 8's webhook), on `closed`, has the live hub
+ * forget it too (its chat lines and presence: liveHub forgetAccount), as Delete account's route does.
  */
 export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null = null): Promise<Chargeback> {
   for (let attempt = 0; attempt < 2; attempt++) {
