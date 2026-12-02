@@ -10,14 +10,19 @@
  *                                               an admin is answered without being signed in (their own browser stays theirs)
  *   GET  /api/admin/residents                → every resident, today's numbers, fair play's "would have" counts, the last heartbeat
  *   POST /api/admin/residents/beat {…}       → the program's heartbeat (its own numbers), kept in D1 `meta` (the latest only)
- *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games against a person whose moves the program hasn't
- *                                               scored yet (one judge loop's share of them: slot K of N)
- *   POST /api/admin/residents/judge {game, reports} → the program's numbers for the person's moves, as the game's resident's
- *                                               (fairplay-duel.ts residentsJudgeList, residentJudging)
+ *   GET  /api/admin/residents/judge?limit=N[&slot=K&slots=N] → fair play's 1 v 1: games whose people's plies the program must score (a
+ *                                               game against a resident; between two people, the plies their devices didn't agree on), one
+ *                                               judge loop's share of them: slot K of N
+ *   POST /api/admin/residents/judge {game, reports, version} → the program's numbers for those plies (fairplay-duel.ts
+ *                                               residentsJudgeList, residentJudging)
  *   GET  /api/admin/residents/human?limit=N[&slot=K&slots=N] → fair play's 1 v 1 human-move check: ranked games' sides whose moves the
  *                                               program hasn't priced with Maia yet (residentsHumanList)
- *   POST /api/admin/residents/human {game, side, level, back, prices} → Maia's chances for those moves (residentHuman); `failed: true`
+ *   POST /api/admin/residents/human {game, side, level, prices} → Maia's chances for those moves (residentHuman); `failed: true`
  *                                               in place of the prices when it couldn't price them (the side is listed last)
+ *   GET  /api/admin/residents/deep?limit=N[&slot=K&slots=N] → fair play's 1 v 1 deep check: the sides waiting, in its order
+ *                                               (residentsDeepList)
+ *   POST /api/admin/residents/deep {game, side, level, scores, prices} → the full network's scores of each ply's group and Maia's chances
+ *                                               over them (residentDeep); `failed: true` when it couldn't read the side
  *
  * Callers: an admin's session (from the site itself), the e2e's local key, or a script through Cloudflare Access with the service token
  * `RESIDENTS_CLIENT_ID` names (the residents' own: the always-on host, residents-host.ts), or the one `TEST_ACCOUNTS_CLIENT_ID` names
@@ -32,7 +37,7 @@ import { isAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
-import { JUDGE_BODY_MAX, residentHuman, residentJudging, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
+import { JUDGE_BODY_MAX, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "./fairplay-duel.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
@@ -348,7 +353,16 @@ export async function handleResidents(
     const r = await residentHuman(sql, await request.json().catch(() => null), now);
     return r.ok ? json(r) : json({ message: r.message }, r.status);
   }
-  // (Fair play's 1 v 1 check of a game against a resident: the program scores the person's moves; fairplay-duel.ts.)
+  // (Fair play's 1 v 1 deep check: the program reads suspicious and reported sides with the full network; fairplay-duel.ts.)
+  if (url.pathname.endsWith("/deep")) {
+    if (request.method === "GET") return json(await residentsDeepList(sql, Number(url.searchParams.get("limit") ?? 1) || 1, now, slot));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await residentDeep(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
+  // (Fair play's 1 v 1 check: the program scores what the devices didn't agree on, and the person's moves against a resident; fairplay-duel.ts.)
   if (url.pathname.endsWith("/judge")) {
     if (request.method === "GET") return json(await residentsJudgeList(sql, Number(url.searchParams.get("limit") ?? 5) || 5, now, slot));
     if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);

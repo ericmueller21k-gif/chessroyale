@@ -387,6 +387,7 @@ export class DuelCore {
       reason: end.reason,
       moves: g?.moves ?? [],
       times: g?.times ?? [],
+      away: g?.away ?? [],
       startedAt: g?.startsAt ?? end.at,
       endedAt: end.at,
       testSeconds: r.testSeconds,
@@ -446,7 +447,7 @@ export class DuelCore {
         // A move resent after it was played (a reconnect): nothing. One for another ply than the game is at: out of step.
         if (msg.ply < g.moves.length) return;
         if (msg.ply > g.moves.length) return this.io.send(c, { t: "moveNo", ply: msg.ply, reason: "step", game: this.view() });
-        const r = move(g, c, msg.uci, now);
+        const r = move(g, c, msg.uci, now, undefined, typeof msg.away === "number" ? msg.away : 0);
         this.r.game = r.state;
         if (!r.ok) {
           this.io.send(c, { t: "moveNo", ply: msg.ply, reason: r.reason, game: this.view() });
