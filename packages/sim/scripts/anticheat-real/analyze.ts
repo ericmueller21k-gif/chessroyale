@@ -26,6 +26,8 @@ const D = FAIRPLAY.duel;
 const RD = 60;
 // (An experiment: DECIDED=0.01 counts positions up to 0.99 either way instead of the check's 0.97. The pre-search passed over 0.995.)
 if (process.env.DECIDED) (FAIRPLAY.signals as { decided: number }).decided = Number(process.env.DECIDED);
+// (An experiment: ONLY_GAP=999 counts only moves, which the crowd's rules skip; Maia prices how hard each is for a person.)
+if (process.env.ONLY_GAP) (FAIRPLAY.signals as { onlyGap: number }).onlyGap = Number(process.env.ONLY_GAP);
 
 export interface Player {
   key: string;
@@ -573,6 +575,19 @@ function main(): void {
     };
     say(`| ${name} | ${fitHi.length ? `${quantile(fitHi, 0.9).toFixed(1)} / ${quantile(fitHi, 0.99).toFixed(1)} / ${bar.toFixed(1)}` : "–"} | ${Number.isFinite(bar) ? bar.toFixed(1) : "–"} | ${over(heldClean)} | ${over(gone10, 10)} | ${over(up10, 10)} | ${over(seen10, 10)} |`);
   }
+  say();
+  // Fable's idea 2, the deciding test: rating minus the level a player's mistakes read at (Maia's likeliest level for their mistakes).
+  say("| Rating minus the level their mistakes read at | Players | Median | Spread (sd) | 5th | 95th |");
+  say("| --- | --- | --- | --- | --- | --- |");
+  const mrow = (label: string, R: Row[]) => {
+    const x = R.filter((r) => r.mist.level !== null).map((r) => r.p.rating - r.mist.level!);
+    say(`| ${label} | ${x.length} | ${x.length ? median(x).toFixed(0) : "–"} | ${x.length > 1 ? sd(x).toFixed(0) : "–"} | ${x.length ? quantile(x, 0.05).toFixed(0) : "–"} | ${x.length ? quantile(x, 0.95).toFixed(0) : "–"} |`);
+  };
+  mrow("Clean", clean);
+  for (let b = 0; b < BANDS.length - 1; b++) mrow(`Clean ${BANDS[b]}–${BANDS[b + 1]}`, clean.filter((r) => r.p.band === b && !r.p.title));
+  mrow("Marked and gone", marked("gone"));
+  mrow("Marked and gone, results far above", marked("gone").filter((r) => standout(r.p) === "up"));
+  mrow("Marked, still seen", marked("marked"));
   say();
   // Engine users planted on the held-out clean players' positions.
   const held = full.filter((r) => r.p.split === 1);

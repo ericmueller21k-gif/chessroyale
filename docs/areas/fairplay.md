@@ -204,6 +204,21 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     - **Read twice:** a game the deep check read is read as the devices' numbers and as its own, and the higher level stands (the
       devices' read still counts: S4). In range the deep read uses the same bars.
     - Lies against `disputeWatch` different opponents: a watch.
+    - **Set on real games** (Dec 2; [2026-12-02-anticheat-real-games.md](../decisions/2026-12-02-anticheat-real-games.md), numbers in
+      `reports/anticheat-real.md`), each over the window's games, on the devices' read:
+      - **An engine's 2nd or 3rd choice** (core `duelSecondChances`, `duelSecondRatio`; Fable's idea 3): someone who plays the engine's
+        second or third move every time is rarely near its best, so the main check reads them as a strong person. Each counted, priced move
+        within Maia's range is read against a player who picks the judge's 2nd or 3rd best move (their outcomes from the check's own `near`
+        and `sound` counts, half each, `second.mix` of it), as a mixture; `second.watch` evidence a watch, `second.review` a review, with
+        `minGames` solid games.
+      - **Hard finds** (core `duelFinds`; Eric's idea, Dec 1): past ply `finds.from`, the counted moves near the engine's best where a person
+        at the level finds that at most `human.findMax` of the time, against the number such a person would find there (a z-score);
+        `finds.watch` a watch.
+      - **Timing** (core `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
+        more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
+        relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
+        spread of think times, each against clean real players' (`timing.clean`, by speed), added up; `timing.watch` a watch, never a review
+        (a bad connection or a slow phone changes someone's timing).
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
     measured in the report, "Mistakes"), think time at critical moments against the rest, and page switches: each move's count of the
