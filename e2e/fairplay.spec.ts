@@ -361,3 +361,54 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   const detail = (await (await page.request.get(`/api/admin/fairplay/cases/${ed}`, { headers: REVIEW })).json()) as { case: { status: string }; duel: { level: string } };
   expect(detail).toMatchObject({ case: { status: "review" }, duel: { level: "review" } });
 });
+
+test("the admins' Payments tab (Dec 2, payments PR 10): beside Fair play; a player found by id, their purchases; Refund everything asked first, then what happened, and greyed once done; Lift hold and Reopen greyed with why", async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "desktop", "the admin pages are computer-first");
+  // A player with two purchases through the stand-in checkout (the real rule and credit), the band answered first, as the coin screen does.
+  const me = await asSignedIn(page, "payer");
+  await page.goto("/profile");
+  const origin = new URL(page.url()).origin;
+  const post = (path: string, data: unknown) => page.request.post(path, { headers: { origin, "content-type": "application/json" }, data });
+  expect((await post("/api/buy/band", { band: "18+" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-520" })).ok()).toBe(true);
+
+  const admin = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await admin.goto("/?debug");
+  await asServerAdmin(admin);
+  // The tab bar on both admin pages: Fair play, then Payments.
+  await admin.goto("/admin/fairplay");
+  await admin.locator("nav.tabs").getByRole("link", { name: "Payments" }).click();
+  await expect(admin.getByRole("heading", { name: "Payments", level: 1 })).toBeVisible();
+  await expect(admin.locator("nav.tabs").getByRole("link", { name: "Fair play" })).toBeVisible();
+  await admin.getByPlaceholder("An account id, email, order number or Stripe id").fill(me);
+  await admin.getByRole("button", { name: "Find" }).click();
+  await expect(admin.getByRole("heading", { name: "Purchases (2)" })).toBeVisible();
+  // Nothing hidden: the actions that don't apply show greyed, with why beside them.
+  await expect(admin.getByRole("button", { name: "Lift hold" })).toBeDisabled();
+  await expect(admin.getByText("This account isn't held.")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Reopen" })).toBeDisabled();
+  await expect(admin.getByText("This account isn't closed.")).toBeVisible();
+  // Refund everything asks first: cancelled, nothing happens.
+  const all = admin.getByRole("button", { name: "Refund everything" });
+  admin.once("dialog", (d) => void d.dismiss());
+  await all.click();
+  await expect(all).toBeEnabled();
+  await expect(admin.getByRole("button", { name: "Refund in full" })).toHaveCount(2);
+  // Then accepted: both refunded in full, once, and the page says what happened; the button greys and the log has the admin's action.
+  let asked = "";
+  admin.once("dialog", (d) => {
+    asked = d.message();
+    void d.accept();
+  });
+  await all.click();
+  await expect(admin.getByText("Refunded 2 purchases: 720 coins taken back and $6.98 before tax (2 sent, 0 pending). It counts as one refund toward the hold.")).toBeVisible();
+  expect(asked).toMatch(/^Refund everything for .+\? 2 purchases, \$6\.98 before tax\./);
+  await expect(all).toBeDisabled();
+  await expect(admin.getByText("Nothing to refund: every purchase is refunded or charged back already.")).toBeVisible();
+  await expect(admin.locator("td", { hasText: /^refund everything$/ })).toHaveCount(1);
+  // The lists: both refunds, by support, newest first.
+  await admin.getByRole("link", { name: "← Payments" }).click();
+  await expect(admin.locator("#refunds + .card tr", { hasText: "support" }).filter({ has: admin.locator(`a[href="/admin/payments/account/${me}"]`) })).toHaveCount(2);
+  await admin.context().close();
+});
