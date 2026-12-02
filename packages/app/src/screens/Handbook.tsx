@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
-import { handbookTarget } from "../handbook/route.ts";
+import { handbookTarget, pageOf } from "../handbook/route.ts";
 import type { Block, Inline } from "../handbook/markdown.ts";
 import { useAccount } from "./Profile.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
-import { Draft, Privacy, Terms } from "./Legal.tsx";
+import { Contact, Draft, Privacy, Terms } from "./Legal.tsx";
 
 /**
  * The HunChess Handbook (Eric, Dec 1; it replaced the FAQ and the legal pages): Chess first, each live mode, bosses, fair play, crates,
- * XP, then the privacy policy and the terms, one page. Its words are in `handbook/content.ts` and `screens/Legal.tsx`; this draws them:
+ * XP, coins and prices, refunds, then the privacy policy, the terms and Contact, one page. Its words are in `handbook/content.ts` and `screens/Legal.tsx`; this draws them:
  * the contents with tap-to-jump links, then each section. Anchors are `hb-<id>`; the old addresses (/faq#faq-…, /privacy, /terms,
  * /copyright) open at their section (`handbook/route.ts`).
  */
@@ -26,11 +26,11 @@ function jump(id: string, smooth = true) {
   history.replaceState(null, "", `/handbook${location.search}#${anchor(id)}`);
 }
 
-/** The legal text's own links inside the page (`#hb-…`, and the old /privacy and /terms): a jump, not a page load. */
+/** The legal text's own links inside the page (`#hb-…`, and the addresses /privacy, /terms, /refunds and the like): a jump, not a page load. */
 function onLegalClick(e: MouseEvent) {
   const a = (e.target as Element | null)?.closest?.("a");
   const href = a?.getAttribute("href") ?? "";
-  const id = href.startsWith("#hb-") ? href.slice(4) : /^\/(privacy|terms|copyright)$/.test(href) ? href.slice(1) : "";
+  const id = href.startsWith("#hb-") ? href.slice(4) : (pageOf(href) ?? "");
   if (!id) return;
   e.preventDefault();
   jump(id);
@@ -219,7 +219,7 @@ function BackToTop() {
 export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
   const page = useMemo(() => handbookPage(), []);
   const admin = !!useAccount().profile?.admin;
-  // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright), else at the top.
+  // Opens at the section its address names (a heading, an old FAQ link, /privacy, /terms, /copyright, /refunds, /prices, /contact), else at the top.
   useLayoutEffect(() => {
     const id = handbookTarget(location.pathname, location.hash, (x) => !!document.getElementById(anchor(x)));
     if (id) jump(id, false);
@@ -287,6 +287,12 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
         {page.credits.map((b, k) => (
           <BlockView key={k} b={b} />
         ))}
+        {toContents}
+      </section>
+      <section class="faq-section legal" aria-labelledby={anchor("contact")} onClick={onLegalClick}>
+        {sectionHead("contact", "Contact", own + 2)}
+        <Draft admin={false} />
+        <Contact />
         {toContents}
       </section>
       <BackToTop />
