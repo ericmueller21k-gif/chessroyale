@@ -46,11 +46,12 @@ export default defineConfig({
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
     // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
-    // (Root on a machine whose processes share the root cgroup, a helper's container: the server's scheduler group is weighted
-    // as nice -10. There Linux shares the CPU between sessions (autogroups) before threads, Playwright starts each browser in a session
-    // of its own, and two browsers drawing the town held the server, runnable, off the CPU for up to 16 s: requests hung, then the dev
-    // proxy dropped them. Cloudflare's servers never share a player's CPU. A no-op elsewhere: CI's container has its own cgroup, where
-    // autogroups don't apply, and may not raise a priority. Dec 2, docs/decisions/2026-12-02-e2e-server-autogroup.md.)
+    // (As root, the server starts above the browsers: its session's autogroup and its own nice at -10. Two browsers drawing the town
+    // starved it: replies stalled for seconds and the dev proxy then dropped them, failing whatever test waited (live-window:24 on
+    // main, Dec 2). In a helper's container Linux shares the CPU between sessions first, and Playwright gives each browser its own, so
+    // the autogroup is what counts there (stalls of up to 16 s); CI's container has its own cgroup, where the nice counts, and e2e.yml
+    // grants it SYS_NICE. Silent where it isn't allowed. Cloudflare's servers never share a player's CPU.
+    // docs/decisions/2026-12-02-e2e-server-autogroup.md.)
     command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && ${process.getuid?.() === 0 ? "{ echo -10 > /proc/self/autogroup; renice -n -10 -p $$; } >/dev/null 2>&1; " : ""}npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
