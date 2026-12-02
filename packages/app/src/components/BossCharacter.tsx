@@ -14,7 +14,7 @@ import { play, warmSounds } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
-import { frameImage, prewarmAnims } from "./BossEffect.tsx";
+import { LATE_CUE_MS, frameImage, prewarmAnims } from "./BossEffect.tsx";
 import { coated } from "../characters/recluse.ts";
 import { CRITICAL, LOW, NORMAL, VoiceBubble, bossVoice, holdMs, type Priority } from "../speech.tsx";
 import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
@@ -177,6 +177,26 @@ export function figureBusy(ch: Character, now = Date.now()): boolean {
 
 
 const length = (a: Anim) => a.frames.reduce((s, f) => s + f.ms, 0);
+
+/** How finely `skippedFrames` looks between two drawings: every cued frame lasts over twice this (a unit test). */
+export const SKIP_STEP_MS = 10;
+/**
+ * The frames the figure showed between its drawing at `from` and its drawing at `to` that neither drew, in order, each once: `at(t)`
+ * says what it shows at `t`. A slow tick on a busy page jumps past a short frame (Smudgy's 60 ms `drip`, CI main Dec 2), and its cue's
+ * sound would never play; looked up again over the gap, it plays a moment late. Only the last LATE_CUE_MS are looked at.
+ */
+export function skippedFrames(at: (t: number) => { anim: string; frame: number; tag: string }, from: number, to: number): { anim: string; frame: number; tag: string }[] {
+  const out: { anim: string; frame: number; tag: string }[] = [];
+  const end = at(to).tag;
+  let last = at(from).tag;
+  for (let t = Math.max(from, to - LATE_CUE_MS) + SKIP_STEP_MS; t < to; t += SKIP_STEP_MS) {
+    const s = at(t);
+    if (s.tag === last || s.tag === end) continue;
+    last = s.tag;
+    if (!out.some((o) => o.tag === s.tag)) out.push(s);
+  }
+  return out;
+}
 function frameAt(a: Anim, t: number): number {
   let acc = 0;
   for (let i = 0; i < a.frames.length; i++) if (t < (acc += a.frames[i]!.ms)) return i;
@@ -304,6 +324,8 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
   nowRef.current = { boss, stage, yourTurn };
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  // When the figure was last drawn (kept across a new beat's effect: the frames between still count), null before its first drawing.
+  const drawnAt = useRef<number | null>(null);
   // Drawn before the paint (no empty first frame), then on every animation frame that changes the picture.
   useLayoutEffect(() => {
     if (!kit || !beat || !cv.current) return;
@@ -317,13 +339,44 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     // (Which way he faces where he stands (placeFacing): a run that moves him turns him the way he goes, `bc-flip` against his place's turn.)
     const stand = placeFacing(full ?? kit, kit.ch, place).faces;
     const tallest = kit.heads ? Math.max(...Object.values(kit.heads)) : 0;
-    const draw = () => {
-      const now = Date.now();
+    /** What the figure shows at `now`: a run in place, a figure run, else its beat (and Moo's rest between). */
+    const pick = (now: number) => {
       // (A run of its own animations in place, over its beat, while one lasts: the Hidden Boss's spellbook, his slam.)
       // (Moo's Full Moon: every animation of his is its powered-up twin while it lasts.)
       const live = liveKit(kit, nowRef.current.boss, now, nowRef.current.stage);
       const own = inPlaceShowing(kit.ch, now);
       let s = own ?? figureShowing(kit.ch, now) ?? showing(live, beat, now, since);
+      // (Moo at rest: his idle, then now and then the sit and back: stance.ts. Never over a moment, which has settled into its
+      // idle first, and never powered up.)
+      if (kit.rest && live === kit && !figure.run && s.anim === (kit.loops?.idle ?? "idle")) {
+        const shot = kit.ch.anims[beatShot(kit, beat)];
+        const rest = stanceAt(kit.ch, kit.rest, now - since - (shot && !shot.loop ? length(shot) : 0));
+        if (rest) s = rest;
+      }
+      return { s, own };
+    };
+    /** A frame's cue played once (by its tag): its sound and its haptic. */
+    const cue = (s: { anim: string; frame: number; tag: string }) => {
+      const c = kit.ch.anims[s.anim]?.frames[s.frame]?.cue;
+      if (!c) return;
+      // (A cue whose sound comes from the battle: Birdie's train run by how far his piece went, BossKit.cueSound.)
+      const pickSound = kit.cueSound?.(c, nowRef.current.boss, nowRef.current.yourTurn, s.anim);
+      const sound = pickSound !== null ? (pickSound ?? kit.sounds[c]) : undefined;
+      if (sound && !played.has(s.tag)) {
+        played.add(s.tag);
+        play(sound);
+        cueHaptic(kit.ch.id, s.anim, c);
+      }
+    };
+    const draw = () => {
+      const now = Date.now();
+      // The frames a slow tick jumped past since the last drawing (a busy page skips Smudgy's 60 ms `drip`) still play their cues, a
+      // moment late rather than never (skippedFrames; the phone's cast does the same: BossEffect framesSince).
+      const before = drawnAt.current;
+      // (A tick on time can't jump a whole cued frame, every one longer than two steps: no look then.)
+      if (before !== null && now - before > 2 * SKIP_STEP_MS) for (const f of skippedFrames((t) => pick(t).s, before, now)) cue(f);
+      drawnAt.current = now;
+      const { s, own } = pick(now);
       // (A run that moves or turns the figure: Babur's hop along a phone's bar to his pump, his toss to it on a computer.)
       const mv = own && inPlace.run?.move ? inPlace.run.move(now - inPlace.run.since) : null;
       const moveId = mv ? `${Math.round(mv.x)},${Math.round(mv.y)},${mv.face}` : "";
@@ -333,13 +386,6 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
         const turn = !!mv && stand !== "front" && stand !== mv.face;
         box.current.classList.toggle("bc-flip", turn);
         box.current.dataset.faces = turn ? mv!.face : stand;
-      }
-      // (Moo at rest: his idle, then now and then the sit and back: stance.ts. Never over a moment, which has settled into its
-      // idle first, and never powered up.)
-      if (kit.rest && live === kit && !figure.run && s.anim === (kit.loops?.idle ?? "idle")) {
-        const shot = kit.ch.anims[beatShot(kit, beat)];
-        const rest = stanceAt(kit.ch, kit.rest, now - since - (shot && !shot.loop ? length(shot) : 0));
-        if (rest) s = rest;
       }
       const look = lookRef.current();
       // (The Hidden Boss in his final form from his transformation on: the same frames, worn; each frame's number turns his helix.)
@@ -363,14 +409,7 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
         box.current?.setAttribute("data-frame", String(s.frame));
         box.current?.setAttribute("data-cue", frame.cue ?? "");
         box.current?.setAttribute("data-look", look);
-        // (A cue whose sound comes from the battle: Birdie's train run by how far his piece went, BossKit.cueSound.)
-        const pick = frame.cue ? kit.cueSound?.(frame.cue, nowRef.current.boss, nowRef.current.yourTurn, s.anim) : undefined;
-        const sound = frame.cue && pick !== null ? (pick ?? kit.sounds[frame.cue]) : undefined;
-        if (sound && !played.has(s.tag)) {
-          played.add(s.tag);
-          play(sound);
-          cueHaptic(kit.ch.id, s.anim, frame.cue!);
-        }
+        cue(s);
       }
       raf = requestAnimationFrame(draw);
     };

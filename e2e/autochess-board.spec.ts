@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { BOARD_SEL, named, test } from "./helpers.ts";
 import { QUICK_CHAT } from "../packages/app/src/autochess/chat.ts";
 import {
-  phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, watchErrors, root, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
+  phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, watchErrors, root, openAutoChess, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
   tapGreyed, tapSquare, dragMouse, middle, offers, card, silhouette, piece, lockButton, xpButton, youBench, theirBench, held, benchMiddle,
   shopMiddle, buyAll,
 } from "./autochess-helpers.ts";
@@ -65,7 +65,7 @@ test("layouts (Nov 8, the brief's numbers): nothing scrolls and everything is in
   const ratios: number[] = [];
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto(HELD);
+    await openAutoChess(page, HELD);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     // (Their bench filled, so a bench piece is measured too.)
     await expect(theirBench(page).locator(".ac-slot.has")).toHaveCount(2, { timeout: 10_000 });
@@ -145,7 +145,7 @@ test("layouts: the short words of every message fit over the board's foot at 320
   test.skip(!phone(), "320 px");
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(TWOQ);
+  await openAutoChess(page, TWOQ);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await tap(page, card(page, 0));
   // (A real message first, so its box is there to lay the others into.)
@@ -208,7 +208,7 @@ test("layouts: the board never moves from step to step (buy, move, fight, result
   const sizes = phone() ? ([[320, 568], [390, 844]] as const) : ([[1280, 800]] as const);
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto(FIGHT);
+    await openAutoChess(page, FIGHT);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     await buyAll(page, 4);
     const where = `${w}×${h}`;
@@ -249,7 +249,7 @@ test("the hexagon timer (Nov 8): between the income and the odds, the step's nam
   const errors = watchErrors(page);
   for (const [w, h] of phone() ? ([[320, 568], [428, 777]] as const) : ([[1280, 800]] as const)) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto(PLAIN);
+    await openAutoChess(page, PLAIN);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     const where = `${w}×${h}`;
     const order = await page.locator(".ac-goldrow > *").evaluateAll((els) => els.map((e) => (e as HTMLElement).className.split(" ")[0]));
@@ -273,7 +273,7 @@ test("the hexagon timer (Nov 8): between the income and the odds, the step's nam
 
 test("Income (Nov 8): '+N' in green, a tap opens the breakdown (base, interest, the streak, the round bonus, the total) over the board's foot, a tap closes it, and nothing moves", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const income = page.locator(".ac-income");
   await expect(income.locator("b")).toHaveText("+10");
@@ -308,7 +308,7 @@ test("a computer (Nov 8): the left menu and the right column stand where home ha
     await page.goto("/");
     await expect(page.locator(".fd-right .rc-friends")).toBeVisible();
     const home = await sides();
-    await page.goto(PLAIN);
+    await openAutoChess(page, PLAIN);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     expect(await sides(), `${w}×${h}: the menu and the column`).toEqual(home);
     await expect(page.locator(".rc-slot .rc-h")).toHaveText("AUTO CHESS");
@@ -373,7 +373,7 @@ for (const mode of ["stars", "legal"] as const) {
 test(`a drag cut off by the end of the move step ends with it: no frozen ghost over the fight, the result or the next round (Eric's second queen on g1; ${mode} step)`, async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await page.goto(mode === "stars" ? `${MOVE}&stars=n@e2:2` : `${MOVE}&adjustmode=legal`);
+  await openAutoChess(page, mode === "stars" ? `${MOVE}&stars=n@e2:2` : `${MOVE}&adjustmode=legal`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // The knight on e2: the lit piece of v7's move step (seed 24), or a 2-star's.
   if (mode === "legal") await tap(page, card(page, 0));
@@ -415,7 +415,7 @@ for (const via of ["a shop card", "a piece on the board", "a held piece"] as con
   test(`a drag from ${via} that is still held when the buy step locks ends there with no action, and stays ended through the end of the step`, { tag: "@phone-only" }, async ({ page }) => {
     test.setTimeout(60_000);
     const errors = watchErrors(page);
-    await page.goto("/autochess?quick=1&seed=9&intro=0");
+    await openAutoChess(page, "/autochess?quick=1&seed=9&intro=0");
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     const shown = await offers(page);
     const pawn = shown.findIndex((o) => o.kind === "p");
@@ -459,7 +459,7 @@ for (const via of ["a shop card", "a piece on the board", "a held piece"] as con
 
 test("locking in under a drag ends the drag: the bonus is the only gold that moves, and nothing is held (lock-in behind `?lockin=1`)", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(`${NEVER}&lockin=1`);
+  await openAutoChess(page, `${NEVER}&lockin=1`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await pickUp(page, middle((await card(page, 1).boundingBox())!));
   await expect(ghosts(page)).toHaveCount(1);
@@ -479,7 +479,7 @@ test("locking in under a drag ends the drag: the bonus is the only gold that mov
 test("a drag whose pointer is cancelled or loses its capture ends with no action: nothing bought, held or sold, no ghost", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => document.addEventListener("pointerdown", (e) => ((window as any).__pointer = e.pointerId), true));
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const shown = await offers(page);
   const pawn = shown.findIndex((o) => o.kind === "p");
@@ -511,7 +511,7 @@ test("a drag whose pointer is cancelled or loses its capture ends with no action
 
 test("a silhouette on the board is only tapped: pressing it and dragging it picks nothing up and drops nothing, on the sell zone, the bench or the board (Eric: 'it just sold a piece that didn't exist')", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const shown = await offers(page);
   const pawns = shown.flatMap((o, slot) => (o.kind === "p" ? [slot] : []));
@@ -558,7 +558,7 @@ test("a silhouette on the board is only tapped: pressing it and dragging it pick
 
 test("a sale only pays for a piece of yours that is there: selling a piece the pointer is still carrying (the Sell button, the keyboard) pays once, not again at the drop", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const shown = await offers(page);
   const pawn = shown.findIndex((o) => o.kind === "p");
@@ -633,7 +633,7 @@ const dotSquares = (p: Page) => p.locator(".ac-dot").evaluateAll((els) => els.ma
 
 test("a star-up offer (v8): a gold card for a second star, a prismatic one for a third, the price 1, its piece drawn with the stars and outline it will have, nothing on the board for it and no silhouette; buying one adds no piece, takes 1, and the stars show on the piece", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(STARS);
+  await openAutoChess(page, STARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // A full board (level 4: four pieces) and four offers: a bishop, the knight's star-up, a pawn, the bishop's star-up.
   expect(await offers(page)).toEqual([
@@ -713,7 +713,7 @@ test("a star-up offer (v8): a gold card for a second star, a prismatic one for a
 
 test("a star-up card is only tapped, never dragged to the bench, and with too little gold it says what is missing", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(STARS);
+  await openAutoChess(page, STARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Pressed and dragged to the bench: no ghost, nothing held, nothing paid, the card still there.
   const from = middle((await card(page, 1).boundingBox())!);
@@ -749,7 +749,7 @@ test("a star-up card is only tapped, never dragged to the bench, and with too li
 test("a star-up for a held piece merges on the bench (1 gold, no piece added, its tile then shows its stars and outline, never a ring), and the stars stay through the round turn (Eric: stars up on the bench too)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto(STARBENCH);
+  await openAutoChess(page, STARBENCH);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const tile = held(page).first();
   await expect(held(page)).toHaveCount(1);
@@ -802,7 +802,7 @@ test("a star-up for a held piece merges on the bench (1 gold, no piece added, it
 test("the move step (v8): every starred piece carries its outline (no pulsing box) and may move once, a 2-star one legal move and a 3-star to any empty square of your half; any other piece says 'Not starred'; a moved piece is taken back by a tap; 5 s and 3 s for each starred piece", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto(STARMOVE);
+  await openAutoChess(page, STARMOVE);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await watchPhases(page);
   await expect(root(page)).toHaveAttribute("data-phase", "adjust", { timeout: 15_000 });
@@ -881,7 +881,7 @@ test("the move step (v8): every starred piece carries its outline (no pulsing bo
 test("the move step with nobody starred (v8): a flat 5 seconds to look at the board, nothing glows, any piece of yours says 'Not starred', then the fight", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
-  await page.goto(MOVE);
+  await openAutoChess(page, MOVE);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // The knight for e2 and the pawns for a3 and h3 (plain pieces).
   await tap(page, card(page, 0));
@@ -913,7 +913,7 @@ test("the move step with nobody starred (v8): a flat 5 seconds to look at the bo
 test("the bot's stars (v8): a starred piece of theirs shows its stars once it is revealed (a circle shows none), all of them show in the move step, and the step runs 5 s plus 3 s for each", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
-  await page.goto(BOTSTARS);
+  await openAutoChess(page, BOTSTARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await watchPhases(page);
   // The 2-star knight on c7 is the first revealed (1.5 s); the 3-star bishop on f8 stays a plain circle until its reveal (4.5 s).
@@ -946,7 +946,7 @@ test("stars follow their pieces through the fight, and the survivors' refund cou
   test.setTimeout(240_000);
   const errors = watchErrors(page);
   // (The move step off: the fight starts from the board as bought.)
-  await page.goto(`${STARMOVE}&adjust=0`);
+  await openAutoChess(page, `${STARMOVE}&adjust=0`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await watchPhases(page);
   await expect(root(page)).toHaveAttribute("data-phase", "fight", { timeout: 20_000 });
@@ -1027,7 +1027,7 @@ test("the stars' size and place (v8, Eric Oct 22: very tiny, in the body of the 
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     // The board: starred pieces (g3, d2), and after the merge c2 too; the cards: a gold and a prismatic one.
-    await page.goto(STARS);
+    await openAutoChess(page, STARS);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     await tap(page, card(page, 1));
     await expect.poll(() => marks(page)).toEqual({ g3: 2, d2: 2, c2: 2 });
@@ -1043,7 +1043,7 @@ test("the stars' size and place (v8, Eric Oct 22: very tiny, in the body of the 
       expect(Math.abs(box.y + box.height / 2 - sq.y)).toBeLessThan(1);
     }
     // The bench: a held 2-star and 3-star, stars in the tile, clear of the square's name.
-    await page.goto("/autochess?quick=1&seed=16&benchstars=q@h3:3,b@f3:2&intro=0");
+    await openAutoChess(page, "/autochess?quick=1&seed=16&benchstars=q@h3:3,b@f3:2&intro=0");
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     await expect(held(page)).toHaveCount(2);
     check(await starBoxes(page, ".ac-bench.you .ac-slot .ac-art"), `${w}: bench`);
@@ -1058,7 +1058,7 @@ test("the stars' outlines (v8, Eric Oct 22: a gold border for the 2-star units, 
   const errors = watchErrors(page);
   for (const glow of [false, true]) {
     // (The move step off: the fight starts from the board as bought, a 2-star knight on g3 and a 3-star bishop on d2, with the benched 2-star bishop and 3-star knight.)
-    await page.goto(`${STARMOVE}&adjust=0&benchstars=b@f3:2,n@h2:3${glow ? "&fightglow=1" : ""}`);
+    await openAutoChess(page, `${STARMOVE}&adjust=0&benchstars=b@f3:2,n@h2:3${glow ? "&fightglow=1" : ""}`);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     // Buying: the outline on both pieces of the board and both bench tiles (gold for a 2-star, prismatic for a 3-star), the pieces drawn whole by it (their CSS picture off), and nothing on the squares.
     expect(await outlined(page)).toEqual({ g3: 2, d2: 3 });
@@ -1091,7 +1091,7 @@ test("the stars' outlines (v8, Eric Oct 22: a gold border for the 2-star units, 
 test("a starred piece moved in the move step slides like any other, its outline and stars riding it; one dragged carries them in its ghost (a real finger's drag), and lands with them (v8 star look)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto(STARMOVE);
+  await openAutoChess(page, STARMOVE);
   await expect(root(page)).toHaveAttribute("data-phase", "adjust", { timeout: 20_000 });
   // The knight on g3 to e2 by two taps, sampled every frame: its element slides (a class and a box that moves through in-between places), and its picture is in it, whole, each frame.
   await tapSquare(page, "g3");
@@ -1146,7 +1146,7 @@ test("a starred piece moved in the move step slides like any other, its outline 
 test("reduced motion (v8): a star-up card keeps its border and glow but nothing moves, the outlines are still there (and still), and a merge pops nothing", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(STARS);
+  await openAutoChess(page, STARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const gold = await card(page, 1).evaluate((el) => ({ ring: getComputedStyle(el).boxShadow, glow: getComputedStyle(el, "::after").boxShadow, anim: getComputedStyle(el, "::after").animationName }));
   expect(gold.ring).toContain(GOLD);
@@ -1171,7 +1171,7 @@ test("reduced motion (v8): a star-up card keeps its border and glow but nothing 
 
 test("the prismatic outline of the shop card shifts its colors slowly (and only that one: the board's and the bench's stay still)", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(STARS);
+  await openAutoChess(page, STARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await expect(card(page, 3).locator("animateTransform")).toHaveCount(1);
   await expect(card(page, 1).locator("animateTransform")).toHaveCount(0);
@@ -1182,7 +1182,7 @@ test("the prismatic outline of the shop card shifts its colors slowly (and only 
 test("a star-up's sound is asked for muted when sound is off, and unmuted when it is on", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => localStorage.setItem("brc.muted", "1"));
-  await page.goto(STARS);
+  await openAutoChess(page, STARS);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await tap(page, card(page, 1));
   await tap(page, card(page, 3));
@@ -1201,7 +1201,7 @@ const corners = (p: Page) => p.locator(".ac-stage, .ac-info, .ac-bars");
 test("the meeting before round 1 (Eric, Oct 24): both custom pawns stand in the board's middle, side by side, the corners' pawns, names and bars hidden, a countdown and the quick chat; then they puff away, the corners come in and ACTION PHASE begins", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/autochess?quick=1&seed=9");
+  await openAutoChess(page, "/autochess?quick=1&seed=9");
   await expect(root(page)).toHaveAttribute("data-phase", "meet");
   for (const c of await corners(page).all()) await expect(c).toBeHidden();
   const frame = (await page.locator(".ac-frame").boundingBox())!;
@@ -1248,7 +1248,7 @@ test("the meeting before round 1 (Eric, Oct 24): both custom pawns stand in the 
 
 test("the quick chat (v9): a tap shows its line in a bubble over your pawn; the bot answers once with a line from the same list; the next tap replaces the bubble; the shop can't be used in the meeting", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?quick=1&seed=9");
+  await openAutoChess(page, "/autochess?quick=1&seed=9");
   await expect(root(page)).toHaveAttribute("data-phase", "meet");
   // The shop is shut: a tap on a card buys nothing, and the gold and the bench stay as they were.
   const gold = await goldOf(page);
@@ -1287,7 +1287,7 @@ test("the meeting fits the board: at 320, 390, 428 px wide and on a computer, th
     [1280, 800],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto("/autochess?seed=9");
+    await openAutoChess(page, "/autochess?seed=9");
     await expect(root(page)).toHaveAttribute("data-phase", "meet");
     await tap(page, page.getByRole("button", { name: "Hello!" }));
     await expect(page.locator(".ac-meet-side.them .ac-say")).toHaveCount(1, { timeout: 4000 });
@@ -1314,7 +1314,7 @@ test("the meeting fits the board: at 320, 390, 428 px wide and on a computer, th
 test("the action box is one panel (Nov 8, was v9's): the band, Buy XP, Reroll and the four cards inside its double border (black, gold, black), on its dark ground", async ({ page }) => {
   const errors = watchErrors(page);
   if (phone()) await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   const dock = await box(".ac-dock");
@@ -1338,7 +1338,7 @@ test("the action box is one panel (Nov 8, was v9's): the band, Buy XP, Reroll an
 });
 
 test("the board's squares part (Eric, Nov 10: \"the colors fuse\"): Classic's dark square is a touch darker here (#b39c7c), only on this board", async ({ page }) => {
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   expect(await page.locator(".ac-board .hb-board").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(179, 156, 124)");
   await page.goto("/");

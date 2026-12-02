@@ -1011,6 +1011,11 @@ below):
   hands (`SIDE_FROM`). His figure hides only while a moment draws him elsewhere (`.boss-moment`: on the board). Before, the computer drew
   him at the board's top-left, half off the window at 2000 × 1250 (Eric, Nov 4). Moments that carry him onto the board (Big Boy's bounce,
   Sawyer's leaps, Wrangler's, Boingo's funhouse, Lights out) are unchanged; their own art still starts at the board's top-left.
+- **Its cues on a slow tick** (Dec 2, `docs/decisions/2026-12-02-figure-skipped-cues.md`): the figure where it stands (a computer's
+  cast in place, every beat in a phone's bar) plays a frame's cue as it draws that frame, and the frames a slow tick jumped past
+  since its last drawing are looked up again (`skippedFrames` in `components/BossCharacter.tsx`, every `SKIP_STEP_MS`, the last
+  `LATE_CUE_MS`) and their cues play a moment late. Before, a busy computer skipped Smudgy's 60 ms `drip` and he dripped in silence.
+  The phone's cast at the corner (`SpriteAnim`) has done the same since Oct (`framesSince`). `app/test/sprite-cues.test.ts`.
 - **Their size and place (round 2, Nov 4).** From 1100 px wide the figures grow toward twice their old size (`characters/side-size.ts`:
   the boss `SIDE_FEEL.boardPerPx` 170, 2 to 4 screen px a sprite px; the God King and your pawn half that, 1 to 2): the boss in the room
   left of the board (to the empty column's edge), your pawn and the God King in the room right of it (to the window's edge, or a chat

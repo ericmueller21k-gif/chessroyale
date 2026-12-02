@@ -143,7 +143,7 @@ describe("Squads: the bracket", () => {
 });
 
 describe("Squads: pre-game votes", () => {
-  const votes = squadsVotes();
+  const votes = squadsVotes(SQUADS, true);
 
   it("three votes: Mode first (Classic, Mercenary, Coming soon), then Start (3 options) and Clock (Bullet, Blitz, Rapid from settings)", () => {
     expect(votes.map((v) => v.id)).toEqual(["mode", "start", "clock"]);
@@ -206,7 +206,7 @@ describe("Squads: pre-game votes", () => {
     for (const v of votes) expect(v.options[v.defaultOption]!.id).toBe({ mode: "classic", start: "standard", clock: "blitz" }[v.id]);
     expect(rulesFromVotes({ start: 2, clock: 0 })).toEqual({ mode: "classic", start: "random", clock: SQUADS.clocks[0] });
     expect(rulesFromVotes({ clock: 0 }).clock.id).toBe("bullet");
-    expect(rulesFromVotes({ mode: 1 }).mode).toBe("mercenary");
+    expect(rulesFromVotes({ mode: 1 }, SQUADS, null, true).mode).toBe("mercenary");
   });
 
   it("old Clock ids map to the new options (fast → bullet, normal → blitz, long → rapid); an unknown id gets the default, never a crash", () => {

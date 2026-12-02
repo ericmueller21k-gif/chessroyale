@@ -147,6 +147,14 @@ export const MODE_OPTIONS: readonly SquadsVoteOption[] = [
   { id: "soon", label: "Coming soon", blurb: "A third mode is on its way", patch: {}, rule: {}, disabled: true },
 ];
 
+/**
+ * The mode vote players see (Dec 2): Mercenary isn't released, so its card is a second "Coming soon" in its place (the
+ * cards keep their size and place). Only a test lobby offers Mercenary (`MODE_OPTIONS`); the server holds the same rule.
+ */
+export const PLAYER_MODE_OPTIONS: readonly SquadsVoteOption[] = MODE_OPTIONS.map((o) =>
+  o.id === "mercenary" ? { id: "soon-mercenary", label: "Coming soon", blurb: "Another mode is on its way", patch: {}, rule: {}, disabled: true } : o,
+);
+
 /** The Start vote's options, left to right (fixed). */
 const START_OPTIONS: readonly SquadsVoteOption[] = [
   { id: "standard", label: "Normal", blurb: "The usual starting position", patch: {}, rule: { start: "standard" } },
@@ -161,10 +169,14 @@ const START_OPTIONS: readonly SquadsVoteOption[] = [
   },
 ];
 
-/** The votes, left to right, with their numbers from settings: Mode, then Start, then Clock. */
-export function squadsVotes(s: SquadsSettings = SQUADS): readonly SquadsVote[] {
+/**
+ * The votes, left to right, with their numbers from settings: Mode, then Start, then Clock. `mercenary`: the Mode vote
+ * offers Mercenary (a test lobby only); otherwise its card is "Coming soon" (`PLAYER_MODE_OPTIONS`).
+ */
+export function squadsVotes(s: SquadsSettings = SQUADS, mercenary = false): readonly SquadsVote[] {
+  const mode = mercenary ? MODE_OPTIONS : PLAYER_MODE_OPTIONS;
   return [
-    { id: "mode", title: "Which mode?", defaultOption: optionIndex(MODE_OPTIONS, "classic"), options: MODE_OPTIONS },
+    { id: "mode", title: "Which mode?", defaultOption: optionIndex(mode, "classic"), options: mode },
     {
       id: "start",
       title: "How do the boards start?",
@@ -189,9 +201,12 @@ export function squadsVotes(s: SquadsSettings = SQUADS): readonly SquadsVote[] {
   ];
 }
 
-/** The votes a lobby holds: all three, or (a test lobby whose mode is set: `?mode=`) Start and Clock only. */
-export function heldVotes(forcedMode: SquadsMode | null | undefined, s: SquadsSettings = SQUADS): readonly SquadsVote[] {
-  const all = squadsVotes(s);
+/**
+ * The votes a lobby holds: all three, or (a test lobby whose mode is set: `?mode=`) Start and Clock only. `mercenary`:
+ * the lobby may vote Mercenary (a test lobby).
+ */
+export function heldVotes(forcedMode: SquadsMode | null | undefined, s: SquadsSettings = SQUADS, mercenary = false): readonly SquadsVote[] {
+  const all = squadsVotes(s, mercenary);
   return forcedMode ? all.filter((v) => v.id !== "mode") : all;
 }
 
@@ -201,15 +216,16 @@ export const votable = (vote: Pick<PregameVote, "options">, option: number): boo
 /**
  * The bots' mode votes: the lobby draws how strongly its bots lean to Classic (a share in `modeVote.classicLean`), and
  * each bot votes Classic with that chance, else Mercenary, at a random moment in the window; a share (`skip`) doesn't
- * vote (they join the winner). Never the third mode.
+ * vote (they join the winner). Never the third mode. `mercenary` false (a players' lobby: Mercenary isn't offered):
+ * every bot that votes votes Classic.
  */
-export function botModeVotes(rng: Rng, ids: readonly string[], windowMs: number, skip = 0, s: SquadsSettings = SQUADS): BotVote[] {
+export function botModeVotes(rng: Rng, ids: readonly string[], windowMs: number, skip = 0, s: SquadsSettings = SQUADS, mercenary = true): BotVote[] {
   const [lo, hi] = s.modeVote.classicLean;
   const lean = lo + rng() * (hi - lo);
   const classic = MODE_OPTIONS.findIndex((o) => o.id === "classic");
-  const mercenary = MODE_OPTIONS.findIndex((o) => o.id === "mercenary");
+  const merc = MODE_OPTIONS.findIndex((o) => o.id === "mercenary");
   return ids.flatMap((id) => {
-    const option = rng() < lean ? classic : mercenary;
+    const option = rng() < lean || !mercenary ? classic : merc;
     const atMs = Math.round((0.1 + 0.8 * rng()) * windowMs);
     return skip > 0 && rng() < skip ? [] : [{ id, option, atMs }];
   });
@@ -217,11 +233,12 @@ export function botModeVotes(rng: Rng, ids: readonly string[], windowMs: number,
 
 /**
  * The rules from each vote's winning option (a vote not held gives its default). `mode`: a test lobby's mode, set by
- * its link, whatever the vote (it doesn't hold one then).
+ * its link, whatever the vote (it doesn't hold one then). `mercenary`: the lobby may vote Mercenary (a test lobby);
+ * otherwise a vote for its place counts as Classic.
  */
-export function rulesFromVotes(results: Partial<Record<SquadsVoteId, number>>, s: SquadsSettings = SQUADS, mode?: SquadsMode | null): SquadsRules {
+export function rulesFromVotes(results: Partial<Record<SquadsVoteId, number>>, s: SquadsSettings = SQUADS, mode?: SquadsMode | null, mercenary = false): SquadsRules {
   const rules: SquadsRules = { mode: "classic", start: "standard", clock: defaultClock(s) };
-  for (const vote of squadsVotes(s)) {
+  for (const vote of squadsVotes(s, mercenary)) {
     let option = vote.options[results[vote.id] ?? vote.defaultOption] ?? vote.options[vote.defaultOption]!;
     if (option.disabled) option = vote.options[vote.defaultOption]!;
     Object.assign(rules, option.rule);

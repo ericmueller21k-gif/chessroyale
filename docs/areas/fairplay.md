@@ -147,16 +147,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step),
   [-simplify-review.md](../decisions/2026-12-01-duel-detection-simplify-review.md) (its review's fixes: differences never a watch, the deep
   read replacing the devices' in range, stale waits ended, two draws pooled), and
-  [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence).
+  [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence) and its review's follow-ups,
+  [2026-12-02-duel-detection-theory-followup.md](../decisions/2026-12-02-duel-detection-theory-followup.md).
   - **Opening theory is never scored** (Dec 1; chess `theory.ts`): a move played into a well-known position, every move before it too,
     is preparation. The set (`packages/chess/src/theory-data.ts`, built by `packages/chess/scripts/build-theory.ts` from the Lichess masters
-    explorer, cached in `data/theory-cache/`, and our named openings' TSVs) holds every masters position reached by moves of 500 games or
-    more (`THEORY_DATA.bar`) and every position along a named line, 14,887 in all, as 32-bit hashes. The first move into a position outside it counts, and so
+    explorer's games up to a fixed month (`THEORY_DATA.until`), whose kept positions are committed in `data/theory-masters.txt.gz` so `pack`
+    rebuilds it exactly, and our named openings' TSVs) holds every masters position reached by moves of 500 games or
+    more (`THEORY_DATA.bar`) and every position along a named line, 14,887 in all, as 32-bit hashes. The hash's starting value
+    (`THEORY_DATA.basis`) is chosen so no position one move outside the set matches a hash in it, so no game leaves theory unscored by
+    chance. The first move into a position outside it counts, and so
     does everything after it, even a move back into a known one (`theoryPlies`). The book's 8 plies never count either way
     (`duelCountFrom`: the later of the two). Real online games leave theory early (`reports/fairplay-duel.md`, "Opening theory").
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
-    the book and theory on (`duelCountFrom`), both sides', at most `maxPlies`; `judgeAsks`; a side stored before theory was left out is
-    read without its theory plies); each player's app scores them with the judge's own job (the top 8 at
+    the book on, both sides', at most `maxPlies` counted from the book, then the theory plies left out (`duelCountFrom`), so theory only
+    takes plies away; `judgeAsks`; a side stored before theory was left out is read without its theory plies); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
     posts the raw numbers with its build (`version: { app, engine }`, chess `duelJudgeVersion`: the engine file, its budget and the
     judge's revision `DUEL_JUDGE_REV`, which is bumped whenever a change alters a device's numbers) to `POST /api/1v1/judge`
@@ -176,7 +180,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     no honest mismatch. Two
     builds are never compared: a mismatch is a missing check, never a dispute. A game our program hasn't scored within
     `programWaitHours` settles with those plies left out (`n.missing`) and the side asks for the deep check; the program's late numbers
-    still fill it (`lateNumbers`). `n` on the side: `agreed` (both devices), `ours`, `missing`, `builds` (plies the devices scored on
+    still fill it (`lateNumbers`: what's still missing is the plies still listed less those filled, so a side stored before theory was left
+    out clears too). `n` on the side: `agreed` (both devices), `ours`, `missing`, `builds` (plies the devices scored on
     different builds). No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
   - **The human-move check** (v2): every settled side's moves are priced by our residents' program with Maia-3 at the level the side is
     read against (`scripts/residents/human.ts`; `GET`/`POST /api/admin/residents/human`: `residentsHumanList`, `residentHuman`; `h` on the
@@ -316,7 +321,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   priced nothing and posting a refused read as failed; the #1127 review's fixes in `fairplay-duel-detection.test.ts`: differences never
   a watch with each device's app version kept, the deep read replacing the devices' in range, stale tier 2 and 3 waits ended, the press
   without the engine server; chess `theory.test.ts`: the set, a game scored from the move that leaves theory, no way back in, the book
-  still never counted), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  still never counted, the cap counted from the book, the review's colliding line leaving theory; the #1131 review's old side whose
+  missing count held theory plies, cleared by late numbers, in `fairplay-duel-detection.test.ts`), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers

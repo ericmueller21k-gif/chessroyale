@@ -1006,9 +1006,17 @@ export class SquadsCore {
 
   // ---------------- The votes ----------------
 
-  /** The votes this lobby holds: Mode, Start and Clock (a test lobby whose mode is set: Start and Clock). */
+  /**
+   * The votes this lobby holds: Mode, Start and Clock (a test lobby whose mode is set: Start and Clock). Only a test
+   * lobby may vote Mercenary; for players its card is "Coming soon", which can't be voted for (Dec 2).
+   */
   private votes() {
-    return heldVotes(this.r.test?.mode, this.s);
+    return heldVotes(this.r.test?.mode, this.s, this.mercenaryOffered());
+  }
+
+  /** Whether this lobby's Mode vote offers Mercenary: a test lobby only (players never see it, Dec 2). */
+  private mercenaryOffered(): boolean {
+    return !!this.r.test;
   }
 
   /**
@@ -1052,7 +1060,7 @@ export class SquadsCore {
     // The Mode vote: the lobby's bots lean Classic or Mercenary (botModeVotes). In a test lobby they sit it out, so its
     // opener's vote decides it (Eric tests a mode by voting for it, or sets it with the link's mode=).
     const rng = squadsRng(this.r.seed, "vote", this.voteStream(index), "bots");
-    const cast = def.id === "mode" ? (this.r.test ? [] : botModeVotes(rng, bots, ms, this.s.voteBotSkip, this.s)) : botVotes(rng, bots, def.options.length, ms, this.s.voteBotSkip);
+    const cast = def.id === "mode" ? (this.r.test ? [] : botModeVotes(rng, bots, ms, this.s.voteBotSkip, this.s, this.mercenaryOffered())) : botVotes(rng, bots, def.options.length, ms, this.s.voteBotSkip);
     this.r.vote = {
       index,
       key: `v${index}-${++this.r.counter}`,
@@ -1103,7 +1111,7 @@ export class SquadsCore {
   private drawTheBracket() {
     if (this.r.phase !== "vote" && this.r.phase !== "filled") return;
     const now = this.io.now();
-    const rules = rulesFromVotes(this.r.voteResults, this.s, this.r.test?.mode);
+    const rules = rulesFromVotes(this.r.voteResults, this.s, this.r.test?.mode, this.mercenaryOffered());
     if (this.r.test?.clock) rules.clock = this.r.test.clock;
     this.r.rules = rules;
     this.r.plan = planLobby(this.r.seed, rules, this.library, this.s);

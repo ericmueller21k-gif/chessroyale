@@ -452,7 +452,7 @@ async function lateNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
       continue;
     }
     const n = s.n!;
-    const missing = n.missing - add.length;
+    const missing = wanted.size - add.length;
     const next: Stored = { ...s, m: [...(s.m ?? []), ...add].sort((a, b) => a[0] - b[0]), n: { ...n, ours: n.ours + add.length, missing }, at: now };
     if (missing <= 0 && s.want === WANT_MISSING) {
       delete next.want;
