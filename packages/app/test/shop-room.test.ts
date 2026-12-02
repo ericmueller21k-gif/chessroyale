@@ -253,7 +253,7 @@ describe("the shops", () => {
     expect(h.crate).toBe("Hollow's Boss Crate");
     expect(priceLine(h)).toBe("3 Hollow tokens, or 1 Hollow token + 1 crate key");
     expect(holdLine(h, { tokens: 0, keys: 0 })).toBe("You have 0 Hollow tokens and 0 crate keys.");
-    expect(prizeRows(h)[0]).toMatchObject({ id: "hollow-bulb", name: "Hollow's Bulb", kind: "Mythic ride" });
+    expect(prizeRows(h)[0]).toMatchObject({ id: "hollow-bulb", name: "Hollow's Smog", kind: "Mythic ride" });
     expect([h.kid, h.roof, h.chatTone]).toEqual(["hollowdog", "cave", "night"]);
     const w = shopOf("pig")!;
     expect(w.crate).toBe("Wrangler's Boss Crate");
