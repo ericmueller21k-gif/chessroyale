@@ -294,7 +294,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   same game (`town`: the bot's name and rating, no versus moment, Maia's loading step before the vote, "Casual game",
   "Back to town"; [town-square.md](town-square.md), "The bots and playing them").
 - **Fair play** ([fairplay.md](fairplay.md), "1 v 1"; Dec 1): every ranked game is checked. Between two people its outcome asks
-  both players' apps to score its positions after the book (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
+  both players' apps to score its positions after the book and opening theory (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
   neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
   agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an

@@ -6,3 +6,4 @@
 export * from "./rules.ts";
 export * from "./protocol.ts";
 export * from "./judge.ts";
+export { isTheory, theoryInfo, theoryPlies } from "../theory.ts";

@@ -22,7 +22,7 @@
  */
 import { FAIRPLAY, duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, ratingForLoss, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
+import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { caseOf, isResident, logCase, raiseCase } from "./fairplay.ts";
@@ -138,19 +138,26 @@ function priced(m: DuelMove, prices: Prices | undefined, level: number | undefin
   return v ? { ...m, human: [v[0], v[1]], humanPlayed: v[2] } : m;
 }
 
-const unpackAll = (ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[]) =>
-  (ps ?? []).map((p) => unpackDuelMove(p, moves, times, away)).filter((m): m is DuelMove => !!m);
+/**
+ * A side's stored moves read back: none before `from`, the first ply that can count (duelCountFrom: a side stored before theory was left
+ * out keeps no theory move).
+ */
+function unpackAll(ps: readonly DuelPacked[] | undefined, moves: readonly string[], times: readonly number[], away: readonly number[], from: number): DuelMove[] {
+  if (!ps?.length) return [];
+  return ps.map((p) => unpackDuelMove(p, moves, times, away)).filter((m): m is DuelMove => !!m && m.ply >= from);
+}
 
 function readCheck(s: Stored | undefined, moves: readonly string[], times: readonly number[], away: readonly number[] = []): DuelCheck | null {
   if (!s) return null;
+  const from = duelCountFrom(moves);
   // (Plies one device sent alone, from before every ply was agreed: left out.)
   const alone = new Set(s.u ?? []);
   const list = s.m
-    ? unpackAll(s.m, moves, times, away)
+    ? unpackAll(s.m, moves, times, away, from)
         .filter((m) => !alone.has(m.ply))
         .map((m) => priced(m, s.h, s.L))
-    : (s.moves ?? []).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
-  const deep = s.dm ? unpackAll(s.dm, moves, times, away).map((m) => priced(m, s.dh, s.L)) : undefined;
+    : (s.moves ?? []).filter((m) => m.ply >= from).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
+  const deep = s.dm ? unpackAll(s.dm, moves, times, away, from).map((m) => priced(m, s.dh, s.L)) : undefined;
   return {
     src: s.src ?? "server",
     moves: list,
@@ -989,19 +996,23 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
 /**
  * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
  * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
- * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and a
- * watched or reviewed player's (tiers 0 and 1) wait until they're read. Three statements a run.
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and the games
+ * of a player at watch or review wait until they're read, whatever tier their side stored (a report or a case can come after the game
+ * settled: the delta review's D2; the same test as the deep list's first query). Three statements a run; the last touches only rows whose
+ * every waiting side was at tier 2 or 3 (N-b).
  */
 export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
   for (const c of ["w", "b"] as const) {
     await sql.run(
-      `UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want', '$.${c}.t')
-       WHERE server_wait > 0 AND ended_at < ? AND json_extract(checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(checked, '$.${c}.t'), 3) >= 2`,
+      `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
+       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch'))`,
       before,
     );
   }
-  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND ended_at < ?`, before);
+  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 2 AND ended_at < ?`, before);
 }
 
 /**
