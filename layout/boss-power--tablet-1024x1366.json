@@ -34,6 +34,18 @@
    },
    "overBoard": 0,
    "overFigures": []
+  },
+  {
+   "el": "div.gk-bubble",
+   "text": "I've waited all day for a worthy fight.",
+   "box": {
+    "x": 590,
+    "y": 1195,
+    "w": 328,
+    "h": 34
+   },
+   "overBoard": 0,
+   "overFigures": []
   }
  ],
  "banners": [],

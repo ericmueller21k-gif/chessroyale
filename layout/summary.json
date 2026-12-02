@@ -166,6 +166,18 @@
     },
     "overBoard": 0,
     "overFigures": []
+   },
+   {
+    "el": "div.gk-bubble",
+    "text": "I've waited all day for a worthy fight.",
+    "box": {
+     "x": 590,
+     "y": 1195,
+     "w": 328,
+     "h": 34
+    },
+    "overBoard": 0,
+    "overFigures": []
    }
   ],
   "banners": [],
@@ -446,11 +458,11 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Courage. I fight beside you.",
+    "text": "I've waited all day for a worthy fight.",
     "box": {
-     "x": 678,
+     "x": 590,
      "y": 1195,
-     "w": 240,
+     "w": 328,
      "h": 34
     },
     "overBoard": 0,
@@ -691,10 +703,21 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 0,
+   "scrollY": 99,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1465
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -703,7 +726,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 1366
+   "h": 1465
   },
   "phase": null
  },
@@ -1097,7 +1120,18 @@
    "scrollY": 0,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 168,
+     "y": 1267,
+     "w": 689,
+     "h": 102
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -1307,7 +1341,18 @@
    "scrollY": 0,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 168,
+     "y": 1267,
+     "w": 689,
+     "h": 102
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -1517,7 +1562,18 @@
    "scrollY": 0,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div.color-odds",
+    "box": {
+     "x": 168,
+     "y": 1267,
+     "w": 689,
+     "h": 102
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -1714,7 +1770,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 1076,
+   "scrollY": 1943,
    "at": 0
   },
   "cut": [
@@ -1724,7 +1780,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 2442
+     "h": 3309
     },
     "past": "bottom"
    }
@@ -1737,7 +1793,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 2442
+   "h": 3309
   },
   "phase": null
  },
@@ -2070,7 +2126,7 @@
  "crowd-lobby--tablet-1024x1366": {
   "screen": "crowd-lobby",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
+  "url": "http://localhost:8788/lobby/U798R?nolanding&debug&pace=quick&pool=lsbivn34",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2085,7 +2141,7 @@
    {
     "el": "div.qrow",
     "hidesY": 0,
-    "hidesX": 393
+    "hidesX": 387
    }
   ],
   "board": null,
@@ -2256,7 +2312,7 @@
  "crowd-match--tablet-1024x1366": {
   "screen": "crowd-match",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
+  "url": "http://localhost:8788/lobby/U798R?nolanding&debug&pace=quick&pool=lsbivn34",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2285,7 +2341,7 @@
    "w": 0,
    "h": 0
   },
-  "phase": "watching"
+  "phase": "play"
  },
  "crowd-match--laptop-1366x768": {
   "screen": "crowd-match",
@@ -2490,7 +2546,7 @@
  "duel-game--tablet-1024x1366": {
   "screen": "duel-game",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
+  "url": "http://localhost:8788/1v1/HA6WS?nolanding&debug&pool=lsdp5wor",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2670,7 +2726,7 @@
  "duel-queue--tablet-1024x1366": {
   "screen": "duel-queue",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lso4dbuk",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsdp5wor",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2889,7 +2945,7 @@
  "duel-result-loss--tablet-1024x1366": {
   "screen": "duel-result-loss",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
+  "url": "http://localhost:8788/1v1/HA6WS?nolanding&debug&pool=lsdp5wor",
   "window": {
    "w": 1024,
    "h": 1366
@@ -3132,7 +3188,7 @@
  "duel-result-win--tablet-1024x1366": {
   "screen": "duel-result-win",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
+  "url": "http://localhost:8788/1v1/HA6WS?nolanding&debug&pool=lsdp5wor",
   "window": {
    "w": 1024,
    "h": 1366
@@ -4064,7 +4120,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 18183,
+   "scrollY": 25313,
    "at": 0
   },
   "cut": [
@@ -4074,7 +4130,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 19549
+     "h": 26679
     },
     "past": "bottom"
    }
@@ -4087,7 +4143,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 19549
+   "h": 26679
   },
   "phase": null
  },
@@ -4614,17 +4670,17 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 18183,
-   "at": 14506
+   "scrollY": 25313,
+   "at": 19795
   },
   "cut": [
    {
     "el": "div#app",
     "box": {
      "x": 0,
-     "y": -14506,
+     "y": -19795,
      "w": 1024,
-     "h": 19549
+     "h": 26679
     },
     "past": "top,bottom"
    }
@@ -4635,9 +4691,9 @@
   "banners": [],
   "main": {
    "x": 0,
-   "y": -14506,
+   "y": -19795,
    "w": 1024,
-   "h": 19549
+   "h": 26679
   },
   "phase": null
  },
@@ -4992,7 +5048,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 380,
+   "scrollY": 1024,
    "at": 0
   },
   "cut": [
@@ -5002,7 +5058,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 1746
+     "h": 2390
     },
     "past": "bottom"
    }
@@ -5015,7 +5071,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 1746
+   "h": 2390
   },
   "phase": null
  },
@@ -6477,7 +6533,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 1395,
+   "scrollY": 2445,
    "at": 0
   },
   "cut": [
@@ -6487,7 +6543,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 2761
+     "h": 3811
     },
     "past": "bottom"
    }
@@ -6500,7 +6556,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 2761
+   "h": 3811
   },
   "phase": null
  },
@@ -6699,10 +6755,21 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 0,
+   "scrollY": 99,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1465
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -6711,7 +6778,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 1366
+   "h": 1465
   },
   "phase": null
  },
@@ -6888,7 +6955,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 422,
+   "scrollY": 1142,
    "at": 0
   },
   "cut": [
@@ -6898,7 +6965,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 1788
+     "h": 2508
     },
     "past": "bottom"
    }
@@ -6908,10 +6975,10 @@
   "bubbles": [],
   "banners": [],
   "main": {
-   "x": 0,
+   "x": 130,
    "y": 0,
-   "w": 1024,
-   "h": 1788
+   "w": 765,
+   "h": 2508
   },
   "phase": null
  },
@@ -7054,7 +7121,7 @@
  "squads-end--tablet-1024x1366": {
   "screen": "squads-end",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/AKY8U?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/8E5F7?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7240,7 +7307,7 @@
  "squads-game--tablet-1024x1366": {
   "screen": "squads-game",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/M3BZT?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/E4D4F?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7426,7 +7493,7 @@
  "squads-party--tablet-1024x1366": {
   "screen": "squads-party",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/?nolanding&debug&pool=lsy8uqq9",
+  "url": "http://localhost:8788/?nolanding&debug&pool=ls587gvs",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7622,7 +7689,7 @@
  "squads-votes--tablet-1024x1366": {
   "screen": "squads-votes",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/M3BZT?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/E4D4F?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7838,7 +7905,7 @@
  "squads-watch--tablet-1024x1366": {
   "screen": "squads-watch",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/AKY8U?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/8E5F7?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -8425,11 +8492,11 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Guard the queen!",
+    "text": "Eyes on your queen. She's in danger!",
     "box": {
-     "x": 766,
+     "x": 606,
      "y": 1195,
-     "w": 152,
+     "w": 312,
      "h": 34
     },
     "overBoard": 0,

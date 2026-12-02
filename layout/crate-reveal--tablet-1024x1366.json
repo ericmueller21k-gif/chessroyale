@@ -11,7 +11,18 @@
   "scrollY": 0,
   "at": 0
  },
- "cut": [],
+ "cut": [
+  {
+   "el": "div.color-odds",
+   "box": {
+    "x": 168,
+    "y": 1267,
+    "w": 689,
+    "h": 102
+   },
+   "past": "bottom"
+  }
+ ],
  "scrollers": [],
  "board": null,
  "bubbles": [],

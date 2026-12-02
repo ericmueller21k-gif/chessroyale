@@ -1,7 +1,7 @@
 {
  "screen": "crowd-lobby",
  "size": "tablet-1024x1366",
- "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
+ "url": "http://localhost:8788/lobby/U798R?nolanding&debug&pace=quick&pool=lsbivn34",
  "window": {
   "w": 1024,
   "h": 1366
@@ -16,7 +16,7 @@
   {
    "el": "div.qrow",
    "hidesY": 0,
-   "hidesX": 393
+   "hidesX": 387
   }
  ],
  "board": null,

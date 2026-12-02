@@ -25,11 +25,11 @@
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "Courage. I fight beside you.",
+   "text": "I've waited all day for a worthy fight.",
    "box": {
-    "x": 678,
+    "x": 590,
     "y": 1195,
-    "w": 240,
+    "w": 328,
     "h": 34
    },
    "overBoard": 0,

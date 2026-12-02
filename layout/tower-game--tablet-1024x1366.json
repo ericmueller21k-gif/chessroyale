@@ -25,11 +25,11 @@
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "Guard the queen!",
+   "text": "Eyes on your queen. She's in danger!",
    "box": {
-    "x": 766,
+    "x": 606,
     "y": 1195,
-    "w": 152,
+    "w": 312,
     "h": 34
    },
    "overBoard": 0,
