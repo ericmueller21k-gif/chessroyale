@@ -68,15 +68,19 @@ function merge(): void {
   console.log(`${files.length} ranges, ${n.length} players kept; with 10+ games ${at(10)}, 30+ ${at(30)}, 60+ ${at(60)}; titled ${n.filter((p) => p.title).length} (10+ games ${n.filter((p) => p.title && p.games >= 10).length})`);
 }
 
-/** The players asked about: every titled player with 10+ games, then the rest with 10+ games in a fixed random order, up to LABEL_MAX. */
+/**
+ * The players asked about: those already picked for judging (sample.json, judge.ts), every titled player with 10+ games, then the rest
+ * with 10+ games in a fixed random order, up to LABEL_MAX.
+ */
 export function labelOrder(players: Record<string, PlayerTotals>): string[] {
+  const picked: string[] = existsSync(CACHE + "sample.json") ? (JSON.parse(readFileSync(CACHE + "sample.json", "utf8")) as { key: string }[]).map((p) => p.key) : [];
   const ok = Object.entries(players).filter(([, p]) => p.games >= MIN_GAMES);
   const titled = ok.filter(([, p]) => p.title).map(([k]) => k);
   const rest = ok
     .filter(([, p]) => !p.title)
     .map(([k]) => k)
     .sort((a, b) => fnv1a(a + "#order") - fnv1a(b + "#order"));
-  return [...titled, ...rest].slice(0, LABEL_MAX);
+  return [...new Set([...picked, ...titled, ...rest])].slice(0, LABEL_MAX);
 }
 
 function ask(ids: string[]): { status: number; body: string } {

@@ -50,6 +50,13 @@ export function loadPlayers(): Player[] {
         // (A line cut off by a stop.)
       }
     }
+  // (The mistakes pass: each mistake's move at other levels, for the players it read.)
+  for (const f of readdirSync(CACHE).filter((x) => /^mist-\d+\.jsonl$/.test(x)))
+    for (const l of readFileSync(CACHE + f, "utf8").split("\n")) {
+      if (!l) continue;
+      const o = JSON.parse(l) as { key: string; g: string; lv: Record<string, number[]> };
+      for (const j of judged.get(o.key + ":" + o.g) ?? []) if (o.lv[String(j.ply)]) j.lv = o.lv[String(j.ply)];
+    }
   const by = new Map<string, Side[]>();
   for (const l of readFileSync(CACHE + "sides.jsonl", "utf8").split("\n")) {
     if (!l) continue;

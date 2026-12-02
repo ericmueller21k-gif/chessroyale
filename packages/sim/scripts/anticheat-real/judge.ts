@@ -7,9 +7,10 @@
  *   - `run <slot> <slots>`: each side's plies from the book and theory on (chess duel/judge.ts duelJudgePlies), the player's only: the
  *     judge's own job (the top 8 at the game's budget, then the pick; runQuickJob on the WebAssembly build the app runs) worked out by
  *     duelMoveFromReport, then Maia-3 at the level the side is read against (core duelAnchor, a settled deviation) over the judge's classes
- *     (human-price.ts priceSide, the judge scoring Maia's likely moves where its top 8 are all sound), Maia's 20 likeliest moves there, and,
- *     for a mistake, Maia's chance of the move played at five other levels (Fable's idea 2: the level a player's mistakes read at). A ply
- *     already decided at a 12,000-node search (expected 0.995 or more either way, past the judge's 0.97) is passed over and marked.
+ *     (human-price.ts priceSide, the judge scoring Maia's likely moves where its top 8 are all sound) and Maia's 20 likeliest moves there.
+ *     A ply already decided at a 12,000-node search (expected 0.995 or more either way, past the judge's 0.97: the judge agreed on 80 of
+ *     80 checked) is passed over and marked.
+ *   - `mistakes <slot> <slots>`: afterwards, for some players, each mistake's move at five other levels (the level mistakes read at).
  *
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts select pre|marked     # adds to sample.json (sample-<mode>.json: the batch)
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts extract pre|marked    # that batch's sides, put first in sides.jsonl
@@ -42,7 +43,7 @@ export const MISTAKE_LEVELS = [1100, 1400, 1700, 2000, 2300];
 const PRE_NODES = 12_000;
 const PRE_DECIDED = 0.995;
 
-export interface Pick {
+export interface SamplePick {
   key: string;
   group: Group;
   /** 0: the fit half, 1: held out. */
@@ -91,7 +92,7 @@ export interface Judged {
   /** Maia at the level: [near the best, good, the move played], and her 20 likeliest moves there. */
   human?: [number, number, number];
   maia?: [string, number][];
-  /** A mistake's move: Maia's chance of it at MISTAKE_LEVELS (her 20 likeliest; past them, the rest shared out). */
+  /** A mistake's move: Maia's chance of it at MISTAKE_LEVELS (her 20 likeliest; past them, the rest shared out): the `mistakes` pass. */
   lv?: number[];
 }
 
@@ -107,20 +108,20 @@ const TITLED = Number(process.env.TITLED ?? 60);
 function select(mode: string): void {
   const players = JSON.parse(readFileSync(CACHE + "players.json", "utf8")) as Record<string, PlayerTotals>;
   const file = CACHE + "sample.json";
-  const picks: Pick[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  const picks: SamplePick[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   const have = new Set(picks.map((p) => p.key));
-  const add: Pick[] = [];
-  const pickOf = (key: string, p: PlayerTotals, group: Group, title: string): Pick => ({ key, group, split: splitOf(key), speed: mainSpeed(p), band: bandOf((p.rmin + p.rmax) / 2), title });
+  const add: SamplePick[] = [];
+  const pickOf = (key: string, p: PlayerTotals, group: Group, title: string): SamplePick => ({ key, group, split: splitOf(key), speed: mainSpeed(p), band: bandOf((p.rmin + p.rmax) / 2), title });
   if (mode === "pre") {
-    const bands: Pick[][] = BANDS.slice(0, -1).map(() => []);
-    const titled: Pick[] = [];
+    const bands: SamplePick[][] = BANDS.slice(0, -1).map(() => []);
+    const titled: SamplePick[] = [];
     for (const [key, p] of Object.entries(players)) {
       if (have.has(key) || p.speed[mainSpeed(p)] < CLEAN_MIN) continue;
       const pick = pickOf(key, p, "clean", p.title);
       if (p.title && p.title !== "LM") titled.push(pick);
       else bands[pick.band]!.push(pick);
     }
-    const order = (a: Pick, b: Pick) => fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick");
+    const order = (a: SamplePick, b: SamplePick) => fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick");
     for (const b of bands) add.push(...b.sort(order).slice(0, PER_BAND));
     add.push(...titled.sort(order).slice(0, TITLED));
     console.log(`available with ${CLEAN_MIN}+ games by band: ${bands.map((b) => b.length).join(" / ")}; titled ${titled.length}`);
@@ -165,7 +166,7 @@ function toUci(san: string[]): string[] | null {
 }
 
 async function extract(mode: string): Promise<void> {
-  const picks = JSON.parse(readFileSync(CACHE + `sample-${mode}.json`, "utf8")) as Pick[];
+  const picks = JSON.parse(readFileSync(CACHE + `sample-${mode}.json`, "utf8")) as SamplePick[];
   const want = new Map(picks.map((p) => [p.key, p]));
   // Every game of theirs in their main speed, in time order (the anchor needs their rating 50 games before).
   const seq = new Map<string, { rec: GameRec; side: "w" | "b" }[]>();
@@ -301,24 +302,23 @@ async function run(slot: number, slots: number): Promise<void> {
       out.push({ ply, m, scores });
       plies++;
     }
-    // Maia at the side's level: the game's own pricing (priceSide), then her 20 likeliest, and a mistake's move at other levels.
+    // Maia at the side's level: the game's own pricing (priceSide), and her 20 likeliest there (the same answer: asked once).
     const mm = await maiaReady();
+    const seen = new Map<string, Awaited<ReturnType<HumanUciEngine["candidates"]>>>();
+    const once: Pick<HumanUciEngine, "candidates"> = {
+      candidates: async (fen: string, rating: number, allowed: readonly string[] | null, opts: { temperature: number; topP: number; multipv: number; seed?: number }) => {
+        const k = `${fen}|${rating}|${allowed?.join(",") ?? ""}|${JSON.stringify(opts)}`;
+        if (!seen.has(k)) seen.set(k, await mm.candidates(fen, rating, allowed, opts));
+        return seen.get(k)!;
+      },
+    };
     const ask = { game: side.g, side: side.side, moves: side.moves, level: side.level, plies: out.filter((j) => j.m).map((j) => ({ ply: j.ply, near: j.m!.classes.near, good: j.m!.classes.good, ...((j.m!.classes.near.length + j.m!.classes.good.length >= FAIRPLAY.duel.human.fullTop && j.m!.legal > FAIRPLAY.duel.human.fullTop) ? { best: j.m!.bestExp } : {}) })) };
-    const prices = await priceSide(mm, ask, engine);
+    const prices = await priceSide(once, ask, engine);
     for (const j of out) {
       if (!j.m) continue;
       j.human = prices[String(j.ply)];
-      const fen = fens[j.ply]!;
-      const a = await mm.candidates(fen, side.level, null, { temperature: 0, topP: 1, multipv: 20 });
-      j.maia = (a?.moves ?? []).map((c) => [c.move, r4(c.p)]);
-      const loss = j.m.loss;
-      if (!(j.m.rank === 1 || loss <= FAIRPLAY.deep.nearBestLoss) && loss > FAIRPLAY.duel.goodLoss) {
-        j.lv = [];
-        for (const lvl of MISTAKE_LEVELS) {
-          const b = await mm.candidates(fen, lvl, null, { temperature: 0, topP: 1, multipv: 20 });
-          j.lv.push(r4(maiaChance(b?.moves ?? [], j.m.move, j.m.legal)));
-        }
-      }
+      const a = await once.candidates(fens[j.ply]!, side.level, null, { temperature: 0, topP: 1, multipv: 20 });
+      j.maia = (a?.moves ?? []).map((c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number]);
     }
     appendFileSync(outFile, JSON.stringify({ key: side.key, g: side.g, plies: out }) + "\n");
     sides++;
@@ -330,10 +330,67 @@ async function run(slot: number, slots: number): Promise<void> {
   process.exit(0);
 }
 
+/**
+ * `mistakes <slot> <slots>` (Fable's idea 2, run after the judging on `MIST_PLAYERS` players a group, fit and held-out halves alike):
+ * each judged mistake's move priced by Maia at MISTAKE_LEVELS, written to mist-<slot>.jsonl as { key, g, lv: { ply: chances } }.
+ */
+const MIST_PLAYERS = Number(process.env.MIST_PLAYERS ?? 120);
+async function mistakes(slot: number, slots: number): Promise<void> {
+  const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+  const judged: { key: string; g: string; plies: Judged[] }[] = [];
+  for (const f of readdirSync(CACHE).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+    for (const l of readFileSync(CACHE + f, "utf8").split("\n"))
+      if (l)
+        try {
+          judged.push(JSON.parse(l));
+        } catch {
+          // (Cut off.)
+        }
+  // (The players: up to MIST_PLAYERS of each group, those with the most judged games first.)
+  const count = new Map<string, number>();
+  for (const j of judged) count.set(j.key, (count.get(j.key) ?? 0) + 1);
+  const keys: string[] = [];
+  for (const g of ["clean", "gone", "marked"] as const)
+    keys.push(...[...count].filter(([k]) => groupOf(labels[k]) === g).sort((a, b) => b[1] - a[1] || fnv1a(a[0]) - fnv1a(b[0])).slice(0, MIST_PLAYERS).map(([k]) => k));
+  const want = new Set(keys.filter((_, i) => i % slots === slot));
+  const sides = new Map<string, Side>();
+  for (const l of readFileSync(CACHE + "sides.jsonl", "utf8").split("\n"))
+    if (l) {
+      const s = JSON.parse(l) as Side;
+      if (want.has(s.key)) sides.set(s.key + ":" + s.g, s);
+    }
+  const outFile = CACHE + `mist-${slot}.jsonl`;
+  const done = new Set(existsSync(outFile) ? readFileSync(outFile, "utf8").split("\n").filter(Boolean).map((l) => { const o = JSON.parse(l) as { key: string; g: string }; return o.key + ":" + o.g; }) : []);
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  let n = 0;
+  for (const j of judged) {
+    const s = sides.get(j.key + ":" + j.g);
+    if (!s || done.has(j.key + ":" + j.g)) continue;
+    const fens = duelPositions(s.moves);
+    const lv: Record<string, number[]> = {};
+    for (const p of j.plies) {
+      if (!p.m || p.m.rank === 1 || p.m.loss <= FAIRPLAY.deep.nearBestLoss || p.m.loss <= FAIRPLAY.duel.goodLoss) continue;
+      const row: number[] = [];
+      for (const lvl of MISTAKE_LEVELS) {
+        const b = await maia.candidates(fens[p.ply]!, lvl, null, { temperature: 0, topP: 1, multipv: 20 });
+        row.push(r4(maiaChance(b?.moves ?? [], p.m.move, p.m.legal)));
+      }
+      lv[String(p.ply)] = row;
+    }
+    appendFileSync(outFile, JSON.stringify({ key: j.key, g: j.g, lv }) + "\n");
+    if (++n % 50 === 0) console.log(`mistakes slot ${slot}: ${n} sides`);
+  }
+  maia.close();
+  console.log(`mistakes slot ${slot} done: ${n} sides`);
+  process.exit(0);
+}
+
 if (process.argv[1]?.endsWith("judge.ts")) {
   const cmd = process.argv[2];
   if (cmd === "select") select(process.argv[3] ?? "");
   else if (cmd === "extract") await extract(process.argv[3] ?? "");
   else if (cmd === "run") await run(Number(process.argv[3]), Number(process.argv[4]));
+  else if (cmd === "mistakes") await mistakes(Number(process.argv[3]), Number(process.argv[4]));
   else console.log("select | extract | run <slot> <slots>");
 }
