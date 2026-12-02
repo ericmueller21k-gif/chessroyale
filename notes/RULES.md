@@ -255,3 +255,5 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   matrix of runners (the repo is public: standard runners are free; up to ~40 at once), never on one helper's box. Briefs say so. A helper
   that's about to run something long on its own box stops and uses the sharded workflow instead. Until that workflow exists on main, a
   helper puts one on a data branch that runs only on push to that branch.
+
+- **batch.yml is on main (Dec 2, #1135).** Heavy compute goes through it: dispatch `.github/workflows/batch.yml` (job, runners up to 40, shards per runner, ref, args, env); see `docs/areas/ops.md`, "Batch jobs on GitHub Actions". Temporary per-branch workflows only for scripts batch.yml can't run yet. Never a helper's box, never extra Haiku compute sessions.
