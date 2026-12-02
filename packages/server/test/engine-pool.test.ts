@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { atBanBar, matchSignals, newAccountPool, type FairMove } from "@chessroyale/anticheat";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
-import { createGuest, createSession, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { LINKED, banCheck, caseOf, decide, eligibleForRanked, isLinked, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { createGuest, createSession, ensureSchema, identityHashes, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { LINKED, banCheck, caseOf, decide, eligibleForRanked, isLinked, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { fairPlayDigest, handleAdmin, longPooled, openCases, poolExport, poolPlayers } from "../src/admin.ts";
 import { lockPool, poolOf } from "../src/fairplay-pool.ts";
 import { purgeDuelGames } from "../src/ranked.ts";
@@ -464,10 +464,10 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     const g = await createGuest(sql, at, name);
     return signInWithIdentity(sql, g.user, "email", email, {}, at);
   }
-  /** Pat: an account a month old that played from DEVICE, pooled by the crowd at T0. */
-  async function pooledPat(sql: Sql): Promise<User> {
-    const pat = await made(sql, "Pat", T0 - 30 * DAY);
-    await banCheck(sql, pat, DEVICE, T0 - DAY);
+  /** Pat: an account a month old that played from DEVICE (the day before, or at `deviceAt`), pooled by the crowd at T0. */
+  async function pooledPat(sql: Sql, deviceAt = T0 - DAY): Promise<User> {
+    const pat = await made(sql, "Pat", T0 - 300 * DAY);
+    await banCheck(sql, pat, DEVICE, deviceAt);
     await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
     return pat;
   }
@@ -563,12 +563,153 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     await decide(sql, alt.id, "watch", "admin:eric@example.com", "her brother's tablet: watching as anyone", T0 + DAY + 2);
     await banCheck(sql, alt, DEVICE, T0 + DAY + 3);
     expect(await isLinked(sql, alt.id)).toBe(false);
+    // (Never linked again: no new line, so the watch can close. The #1169 review's S6.)
+    await banCheck(sql, alt, DEVICE, T0 + 2 * DAY);
+    expect(await sql.all("SELECT action, by FROM fairplay_log WHERE user_id = ?", alt.id)).toEqual([
+      { action: "watch", by: "evasion" },
+      { action: "watch", by: "admin:eric@example.com" },
+    ]);
     expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAC", mode: "crowd", moves: review }, T0 + DAY + 4)).toMatchObject({ acted: "review" });
+  });
+
+  it("a linked account is a person's: off the reviewer's open list (a person's list marks it), and the reviewer's decision on it refused, until the link ends (the #1169 review's M1, P1)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const pat = await pooledPat(sql);
+    const alt = await made(sql, "Alt", T0 + DAY);
+    await banCheck(sql, alt, DEVICE, T0 + DAY + 1);
+    expect(await isLinked(sql, alt.id)).toBe(true);
+    expect((await openCases(sql, T0 + DAY + 2, "open")).map((c) => [c.userId, c.linked])).toEqual([[alt.id, true]]);
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com", FAIRPLAY_REVIEW_TOKEN: "t".repeat(32) };
+    const reviewer = { authorization: `Bearer ${"t".repeat(32)}` };
+    const list = async () => ((await (await handleAdmin(new Request("https://hunchess.test/api/admin/fairplay/cases?status=open", { headers: reviewer }), env))!.json()) as { cases: { userId: string }[] }).cases.map((c) => c.userId);
+    expect(await list()).toEqual([]);
+    const post = await handleAdmin(new Request(`https://hunchess.test/api/admin/fairplay/cases/${alt.id}/decision`, { method: "POST", headers: reviewer, body: JSON.stringify({ decision: "watch", reason: "no games yet: watching" }) }), env);
+    expect(post!.status).toBe(409);
+    expect(await post!.json()).toEqual({ message: "an account linked to a pooled one is for a person" });
+    expect(await decide(sql, alt.id, "clear", "reviewer", "looks fine to me", T0 + DAY + 3)).toMatchObject({ ok: false, status: 409 });
+    expect(await isLinked(sql, alt.id)).toBe(true);
+    // The link ends with Pat's pooling: the reviewer's again.
+    await decide(sql, pat.id, "release", "admin:eric@example.com", "honest: deep prep", T0 + 2 * DAY);
+    expect(await list()).toEqual([alt.id]);
+    expect(await decide(sql, alt.id, "watch", "reviewer", "watching as anyone", T0 + 2 * DAY + 1)).toMatchObject({ ok: true });
+  });
+
+  it("a link lives only while its pooled account is pooled: released by a person, the new account is anyone again (the #1169 review's M3 a, P3)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const pat = await pooledPat(sql);
+    const alt = await made(sql, "Alt", T0 + DAY);
+    await banCheck(sql, alt, DEVICE, T0 + DAY + 1);
+    expect(await isLinked(sql, alt.id)).toBe(true);
+    await decide(sql, pat.id, "release", "admin:eric@example.com", "honest: deep prep", T0 + 2 * DAY);
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    await banCheck(sql, alt, DEVICE, T0 + 2 * DAY + 1);
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    // (A link is to one pooling: Pat pooled again doesn't bring the old line back, and Alt, older than that pooling, isn't linked anew.)
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0 + 2 * DAY + 10, null, "crowd");
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    await banCheck(sql, alt, DEVICE, T0 + 2 * DAY + 11);
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAE", mode: "crowd", moves: review }, T0 + 3 * DAY)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
+  });
+
+  it("linked once per pooling: the crowd's release holds at the next PLAY; a watch that closed on its own is linked again (the #1169 review's M3 b, P2, P7)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    await pooledPat(sql);
+    const alt = await made(sql, "Alt", T0 + DAY);
+    await banCheck(sql, alt, DEVICE, T0 + DAY + 1);
+    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAB", mode: "crowd", moves: review }, T0 + DAY + 5)).toMatchObject({ acted: "pool" });
+    // The crowd's one look releases it (crowdPoolAct's own write).
+    await setCase(sql, alt.id, "watch", "anticheat", "released: looks human now (their first 5 pooled matches)", T0 + 5 * DAY);
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    const lines = (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ?", alt.id)).length;
+    await banCheck(sql, alt, DEVICE, T0 + 5 * DAY + 1);
+    expect(await isLinked(sql, alt.id)).toBe(false);
+    expect((await sql.all("SELECT id FROM fairplay_log WHERE user_id = ?", alt.id)).length).toBe(lines);
+    // Its next review-level match goes to a person, as anyone's: never a second pooling.
+    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAD", mode: "crowd", moves: review }, T0 + 6 * DAY)).toMatchObject({ acted: "review" });
+    expect(await poolOf(sql, alt.id)).toBeNull();
+    // A link whose watch closed on its own (nothing new in evidenceDays) comes back at the next PLAY: waiting it out doesn't end it.
+    const kid = await made(sql, "Kid", T0 + DAY);
+    await banCheck(sql, kid, DEVICE, T0 + DAY + 1);
+    await purgeEvidence(sql, T0 + 40 * DAY, true);
+    expect((await caseOf(sql, kid.id))?.status).toBe("closed");
+    expect(await isLinked(sql, kid.id)).toBe(false);
+    await banCheck(sql, kid, DEVICE, T0 + 40 * DAY + 1);
+    expect(await isLinked(sql, kid.id)).toBe(true);
+  });
+
+  it("a device links only when the pooled account used it lately and few accounts share it (the #1169 review's S1, P5)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    // (A school's computer Pat used once, 200 days before the pooling, links nobody.)
+    const pat = await pooledPat(sql, T0 - 200 * DAY);
+    const kid = await made(sql, "Kid", T0 + DAY);
+    await banCheck(sql, kid, DEVICE, T0 + DAY + 1);
+    expect(await caseOf(sql, kid.id)).toBeNull();
+    // Used within deviceRecentDays of the pooling: linked, up to deviceAccounts accounts on the device (Pat, Kid and the new one); past it, none.
+    expect(FAIRPLAY.anticheat.link).toEqual({ deviceRecentDays: 30, deviceAccounts: 3 });
+    await banCheck(sql, pat, DEVICE, T0 - 29 * DAY);
+    const kid2 = await made(sql, "Kid2", T0 + DAY);
+    await banCheck(sql, kid2, DEVICE, T0 + DAY + 2);
+    expect(await isLinked(sql, kid2.id)).toBe(true);
+    const kid3 = await made(sql, "Kid3", T0 + DAY);
+    await banCheck(sql, kid3, DEVICE, T0 + DAY + 3);
+    expect(await caseOf(sql, kid3.id)).toBeNull();
+  });
+
+  it("an account with a variant of a pooled account's email made before the pooling isn't linked: families share mailboxes too (the #1169 review's S2, P6)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    await pooledPat(sql);
+    const sib = await made(sql, "Sib", T0 - 250 * DAY, "pat+sib@example.com");
+    await banCheck(sql, sib, OTHER, T0 + DAY + 1);
+    expect(await caseOf(sql, sib.id)).toBeNull();
+  });
+
+  it("a pooled guest signing up with a new email keeps its identity, so a later alias is linked (the #1169 review's S3, P10)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const g = await createGuest(sql, T0 - DAY, "Guest");
+    await setCase(sql, g.user.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    const acct = await signInWithIdentity(sql, g.user, "email", "newbie@example.com", {}, T0 + DAY);
+    expect(acct.id).toBe(g.user.id);
+    expect(await sql.all("SELECT kind FROM fairplay_identities WHERE user_id = ?", acct.id)).toEqual([{ kind: "email" }]);
+    const alias = await made(sql, "Alias", T0 + 2 * DAY, "newbie+2@example.com");
+    await banCheck(sql, alias, OTHER, T0 + 2 * DAY + 1);
+    expect(await isLinked(sql, alias.id)).toBe(true);
+    // (An honest guest signing up keeps nothing.)
+    const h = await createGuest(sql, T0, "Honest");
+    await signInWithIdentity(sql, h.user, "email", "honest@example.com", {}, T0 + DAY);
+    expect(await sql.all("SELECT kind FROM fairplay_identities WHERE user_id = ?", h.user.id)).toEqual([]);
+  });
+
+  it("an identity both a deleted pooled account and a live one hold sends a new account straight to the pool, as the deleted one's (the #1169 review's S6)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    await pooledPat(sql);
+    // (The deleted one's id sorts after the live one's, so the order is the query's, not the table's.)
+    const gone = "zzzzzzzzzzzzzzzz";
+    await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'pool', 'level ban', ?, ?)", gone, T0, T0);
+    const [kind, hash] = (await identityHashes({ email: "pat@example.com", google_sub: null }))[0]!;
+    await sql.run("INSERT INTO fairplay_identities (kind, hash, user_id, at) VALUES (?, ?, ?, ?)", kind, hash, gone, T0);
+    const alias = await made(sql, "Alias", T0 + DAY, "pat+9@example.com");
+    expect(await banCheck(sql, alias, OTHER, T0 + DAY + 1)).toEqual({ banned: false, pooled: true });
+    expect(await caseOf(sql, alias.id)).toMatchObject({ status: "pool", reason: `signed in with the email address of account ${gone}, deleted while in the engine pool` });
   });
 });
 
 describe("nobody sits pooled forever (Fable 2)", () => {
-  it(`pooled ${FAIRPLAY.anticheat.personAfterDays} days or more with no lock: first in the review page's open list, the longest first, "pooled N days, no lock"; the digest counts them; never released`, async () => {
+  it(`pooled ${FAIRPLAY.anticheat.personAfterDays} days or more with no lock: the review page's own block above the cases, the longest first; the digest counts them; never released`, async () => {
     const now = T0 + 40 * DAY;
     vi.setSystemTime(now);
     const { sql, d1 } = memoryDb();
@@ -589,31 +730,79 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     const rev = await player(sql, "Rev");
     await setCase(sql, rev.id, "review", "detection", "a match scored 20", now - DAY);
     await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'please look again', 'open')", rev.id, now - DAY);
-    const open = await openCases(sql, now, "open");
-    expect(open.map((c) => [c.name, c.pooledDays])).toEqual([
-      ["Long", n + 6],
-      ["Just", n],
-      ["Rev", null],
-    ]);
+    // (The open list is reviews, watches and appeals only: the long-pooled never push them off it. The #1169 review's M2.)
+    expect((await openCases(sql, now, "open")).map((c) => c.name)).toEqual(["Rev"]);
     expect(await longPooled(sql, now)).toEqual([
-      { userId: long.id, days: n + 6 },
-      { userId: just.id, days: n },
+      { userId: long.id, name: "Long", reason: "level ban: Long", days: n + 6 },
+      { userId: just.id, name: "Just", reason: "level ban: Just", days: n },
     ]);
     const env = { DB: d1, ADMIN_EMAILS: "eric@example.com", FAIRPLAY_REVIEW_TOKEN: "t".repeat(32) };
     const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
     const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie } }), env))!.text();
+    const block = page.slice(page.indexOf(`<h2>Pooled ${n} days or more, no lock (2): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
+    expect(block).toContain(`>Long</a></td><td>${n + 6} days</td><td class="wrap">level ban: Long</td>`);
+    expect(block.indexOf(">Long<")).toBeLessThan(block.indexOf(">Just<"));
+    for (const name of ["Fresh", "Locked", "Rev"]) expect(block).not.toContain(`>${name}<`);
     const list = page.slice(page.indexOf("<h2>Cases</h2>"), page.indexOf("<h2>Recent decisions</h2>"));
-    expect(list).toContain(`<b class="pool">pooled ${n + 6} days, no lock</b>: a person decides<br>level ban: Long`);
-    expect(list.indexOf(">Long<")).toBeLessThan(list.indexOf(">Just<"));
-    expect(list.indexOf(">Just<")).toBeLessThan(list.indexOf(">Rev<"));
-    expect(list).not.toContain(">Fresh<");
-    expect(list).not.toContain(">Locked<");
-    // (The reviewer never decides a pooled case: its open list leaves them out.)
+    expect(list).toContain(">Rev<");
+    for (const name of ["Long", "Just", "Fresh", "Locked"]) expect(list).not.toContain(`>${name}<`);
+    // (The reviewer never decides a pooled case: they're on none of its lists.)
     const api = (await (await handleAdmin(new Request("https://hunchess.test/api/admin/fairplay/cases?status=open", { headers: { authorization: `Bearer ${"t".repeat(32)}` } }), env))!.json()) as { cases: { name: string }[] };
     expect(api.cases.map((c) => c.name)).toEqual(["Rev"]);
     expect(await fairPlayDigest(sql, now)).toContain(`Engine pool: 4; locked, for a person to review for a ban, 1: <https://hunchess.com/admin/fairplay/case/${locked.id}>; pooled ${n} days or more with no lock, for a person to decide, 2: <https://hunchess.com/admin/fairplay/case/${long.id}> <https://hunchess.com/admin/fairplay/case/${just.id}> <`);
     // Never released on its own: still pooled.
     for (const u of [long, just, fresh]) expect((await caseOf(sql, u.id))?.status).toBe("pool");
+  });
+
+  it("a hundred long-pooled players never push a review with an appeal off the open list, the person's or the reviewer's; the page lists 20 of them and links the pool tab for the rest (the #1169 review's M2, P4)", async () => {
+    const now = T0 + 40 * DAY;
+    vi.setSystemTime(now);
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const eric = await player(sql, "Eric");
+    for (let i = 0; i < 101; i++) await setCase(sql, (await player(sql, `L${i}`)).id, "pool", "detection", "level ban", now - 20 * DAY, null, "1v1");
+    const rev = await player(sql, "Rev");
+    await setCase(sql, rev.id, "review", "detection", "a match scored 20", now - DAY);
+    await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'please', 'open')", rev.id, now - DAY);
+    expect((await openCases(sql, now, "open")).map((c) => c.name)).toEqual(["Rev"]);
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com", FAIRPLAY_REVIEW_TOKEN: "t".repeat(32) };
+    const api = (await (await handleAdmin(new Request("https://hunchess.test/api/admin/fairplay/cases?status=open", { headers: { authorization: `Bearer ${"t".repeat(32)}` } }), env))!.json()) as { cases: { name: string }[] };
+    expect(api.cases.map((c) => c.name)).toEqual(["Rev"]);
+    const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
+    const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie } }), env))!.text();
+    const block = page.slice(page.indexOf(`<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or more, no lock (101): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
+    expect(block.match(/<td>20 days<\/td>/g)?.length).toBe(20);
+    expect(block).toContain(`<a href="/admin/fairplay?status=pool">81 more: the pool tab</a>`);
+    expect(page.slice(page.indexOf("<h2>Cases</h2>"))).toContain(">Rev<");
+  });
+
+  it("the days count from the pool row's own start, a guest's pooling brought in at sign-in too; a note doesn't move it (the #1169 review's S4, P8)", async () => {
+    const now = T0 + 30 * DAY;
+    vi.setSystemTime(now);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const kim = await player(sql, "Kim");
+    const g = await createGuest(sql, T0, "Guest");
+    await setCase(sql, g.user.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    expect((await signInWithIdentity(sql, g.user, "email", "kim@example.com", {}, T0 + DAY)).id).toBe(kim.id);
+    await raiseCase(sql, kim.id, "watch", "reports", "a cheating report", now - 2 * DAY);
+    expect((await caseOf(sql, kim.id))?.updated_at).toBe(now - 2 * DAY);
+    expect((await caseOf(sql, kim.id))?.status).toBe("pool");
+    expect(await longPooled(sql, now)).toMatchObject([{ userId: kim.id, days: 30 }]);
+  });
+
+  it("an account deleted while pooled is left off the long-pooled block: there's no one to decide for, and its kept case still catches a new account (the #1169 review's S5, P9)", async () => {
+    const now = T0 + 400 * DAY;
+    vi.setSystemTime(now);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const gone = await player(sql, "Gone");
+    await setCase(sql, gone.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    await deleteAccount(sql, gone, T0 + DAY);
+    expect((await caseOf(sql, gone.id))?.status).toBe("pool");
+    expect(await longPooled(sql, now)).toEqual([]);
+    expect(await openCases(sql, now, "open")).toEqual([]);
+    expect((await openCases(sql, now, "all")).map((c) => [c.name, c.pooledDays])).toEqual([["Deleted player", null]]);
   });
 });
 

@@ -145,7 +145,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
      WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)
-     ORDER BY CASE WHEN c.status = 'review' OR ${watched} THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
+     ORDER BY CASE WHEN c.status = 'review' OR watched THEN 0 WHEN c.status IN ('watch', 'pool') THEN 1 ELSE 2 END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );

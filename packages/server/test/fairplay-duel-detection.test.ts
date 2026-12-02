@@ -533,7 +533,10 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
 
   it("an account linked to a pooled one (Fable 1.4, at watch): its every game waits at tier 0, a quiet one too; a new account's at tier 2", async () => {
     const s = await setup();
-    await setCase(s.sql, s.ann.id, "watch", "evasion", `${LINKED} someone: made after it was pooled, on a device it played from`, T0 - MIN);
+    // (A link lives only while the account it names is pooled: the #1169 review's M3.)
+    const pat = (await createGuest(s.sql, T0 - 30 * MIN, "Pat")).user;
+    await setCase(s.sql, pat.id, "pool", "detection", "level ban: one match", T0 - 20 * MIN, null, "crowd");
+    await setCase(s.sql, s.ann.id, "watch", "evasion", `${LINKED} ${pat.id}: made after it was pooled, on a device it played from`, T0 - MIN);
     const id = await agreed(s, line(102), T0, { w: human, b: human });
     expect(await side(s.sql, id, "w")).toMatchObject({ t: 0, want: "the player is linked to a pooled account" });
     expect(await side(s.sql, id, "b")).toMatchObject({ t: 2, want: "a new or fast-rising account" });

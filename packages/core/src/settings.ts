@@ -5600,6 +5600,15 @@ export const FAIRPLAY = {
      * while they still play.
      */
     personAfterDays: 14,
+    /**
+     * A pooled player's new account (Fable 1.4, server fairplay.ts linkPooled; the #1169 review's S1): an account made after the pooling
+     * is linked through a device only when the pooled account played from it within `deviceRecentDays` before its pooling, or after (a
+     * school or library computer it used once long ago links nobody), and only on a device `deviceAccounts` accounts or fewer have played
+     * from (the pooled one and the new one count: a shared family laptop or a club's is left alone, and a busy machine costs one bounded
+     * read). 30 days: a cheater's own device is in use around the pooling. 3: the pooled account and two new ones; a deliberate evader
+     * escapes the device link with a private window anyway, so the cap costs little.
+     */
+    link: { deviceRecentDays: 30, deviceAccounts: 3 },
     // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
     // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
   },

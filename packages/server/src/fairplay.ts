@@ -321,7 +321,7 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
   // plays in the engine pool or its queues. `user.resident` comes with the session: userFromToken.)
   if (user.resident === 1) return { banned: false };
   // (A pooled account's identity this one has too: the link below, Fable 1.4.)
-  let linked: string | null = null;
+  let linked: { userId: string; what: string } | null = null;
   for (const [kind, hash] of await identityHashes(user)) {
     // (A banned or pooled account's identities, or those of an account deleted while banned, in review or pooled, as this account weighs
     // them: identityOwner.)
@@ -336,7 +336,7 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
     }
     // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly. One still there: linked.)
     if (owner?.status === "pool" && !pooled && c?.status !== "cleared") {
-      if (owner.live) linked ??= `${LINKED} ${owner.user_id}: signed in with its ${what}`;
+      if (owner.live) linked ??= { userId: owner.user_id, what };
       else {
         await setCase(sql, user.id, "pool", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool`, now);
         pooled = true;
@@ -356,18 +356,31 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
   return { banned: false, ...(pooled ? { pooled } : {}) };
 }
 
-/** How the line of an account linked to a pooled one starts (banCheck's; LINKED_SQL reads it). */
+/** How the line of an account linked to a pooled one starts (banCheck's; LINKED_SQL reads it), the pooled account's id next, then ":". */
 export const LINKED = "linked to pooled account";
+/** The pooled account a link line names (SQL over a log row `l`): the id after LINKED, up to the first ":" (an id never has one). */
+const LINK_TARGET = (l: string) => `substr(${l}.reason, ${LINKED.length + 2}, instr(substr(${l}.reason, ${LINKED.length + 2}), ':') - 1)`;
+/** A link line (SQL over a log row `l`): banCheck's, by "evasion". A guest's merged lines ("guest …") aren't: the account is weighed on its own. */
+const LINK_LINE = (l: string) => `${l}.action IN ('watch', 'note') AND ${l}.by = 'evasion' AND ${l}.reason LIKE '${LINKED} %'`;
 
 /**
- * SQL over a case row (`c`, its alias): a pooled player's possible new account, at watch (Fable 1.4, linkPooled): banCheck's line since the
- * case's last decision (an automatic closing too, so a link that ended lets the watch close), and no person or the reviewer has decided on
- * the account (they decide from then on). A guest's merged lines ("guest …") don't count: the account is weighed on its own.
+ * SQL over a case row (`c`, its alias), whatever its status: the account's link to a pooled account lives (Fable 1.4; the #1169 review's
+ * M1 and M3 a). That is a link line since the case's last decision (an automatic closing or release too, so a link that ended lets the
+ * watch close), naming an account that is still pooled, written since that pooling began (a link is to one pooling, and ends with it:
+ * released by a person or by its own detection's rule, the pooled account's relatives are anyone again); and no person or the reviewer
+ * has ever decided on the account (they decide from then on). A case with a live link is a person's: the reviewer's open list leaves it
+ * out (admin.ts openCases) and `decide` refuses the reviewer's decision on it.
  */
-export const LINKED_SQL = (c: string) =>
-  `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log ll WHERE ll.user_id = ${c}.user_id AND ll.action IN ('watch', 'note') AND ll.by = 'evasion'
-     AND ll.reason LIKE '${LINKED}%' AND ll.at > COALESCE(${c}.decided_at, 0))
-   AND NOT EXISTS (SELECT 1 FROM fairplay_log lp WHERE lp.user_id = ${c}.user_id AND (lp.by LIKE 'admin:%' OR lp.by = 'reviewer')))`;
+export const LINK_LIVE = (c: string) =>
+  `(EXISTS (SELECT 1 FROM fairplay_log ll JOIN fairplay_cases lc ON lc.user_id = ${LINK_TARGET("ll")} AND lc.status = 'pool' LEFT JOIN anticheat_pool la ON la.user_id = lc.user_id
+      WHERE ll.user_id = ${c}.user_id AND ${LINK_LINE("ll")} AND ll.at > COALESCE(${c}.decided_at, 0) AND ll.at >= COALESCE(la.since, 0))
+    AND NOT EXISTS (SELECT 1 FROM fairplay_log lp WHERE lp.user_id = ${c}.user_id AND (lp.by LIKE 'admin:%' OR lp.by = 'reviewer')))`;
+
+/**
+ * SQL over a case row (`c`): a pooled player's possible new account, at watch with a live link (LINK_LIVE; linkPooled): every game deep-checked
+ * first, and the crowd's review level pools it.
+ */
+export const LINKED_SQL = (c: string) => `(${c}.status = 'watch' AND ${LINK_LIVE(c)})`;
 
 /** Whether this account is linked to a pooled one now (LINKED_SQL). */
 export async function isLinked(sql: Sql, userId: string): Promise<boolean> {
@@ -376,25 +389,48 @@ export async function isLinked(sql: Sql, userId: string): Promise<boolean> {
 
 /**
  * A pooled player's possible new account (Fable 1.4: the pool follows the account): an account (or a guest) made after a pooled account
- * went in and played from a device it played from (families share devices, so an older account never is), or one with a pooled account's
- * sign-in identity (`identity`: a mailbox is one person's, however old the account), starts at watch with a line saying so. While linked
- * (LINKED_SQL) every game of theirs is deep-checked first, at any hour (1 v 1's tier 0; the crowd's as a review's), and the crowd's review
- * level pools them as 1 v 1's already does (actOn). Nothing on their screen differs. Once: a case already linked, or one a person or the
- * reviewer has decided on, is left as it is; a case in review, pooled, banned or cleared too. Network addresses are never used (the
- * privacy page: we never keep them; docs/decisions/2026-12-02-anticheat-new-account-link.md).
+ * went in that played from a device it played from, or that has its sign-in identity (`identity`: a variant of its email, a "+tag" or
+ * Gmail's dots; a live account's email and Google id are its own), starts at watch with a line saying so. Families share devices and
+ * mailboxes, so an account made before the pooling never is (the #1169 review's S2). The device only links when the pooled account
+ * played from it within `link.deviceRecentDays` before its pooling, or after, and `link.deviceAccounts` accounts or fewer have played
+ * from it (the review's S1: a school's computer used once, long ago, links nobody). While linked (LINKED_SQL) every game of theirs is
+ * deep-checked first, at any hour (1 v 1's tier 0; the crowd's as a review's), and the crowd's review level pools them as 1 v 1's already
+ * does (actOn). Nothing on their screen differs. Once per pooling (the review's M3 b): an account released from the pool since its
+ * link to that pooling (the crowd's look or 1 v 1's rule) isn't linked to it again, so the release holds; a watch that closed on its own
+ * is linked again (a closing isn't a judgment). Left as it is: a case already linked, one a person or the reviewer has decided on, and
+ * one in review, pooled, banned or cleared. Network addresses are never used (the privacy page: we never keep them;
+ * docs/decisions/2026-12-02-anticheat-new-account-link.md).
  */
-async function linkPooled(sql: Sql, user: User, c: Case | null, identity: string | null, now: number): Promise<void> {
+async function linkPooled(sql: Sql, user: User, c: Case | null, identity: { userId: string; what: string } | null, now: number): Promise<void> {
   if (c && c.status !== "watch" && c.status !== "closed") return;
-  const device = identity
+  const l = FAIRPLAY.anticheat.link;
+  // (A pooled account `pc` (its pool row `ap`) this account may be linked to: made after its pooling, and not released since a link to it.)
+  const open = (t: string) =>
+    `?2 > COALESCE(ap.since, pc.updated_at) AND NOT EXISTS (SELECT 1 FROM fairplay_log ll WHERE ll.user_id = ?1 AND ${LINK_LINE("ll")} AND ${LINK_TARGET("ll")} = ${t}
+       AND ll.at >= COALESCE(ap.since, 0) AND EXISTS (SELECT 1 FROM fairplay_log lr WHERE lr.user_id = ?1 AND lr.at > ll.at AND lr.reason LIKE '${RELEASED}%'))`;
+  const made = Number(user.created_at) || 0;
+  const owner = identity
+    ? await sql.first<{ user_id: string }>(
+        `SELECT pc.user_id FROM fairplay_cases pc LEFT JOIN anticheat_pool ap ON ap.user_id = pc.user_id WHERE pc.user_id = ?3 AND pc.status = 'pool' AND ${open("pc.user_id")}`,
+        user.id,
+        made,
+        identity.userId,
+      )
+    : null;
+  // (A device the pooled account played from lately, that few accounts share: checked per device before its accounts are read.)
+  const device = owner
     ? null
     : await sql.first<{ user_id: string }>(
         `SELECT o.user_id FROM fairplay_devices d JOIN fairplay_devices o ON o.device = d.device AND o.user_id != d.user_id
            JOIN fairplay_cases pc ON pc.user_id = o.user_id AND pc.status = 'pool' LEFT JOIN anticheat_pool ap ON ap.user_id = o.user_id
-         WHERE d.user_id = ?1 AND ?2 > COALESCE(ap.since, pc.updated_at) LIMIT 1`,
+         WHERE d.user_id = ?1 AND NOT EXISTS (SELECT 1 FROM fairplay_devices x WHERE x.device = d.device LIMIT 1 OFFSET ?3)
+           AND o.last_seen >= COALESCE(ap.since, pc.updated_at) - ?4 AND ${open("o.user_id")} LIMIT 1`,
         user.id,
-        Number(user.created_at) || 0,
+        made,
+        l.deviceAccounts,
+        l.deviceRecentDays * DAY,
       );
-  const why = identity ?? (device ? `${LINKED} ${device.user_id}: made after it was pooled, on a device it played from` : null);
+  const why = owner ? `${LINKED} ${owner.user_id}: signed in with its ${identity!.what}` : device ? `${LINKED} ${device.user_id}: made after it was pooled, on a device it played from` : null;
   if (!why) return;
   const state = await sql.first<{ linked: number; person: number; status: string | null }>(
     `SELECT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ?1 AND ${LINKED_SQL("c")}) AS linked,
@@ -454,7 +490,7 @@ export type CaseMailer = (user: User, kind: "banned" | "cleared" | "lifted" | "u
  * A decision on a case by `by` ("admin:<email>" or "reviewer"), with a written reason for the log, and optionally a
  * note for the player (`notice`, in the email). A ban, or clearing someone who was in review or banned, emails them.
  * The automated reviewer never bans and never decides appeals: it reviews, watches and clears, and can't change a banned case, a pooled
- * one or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
+ * one, one linked to a pooled account (LINK_LIVE) or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
  * told); the reason may be left out. Any person's decision that takes a case out of the pool but a ban (Release, Clear, Watch, Review) is
  * logged as a release ("released from the engine pool: …"), so it starts the closer watch (setCase; RELEASE_WATCH).
  */
@@ -485,6 +521,10 @@ export async function decide(
     if (before?.status === "banned") return { ok: false, status: 409, message: "banned cases and their appeals are for a person" };
     // (The pool is for a person to judge, from how the player does in it: docs/decisions/2026-11-10-engine-pool.md.)
     if (before?.status === "pool" || release) return { ok: false, status: 409, message: "engine pool cases are for a person" };
+    // (So is a pooled player's possible new account while its link lives (LINK_LIVE): the reviewer's routine Watch would end the link
+    // before any evidence. The #1169 review's M1.)
+    if (await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINK_LIVE("c")}`, userId))
+      return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
     // (A deleted account's kept case has no evidence left to weigh: account-data.ts.)
     if (!user) return { ok: false, status: 409, message: "the account was deleted; its case is for a person" };
     // (A resident's, residents.ts: no automatic source opens or moves one.)

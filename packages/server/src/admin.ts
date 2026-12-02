@@ -15,7 +15,7 @@ import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
-import { caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+import { LINK_LIVE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
@@ -88,49 +88,69 @@ export interface CaseRow {
   /** Higher first: review before watch, then reports and scores. */
   priority: number;
   /**
-   * Pooled this many days with no lock, `personAfterDays` or more (Fable 2: "pooled N days, no lock", first in the list, for a person to
-   * decide; null: not such a case).
+   * Pooled this many days with no lock, `personAfterDays` or more (Fable 2: "pooled N days, no lock", for a person to decide; null: not
+   * such a case). The "open" list never has one: they're the page's own block above it (longPooled; the #1169 review's M2).
    */
   pooledDays: number | null;
+  /** A pooled player's possible new account, its link alive (fairplay.ts LINK_LIVE): a person's, never the reviewer's (the review's M1). */
+  linked: boolean;
 }
 
-/** When a pooled player went in (SQL over a case row `c`): the log's latest "pool" line, else the case's last change. */
-const POOLED_SINCE = (c: string) => `COALESCE((SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = ${c}.user_id AND l.action = 'pool'), ${c}.updated_at)`;
+/**
+ * When a pooled player went in (SQL over a case row `c`): their pool row's `since` (fairplay-pool.ts; it moves with a guest's sign-in), else
+ * the log's latest pooling ("pool", or a guest's merged "guest pool"), else the case's last change (the #1169 review's S4: a note moves it).
+ */
+const POOLED_SINCE = (c: string) =>
+  `COALESCE((SELECT ps.since FROM anticheat_pool ps WHERE ps.user_id = ${c}.user_id), (SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = ${c}.user_id AND l.action IN ('pool', 'guest pool')), ${c}.updated_at)`;
 
 /**
  * Nobody sits pooled forever (Fable 2, FAIRPLAY.anticheat.personAfterDays), SQL over a case row `c`: pooled with no lock since `cutoff` or
- * before. A person decides (never an automatic release): first in the open list, counted in the digest.
+ * before, the account still there. A person decides (never an automatic release): the review page's own block, counted in the digest. An
+ * account deleted while pooled isn't one: its case is kept only so a new account with its identity goes back in (account-data.ts), with no
+ * one to decide for (the #1169 review's S5).
  */
 const LONG_POOLED = (c: string, cutoff: number) =>
-  `(${c}.status = 'pool' AND NOT EXISTS (SELECT 1 FROM anticheat_pool ap WHERE ap.user_id = ${c}.user_id AND ap.locked_at IS NOT NULL) AND ${POOLED_SINCE(c)} <= ${Math.floor(cutoff)})`;
+  `(${c}.status = 'pool' AND EXISTS (SELECT 1 FROM users lu WHERE lu.id = ${c}.user_id) AND NOT EXISTS (SELECT 1 FROM anticheat_pool ap WHERE ap.user_id = ${c}.user_id AND ap.locked_at IS NOT NULL) AND ${POOLED_SINCE(c)} <= ${Math.floor(cutoff)})`;
 const longCutoff = (now: number) => now - FAIRPLAY.anticheat.personAfterDays * DAY;
 
+/** One of longPooled's players. */
+export interface LongPooled {
+  userId: string;
+  name: string;
+  reason: string | null;
+  days: number;
+}
+
 /** The pooled players with no lock for `personAfterDays` or more (LONG_POOLED), the longest in first, with how many days. */
-export async function longPooled(sql: Sql, now: number): Promise<{ userId: string; days: number }[]> {
-  const rows = await sql.all<{ user_id: string; since: number }>(
-    `SELECT c.user_id, ${POOLED_SINCE("c")} AS since FROM fairplay_cases c WHERE ${LONG_POOLED("c", longCutoff(now))} ORDER BY since, c.user_id`,
+export async function longPooled(sql: Sql, now: number): Promise<LongPooled[]> {
+  const rows = await sql.all<{ user_id: string; name: string; reason: string | null; since: number }>(
+    `SELECT c.user_id, u.name, c.reason, ${POOLED_SINCE("c")} AS since FROM fairplay_cases c JOIN users u ON u.id = c.user_id
+     WHERE ${LONG_POOLED("c", longCutoff(now))} ORDER BY since, c.user_id`,
   );
-  return rows.map((r) => ({ userId: r.user_id, days: Math.floor((now - r.since) / DAY) }));
+  return rows.map((r) => ({ userId: r.user_id, name: r.name, reason: r.reason, days: Math.floor((now - r.since) / DAY) }));
 }
 
 /** The case lists (the page's tabs, the API's `status`). */
 const LISTS = ["open", "review", "watch", "pool", "banned", "all"] as const;
 
 /**
- * A case list, highest priority first: "open" is review, watch, bans with an open appeal and, first of all, pooled players with no lock
- * after `personAfterDays` (the longest in first: Fable 2).
+ * A case list, highest priority first: "open" is review, watch and bans with an open appeal (players pooled with no lock after
+ * `personAfterDays` are the page's own block above it, longPooled, so they never push these off the list: the #1169 review's M2).
+ * `reviewer`: the automated reviewer's "open" list, without the cases it never decides that it would otherwise reach first: a pooled
+ * player's possible new account while its link lives (fairplay.ts LINK_LIVE, the review's M1). In SQL, before the limit.
  */
-export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[number] = "open", limit = 100): Promise<CaseRow[]> {
+export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[number] = "open", limit = 100, opts: { reviewer?: boolean } = {}): Promise<CaseRow[]> {
   const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? `c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open') OR ${long}`
+      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c")}` : ""}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";
-  const rows = await sql.all<Case & { name: string; since: number; long: number }>(
+  const rows = await sql.all<Case & { name: string; since: number; long: number; linked: number }>(
     // (A ban outlives a deleted account: it's listed as a deleted player.)
-    `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name, ${POOLED_SINCE("c")} AS since, ${long} AS long
+    `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name, ${POOLED_SINCE("c")} AS since, ${long} AS long,
+       ${LINK_LIVE("c")} AS linked
      FROM fairplay_cases c LEFT JOIN users u ON u.id = c.user_id WHERE ${where} ORDER BY long DESC, c.updated_at DESC LIMIT 500`,
     DELETED_NAME,
     ...(status === "open" || status === "all" ? [] : [status]),
@@ -165,6 +185,7 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
       openAppeal: !!appeal,
       priority: (appeal ? 300 : 0) + (c.status === "review" ? 200 : c.status === "watch" ? 100 : 0) + 5 * cheating + (maxScore ?? 0),
       pooledDays: c.long ? Math.floor((now - c.since) / DAY) : null,
+      linked: !!c.linked,
     });
   }
   return out.sort((a, b) => (b.pooledDays ?? -1) - (a.pooledDays ?? -1) || b.priority - a.priority || b.updatedAt - a.updatedAt).slice(0, limit);
@@ -670,10 +691,9 @@ export async function handleAdmin(
     if (url.pathname === "/api/admin/fairplay/cases" && request.method === "GET") {
       const status = url.searchParams.get("status") ?? "open";
       if (!(LISTS as readonly string[]).includes(status)) return json({ message: `status must be ${LISTS.join(", ")}` }, 400);
-      const cases = await openCases(sql, now, status as "open");
-      // (The reviewer never decides a pooled case (fairplay.ts decide): its open list leaves out the ones pooled with no lock, a person's.)
-      const mine = reviewer && status === "open" ? cases.filter((c) => c.pooledDays === null) : cases;
-      return json({ cases: reviewer ? mine.map((c) => ({ ...c, reason: noEmails(c.reason) })) : cases, policy: policy() });
+      // (The reviewer's open list leaves out what it never decides and would reach first: openCases, in SQL before the limit.)
+      const cases = await openCases(sql, now, status as "open", 100, { reviewer });
+      return json({ cases: reviewer ? cases.map((c) => ({ ...c, reason: noEmails(c.reason) })) : cases, policy: policy() });
     }
     const m = url.pathname.match(/^\/api\/admin\/fairplay\/cases\/([A-Za-z0-9_-]{1,64})(\/decision)?$/);
     if (m && !m[2] && request.method === "GET") {
@@ -767,6 +787,8 @@ export async function handleAdmin(
     const bosses = status === BOSS_TAB ? await bossFlagList(sql) : null;
     const duels = status === DUEL_TAB ? await duelFlagList(sql) : null;
     const cases = pool || bosses || duels ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
+    // (Pooled with no lock past personAfterDays: their own block above the lists, as appeals are; the pool tab has them all.)
+    const long = await longPooled(sql, now);
     const appeals = await sql.all<Appeal & { name: string }>(
       "SELECT a.id, a.user_id, a.at, a.text, a.status, a.decided_at, a.decided_by, a.reply, u.name FROM fairplay_appeals a JOIN users u ON u.id = a.user_id WHERE a.status = 'open' ORDER BY a.at",
     );
@@ -774,7 +796,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels), "fairplay");
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels, long), "fairplay");
   }
   return notFound();
 }
@@ -925,6 +947,9 @@ function bossCard(id: string, bosses: { flag: BossFlag | null; battles: BossBatt
 ${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
 }
 
+/** How many long-pooled players the review page lists above the cases (the rest: the pool tab). */
+const LONG_SHOWN = 20;
+
 function listPage(
   cases: CaseRow[],
   appeals: (Appeal & { name: string })[],
@@ -934,6 +959,7 @@ function listPage(
   pool: { rows: PoolRow[]; ids: string[]; suggest?: string[] } | null = null,
   bosses: (BossFlag & { name: string | null })[] | null = null,
   duels: Awaited<ReturnType<typeof duelFlagList>> | null = null,
+  long: LongPooled[] = [],
 ): string {
   const tabs = [...LISTS, BOSS_TAB, DUEL_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
   return `<h1>Fair play</h1>
@@ -941,13 +967,17 @@ function listPage(
 ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Appeal</th></tr>${appeals
     .map((a) => `<tr><td>${when(a.at)}</td><td><a href="/admin/fairplay/case/${esc(a.user_id)}">${esc(a.name)}</a></td><td class="wrap">${esc(a.text)}</td></tr>`)
     .join("")}</table></div>` : ""}
+${long.length ? `<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or more, no lock (${long.length}): a person decides</h2><div class="card scroll"><table><tr><th>Player</th><th>Pooled</th><th>Why</th></tr>${long
+    .slice(0, LONG_SHOWN)
+    .map((p) => `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${p.days} days</td><td class="wrap">${esc(p.reason)}</td></tr>`)
+    .join("")}${long.length > LONG_SHOWN ? `<tr><td colspan="3"><a href="/admin/fairplay?status=pool">${long.length - LONG_SHOWN} more: the pool tab</a></td></tr>` : ""}</table></div>` : ""}
 <form class="row" method="get" action="/admin/fairplay/find"><input type="text" name="q" placeholder="A player's id or profile link" aria-label="A player's id or profile link"><button>Open</button></form>
 <h2>Cases</h2><nav>${tabs}</nav>
 ${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
 ${cases.length ? cases
     .map(
       (c) =>
-        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${c.pooledDays !== null ? `<b class="pool">pooled ${c.pooledDays} days, no lock</b>: a person decides<br>` : ""}${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
+        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}${c.linked ? ' <span class="pill">linked</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${c.pooledDays !== null ? `<b class="pool">pooled ${c.pooledDays} days, no lock</b>: a person decides<br>` : ""}${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
     )
     .join("") : `<tr><td colspan="8" class="muted">Nothing here.</td></tr>`}</table></div>`}
 <h2>Recent decisions</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Action</th><th>By</th><th>Reason</th></tr>
