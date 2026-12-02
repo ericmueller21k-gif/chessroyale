@@ -735,7 +735,9 @@ test("each custom pawn hops once, then waits a random 7 to 10 s (its own draws, 
   // hops drawn inside that second both landed on its last tick, measured as one moment. docs/decisions/2026-10-28-two-flaky-tests.md.)
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
-  await openAutoChess(page, "/autochess?seed=9&intro=0");
+  // (Not openAutoChess: with the page's clock paused the screen can't come up until the loop below steps the clock, so it opens
+  // with a bare goto and the loop waits for the buy step. Dec 2.)
+  await page.goto("/autochess?seed=9&intro=0");
   for (let i = 0; i < 200 && (await root(page).getAttribute("data-phase", { timeout: 100 }).catch(() => null)) !== "buy"; i++) await page.clock.runFor(50);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // (Once the screen's effects have run, so the pawns' first waits have started by then.)
