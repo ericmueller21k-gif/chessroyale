@@ -13,7 +13,7 @@
  * Mercenary (coins, catch-up, the shop as bots shop, kits, Stockfish tokens; DECISIONS.md, "Squads modes: Mercenary")
  * and adds the economy's tables; its report goes to reports/squads-mercenary.md unless SQUADS_SIM_OUT says otherwise.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, SQUADS, botSkillSpread, shuffle, type Candidate, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import type { MoveScore, Opening, UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
@@ -604,9 +604,18 @@ async function simLobby(cfg: Config, index: number, lab: Lab, s: SquadsSettings)
 // ---- Run every setting ----
 
 const configs: Config[] = CLOCKS.flatMap((clock) => MIXES.map((m) => ({ mix: m.id, clock })));
-const jobs = configs.flatMap((cfg) => Array.from({ length: LOBBIES }, (_, i) => ({ cfg, i })));
-const results: LobbyStat[] = [];
-const engines = await Promise.all(Array.from({ length: WORKERS }, () => createNodeEngine({ nodes: NODES, hashMb: 16 })));
+const allJobs = configs.flatMap((cfg) => Array.from({ length: LOBBIES }, (_, i) => ({ cfg, i })));
+// The batch workflow (.github/workflows/batch.yml): SHARD=i/N plays every N-th lobby and writes its stats to SQUADS_SIM_SHARD_OUT;
+// SQUADS_SIM_MERGE=<dir> reads every shard's file and writes the report. Lobbies are seeded by their place, so the lobbies are the same
+// ones; the engine's hash carries between searches, so a number can move by a hair from one run to the next, as on one box.
+const SHARD = process.env.SHARD ? (process.env.SHARD.split("/").map(Number) as [number, number]) : null;
+const MERGE = process.env.SQUADS_SIM_MERGE?.replace(/\/?$/, "/");
+const jobs = allJobs.map((job, n) => ({ ...job, n })).filter((job) => !MERGE && (!SHARD || job.n % SHARD[1] === SHARD[0]));
+const done: { n: number; r: LobbyStat }[] = [];
+if (MERGE)
+  for (const f of readdirSync(MERGE).filter((x) => x.endsWith(".json")))
+    for (const { n, r } of JSON.parse(readFileSync(MERGE + f, "utf8")) as { n: number; r: Omit<LobbyStat, "cfg"> }[]) done.push({ n, r: { ...r, cfg: allJobs[n]!.cfg } });
+const engines = await Promise.all(Array.from({ length: jobs.length ? WORKERS : 0 }, () => createNodeEngine({ nodes: NODES, hashMb: 16 })));
 const started = Date.now();
 let next = 0;
 await Promise.all(
@@ -615,14 +624,22 @@ await Promise.all(
     while (next < jobs.length) {
       const job = jobs[next++]!;
       const r = await simLobby(job.cfg, job.i, lab, S);
-      results.push(r);
-      const done = results.length;
-      const eta = ((Date.now() - started) / done) * (jobs.length - done);
-      process.stdout.write(`lobby ${done}/${jobs.length} (${job.cfg.mix} #${job.i + 1}, ${job.cfg.clock.label}: ${(r.totalSeconds / 60).toFixed(1)} min) ~${Math.round(eta / 60000)} min left\n`);
+      done.push({ n: job.n, r });
+      const eta = ((Date.now() - started) / done.length) * (jobs.length - done.length);
+      process.stdout.write(`lobby ${done.length}/${jobs.length} (${job.cfg.mix} #${job.i + 1}, ${job.cfg.clock.label}: ${(r.totalSeconds / 60).toFixed(1)} min) ~${Math.round(eta / 60000)} min left\n`);
     }
   }),
 );
 engines.forEach((e) => e.close());
+if (SHARD) {
+  const file = process.env.SQUADS_SIM_SHARD_OUT ?? new URL(`../../../reports/squads-shard-${SHARD[0]}.json`, import.meta.url);
+  writeFileSync(file, JSON.stringify(done.map(({ n, r }) => ({ n, r: { ...r, cfg: undefined } }))));
+  console.log(`shard ${SHARD[0]}/${SHARD[1]}: ${done.length} lobbies -> ${file}`);
+  process.exit(0);
+}
+if (MERGE && done.length !== allJobs.length) throw new Error(`merged ${done.length} lobbies of ${allJobs.length}: a shard is missing`);
+// (In the lobbies' order, whichever worker or shard finished first.)
+const results: LobbyStat[] = done.sort((a, b) => a.n - b.n).map((x) => x.r);
 
 // ---- The report ----
 

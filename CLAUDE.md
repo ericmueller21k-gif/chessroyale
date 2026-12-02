@@ -270,6 +270,7 @@ npx playwright test e2e/solo.spec.ts           # one spec (locally: under the sh
 npx playwright test --grep @perf --project phone   # the perf specs (frame budgets; CI leaves them out)
 npm run simulate                               # bot simulation -> reports/playtest.md (about 1–2 hours)
 npm run sim:squads                             # Squads bot simulation -> reports/squads-sim.md (about 15 min)
+# Sims on GitHub's runners, 40 at once (fairplay-duel, squads, playtest): .github/workflows/batch.yml; dispatch and fetch: docs/areas/ops.md, "Batch jobs"
 npx tsx packages/sim/scripts/calibrate-rating.ts   # refit the engine-rating curve (~20 min)
 npx tsx packages/chess/scripts/build-openings.ts   # rebuild the opening library (~15 min, 4 engines)
 ```
