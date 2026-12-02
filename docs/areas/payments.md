@@ -64,7 +64,13 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `deleteAccount` with an `EraseBy` whose first statement is its `payments_log` row ("erase", by `schedule`), written only while the account
   is still closed past its 90 days and its fair-play case is as read; otherwise its `by` is NULL, which the table refuses, so the whole
   batch is refused (a Reopen or another run meanwhile; a case changed meanwhile is read again once). A banned one keeps fair play's file
-  while the ban stands, as Delete account keeps it. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
+  while the ban stands, as Delete account keeps it. **Its email can't buy again** (Eric, Dec 2;
+  [2026-12-02-closed-email-cant-buy.md](../decisions/2026-12-02-closed-email-cant-buy.md)): every erase of a closed account (the schedule's,
+  an admin's Erase) keeps its email and Google id hashed (`identityHashes`, identity.ts: the email normalized, as fair play's) in
+  `closed_identities`, with no account, for `PAYMENTS.closed.barYears` (7) years from that erase (`eraseClosed` deletes older rows each run).
+  A new account with either is `barred` (core's `BuyFacts`; `closedBefore`, purchases.ts): every Buy says the hold's line ("Purchasing isn't
+  available on this account.", no reason, no date), its band isn't asked, and the checkout's statement refuses it too. It plays as any
+  other; its own download says `closedAccountBefore`. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
   is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
   hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts.
 - **The email path** (PR 9; Eric, Dec 2): the coin screen's line asks players to email support with their order number. Support refunds
@@ -134,7 +140,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   columns they set, so a new write in purchases.ts needs that rule checked by hand.
 - **Who may buy** (PR 6; core's `buyAnswer` is the whole rule, pure; the numbers in `PAYMENTS.buyers` and `PAYMENTS.hold`, every line
   a player can see in core's `BUY_LINES`): signed in; buying not paused; 16 or older by the age band; 16-17 at most $50 a buying
-  month; in the US or Canada; not held; not closed. **`GET /api/buy`** (`buyStatus`, the one answer PR 7 renders): `line` (every
+  month; in the US or Canada; not held; not closed; not a closed account's email or Google id (`barred`, Dec 2). **`GET /api/buy`** (`buyStatus`, the one answer PR 7 renders): `line` (every
   Buy's greyed line, or null), `askBand` (a Buy asks the band question first; every pack tappable then), `held` (the line is a hold's:
   taps are counted), `leftCents` (16-17's money left this month, else null) and each pack with its own `line` (the account's, or the
   cap's when its price no longer fits, or null). The
@@ -145,7 +151,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
      doesn't stop buying coins (it rests the coin shop and crates; a pause of either alone is the narrower switch);
   3. closed (`closed_at`): "This account is closed. Questions: support@hunchess.com" (the design's sign-in line; until PR 9 refuses
      the sign-in itself, a closed account still sees a Buy);
-  4. held (now before `hold_until`): "Purchasing isn't available on this account." (no reason, no date);
+  4. held (now before `hold_until`), or barred (a closed account's email or Google id): "Purchasing isn't available on this account." (no
+     reason, no date; a barred account's taps aren't counted);
   5. outside the US and Canada (`request.cf.country`; unknown: not sold): "Coin packs aren't sold in your country yet. You can still
      earn coins by playing.";
   6. the band question due (never answered, or an under-18 band 6 months after its answer): no line, `askBand`;
@@ -226,13 +233,14 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
+| `closed_identities` (kind, hash, at; PK (kind, hash)) | A closed account's email and Google id, hashed as fair play's (`identityHashes`), written by its erase (Dec 2): no account, no address; `at` the latest erase | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `closedBefore` ignores them) |
 
 ## Code
 
 | What | Where |
 | --- | --- |
 | The rules, pure: packs, `spendPlan`, `refundableCoins`, `inRefundWindow`, `boughtOf`; refunds: `refundOffer`, `taxBack`, `cleanComment`, `REFUND_LINES`, `returnsLeftLine`; who may buy: `buyAnswer`, `checkoutLine`, `BUY_LINES`, `capLine`, the bands (`buyBandOf`, `bandDue`, `bandAfter`), `buyMonthStart` | `packages/core/src/payments.ts` |
-| Refunds and returns: `refundCoins`, `refundComment`, `SendRefund`/`standInRefund` (the money seam PR 8 swaps), `itemReturns`, `returnItem`, `itemReturned`, `shopOpId`, `chargeback`, `chargebackNoticeSeen`, `closedSignIn`, `claimRefund`; the tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
+| Refunds and returns: `refundCoins`, `refundComment`, `SendRefund`/`standInRefund` (the money seam PR 8 swaps), `itemReturns`, `returnItem`, `itemReturned`, `shopOpId`, `chargeback`, `chargebackNoticeSeen`, `closedSignIn`, `claimRefund`; the tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `closedBefore`, `closed_identities`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
 | The coin screen, the heads-up, the band question, the stand-in checkout, Purchases (its Refunds, the refund message, item returns), the chargeback message, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packRows`, `packTap`, `checkout`) |
 | The heads-up's flag, `purchaseList`, `orderNumber`, `findOrder` (support's lookup), `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
 | `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap`, `POST /api/buy/refund`, `/api/buy/refund/comment`, `/api/buy/return`, `/api/buy/notice`, a closed account's sign-in refused (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
@@ -252,7 +260,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 `PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; today only the
 Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxDraws`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
-`days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
+`days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run; `barYears` 7: how long a closed account's hashed email and Google id stop a new account buying); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
 
@@ -337,7 +345,9 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
   download's, a Tower party copy's mates, the profile's "Top N%", all matching a deleted twin; the friends part of the others' downloads
   without its name; and back after a Reopen). The review fixes (Dec 2): erases that keep failing passed over, marked and counted; a lost
   answer still forgotten by the live hub; an admin's Erase refused twice answers why instead of an error page; its note without the name.
-  Each guard's removal fails its test (checked by hand, Dec 2). `alerts.test.ts`: the digest's line for marked accounts.
+  A closed account's email can't buy again (Dec 2): the schedule's erase keeps only the hash and when; the same address another way (Gmail's
+  dots, a +tag, capitals) gets the hold's line, no band question and no checkout, and its download says so; another email buys; gone after
+  `barYears`; an admin's Erase keeps the Google id too; an open account's Delete account keeps nothing. Each guard's removal fails its test (checked by hand, Dec 2). `alerts.test.ts`: the digest's line for marked accounts.
   `e2e/public-profile.spec.ts`, "a tap on another player's name…": a closed player's page answers 404 and shows "No such player.".
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
@@ -366,9 +376,8 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
 ## Open items
 
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
-  Stripe setup, PR 8); Eric's answer on Quebec (coin packs not sold there until the purchase pages and the coin screen are in French:
-  then PR 12 adds `request.cf.regionCode` "QC" to the country line and the terms say so); the postal address and phone in Contact
-  (Eric); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). PR 12 makes `PAYMENTS.live` open buying.
+  Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
+  address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 makes `PAYMENTS.live` open buying.
   **Within 7 years of the first sale:** erase a deleted account's kept sales records after `SALES_KEEP_YEARS` (the privacy policy says 7;
   today they stay for good).
 

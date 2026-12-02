@@ -47,8 +47,8 @@ function DraftList() {
       <h4>To decide before it's final (admins only)</h4>
       <ol>
         <li>
-          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, and a phone number for
-          Contact, which Canada's provinces ask a seller online to give (Eric).
+          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, for the privacy
+          policy (Eric). Contact gives only the email address: no postal address or phone before launch (Eric, Dec 2).
         </li>
         <li>
           <strong>The contact address:</strong> {CONTACT}, one address for everything (Eric, Oct 17). It has to reach a real
@@ -68,8 +68,7 @@ function DraftList() {
         </li>
         <li>
           <strong>Real-money purchases:</strong> none sold yet. Buying coins, the refund policy, prices and Contact are written (Dec 2).
-          Before purchases open: Stripe's email receipts on, and
-          Quebec: coin packs aren't sold there until these pages and the coin screen are in French (Eric's OK; the decision of Dec 2).
+          Before purchases open: Stripe's email receipts on. No French pages for Quebec before launch (Eric, Dec 2).
         </li>
         <li>
           <strong>EU and UK players:</strong> the legal bases are below ("Why we're allowed to"); transfers under the Standard
@@ -202,7 +201,9 @@ export function Privacy() {
             with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years, under
             one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
             chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
-            {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it.
+            {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. We then keep a
+            hash of its email address and Google account id for {PAYMENTS.closed.barYears} years. A hash can't be turned back into the
+            address, and we use it only to stop a new account made with either from buying coins after those chargebacks.
           </>
         }
       />
@@ -509,8 +510,9 @@ export function Terms() {
         </li>
         <li>
           A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
-          {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. Questions
-          about a closed account go to <Mail />.
+          {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. For{" "}
+          {PAYMENTS.closed.barYears} years after that, a new account made with the same email address or Google account can play but
+          can't buy coins. Questions about a closed account go to <Mail />.
         </li>
       </ul>
 
@@ -590,8 +592,8 @@ export function Terms() {
 }
 
 /**
- * Contact (payments PR 11, Dec 2): the one address, what to put in an email, and who we are. The postal address and phone are Eric's
- * to give (`<Blank>`; never his home address or cell: the repo is public). Canada's provinces ask a seller online for both.
+ * Contact (payments PR 11, Dec 2): the one address, what to put in an email, and who we are. Email only (Eric, Dec 2: no postal address
+ * or phone before launch; docs/decisions/2026-12-02-canada-later.md).
  */
 export function Contact() {
   return (
@@ -611,9 +613,7 @@ export function Contact() {
           <strong>Never send</strong> your card number or a sign-in code. We'll never ask for them.
         </li>
       </ul>
-      <p>
-        HunChess LLC, <Blank>postal address</Blank>, <Blank>phone</Blank>.
-      </p>
+      <p>HunChess is run by HunChess LLC.</p>
     </>
   );
 }
