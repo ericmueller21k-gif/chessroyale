@@ -242,7 +242,10 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   await honest.request.post(`/api/1v1/cancel?pool=${q}&ticket=${h.ticket}`);
   // A pooled player alone: a resident in line takes the game at once, as anyone's, so the queue screen's counter shows no tell (the #1139
   // delta review's D3: a wait of 2 to 8 s was still slower than ranked's 0 s median).
+  // (Lone is established: 40 rated games. A pooled new account waits for a resident as long as an honest new one does, crossAfterMs:
+  // Rank Protection's pool tell, tested in duel-queue.test.ts.)
   const p3 = await player("Lone", "pooled");
+  await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
   const res = await player("Rez", "resident");
   const started = Date.now();
   const [c, r] = [await ask(p3), await ask(res)];
