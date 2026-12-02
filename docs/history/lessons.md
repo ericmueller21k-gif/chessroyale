@@ -1326,3 +1326,23 @@ busy computer missed it the same way, and every boss's short cued frame in his b
 
 **The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
 plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
+
+## A heartbeat that kept the old service worker (Dec 2, 2026)
+
+**What happened:** main's run on e4d5f07d went red on a retry-only pass of `town.spec.ts:225` ("an old tab after a deploy"), the
+third time since Nov 19. The test's own report said the next worker had installed and sat waiting for 60 s while no page request was
+open. The Nov 29 change (music off in that test) had aimed at a reply still streaming, and it wasn't one.
+
+**Why:** our worker passes every API request on, but the browser still wakes it for each one. When the next worker is ready, Chrome
+stops the old one as soon as it is idle. A town heartbeat that arrived as it stopped started it again, and Chromium's fresh start forgets
+that the worker is meant to go: it then waits for 30 s without an event, which the town's heartbeat (every 5 s) never allowed. The new
+version waited until Chrome's 5-minute limit. A player in the town after a deploy had the same wait, unseen.
+
+**How it was found:** the test run under load with a log in the worker of every event it handled, and Chrome's own view of each worker
+(CDP's `ServiceWorker` domain). One stuck run in 24 showed the old worker stopping and starting again in the same 14 ms as a heartbeat,
+then answering only heartbeats. Chromium's source (`service_worker_version.cc`, `StartWorkerInternal`) showed the mark being cleared. A
+held install made it happen every time: 12 of 12 stuck before the fix.
+
+**The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
+16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
+
