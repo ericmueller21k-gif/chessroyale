@@ -13,7 +13,8 @@ import { SIX, viewportContext, type Viewport } from "../../e2e/viewports.ts";
  * (`<screen>--<size>.png`, CSS pixels) and beside it what was measured on that screen (`.json`: page scroll, things cut off at the window's
  * edges, the board's box against the window, speech bubbles over the board or a figure, what moved between two looks). Then
  * `node scripts/screen-stills/layout-sheet.mjs <out>` writes one labeled sheet per screen and `summary.json`. Not CI.
- * `-g <screen>` runs some screens; STILLS_SIZES=phone-390x844,laptop-1366x768 some sizes.
+ * `npm run stills:layout -- [<out>] -g <case>` runs some cases (a case is a test, e.g. `duel`, `front-pages`: any Playwright option after
+ * the folder is passed on); STILLS_SIZES=phone-390x844,laptop-1366x768 some sizes.
  * Dec 2 (the sweep, notes/briefs/layout-sweep-all.md): every screen a player meets, not only the main ones: ranked 1 v 1 (queue, game, both
  * results), the 50 v 50's and Squads' end screens, Squads' party sheet and watching another board, the boss result's review, the Battle
  * Tower (its card, room, clerk, a floor's match and its result), a town home's card and room, the Colosseum, the locker, quests, friends,

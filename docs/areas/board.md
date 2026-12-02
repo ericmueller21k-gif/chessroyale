@@ -113,6 +113,8 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     list (check in `e2e/solo.spec.ts`); the results review reads `--app-h` (check in `e2e/boss-review.spec.ts`). The phone rules (eight
     `--app-h` less a room in `styles.css`) are to move into `board-size.css` as `--bd-room` (listed, not done).
     [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md).
+  - **The 1 v 1's panel on a tall computer window** (Dec 2): the laptop's panel scaled by the board's height over 660 px (`--dv-z`), its column
+    340 px times that, taking only what the board leaves: the board's size is unchanged. [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md).
   - **An upright tablet** (Dec 2; [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md)): a touch screen taller than
     wide takes the phone's layout at any width (`src/media.ts` rewrites every width query), and from 700 px wide the phone's column is the
     window's width (`--col`), so the board is the width less the gutters with the dock under it (996 px at 1024 × 1366). Check:

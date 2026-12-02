@@ -19,3 +19,10 @@ sign-in box first on a phone and an upright tablet. Q4: the 1 v 1's result, the 
 the upright tablet stills "look like shit"), the tablet fix merged in and every screen re-shot at 1024 × 1366: the 1 v 1 result's review
 board now fills the room to the chat (it kept room for the boss review's lines). My call: sign-in and the 1 v 1 result on an upright tablet
 follow the phone's order, since a tablet takes the phone's layout.
+
+## Wide computers (Dec 2, Eric via the director)
+
+Eric, at 2048 × 1152: "size up everything to fit the height of the board ... literally just scaling it." The 1 v 1's panel (in play and the
+end page) is the laptop's at 1366 × 768 scaled by the board's height over the laptop's (`--dv-z`, at most 1.6) on windows taller than 768 px.
+My calls: in play too, since the end page's board must stay where the game's was; only the 1 v 1, since the other board-and-column screens
+already span the board.

@@ -23032,6 +23032,8 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
+    zoom: var(--dv-z, 1);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -23049,7 +23051,9 @@ button.sq-tiny {
      took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
      earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.6px, calc((var(--app-h) - 285px) / 525), 1px);
+    /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
+       scaled, so it sits as the laptop's does.) */
+    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;

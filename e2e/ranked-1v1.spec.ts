@@ -704,10 +704,13 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
  * the placement card ("1 of 5 placement games", no RP slot over it), the quests in one line, Play again and Home stacked the column's
  * width, then the chat to the foot with its post-game lines ("GG", "Well played", "Thanks!", "Rematch?").
  */
-test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730, 1280×600, 1366×650 and desktop 1920×960", async ({ browser }) => {
+test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730, 1280×600, 1366×650, desktop 1920×960 and a wide 2048×1152", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only; it opens its own windows");
-  test.setTimeout(8 * 60_000);
-  for (const s of REAL_SCREENS) {
+  test.setTimeout(10 * 60_000);
+  // (The wide window, Dec 2: the panel beside the board scaled to it, the laptop's look, bigger: Eric, "size up everything to fit the height
+  // of the board".)
+  const screens: { name: string; width: number; height: number; scale: number }[] = [...REAL_SCREENS, { name: "wide 2048×1152", width: 2048, height: 1152, scale: 1 }];
+  for (const s of screens) {
     const at = `the ${s.name}`;
     const open = async (name: string) => {
       const page = await (await realScreenContext(browser, s)).newPage();
@@ -779,6 +782,11 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     await expect(white.getByTestId("es-earned-rp")).toHaveCount(0);
     // Eric's spacing rule (Nov 25): one gap between every container of the right column, nothing stretched, the block centered.
     await expectEvenGaps(white, ".dv-end-col", s.name);
+    // The result's column spans the board's height on every window (on a tall one it's the laptop's, scaled, Dec 2): "Victory!"/"Defeat"
+    // within 6% of the board's height from its top, the chat's foot within 6% from its foot. (At 2048 × 1152 the column filled 73% before.)
+    const [head, foot] = await white.evaluate(() => [document.querySelector(".dv-end-col .es-head")!.getBoundingClientRect().top, document.querySelector(".dv-end-col > .dv-chat")!.getBoundingClientRect().bottom] as const);
+    expect(head - e.board!.y, `${at}, the end page: the column's head near the board's top`).toBeLessThanOrEqual(0.06 * e.board!.h);
+    expect(e.board!.b - foot, `${at}, the end page: the chat's foot near the board's foot`).toBeLessThanOrEqual(0.06 * e.board!.h);
     for (const p of [a, b]) await p.context().close();
   }
 });

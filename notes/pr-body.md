@@ -24,6 +24,10 @@ so #1174 lands with it. Lane: **targeted** (CSS, a markup move and a stills tool
   Eric's Q4). A computer is unchanged.
 - The 1 v 1's result on an upright tablet: the review's board fills the room down to the chat (436 px at 1024 × 1366; it was 352 px
   over an empty band).
+- The 1 v 1 on a computer window taller than 768 px (a 1080p desktop, a 2048 × 1152 screen): the panel beside the board, in play and on the
+  end page, is the laptop's scaled up to span the board's height (Eric: "size up everything to fit the height of the board"). The board
+  keeps its size; the block re-centers. Laptops (768 px and shorter), phones and tablets are unchanged. Before and after: `wide/`.
+- `npm run stills:layout -- <out> -g <case>` runs just those cases (the `-g` was dropped).
 
 ### Checks changed (old → new)
 - `e2e/solo.spec.ts`, "strong play is never cut …": added at its end: the move-by-move list's board as wide as the list or the window's
@@ -34,6 +38,10 @@ so #1174 lands with it. Lane: **targeted** (CSS, a markup move and a stills tool
 - `e2e/landing.spec.ts`, "landing: demo loop …": added: the reel under the guest button (the sign-in box first).
 - `e2e/ranked-1v1.spec.ts`, "resigning, then a flag …": added: the chat under the review on the phone; then the end page at 1024 × 1366
   (an upright tablet): no scroll, the review's board over 400 px and within 24 px of the chat. It fails on the old CSS (352 px).
+- `e2e/ranked-1v1.spec.ts`, "real screens …": a fifth window, wide 2048 × 1152, and on every window: the end column's head within 6% of
+  the board's height from the board's top, the chat's foot within 6% from its foot. It fails on the old CSS at 2048 × 1152 (132 px down).
+- `e2e/helpers.ts` `endGaps`: the one gap read at the zoom the stack is drawn at, its parents' included (`currentCSSZoom`); was its own
+  zoom only. Same result wherever nothing above it is zoomed (resign and boss-result specs pass unchanged).
 - Q2 (both short end screens in the middle): no change; `e2e/resign.spec.ts`'s `endPage` already checks both centered.
 - No check removed. Eric's guard tests are untouched.
 
@@ -42,4 +50,4 @@ Q1 the Colosseum: as is. Q2: both short end screens in the middle (already so). 
 The report's "Eric's answers" and "The upright tablet, every screen again" say what came of each; every screen at the tablet size is on
 `stills/layout-sweep` under `tablet/`, and every size's sheets under `layout/sheets/`.
 
-Run locally, all passing: the checks above (landing, the 1 v 1 resign test, both resign end-page tests, phone), and the whole stills run.
+Run locally, all passing: the checks above (landing, the 1 v 1 resign test, both resign end-page tests, phone; real screens, resign and boss-result, desktop), and the whole stills run.

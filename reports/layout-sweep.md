@@ -134,6 +134,23 @@ still wrong:
   the same 1 v 1 test, the end page at 1024 × 1366: the board over 400 px, within 24 px of the chat, nothing scrolls.
 - Sign-in on the upright tablet takes Q3's order too: the box first, at the window's width, the reel (480 px at most) under it.
 
+## Wide computers: the 1 v 1's panel scaled to the board (Dec 2)
+
+Eric, on the 1 v 1's result at 2048 × 1152: "size up everything to fit the height of the board ... literally just scaling it ... then it
+would match the laptop as far as how everything sits." The board filled the height (1040 px) but the panel beside it was the laptop's 340 px
+column at its laptop size, a 767 px stack in the middle of a 1040 px band. Now, on a window taller than 768 px, the panel (in play and on the
+end page) is the laptop's at 1366 × 768, scaled by the board's height over the laptop's (`--dv-z`: 1040 / 660, so 1.58 at 2048 × 1152,
+1.29 at 1920 × 960, at most 1.6): its column 340 px times that, its content zoomed (`.dv-box`), the end page's sizes the laptop's 0.92. The
+column takes only the room the board leaves, so the board keeps its size and the gaps either side of it stay equal (the block re-centers: the
+board starts at 344 px instead of 443 at 2048 × 1152, in play and on the end page alike). A laptop (768 px and shorter), a phone and a tablet
+are unchanged. Check: `e2e/ranked-1v1.spec.ts`, "real screens", now with a wide 2048 × 1152 window: the column's head within 6% of the
+board's height from its top and the chat's foot within 6% from its foot, on every window (the head was 132 px down at 2048 × 1152). Before
+and after: `wide/` on `stills/layout-sweep`.
+
+The other computer screens with a board and a side column already span the board: the 50 v 50's and Squads' columns run to the board's foot,
+the boss battle's and tower's Moves panel stops over the God King by design, and the boss result has scaled with the window's height since
+Nov 28. Not changed.
+
 ## Not mine, seen in passing
 
 - **Upright tablets:** the boss battle (a 464 px board, the boss cut off at the left), the Colosseum's overlay squeezed into a corner,
