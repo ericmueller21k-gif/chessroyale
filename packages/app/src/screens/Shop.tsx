@@ -10,7 +10,7 @@ import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
-import { CoinsScreen } from "./Coins.tsx";
+import { CoinsPopup } from "./Coins.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -18,7 +18,7 @@ import { isPaused, useServerStatus } from "../status.ts";
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat" }) {
+export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat"; onHandbook?: (section: string) => void }) {
   const { profile, config } = useAccount();
   useServerStatus();
   // (A profile's locked quick chat line opens it on the chat packs.)
@@ -60,12 +60,11 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
       setBusy(null);
     }
   };
-  if (coins) return <CoinsScreen onBack={() => setCoins(false)} />;
   return (
     <div class="screen shop">
       <div class="shop-head">
         <BackButton onClick={onBack} />
-        {/* (The coin count opens the coin screen: Play to earn, then the packs. Payments PR 7, Dec 2.) */}
+        {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
         <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
           <Coin size={30} /> {shop?.coins ?? 0}
           <span class="shop-coins-plus" aria-hidden="true">
@@ -168,6 +167,7 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
       )}
         </>
       )}
+      {coins && <CoinsPopup onClose={() => setCoins(false)} onHandbook={onHandbook} />}
     </div>
   );
 }
@@ -253,6 +253,8 @@ function ShopPage() {
           <Price id="bundle" onTap={soon} />
         </div>
       </section>
+      {/* (The cards' room: five a row on a computer where it's 540 px or more, styles.css.) */}
+      <div class="shop-cards-room">
       <div class="shop-cards">
         {CARDS.map(({ id, name, line, Art }) => (
           <div key={id} class="shop-card" data-offer={id}>
@@ -273,6 +275,7 @@ function ShopPage() {
             <Price id={id} onTap={soon} />
           </div>
         ))}
+      </div>
       </div>
       {pop && <ShopPop text={POP[pop]} onClose={() => setPop(null)} />}
     </>

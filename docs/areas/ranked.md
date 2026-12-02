@@ -300,8 +300,15 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   rules, the same vote (the bot picks at random) and the same board: Maia at the player's hidden rating (the first
   queue answer's `botRating`; the bosses' human-like engine, its own draw, `BOSS_BRAIN` temperature and top-p) when
   that's within `bot.maiaMin`-`maiaMax` and Maia may run here, else (and while Maia loads) Stockfish at that strength
-  (`playAtElo`, 1320-3190). It thinks within `bot.thinkMs`, never more than `clockShare` of its clock; it takes a draw
-  only when clearly behind on material. No chat, no rank, no coins, nothing recorded. The town square's bots play the
+  (`playAtElo`, 1320-3190). It thinks within `bot.thinkMs`, never more than `clockShare` of its clock; an engine that errs or
+  hangs is given up on `bot.stallMs` past the think and the bot plays a legal move at random (Dec 2: a bot that sat on its turn
+  for good). **Your draw offer** (Dec 2, `docs/decisions/2026-12-02-bot-draw-offer.md`): the bot answers `bot.draw.answerMs`
+  after it, from the ticker (an offer standing is always answered), by `botTakesDraw` (`packages/chess/src/duel/bot-draw.ts`)
+  on its Stockfish's quick look (`evalNodes`) if that's back in time, else the material: clearly worse, it takes it at any
+  point; level or worse past `fromPly`; about level with few pieces left; otherwise it declines. The offer never holds your
+  moves, clock or menu. A declined or lapsed offer of yours, from a bot or a person, is said in the offer's place ("<name>
+  declined the draw", `useDeclined` in `screens/Duel.tsx`) until your next move. Residents (ranked, on their host) already
+  answer every offer within 1 to 4 s by their own rule (`acceptsDraw` in `scripts/residents/play.ts`), left as it is. No chat, no rank, no coins, nothing recorded. The town square's bots play the
   same game (`town`: the bot's name and rating, no versus moment, Maia's loading step before the vote, "Casual game",
   "Back to town"; [town-square.md](town-square.md), "The bots and playing them").
 - **Fair play** ([fairplay.md](fairplay.md), "1 v 1"; Dec 1): every ranked game is checked. Between two people its outcome asks

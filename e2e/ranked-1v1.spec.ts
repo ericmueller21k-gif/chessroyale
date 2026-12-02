@@ -373,16 +373,18 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await white.evaluate(() => (window as unknown as { duel: { snapshot(): { moves: string[]; running: boolean } } }).duel.snapshot())).toMatchObject({ moves: ["e2e4", "e7e5"], running: true });
   const t1 = await clock();
   await expect.poll(clock, { timeout: 5_000 }).not.toBe(t1);
-  // White offers a draw; Black declines; White can't offer again yet.
+  // White offers a draw; Black declines: White is told so in the offer's place until White's next move (Dec 2); then White can't
+  // offer again yet.
   await white.getByRole("button", { name: "Offer a draw" }).click();
   await expect(white.locator(".dv-draw-sent")).toHaveText("Draw offered");
   const nameOf = (p: Page) => (p === a ? "Ann Draw" : "Bo Draw");
   await expect(black.locator(".dv-draw")).toContainText(`${nameOf(white)} offers a draw`);
   await black.locator(".dv-draw").getByRole("button", { name: "Decline" }).click();
-  await expect(white.locator(".dv-draw-sent")).toHaveCount(0);
-  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
+  await expect(white.locator(".dv-draw-sent")).toHaveText(`${nameOf(black)} declined the draw`);
   // Black offers, after a move each; White accepts: a draw, both told why.
   await tapMove(white, "g1f3");
+  await expect(white.locator(".dv-draw-sent")).toHaveCount(0);
+  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
   await expect(black.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
   await black.getByRole("button", { name: "Offer a draw" }).click();
   await expect(white.locator(".dv-draw")).toContainText(`${nameOf(black)} offers a draw`);

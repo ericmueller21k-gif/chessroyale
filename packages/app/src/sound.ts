@@ -31,6 +31,7 @@ import { chandySound, type ChandySound } from "./characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "./characters/birdie-sounds.ts";
 import { strangerSound, type StrangerSound } from "./characters/stranger-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
+import { menuSound, type MenuSound } from "./menu-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
 import { captureWorkerError } from "./problems.ts";
@@ -99,7 +100,6 @@ const SAMPLE_FILES = {
   gkSlash: "/sounds/god-king/slash.mp3",
   gkCutIn: "/sounds/god-king/cutin.mp3",
   // His Last Stand (same packs, see the credits).
-  gkWarn: "/sounds/god-king/warn.mp3",
   gkLastLeap: "/sounds/god-king/last-leap.mp3",
   gkLastCrash: "/sounds/god-king/last-crash.mp3",
   gkLastSlashes: "/sounds/god-king/last-slashes.mp3",
@@ -108,9 +108,6 @@ const SAMPLE_FILES = {
   gkLastGroan: "/sounds/god-king/last-groan.mp3",
   bannerStart: "/sounds/banner/start.mp3",
   queenGasp: "/sounds/banner/queen-gasp.mp3",
-  menuOpen: "/sounds/menu/open.mp3",
-  menuClose: "/sounds/menu/close.mp3",
-  menuSelect: "/sounds/menu/select.mp3",
 } as const;
 
 /**
@@ -565,6 +562,7 @@ const tigerBoss = (name: TigerSound) => (t: number) => buffer(tigerSound(name, c
 const folioBoss = (name: FolioSound) => (t: number) => buffer(folioSound(name, ctx!.sampleRate), t);
 const timberBoss = (name: TimberSound) => (t: number) => buffer(timberSound(name, ctx!.sampleRate), t);
 const clawPlay = (name: ClawSound) => (t: number) => buffer(clawSound(name, ctx!.sampleRate), t);
+const menuPlay = (name: MenuSound) => (t: number) => buffer(menuSound(name, ctx!.sampleRate), t);
 const dashBoss = (name: DashSound) => (t: number) => buffer(dashSound(name, ctx!.sampleRate), t);
 const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
 const chandyBoss = (name: ChandySound) => (t: number) => buffer(chandySound(name, ctx!.sampleRate), t);
@@ -575,6 +573,11 @@ const zebraRoom = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, c
 export const TIMBER_BUILD = ["timberTap", "timberWhack", "timberKnock"] as const satisfies readonly SoundName[];
 /** The God King tapped with no charges left: his soft "can't" (god-king-sounds.ts). */
 const kingCant = (t: number) => buffer(godKingSound("cant", ctx!.sampleRate), t);
+/**
+ * His Last Stand's warning, ours, made in code (god-king-sounds.ts; Eric, Dec 2: "W4 is good"): it was warn.mp3, a CC0 8-bit alarm
+ * played at 0.85, "a little obnoxiously loud". How loud: settings.ts GOD_KING_WARN.
+ */
+const gkWarn = (t: number) => buffer(godKingSound("warn", ctx!.sampleRate), t);
 /** One of the Roman candle's shots: a whistle (one of three, its pitch a little either way), now and then a crackle at its top. */
 function grexWhistle(t: number) {
   const w = whistlePick(Math.random(), Math.random(), Math.random());
@@ -1318,7 +1321,7 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   gkHit: (t) => sample("gkHit", t, 0.8),
   gkSlash: (t) => sample("gkSlash", t, 0.85),
   gkCutIn: (t) => sample("gkCutIn", t, 0.85),
-  gkWarn: (t) => sample("gkWarn", t, 0.85),
+  gkWarn,
   gkLastLeap: (t) => sample("gkLastLeap", t, 0.8),
   gkLastCrash: (t) => sample("gkLastCrash", t, 0.95),
   gkLastSlashes: (t) => sample("gkLastSlashes", t, 0.7),
@@ -1328,11 +1331,11 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   bannerStart: (t) => sample("bannerStart", t, 0.9),
   // A woman's short gasp, quieter than a move. Unused for now (Eric, Oct 11: the queen banners are silent; it sounded wrong).
   queenGasp: (t) => sample("queenGasp", t, 0.9),
-  // (Half as loud, Eric Nov 28: tapping an item and its magnifier, "so ear piercing… half as loud as it is now": were 0.7.)
-  menuOpen: (t) => sample("menuOpen", t, 0.35),
-  menuClose: (t) => sample("menuClose", t, 0.35),
-  // (30% quieter, Eric Nov 27: "the sharp noise made when you click on an item... hard on the ears": was 0.8; half again Nov 28: was 0.56.)
-  menuSelect: (t) => sample("menuSelect", t, 0.28),
+  // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): they were cuts from a CC0 8-bit pack, turned
+  // down on Nov 27 and 28 and still sharp. Which open/close pair plays and how loud all three are: settings.ts MENU_SOUND.
+  menuOpen: menuPlay("open"),
+  menuClose: menuPlay("close"),
+  menuSelect: menuPlay("select"),
   clawCoin: clawPlay("coin"),
   clawWhir: clawPlay("whir"),
   clawGrab: clawPlay("grab"),
@@ -2136,10 +2139,14 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   zebraKiss: [["zebra", "kiss"]],
   zebraClink: [["zebra", "clink"]],
   kingCant: [["godKing", "cant"]],
+  gkWarn: [["godKing", "warn"]],
   clawCoin: [["claw", "coin"]],
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],
   clawThud: [["claw", "thud"]],
+  menuOpen: [["menu", "open"]],
+  menuClose: [["menu", "close"]],
+  menuSelect: [["menu", "select"]],
 };
 /** The sound worker (sound-worker.ts), started with the first warmSounds; null where there's none (or it failed). */
 let worker: Worker | null | undefined;
