@@ -33,6 +33,9 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   (`GodKingUnit`) is memoized, and draws again every frame only while he commands from his spot or shakes his "can't";
   his figure animates on its own canvas loop, his words in their own box (`VoiceBubble` on `kingVoice`), so a screen
   drawn every frame doesn't draw him with it.
+- **His words stand above his head** where there's room up to the next panel, else beside him on the side with more room (a phone:
+  left of him, over the moves panel), never over his head (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
+  docs/decisions/2026-12-02-bubbles-above-heads.md).
 - **The clock stands still** while he acts, for everyone, solo and online: a move lengthens the reveal by
   `KING_COMMAND.moveMs`, a strike stops every deadline for `kingStrikeMs`. Nothing he does costs anyone time. His
   cut-in (2.5 s) and the Last Stand's (3.1 s) carry the banners' extra since Oct 24 (`BANNER_PLUS_MS`, 0.75 s), and

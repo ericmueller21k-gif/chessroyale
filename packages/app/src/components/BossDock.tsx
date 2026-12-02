@@ -526,6 +526,8 @@ function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor:
       if (!el || !r) return;
       el.style.setProperty("--px", `${r.right}px`);
       el.style.setProperty("--py", `${r.top}px`);
+      // (At the clock's own digit size.)
+      el.style.setProperty("--plus-size", getComputedStyle(anchor.current!).fontSize);
     };
     // (Once the dock has lined its row up with the board, before the paint: its own layout effect, a parent's, runs after this one, so
     // a screen drawn anew as the move begins had it 12 px off. And again a frame later, should the board settle then.)
@@ -730,7 +732,7 @@ const GodKingUnit = memo(function GodKingUnit({
     const count = power ? (power.left === Infinity ? "∞" : String(power.left)) : "";
     return (
       <div class={`gk-unit fallen${power ? " has-power" : ""}`}>
-        <VoiceBubble voice={kingVoice} class="gk-bubble" />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" />
         {power && (
           <button
             type="button"
@@ -762,7 +764,7 @@ const GodKingUnit = memo(function GodKingUnit({
     return (
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
-        <VoiceBubble voice={kingVoice} class="gk-bubble" hidden />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden />
         <button type="button" class="gk-unit-btn" disabled aria-label="God King: can't be called in phase 2">
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
@@ -774,7 +776,7 @@ const GodKingUnit = memo(function GodKingUnit({
   return (
     <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope ? " nope" : ""}`}>
       {menu}
-      <VoiceBubble voice={kingVoice} class="gk-bubble" hidden={!!menu || away || leaping} />
+      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden={!!menu || away || leaping} />
       <button
         type="button"
         class="gk-unit-btn"

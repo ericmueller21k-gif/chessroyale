@@ -266,6 +266,7 @@
         "packages/app/src/components/KingAttack.tsx",
         "packages/app/src/components/WipPreview.tsx",
         "packages/app/src/speech.tsx",
+        "packages/app/src/speech-place.ts",
         "packages/app/src/paced-line.ts"
       ],
       "specs": [
