@@ -563,6 +563,8 @@ describe("deleting the account, and Download my data", () => {
     expect(await creditPurchase(sql, await paid(sql, "cs_test_A"), T0 + 7)).toEqual({ ok: false, why: "gone" });
     // (Only the day of the sale is kept: its exact time would lead to the credit's ledger legs (delta review D1).)
     expect(await rowOf(sql, "cs_test_A")).toMatchObject({ status: "paid", paid_at: T0 - (T0 % 86_400_000) });
+    // (And of its checkout: PR 7's delta review D1.)
+    expect(await sql.all("SELECT created_at FROM purchases WHERE user_id = 'deleted' ORDER BY session_id")).toEqual([{ created_at: T0 - (T0 % 86_400_000) }, { created_at: T0 - (T0 % 86_400_000) }]);
   });
 
   it("a deleted buyer's kept purchase and refund rows lead to no ledger row, so not to the account's history (review M1)", async () => {
@@ -593,10 +595,17 @@ describe("deleting the account, and Download my data", () => {
         user,
       );
     expect((await history(ann.id)).length).toBeGreaterThan(3);
-    // And by time (delta review D1): a sale's paid_at is its credit legs' created_at, a refund row's created_at its op's.
+    // And by time (delta review D1): a sale's paid_at is its credit legs' created_at, a refund row's created_at its op's. And a sale's
+    // created_at is its checkout's: its credit legs of its coins follow within the hour (PR 7's delta review D1: the order number finds
+    // a kept row, and its exact created_at led to them).
     const byTime = async () => [
       ...(await sql.all(
         `SELECT DISTINCT l2.reason FROM purchases p JOIN ledger l ON l.reason = 'purchase' AND l.created_at = p.paid_at AND l.delta = p.coins
+         JOIN ledger l2 ON l2.account = l.account WHERE p.payment_intent = 'pi_cs_test_A'`,
+      )),
+      ...(await sql.all(
+        `SELECT DISTINCT l2.reason FROM purchases p JOIN ledger l ON l.reason = 'purchase' AND l.delta = p.coins
+         AND l.created_at BETWEEN p.created_at AND p.created_at + 3600000
          JOIN ledger l2 ON l2.account = l.account WHERE p.payment_intent = 'pi_cs_test_A'`,
       )),
       ...(await sql.all(

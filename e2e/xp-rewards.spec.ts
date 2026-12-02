@@ -2,6 +2,12 @@ import { xpDayStart } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
 import { asServerAdmin, bossAloneFromHome, giveCrates, submitMove, test } from "./helpers.ts";
 
+// ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
+// none to choose), which show only with the box ticked.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1"));
+});
+
 /**
  * XP phase 2 (Eric, Nov 9: "go with phase two"; docs/decisions/2026-11-09-xp-phase2-*.md), phone and computer: the daily reward in
  * the result's XP box ("Daily reward +200") and its card ("+1 Winter Crate"); a level-up's card with its crates and key and the
@@ -107,14 +113,13 @@ test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the d
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-keys-${testInfo.project.name}.png`, fullPage: true });
   // Open one with the key: the usual strip and reveal; then one crate left and no key.
   await winter.click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 2, and 1 key.");
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 0 });
   await page.getByRole("button", { name: "▶ Done" }).click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 1. You need a crate key to open one: every other level gives you one.");
-  await expect(page.getByRole("button", { name: /Open · uses 1 key/ })).toBeDisabled();
+  await expect(page.locator(".crate-open-why")).toHaveText("You need a crate key to open one: every other level gives you one.");
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeDisabled();
   await page.getByRole("button", { name: "‹ Crates" }).click();
   await expect(winter.locator(".crate-lock")).toBeVisible();
   // Refused without a key by the server too (an older app, or a tap that got through), nothing spent.
