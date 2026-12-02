@@ -7705,8 +7705,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 6px;
   padding: 8px 0 4px;
 }
+/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+   sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
-  width: min(260px, 72vw);
+  width: min(100%, calc(var(--app-h, 100vh) - 150px));
   aspect-ratio: 1;
 }
 .bm-board p {
@@ -9348,6 +9350,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 .locker-tabs {
   flex-wrap: wrap;
+}
+/* (The tabs share the row equally, so their side padding only counts toward their least width: 4 px keeps the six on one row at 360 px,
+   where 10 px wrapped "Ride" alone onto a second row. The layout sweep, Dec 2.) */
+.locker-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
 }
 /* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
    wider screen; never a lone stretched tab. Without it, the layout above, as before. */
@@ -13684,10 +13692,11 @@ a.fd-row-link {
   /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
      it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
      no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
-     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. */
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. The app's height (--app-h), not the
+     window's: a bar over the page (the queue's, a maintenance banner) takes its share (the layout sweep, Dec 2). */
   .breakdown.inline {
     --bm-room: 200px;
-    width: min(100%, calc(100vh - var(--bm-room)));
+    width: min(100%, calc(var(--app-h) - var(--bm-room)));
   }
   .breakdown.inline:has(> .brilliant-line) {
     --bm-room: 234px;

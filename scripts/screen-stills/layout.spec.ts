@@ -22,6 +22,9 @@ import { SIX, viewportContext, type Viewport } from "../../e2e/viewports.ts";
 const OUT = resolve(process.env.STILLS_OUT || "stills-out/layout");
 mkdirSync(OUT, { recursive: true });
 const ONLY = process.env.STILLS_SIZES?.split(",");
+// (Every case stands alone, its own contexts and pools: they run side by side, so `--workers 3` uses three. Without this one file ran on one
+// worker whatever `--workers` said, 17 minutes for the audit's 22 screens.)
+test.describe.configure({ mode: "parallel" });
 const SIZES = SIX.filter((v) => !ONLY || ONLY.includes(v.id));
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
@@ -605,6 +608,6 @@ const CASES: Case[] = [
 for (const c of CASES)
   for (const v of SIZES)
     test(`${c.name} on ${v.label}`, async ({ browser }) => {
-      test.setTimeout(300_000);
+      test.setTimeout(150_000);
       await c.run(browser, v);
     });
