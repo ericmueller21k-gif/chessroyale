@@ -118,3 +118,32 @@ test("/privacy, /terms and /copyright land on their sections; an old FAQ deep li
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("a phone's Back to top: hidden at the top; fades in after a scroll down and a second's rest; hidden while scrolling; a tap goes to the top", async ({ page }) => {
+  test.skip(!phone(), "phones only (a computer's frame hides it)");
+  await page.goto("/handbook");
+  await expect(page.getByRole("heading", { level: 1, name: "HunChess Handbook" })).toBeVisible();
+  const btn = page.locator(".hb-top");
+  // Near the top, it stays hidden even after a rest.
+  await page.waitForTimeout(1300);
+  await expect(btn).not.toHaveClass(/shown/);
+  // A scroll down past a screen, then a rest: it fades in at the bottom center, 44 px tall, clear of the bottom edge.
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  await expect(btn).not.toHaveClass(/shown/);
+  await expect(btn).toHaveClass(/shown/, { timeout: 3000 });
+  const box = (await btn.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(2);
+  expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+  // Scrolling again fades it out.
+  await page.mouse.wheel(0, 400);
+  await expect(btn).not.toHaveClass(/shown/);
+  await expect(btn).toHaveClass(/shown/, { timeout: 3000 });
+  // A tap takes the reader to the top, and it hides there.
+  await btn.click();
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5000 }).toBe(0);
+  await page.waitForTimeout(1300);
+  await expect(btn).not.toHaveClass(/shown/);
+});
