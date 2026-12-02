@@ -613,8 +613,9 @@ function judgedKeys(): Set<string> {
 
 /**
  * `shard`: the sides of sides.jsonl not judged yet, as the batch's shard file (an index, the side, the level and the moves: no names,
- * ids, times or labels), and the index's map back to the cache (`batch-map.json`). Commit the shard file on the branch the batch runs
- * on, and drop it once the results are merged.
+ * ids, times or labels), and the index's map back to the cache (`batch-map.json`). The batch runs from a throwaway branch (`git add -f`
+ * the shard file there, dispatch with that branch as the ref, delete the branch once the results are merged), never committed to a PR's
+ * branch: each line's moves find a public Lichess game and its players, so it must never reach main's history (the #1155 review's S5).
  */
 function shard(): void {
   const done = judgedKeys();

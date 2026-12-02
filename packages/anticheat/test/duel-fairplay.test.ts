@@ -545,6 +545,53 @@ describe("an engine's 2nd or 3rd choice (Dec 2, real games; Fable's idea 3)", ()
     expect(duelSecondRatio(move(20, 3, { sound: 5, near: 1, ...plain }), 1620)!).toBeGreaterThan(1);
     expect(duelSecondRatio(move(20, 0, { sound: 5, near: 1, ...plain }), 1620)!).toBeLessThan(1);
   });
+
+  // (Every other move good where the engine's 2nd and 3rd choices are good and only its best is near; a person's moves the rest: the main
+  // check reads nothing, the 2nd/3rd check its evidence. The #1155 review's failing cases.)
+  const H = [0, 4, 12, 0, 2, 25, 0, 3, 8, 0];
+  const second = (k: number, o: Partial<DuelGameInput> = {}, mv: Partial<DuelMove> = {}) => game(k, Array.from({ length: 24 }, (_, i) => (i % 2 ? H[i % 10]! : 3)), { id: `S${k}`, ...o }, { sound: 5, near: 1, ...plain, ...mv });
+
+  it("a review at `second.review` over `minGames` solid games, its strongest reason named; a watch just under it (the #1155 review's S6)", () => {
+    const games = [0, 1, 2, 3, 4].map((k) => second(k));
+    const v = duelLevel(games, 1500, NOW);
+    expect(v.signals.evidence).toBe(0);
+    const at = v.signals.second.reviewEvidence;
+    expect(at).toBeGreaterThanOrEqual(d.second.review);
+    expect(v).toMatchObject({ level: "review", signals: { strongest: { by: "2nd/3rd choice", evidence: at, bar: d.second.review } }, reasons: expect.arrayContaining([expect.stringMatching(/^their moves read as an engine's 2nd or 3rd choice/)]) });
+    const bar = (review: number) => duelLevel(games, 1500, NOW, { ...d, second: { ...d.second, review } } as unknown as typeof d).level;
+    expect(bar(at)).toBe("review");
+    expect(bar(at + 0.01)).toBe("watch");
+  });
+
+  it("never with fewer than `minGames` solid games, however strong (the #1155 review's S6)", () => {
+    const every = (k: number) => game(k, Array.from({ length: 24 }, () => 3), { id: `A${k}` }, { sound: 5, near: 1, ...plain });
+    const few = Array.from({ length: d.minGames - 1 }, (_, k) => every(k));
+    expect(duelLevel(few, 1500, NOW).signals.second.evidence).toBeGreaterThan(d.second.review * 2);
+    expect(duelLevel(few, 1500, NOW).level).toBe("none");
+    expect(duelLevel([...few, every(d.minGames - 1)], 1500, NOW).level).toBe("review");
+  });
+
+  it("an anchored game counts toward its watch only, as the main check's (the #1155 review's M2)", () => {
+    // (Rated 1900, read at 1620: their rating 50 games before held them down, as an honest improver's does.)
+    const games = Array.from({ length: 10 }, (_, k) => second(k, { rating: 1900 }));
+    expect(duelGameAnchored(games[0]!)).toBe(true);
+    const v = duelLevel(games, 1900, NOW);
+    expect(v.signals.second.evidence).toBeGreaterThan(d.second.review * 2);
+    expect(v.signals.second.reviewEvidence).toBe(0);
+    expect(v).toMatchObject({ level: "watch", signals: { strongest: { by: "2nd/3rd choice" } } });
+    // (The same games not anchored: a review.)
+    expect(duelLevel(games.map((g) => ({ ...g, rating: 1500 })), 1500, NOW).level).toBe("review");
+  });
+
+  it("within Maia's range it reads the deep check's numbers where it read a game, so the deep check can lower it (the #1155 review's S3)", () => {
+    // (The deep check finds only the best sound where the devices said five: their good moves aren't the 2nd/3rd choice.)
+    const games = [0, 1, 2, 3, 4].map((k) => second(k));
+    expect(duelLevel(games, 1500, NOW).level).toBe("review");
+    const read = games.map((g) => ({ ...g, deep: g.moves.map((m) => ({ ...m, sound: 1 })) }));
+    const v = duelLevel(read, 1500, NOW);
+    expect(v.signals.second.evidence).toBe(0);
+    expect(v.level).toBe("none");
+  });
 });
 
 describe("timing: time against quality, each player their own control (Dec 2, real games; Fable's idea 1)", () => {
@@ -585,6 +632,22 @@ describe("timing: time against quality, each player their own control (Dec 2, re
     const g = timed(120, () => ({ t: 0, loss: 1 }));
     expect(duelTiming([g])).toMatchObject({ moves: 0, score: 0 });
   });
+
+  it("never flags while its bar is null, however high the score (it has no ceiling: the #1155 review's S2)", () => {
+    // (One rapid game: 80 moves at 0.3 s and 8 recaptures at 299 s.)
+    const g = game(0, [], { speed: "rapid", moves: [...Array.from({ length: 80 }, (_, i) => move(16 + 2 * i, 1, { thinkMs: 300, clockMs: 500_000 })), ...Array.from({ length: 8 }, (_, i) => move(200 + 2 * i, 0, { thinkMs: 299_000, clockMs: 500_000, recapture: true, best: "a2a3" }))] });
+    expect(d.timing.watch).toBeNull();
+    expect(duelTiming([g]).score).toBeGreaterThan(999);
+    expect(duelLevel([g], 1500, NOW).level).toBe("none");
+    expect(duelLevel([g], 1500, NOW, { ...d, timing: { ...d.timing, watch: 999 } } as unknown as typeof d).level).toBe("watch");
+  });
+
+  it("a window of mixed speeds reads only the games at the newest game's speed (each player their own control)", () => {
+    const blitz = { ...timed(70, (i) => ({ t: 2 + (i % 5), loss: i % 3 })), id: "B", at: NOW - HOUR };
+    const rapid = { ...timed(50, (i) => ({ t: 2 + (i % 5), loss: i % 3 })), id: "R", at: NOW - 2 * HOUR, speed: "rapid" as const };
+    expect(duelTiming([blitz, rapid]).moves).toBe(70);
+    expect(duelTiming([rapid, blitz]).moves).toBe(50);
+  });
 });
 
 describe("a game's speed and each move's clock (timing's inputs, from the game's control and think times)", () => {
@@ -615,7 +678,8 @@ describe("hard finds (Dec 2, real games; Eric's idea): moves near the engine's b
   });
   it("off as a flag in the settings; with a bar, a watch once enough hard positions were played and never on a short lucky stretch", () => {
     const lucky = [0, 1, 2].map((k) => findsGame(k, 1));
-    expect(d.finds.watch).toBeGreaterThan(100);
+    // (Null: never a flag, however high the z (the #1155 review's S2: a finite "never" can be reached).)
+    expect(d.finds.watch).toBeNull();
     expect(duelLevel([0, 1, 2].map((k) => findsGame(k, 6)), 1500, NOW, { ...quiet, finds: d.finds } as unknown as typeof d).level).toBe("none");
     expect(duelFinds(lucky).expected).toBeLessThan(d.finds.minExpected);
     expect(duelLevel(lucky, 1500, NOW, quiet).level).toBe("none");

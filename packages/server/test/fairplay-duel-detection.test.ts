@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
-import { duelAnchorLevel } from "@chessroyale/anticheat";
+import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
@@ -426,6 +426,44 @@ describe("a flag from the games, for a person", () => {
     const after = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 82 * MIN }))!.duel!;
     expect(after.signals.games).toBe(1);
     expect(after.reasons.join(" ")).toMatch(/one game reads as an engine's/);
+  });
+
+  it("the tab lists reviews first, then by the level's strongest reason past its bar: a 2nd/3rd review with no main evidence isn't last (the #1155 review's S1)", async () => {
+    const s = await setup();
+    const cat = (await createGuest(s.sql, T0, "Cat")).user;
+    const put = (id: string, level: string, score: number, strongest: { by: string; evidence: number; bar: number; over: number } | null) =>
+      s.sql.run("INSERT INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, ?, ?, ?, ?)", id, level, score, JSON.stringify({ reasons: [], signals: { evidence: score, strongest } }), T0);
+    await put(s.ann.id, "review", 0, { by: "2nd/3rd choice", evidence: 30, bar: 20, over: 1.5 });
+    await put(s.bob.id, "watch", 13, { by: "games", evidence: 13, bar: 10, over: 1.3 });
+    await put(cat.id, "review", 15, { by: "games", evidence: 15, bar: 14, over: 1.07 });
+    expect((await duelFlagList(s.sql)).map((r) => r.userId)).toEqual([s.ann.id, cat.id, s.bob.id]);
+    // (The tab shows the strongest reason and its bar beside the main evidence.)
+    const eric = (await createGuest(s.sql, T0, "Eric")).user;
+    await s.sql.run("UPDATE users SET email = 'eric@example.com' WHERE id = ?", eric.id);
+    const cookie = `hc_session=${await createSession(s.sql, eric.id, Date.now())}`;
+    const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay?status=1v1", { headers: { cookie } }), { DB: s.d1, ADMIN_EMAILS: "eric@example.com" }))!.text();
+    expect(page).toContain("30 <span class=\"muted\">(2nd/3rd choice, the bar 20)</span>");
+  });
+
+  it("timing reads each move's clock from the game's control and think times, and the game's speed (the #1155 review's S6)", async () => {
+    const s = await setup();
+    const moves = line(91, 100);
+    // (Rapid, 10+5: White thinks 60 s a move for 10 moves, then 6 s, so the bank falls a second a move from 50 s; Black 3 s a move.)
+    const times = moves.map((_, p) => (p % 2 ? 3000 : p / 2 < 10 ? 60_000 : 6_000));
+    const id = "GRAPIDAAA-1";
+    await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 }, async () => false);
+    const r = reports(moves, { w: human, b: human });
+    await post(s.sql, s.ann, id, r, T0 + MIN);
+    await post(s.sql, s.bob, id, r, T0 + MIN);
+    await price(s.sql, { w: PLAIN, b: PLAIN }, T0 + 2 * MIN);
+    const t = (await duelRelevel(s.sql, s.ann.id, T0 + 3 * MIN))!.verdict.signals.timing;
+    // White's moves past move 8 with rapid's calm on the clock (40 s): before the bank falls under it. Blitz's 20 s, or no clock, reads more.
+    const clocks = duelClocks(600_000, 5_000, times);
+    const white = duelJudgePlies(moves).filter((p) => p % 2 === 0 && p >= 16);
+    const calm = (sec: number) => white.filter((p) => clocks[p]! >= sec * 1000).length;
+    expect(calm(FAIRPLAY.duel.timing.calm.rapid)).toBeLessThan(calm(FAIRPLAY.duel.timing.calm.blitz));
+    expect(calm(FAIRPLAY.duel.timing.calm.blitz)).toBeLessThan(white.length);
+    expect(t.moves).toBe(calm(FAIRPLAY.duel.timing.calm.rapid));
   });
 
   it("a resident is never acted on", async () => {

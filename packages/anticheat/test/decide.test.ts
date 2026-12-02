@@ -40,9 +40,10 @@ describe("the lock's bars", () => {
     expect(L.fast.one).toBe(d.fast.one * s.lockTimes);
     expect(L.fast.two).toBe(d.fast.two * s.lockTimes);
     expect(L.levels.review).toBe(d.levels.review * s.lockTimes);
+    expect(L.second.review).toBe(d.second.review * s.lockTimes);
     expect(L.above.review.start).toBe(d.above.review.start * s.lockTimes);
     expect(L.above.deep.start).toBe(d.above.deep.start * s.lockTimes);
-    expect([L.levels.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
+    expect([L.levels.watch, L.second.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.second.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
     expect(duelLockSettings(1)).toEqual(d);
   });
 });
@@ -54,6 +55,24 @@ describe("a pooled player's pool games", () => {
     expect(r.action).toBe("lock");
     expect(r.lock!.level).toBe("review");
     expect(r.why).toMatch(/^locked in the pool/);
+  });
+
+  it("the 2nd/3rd check's review doubles too (the #1155 review's M1): pooled at its review bar, they aren't locked by reading it again", () => {
+    // (Every other move good where the engine's 2nd and 3rd choices are good and only its best is near; a person's moves the rest. The
+    // main evidence is 0, the 2nd/3rd check's between its review bar and twice it.)
+    const second = (k: number, n = 24) => game(k, Array.from({ length: n }, (_, i) => (i % 2 ? [0, 4, 12, 0, 2, 25, 0, 3, 8, 0][i % 10]! : 3)), {}, { sound: 5, near: 1, ...plain });
+    const games = Array.from({ length: 5 }, (_, k) => second(k));
+    const v = duelLevel(games, 1500, NOW);
+    expect(v).toMatchObject({ level: "review", signals: { evidence: 0, strongest: { by: "2nd/3rd choice" } } });
+    expect(v.signals.second.reviewEvidence).toBeGreaterThanOrEqual(d.second.review);
+    expect(v.signals.second.reviewEvidence).toBeLessThan(d.second.review * s.lockTimes);
+    const r = poolRead(games, 1500, NOW, pooled);
+    expect(r.action).toBe("none");
+    expect(r.lock!.level).toBe("watch");
+    // (Past twice the bar: locked.)
+    const more = Array.from({ length: 10 }, (_, k) => second(k));
+    expect(duelLevel(more, 1500, NOW).signals.second.reviewEvidence).toBeGreaterThanOrEqual(d.second.review * s.lockTimes);
+    expect(poolRead(more, 1500, NOW, pooled).action).toBe("lock");
   });
 
   it("a game that reaches today's review bar but not the lock's keeps them pooled, unlocked and not released", () => {

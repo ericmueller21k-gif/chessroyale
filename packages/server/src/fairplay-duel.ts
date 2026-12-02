@@ -1198,11 +1198,16 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   return "none";
 }
 
-/** The review page's 1 v 1 tab: players at watch or review, the highest evidence first, with their numbers (none a person has decided on since: their next check says). */
+/**
+ * The review page's 1 v 1 tab: players at watch or review, with their numbers (none a person has decided on since: their next check says).
+ * Reviews first, then by the level's strongest reason (core duelLevel's `signals.strongest`: its evidence over its bar), then the main
+ * evidence: a review by the 2nd/3rd check alone has no main evidence (the #1155 review's S1).
+ */
 export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: string; name: string | null; level: string; score: number; at: number; status: string | null; reasons: string[]; signals: DuelVerdict["signals"] | null }[]> {
   const rows = await sql.all<{ user_id: string; level: string; score: number; verdict: string; at: number; name: string | null; status: string | null }>(
     `SELECT d.user_id, d.level, d.score, d.verdict, d.at, u.name, c.status FROM fairplay_duel d LEFT JOIN users u ON u.id = d.user_id
-     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at ORDER BY d.score DESC LIMIT ?`,
+     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at
+     ORDER BY CASE d.level WHEN 'review' THEN 0 ELSE 1 END, COALESCE(json_extract(d.verdict, '$.signals.strongest.over'), 0) DESC, d.score DESC LIMIT ?`,
     limit,
   );
   return rows.map((r) => {

@@ -260,8 +260,9 @@ npx tsx packages/sim/scripts/anticheat-real/judge.ts extract pre      # their si
 npx tsx packages/sim/scripts/anticheat-real/judge.ts run <k> 4        # one per core: the judge and Maia (~1,200 sides an hour on 4 cores)
 npx tsx packages/sim/scripts/anticheat-real/judge.ts mistakes 0 1     # Maia at five levels on mistakes (MIST_PLAYERS a group)
 # or on GitHub Actions (docs/areas/ops.md, "Batch jobs"): the sides not judged yet as a shard file with no names (index, side, level,
-# moves), committed with `git add -f` on the branch while the run goes; batch.yml with job=packages/sim/scripts/anticheat-real/judge.ts,
-# args=batch, ref=<branch>, 40 runners × 4; then the run's `report` artifact merged back by index, and the shard file dropped
+# moves), committed with `git add -f` on a throwaway branch, never a PR's (the #1155 review's S5); batch.yml with
+# job=packages/sim/scripts/anticheat-real/judge.ts, args=batch, ref=<that branch>, 40 runners × 4; then the run's `report` artifact
+# merged back by index, and the throwaway branch deleted
 npx tsx packages/sim/scripts/anticheat-real/judge.ts shard
 npx tsx packages/sim/scripts/anticheat-real/judge.ts merge <unzipped report artifact>
 npx tsx packages/sim/scripts/anticheat-real/timing.ts                 # timing on Lichess's evaluations (~4 min)
