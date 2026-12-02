@@ -667,7 +667,7 @@ test("phone: the top bar's shop and gear open the shop and Settings in one tap (
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
 
-test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name ellipsizes in its card", async ({ page }) => {
+test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {
   test.skip(desktop(), "a phone's widths");
   await named(page, LONG_NAME);
   for (const scheme of ["light", "dark"] as const) {
@@ -679,12 +679,22 @@ test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-charact
       await expect(name).toHaveText(LONG_NAME);
       expect(await sideways(page), `${width} px, ${scheme}`).toBe(0);
       const cut = await name.evaluate((el) => {
-        const s = getComputedStyle(el);
         const card = el.closest(".fd-hero")!.getBoundingClientRect();
         const box = el.getBoundingClientRect();
-        return { ellipsis: s.textOverflow === "ellipsis" && s.whiteSpace === "nowrap", cut: el.scrollWidth > el.clientWidth, inCard: box.left >= card.left && box.right <= card.right };
+        // (Dec 2, the layout audit's item 14: it was cut, "Layout St…", beside the pawn at 360 px. Now it wraps there and shows whole.)
+        // (And "View profile"'s words clear of the name's and the rank line's words, however many lines the name takes.)
+        const T = (e: Element) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+        const link = T(document.querySelector(".fd-hero-profile-text")!);
+        return {
+          cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+          inCard: box.left >= card.left && box.right <= card.right && box.top >= card.top && box.bottom <= card.bottom,
+          // (The name's own box, which clips it: its text's range would count a line hidden under the "…".)
+          linkClear: !hit(link, box) && !hit(link, T(document.querySelector(".fd-hero-sub")!)),
+        };
       });
-      expect(cut, `${width} px, ${scheme}`).toEqual({ ellipsis: true, cut: true, inCard: true });
+      // (Whole at the known phone widths, 360 and 390; at 320, under them, this widest of names ends in "…" on its third line.)
+      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: width === 320, inCard: true, linkClear: true });
     }
   }
 });

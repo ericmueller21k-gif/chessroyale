@@ -6968,6 +6968,59 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
     padding: 34px 28px 18px 16px;
   }
 }
+.shop-cards-room {
+  container: shop-cards / inline-size;
+}
+/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
+   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
+   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 540px) {
+    .shop-cards {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shop-cards .shop-card {
+      padding: 24px 5px 10px;
+    }
+    .shop-cards .shop-card-art {
+      width: 80px;
+      height: 74px;
+    }
+    .shop-cards .shop-card strong {
+      font-size: 15px;
+    }
+    .shop-cards .shop-card-line {
+      font-size: 12px;
+    }
+    .shop-cards .shop-price {
+      gap: 4px;
+      min-height: 34px;
+      padding: 4px 6px;
+      font-size: 15px;
+    }
+    .shop-cards .shop-price s {
+      font-size: 11px;
+    }
+    .shop-cards .shop-price .coin-icon {
+      width: 18px;
+      height: 18px;
+    }
+    .shop-cards .shop-ribbon {
+      padding: 3px 8px 3px 14px;
+      font-size: 11px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
+    }
+    .shop-cards .shop-clock {
+      width: 34px;
+      height: 34px;
+    }
+    .shop-cards .shop-clock svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
 .shop-card {
   position: relative;
   display: grid;
@@ -11657,6 +11710,24 @@ button.fd-logo {
       -webkit-line-clamp: 2;
       overflow: hidden;
     }
+    /* (Your name beside the pawn has about 115 px on a 360 px phone: it wraps and shows whole (the layout audit's item 14, Dec 2: "Layout
+       St…"). Sixteen M's, the widest a name can be, take three lines at 360 px; three is the most, so under 360 px only such a name ends
+       in "…". The card's height is its container's, so nothing moves.) */
+    .fd-hero-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 20px;
+    }
+  }
+  /* (A short card that isn't very short: the tag is centered in the room above "View profile" (bottom right), so a name on two or three
+     lines never meets its words.) */
+  @container fd-hero (min-height: 111px) and (max-height: 189px) {
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-bottom: 36px;
+    }
   }
   /*
    * A very short card (under 110 px: a 360 × 640 phone): the pawn and name row starts at the left, so the "View profile" link
@@ -13789,6 +13860,25 @@ a.fd-row-link {
     font-size: 14px;
     font-weight: 700;
     color: var(--fd-sub);
+  }
+}
+/*
+ * A short phone (under 800 px tall: 360 × 740, 390 × 664): the seats a quarter less tall than wide, so the lobby's chat under Exit is
+ * whole on screen and the page doesn't scroll (the layout audit's item 15, Dec 2: 57 px at 360 × 740). A seat's dot and pawn keep their
+ * shape, sized by the seat's height.
+ */
+@media (max-width: 1023px) and (max-height: 799px) {
+  .fd-seat {
+    aspect-ratio: 4 / 3;
+  }
+  .fd-seat.empty::before,
+  .fd-seat.pop::before {
+    width: auto;
+    aspect-ratio: 1;
+  }
+  .fd-seat .fd-pawn-seat {
+    width: auto;
+    aspect-ratio: 1;
   }
 }
 .fd-queue-chat {
@@ -25516,7 +25606,7 @@ body.mo-on .mm-scrim {
 /* ---- The boss screens: the move list, and the panel it shares with the scoreboard (Eric, Oct 25;
    docs/decisions/2026-10-25-board-layout.md; components/MovePanel.tsx) ---- */
 
-/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes. */
+/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes (a phone's panel in the light theme: below, Dec 2). */
 .mv-box {
   min-height: 0;
   overflow: hidden;
@@ -25776,6 +25866,45 @@ body.mo-on .mm-scrim {
 .bp-sheet .mv-pc {
   width: 20px;
   height: 20px;
+}
+/* The light theme: the phone's panel and its full-size sheet take the theme's surface (the audit's item 7, Dec 2: a black
+   box under the board read as a hole in a light screen). The scoreboard and chat inside keep their own colors. */
+:root[data-theme="light"] :is(.bp, .bp-sheet) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-theme="light"] .bp-sheet {
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme="light"] :is(.bp-tabs, .bp-sheet-head) {
+  background: var(--surface-2);
+}
+:root[data-theme="light"] .bp-tab {
+  color: var(--muted);
+}
+:root[data-theme="light"] .bp-tab.on {
+  background: var(--surface);
+  color: var(--text);
+}
+:root[data-theme="light"] .bp-x {
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-box {
+  background: transparent;
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-row:nth-child(even) {
+  background: var(--bg);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-no, .mv-picks, .mv-time, .mv-opening, .mv-empty) {
+  color: var(--muted);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-x, .mv-boss .mv-sq) {
+  color: var(--bad);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-king .mv-sq {
+  color: #a86b00;
 }
 
 /* A phone upright: under the row, one strip, the board's width: the panel, then the God King at its far right (his ⚡ and 🐟

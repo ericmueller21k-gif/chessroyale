@@ -253,6 +253,8 @@ function ShopPage() {
           <Price id="bundle" onTap={soon} />
         </div>
       </section>
+      {/* (The cards' room: five a row on a computer where it's 540 px or more, styles.css.) */}
+      <div class="shop-cards-room">
       <div class="shop-cards">
         {CARDS.map(({ id, name, line, Art }) => (
           <div key={id} class="shop-card" data-offer={id}>
@@ -273,6 +275,7 @@ function ShopPage() {
             <Price id={id} onTap={soon} />
           </div>
         ))}
+      </div>
       </div>
       {pop && <ShopPop text={POP[pop]} onClose={() => setPop(null)} />}
     </>
