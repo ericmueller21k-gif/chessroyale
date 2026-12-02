@@ -231,7 +231,6 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
     const t = packTap(status, packId);
     setNote(null);
     if (t.kind === "line") {
-      play("menuClose");
       setNote(t.line);
       if (t.held && heldTapDue(Date.now())) void heldTap();
     } else if (t.kind === "band") setMoment({ kind: "band", pack: packId });
@@ -404,7 +403,11 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
                   type="button"
                   class={`fd-btn small purchase-refund${refund ? "" : " greyed"}`}
                   aria-disabled={!refund}
-                  onClick={() => (refund ? (play("menuSelect"), setMoment({ kind: "refund", line: { ...p, refund } })) : play("menuClose"))}
+                  onClick={() => {
+                    if (!refund) return;
+                    play("menuSelect");
+                    setMoment({ kind: "refund", line: { ...p, refund } });
+                  }}
                 >
                   {refundButton(refund)}
                 </button>
@@ -430,7 +433,11 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
                 type="button"
                 class={`fd-btn small return-btn${returns.left > 0 ? "" : " greyed"}`}
                 aria-disabled={returns.left <= 0}
-                onClick={() => (returns.left > 0 ? (play("menuSelect"), setMoment({ kind: "return", item: r.item, coins: r.coins, left: returns.left })) : play("menuClose"))}
+                onClick={() => {
+                  if (returns.left <= 0) return;
+                  play("menuSelect");
+                  setMoment({ kind: "return", item: r.item, coins: r.coins, left: returns.left });
+                }}
               >
                 Return
               </button>

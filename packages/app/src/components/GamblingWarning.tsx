@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { play } from "../sound.ts";
 
 /** What the message says (Eric approved these words, Nov 1). */
 export const GAMBLING_WARNING = "Crates are chance, like gambling. Only spend money you're okay losing.";
@@ -14,7 +13,6 @@ export function GamblingWarning() {
   const [open, setOpen] = useState(false);
   const ring = useRef<HTMLButtonElement>(null);
   const close = () => {
-    play("menuClose");
     setOpen(false);
     ring.current?.focus();
   };

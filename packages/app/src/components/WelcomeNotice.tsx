@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
 import { refreshProfile, welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
-import { play } from "../sound.ts";
 import { HunchessCrateArt } from "./Items.tsx";
 import { InventoryLayer } from "./PageLayer.tsx";
 
@@ -37,7 +36,6 @@ export function WelcomeNotice({ refresh = false, held = false }: { refresh?: boo
   const [inventory, setInventory] = useState(false);
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
-    play("menuClose");
     void welcomeNoticeSeen();
   };
   // (A layout effect, as the token box's: an Escape the moment it shows closes it.)

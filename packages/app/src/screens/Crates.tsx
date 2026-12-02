@@ -1573,7 +1573,6 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                     admin
                       ? undefined
                       : () => {
-                          play("menuOpen");
                           setDeleting(s);
                         }
                   }
@@ -1723,7 +1722,6 @@ type PeekItem = NonNullable<ItemLook[ItemSlot]>;
 function usePeek() {
   const [item, setItem] = useState<PeekItem | null>(null);
   const open = (it: PeekItem) => {
-    play("menuOpen");
     setItem(it);
   };
   return [item && <ItemPreview item={item} onClose={() => setItem(null)} />, open] as const;
@@ -1797,7 +1795,6 @@ function DeleteDialog({ stack, wornId, onClose }: { stack: ItemStack; wornId: st
     try {
       await deleteLockerItems(ids);
       if (keep && wornId && ids.includes(wornId)) await equipLockerItem(d.slot, keep.id);
-      play("menuClose");
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't delete it.");

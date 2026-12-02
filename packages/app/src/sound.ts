@@ -858,8 +858,6 @@ export type SoundName =
   | "gkLastGroan"
   | "bannerStart"
   | "queenGasp"
-  | "menuOpen"
-  | "menuClose"
   | "menuSelect"
   | "gavel"
   | "pop"
@@ -1327,10 +1325,8 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   bannerStart: (t) => sample("bannerStart", t, 0.9),
   // A woman's short gasp, quieter than a move. Unused for now (Eric, Oct 11: the queen banners are silent; it sounded wrong).
   queenGasp: (t) => sample("queenGasp", t, 0.9),
-  // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): they were cuts from a CC0 8-bit pack, turned
-  // down on Nov 27 and 28 and still sharp. Which select plays and how loud all three are: settings.ts MENU_SOUND.
-  menuOpen: menuPlay("open"),
-  menuClose: menuPlay("close"),
+  // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): it was a cut from a CC0 8-bit pack, turned
+  // down on Nov 27 and 28 and still sharp. How loud: settings.ts MENU_SOUND. Pages and menus open and close silently (Eric, Dec 2).
   menuSelect: menuPlay("select"),
   clawCoin: clawPlay("coin"),
   clawWhir: clawPlay("whir"),
@@ -2139,8 +2135,6 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],
   clawThud: [["claw", "thud"]],
-  menuOpen: [["menu", "open"]],
-  menuClose: [["menu", "close"]],
   menuSelect: [["menu", "select"]],
 };
 /** The sound worker (sound-worker.ts), started with the first warmSounds; null where there's none (or it failed). */

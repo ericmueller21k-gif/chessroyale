@@ -45,7 +45,6 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   const [inventory, setInventory] = useState(false);
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
-    play("menuClose");
     setOpen(false);
   };
   // (A layout effect: its sound plays as it shows, whatever screen replaces this one next. LESSONS.md. And an Escape the moment it

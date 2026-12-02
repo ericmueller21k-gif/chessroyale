@@ -10,3 +10,11 @@ Fantasy style menu selection, just become our own."
   ding) or "F" (a short bell); `level` trims all three.
 - Kept from his first complaint: each select lasts about 60 ms (the old one 283), has no harmonic above 6 kHz and no click, and sits
   about 2 dB under a move's knock by the ear's weighting (the old one was 4.6 dB over).
+
+## Final (Dec 2, later)
+
+Eric: "I think D is good for the select. ... this open and close. I don't want that in the game at all."
+
+- `MENU_SOUND.select` is "D", its only choice now; E and F are deleted from `menu-sounds.ts`. `level` stays.
+- The open and close sounds are gone: no page, notice, menu or tap plays one, and `menuOpen`, `menuClose` and their synth are removed.
+  Every tap that played one does what it did, silently (a greyed refund or return tap still does nothing).

@@ -2,7 +2,6 @@ import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { ShopScreen } from "../screens/Shop.tsx";
-import { play } from "../sound.ts";
 
 /**
  * A page as a layer (Nov 22): a page's own screen over whatever you're on, so nothing underneath unmounts (a Battle Tower run, a party,
@@ -82,7 +81,6 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
         if (root.current?.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
         e.stopImmediatePropagation();
         e.preventDefault();
-        play("menuClose");
         closeRef.current();
         return;
       }
