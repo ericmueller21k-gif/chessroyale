@@ -363,6 +363,29 @@ describe("Squads fair play: never on their own party's devices alone", () => {
     L.runUntil(() => (answer(), L.core.fairMoves(p).length > 0), 10 * 60_000, "the picks recorded");
     expect(fairJobsSent(L, sol)[0]).toMatchObject({ id: `${lm.key}/f/1`, fen });
   }, 60_000);
+
+  it("a board's bot work settled on another party's word is reused, though a picker's own party's device answered it after: whose word it rests on is read as it was settled (`by`; the delta review's N1)", () => {
+    const { L, party, sol, lm, duty, fen, choose } = pairsLobby({ party: true });
+    const [p, q] = duty.players as [string, string];
+    const [x, y] = squadsLegalMoves(fen) as [string, string];
+    // (As if a bot sat at this board: its work settled on Sol's answer alone, then a device of the pickers' own party answered it too,
+    // before the half was played.)
+    const half = lm.half!;
+    const top = [
+      { move: x, expected: 0.6 },
+      { move: y, expected: 0.5 },
+    ];
+    const late = party.find((id) => id !== p && id !== q)!;
+    half.work[duty.board] = { id: `${lm.key}/${half.seq}/${duty.board}`, fen, devices: [sol, late], sentAt: 0, answers: { [sol]: top, [late]: top }, how: "one", by: [sol], top };
+    choose(p, x);
+    choose(q, y);
+    const answers = [sol, ...party].map((id) => device(L, id));
+    L.runUntil(() => (answers.forEach((a) => a()), L.core.fairMoves(p).length > 0), 10 * 60_000, "the picks recorded");
+    // Its numbers stand for both pickers (Sol's word, as settled): nothing asked of any device.
+    for (const id of [sol, ...party]) expect(fairJobsSent(L, id)).toEqual([]);
+    expect(L.core.fairMoves(p)).toEqual([expect.objectContaining({ move: x, best: x, loss: 0, gap: 10 })]);
+    expect(L.core.fairMoves(q)).toEqual([expect.objectContaining({ move: y, best: x, loss: 10 })]);
+  }, 60_000);
 });
 
 describe("Squads fair play never costs the bots' work", () => {

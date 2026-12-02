@@ -125,8 +125,9 @@ test("fair play (Dec 2): a real lobby's picks are judged on another player's dev
     return skipReason(m) === null;
   };
   // Three halves played with her pick in them, one the game counts (about 25 s of the lobby's time each, after a minute of votes), and
-  // she resigns the moment that half is played: its pick is still with Bo's device as her result is queued, which waits for it
-  // (SQUADS_LOBBY.fairHoldMs).
+  // she resigns the moment that half is played. Unless the half's bot work on her board had its numbers (a bot partner's), its pick is
+  // still with Bo's device as her result is queued, which waits for it (SQUADS_LOBBY.fairHoldMs; its own guard is the unit test "a result
+  // waits while its person still has picks with the judge").
   await ann.until(() => ann.picks.length >= 3 && ann.picks.some(counts), 300_000, "three halves with Ann's pick played, one the game counts");
   ann.send({ t: "leave" });
   const me = (await (await fetch(`${base}/api/me`, { headers: { cookie: ca ?? "" } })).json()) as { user: { id: string } };
