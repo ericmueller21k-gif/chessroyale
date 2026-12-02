@@ -1,0 +1,34 @@
+{
+ "screen": "squads-game",
+ "size": "tablet-1024x1366",
+ "url": "http://localhost:8788/squads/DA9ZK?nolanding&debug&clock=90,0,3,0",
+ "window": {
+  "w": 1024,
+  "h": 1366
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 25,
+  "y": 186,
+  "w": 972,
+  "h": 972,
+  "ofShortSide": 0.95,
+  "ofHeight": 0.71,
+  "ofWidth": 0.95
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 0,
+  "h": 0
+ },
+ "phase": null
+}

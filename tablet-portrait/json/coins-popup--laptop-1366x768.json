@@ -1,0 +1,37 @@
+{
+ "screen": "coins-popup",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/shop",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 215,
+  "at": 0
+ },
+ "cut": [
+  {
+   "el": "div#app",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 1366,
+    "h": 983
+   },
+   "past": "bottom"
+  }
+ ],
+ "scrollers": [],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 1366,
+  "h": 983
+ },
+ "phase": null
+}

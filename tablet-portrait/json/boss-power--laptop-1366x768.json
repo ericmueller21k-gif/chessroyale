@@ -1,0 +1,50 @@
+{
+ "screen": "boss-power",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/?nolanding&debug&pace=quick&laststand=0&boss=dash&power=clockslap",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [],
+ "board": {
+  "x": 358,
+  "y": 63,
+  "w": 640,
+  "h": 640,
+  "ofShortSide": 0.83,
+  "ofHeight": 0.83,
+  "ofWidth": 0.47
+ },
+ "bubbles": [
+  {
+   "el": "div.gk-bubble",
+   "text": "The board is set. Let the reckoning begin.",
+   "box": {
+    "x": 1170,
+    "y": 473,
+    "w": 178,
+    "h": 66
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
+  }
+ ],
+ "banners": [],
+ "main": {
+  "x": 10,
+  "y": 0,
+  "w": 1346,
+  "h": 768
+ },
+ "phase": "boss",
+ "moved": {}
+}

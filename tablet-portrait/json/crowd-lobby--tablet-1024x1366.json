@@ -1,0 +1,32 @@
+{
+ "screen": "crowd-lobby",
+ "size": "tablet-1024x1366",
+ "url": "http://localhost:8788/lobby/G6TGD?nolanding&debug&pace=quick&pool=lsaxkfp0",
+ "window": {
+  "w": 1024,
+  "h": 1366
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [
+  {
+   "el": "div.qrow",
+   "hidesY": 0,
+   "hidesX": 393
+  }
+ ],
+ "board": null,
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 0,
+  "y": 0,
+  "w": 1024,
+  "h": 1366
+ },
+ "phase": "lobby"
+}

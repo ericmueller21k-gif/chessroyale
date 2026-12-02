@@ -1,0 +1,40 @@
+{
+ "screen": "squads-game",
+ "size": "laptop-1366x768",
+ "url": "http://localhost:8788/squads/MWEXS?nolanding&debug&clock=90,0,3,0",
+ "window": {
+  "w": 1366,
+  "h": 768
+ },
+ "page": {
+  "scrollX": 0,
+  "scrollY": 0,
+  "at": 0
+ },
+ "cut": [],
+ "scrollers": [
+  {
+   "el": "div.sq-standings-rows",
+   "hidesY": 150,
+   "hidesX": 0
+  }
+ ],
+ "board": {
+  "x": 458,
+  "y": 52,
+  "w": 584,
+  "h": 584,
+  "ofShortSide": 0.76,
+  "ofHeight": 0.76,
+  "ofWidth": 0.43
+ },
+ "bubbles": [],
+ "banners": [],
+ "main": {
+  "x": 10,
+  "y": 0,
+  "w": 1346,
+  "h": 768
+ },
+ "phase": null
+}
