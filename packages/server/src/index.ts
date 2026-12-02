@@ -137,10 +137,8 @@ export default {
         await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
-        // Rank Protection's points back (rank-protection.ts): what a person's ban listed and isn't paid yet (its own try failed, or
-        // PAUSE_POINTS_BACK held it), before any old games go.
-        await payPointsBackNow(sql, rawEnv, Date.now());
-        // Ranked 1 v 1's games past keeping (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a player in a fair-play review).
+        // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
+        // player in a fair-play review).
         await purgeDuelGames(sql, Date.now()).catch(failed("duels"));
         // Marks for leaving ranked games early past keeping (ranked.ts: LEAVES.keepDays).
         await purgeConduct(sql, Date.now()).catch(failed("conduct"));
@@ -178,6 +176,10 @@ export default {
         await duelRun(sql, Date.now())
           .then((r) => r.settled && console.log(`fair play 1 v 1: ${r.settled} games settled`))
           .catch(failed("fairplay-duel"));
+        // Rank Protection's points back (rank-protection.ts), after the other jobs (its statements count toward the invocation's D1
+        // queries last: RANK_PROTECTION.payBatch): what the last day's bans owe, listed again (a game or result written after the ban),
+        // then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
+        await payPointsBackNow(sql, rawEnv, Date.now(), { relist: true });
       })().catch(failed("scheduled")),
     );
   },

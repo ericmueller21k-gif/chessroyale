@@ -53,12 +53,16 @@ export const PAIR_BY_RATING: MatchRules = {
       .filter(duelTicketComplete)
       // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
       .filter((t) => !(Number(t.info?.notBefore) > now))
-      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
+      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.pool === true || t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
     return pairUp(entries, now, RANKED_1V1, (a, b) => poolMayMeet(a, b, now)).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
 
-/** A ticket's rated games (Rank Protection's new accounts, core pairUp); a ticket from before Dec 2 has none: established. */
+/**
+ * A ticket's rated games (Rank Protection's new accounts, core pairUp); a ticket from before Dec 2 has none: established. A pooled or
+ * resident ticket counts none either (the review of #1143, 4): the pool's own rules pair them (poolMayMeet), so a new account in the
+ * pool still meets a resident in a busy queue, and a resident takes anyone.
+ */
 const ticketGames = (g: unknown): number | undefined => (typeof g === "number" && Number.isFinite(g) && g >= 0 ? g : undefined);
 
 /**

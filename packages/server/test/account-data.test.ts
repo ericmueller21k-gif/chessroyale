@@ -138,7 +138,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   chat_mod_log: "id user_id at action until by reason note ended_at seen",
   chat_picks: "user_id lines emoji",
   anticheat_events: "id at kind user_id game opp points detail",
-  rank_protection: "user_id mode match points cheater listed_at paid_at nonce seen_at",
+  rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at snap level above",
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
@@ -182,7 +182,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   reports: "id reporter target reason at match line line_at",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
-    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp",
+    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rp_opponents rp_party",
   series_crates: "user_id crate n",
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",

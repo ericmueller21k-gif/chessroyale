@@ -206,6 +206,25 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect([pooled, honest, resident, p2].every((t) => t.id)).toBe(true);
   });
 
+  it("a pooled new account still meets a resident in a busy queue: pooled and resident tickets count no games, so the pool's rules pair them (the review of #1143, P4)", () => {
+    const wait = FAIRPLAY.anticheat.residentAfterMs;
+    const q = new QueueCore(cfg(), T0, nextId);
+    // A pooled account with 3 rated games (new) waits 25 s; then a resident and an established player join, all near one rating.
+    const fresh = q.enqueue(null, T0, { ...info("fresh", 1500), games: 3, pool: true });
+    const late = T0 + Math.max(25_000, wait);
+    // (Its app asks again, as it does every few seconds: the ticket stays in line.)
+    q.enqueue(fresh.id, late);
+    q.enqueue(null, late, { ...info("rez", 1510), games: 400, resident: true });
+    q.enqueue(null, late, { ...info("est", 1505), games: 60 });
+    const pairs = q.admit(late, 0, PAIR_BY_RATING);
+    expect(pairs.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["fresh", "rez"]]);
+    // (A resident takes a new account as anyone does: across kinds only when neither has their own kind in range, after crossAfterMs.)
+    const q2 = new QueueCore(cfg(), T0, nextId);
+    q2.enqueue(null, T0, { ...info("newbie", 1500), games: 2 });
+    q2.enqueue(null, T0, { ...info("rez2", 1500), games: 400, resident: true });
+    expect(q2.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+  });
+
   it("the silent pool read again on each ask: a ticket made before the account was pooled (or released) is dropped, so the next ask makes one as it is now", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     const a = q.enqueue(null, T0, info("a", 1500));

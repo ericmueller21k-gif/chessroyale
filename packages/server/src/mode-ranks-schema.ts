@@ -40,6 +40,11 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
   // profile's recent rows and the results screen: NULL when none moved (in placements, held by fair play, nobody to compare with, not a
   // ranked match) and on every row from before.
   { table: "results", column: "rp", type: "INTEGER" },
+  // Rank Protection's share of a 50 v 50 match (Dec 2, the review of #1143, 2; rank-protection.ts): how many opponents the result was
+  // measured against (core ModeChange.opponents; null with no rp), and the player's matchmade party in that lobby (null: none), whose
+  // members aren't measured against each other.
+  { table: "results", column: "rp_opponents", type: "INTEGER" },
+  { table: "results", column: "rp_party", type: "TEXT" },
 ];
 
 /** A stored row of ranked_modes. */

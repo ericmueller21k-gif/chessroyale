@@ -35,7 +35,8 @@ export const RANKED_SCHEMA = [
     streak INTEGER NOT NULL DEFAULT 0
   )`,
   // Each ranked game (never an aborted one): its moves (UCI) and each move's thinking time (ms), kept
-  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban). `checked`: fair play's
+  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban); then the row is slimmed
+  // and kept with the account (ranked.ts purgeDuelGames: who, when, the result, the points; Rank Protection's any age). `checked`: fair play's
   // checks of each side's moves, by side (fairplay-duel.ts; its other columns: RANKED_COLUMNS). `nonce`: the recording that wrote it (a game is recorded once).
   // `white_points`, `black_points`: the rank points it moved for each side (null in placements, for a side fair play held,
   // and for games recorded before Oct 28, 2026).
@@ -81,6 +82,8 @@ export const RANKED_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_white ON ranked_1v1_games (white_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_black ON ranked_1v1_games (black_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_ended ON ranked_1v1_games (ended_at)`,
+  // (The 30-day slimming reads only the games it hasn't slimmed yet: ranked.ts purgeDuelGames; Dec 2, the review of #1143, 1.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_full ON ranked_1v1_games (ended_at) WHERE moves != ''`,
 ];
 
 /** Columns added after the table first shipped on a test server (accounts.ts adds them to a table made before). */

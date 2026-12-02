@@ -988,6 +988,9 @@ export interface ResultRankPart {
   pre: Stmt[];
   guard?: Stmt;
   rp: number | null;
+  /** How many opponents the rank points were measured against (null: none moved), and the player's party in the lobby (null: none). */
+  opponents?: number | null;
+  party?: string | null;
 }
 
 export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart): Promise<void> {
@@ -1017,8 +1020,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rp_opponents, rp_party)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
        ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
        ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
@@ -1055,6 +1058,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       soloGame,
       formsBeaten,
       part?.rp ?? null,
+      part?.rp == null ? null : (part.opponents ?? null),
+      part?.party ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),

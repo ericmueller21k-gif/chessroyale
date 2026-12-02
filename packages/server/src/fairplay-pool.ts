@@ -126,7 +126,7 @@ const event = (kind: "undone" | "confirmed" | "lifted", userId: string, now: num
  */
 export async function closePool(sql: Sql, userId: string, now: number, how: "release" | "ban"): Promise<void> {
   const p = await poolOf(sql, userId);
-  const writes: Stmt[] = [stmt("DELETE FROM anticheat_pool WHERE user_id = ?", userId)];
+  const writes: Stmt[] = [];
   if (p && how === "release") {
     const games = await sql.all<{ id: string; white_id: string; black_id: string; white_points: number | null; black_points: number | null; result: string }>(
       "SELECT id, white_id, black_id, white_points, black_points, result FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 ORDER BY ended_at",
@@ -137,13 +137,19 @@ export async function closePool(sql: Sql, userId: string, now: number, how: "rel
       const white = g.white_id === userId;
       writes.push(event("undone", userId, now, { game: g.id, opp: white ? g.black_id : g.white_id, points: white ? g.white_points : g.black_points, detail: { result: g.result, color: white ? "w" : "b" } }));
     }
-    const s = p.snap;
+    // (The record put back is read from the pool row inside this batch, before it goes: a Rank Protection give-back paid since the read
+    // above raised the saved ladder, and is kept. The review of #1143, 9.)
+    const snap = (k: string) => `(SELECT json_extract(snap, '$.${k}') FROM anticheat_pool WHERE user_id = ?1)`;
     writes.push(
-      s
-        ? stmt("UPDATE ranked_1v1 SET rating = ?, rd = ?, ladder = ?, peak = ?, streak = ? WHERE user_id = ?", s.rating, s.rd, s.ladder, s.peak, s.streak, userId)
-        : stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
+      stmt(
+        `UPDATE ranked_1v1 SET rating = ${snap("rating")}, rd = ${snap("rd")}, ladder = ${snap("ladder")}, peak = ${snap("peak")}, streak = ${snap("streak")}
+         WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND snap IS NOT NULL)`,
+        userId,
+      ),
+      stmt("DELETE FROM ranked_1v1 WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND snap IS NULL)", userId),
     );
   }
+  writes.push(stmt("DELETE FROM anticheat_pool WHERE user_id = ?", userId));
   await sql.batch(writes);
 }
 

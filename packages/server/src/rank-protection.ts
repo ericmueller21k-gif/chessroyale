@@ -3,21 +3,26 @@
  * promise all points lost through ill ways will be rewarded back"; docs/decisions/2026-12-02-rank-protection.md; docs/areas/fairplay.md).
  *
  *   - **When:** a person bans a player (fairplay.ts setCase, `by` "admin:…"; never a flag, the pool or an automatic ban). The list of what
- *     each opponent lost goes in the ban's own write (`listOwed`), so it's never lost; paying it (`payPointsBack`) follows at once and
- *     again on the 15-minute schedule until it's done. A ban lifted takes back nothing paid; what wasn't paid yet goes (`forgetOwed`).
- *   - **Which matches:** every ranked match of theirs we still keep (1 v 1's games, kept 30 days and while their case is open; 50 v 50's
- *     results with their rank points; Squads once its rank is recorded). An account deleted while its case is open lists its opponents
- *     as it goes (account-data.ts), paid if a person bans it later.
- *   - **What comes back:** each opponent who lost rank points there gets exactly the points the match's own row says they lost (1 v 1:
- *     the game's `white_points` / `black_points`; 50 v 50: their result's `rp`, if they finished behind the banned player), once a
- *     match (the key: the player, the mode, the match), so a second ban decision, two cheaters in one match or a retry pay nothing more.
- *     Not to a banned opponent, nor for a game they played while in the silent pool (a release puts their whole rank back, and a ban
- *     means they're a cheater too). Their hidden rating, record and placements stay as played. A pooled player paid for an earlier game
- *     keeps it through a release (the pool's saved rank gains it too).
+ *     each opponent lost goes in the ban's own write (`listOwed`), so it's never lost; the 15-minute schedule lists it again for every ban
+ *     a person decided in the last RANK_PROTECTION.relistHours (`relistRecentBans`: a game or a result written late is listed too), then
+ *     pays (`payPointsBack`), as the ban's own request does, until it's done. A ban lifted takes back nothing paid; what wasn't paid yet
+ *     goes (`forgetOwed`).
+ *   - **Which matches:** every ranked match of theirs, at any age (1 v 1's games keep a slim row after their moves go: ranked.ts
+ *     purgeDuelGames; 50 v 50's results with their rank points; Squads once its rank is recorded). An account deleted while its case is
+ *     open lists its opponents as it goes (account-data.ts), paid if a person bans it later.
+ *   - **What comes back:** 1 v 1: exactly the points the game's own row says the opponent lost (`white_points` / `black_points`, never
+ *     below Wood 5 0: core rankedGame), and for a placement game they lost, RANK_PROTECTION.placementLoss (a placement moves no points:
+ *     it lowers the placed rank through the hidden rating). 50 v 50: a result is the average of one pair per opponent, so the banned
+ *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
+ *     party (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
+ *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent, nor
+ *     for a game they played while in the silent pool (a release puts their whole rank back, and a ban means they're a cheater too).
+ *     Their hidden rating, record and placements stay as played. A pooled player paid for an earlier game keeps it through a release
+ *     (the pool's saved rank gains it too). A row waits while its player has no rank in that mode yet (still in placements).
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
  * PAUSE_POINTS_BACK rests the paying (index.ts, admin.ts).
  */
-import { RANK_PROTECTION } from "@chessroyale/core";
+import { RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 
@@ -25,6 +30,7 @@ import { isPaused } from "./kill-switches.ts";
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 /** A deleted account in its games (accounts.ts DELETED_ID). */
 const DELETED_ID = "deleted";
+const HOUR = 3_600_000;
 
 /** A mode with rank points, as rank_protection stores it (the same names as ranked_modes and ranked_conduct). */
 export type PointsMode = "1v1" | "crowd" | "squads";
@@ -38,29 +44,35 @@ const honest = (who: string) =>
   `EXISTS (SELECT 1 FROM users WHERE id = ${who}) AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ${who} AND c.status = 'banned')`;
 
 /**
- * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a match already listed stays as it is),
- * for the ban's own write. 1 v 1: each kept game where the other side's stored points are below 0. 50 v 50: each result of the same
- * match (its lobby code, within RANK_PROTECTION.crowdMatchMs of theirs) that finished behind them and moved its player's rank points
- * down. Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
+ * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a row already listed stays as it is), for
+ * the ban's own write and the schedule's re-listing. 1 v 1: each game where the other side's stored points are below 0, or a placement
+ * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for RANK_PROTECTION.placementLoss. 50 v 50: each
+ * result of the same match (its lobby code, within RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them
+ * and moved its player's rank points down: the pair's share, ceil(−rp ÷ opponents). A tie in place is left out (half the place part
+ * either way: the pair is near even). Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
  */
 export function listOwed(cheater: string, now: number): Stmt[] {
   return [
     stmt(
-      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, points, cheater, listed_at)
-       SELECT o.opp, '1v1', o.id, -o.pts, ?1, ?2 FROM (
-         SELECT id, ended_at, CASE WHEN white_id = ?1 THEN black_id ELSE white_id END AS opp, CASE WHEN white_id = ?1 THEN black_points ELSE white_points END AS pts
+      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)
+       SELECT o.opp, '1v1', o.id, ?1, CASE WHEN o.pts IS NULL THEN ?3 ELSE -o.pts END, ?2 FROM (
+         SELECT id, ended_at, CASE WHEN white_id = ?1 THEN black_id ELSE white_id END AS opp, CASE WHEN white_id = ?1 THEN black_points ELSE white_points END AS pts,
+           CASE WHEN white_id = ?1 THEN result = '1-0' ELSE result = '0-1' END AS lost, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.g' ELSE '$.w.g' END) AS g
          FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id
        ) o
-       WHERE o.pts < 0 AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}`,
+       WHERE (o.pts < 0 OR (o.pts IS NULL AND o.lost AND o.g < ?4)) AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}`,
       cheater,
       now,
+      RANK_PROTECTION.placementLoss,
+      RANKED_1V1.placements.games,
     ),
     stmt(
-      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, points, cheater, listed_at)
-       SELECT r.user_id, 'crowd', r.lobby || ':' || r.played_at, -r.rp, ?1, ?2
+      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)
+       SELECT r.user_id, 'crowd', r.lobby || ':' || r.played_at, ?1, (r.rp_opponents - r.rp - 1) / r.rp_opponents, ?2
        FROM results c JOIN results r ON r.lobby = c.lobby AND r.rp IS NOT NULL AND r.played_at BETWEEN c.played_at - ?3 AND c.played_at + ?3
        WHERE c.user_id = ?1 AND c.mode = 'crowd' AND c.online = 1 AND c.lobby IS NOT NULL
-         AND r.mode = 'crowd' AND r.online = 1 AND r.user_id != ?1 AND r.rp < 0 AND r.placement > c.placement
+         AND r.mode = 'crowd' AND r.online = 1 AND r.user_id != ?1 AND r.rp < 0 AND r.rp_opponents > 0 AND r.placement > c.placement
+         AND (c.rp_party IS NULL OR r.rp_party IS NOT c.rp_party)
          AND ${honest("r.user_id")} AND NOT ${pooledThen("r.user_id", "r.played_at", "''")}`,
       cheater,
       now,
@@ -72,20 +84,50 @@ export function listOwed(cheater: string, now: number): Stmt[] {
 /** The statement that forgets what a player's ban listed and hasn't paid yet (the ban lifted, or a kept case decided their way). */
 export const forgetOwed = (cheater: string): Stmt => stmt("DELETE FROM rank_protection WHERE cheater = ? AND paid_at IS NULL", cheater);
 
+/**
+ * Lists again what every ban a person decided in the last RANK_PROTECTION.relistHours owes (the schedule, before paying): a 1 v 1 game
+ * whose record was retried past the ban, or a 50 v 50 result written later, is listed then. INSERT OR IGNORE: nothing listed or paid
+ * before changes. At most RANK_PROTECTION.relistMax bans a run, the newest first, in one batch. Answers how many bans were read.
+ */
+export async function relistRecentBans(sql: Sql, now: number): Promise<number> {
+  const since = now - RANK_PROTECTION.relistHours * HOUR;
+  const bans = await sql.all<{ user_id: string }>(
+    "SELECT user_id FROM fairplay_cases WHERE status = 'banned' AND updated_at > ?1 AND decided_at > ?1 AND decided_by LIKE 'admin:%' ORDER BY decided_at DESC LIMIT ?2",
+    since,
+    RANK_PROTECTION.relistMax,
+  );
+  if (bans.length) await sql.batch(bans.flatMap((b) => listOwed(b.user_id, now)));
+  return bans.length;
+}
+
 /** SQL: the ladder table and row for a mode's rank. */
 const ladderOf = (mode: PointsMode): { table: string; where: string } =>
   mode === "1v1" ? { table: "ranked_1v1", where: "user_id = ?" } : { table: "ranked_modes", where: `user_id = ? AND mode = '${mode}'` };
 
+/** SQL: the row `p`'s player has a rank in its mode now (placed), so there's a ladder to give the points to. */
+const HAS_LADDER = `(CASE WHEN p.mode = '1v1' THEN EXISTS (SELECT 1 FROM ranked_1v1 l WHERE l.user_id = p.user_id AND l.ladder IS NOT NULL)
+  ELSE EXISTS (SELECT 1 FROM ranked_modes m WHERE m.user_id = p.user_id AND m.mode = p.mode AND m.ladder IS NOT NULL) END)`;
+
+/** One row owed: the player, the mode, the match, the banned player, the points. */
+interface Owed {
+  user_id: string;
+  mode: PointsMode;
+  match: string;
+  cheater: string;
+  points: number;
+}
+
 /**
- * One give-back's statements, as one batch: the row marked paid by this try (its `nonce`; its points 0 if the player has no ladder to
- * give them to), then, only with that, the ladder up by the points (the peak too, if it passes it) and, for 1 v 1, the rank the silent
- * pool saved for them if they're pooled now (a release puts that back: it keeps the points). A row paid before changes nothing.
+ * One give-back's statements, each guarded on its own (so many go in one batch): the row marked paid by this try (its `nonce`; its points
+ * 0 if the player has no ladder to give them to), then, only with that, the ladder up by the points (the peak too, if it passes it) and,
+ * for 1 v 1, the rank the silent pool saved for them if they're pooled now (a release puts that back: it keeps the points). A row paid
+ * before changes nothing.
  */
-function payStatements(r: { user_id: string; mode: PointsMode; match: string; points: number }, now: number, nonce: string): Stmt[] {
+function payStatements(r: Owed, now: number, nonce: string): Stmt[] {
   const { table, where } = ladderOf(r.mode);
-  const key = "user_id = ? AND mode = ? AND match = ?";
+  const key = "user_id = ? AND mode = ? AND match = ? AND cheater = ?";
   const mine = `EXISTS (SELECT 1 FROM rank_protection WHERE ${key} AND nonce = ? AND points > 0)`;
-  const k = [r.user_id, r.mode, r.match] as const;
+  const k = [r.user_id, r.mode, r.match, r.cheater] as const;
   const out = [
     stmt(
       `UPDATE rank_protection SET paid_at = ?, nonce = ?, points = CASE WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${where} AND ladder IS NOT NULL) THEN points ELSE 0 END
@@ -113,42 +155,57 @@ function payStatements(r: { user_id: string; mode: PointsMode; match: string; po
   return out;
 }
 
-/**
- * Pays what's owed for every ban that stands (the banned player's case still `banned`), oldest first, at most RANK_PROTECTION.payBatch
- * give-backs a run; each in its own batch, so one that fails leaves the rest paid and itself for the next run. Answers how many were
- * paid and how many points. The caller checks PAUSE_POINTS_BACK.
- */
-export async function payPointsBack(sql: Sql, now: number, limit: number = RANK_PROTECTION.payBatch): Promise<{ paid: number; points: number; failed: number }> {
-  const due = await sql.all<{ user_id: string; mode: PointsMode; match: string; points: number }>(
-    `SELECT p.user_id, p.mode, p.match, p.points FROM rank_protection p JOIN fairplay_cases c ON c.user_id = p.cheater AND c.status = 'banned'
-     WHERE p.paid_at IS NULL ORDER BY p.listed_at, p.user_id LIMIT ?`,
-    limit,
+/** Pays `rows` in one batch under one nonce and reads back, in one read, what this try paid. */
+async function payTogether(sql: Sql, rows: readonly Owed[], now: number): Promise<{ paid: number; points: number }> {
+  const nonce = crypto.randomUUID();
+  await sql.batch(rows.flatMap((r) => payStatements(r, now, nonce)));
+  const users = [...new Set(rows.map((r) => r.user_id))];
+  const got = await sql.first<{ n: number; points: number | null }>(
+    `SELECT COUNT(*) AS n, SUM(points) AS points FROM rank_protection WHERE user_id IN (${users.map(() => "?").join(", ")}) AND nonce = ? AND points > 0`,
+    ...users,
+    nonce,
   );
-  let paid = 0;
-  let points = 0;
-  let failed = 0;
-  for (const r of due) {
-    const nonce = crypto.randomUUID();
-    try {
-      await sql.batch(payStatements(r, now, nonce));
-      const row = await sql.first<{ nonce: string | null; points: number }>("SELECT nonce, points FROM rank_protection WHERE user_id = ? AND mode = ? AND match = ?", r.user_id, r.mode, r.match);
-      if (row?.nonce === nonce && row.points > 0) {
-        paid++;
-        points += row.points;
-      }
-    } catch (e) {
-      failed++;
-      console.log(`rank protection: paying ${r.user_id} for ${r.mode} ${r.match} failed (${String(e)}); the next run tries again`);
-    }
-  }
-  return { paid, points, failed };
+  return { paid: got?.n ?? 0, points: got?.points ?? 0 };
 }
 
 /**
- * Pays what's owed now unless PAUSE_POINTS_BACK rests it (a person's ban on the review page; the 15-minute schedule). Never throws: what
- * isn't paid now waits for the next run.
+ * Pays what's owed for every ban that stands (the banned player's case still `banned`), oldest first, at most RANK_PROTECTION.payBatch
+ * give-backs a run, RANK_PROTECTION.payChunk to a batch (each statement guards itself: a row another run paid meanwhile changes nothing).
+ * A batch that fails is tried a row at a time, so one row can't hold the rest; what still fails waits for the next run. Rows whose player
+ * has no rank in the mode yet wait (HAS_LADDER). Answers how many were paid and how many points. The caller checks PAUSE_POINTS_BACK.
  */
-export async function payPointsBackNow(sql: Sql, env: object, now: number): Promise<void> {
+export async function payPointsBack(sql: Sql, now: number, limit: number = RANK_PROTECTION.payBatch): Promise<{ paid: number; points: number; failed: number }> {
+  const due = await sql.all<Owed>(
+    `SELECT p.user_id, p.mode, p.match, p.cheater, p.points FROM rank_protection p JOIN fairplay_cases c ON c.user_id = p.cheater AND c.status = 'banned'
+     WHERE p.paid_at IS NULL AND ${HAS_LADDER} ORDER BY p.listed_at, p.user_id LIMIT ?`,
+    limit,
+  );
+  const out = { paid: 0, points: 0, failed: 0 };
+  const add = (r: { paid: number; points: number }) => ((out.paid += r.paid), (out.points += r.points));
+  for (let i = 0; i < due.length; i += RANK_PROTECTION.payChunk) {
+    const chunk = due.slice(i, i + RANK_PROTECTION.payChunk);
+    try {
+      add(await payTogether(sql, chunk, now));
+    } catch (e) {
+      console.log(`rank protection: a batch of ${chunk.length} failed (${String(e)}); paying them one at a time`);
+      for (const r of chunk)
+        try {
+          add(await payTogether(sql, [r], now));
+        } catch (e2) {
+          out.failed++;
+          console.log(`rank protection: paying ${r.user_id} for ${r.mode} ${r.match} failed (${String(e2)}); the next run tries again`);
+        }
+    }
+  }
+  return out;
+}
+
+/**
+ * Pays what's owed now unless PAUSE_POINTS_BACK rests it (a person's ban on the review page; the 15-minute schedule, which first lists
+ * again what the last day's bans owe: `relist`). Never throws: what isn't listed or paid now waits for the next run.
+ */
+export async function payPointsBackNow(sql: Sql, env: object, now: number, opts: { relist?: boolean } = {}): Promise<void> {
+  if (opts.relist) await relistRecentBans(sql, now).catch((e: unknown) => console.log(`rank protection: listing again failed (${String(e)}); the next run tries again`));
   if (isPaused(env, "points-back", now)) return;
   const r = await payPointsBack(sql, now).catch((e: unknown) => (console.log(`rank protection: the run failed (${String(e)}); the next one tries again`), null));
   if (r?.paid) console.log(`rank protection: ${r.points} points given back in ${r.paid} matches`);

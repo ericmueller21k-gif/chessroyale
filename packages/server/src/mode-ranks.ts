@@ -125,6 +125,8 @@ const RESULT_IN = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ?
 export async function recordCrowdResult(sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> {
   const key = matchKey(r.lobby, at);
   const resultIn = () => sql.first<{ n: number }>(`SELECT 1 AS n FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?`, userId, r.lobby, since);
+  // (Their matchmade party in this lobby, kept on the result: Rank Protection never pays a banned player's own party.)
+  const party = work.entrants.find((e) => e.id === work.playerId)?.party ?? null;
   for (let attempt = 0; attempt < tries; attempt++) {
     const fresh = await modeRecordOf(sql, userId, "crowd");
     // (No account: recordResult writes nothing for it either.)
@@ -146,7 +148,7 @@ export async function recordCrowdResult(sql: Sql, userId: string, r: MatchResult
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
       const pre = leaving && fresh ? [mark(0, fresh.record.games, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
-      await recordResult(sql, userId, r, at, { since }, { pre, rp: null });
+      await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party });
       return null;
     }
     // A leave: LEAVES.leaveRp more off the ladder (none in placements, the match that completes them included).
@@ -185,7 +187,7 @@ export async function recordCrowdResult(sql: Sql, userId: string, r: MatchResult
       before.ladder,
     );
     const pre = [write, ...(leaving ? [mark(fee, next.games, IS_MINE, userId, key)] : [])];
-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points });
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party });
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
     // (The account went meanwhile: nothing will go in.)

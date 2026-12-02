@@ -334,15 +334,23 @@ export async function purgeConduct(sql: Sql, now: number): Promise<void> {
 }
 
 /**
- * Deletes games older than RANKED_1V1.gamesKeepDays, except while a player in one has a fair-play case open (watch,
- * review or the engine pool) or an appeal of a ban waiting: fair play's own rule for evidence (fairplay.ts, purgeEvidence). A banned
- * player's games go like anyone's once no appeal is open. On the Worker's 15-minute schedule.
+ * Slims games older than RANKED_1V1.gamesKeepDays, except while a player in one has a fair-play case open (watch, review or the
+ * engine pool) or an appeal of a ban waiting: fair play's own rule for evidence (fairplay.ts, purgeEvidence). A banned player's games
+ * are slimmed like anyone's once no appeal is open. On the Worker's 15-minute schedule.
+ *
+ * Slimmed, a game keeps its row with who played, when, how it ended, the rank points it moved for each side and their hidden ratings
+ * before it (`pre`), so Rank Protection gives back every point at any age (the review of #1143, 1; rank-protection.ts) and the profile
+ * and the color history still see it. Its moves, think times and page switches go, and so do fair play's checks (`checked`, `judged`):
+ * fair play reads it as gone (settled, waiting for nothing; the case page lists only games with moves). `moves = ''` marks it, and
+ * ranked_1v1_games_full reads only the games not yet slimmed.
  */
 export async function purgeDuelGames(sql: Sql, now: number): Promise<void> {
   await sql.run(
-    `DELETE FROM ranked_1v1_games WHERE ended_at < ?
+    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0
+     WHERE moves != '' AND ended_at < ?2
        AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
        AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`,
+    now,
     now - RANKED_1V1.gamesKeepDays * DAY,
   );
 }

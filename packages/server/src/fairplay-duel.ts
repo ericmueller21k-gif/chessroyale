@@ -1300,7 +1300,7 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
   const rows = await sql.all<GameRow & { control: string; reason: string; name: string | null }>(
     `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, u.name FROM ranked_1v1_games g
      LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
-     WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at DESC LIMIT 30`,
+     WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.moves != '' ORDER BY g.ended_at DESC LIMIT 30`,
     userId,
   );
   const inputs: DuelGameInput[] = [];

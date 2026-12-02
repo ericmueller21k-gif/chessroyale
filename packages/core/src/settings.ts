@@ -4040,10 +4040,18 @@ export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd
  * person bans a player for unfair play, everyone who lost rank points to them in a ranked match gets those points back, once a match.
  *   - `crowdMatchMs`: a 50 v 50 result is in the banned player's match when it has their lobby code and ended within this long of
  *     theirs (a code is free again once its lobby closes, so the time tells two matches apart);
- *   - `payBatch`: the give-backs one run pays at most (the rest wait for the next run: the ban's own, then the 15-minute schedule).
+ *   - `placementLoss`: what a 1 v 1 placement game lost to them gives back (a placement moves no points: the loss lowers the placed
+ *     rank through the hidden rating). Measured Dec 2 with core's rankedGame: a newcomer seeded at 1500 losing one of five placements
+ *     to a fresh cheater (rated 1500-1900, deviation 150-350) instead of scoring as expected is placed 53 RP lower on average
+ *     (median 46, middle 80% 16-100); one flat amount, since re-placing without that game would replay every placement game;
+ *   - `payBatch`: the give-backs one run pays at most, `payChunk` to a D1 batch with one read back (the rest wait for the next run:
+ *     the ban's own, then the 15-minute schedule). A run is about 3 statements a give-back: 50 keeps a run near 160 of D1's 1,000
+ *     queries an invocation, beside the schedule's other jobs;
+ *   - `relistHours`, `relistMax`: the schedule lists again what each ban a person decided in the last `relistHours` owes (a game or
+ *     result written after the ban), at most `relistMax` bans a run (2 statements each).
  * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
  */
-export const RANK_PROTECTION = { crowdMatchMs: 3 * 3_600_000, payBatch: 200 };
+export const RANK_PROTECTION = { crowdMatchMs: 3 * 3_600_000, placementLoss: 50, payBatch: 50, payChunk: 25, relistHours: 24, relistMax: 50 };
 
 /**
  * Leaving ranked games early (phase L1, 1 v 1; Eric, Nov 9: "Quitting during time control. Yeah, that's fine. Quitting

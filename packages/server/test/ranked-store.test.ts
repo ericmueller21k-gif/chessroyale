@@ -402,7 +402,7 @@ describe("the tables", () => {
 });
 
 describe("keeping, the profile and the account", () => {
-  it("games go after RANKED_1V1.gamesKeepDays, unless a player in them has a case open or an appeal of a ban waiting", async () => {
+  it("games are slimmed after RANKED_1V1.gamesKeepDays (their moves go; who, when, the result and the points stay: Rank Protection's any age), unless a player in them has a case open or an appeal of a ban waiting", async () => {
     const { sql, a, b } = await setup();
     const c = (await createGuest(sql, T0, "Cy")).user;
     const d = (await createGuest(sql, T0, "Di")).user;
@@ -419,11 +419,28 @@ describe("keeping, the profile and the account", () => {
     await setCase(sql, f.id, "banned", "admin:x", "test", T0);
     expect(await appeal(sql, f.id, "I didn't use an engine, honestly.", T0)).toEqual({ ok: true });
     const later = T0 + 6 * MIN + RANKED_1V1.gamesKeepDays * 86_400_000 + 1;
+    const full = async () => (await duelGamesOf(sql, b.id)).filter((g) => g.moves !== "").map((g) => g.id).sort();
+    const before = await sql.all("SELECT id, white_id, black_id, result, ended_at, white_points, black_points, pre FROM ranked_1v1_games ORDER BY id");
     await purgeDuelGames(sql, later - 2);
-    expect(await duelGamesOf(sql, b.id)).toHaveLength(5);
+    expect(await full()).toHaveLength(5);
     await purgeDuelGames(sql, later);
-    // A banned player with no appeal waiting: their games go like anyone's.
-    expect((await duelGamesOf(sql, b.id)).map((g) => g.id).sort()).toEqual(["appeal", "review", "watch"]);
+    // A banned player with no appeal waiting: their games are slimmed like anyone's.
+    expect(await full()).toEqual(["appeal", "review", "watch"]);
+    expect(await duelGamesOf(sql, b.id)).toHaveLength(5);
+    expect(await sql.all("SELECT id, white_id, black_id, result, ended_at, white_points, black_points, pre FROM ranked_1v1_games ORDER BY id")).toEqual(before);
+    expect(await sql.first("SELECT moves, times, away, checked, judged, server_wait, human_wait, fair_at IS NOT NULL AS settled FROM ranked_1v1_games WHERE id = 'old'")).toEqual({
+      moves: "",
+      times: "",
+      away: null,
+      checked: null,
+      judged: null,
+      server_wait: 0,
+      human_wait: 0,
+      settled: 1,
+    });
+    // (Each run reads only the games not slimmed yet.)
+    const plan = (await sql.all<{ detail: string }>("EXPLAIN QUERY PLAN UPDATE ranked_1v1_games SET moves = '' WHERE moves != '' AND ended_at < 1")).map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/ranked_1v1_games_full/);
   });
 
   it("the profile (yours and anyone's) shows the rank and the record; a banned player's shows none", async () => {
