@@ -144,11 +144,19 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [-v2.md](../decisions/2026-12-01-duel-detection-v2.md) (the human-move check, the anchor),
   [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range),
   [-simplify.md](../decisions/2026-12-01-duel-detection-simplify.md) (Dec 1: no side left alone, the evidence alone decides, the deep check
-  on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step), and
+  on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step),
   [-simplify-review.md](../decisions/2026-12-01-duel-detection-simplify-review.md) (its review's fixes: differences never a watch, the deep
-  read replacing the devices' in range, stale waits ended, two draws pooled).
+  read replacing the devices' in range, stale waits ended, two draws pooled), and
+  [-theory.md](../decisions/2026-12-01-duel-detection-theory.md) (opening theory is never evidence).
+  - **Opening theory is never scored** (Dec 1; chess `theory.ts`): a move played into a well-known position, every move before it too,
+    is preparation. The set (`packages/chess/src/theory-data.ts`, built by `packages/chess/scripts/build-theory.ts` from the Lichess masters
+    explorer, cached in `data/theory-cache/`, and our named openings' TSVs) holds every masters position reached by moves of 500 games or
+    more (`THEORY_DATA.bar`) and every position along a named line, 14,887 in all, as 32-bit hashes. The first move into a position outside it counts, and so
+    does everything after it, even a move back into a known one (`theoryPlies`). The book's 8 plies never count either way
+    (`duelCountFrom`: the later of the two). Real online games leave theory early (`reports/fairplay-duel.md`, "Opening theory").
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
-    the book on, both sides', at most `maxPlies`; `judgeAsks`); each player's app scores them with the judge's own job (the top 8 at
+    the book and theory on (`duelCountFrom`), both sides', at most `maxPlies`; `judgeAsks`; a side stored before theory was left out is
+    read without its theory plies); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
     posts the raw numbers with its build (`version: { app, engine }`, chess `duelJudgeVersion`: the engine file, its budget and the
     judge's revision `DUEL_JUDGE_REV`, which is bumped whenever a change alters a device's numbers) to `POST /api/1v1/judge`
@@ -260,6 +268,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`); Squads: `squads-fair.ts` (pure), `squads-lobby.ts` (`askFair`, `fairDue`, `noteFair`), `squads-do.ts` (`writeReward`) |
 | Reports, cases, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts`, tables `fairplay-schema.ts`, emails `fairplay-mail.ts` |
 | The deep re-check | `packages/server/src/fairplay-deep.ts`, `fairplay-engine.ts`; the cron in `wrangler.jsonc`, `scheduled()` in `index.ts` |
+| Opening theory (the set, where a game leaves it; its builder; real games' measurements for the sim) | chess `theory.ts`, `src/theory-data.ts`, `scripts/build-theory.ts`; sim `scripts/theory-real.ts` → `packages/sim/data/theory-real.json` |
 | Ranked 1 v 1's checks: the level, the fast path and the server's order (pure); the jobs; the devices' posts, settling, the server, the flag, the digest line; the app's judge; the residents' judge | core `duel-fairplay.ts`; chess `duel/judge.ts`; server `fairplay-duel.ts` (`/api/1v1/judge` in `index.ts`, `/api/admin/residents/judge` in `residents.ts`, the outcome's `judge` in `duel-do.ts`, `pre` in `ranked.ts`); app `duel-judge.ts`; `scripts/residents/judge.ts` |
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
@@ -277,9 +286,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - Unit: `packages/core/test/fairplay.test.ts`, `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
   `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it or bounded by the top's lowest, idle
-  devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, a twin's work, fair strikes and the bots'
-  order, written once with the result and then trimmed, a result waiting for its person's open picks, the score and the review page),
-  `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: both devices on one build, two builds never a dispute, our
+  devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, whose word a job rests on read as it settled,
+  a twin's work, fair strikes and the bots' order, written once with the result and then trimmed, a result waiting for its person's
+  open picks, the score and the review page),
+  `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: theory plies never asked for nor read back,
+  both devices on one build, two builds never a dispute, our
   program scoring what they didn't agree on and naming the device that lied, lies and their watch, a device that never answers, our
   program's wait and its late numbers, a shared device, residents' games, the flag, the deep check's list, read, failures, press and
   tier 1 ask past Maia's range, the read twice, pricing and its holds, the digest line, the note when a level falls back; the deep
@@ -289,7 +300,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   lies, the order; `residents-human.test.ts`: Maia's unscored moves scored by the judge first, and the pricing loop's pass reading a deep side whenever it
   priced nothing and posting a refused read as failed; the #1127 review's fixes in `fairplay-duel-detection.test.ts`: differences never
   a watch with each device's app version kept, the deep read replacing the devices' in range, stale tier 2 and 3 waits ended, the press
-  without the engine server), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  without the engine server; chess `theory.test.ts`: the set, a game scored from the move that leaves theory, no way back in, the book
+  still never counted), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
