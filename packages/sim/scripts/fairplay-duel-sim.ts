@@ -454,15 +454,16 @@ const KINDS: Kind[] = [
   // every kind above stay as they were.)
   ...PREP.map(([l, group]): Kind => ({ name: `Stockfish's limited strength at ${l} with engine-checked preparation (${PREP_DESC}), settled (held out)`, group, level: at(l), start: "settled", rated: l, pick: "skill", prep: PREP_MOVES })),
   { name: "Stockfish's limited strength at 2900, settled (held out)", group: "heldTop", level: at(2900), start: "settled", rated: 2900, pick: "skill" },
-  // (Fable's whole look, 1.2, Dec 2: climb past the anchor, then the engine on every move. Last, so every kind above draws as before.)
+  // (Fable's whole look, 1.2, Dec 2: climb past the anchor (their rating about 200 above where it was 50 games before, as Fable's probe:
+  // 1700 now, 1500 then), then the engine on every move. Last, so every kind above draws as before.)
   {
-    name: "Climbs 1500 to 1750 over 50 games as a person, then the engine every move",
+    name: "Climbs 1500 to 1800 over 50 games as a person, then the engine every move from game 61",
     group: "climb",
-    level: (n) => 1500 + 5 * Math.min(n, 50),
+    level: (n) => 1500 + 6 * Math.min(n, 50),
     start: "settled",
     rated: 1500,
-    games: 60,
-    from: 50,
+    games: 70,
+    from: 60,
     cheat: (p, _o, c) => (c.on ? engineMove(p) : null),
     plays: (c) => (c.on ? ENGINE : c.level),
   },
