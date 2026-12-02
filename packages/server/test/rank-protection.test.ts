@@ -4,7 +4,7 @@ import { createGuest, ensureSchema, getUser, profile, type Sql } from "../src/ac
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { caseDetail } from "../src/admin.ts";
 import { decide, setCase } from "../src/fairplay.ts";
-import { closePool } from "../src/fairplay-pool.ts";
+import { adoptPool, closePool } from "../src/fairplay-pool.ts";
 import { purgeDuelGames, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { listOwed, payPointsBack, payPointsBackNow, pointsBackNotice, pointsBackSeen, relistRecentBans } from "../src/rank-protection.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -159,6 +159,26 @@ describe("a person's ban gives back what each opponent lost (1 v 1)", () => {
     await sql.run("INSERT INTO anticheat_events (at, kind, user_id, game, opp, points) VALUES (?, 'undone', ?, ?, ?, ?)", T0 + 15 * MIN, ann, g, cheat, -10);
     await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 20 * MIN);
     expect(await owed(sql, ann)).toEqual([]);
+  });
+
+  it("a pool game before an adopted row's record was taken is paid: no release gives it back (the delta 3 review's R1)", async () => {
+    const { sql, cheat, bob } = await setup();
+    // Bob is pooled before rows were kept (his case, no row), loses to the cheater, and adopts a row later: its record is taken then.
+    await setCase(sql, bob, "pool", "anticheat", "pooled", T0 + 5 * MIN);
+    await sql.run("DELETE FROM anticheat_pool WHERE user_id = ?", bob);
+    const g = await play(sql, cheat, bob, "1-0", T0 + 10 * MIN);
+    const lost = -(await points(sql, g, bob))!;
+    expect(lost).toBeGreaterThan(0);
+    await adoptPool(sql, bob, T0 + 5 * MIN, T0 + 15 * MIN);
+    // A person bans the cheater: the game is listed (it's before the row's record, so a release won't put it back), and paid.
+    await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 20 * MIN);
+    expect((await owed(sql, bob)).map((r) => [r.match, r.points])).toEqual([[g, lost]]);
+    await payPointsBack(sql, T0 + 21 * MIN);
+    // Released more than relistHours later: the release undoes nothing (no game after its record), and the give-back stays.
+    await setCase(sql, bob, "watch", ADMIN, "released", T0 + 20 * MIN + (RANK_PROTECTION.relistHours + 1) * 60 * MIN);
+    expect(await sql.first("SELECT 1 AS n FROM anticheat_events WHERE user_id = ? AND kind = 'undone'", bob)).toBeNull();
+    expect(await ladder(sql, bob)).toBe(1100);
+    expect((await owed(sql, bob)).map((r) => r.paid_at !== null)).toEqual([true]);
   });
 });
 

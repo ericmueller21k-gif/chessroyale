@@ -51,7 +51,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     `mode` say which (the delta review's D6).
   - **Rank Protection** (#1143) reads `anticheat_events`: one `undone` per ranked 1 v 1 game a release undid (the opponent and the rank
     points it moved; for an adopted row only games after its record was taken, `snap_at`), so it never pays for a game the release gave
-    back. A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
+    back. It skips a pooled player's game by the same bound, `MAX(since, snap_at)`: a game before an adopted row's record (or before a
+    guest's row came into the account) is one no release gives back, so a ban pays it (the delta 3 review's R1). A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
     were against pooled players (made whole by their own release, or banned too) or residents (paid). Their 50 v 50 pool matches' victims
     are paid, pooled then or not: no release gives crowd rank points back.
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
@@ -65,8 +66,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
   and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
   banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
-  Squads once its rank is recorded. Not a banned opponent, nor a 1 v 1 game they played in the silent pool (pooled since before it, or an
-  `undone` event: a 1 v 1 release puts their whole 1 v 1 rank back). 50 v 50 pays a player pooled then as anyone: no release puts crowd
+  not Squads yet (a named follow-up: open items). Not a banned opponent, nor a 1 v 1 game they played in the silent pool after its row's
+  record was taken (after `MAX(since, snap_at)`, the bound a release undoes from), or one with an `undone` event: a 1 v 1 release puts
+  their 1 v 1 rank back to that record. 50 v 50 pays a player pooled then as anyone: no release puts crowd
   rank points back (a pooled player's crowd results move their points as anyone's), and the crowd's release is automatic, so a pool
   match's victim is often an honest player released later (the #1139 delta review). Residents are paid as anyone: they count everywhere
   a player counts. One row a player, match and banned player (the unique key), so two banned players in one

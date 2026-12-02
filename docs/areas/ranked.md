@@ -547,6 +547,13 @@ kill switch `PAUSE_MODE_RANKS`.
   account's data), `resign.test.ts` (N2: a 50 v 50 seat read as the match starts keeps none; one per account); e2e
   `squads.spec.ts` (a matchmade lobby alone with bots: a leave mid-bracket's mark, its unranked 5th, the results answer's rank).
 
+## Open items
+
+- **Squads victims of a banned player get nothing until `listOwed` lists Squads** (Rank Protection, a named follow-up to #1143; the
+  director's call, Dec 2: Squads ranked is off for players). Squads rank points are recorded now (#1116), so `listOwed`
+  (`rank-protection.ts`) needs a Squads statement: a squad's share of its loss to the banned player's squad, never the banned player's
+  own squad, and its result's opponents kept as 50 v 50's are (`rp_opponents`, which `recordModeRank` doesn't write yet).
+
 ## Rules for this area
 
 - Ranks are worked out on the server from the game object's own record, never from anything an app sends; bots never

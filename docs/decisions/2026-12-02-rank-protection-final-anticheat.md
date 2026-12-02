@@ -13,3 +13,13 @@ The #1139 delta review's "Rank Protection" section; brief `notes/briefs/rank-pro
   Eric's choice (residents.ts), so their ladder should stay true to their play.
 - **The cap on a placement give-back** (`placementLoss`, 100) now has tests in the server's SQL and in core `placementBack`. Each fails
   when its cap is removed (probed).
+
+## Delta 3 (Dec 2)
+
+- **R1:** `pooledThen` skips a pooled player's 1 v 1 game only after `MAX(since, snap_at)`, the bound `closePool` undoes from. A game
+  between `since` and a later `snap_at` (an adopted row, or a guest's row carried into an account) is one no release gives back, so a ban
+  pays it. The test plays the review's Bob case and fails with the old `since` bound (probed).
+- **The merge with main (#1116):** `results` keeps main's `rank_wait` first (it's live), then `rp_opponents` and `rp_party`. Main's shared
+  `recordModeResult` carries the 50 v 50 party through `ModeRankWork.party`.
+- **Squads victims** (the director's call): a named follow-up, not this PR, since Squads ranked is off for players. They get nothing until
+  `listOwed` lists Squads (ranked.md, "Open items").

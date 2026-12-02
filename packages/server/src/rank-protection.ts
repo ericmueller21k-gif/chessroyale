@@ -8,8 +8,8 @@
  *     pays (`payPointsBack`), as the ban's own request does, until it's done. A ban lifted takes back nothing paid; what wasn't paid yet
  *     goes (`forgetOwed`).
  *   - **Which matches:** every ranked match of theirs, at any age (1 v 1's games keep a slim row after their moves go: ranked.ts
- *     purgeDuelGames; 50 v 50's results with their rank points; Squads once its rank is recorded). An account deleted while its case is
- *     open lists its opponents as it goes (account-data.ts), paid if a person bans it later.
+ *     purgeDuelGames; 50 v 50's results with their rank points; not Squads yet: a named follow-up, ranked.md's open items). An account
+ *     deleted while its case is open lists its opponents as it goes (account-data.ts), paid if a person bans it later.
  *   - **What comes back:** 1 v 1: exactly the points the game's own row says the opponent lost (`white_points` / `black_points`, never
  *     below Wood 5 0: core rankedGame), and for a placement game they lost, core placementBack from the game's odds (a placement moves
  *     no points: it lowers the placed rank through the hidden rating; RANK_PROTECTION.placementLoss at even, less against a stronger
@@ -17,10 +17,11 @@
  *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
  *     party (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
  *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent,
- *     nor, in 1 v 1, for a game they played while in the silent pool (a 1 v 1 release puts their whole 1 v 1 rank back, and a ban means
- *     they're a cheater too). 50 v 50 pays a player pooled then as anyone (the #1139 delta review): no release puts crowd rank points
- *     back (a pooled player's crowd results move their points as anyone's), and the crowd's release is automatic now, so a victim in a
- *     pool match is often an honest player released later. Their hidden rating, record and placements stay as played. A pooled player
+ *     nor, in 1 v 1, for a game they played while in the silent pool after their row's record was taken (a 1 v 1 release puts their 1 v 1
+ *     rank back to that record, and a ban means they're a cheater too; a game before it is paid: the delta 3 review's R1). 50 v 50 pays
+ *     a player pooled then as anyone (the #1139 delta review): no release puts crowd rank points back (a pooled player's crowd results
+ *     move their points as anyone's), and the crowd's release is automatic now, so a victim in a pool match is often an honest player
+ *     released later. Their hidden rating, record and placements stay as played. A pooled player
  *     paid for an earlier 1 v 1 game keeps it through a release (the pool's saved rank gains it too). A row waits while its player has
  *     no rank in that mode yet (still in placements).
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
@@ -40,11 +41,13 @@ const HOUR = 3_600_000;
 export type PointsMode = "1v1" | "crowd" | "squads";
 
 /**
- * SQL: the 1 v 1 opponent `opp` was in the silent pool when the game ending at `at` was played (pooled since before it, or a release
- * undid it): a 1 v 1 release puts that game back itself. 1 v 1 only: no release puts 50 v 50 rank points back.
+ * SQL: the 1 v 1 opponent `opp` was in the silent pool when the game ending at `at` was played, with their record already saved (after
+ * MAX(since, snap_at), the bound closePool undoes from), or a release undid it: a 1 v 1 release puts that game back itself. A game
+ * between `since` and a later `snap_at` (a row adopted from before Dec 2, or a guest's row carried into an account at sign-in) is one no
+ * release gives back, so a ban pays it as any (the delta 3 review's R1). 1 v 1 only: no release puts 50 v 50 rank points back.
  */
 const pooledThen = (opp: string, at: string, game: string) =>
-  `(EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${opp} AND p.since < ${at})
+  `(EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${opp} AND MAX(p.since, COALESCE(p.snap_at, p.since)) < ${at})
     OR EXISTS (SELECT 1 FROM anticheat_events e WHERE e.user_id = ${opp} AND e.kind = 'undone' AND e.game = ${game}))`;
 /** SQL: `who` is an account now and not banned. */
 const honest = (who: string) =>
@@ -57,7 +60,7 @@ const honest = (who: string) =>
  * opponent played in the silent pool (`pooledThen`). 50 v 50: each result of the same match (its lobby code, within
  * RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them and moved its player's rank points down: the
  * pair's share, ceil(−rp ÷ opponents), pooled then or not (no release gives crowd points back). A tie in place is left out (half the
- * place part either way: the pair is near even). Squads keeps no rank points yet (its rank is PR 4): its listing comes with them.
+ * place part either way: the pair is near even). Not Squads yet: its victims get nothing until this lists Squads (a named follow-up).
  */
 export function listOwed(cheater: string, now: number): Stmt[] {
   // (A placement game: core placementBack, 2 × placementLoss × E at most placementLoss, E the loser's expected score from the game's
