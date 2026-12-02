@@ -184,6 +184,8 @@
   width: 4px;
   margin-left: -2px;
   z-index: 2;
+  /* (Its resting glow, the first frame of its animation (buildStrip): drawn bright before the setup and dimmed by it, it flashed. Dec 2.) */
+  opacity: 0.85;
   border-radius: 2px;
   background: linear-gradient(180deg, #fff7c2, #fde047 20%, #fde047 80%, #fff7c2);
   box-shadow:

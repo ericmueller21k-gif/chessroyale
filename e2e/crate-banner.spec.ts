@@ -28,6 +28,14 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     // (Frame by frame from its layer's first frame: the same start as a boss crate's, shop.spec's Boingo test. Dec 2.)
     const watched = await watchOpening(page);
+    // (The crate's odds under the opening, untouched from the tap to the card (Dec 2): drawn again as it started and as its answer came,
+    // they took the phone's main thread on its first frames.)
+    await page.evaluate(() => {
+      const w = window as unknown as { __oddsChanged: number };
+      w.__oddsChanged = 0;
+      const mo = new MutationObserver((list) => void (w.__oddsChanged += list.length));
+      for (const el of document.querySelectorAll(".crate-page .odds-list")) mo.observe(el, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
     await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
     await expect(page.locator(`.spin-tile.present ${box}`).first()).toBeVisible({ timeout: 20_000 });
     // Its item's card, and Done the moment it shows, while it's still forming (Nov 25): it's seen all the same, so coming back to the
@@ -52,6 +60,7 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     expect(crate.items.map((i) => itemDef(i)!.name)).toContain(early.name?.replace(/ · .*$/, ""));
     expect(early.opacity, "Done tapped while the card was still forming").toBeLessThan(1);
     expectOpeningStart(await watched(), CRATE_OPEN.pullPx);
+    expect(await page.evaluate(() => (window as unknown as { __oddsChanged: number }).__oddsChanged), "the crate's odds under the opening untouched").toBe(0);
     await expect(page.getByTestId("crate-opening")).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("hunchess-crate-unseen")), "seen once Done is tapped").toBeNull();
     await page.goto("/shop?crates");

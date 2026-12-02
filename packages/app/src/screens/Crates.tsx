@@ -642,8 +642,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
   const [askOpen, setAskOpen] = useState(false);
-  // (Read once, on mount: the player's own taps change the open panel after that, never a re-render.)
-  const [colorsOpen, setColorsOpen] = useState(() => !colorsClosedSaved());
   // (The opening's sounds made ahead in the sound worker as its page opens, once sound is on: before the Open's tap.)
   useEffect(() => warmCrateSounds(), []);
   // Escape closes the pop-up, and only it: captured here so the shop's own Escape (back) doesn't also run.
@@ -664,8 +662,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     setOpening(true);
   };
   const look = CRATE_LOOKS[crate.look];
-  // Commonest first; Legendary and Mythic (Fischer Random) last.
-  const items = [...crate.items].sort((a, b) => tierIndex(a) - tierIndex(b));
   return (
     <div class="crate-page">
       {peek}
@@ -730,101 +726,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           />
         </div>
       )}
-      <h3 class="ff-title">{look.boxes}</h3>
-      <p class="small muted">
-        {liveStrip(crate).every((x) => x.tier === FISCHER)
-          ? "Every one opens to a Transcendent spin: a Legendary or Mythic item."
-          : `The crate holds a ${look.box} for each tier, in its color. A ${look.box} opens to one of its tier's items, each as likely as the others.`}
-      </p>
-      <div class="odds-list">
-        {liveStrip(crate).map(({ tier }) => {
-          if (tier === FISCHER)
-            return (
-              <div key={tier} class="odds-row" style={{ "--tier": "#fbbf24" }}>
-                <span class="odds-art">
-                  <TranscendentArt />
-                </span>
-                <span class="odds-text">
-                  <strong>Transcendent</strong>
-                  <span class="odds-tier">{liveStrip(crate).every((x) => x.tier === FISCHER) ? "Legendary or Mythic" : "A second spin: Legendary or Mythic"}</span>
-                </span>
-                <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
-              </div>
-            );
-          const t = tierInfo(tier);
-          const n = presentItems(crate, tier).length;
-          return (
-            <div key={tier} class="odds-row" style={{ "--tier": t.color }}>
-              <span class="odds-art">
-                <look.Box color={t.color} />
-              </span>
-              <span class="odds-text">
-                <strong>
-                  {t.name} {look.box}
-                </strong>
-                <span class="odds-tier">{n === 1 ? "1 item" : `${n} items, ${pct(presentChance(crate, tier) / n)} each`}</span>
-              </span>
-              <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
-            </div>
-          );
-        })}
-      </div>
-      {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
-      <p class="small muted crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
-      <h3 class="ff-title">Possible items</h3>
-      <div class="odds-list">
-        {items.map((def) => {
-          const d = itemDef(def)!;
-          const t = tierInfo(d.tier);
-          const special = d.tier === "legendary" || d.tier === "mythic";
-          const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
-          return (
-            <button type="button" key={def} class="odds-row odds-item" style={{ "--tier": t.color }} aria-label={`Preview ${d.name}`} onClick={() => openPeek(finish)}>
-              <span class={`odds-art${frameClass(d.tier)}`}>
-                <ItemArt def={def} finish={finish} />
-                <PeekIcon />
-              </span>
-              <span class="odds-text">
-                <strong>{d.name}</strong>
-                <span class="odds-tier">
-                  {t.name} · {SLOT_NAMES[d.slot]}
-                  {special ? " · Transcendent only" : ""}
-                </span>
-              </span>
-              <span class="odds-pct">{pct(itemChance(crate, def))}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* (Saved as it's tapped, not in the details' toggle event: that one comes a moment later, and leaving the page first lost the
-          choice: main's run 45954591183.) */}
-      <details class="odds-more" open={colorsOpen}>
-        <summary
-          onClick={(e) => {
-            e.preventDefault();
-            setColorsOpen(!colorsOpen);
-            setColorsClosedSaved(colorsOpen);
-          }}
-        >
-          Colors and purity
-        </summary>
-        <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny ✨ (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
-        <div class="color-odds">
-          {ITEM_COLORS.map((c) => (
-            <span key={c.id} class="color-chip">
-              <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
-              {c.name} {c.weight}%
-            </span>
-          ))}
-        </div>
-        <div class="color-odds">
-          {PURITY_BANDS.map((b) => (
-            <span key={b.low} class="color-chip">
-              {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%${b.low >= 90 ? " ✨" : ""}: ${purityOddsText(b.weight)}`}
-            </span>
-          ))}
-        </div>
-      </details>
+      <CrateOdds crate={crate} admin={admin} onPeek={openPeek} />
       {!boss && crateSwitchesHere() && (
         <div class="test-switches">
           <span class="muted small">Testing:</span>
@@ -842,6 +744,123 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     </div>
   );
 }
+
+/**
+ * A crate's odds: its boxes, its items and the colors and purity (Dec 2). Memoized by the crate (and whether you're an admin, for the
+ * bonus line): the page round it draws again as an opening starts and as its answer brings your locker back, and these rows (an item's
+ * picture each) are the same each time. Drawn again then, they took the phone's main thread on the opening's first frames (Eric, Dec 2:
+ * "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md).
+ */
+const CrateOdds = memo(
+  function CrateOdds({ crate, admin, onPeek }: { crate: CrateDef; admin: boolean; onPeek: (it: PeekItem) => void }) {
+    const look = CRATE_LOOKS[crate.look];
+    // Commonest first; Legendary and Mythic (Fischer Random) last.
+    const items = [...crate.items].sort((a, b) => tierIndex(a) - tierIndex(b));
+    // (Read once, on mount: the player's own taps change the open panel after that, never a re-render.)
+    const [colorsOpen, setColorsOpen] = useState(() => !colorsClosedSaved());
+    return (
+      <>
+        <h3 class="ff-title">{look.boxes}</h3>
+        <p class="small muted">
+          {liveStrip(crate).every((x) => x.tier === FISCHER)
+            ? "Every one opens to a Transcendent spin: a Legendary or Mythic item."
+            : `The crate holds a ${look.box} for each tier, in its color. A ${look.box} opens to one of its tier's items, each as likely as the others.`}
+        </p>
+        <div class="odds-list">
+          {liveStrip(crate).map(({ tier }) => {
+            if (tier === FISCHER)
+              return (
+                <div key={tier} class="odds-row" style={{ "--tier": "#fbbf24" }}>
+                  <span class="odds-art">
+                    <TranscendentArt />
+                  </span>
+                  <span class="odds-text">
+                    <strong>Transcendent</strong>
+                    <span class="odds-tier">{liveStrip(crate).every((x) => x.tier === FISCHER) ? "Legendary or Mythic" : "A second spin: Legendary or Mythic"}</span>
+                  </span>
+                  <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
+                </div>
+              );
+            const t = tierInfo(tier);
+            const n = presentItems(crate, tier).length;
+            return (
+              <div key={tier} class="odds-row" style={{ "--tier": t.color }}>
+                <span class="odds-art">
+                  <look.Box color={t.color} />
+                </span>
+                <span class="odds-text">
+                  <strong>
+                    {t.name} {look.box}
+                  </strong>
+                  <span class="odds-tier">{n === 1 ? "1 item" : `${n} items, ${pct(presentChance(crate, tier) / n)} each`}</span>
+                </span>
+                <span class="odds-pct">{pct(presentChance(crate, tier))}</span>
+              </div>
+            );
+          })}
+        </div>
+        {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
+        <p class="small muted crate-bonus-odds">{bonusOddsLine(undefined, bonusPool(admin).length)}</p>
+        <h3 class="ff-title">Possible items</h3>
+        <div class="odds-list">
+          {items.map((def) => {
+            const d = itemDef(def)!;
+            const t = tierInfo(d.tier);
+            const special = d.tier === "legendary" || d.tier === "mythic";
+            const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
+            return (
+              <button type="button" key={def} class="odds-row odds-item" style={{ "--tier": t.color }} aria-label={`Preview ${d.name}`} onClick={() => onPeek(finish)}>
+                <span class={`odds-art${frameClass(d.tier)}`}>
+                  <ItemArt def={def} finish={finish} />
+                  <PeekIcon />
+                </span>
+                <span class="odds-text">
+                  <strong>{d.name}</strong>
+                  <span class="odds-tier">
+                    {t.name} · {SLOT_NAMES[d.slot]}
+                    {special ? " · Transcendent only" : ""}
+                  </span>
+                </span>
+                <span class="odds-pct">{pct(itemChance(crate, def))}</span>
+              </button>
+            );
+          })}
+        </div>
+        {/* (Saved as it's tapped, not in the details' toggle event: that one comes a moment later, and leaving the page first lost the
+            choice: main's run 45954591183.) */}
+        <details class="odds-more" open={colorsOpen}>
+          <summary
+            onClick={(e) => {
+              e.preventDefault();
+              setColorsOpen(!colorsOpen);
+              setColorsClosedSaved(colorsOpen);
+            }}
+          >
+            Colors and purity
+          </summary>
+          <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny ✨ (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
+          <div class="color-odds">
+            {ITEM_COLORS.map((c) => (
+              <span key={c.id} class="color-chip">
+                <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
+                {c.name} {c.weight}%
+              </span>
+            ))}
+          </div>
+          <div class="color-odds">
+            {PURITY_BANDS.map((b) => (
+              <span key={b.low} class="color-chip">
+                {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%${b.low >= 90 ? " ✨" : ""}: ${purityOddsText(b.weight)}`}
+              </span>
+            ))}
+          </div>
+        </details>
+      </>
+    );
+  },
+  // (`onPeek` is new each time the page draws, and always opens the same preview: only the crate and the bonus line matter.)
+  (a, b) => a.crate === b.crate && a.admin === b.admin,
+);
 
 /**
  * A Welcome Crate's page (Eric, Nov 6): the crate, its name, "Thank you for being an early tester!", "Not tradeable", its meter and state

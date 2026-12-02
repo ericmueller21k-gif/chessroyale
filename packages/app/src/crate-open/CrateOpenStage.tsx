@@ -46,6 +46,14 @@ function maskVars(): Record<string, string> {
   return masks;
 }
 
+// (Made ahead, once, in the app's first idle moment, for whichever screen opens a crate first: its first frames don't wait on them. Dec 2,
+// docs/decisions/2026-12-02-crate-open-start.md.)
+// (Safari without requestIdleCallback: a few seconds on.)
+if (typeof document !== "undefined") {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(() => void maskVars());
+  else setTimeout(() => void maskVars(), 3000);
+}
+
 /** The stage's own size (crate-open.css `.cox-stages`), and on a computer how far it's scaled up at most. */
 const STAGE_W = 430;
 const STAGE_H = 540;
@@ -173,13 +181,16 @@ export function CrateStage({
   const T = timeline(undefined, ending !== "beam");
   const reduced = reducedMotion();
 
-  // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame.
+  // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame. (Every
+  // size read first, before any animation exists: one layout, not one forced after each, and the box measured where it rests, not
+  // where its drop's first frame holds it. Dec 2.)
   useEffect(() => {
     const root = stage.current!;
-    for (const [k, v] of Object.entries(maskVars())) root.style.setProperty(k, v);
     const width = root.querySelector<HTMLElement>(".cox-reel-window")!.offsetWidth;
+    const kind = ending === "none" ? null : (ending ?? "box");
+    const rise = kind && riseFrom(root, kind, lid);
     const strip = buildStrip(root, T, land, width, reduced);
-    const end = ending === "none" ? [] : buildEnding(root, T, ending ?? "box", lid, reduced);
+    const end = kind && rise ? buildEnding(root, T, kind, rise, reduced) : [];
     for (const a of [...strip, ...end]) a.pause();
     built.current = { T, anims: strip, ending: end, width };
     return () => {
@@ -231,7 +242,7 @@ export function CrateStage({
     <div
       class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${reduced ? " still" : ""}`}
       ref={stage}
-      style={{ "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
+      style={{ ...maskVars(), "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
       aria-hidden={hidden ? "true" : undefined}
     >
       {/* The light, behind everything it lights: the rays over the whole stage (Legendary and Mythic), the rays, the pool, the beam. */}
@@ -400,8 +411,37 @@ function buildStrip(root: HTMLElement, T: Timeline, land: number, width: number,
   return out;
 }
 
+/** Where the item rises from (the box's lid line, or the winning tile) and to (the card's picture), in the stage's own pixels. */
+type Rise = { from: { x: number; y: number }; to: { x: number; y: number } };
+
+/**
+ * The item's path, measured before any of the opening's animations exist (Dec 2: measured after them, the box was read where its drop's
+ * first frame holds it, 340 px up, and the item came down into the card from above the strip instead of rising out of the box).
+ */
+function riseFrom(root: HTMLElement, ending: "box" | "beam", lidCut: number): Rise {
+  const $ = (s: string) => root.querySelector(s) as HTMLElement;
+  const sr = root.getBoundingClientRect();
+  const ar = $(".cox-card-art").getBoundingClientRect();
+  let from: { x: number; y: number };
+  if (ending === "box") {
+    const br = $(".cox-box").getBoundingClientRect();
+    from = { x: br.left + br.width / 2 - sr.left, y: br.top + br.height * lidCut - sr.top };
+  } else {
+    const wr = $(".cox-reel-window").getBoundingClientRect();
+    from = { x: wr.left + wr.width / 2 - sr.left, y: wr.top + wr.height / 2 - sr.top };
+  }
+  const to = { x: ar.left + ar.width / 2 - sr.left, y: ar.top + ar.height / 2 - sr.top };
+  // (In the stage's own pixels: the stages are scaled down whole on a short window.)
+  const k = sr.width / root.offsetWidth || 1;
+  for (const p of [from, to]) {
+    p.x /= k;
+    p.y /= k;
+  }
+  return { from, to };
+}
+
 /** After the strip: the box (or the winning tile's flare), the beam, the item rising and the card forming. The tier's color is CSS. */
-function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", lidCut: number, reduced: boolean): Animation[] {
+function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { from, to }: Rise, reduced: boolean): Animation[] {
   const $ = (s: string) => root.querySelector(s) as HTMLElement;
   const out: Animation[] = [];
   const at = animator(out);
@@ -467,23 +507,6 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", lid
 
   // ---- The item rises out of the box (or the tile) into the card's picture; the card forms round it.
   const item = $(".cox-item");
-  const sr = root.getBoundingClientRect();
-  const ar = $(".cox-card-art").getBoundingClientRect();
-  let from: { x: number; y: number };
-  if (ending === "box") {
-    const br = box.getBoundingClientRect();
-    from = { x: br.left + br.width / 2 - sr.left, y: br.top + br.height * lidCut - sr.top };
-  } else {
-    const wr = $(".cox-reel-window").getBoundingClientRect();
-    from = { x: wr.left + wr.width / 2 - sr.left, y: wr.top + wr.height / 2 - sr.top };
-  }
-  const to = { x: ar.left + ar.width / 2 - sr.left, y: ar.top + ar.height / 2 - sr.top };
-  // (In the stage's own pixels: the stages are scaled down whole on a short window.)
-  const k = sr.width / root.offsetWidth || 1;
-  for (const p of [from, to]) {
-    p.x /= k;
-    p.y /= k;
-  }
   item.style.left = `${to.x}px`;
   item.style.top = `${to.y}px`;
   const move = reduced ? "" : ` translate(${from.x - to.x}px, ${from.y - to.y}px) scale(0.25)`;
