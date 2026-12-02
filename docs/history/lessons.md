@@ -1357,3 +1357,19 @@ held install made it happen every time: 12 of 12 stuck before the fix.
 **The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
 16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
 
+
+## A 15-second wait raced by the test (Dec 2, 2026)
+
+**What happened:** `town-chat.spec.ts:1075` failed on 3 of 6 of GitHub's runners after #1158. A "too soon" try showed no gray line, or
+a second try didn't replace the first. The game was right: the try came after the 15 s wait and went.
+
+**Why:** the test sent a message, checked that typing closed, tapped to open it again and tried to send, all on real time. Those ten or so
+round trips to a page drawing the town took 2 to 4 s on a quiet machine, 11 to 14 s with the CPU busy, and more than 15 on a slow runner.
+An earlier fix (main 65902dc3) moved the tries forward, which only narrowed the race.
+
+**How it was found:** the failures' messages on the batch runners, then the test run with its timings printed, quiet and beside four busy
+loops. The first fix paused the page's clock; the first line then went from the log under load, because a paused clock also stops the
+live line and the local server forgot the room after about 10 s without a request.
+
+**The fix:** the page's date stands still (`setFixedTime`) while its timers run, and the test moves it, so the checks are exact (15, 12,
+1 second, then sent at 15 s). docs/decisions/2026-12-02-town-chat-wait-clock.md.

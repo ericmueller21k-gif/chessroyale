@@ -402,6 +402,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     between them on a busy runner (0.2 to 0.7 s beside a WebGL town), or both go to the browser together (CDP).
   - A wait that has another way through (a glide) gives up as soon as it can tell, counted in frames, not after a fixed time.
   - A town load costs 5 to 9 s on software WebGL: a spec opens the town once it needs it, signed in first.
+  - A test of a game's real-time window (the town chat's 15 s wait) holds the page's date (`page.clock.setFixedTime`) and moves it,
+    never racing real time with round trips (Dec 2, [story](../docs/history/lessons.md#a-15-second-wait-raced-by-the-test-dec-2-2026)).
+    Not `pauseAt` for longer than a moment in the town: it stops the live line, and the local server forgets a room after about 10 s.
 
 - **A mate the test walked into** (Nov 20, [story](../docs/history/lessons.md#a-mate-the-test-walked-into-and-a-figure-measured-before-it-came-nov-20-2026)):
   - A spec that just needs a move plays `pickMove` (`e2e/helpers.ts`): a move the game takes, quiet, never one that lets the boss mate at
