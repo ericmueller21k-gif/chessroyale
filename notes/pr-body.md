@@ -17,4 +17,4 @@ and boss crates show only when ticked. The box is still remembered on the device
 
 Run locally: the touched shop / test-switches / welcome-crate tests (9 passed) and `crate-banner.spec.ts` (12 passed). Typecheck clean.
 
-Stills (unticked): `stills/crates-show-unowned/crates-show-unowned-phone.png`, `…-desktop.png`.
+Stills (unticked), branch `stills/crates-show-unowned`: `crates-show-unowned-phone.png`, `crates-show-unowned-desktop.png`.
