@@ -84,8 +84,11 @@ export const DUEL_UPDATE = "HunChess has been updated. Reloading…";
 export type DuelClientMessage =
   | { t: "hello"; v?: number }
   | { t: "pick"; zone: DuelZone }
-  /** `ply`: the move's place (0 for White's first), so a resent move is never played twice. */
-  | { t: "move"; uci: string; ply: number }
+  /**
+   * `ply`: the move's place (0 for White's first), so a resent move is never played twice. `away`: times the mover's page was switched
+   * away from while it was their move (fair play's case page only, never scored: Dec 1; only a browser can see it).
+   */
+  | { t: "move"; uci: string; ply: number; away?: number }
   /** Resign; before both first moves, abort. */
   | { t: "resign" }
   /** Offer a draw, or accept the other side's offer. */

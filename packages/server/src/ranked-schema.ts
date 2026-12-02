@@ -97,8 +97,9 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   { table: "ranked_1v1_games", column: "black_points", type: "INTEGER" },
   // Fair play's 1 v 1 checks (Dec 1, 2026; fairplay-duel.ts): each side's hidden rating, deviation and games before the game (`pre`,
   // JSON; null for games from before); the devices' numbers until the game's check settles (`judged`, then null); when it settled
-  // (`fair_at`); whether a side waits for the engine server and at which tier (`server_wait`: 0 not waiting, else the most urgent
-  // side's tier + 1, read in that order: the review of #1120, S3). Each index reads only the few rows waiting.
+  // (`fair_at`); whether a side waits for the deep check (our residents' host since Dec 1, simplified; the engine server before) and at
+  // which tier (`server_wait`: 0 not waiting, else the most urgent side's tier + 1, read in that order: the review of #1120, S3). Each
+  // index reads only the few rows waiting.
   { table: "ranked_1v1_games", column: "pre", type: "TEXT" },
   { table: "ranked_1v1_games", column: "judged", type: "TEXT" },
   { table: "ranked_1v1_games", column: "fair_at", type: "INTEGER" },
@@ -112,13 +113,17 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
     ],
   },
   // The human-move check (v2): a side waits for our residents' program to price its moves (`human_wait`: 0 not waiting; 1 a side's own
-  // prices, 2 the look-back's, 3 only what the program failed on: read in that order, the oldest first in each; the v2 review's S3, S4).
+  // prices, 3 only what the program failed on: read in that order, the oldest first in each; the v2 review's S3, S4. 2, the look-back's,
+  // is no longer used: Dec 1, simplified).
   {
     table: "ranked_1v1_games",
     column: "human_wait",
     type: "INTEGER NOT NULL DEFAULT 0",
     then: ["CREATE INDEX IF NOT EXISTS ranked_1v1_games_pricing ON ranked_1v1_games (human_wait, ended_at) WHERE human_wait > 0"],
   },
+  // Page switches (Dec 1, fair play's case page only, never scored): each mover's own count of times their page was switched away from
+  // during their move, by ply, comma-separated (null when there were none, and for games from before).
+  { table: "ranked_1v1_games", column: "away", type: "TEXT" },
 ];
 
 /**
