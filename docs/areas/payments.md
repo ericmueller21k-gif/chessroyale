@@ -11,8 +11,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   of play"; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question
   at the first Buy, the checkout, the first purchase's one-time pop-up (`first` from the checkout), and the notes (refunds, the email
   path). **The packs are the server's** (`packRows`, review M2): once `GET /api/buy` answers, its packs with its coins and prices, and the
-  checkout gets the server's pack; the app's own only as greyed placeholders while loading; a pack the answer left out stays greyed in its
-  place. Your profile shows "Total coins N · Refundable N", both from one read of `GET /api/buy/purchases` ("…" while loading or failed);
+  checkout gets the server's pack; the app's own only as greyed placeholders while loading; the rows keep the app's order, a pack the
+  answer left out greyed in its place, then any pack only the server sells (the delta review's n1). Your profile shows "Total coins N · Refundable N", both from one read of `GET /api/buy/purchases` ("…" while loading or failed);
   it, Settings → ACCOUNT and the coin screen open **Purchases** (that read: the coins, the refundable total, each paid purchase with its
   order number, newest first). A guest where sign-in is set up sees the line and Settings → Purchases greyed, and a tap opens the sign-up
   prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
@@ -146,9 +146,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   point to a greyed button; the hold as its rows read it).
 - **Deleting an account:** purchase and refund rows stay as the shared `deleted` account's (sales records, for tax; a later dispute
   still finds its row by its session or payment intent): their unspent coins closed in the ledger with every balance (`remaining` 0),
-  then each purchase's `ref` set to NULL and its `paid_at` cut to its day, and each refund given a new random op id (`deleted:<hex>`),
-  its comment erased and its `created_at` cut to its day (an exact time is its ledger op's: delta review D1; as deleting does to
-  results). So a kept row has no id and only the day: none can be joined to the ledger by id or time (tested: `purchases.test.ts`,
+  then each purchase's `ref` set to NULL and its `paid_at` and `created_at` cut to their day (its credit legs follow its checkout's
+  exact time within minutes, and support finds a kept row by its order number: PR 7's delta review D1), and each refund given a new
+  random op id (`deleted:<hex>`), its comment erased and its `created_at` cut to its day (an exact time is its ledger op's: delta
+  review D1; as deleting does to results). So a kept row has no id and only the day: none can be joined to the ledger by id or time (tested: `purchases.test.ts`,
   "lead to no ledger row"). What's left: the day and the pack can still single out a buyer on a day with one sale of that pack, as a
   kept result's day can (the director and Eric may want more: see Open items). The users columns go with the account. The delete
   confirmation first offers the refundable coins back (PR 9: how many, and Open Purchases; read as Settings opens, so nothing moves).
@@ -304,7 +305,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   that the ref would have to exist before Stripe makes the session (recordCheckout today makes it after).
   `recordCheckout` is called ONLY in the request that creates the Stripe session, before its URL reaches the browser: the return trip
   and the webhook call only `creditPurchase` (which answers `unknown` for a session never recorded). Our row is now the only thing that
-  binds a payment to an account (delta review D2).
+  binds a payment to an account (delta review D2). **The price shown is the price charged** (PR 7's delta review D2): the coin screen
+  reads `/api/buy` once and `checkout()` posts only the pack id, so a price changed while the screen is open leaves the old price on
+  screen and on Pay while the server charges the new one. Post the cents shown with the pack id; `recordCheckout` refuses a mismatch
+  (no session made), and the screen reads `/api/buy` again and shows the new price.
 - **Still open from PR 9's list (the director's call):** keep `refund_count`, `chargebacks` and `hold_until` against the hashed identity,
   as `fairplay_identities` does, so deleting the account (or a stale guest's merge) doesn't start them over (the review's m2; not built).
   Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent

@@ -107,15 +107,19 @@ export function packTap(status: BuyStatus | null, packId: string): PackTap {
 }
 
 /**
- * The packs the coin screen draws (review M2). Once the server has answered: its packs, with its coins and prices, in its order, each
- * greyed when it has a line; then any pack this app knows that the answer left out, greyed (a tap says "That coin pack isn't sold."),
- * so the box keeps its size. While loading: this app's packs, all greyed, as placeholders that hold the place.
+ * The packs the coin screen draws (review M2). Once the server has answered, in this app's order, so nothing moves as it arrives: each
+ * pack the server sells with its coins and price, greyed when it has a line; a pack the answer left out greyed in its place (a tap says
+ * "That coin pack isn't sold."), so the box keeps its size. Then any pack only the server sells (a newer deploy), in its order (the
+ * delta review's n1). While loading: this app's packs, all greyed, as placeholders that hold the place.
  */
 export function packRows(status: BuyStatus | null): { pack: { id: string; coins: number; cents: number }; greyed: boolean }[] {
   if (!status) return PAYMENTS.packs.map((pack) => ({ pack, greyed: true }));
-  const sold = status.packs.map((pack) => ({ pack, greyed: !!pack.line }));
-  const gone = PAYMENTS.packs.filter((p) => !status.packs.some((x) => x.id === p.id)).map((pack) => ({ pack, greyed: true }));
-  return [...sold, ...gone];
+  const known = PAYMENTS.packs.map((p) => {
+    const sold = status.packs.find((x) => x.id === p.id);
+    return sold ? { pack: sold, greyed: !!sold.line } : { pack: p, greyed: true };
+  });
+  const added = status.packs.filter((x) => !PAYMENTS.packs.some((p) => p.id === x.id)).map((pack) => ({ pack, greyed: !!pack.line }));
+  return [...known, ...added];
 }
 
 /** A held tap is posted at most once a minute from here too (the server counts one a minute anyway). */
