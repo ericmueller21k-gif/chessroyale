@@ -849,6 +849,18 @@
   --pk: 1.8;
   --pw: calc(68px * var(--pk));
 }
+/* (The small phone, Dec 2, the layout audit's item 4: the row is 24 + 104 + 48 + 176 = 352 px in a 332 px column, and the page scrolled
+   6 px sideways. Your pawn's column gives up the empty room right of its art: it shrinks to the art's right edge at the least, and the
+   pawn keeps the place it has in a full column, so the gap to the boss stays as the row's gap above works it out. From 380 px up the
+   column is whole and the pawn is centered in it as before.) */
+.es-screen .rd-you {
+  flex: 0 1 176px;
+  min-width: calc((176px - 58px) / 2 + 29px + 68px * 1.8 / 2);
+  align-items: flex-start;
+}
+.es-screen .rd-you > .rd-pawn {
+  margin-left: calc((176px - 58px) / 2);
+}
 /* Squads' middle: your squad's tag and members, in a row. */
 .es-squad {
   display: flex;
