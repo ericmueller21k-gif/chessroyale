@@ -7,6 +7,7 @@ import { Lobby, guestCrowdLobby } from "../src/lobby-do.ts";
 import { createGuest, ensureSchema, markAgeOk, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { SIGN_IN_TO_PLAY, handleAccountApi } from "../src/api.ts";
 import { claimGuestCrowd, guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "../src/guest-crowd.ts";
+import { deleteAccount } from "../src/account-data.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -56,6 +57,20 @@ describe("the daily 50 v 50 claim (guest-crowd.ts)", () => {
     // Past GUEST.keepDays, the schedule purges them.
     await purgeGuestCrowd(sql, tomorrow + GUEST.keepDays * DAY + DAY);
     expect(await sql.all("SELECT * FROM guest_crowd")).toEqual([]);
+  });
+
+  it("deleting the guest's account doesn't give the day back: the device's claim stays (the #1130 review's 1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, now);
+    expect(await claimGuestCrowd(sql, { uid: user.id, device: "dev-1" }, "AAAAA", now)).toBe("new");
+    await deleteAccount(sql, user, now + 1000);
+    // (The account's own row is gone; the device's names no account.)
+    expect(await sql.all("SELECT who FROM guest_crowd")).toEqual([{ who: "d:dev-1" }]);
+    // The app starts again as a new guest on the same device: today's game is played.
+    const again = (await createGuest(sql, now + 2000)).user.id;
+    expect(await guestCrowdPlayed(sql, { uid: again, device: "dev-1" }, now + 2000)).toBe(true);
+    expect(await claimGuestCrowd(sql, { uid: again, device: "dev-1" }, "BBBBB", now + 2000)).toBeNull();
   });
 
   it("two tabs claiming two lobbies at once get one", async () => {
@@ -154,6 +169,24 @@ describe("the daily 50 v 50 in the lobby (lobby-do.ts)", () => {
     vi.setSystemTime(xpDayStart(Date.now()) + DAY + 60_000);
     const three = await lobbyOf("CCCCC", sql, d1);
     expect(seated(await three.hello(guest, crowdGuest))).toBe(true);
+  });
+
+  it("a seated guest back after the XP day turns (08:00 UTC) doesn't use the new day's game (the #1130 review's 6)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(xpDayStart(Date.UTC(2026, 11, 2, 15)) + DAY - 60_000);
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const guest = (await createGuest(sql, Date.now())).user.id;
+    const crowdGuest = { crowdGuest: { device: "dev-1" } };
+    const one = await lobbyOf("AAAAA", sql, d1);
+    expect(seated(await one.hello(guest, crowdGuest))).toBe(true);
+    // The day turns; the socket drops and comes back to the same seat.
+    vi.setSystemTime(Date.now() + 120_000);
+    expect(seated(await one.hello(guest, crowdGuest))).toBe(true);
+    expect(await guestCrowdPlayed(sql, { uid: guest, device: "dev-1" }, Date.now())).toBe(false);
+    // So the new day's game is still theirs, in another lobby.
+    const two = await lobbyOf("BBBBB", sql, d1);
+    expect(seated(await two.hello(guest, crowdGuest))).toBe(true);
   });
 
   it("leaving before the match begins gives the day back", async () => {
@@ -283,8 +316,9 @@ describe("GET /api/me tells a guest whether today's 50 v 50 is played", () => {
 });
 
 describe("email choices at sign-up", () => {
-  /** Sign up by email on a fresh phone with the two boxes as given. */
-  async function signUp(emails: object | undefined, address = "ann@example.com") {
+  /** Sign up by email on a fresh phone with the two boxes as given (sent with the code's check). `ask`: from the Sign in view, the age
+   *  question not answered first: the server asks it, and the check goes again with the boxes shown with it (the #1130 review's 2). */
+  async function signUp(emails: object | undefined, address = "ann@example.com", ask = false) {
     const w = await world();
     const sent: string[] = [];
     const p = phone({ ...w.env });
@@ -305,9 +339,13 @@ describe("email choices at sign-up", () => {
       return res.json() as Promise<{ user?: { id: string } }>;
     };
     await p.call("/api/me");
-    await call("/api/auth/age", { oldEnough: true });
-    await call("/api/auth/email/start", { email: address, ...(emails ? { emails } : {}) });
-    const done = await call("/api/auth/email/verify", { email: address, code: sent[0] });
+    if (!ask) await call("/api/auth/age", { oldEnough: true });
+    await call("/api/auth/email/start", { email: address });
+    if (ask) {
+      expect(await call("/api/auth/email/verify", { email: address, code: sent[0] })).toMatchObject({ askAge: true });
+      await call("/api/auth/age", { oldEnough: true });
+    }
+    const done = await call("/api/auth/email/verify", { email: address, code: sent[0], ...(emails ? { emails } : {}) });
     const row = await w.sql.first<{ email_updates: number | null; email_offers: number | null }>("SELECT email_updates, email_offers FROM users WHERE email = ?", address);
     return { w, p, row, done };
   }
@@ -318,10 +356,27 @@ describe("email choices at sign-up", () => {
     expect(both.row).toEqual({ email_updates: 0, email_offers: 1 });
     expect(both.p.jar.has("hc_emails")).toBe(false);
     expect((both.done as { emails?: unknown }).emails).toEqual({ updates: false, offers: true });
-    // No boxes sent (an older app): never asked, read as the defaults.
+    // No boxes sent (an older app): never made, read as no (only a recorded yes gets an email).
     const none = await signUp(undefined);
     expect(none.row).toEqual({ email_updates: null, email_offers: null });
-    expect((none.done as { emails?: unknown }).emails).toEqual({ updates: true, offers: false });
+    expect((none.done as { emails?: unknown }).emails).toEqual({ updates: false, offers: false });
+  });
+
+  it("a new account from the Sign in view: the age question's boxes go with the check that makes it (the #1130 review's 2)", async () => {
+    const { row, done } = await signUp({ updates: false, offers: true }, "bo@example.com", true);
+    expect(row).toEqual({ email_updates: 0, email_offers: 1 });
+    expect((done as { emails?: unknown }).emails).toEqual({ updates: false, offers: true });
+  });
+
+  it("the first box starts ticked only where the request is from the US (the #1130 review's 3)", async () => {
+    const w = await world();
+    const config = async (country?: string) => {
+      const req = new Request(origin + "/api/auth/config");
+      if (country) Object.assign(req, { cf: { country } });
+      return (await handleAccountApi(req, w.env as never, fetch))!.json() as Promise<{ updatesTicked?: boolean }>;
+    };
+    expect((await config("US")).updatesTicked).toBe(true);
+    for (const elsewhere of ["CA", "GB", "DE", undefined]) expect((await config(elsewhere)).updatesTicked, String(elsewhere)).toBeUndefined();
   });
 
   it("Google: the boxes ride on its start (?emails=) and the account its callback makes keeps them", async () => {

@@ -20,7 +20,7 @@ export const guestMayMeet = (id: string | null | undefined, roster: readonly Bos
 /** The sign-up prompt (tapping anything locked, and once after a guest's first finished game). */
 export const SIGN_UP_PROMPT = {
   title: "Sign up to play everything.",
-  body: "It's free and takes a few seconds. We keep only what the game needs, and we never send you marketing emails unless you say yes.",
+  body: "It's free and takes a few seconds. We keep only what the game needs, and we never email you offers or sponsors' news unless you say yes.",
 } as const;
 
 /** What a guest is told where a thing needs an account: the greyed line, and the server's refusal. */

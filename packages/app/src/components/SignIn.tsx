@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { AGE_STEP_LINE, MONTHS, TOO_YOUNG_LINE, birthYears } from "@chessroyale/core";
-import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode } from "../account.ts";
+import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
 
 const GoogleG = () => (
   <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -22,7 +22,12 @@ type SignInProps = {
   start?: "in" | "up";
 };
 
-/** Sign up's two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): the first ticked to start with, the second not. */
+/**
+ * The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md), shown wherever the next step can make an account: under the ways
+ * in once the age question is answered (Sign up's, and Sign in's too then), and with the question a sign-in waits on (an email or Google
+ * account new to us, from the Sign in view: the #1130 review's 2). The first starts ticked only in the US (the server's `updatesTicked`), the
+ * second never.
+ */
 export const EMAIL_BOXES = {
   updates: "Email me about my account, fair play (like points returned after a cheater is caught) and game updates.",
   offers: "Email me about events, sponsors and offers.",
@@ -44,6 +49,9 @@ export function SignIn(props: SignInProps) {
   const [, rerender] = useState(0);
   useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
   const [view, setView] = useState<"in" | "up">(props.start ?? "in");
+  // (The email boxes live here, so the question's and the ways in's are the same two.)
+  const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));
+  const boxes = { value: emails, set: setEmails };
   const { age, pending } = account();
   const Heading = props.title ? "h2" : "h3";
   if (age === "under") {
@@ -65,7 +73,11 @@ export function SignIn(props: SignInProps) {
       <Heading class="signin-title" id="signin-ask">
         {ask ?? `${verb}${props.title ? ` to ${props.title}` : ""}`}
       </Heading>
-      {ask ? <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} /> : <SignInOptions {...props} verb={verb} />}
+      {ask ? (
+        <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} emails={pending ? boxes : undefined} />
+      ) : (
+        <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
+      )}
       <div class="signin-switch">
         <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
         <button
@@ -83,12 +95,32 @@ export function SignIn(props: SignInProps) {
   );
 }
 
+/** The email boxes' choices and their setter (SignIn keeps them). */
+type Boxes = { value: EmailChoices; set: (c: EmailChoices) => void };
+
+/** The two email boxes, under whatever can make an account next (EMAIL_BOXES). */
+function EmailBoxes({ value, set }: Boxes) {
+  return (
+    <div class="signin-emails">
+      <label class="signin-check">
+        <input type="checkbox" checked={value.updates} onChange={(e) => set({ ...value, updates: e.currentTarget.checked })} />
+        <span>{EMAIL_BOXES.updates}</span>
+      </label>
+      <label class="signin-check">
+        <input type="checkbox" checked={value.offers} onChange={(e) => set({ ...value, offers: e.currentTarget.checked })} />
+        <span>{EMAIL_BOXES.offers}</span>
+      </label>
+    </div>
+  );
+}
+
 /**
  * The age question: a birth month and year, nothing chosen to start with and no age mentioned, so the answer can't
  * be steered (the box's heading asks it). It's checked on this device; only the answer goes to the server, and "too young"
- * sticks. `again`: a Google sign-in waits for it, and goes back to Google once it's answered.
+ * sticks. `again`: a Google sign-in waits for it, and goes back to Google once it's answered. `emails`: a sign-in waits for it,
+ * which may make an account: the email boxes under it, sent as that sign-in goes again.
  */
-function AgeQuestion({ again }: { again: boolean }) {
+function AgeQuestion({ again, emails }: { again: boolean; emails?: Boxes }) {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,7 +129,7 @@ function AgeQuestion({ again }: { again: boolean }) {
   const answer = () => {
     setBusy(true);
     setMsg(null);
-    answerAge(Number(month), Number(year))
+    answerAge(Number(month), Number(year), emails?.value)
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
@@ -124,21 +156,20 @@ function AgeQuestion({ again }: { again: boolean }) {
       <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
         Continue
       </button>
+      {emails && <EmailBoxes {...emails} />}
       {again && <p class="muted small signin-msg">Then pick your Google account again.</p>}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );
 }
 
-/** Google, or a 6-digit code sent to your email; `verb` names the code's button ("Sign in", or "Sign up" in that view). */
-function SignInOptions({ google, email, next, failed, verb }: SignInProps & { verb: string }) {
+/**
+ * Google, or a 6-digit code sent to your email; `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
+ * question is answered, so either may make an account: the email boxes under them, sent with the code's check or the trip to Google.
+ */
+function SignInOptions({ google, email, next, failed, verb, emails }: SignInProps & { verb: string; emails?: Boxes }) {
   // (A sign-in that waited for the age answer and didn't finish: why, with its address back in the box.)
   const [note] = useState(takeSignInNote);
-  // Sign up's email boxes (Dec 2), under its ways in: sent with the email's code or the trip to Google, kept by the account it makes.
-  const up = verb === "Sign up";
-  const [updates, setUpdates] = useState(true);
-  const [offers, setOffers] = useState(false);
-  const emails = up ? { updates, offers } : undefined;
   const [address, setAddress] = useState(note?.email ?? "");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -159,7 +190,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
   return (
     <div class="signin-options">
       {google && (
-        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next, emails)}>
+        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next, emails?.value)}>
           <GoogleG /> Continue with Google
         </button>
       )}
@@ -176,7 +207,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
                 value={code}
                 onInput={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))}
               />
-              <button type="button" class="btn btn-primary" disabled={busy || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code))}>
+              <button type="button" class="btn btn-primary" disabled={busy || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}>
                 {verb}
               </button>
             </div>
@@ -193,7 +224,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
               disabled={busy || !address.includes("@")}
               onClick={() =>
                 void run(async () => {
-                  await sendEmailCode(address, emails);
+                  await sendEmailCode(address);
                   setCodeSent(true);
                 }, `We sent a code to ${address}. It works for 10 minutes.`)
               }
@@ -202,18 +233,7 @@ function SignInOptions({ google, email, next, failed, verb }: SignInProps & { ve
             </button>
           </div>
         ))}
-      {up && (
-        <div class="signin-emails">
-          <label class="signin-check">
-            <input type="checkbox" checked={updates} onChange={(e) => setUpdates(e.currentTarget.checked)} />
-            <span>{EMAIL_BOXES.updates}</span>
-          </label>
-          <label class="signin-check">
-            <input type="checkbox" checked={offers} onChange={(e) => setOffers(e.currentTarget.checked)} />
-            <span>{EMAIL_BOXES.offers}</span>
-          </label>
-        </div>
-      )}
+      {emails && <EmailBoxes {...emails} />}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );

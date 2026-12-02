@@ -459,16 +459,17 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           <AccountData />
         </section>
       )}
-      {/* (Sign up's two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): the account's choices, shown greyed until we
-          send any email besides sign-in codes. Nothing hidden: a guest sees them greyed too, at sign-up's defaults.) */}
+      {/* (The two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): a signed-in account's choices, changed here (the privacy
+          policy says so: the #1130 review's 5). Nothing hidden: a guest sees them greyed, at sign-up's defaults (the first ticked only in
+          the US). Never made: both off.) */}
       {config?.accounts && u && (
         <section class="fd-section">
           <h2 class="fd-label">EMAIL</h2>
-          <Toggle title="Account and game updates" checked={u.signedIn ? (profile?.emails?.updates ?? true) : true} disabled onChange={(on) => void saveEmailChoices({ updates: on })}>
+          <Toggle title="Account and game updates" checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
             Your account, fair play (like points returned after a cheater is caught) and game updates.
           </Toggle>
-          <Toggle title="Events, sponsors and offers" checked={u.signedIn ? (profile?.emails?.offers ?? false) : false} disabled onChange={(on) => void saveEmailChoices({ offers: on })} />
-          <p class="fd-note">Email alerts are coming soon. We always email sign-in codes and decisions about your account, such as a ban.</p>
+          <Toggle title="Events, sponsors and offers" checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />
+          <p class="fd-note">We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban.</p>
         </section>
       )}
 

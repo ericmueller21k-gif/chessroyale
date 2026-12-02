@@ -165,7 +165,8 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM engine_calls WHERE user_id = ?", u.id)],
   },
   {
-    // A guest's one public 50 v 50 a day (guest-crowd.ts, Dec 2): the days it played one, in which lobby and when (kept GUEST.keepDays).
+    // A guest's one public 50 v 50 a day (guest-crowd.ts, Dec 2): the days it played one, in which lobby and when (kept GUEST.keepDays). The
+    // device's own row of that day stays until it's purged: it names no account, and the day stays used on the device.
     name: "guestCrowd",
     tables: ["guest_crowd"],
     export: async (sql, u) => ({ days: await guestCrowdDownload(sql, u.id) }),

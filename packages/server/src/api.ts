@@ -155,13 +155,14 @@ export function ageAnswer(request: Request): "ok" | "under" | null {
  */
 const ageOk = () => cookie(AGE_COOKIE, "ok", AGE_GATE.answerMinutes * 60);
 /**
- * Sign up's email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md), sent with the sign-up's start (the email code's, Google's)
- * and carried to the sign-in that makes the account ("10": account email yes, offers no), as long as the age answer lasts. HttpOnly; the
- * account keeps them (setEmailChoices), only one that never made them.
+ * The email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md), sent with the request that makes the account: the email code's
+ * check (its body), or Google's start (`?emails=10`, kept in this cookie for the callback as long as the age answer lasts: account email
+ * yes, offers no). A sign-in that waited for the age question sends the boxes shown with it when it goes again. HttpOnly; the account
+ * keeps them (setEmailChoices), only one that never made them.
  */
 const EMAILS_COOKIE = "hc_emails";
 const emailsCookie = (v: string) => cookie(EMAILS_COOKIE, v, AGE_GATE.answerMinutes * 60);
-/** Sign up's boxes as the email start sends them ({updates, offers}, two booleans), as the cookie keeps them ("10"); else null. */
+/** The boxes as the email code's check sends them ({updates, offers}, two booleans), as the cookie keeps them ("10"); else null. */
 const signUpChoices = (e: unknown): string | null => {
   const c = e as { updates?: unknown; offers?: unknown } | null;
   return c && typeof c.updates === "boolean" && typeof c.offers === "boolean" ? `${c.updates ? 1 : 0}${c.offers ? 1 : 0}` : null;
@@ -254,7 +255,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const google = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   const email = !!env.RESEND_API_KEY;
   // (`testSwitches`: TEST_SWITCHES is on here, so the app honors its test switches for everyone: local, e2e, staging.
-  // `age`: this device's answer to the age question, once it has one.)
+  // `age`: this device's answer to the age question, once it has one. `updatesTicked`: the first email box starts ticked, only where
+  // Cloudflare places the request in the US (CAN-SPAM); everywhere else both start unticked (Canada's CASL, the EU's and UK's rules).
+  // docs/decisions/2026-12-02-email-choices.md.)
   if (path === "/api/auth/config") {
     const age = ageAnswer(request);
     return json({
@@ -264,6 +267,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       onlineNeedsSignIn: !!env.DB && signInRequired(env),
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
       ...(age ? { age } : {}),
+      ...(countryOf(request) === "US" ? { updatesTicked: true } : {}),
     });
   }
   if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
@@ -393,15 +397,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
    * Switches the browser to `user` (a new session) and answers with `body` or a redirect. Every sign-in comes through
    * the age gate: either this device `answered` "old enough" just before (the account keeps that its holder said so, and the
    * answer is used up, so a sign-in into an account that hasn't answered asks again), or the account had answered already
-   * (signInIfAnswered).
+   * (signInIfAnswered). `choices`: the email boxes sent with the email code's check ("10"); none, Google's (its start kept them in a cookie).
    */
-  const signInAs = async (user: User, answered: boolean, redirect?: string) => {
+  const signInAs = async (user: User, answered: boolean, redirect?: string, choices?: string | null) => {
     const headers = new Headers({ "cache-control": "no-store" });
     if (answered) {
       await markAgeOk(sql, user.id, now);
       headers.append("set-cookie", cookie(AGE_COOKIE, "", 0));
-      // (Sign up's email choices, carried with the answer: kept only by an account that never made them.)
-      const emails = emailChoicesOf(readCookie(request, EMAILS_COOKIE));
+      // (The email boxes: kept only by an account that never made them.)
+      const emails = emailChoicesOf(choices ?? readCookie(request, EMAILS_COOKIE));
       if (emails) await setEmailChoices(sql, user.id, emails, true);
       if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
     }
@@ -478,7 +482,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const { email: raw, emails } = (await request.json().catch(() => ({}))) as { email?: unknown; emails?: unknown };
+    const { email: raw } = (await request.json().catch(() => ({}))) as { email?: unknown };
     const address = cleanEmail(raw);
     if (!address) return json({ message: "That doesn't look like an email address." }, 400);
     const started = await startEmailCode(sql, address, now);
@@ -495,20 +499,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
-    // (An answer starts its time again, so it outlasts the code; with it, Sign up's email boxes, for the account the code makes.)
-    if (ageAnswer(request) !== "ok") return json({ ok: true });
-    const again = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
-    again.append("set-cookie", ageOk());
-    const choices = signUpChoices(emails);
-    if (choices) again.append("set-cookie", emailsCookie(choices));
-    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: again });
+    // (An answer starts its time again, so it outlasts the code.)
+    return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown; emails?: unknown };
     const address = cleanEmail(b.email);
     if (!address || typeof b.code !== "string") return json({ message: "Enter the 6-digit code." }, 400);
     // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
@@ -531,7 +530,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
     const user = answered ? await signInWithIdentity(sql, current, "email", address, {}, now) : await signInIfAnswered(sql, current, "email", address, {}, now);
     // (The account went between the two reads: asked first, and the code's used: the finish fails and the player sends a new code.)
-    return user ? signInAs(user, answered) : askAgeFirst();
+    // (The email boxes, sent with this check: kept by the account it makes.)
+    return user ? signInAs(user, answered, undefined, signUpChoices(b.emails)) : askAgeFirst();
   }
 
   // ---- Google (behind the age gate too: a device that's too young goes back to the page; one that hasn't answered is asked when it
@@ -553,8 +553,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const headers = new Headers({ location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`, "cache-control": "no-store" });
     headers.append("set-cookie", cookie(STATE_COOKIE, state, 600));
     headers.append("set-cookie", cookie(NEXT_COOKIE, safeNext(url.searchParams.get("next")), 600));
-    // (An answer starts its time again, so it outlasts the trip to Google; with it, Sign up's email boxes (`?emails=10`), for the account
-    // the callback makes.)
+    // (An answer starts its time again, so it outlasts the trip to Google; with it, the email boxes (`?emails=10`), for the account the
+    // callback makes.)
     if (ageAnswer(request) === "ok") headers.append("set-cookie", ageOk());
     const choices = emailChoicesOf(url.searchParams.get("emails")) ? url.searchParams.get("emails")! : null;
     if (ageAnswer(request) === "ok" && choices) headers.append("set-cookie", emailsCookie(choices));

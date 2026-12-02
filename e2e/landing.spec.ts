@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { AGE_STEP_LINE, GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
@@ -213,6 +213,12 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, Party, rank
     await page.locator(".fd-side").getByRole("button", { name: "Chess Town" }).click();
     await promptShown(page, "the side menu's Chess Town");
   }
+  // Your profile's Open locker: greyed too, the prompt (the #1130 review's 8).
+  await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
+  const locker = page.getByRole("button", { name: "Open locker" });
+  await expect(locker).toHaveClass(/guest-locked/);
+  await locker.click();
+  await promptShown(page, "Open locker");
   // An address that opens the shop or the town: home, with the prompt.
   await page.goto("/shop");
   await promptShown(page, "/shop");
@@ -283,25 +289,63 @@ test("a guest's 50 v 50 refused by the server (played today on this device): the
   await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
 });
 
-test("Sign up's email boxes (Dec 2): under its ways in, the first ticked and the second not, sent with the email's code", { tag: "@phone-only" }, async ({ page }) => {
-  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
-  const sent: unknown[] = [];
-  await page.route("**/api/auth/email/start", (r) => (sent.push(r.request().postDataJSON()), r.fulfill({ json: { ok: true } })));
-  await page.goto("/");
-  // Sign in has none.
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-  await page.getByLabel("Birth month").selectOption({ label: "March" });
-  await page.getByLabel("Birth year").selectOption(String(new Date().getFullYear() - 30));
-  await page.getByRole("button", { name: "Continue" }).click();
+test("the email boxes (Dec 2): Sign up's under its ways in, and the age question's when a new account signs in from Sign in; the first ticked only in the US; sent with the code's check", { tag: "@phone-only" }, async ({ page }) => {
+  let config: object = { ...signInOn, updatesTicked: true };
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: config }));
+  const starts: unknown[] = [];
+  const checks: unknown[] = [];
+  await page.route("**/api/auth/email/start", (r) => (starts.push(r.request().postDataJSON()), r.fulfill({ json: { ok: true } })));
+  // (The code's check: from Sign in, the first asks the age question, as the server does for an email new to us; then it fails, which
+  // keeps the page where it is.)
+  let askFirst = false;
+  await page.route("**/api/auth/email/verify", (r) => {
+    checks.push(r.request().postDataJSON());
+    return askFirst && checks.length === 1 ? r.fulfill({ status: 403, json: { message: AGE_STEP_LINE, askAge: true } }) : r.fulfill({ status: 400, json: { message: "That code didn't work." } });
+  });
   const updates = page.getByRole("checkbox", { name: /^Email me about my account, fair play/ });
   const offers = page.getByRole("checkbox", { name: "Email me about events, sponsors and offers." });
+  const born = async () => {
+    await page.getByLabel("Birth month").selectOption({ label: "March" });
+    await page.getByLabel("Birth year").selectOption(String(new Date().getFullYear() - 30));
+  };
+  const code = async (address: string, button: string) => {
+    await page.getByLabel("Email", { exact: true }).fill(address);
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByLabel("6-digit code").fill("123456");
+    await page.getByRole("button", { name: button, exact: true }).click();
+  };
+  // In the US: Sign in has none; Sign up asks the question, then shows them under its ways in, the first ticked.
+  await page.goto("/");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await born();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(updates).toBeChecked();
   await expect(offers).not.toBeChecked();
   await offers.check();
-  await page.getByLabel("Email", { exact: true }).fill("guest@example.com");
-  await page.getByRole("button", { name: "Email me a code" }).click();
-  await expect.poll(() => sent).toEqual([{ email: "guest@example.com", emails: { updates: true, offers: true } }]);
+  await code("guest@example.com", "Sign up");
+  await expect.poll(() => checks).toEqual([{ email: "guest@example.com", code: "123456", emails: { updates: true, offers: true } }]);
+  expect(starts).toEqual([{ email: "guest@example.com" }]);
+  // Elsewhere, from Sign in with an email new to us: the server asks the question, the boxes show with it, both unticked, and the
+  // check goes again with them (the #1130 review's 2 and 3).
+  config = { ...signInOn };
+  askFirst = true;
+  checks.length = 0;
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await code("new@example.com", "Sign in");
+  await expect(page.getByRole("heading", { name: AGE_STEP_LINE })).toBeVisible();
+  await expect(updates).not.toBeChecked();
+  await expect(offers).not.toBeChecked();
+  await updates.check();
+  await born();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect.poll(() => checks).toEqual([
+    { email: "new@example.com", code: "123456" },
+    { email: "new@example.com", code: "123456", emails: { updates: true, offers: false } },
+  ]);
 });
 
 test("the sign-up prompt once after a guest's first finished game, then never again on this device", { tag: "@phone-only" }, async ({ page }) => {

@@ -345,8 +345,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Residents (Nov 25, 2026; residents.ts): 1 for an account the residents program plays (a dummy email at resident.hunchess). Unlike
   // `test`, it counts on rankings and in name search; fair play records it but never opens a case for it (fairplay.ts). NULL for everyone else.
   { table: "users", column: "resident", type: "INTEGER" },
-  // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): `email_updates` 1 yes, 0 no, NULL never
-  // asked (reads as yes, sign-up's default); `email_offers` 1 yes, 0 or NULL no. Sign-in codes and security notices go regardless.
+  // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): 1 yes, 0 no, NULL never made (reads as
+  // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
   { table: "users", column: "email_updates", type: "INTEGER" },
   { table: "users", column: "email_offers", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
@@ -812,7 +812,7 @@ async function signIn(
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
         // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
-        ...guestCrowdDeletes(current.id, true),
+        ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
@@ -1169,8 +1169,8 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     })),
     ...(chatMod ? { chatMod } : {}),
     chatOn,
-    // (The email choices made at sign-up, Dec 2: a signed-in account's. Never asked: account email on, offers off.)
-    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates !== 0, offers: chatOnRow?.email_offers === 1 } } : {}),
+    // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
+    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
   };
 }
 

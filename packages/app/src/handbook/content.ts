@@ -356,7 +356,7 @@ function xp(src: HandbookSources): HandbookSection {
     title: "XP, quests and coins",
     body: `
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
-- **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, XP included.
+- **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.

@@ -685,8 +685,10 @@ export class Lobby extends DurableObject<Env> {
     const modeSeat = joining && attached?.userId && !attached.crowdGuest ? await this.readModeSeat(attached.userId) : null;
     // A guest's seat in a matchmade 50 v 50 claims today's game for the device and the guest (Dec 2, guest-crowd.ts), before the lobby is
     // touched as above: one lobby a day; this one again (a reload, another tab) is the same game. A claim that fails to read or write lets
-    // them in (logged), as a ban check that fails does.
-    const crowdKey = msg.t === "hello" && attached?.crowdGuest && attached.userId && this.env.DB ? { uid: attached.userId, device: attached.crowdGuest.device } : null;
+    // them in (logged), as a ban check that fails does. Back to a seat they hold here (a reconnect), nothing is claimed: the game was
+    // claimed as they sat down, and after the XP day turns (08:00 UTC) a claim would take the new day's game (the #1130 review's 6).
+    const holds = !!attached?.userId && this.record.humans.some((h) => this.record!.accounts?.[h.id] === attached.userId);
+    const crowdKey = msg.t === "hello" && attached?.crowdGuest && attached.userId && this.env.DB && !holds ? { uid: attached.userId, device: attached.crowdGuest.device } : null;
     const claim = crowdKey
       ? await claimGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch((e: unknown) => {
           console.log(`lobby ${this.record?.code}: a guest's 50 v 50 claim failed (${String(e)}): let in`);

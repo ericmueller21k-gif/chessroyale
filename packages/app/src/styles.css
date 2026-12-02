@@ -4280,7 +4280,7 @@ button.history-label {
 .signin-msg {
   margin: 0;
 }
-/* Sign up's two email boxes (Dec 2), under its ways in: a box and its words, the words wrapping beside it. */
+/* The two email boxes (Dec 2), under whatever can make an account next: a box and its words, the words wrapping beside it. */
 .signin-emails {
   display: grid;
   gap: 6px;

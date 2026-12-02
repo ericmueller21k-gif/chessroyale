@@ -86,10 +86,8 @@ export async function purgeGuestCrowd(sql: Sql, now: number): Promise<void> {
 export const guestCrowdDownload = (sql: Sql, uid: string) => sql.all<{ day: number; code: string; at: number }>("SELECT day, code, at FROM guest_crowd WHERE who = ? ORDER BY day", `u:${uid}`);
 
 /**
- * Deleting the account: its claims, and the device's claims of the same games (nothing left that ties the device to the account). A
- * guest joining an account (`merge`): its own claims only, as nothing may stay under the guest's id; the device's day stays used.
+ * The account's own claims, as it's deleted or a guest joins an account (`merge`). The device's claim stays: it names no account, the
+ * day stays used on that device (a guest who deletes their account doesn't get the day back: the #1130 review's 1), and purgeGuestCrowd
+ * removes it after GUEST.keepDays.
  */
-export const guestCrowdDeletes = (uid: string, merge = false): Stmt[] => [
-  ...(merge ? [] : [stmt("DELETE FROM guest_crowd WHERE who LIKE 'd:%' AND (day, code) IN (SELECT day, code FROM guest_crowd WHERE who = ?)", `u:${uid}`)]),
-  stmt("DELETE FROM guest_crowd WHERE who = ?", `u:${uid}`),
-];
+export const guestCrowdDeletes = (uid: string): Stmt[] => [stmt("DELETE FROM guest_crowd WHERE who = ?", `u:${uid}`)];

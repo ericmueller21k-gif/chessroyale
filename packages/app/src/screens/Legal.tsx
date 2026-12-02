@@ -109,10 +109,10 @@ export function Privacy() {
         <li>Guests play without signing in, so we never get their email.</li>
         <li>
           We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
-          send only if you agreed: news about your account, fair play and game updates (on unless you untick it when you sign up), and
-          events, sponsors and offers (off unless you tick it).
-          You can change both in Settings, and every one of those emails has a link to stop them. We never share or sell your email
-          address, and sponsors' offers come from us.
+          send only if you agreed, in one of two boxes we show as you sign up: news about your account, fair play and game updates, and
+          news about events, sponsors and offers. In the US the first box starts ticked, and everywhere else both start unticked. You can
+          change both in Settings, and every one of those emails has a link to stop them. We never share or sell your email address, and
+          sponsors' offers come from us.
         </li>
         <li>You can download your data or delete your account at any time in Settings.</li>
       </ul>
@@ -138,9 +138,9 @@ export function Privacy() {
       />
       <Item
         title="A guest's 50 v 50"
-        what={<p>If you play 50 v 50 as a guest, the day you played and the random identifier stored in your browser.</p>}
+        what={<p>If you play 50 v 50 as a guest, the day and match you played, your guest account and the random identifier stored in your browser.</p>}
         why="to let each device play one 50 v 50 a day before signing up."
-        kept={`${GUEST.keepDays} days.`}
+        kept={`up to ${GUEST.keepDays + 1} days.`}
       />
       <Item
         title="Online status"
@@ -347,7 +347,9 @@ export function Privacy() {
         <li>
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
           so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
-          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes.
+          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
+          played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
+          the day's game stays used.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
