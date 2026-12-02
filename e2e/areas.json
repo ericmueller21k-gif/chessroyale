@@ -131,6 +131,7 @@
     "docs/**",
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
+    ".github/workflows/batch.yml",
     "reports/**",
     "scripts/**",
     "engine/**",
@@ -833,6 +834,10 @@
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
+    },
+    "guests' limits and the sign-up prompt (Dec 2)": {
+      "paths": ["packages/app/src/components/SignUpPrompt.tsx", "packages/app/src/signup-prompt.ts", "packages/server/src/guest-crowd.ts"],
+      "specs": ["e2e/landing.spec.ts"]
     },
     "accounts' data (export, delete)": {
       "paths": ["packages/app/src/components/AccountData.tsx"],

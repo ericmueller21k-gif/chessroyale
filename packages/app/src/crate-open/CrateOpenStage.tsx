@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { tierInfo, type ItemTier } from "@chessroyale/core";
 import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
+import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, type Timeline } from "./timeline.ts";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -84,7 +85,12 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
     place();
     root.current?.focus({ preventScroll: true });
     addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
+    // (The town and the shop rooms under it draw no frames while it's up, whichever screen it was opened from: cover.ts, Dec 2.)
+    const release = holdOpening();
+    return () => {
+      removeEventListener("resize", place);
+      release();
+    };
   }, []);
   // (A wheel or a drag on it moves nothing, under it or in it.)
   const still = (e: Event) => e.preventDefault();

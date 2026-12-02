@@ -135,6 +135,9 @@ const scrollOf = (p: Page) => p.locator(".tc-log").evaluate((el) => ({ top: el.s
  * The other players' towns in this browser (Bo's, a guest's) are held while it loads, then let go: every page here shares one software
  * GPU, and two towns drawing every frame starve a third's loading uploads (Nov 16, #747's red: the guest's town took 20 to 26 s on a
  * quiet machine, on main as on the branch, and over 40 s on CI beside another worker's town; held, 6 s).
+ * A bystander's town (`another`) stays held once it has loaded: nothing of it but its chat is looked at, and three towns drawing every
+ * frame made every step of a three-player test take 2 s and a click up to 10 (main e293eae6, the name menu's test at its 180 s limit on
+ * both tries, 2.9 min when it passed).
  */
 async function open(page: Page, query = "", sky = "day") {
   const others = (page.context().browser()?.contexts() ?? []).flatMap((c) => c.pages()).filter((p) => p !== page && !p.isClosed());
@@ -143,10 +146,11 @@ async function open(page: Page, query = "", sky = "day") {
     await page.goto(`/town?sky=${sky}&townroom=${room}${query}`);
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   } finally {
-    await Promise.all(others.map(townLetGo));
+    await Promise.all(others.filter((p) => !bystanders.has(p)).map(townLetGo));
   }
   await page.waitForFunction(() => typeof (window as any).__townSay === "function");
   await page.evaluate(() => (window as any).__townChatter(false));
+  if (bystanders.has(page)) await page.evaluate(() => (window as any).__townHold(true));
 }
 
 /**
@@ -164,10 +168,14 @@ async function openSignedIn(page: Page, admin = false) {
   return id;
 }
 
-/** Another player on a device like this project's (a phone or a computer). */
+/** The pages `another` opened: other players there for the chat alone, whose towns `open` holds once loaded. */
+const bystanders = new WeakSet<Page>();
+/** Another player on a device like this project's (a phone or a computer): a bystander, its town held once open (`open`). */
 async function another(browser: Browser, phone: boolean) {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  return ctx.newPage();
+  const p = await ctx.newPage();
+  bystanders.add(p);
+  return p;
 }
 
 /** Whether this page is a touch screen (the phone project's): a tap is a finger, else the mouse. */

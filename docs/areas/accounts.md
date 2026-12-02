@@ -6,6 +6,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 
 - **Guest by default.** The first visit makes a guest account with a session cookie (`hc_session`, HttpOnly, 365
   days). Guests get a profile and stats too.
+- **What a guest may play** (Dec 2; [guest limits](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, the first 3 bosses, bots and
+  one public 50 v 50 per device and guest per XP day (`guest-crowd.ts`, table `guest_crowd`, claimed as a seat is taken; GET `/api/me`'s
+  `guest.crowdPlayed`). The shop's writes, the town, the tower and other bosses' results answer `{message, signUp}`; the app greys them and
+  opens the sign-up prompt (`signup-prompt.ts`). Deleting an account erases its own rows; the device's stays until the purge.
+  **Email choices** ([note](../decisions/2026-12-02-email-choices.md)): two boxes wherever the next step can make an account (the ways in
+  once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
+  US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
+  signed-in account. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
 - **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
   and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
   uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the

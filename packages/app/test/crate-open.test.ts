@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CRATE_OPEN, TIERS } from "@chessroyale/core";
 import { STRIPS, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
 import { CRATE_SOUNDS, TIER_SOUNDS, crateSound, renderCues } from "../src/crate-open/sounds.ts";
+import { holdOpening, onOpeningUp, openingUp } from "../src/crate-open/cover.ts";
 
 /** The crate opening (Nov 24; docs/decisions/2026-11-24-crate-open-build.md): its timeline, its clicks and its sounds. */
 describe("the crate opening", () => {
@@ -105,5 +106,25 @@ describe("the crate opening", () => {
     expect(sting("common")).toBeLessThan(sting("rare"));
     expect(sting("rare")).toBeLessThan(sting("legendary"));
     expect(sting("legendary")).toBeLessThan(sting("mythic"));
+  });
+});
+
+/** What's under an opening (Dec 2; cover.ts): the town and the shop rooms are told as the first opening comes up and the last closes. */
+describe("the opening's cover", () => {
+  it("says up once for openings that overlap, down once when the last closes, and a release twice counts once", () => {
+    const said: boolean[] = [];
+    const off = onOpeningUp((on) => said.push(on));
+    expect(openingUp()).toBe(false);
+    const a = holdOpening();
+    const b = holdOpening();
+    expect([openingUp(), said]).toEqual([true, [true]]);
+    a();
+    a();
+    expect([openingUp(), said]).toEqual([true, [true]]);
+    b();
+    expect([openingUp(), said]).toEqual([false, [true, false]]);
+    off();
+    holdOpening()();
+    expect(said).toEqual([true, false]);
   });
 });

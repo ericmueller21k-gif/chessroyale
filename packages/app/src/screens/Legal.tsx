@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, LEAVES, OPS, RANKED_1V1, SUPPORT_EMAIL } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, RANKED_1V1, SUPPORT_EMAIL } from "@chessroyale/core";
 
 /**
  * The privacy policy and the terms of service, the HunChess Handbook's last two sections (screens/Handbook.tsx; /privacy and /terms
@@ -106,8 +106,14 @@ export function Privacy() {
       <h3>In short</h3>
       <ul>
         <li>There are no ads, no ad tracking and no analytics services, and we never sell your data.</li>
-        <li>Guests play solo without signing in, so we never get their email.</li>
-        <li>We use your email to sign you in and for fair-play notices, never for newsletters.</li>
+        <li>Guests play without signing in, so we never get their email.</li>
+        <li>
+          We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
+          send only if you agreed, in one of two boxes we show as you sign up: news about your account, fair play and game updates, and
+          news about events, sponsors and offers. In the US the first box starts ticked, and everywhere else both start unticked. You can
+          change both in Settings, and every one of those emails has a link to stop them. We never share or sell your email address, and
+          sponsors' offers come from us.
+        </li>
         <li>You can download your data or delete your account at any time in Settings.</li>
       </ul>
 
@@ -116,8 +122,9 @@ export function Privacy() {
         title="Your account"
         what={
           <p>
-            Your account id, display name, icon and when you joined. If you sign in, your email address or Google account id, and that
-            you said you're {AGE_GATE.minAge} or older (never your birth date). We never take your name from Google or your email.
+            Your account id, display name, icon and when you joined. If you sign in, your email address or Google account id, that
+            you said you're {AGE_GATE.minAge} or older (never your birth date), and which emails you agreed to. We never take your name
+            from Google or your email.
           </p>
         }
         why="to run your account on every device you sign in on."
@@ -128,6 +135,12 @@ export function Privacy() {
         what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
         why="to sign you in and to stop abuse."
         kept="a sign-in for a year or until you sign out on that device; a code for about an hour."
+      />
+      <Item
+        title="A guest's 50 v 50"
+        what={<p>If you play 50 v 50 as a guest, the day and match you played, your guest account and the random identifier stored in your browser.</p>}
+        why="to let each device play one 50 v 50 a day before signing up."
+        kept={`up to ${GUEST.keepDays + 1} days.`}
       />
       <Item
         title="Online status"
@@ -336,7 +349,9 @@ export function Privacy() {
         <li>
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
           so the game's numbers stay right, and your ranked 1 v 1 games still kept, so your opponents' games stay whole. The record of
-          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes.
+          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
+          played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
+          the day's game stays used.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
@@ -376,7 +391,7 @@ export function Terms() {
 
       <h3>Your account</h3>
       <ul>
-        <li>Guests play solo. To play online, sign in with Google or with a code we email you.</li>
+        <li>Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we email you.</li>
         <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
       </ul>
