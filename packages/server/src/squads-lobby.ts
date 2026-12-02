@@ -2058,11 +2058,14 @@ export class SquadsCore {
     );
   }
 
-  /** Their result is written: placed (their squad's, or resigning) and no longer waiting in the queue. */
+  /**
+   * Their result is written: placed (their squad's, or resigning) and no longer waiting in the queue. A `rankOnly` entry doesn't count:
+   * its reward and picks are written, only its rank waits (the delta review's N1).
+   */
   private resultWritten(id: string): boolean {
     const sq = this.squadOf(id);
     const placed = (!!sq && this.r.placed[sq.id] !== undefined) || this.human(id)?.leftAs?.how === "resigned";
-    return placed && !this.r.rewardQueue.some((r) => r.playerId === id);
+    return placed && !this.r.rewardQueue.some((r) => r.playerId === id && !r.rankOnly);
   }
 
   // ---------------- A match's end ----------------
