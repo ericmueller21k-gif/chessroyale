@@ -95,8 +95,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   ledger op (`bonusLegs`; a retry answers the stored item and bonus, `openedBonus`). **A bonus crate never rolls a bonus** (Eric: "you
   can't just keep crating into other crates"): it's held under its crate's id with a `bonus:` prefix (`series_crates` "bonus:winter-1",
   a `boss_crates` row "bonus:boss-tiger"; no migration: the ledger, a guest's sign-in, erasing and the download carry it as any crate);
-  holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's page:
-  "You have 2 (1 bonus)". **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
+  holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's row
+  in the Crates tab: "You have 2 (1 bonus)" (on the crate's page until Dec 2). **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
   `crate-open/`, `BonusCard` in Crates.tsx; its beats `BONUS` in `timeline.ts`): "BONUS!", the crate (a boss crate's with its token),
   its name, "+1 crate key", OK (back to the item's card; the item's stage dims and its buttons are inert meanwhile and `BONUS.calmMs`,
   300 ms, after OK, so a double tap on OK, which sits over "Open another", opens nothing; the dialog takes the focus and gives it back to
@@ -237,7 +237,18 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     counts the drops).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
-- **A crate's page** (Nov 27; [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): "▶ Open" sits right under the crate, its box's width (a Welcome Crate's too); a tap on an openable crate's art asks "Open this crate?" first (`Confirm`, MatchMenu; Cancel, Escape or a tap outside closes it, Open starts the opening as the button does); "Colors and purity" opens by default and stays closed once closed (`hunchess-crate-colors-closed`). Test: `e2e/shop.spec.ts` ("a crate page (Nov 27)").
+- **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
+  Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
+  Welcome Crate's) is a dark stage in the crate's own color (`ROOM_TINT`, `BOSS_ROOM_TINT` in Crates.tsx; the same in light mode): the
+  crate's art, larger, with a spotlight, rays, a glow and three twinkling sparkles (`RoomStage`, CSS only), "‹ Crates" in its corner; the
+  name; a gold "▶ Open · 1 key" ("▶ Open" for a boss crate), greyed with its reason under the label when it can't open (no "You have N":
+  the Crates tab's rows say it); **What's inside** (`CrateInside`): a row per tier (its boxes, then the Transcendent spin), each with its
+  gem, chance and item count, a tap opening its items beneath as tiles by tier then name (a spin's tiles each say their chance, as they
+  aren't even), a tile's tap the preview; then two closed rows, "Bonus crates · 25%" (opening to the bonus odds line, the
+  Handbook's words) and "Colors and purity". Every section starts closed and nothing is
+  stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first. Closed, it fits a
+  390 × 844 phone and, with a smaller stage under 760 px of height, a 360 × 740 one. The Welcome Crate's page keeps its rides list under
+  the stage. Test: `e2e/shop.spec.ts` ("a crate page (Dec 2)").
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
   [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: Keys × N and Crates × N; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
