@@ -29,9 +29,11 @@
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
  * (the devices' numbers only: the floor). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
  * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
- * S3, two draws of the people for every number; DUEL_SEED one).
+ * S3, two draws of the people for every number; DUEL_SEED one). On GitHub's runners (Eric, Dec 2: long runs never on one box): SHARD=i/N
+ * plays every N-th career (each seeded by its draw, pool and place) and writes its scorings to DUEL_SHARD_OUT; DUEL_MERGE=<dir> joins the
+ * shards' files into the same report one box writes.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import {
@@ -76,6 +78,13 @@ const LONG_GAMES = 100;
 const SEEDS = (process.env.DUEL_SEEDS ?? process.env.DUEL_SEED ?? "1201,1202").split(",").map(Number);
 let draw = mulberry32(SEEDS[0]!);
 const rng = () => draw();
+/**
+ * Every career draws from its own stream, seeded by its draw, pool and place, so a shard of the careers (SHARD=i/N, on GitHub's runners)
+ * plays each exactly as one box does, and the merge (DUEL_MERGE=<dir>) gives the same report.
+ */
+const seedCareer = (seed: number, shape: string, idx: number) => {
+  draw = mulberry32((Math.imul(seed + ["long", "short", "mix"].indexOf(shape), 0x9e3779b1) ^ Math.imul(idx + 1, 0x85ebca6b)) >>> 0);
+};
 const rand = randUint(rng);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const D = FAIRPLAY.duel;
@@ -603,11 +612,29 @@ const N_CHEAT = Math.round(PLAYERS / 2);
 const HELD_X = Number(process.env.DUEL_HELD_X ?? 1);
 const GROUPS = process.env.DUEL_GROUPS ? new Set(process.env.DUEL_GROUPS.split(",")) : null;
 const countOf = (k: Kind) => (k.group === "cheat" || k.group === "cheatTop" || k.group === "climb" ? N_CHEAT : k.group === "held" || k.group === "heldMore" || k.group === "heldTop" ? Math.round(N_HONEST * HELD_X) : N_HONEST);
-const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: countOf(k) }, () => career(k, shape)));
-const all = SEEDS.flatMap((seed) => {
-  draw = mulberry32(seed);
-  return careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
-});
+// ---------------- Shards (GitHub's runners): SHARD=i/N plays every N-th career and writes its scores; DUEL_MERGE=<dir> joins them ----------------
+
+const SHARD = process.env.SHARD ? (process.env.SHARD.split("/").map(Number) as [number, number]) : null;
+/** A career's key (draw, pool, place): its scores in the shards' files are found by it. */
+const careerKey = new WeakMap<Career, string>();
+/** A pool's careers in order for every draw (only this shard's with SHARD; the merge plays them all again, which is cheap). */
+const careers = (kinds: Kind[], shape: Shape = "long") =>
+  SEEDS.flatMap((seed, si) => {
+    const out: Career[] = [];
+    let idx = 0;
+    for (const k of kinds)
+      for (let j = 0; j < countOf(k); j++, idx++) {
+        if (SHARD && (idx * SEEDS.length + si) % SHARD[1] !== SHARD[0]) continue;
+        seedCareer(seed, shape, idx);
+        const c = career(k, shape);
+        careerKey.set(c, `${seed}:${shape}:${idx}`);
+        out.push(c);
+      }
+    return out;
+  });
+const all = careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
+const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
+const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 console.log(`careers played in ${Math.round((Date.now() - t0) / 1000)} s`);
 
 // ---------------- The engine user's chances against the judge, fitted (duel.cheat) ----------------
@@ -793,7 +820,48 @@ const byKind = (subs: Scored[]) => {
   for (const s of subs) m.set(s.kind, [...(m.get(s.kind) ?? []), s]);
   return m;
 };
-const score = (subs: Career[], d: DuelSettings, deepOn = !NO_DEEP) => subs.map((c) => levels(c, d, deepOn));
+/** The deep read within Maia's range kept as the higher of the two (#1127 before its review's S2), scored beside settings.ts. */
+const HIGHER_D: DuelSettings = { ...D, deep: { ...D.deep, inRange: "higher" } };
+const inRangeGroup = (k: Kind) => k.group === "held" || k.group === "heldMore" || k.group === "cheat";
+const floorGroup = (k: Kind) => k.group === "cheatTop" || k.group === "heldTop";
+type ScoreRow = Pick<Scored, "levels" | "flagAt" | "how" | "checked" | "missZ">;
+/** Which scoring a call is: a set (by index), the devices' numbers alone (the floor), or HIGHER_D. */
+const variantOf = (d: DuelSettings, deepOn: boolean) => (!deepOn ? "floor" : d === HIGHER_D ? "higher" : `s${SETS.findIndex((s) => s.d === d)}`);
+/** The shards' scores (`key|variant`), read by the merge; a career and scoring they didn't hold is scored here. */
+const cached = new Map<string, ScoreRow>();
+let missed = 0;
+if (process.env.DUEL_MERGE) {
+  const dir = process.env.DUEL_MERGE.replace(/\/?$/, "/");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")))
+    for (const [k, row] of Object.entries(JSON.parse(readFileSync(dir + f, "utf8")) as Record<string, ScoreRow>)) cached.set(k, row);
+  console.log(`merged ${cached.size} careers' scores from ${dir}`);
+}
+const score = (subs: Career[], d: DuelSettings, deepOn = !NO_DEEP) =>
+  subs.map((c): Scored => {
+    const row = cached.get(`${careerKey.get(c)}|${variantOf(d, deepOn)}`);
+    if (row) return { ...c, ...row };
+    missed++;
+    return levels(c, d, deepOn);
+  });
+
+// (A shard: score its careers in every pool with every scoring the report reads, write them, stop. The merge reads them back above.)
+if (SHARD) {
+  const rows: Record<string, ScoreRow> = {};
+  const put = (c: Career, d: DuelSettings, deepOn: boolean) => {
+    const { levels: lv, flagAt, how, checked, missZ } = levels(c, d, deepOn);
+    rows[`${careerKey.get(c)}|${variantOf(d, deepOn)}`] = { levels: lv, flagAt, how, checked, missZ };
+  };
+  for (const c of all) {
+    for (const s of SETS) put(c, s.d, !NO_DEEP);
+    if (floorGroup(c.kind)) put(c, SETS[0]!.d, false);
+    if (inRangeGroup(c.kind)) put(c, HIGHER_D, !NO_DEEP);
+  }
+  for (const c of [...careers(shortKinds, "short"), ...careers(mixKinds, "mix")]) put(c, SETS[0]!.d, !NO_DEEP);
+  const file = process.env.DUEL_SHARD_OUT ?? `${root}reports/fairplay-duel-shard-${SHARD[0]}.json`;
+  writeFileSync(file, JSON.stringify(rows));
+  console.log(`shard ${SHARD[0]}/${SHARD[1]}: ${Object.keys(rows).length} scorings in ${Math.round((Date.now() - t0) / 1000)} s -> ${file}`);
+  process.exit(0);
+}
 /** Honest flags per 1,000 within their career (30 games, an improver's 100), for a group. */
 function honestRate(scored: Scored[], group: Kind["group"]): { rate: number; worst: number; worstName: string; fast: number } {
   const g = scored.filter((s) => s.kind.group === group);
@@ -957,7 +1025,7 @@ out();
 const tops = [...bk.entries()].filter(([k]) => k.group === "heldTop");
 const topNames = TOP_RATINGS.map((r) => `Engine every move, settled at ${r}`);
 const topCheats = [...bk.entries()].filter(([k]) => k.group === "cheatTop");
-const floorKinds = KINDS.filter((k) => k.group === "cheatTop" || k.group === "heldTop");
+const floorKinds = KINDS.filter(floorGroup);
 const floor = byKind(score(all.filter((c) => floorKinds.includes(c.kind)), set.d, false));
 out("## Past Maia's range");
 out();
@@ -1021,9 +1089,7 @@ out();
 
 // The deep read within Maia's range (the #1127 review's S2): "replace" (settings.ts) against "higher" (#1127 before), the same careers.
 {
-  const higherD: DuelSettings = { ...D, deep: { ...D.deep, inRange: "higher" } };
-  const inRangeKinds = all.filter((c) => c.kind.group === "held" || c.kind.group === "heldMore" || c.kind.group === "cheat");
-  const hi = byKind(score(inRangeKinds, higherD));
+  const hi = byKind(score(all.filter((c) => inRangeGroup(c.kind)), HIGHER_D));
   const honestKind = (k: Kind) => k.group === "held" || k.group === "heldMore";
   const cell = (k: Kind, x: Scored[]) => (honestKind(k) ? range(flagged(x), x.length) : `${pct(within(x, 5))} / ${pct(within(x, 30))}`);
   out("## The deep read within Maia's range");
@@ -1112,9 +1178,7 @@ for (const [k, x] of bk) {
 out();
 
 // Short games and varied lengths (held-out people as the honest ones).
-const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
 const shortSc = score(careers(shortKinds, "short"), set.d);
-const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 const mixSc = score(careers(mixKinds, "mix"), set.d);
 out("## Short games, and games of every length");
 out();
@@ -1243,5 +1307,5 @@ lines.splice(
   "",
 );
 writeFileSync(process.env.DUEL_OUT ?? root + "reports/fairplay-duel.md", lines.join("\n") + "\n");
-console.log(`reports/fairplay-duel.md written in ${Math.round((Date.now() - t0) / 1000)} s`);
+console.log(`reports/fairplay-duel.md written in ${Math.round((Date.now() - t0) / 1000)} s${process.env.DUEL_MERGE ? `; ${missed} scorings weren't in the shards' files (scored here)` : ""}`);
 void duelHonest;
