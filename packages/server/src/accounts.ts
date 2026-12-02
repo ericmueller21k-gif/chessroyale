@@ -644,7 +644,9 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
   const s = await sql.first<User & { expires_at: number }>(
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
   );
   if (!s || s.expires_at < now) return null;

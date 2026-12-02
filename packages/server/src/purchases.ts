@@ -1002,6 +1002,28 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     );
     if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
     if (p.status === "disputed" || (p.ref && (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", chargebackOpId(p.ref))))) return { ok: true, before: true };
+    if (p.status === "refunded" && p.ref) {
+      // (Refunded in full already, by the player or support: the bank takes the price back a second time and we accept the loss (Eric:
+      // never fight one). It's recorded and the purchase marked disputed, but it isn't a chargeback: no coins to take, no count, no
+      // hold, no message and never closing (the director's call, Dec 2; the review's finding 1). A part refund's dispute still counts.)
+      const opId = chargebackOpId(p.ref);
+      await sql.batch([
+        stmt(
+          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
+           SELECT ?, ?, ?, 'chargeback', ?, 0, ?, 'lost', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'refunded')
+           ON CONFLICT (op_id) DO NOTHING`,
+          opId,
+          p.session_id,
+          p.user_id,
+          p.cents,
+          dispute,
+          now,
+          p.session_id,
+        ),
+        disputed(p.session_id, cond("status = 'refunded' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId)),
+      ]);
+      return { ok: true, taken: 0, closed: false };
+    }
     const money = Math.max(0, p.cents - p.refunded_cents);
     const credited = p.status !== "unclaimed" && !!p.ref;
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUY_LINES, PAYMENTS, REFUND_LINES, shopItem } from "@chessroyale/core";
-import { buyItem, createGuest, ensureSchema, equipItem, grantReward, profile, shopState, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { buyItem, createGuest, createSession, ensureSchema, equipItem, grantReward, profile, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { handleOpsAdmin } from "../src/ops-admin.ts";
 import {
   answerBand,
   buyStatus,
@@ -30,6 +31,9 @@ import { memoryDb } from "./memory-db.ts";
  * chargeback takes the purchase's coins back (below zero if it must), the 2nd closes the account and its sign-in is refused; the quiet
  * flag's 3rd (refunds and chargebacks together) starts the hold.
  */
+
+// (The engine server is a Container, which needs the Workers runtime: the ops page, which holds support's refund route, imports it.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 // (The coin shop is free while SHOP_FREE is on: these buy with coins, so it's off unless a test turns it on, as shop-buy.test.ts does.)
 const shop = vi.hoisted(() => ({ free: false }));
@@ -82,6 +86,23 @@ const countsOf = (sql: Sql, id: string) =>
     id,
   );
 const earn = (sql: Sql, id: string, coins: number, now = T0) => grantReward(sql, id, coins, 0, undefined, now);
+/**
+ * The race probe (the review's finding 2): this Sql, but its first batch (a refund's write) runs `meanwhile` first, on the plain Sql, so
+ * that action lands between the refund's read and its write.
+ */
+function landsBetween(sql: Sql, meanwhile: () => Promise<unknown>): Sql {
+  let fired = false;
+  return {
+    ...sql,
+    async batch(statements) {
+      if (!fired) {
+        fired = true;
+        await meanwhile();
+      }
+      return sql.batch(statements);
+    },
+  };
+}
 /** The money side, recorded: every call, and Stripe's answer. */
 function money(ok = true) {
   const calls: Parameters<SendRefund>[0][] = [];
@@ -175,6 +196,34 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(m.calls).toHaveLength(1);
     expect(await coinsOf(sql, fi.id)).toBe(0);
     expect((await countsOf(sql, fi.id))?.refund_count).toBe(1);
+  });
+
+  it("a spend or an item return landing between the refund's read and its write: the refund reads again and gives back what's unspent then (never a throw, nothing stuck)", async () => {
+    const { sql } = await world();
+    // A spend meanwhile: 520 read as unspent, then 300 of them spent. The write's guard (the purchase's unspent coins and the wallet as
+    // read) refuses the stale 520; read again, the 220 left go back, priced as 220.
+    const ivy = await signedIn(sql, "ivy@example.com");
+    const a = await buy(sql, ivy, 520, "cs_test_ivy_1");
+    const m = money();
+    const spend = landsBetween(sql, async () => expect(await buyItem(sql, ivy.id, STORM, T0 + 1)).toMatchObject({ ok: true }));
+    expect(await refundCoins(spend, ivy.id, a, T0 + 2, m.send)).toEqual({ ok: true, coins: 220, cents: Math.floor((499 * 220) / 520), sent: true });
+    expect(await rowOf(sql, "cs_test_ivy_1")).toEqual({ remaining: 0, status: "part_refunded", refunded_cents: Math.floor((499 * 220) / 520) });
+    expect(await coinsOf(sql, ivy.id)).toBe(0);
+    expect((await shopState(sql, ivy.id)).owned).toContain(STORM);
+    expect(m.calls).toHaveLength(1);
+    expect(await ledgerMismatches(sql, ivy.id)).toEqual([]);
+    // An item return meanwhile: 220 read as unspent, then the item's 300 come back into the purchase. Read again, the whole pack goes
+    // back (all 520 coins, the whole price), so no bought coins are left in a purchase that can't be refunded again.
+    const jo = await signedIn(sql, "jo@example.com");
+    const b = await buy(sql, jo, 520, "cs_test_jo_1");
+    expect(await buyItem(sql, jo.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    const m2 = money();
+    const giveBack = landsBetween(sql, async () => expect(await returnItem(sql, jo.id, STORM, T0 + 2)).toEqual({ ok: true, coins: price(STORM) }));
+    expect(await refundCoins(giveBack, jo.id, b, T0 + 3, m2.send)).toEqual({ ok: true, coins: 520, cents: 499, sent: true });
+    expect(await rowOf(sql, "cs_test_jo_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 499 });
+    expect(await coinsOf(sql, jo.id)).toBe(0);
+    expect(m2.calls).toEqual([{ session: "cs_test_jo_1", paymentIntent: "pi_cs_test_jo_1", cents: 511, key: "cs_test_jo_1:coins" }]);
+    expect(await ledgerMismatches(sql, jo.id)).toEqual([]);
   });
 
   it("the money failing leaves the refund pending (the coins are off); the stand-in sends its own purchases' at once", async () => {
@@ -364,9 +413,47 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await closedSignIn(sql, "email", "pia@example.com")).toBe(true);
     expect(await closedSignIn(sql, "email", "qu@example.com")).toBe(false);
     expect(await closedSignIn(sql, "google", "g-sub-unknown", "pia@example.com")).toBe(true);
+    // A session made after the closing batch (a sign-in that passed closedSignIn just before it, an admin's test account, a resident)
+    // counts for nothing: a closed account's session never signs a request in (the review's finding 6).
+    const late = await createSession(sql, pia.id, T0 + 3);
+    expect(await userFromToken(sql, late, T0 + 4)).toBeNull();
+    expect((await userFromToken(sql, await createSession(sql, qu.id, T0 + 3), T0 + 4))?.id).toBe(qu.id);
     // (The sign-in's own refusal, through the whole Worker: ban-sign-in.test.ts, "a closed account can't sign in".)
     expect(await coinsOf(sql, qu.id)).toBe(200);
     expect(await countsOf(sql, qu.id)).toMatchObject({ chargebacks: 0, closed_at: null });
+  });
+
+  it("a dispute on a purchase refunded in full already (by the player or by support): recorded and marked disputed, but never a chargeback (no count, no hold, no message, never closing); once", async () => {
+    const { sql, db } = await world();
+    const vera = await signedIn(sql, "vera@example.com");
+    // Two packs refunded with the button, and a third by support, then the bank asked about each while "5 to 10 days" ran.
+    const [o1, o2, o3] = [await buy(sql, vera, 200, "cs_test_vera_1"), await buy(sql, vera, 200, "cs_test_vera_2"), await buy(sql, vera, 520, "cs_test_vera_3")];
+    expect(await refundCoins(sql, vera.id, o1, T0 + 1, money().send)).toMatchObject({ ok: true, coins: 200 });
+    expect(await refundCoins(sql, vera.id, o2, T0 + 2, money().send)).toMatchObject({ ok: true, coins: 200 });
+    expect(await claimRefund(sql, o3, T0 + 3, money().send)).toMatchObject({ ok: true, coins: 520 });
+    const before = await countsOf(sql, vera.id);
+    expect(before).toMatchObject({ refund_count: 3, chargebacks: 0, closed_at: null });
+    for (const [i, session] of ["cs_test_vera_1", "cs_test_vera_2", "cs_test_vera_3"].entries())
+      expect(await chargeback(sql, { paymentIntent: `pi_${session}` }, T0 + 10 + i, `dp_vera_${i}`)).toEqual({ ok: true, taken: 0, closed: false });
+    // Nothing counted: the refunds' own counts stand, no chargeback, the hold no longer than the refunds made it, the account open and
+    // signed in, and no message.
+    expect(await countsOf(sql, vera.id)).toEqual(before);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(vera.id)).toEqual({ n: 1 });
+    expect((await profile(sql, vera)).chargebackNotice).toBeUndefined();
+    expect(await closedSignIn(sql, "email", "vera@example.com")).toBe(false);
+    // Recorded: each purchase disputed, a chargeback row with the price the bank takes back again (lost: never fought), no coins.
+    for (const session of ["cs_test_vera_1", "cs_test_vera_2", "cs_test_vera_3"]) expect((await rowOf(sql, session))?.status).toBe("disputed");
+    expect(db.prepare("SELECT session_id, cents, coins, stripe_ref, status FROM refunds WHERE kind = 'chargeback' ORDER BY session_id").all()).toEqual([
+      { session_id: "cs_test_vera_1", cents: 199, coins: 0, stripe_ref: "dp_vera_0", status: "lost" },
+      { session_id: "cs_test_vera_2", cents: 199, coins: 0, stripe_ref: "dp_vera_1", status: "lost" },
+      { session_id: "cs_test_vera_3", cents: 499, coins: 0, stripe_ref: "dp_vera_2", status: "lost" },
+    ]);
+    expect(await coinsOf(sql, vera.id)).toBe(0);
+    expect(await ledgerMismatches(sql, vera.id)).toEqual([]);
+    // Once: the same event again changes nothing.
+    expect(await chargeback(sql, { session: "cs_test_vera_1" }, T0 + 20, "dp_vera_0")).toEqual({ ok: true, before: true });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM refunds WHERE kind = 'chargeback'").get()).toEqual({ n: 3 });
+    // (A part refund's dispute still counts: "after a refund of part of it", above.)
   });
 
   it("a deleted account's kept purchase: only its record (no ledger, no account), once", async () => {
@@ -421,6 +508,36 @@ describe("the email path: support refunds a purchase in full by the order number
     expect(await claimRefund(sql, o3, T0 + 2, money().send)).toEqual({ ok: true, coins: 0, cents: 199, sent: true });
     expect(await claimRefund(sql, o3, T0 + 3, money().send)).toEqual({ ok: false, message: REFUND_LINES.refunded });
     expect((db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n).toBe(legs);
+  });
+  it("support's route (POST /api/admin/payments/refund): admins only, from the site itself; each refund logged with the admin's email and the order", async () => {
+    const { sql, d1 } = await world();
+    const wes = await signedIn(sql, "wes@example.com");
+    const order = await buy(sql, wes, 200, "fake_wes_1");
+    const admin = await signedIn(sql, "admin@example.com");
+    const env = { DB: d1, ADMIN_EMAILS: "admin@example.com" };
+    const call = async (u: User, body: unknown, origin = "https://hunchess.test") =>
+      (await handleOpsAdmin(
+        new Request("https://hunchess.test/api/admin/payments/refund", {
+          method: "POST",
+          headers: { cookie: `hc_session=${await createSession(sql, u.id, Date.now())}`, origin, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+        env as never,
+      ))!;
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      expect((await call(wes, { order })).status).toBe(404);
+      expect((await call(admin, { order }, "https://elsewhere.test")).status).toBe(404);
+      expect(log).not.toHaveBeenCalled();
+      const r = await call(admin, { order: order.toLowerCase() });
+      expect([r.status, await r.json()]).toEqual([200, { coins: 200, cents: 199, sent: true }]);
+      expect(log.mock.calls.map((c) => String(c[0]))).toEqual([`support refund of order ${order} by admin:admin@example.com: 200 coins, 199 cents, sent`]);
+      // A refusal moves nothing, so there's nothing to log.
+      expect((await call(admin, { order })).status).toBe(409);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
