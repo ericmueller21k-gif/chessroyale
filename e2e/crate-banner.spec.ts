@@ -2,6 +2,11 @@ import { expect } from "@playwright/test";
 import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening } from "./helpers.ts";
 
+// ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1"));
+});
+
 /**
  * Two crates (Beta Crate · Series 001 joined Winter, Oct 11, 2026): you choose one, its page shows its own boxes
  * (supply boxes or presents) and odds, and opening it spins its own boxes and lands on one of its own items. On a

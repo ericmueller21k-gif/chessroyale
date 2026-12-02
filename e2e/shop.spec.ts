@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, discountLabel, shopPrice } from "@chessroyale/core";
+import { CRATES, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, discountLabel, shopPrice } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady } from "./helpers.ts";
 
 /**
@@ -1371,6 +1371,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
 });
 
 test("the coin boost in the Crates tab (Nov 26): the boost lines always there, greyed while off; a Crate Bonus says its level-ups left; a Coin Boost Crate under Ready to open, opened free from its dialog, its minutes on the line, which keeps its box", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (Its row with none held under More crates, Dec 2.)
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const crates = page.locator(".crates");
@@ -1414,23 +1415,21 @@ test("the coin boost in the Crates tab (Nov 26): the boost lines always there, g
   await expect(dialog).toHaveCount(0);
 });
 
-test("the Mythic Crate (Nov 27): listed while unowned (greyed, never behind Show unowned), its page shows its odds, the Banana Suit 2%; an admin grants one, it opens with a key, every opening a Transcendent spin, to one of its items", { tag: "@phone-only" }, async ({ page }) => {
+test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (greyed), its page shows its odds, the Banana Suit 2%; an admin grants one, it opens with a key, every opening a Transcendent spin, to one of its items", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const row = page.locator('.series-crate-row[data-crate="mythic"]');
-  // None held: listed, greyed with a padlock as the series crates, whether "Show unowned" is ticked or not (nothing hidden: the review
-  // of #998); its page says none can be earned yet (nothing sells the bundle).
+  // None held: listed with "Show unowned" ticked (Eric, Dec 2: unticked hides it, as every crate you don't hold), greyed with a padlock
+  // as the series crates; its page says none can be earned yet (nothing sells the bundle).
   await expect(page.locator(".crates")).toContainText("Ready to open");
+  await expect(row).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Show unowned" }).check();
   await expect(row).toContainText("You have none");
   await expect(row).toHaveClass(/none/);
   await expect(row.locator(".crate-lock")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Show unowned" }).check();
-  await expect(row).toHaveCount(1);
-  await page.getByRole("checkbox", { name: "Show unowned" }).uncheck();
-  await expect(row).toHaveCount(1);
   await row.click();
   await expect(page.locator(".crate-held")).toContainText("None can be earned yet");
   await page.goto("/shop?crates");
@@ -1460,6 +1459,30 @@ test("the Mythic Crate (Nov 27): listed while unowned (greyed, never behind Show
   expect(MYTHIC_CRATE.items).toContain(mine[0]!.def);
   expect([locker.seriesCrates.mythic, locker.keys]).toEqual([4, 0]);
   expect(errors).toEqual([]);
+});
+
+/**
+ * "Show unowned" covers every crate you don't hold (Eric, Dec 2: "it shouldn't be showing all these grayed out crates, right?"). Unticked,
+ * More crates lists no series crate, Mythic Crate, Coin Boost Crate, boss crate choice or boss crate you don't hold, and one line points
+ * to the box; ticked, every one of them. SHOP_SHOTS: the unticked still, phone and computer.
+ */
+test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold and one line points to the box; ticked, every one", async ({ page }) => {
+  await asSignedIn(page, "unowned"); // (A fresh account: it holds none of them.)
+  await page.goto("/shop?crates");
+  const more = page.getByRole("region", { name: "More crates" });
+  const unowned = page.getByRole("checkbox", { name: "Show unowned" });
+  const rows = { series: more.locator(".series-crate-row"), boost: more.locator(".boost-crate-row"), pick: more.locator(".boss-pick-row"), boss: more.locator(".boss-crate-row") };
+  await expect(unowned).not.toBeChecked();
+  await expect(more.locator(".no-boss-crates")).toHaveText("Check Show unowned to see the crates you don't have.");
+  for (const r of Object.values(rows)) await expect(r).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-show-unowned-${test.info().project.name}.png`, fullPage: true });
+  await unowned.check();
+  await expect(more.locator(".no-boss-crates")).toHaveCount(0);
+  await expect(rows.series).toHaveCount(CRATES.length + 1); // (every series crate, and the Mythic Crate)
+  await expect(rows.series.and(page.locator('[data-crate="mythic"]'))).toHaveCount(1);
+  await expect(rows.boost).toHaveCount(1);
+  await expect(rows.pick).toHaveCount(1);
+  expect(await rows.boss.count()).toBeGreaterThan(0);
 });
 
 test("boss tokens: a counted boss battle (Boss alone, 5 minutes by the server's clock) drops one: the result screen's square box, OK, and it's in the inventory", { tag: "@phone-only" }, async ({ page }) => {
@@ -1965,6 +1988,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
 test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays", async ({ page }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   if (computer) await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Crates tab's rows listed, Dec 2.)
   await asSignedIn(page, "pawn");
   await giveItems(page, [{ def: "riding-chirp", color: "cobalt", blemish: 40 }]);
   await page.goto("/shop");
@@ -2017,6 +2041,7 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
  * "Mythic · Ride", Close (Escape too); nothing worn by it. A crate's "Possible items" row opens the same preview with a tap.
  */
 test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier previews a pawn riding a ride or wearing a hat, the tile's tap still wears it", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Winter Crate's row listed though none is held, Dec 2.)
   await asSignedIn(page, "frames");
   await page.goto("/shop");
   await giveItems(page, [
