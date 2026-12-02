@@ -130,6 +130,7 @@
     "docs/**",
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
+    ".github/workflows/batch.yml",
     "reports/**",
     "scripts/**",
     "engine/**",

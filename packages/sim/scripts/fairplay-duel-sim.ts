@@ -25,7 +25,7 @@
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import {
@@ -63,8 +63,16 @@ const PLAYERS = Number(process.argv[2] ?? 400);
 const GAMES = Number(process.argv[3] ?? 30);
 /** Climbers' and improvers' careers. */
 const LONG_GAMES = 100;
-const rng = mulberry32(1201);
-const rand = randUint(rng);
+/**
+ * Every career draws from its own stream, seeded by its pool and place (`seedCareer`), so a shard of the careers (SHARD=i/N: the batch
+ * workflow, .github/workflows/batch.yml) plays each exactly as one box does and the merge gives the same report.
+ */
+let rng = mulberry32(1201);
+const rand = randUint(() => rng());
+const POOLS = ["long", "short", "mix"] as const;
+const seedCareer = (shape: string, idx: number) => {
+  rng = mulberry32((Math.imul(1201 + POOLS.indexOf(shape as (typeof POOLS)[number]), 0x9e3779b1) ^ Math.imul(idx + 1, 0x85ebca6b)) >>> 0);
+};
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const D = FAIRPLAY.duel;
 
@@ -519,8 +527,36 @@ const N_CHEAT = Math.round(PLAYERS / 2);
 const HELD_X = Number(process.env.DUEL_HELD_X ?? 1);
 const GROUPS = process.env.DUEL_GROUPS ? new Set(process.env.DUEL_GROUPS.split(",")) : null;
 const countOf = (k: Kind) => (k.group === "cheat" || k.group === "cheatTop" || k.group === "climb" ? N_CHEAT : k.group === "held" || k.group === "heldMore" || k.group === "heldTop" ? Math.round(N_HONEST * HELD_X) : N_HONEST);
-const careers = (kinds: Kind[], shape: Shape = "long") => kinds.flatMap((k) => Array.from({ length: countOf(k) }, () => career(k, shape)));
+// ---------------- Shards (the batch workflow): SHARD=i/N plays every N-th career and writes its scores; DUEL_MERGE=<dir> joins them ----------------
+
+const SHARD = process.env.SHARD ? process.env.SHARD.split("/").map(Number) as [number, number] : null;
+/** (pool:index -> each set's scores, from the shards' files; a career the shards scored isn't scored again.) */
+type ScoreRow = Pick<Scored, "levels" | "flagAt" | "how" | "checked">;
+const merged = new Map<string, ScoreRow[]>();
+if (process.env.DUEL_MERGE) {
+  const dir = process.env.DUEL_MERGE.replace(/\/?$/, "/");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")))
+    for (const [key, rows] of Object.entries(JSON.parse(readFileSync(dir + f, "utf8")) as Record<string, ScoreRow[]>)) merged.set(key, rows);
+  console.log(`merged ${merged.size} careers' scores from ${dir}`);
+}
+const careerKey = new WeakMap<Career, string>();
+/** A pool's careers in order (only this shard's with SHARD; the merge regenerates all of them, which is cheap, and reads their scores). */
+const careers = (kinds: Kind[], shape: Shape = "long") => {
+  let idx = 0;
+  const out: Career[] = [];
+  for (const k of kinds)
+    for (let j = 0; j < countOf(k); j++, idx++) {
+      if (SHARD && idx % SHARD[1] !== SHARD[0]) continue;
+      seedCareer(shape, idx);
+      const c = career(k, shape);
+      careerKey.set(c, `${shape}:${idx}`);
+      out.push(c);
+    }
+  return out;
+};
 const all = careers(KINDS.filter((k) => !GROUPS || GROUPS.has(k.group)));
+const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
+const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 console.log(`careers played in ${Math.round((Date.now() - t0) / 1000)} s`);
 
 // ---------------- The engine user's chances against the judge, fitted (duel.cheat) ----------------
@@ -692,7 +728,32 @@ const byKind = (subs: Scored[]) => {
   for (const s of subs) m.set(s.kind, [...(m.get(s.kind) ?? []), s]);
   return m;
 };
-const score = (subs: Career[], d: DuelSettings) => subs.map((c) => levels(c, d));
+const score = (subs: Career[], d: DuelSettings) => {
+  const si = SETS.findIndex((s) => s.d === d);
+  return subs.map((c): Scored => {
+    const row = si >= 0 ? merged.get(careerKey.get(c) ?? "")?.[si] : undefined;
+    return row ? { ...c, ...row } : levels(c, d);
+  });
+};
+
+// (A shard: score its careers in every pool with every set, write them, stop. The merge reads them back above.)
+if (SHARD) {
+  const rows: Record<string, ScoreRow[]> = {};
+  const short = process.env.DUEL_GRID ? [] : careers(shortKinds, "short");
+  const mix = process.env.DUEL_GRID ? [] : careers(mixKinds, "mix");
+  for (const c of [...all, ...short, ...mix]) {
+    const key = careerKey.get(c)!;
+    // (The short games and the mix are read with the first set only.)
+    rows[key] = (key.startsWith("long:") ? SETS : SETS.slice(0, 1)).map((s) => {
+      const { levels: lv, flagAt, how, checked } = levels(c, s.d);
+      return { levels: lv, flagAt, how, checked };
+    });
+  }
+  const file = process.env.DUEL_SHARD_OUT ?? `${root}reports/fairplay-duel-shard-${SHARD[0]}.json`;
+  writeFileSync(file, JSON.stringify(rows));
+  console.log(`shard ${SHARD[0]}/${SHARD[1]}: ${Object.keys(rows).length} careers scored in ${Math.round((Date.now() - t0) / 1000)} s -> ${file}`);
+  process.exit(0);
+}
 /** Honest flags per 1,000 within their career (30 games, an improver's 100), for a group. */
 function honestRate(scored: Scored[], group: Kind["group"]): { rate: number; worst: number; worstName: string; fast: number } {
   const g = scored.filter((s) => s.kind.group === group);
@@ -853,9 +914,7 @@ for (const [k, x] of bk) {
 out();
 
 // Short games and the mix (held-out people as the honest ones).
-const shortKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name === "Engine every move, settled at 1500" || k.name === "Engine on 30% of moves, settled at 1500" || (k.group === "held" && k.start === "settled"));
 const shortSc = score(careers(shortKinds, "short"), set.d);
-const mixKinds = KINDS.filter((k) => k.name === NEW_ENGINE || k.name.startsWith("Engine every move, settled") || k.group === "held");
 const mixSc = score(careers(mixKinds, "mix"), set.d);
 out("## Short games, and the mix (missing plies, one device alone)");
 out();
