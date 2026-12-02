@@ -30,12 +30,12 @@ import {
 } from "./common.ts";
 
 const URL_ = `https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst`;
-const CHUNK = 128 * 1024 * 1024;
+export const CHUNK = 128 * 1024 * 1024;
 /** Read past a range's end to finish its last game: a frame is about 4.7 MB. */
 const MARGIN = 12 * 1024 * 1024;
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 
-function fileSize(): number {
+export function fileSize(): number {
   const r = spawnSync("curl", ["-sSI", URL_], { encoding: "utf8" });
   const m = /content-length:\s*(\d+)/i.exec(r.stdout);
   if (!m) throw new Error(`no size for ${URL_}: ${r.stderr}`);
@@ -43,7 +43,7 @@ function fileSize(): number {
 }
 
 /** Downloads bytes [from, to) to a file (curl: the proxy and its certificates), retrying. */
-function download(from: number, to: number, file: string): Promise<void> {
+export function download(from: number, to: number, file: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tryOnce = (left: number) => {
       const c = spawn(
@@ -117,7 +117,7 @@ interface PlayerStat {
 }
 
 /** A PGN reader fed text piece by piece: headers, then the move line closes a game. */
-class Reader {
+export class Reader {
   private rest = "";
   private h: Record<string, string> = {};
   private started: boolean;
@@ -257,21 +257,20 @@ class Reader {
   }
 }
 
-async function scanChunk(i: number, size: number): Promise<void> {
+/**
+ * Range `i` of the month's file (CHUNK bytes, read past its end to finish its last game) through a Reader: every kept game to `out`, in
+ * order. `tmp`: where the range's bytes wait while read (deleted after). Returns the reader (its counts and players).
+ */
+export async function chunkGames(i: number, size: number, tmp: string, out: (r: GameRec) => void): Promise<Reader> {
   const from = i * CHUNK;
   const to = Math.min(size, from + CHUNK + MARGIN);
   const last = from + CHUNK >= size;
-  const tmp = CACHE + `raw-${i}.zst`;
   await download(from, to, tmp);
   const buf = readFileSync(tmp);
   unlinkSync(tmp);
   const f0 = nextFrame(buf, 0);
   if (f0 < 0 || f0 >= CHUNK) throw new Error(`chunk ${i}: no frame in range`);
-  const gz = createGzip({ level: 6 });
-  const outFile = CACHE + `games-${i}.jsonl.gz`;
-  const ws = createWriteStream(outFile);
-  gz.pipe(ws);
-  const reader = new Reader((r) => gz.write(JSON.stringify(r) + "\n"), i !== 0);
+  const reader = new Reader(out, i !== 0);
   // The range's frames: those whose head is inside it.
   let at = f0;
   let n = 0;
@@ -301,6 +300,15 @@ async function scanChunk(i: number, size: number): Promise<void> {
   }
   if (n === 0) throw new Error(`chunk ${i}: no whole frame`);
   reader.flush();
+  return reader;
+}
+
+async function scanChunk(i: number, size: number): Promise<void> {
+  const gz = createGzip({ level: 6 });
+  const outFile = CACHE + `games-${i}.jsonl.gz`;
+  const ws = createWriteStream(outFile);
+  gz.pipe(ws);
+  const reader = await chunkGames(i, size, CACHE + `raw-${i}.zst`, (r) => gz.write(JSON.stringify(r) + "\n"));
   await new Promise<void>((r) => {
     ws.on("finish", () => r());
     gz.end();
@@ -370,4 +378,4 @@ async function main(): Promise<void> {
   console.log("exit codes", codes.join(" "));
 }
 
-await main();
+if (process.argv[1]?.endsWith("scan.ts")) await main();

@@ -5532,7 +5532,7 @@ export const FAIRPLAY = {
     /**
      * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
      * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
-     * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * `fast.one`, `fast.two`, `levels.review`, `second.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
      * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
      * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
      * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
@@ -5936,8 +5936,10 @@ export const FAIRPLAY = {
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
-     * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` (with `minGames`
-     * solid games). The bars are set on real clean players (reports/anticheat-real.md).
+     * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games
+     * not anchored (with `minGames` solid games of them; an anchored game counts toward the watch only, as the main check's: the #1155
+     * review's M2). Read on the deep check's numbers where it read a game (as the main check: S3). The lock doubles `review` (M1). The
+     * bars are set on real clean players (reports/anticheat-real.md).
      */
     // (Dec 2: 361 clean real players' highest over 30 games was 2.5; the planted every-move chooser reads 55 over 10 games, half the
     // moves 12. The review sits far past real people because the sim's held-out model, Stockfish at a reduced skill, picks among its own
@@ -5947,9 +5949,10 @@ export const FAIRPLAY = {
      * Hard finds (Dec 2, real games; anticheat duelFinds): counted from ply `from` (past move 15); a watch from `watch` (a z-score), once a
      * person at the level would find `minExpected` or more there (fewer hard positions than that and one lucky find reads as a z of 3: a
      * clean real player's 3 finds against 0.61 in 3 games did). Off as a flag: at 3.2 or 2.5 it caught no marked player the level didn't
-     * already, since the main evidence weighs the same moves; shown to the reviewer as a fact (reports/anticheat-real.md).
+     * already, since the main evidence weighs the same moves; shown to the reviewer as a fact (reports/anticheat-real.md). `watch` null:
+     * never a flag (the #1155 review's S2: a finite "never" can still be reached).
      */
-    finds: { from: 30, watch: 999, minExpected: 1.5 },
+    finds: { from: 30, watch: null as number | null, minExpected: 1.5 },
     /**
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
@@ -5966,9 +5969,11 @@ export const FAIRPLAY = {
       minSlow: 8,
       /**
        * A watch from this score (never a review). Off (Dec 2): on the game's own numbers over the check's 10 games it separated the marked
-       * players too little (AUC 0.58) to flag anyone, so it's shown to the reviewer as a fact. reports/anticheat-real.md, "Timing".
+       * players too little (AUC 0.58) to flag anyone, so it's shown to the reviewer as a fact. reports/anticheat-real.md, "Timing". Null:
+       * never a flag (the #1155 review's S2: the score has no ceiling, so 999 was reachable: 80 moves at 0.3 s and 8 recaptures at 299 s
+       * read 1,173).
        */
-      watch: 999,
+      watch: null as number | null,
       clean: {
         bullet: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
         blitz: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },

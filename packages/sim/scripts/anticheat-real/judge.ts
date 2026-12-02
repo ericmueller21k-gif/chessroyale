@@ -243,7 +243,7 @@ async function* games(): AsyncGenerator<GameRec> {
   }
 }
 
-function toUci(san: string[]): string[] | null {
+export function toUci(san: string[]): string[] | null {
   const c = new Chess();
   const out: string[] = [];
   for (const m of san) {
@@ -392,7 +392,7 @@ export function maiaChance(
 }
 
 /** One side's plies judged and priced (the judge's own job, then Maia at the side's level): what `run` and `batch` write. */
-async function judgeSide(
+export async function judgeSide(
   side: Pick<Side, "side" | "level" | "moves">,
   engine: UciEngine,
   maiaReady: () => Promise<HumanUciEngine>,

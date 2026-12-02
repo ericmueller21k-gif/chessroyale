@@ -18,16 +18,18 @@ export const pooledAgain = (lastRelease: number | null, now: number, s: AntiChea
 
 /**
  * 1 v 1's settings with the review bars at `times` (the lock: FAIRPLAY.anticheat.lockTimes): the fast path's one game and two, the games'
- * review, and past Maia's range the review's and the deep check's starting bars. Their steps per game stay as they are, so past Maia's
- * range the lock over k games is 2 × start + step × (k − 1): 1.43 times the review bar at 10 games, not 2 (the #1139 review's m3). That is
- * the rule the pool sim measured (reports/anticheat-pool.md: 48% of engine users past Maia's range locked, 0 honest players). The watch
- * bars stay.
+ * review, the 2nd/3rd check's review (the #1155 review's M1: without it a player it pooled at its review bar was locked as soon as their
+ * pool games read that bar again), and past Maia's range the review's and the deep check's starting bars. Their steps per game stay as they
+ * are, so past Maia's range the lock over k games is 2 × start + step × (k − 1): 1.43 times the review bar at 10 games, not 2 (the #1139
+ * review's m3). That is the rule the pool sim measured (reports/anticheat-pool.md: 48% of engine users past Maia's range locked, 0 honest
+ * players). The watch bars stay, and hard finds and timing never flag.
  */
 export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d: DuelSettings = FAIRPLAY.duel): DuelSettings {
   return {
     ...d,
     fast: { ...d.fast, one: d.fast.one * times, two: d.fast.two * times },
     levels: { ...d.levels, review: d.levels.review * times },
+    second: { ...d.second, review: d.second.review * times },
     above: { ...d.above, review: { ...d.above.review, start: d.above.review.start * times }, deep: { ...d.above.deep, start: d.above.deep.start * times } },
   } as DuelSettings;
 }

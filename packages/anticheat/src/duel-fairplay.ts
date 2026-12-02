@@ -630,9 +630,11 @@ function spearmanOf(x: readonly number[], y: readonly number[]): number | null {
  */
 export function duelTiming(games: readonly Pick<DuelGameInput, "moves" | "speed">[], d: DuelSettings = FAIRPLAY.duel): DuelTiming {
   const T = d.timing;
+  // (Each player their own control: a window of mixed speeds reads only the games at the first game's speed (the newest, as duelLevel
+  // passes them), so the slow bar and the clean players' numbers match every move read. The #1155 review's nit.)
   const speed = games.find((g) => g.speed)?.speed ?? "blitz";
   // (A game with no think time on any move has no timing to read: a game stored without times, or the simulation's.)
-  const calm = games.filter((g) => g.moves.some((m) => m.thinkMs > 0)).flatMap((g) => g.moves.filter((m) => m.ply >= 16 && (m.clockMs === undefined || m.clockMs >= T.calm[g.speed ?? speed] * 1000) && m.thinkMs >= 0 && m.thinkMs <= 300_000));
+  const calm = games.filter((g) => (g.speed ?? speed) === speed && g.moves.some((m) => m.thinkMs > 0)).flatMap((g) => g.moves.filter((m) => m.ply >= 16 && (m.clockMs === undefined || m.clockMs >= T.calm[speed] * 1000) && m.thinkMs >= 0 && m.thinkMs <= 300_000));
   const out: DuelTiming = { moves: calm.length, scored: 0, rho: null, longMinusShort: null, longGood: null, slowGood: null, cv: null, fast: null, recap: null, score: 0 };
   if (calm.length >= T.minMoves) {
     const t = calm.map((m) => m.thinkMs / 1000);
@@ -746,12 +748,18 @@ export interface DuelVerdict {
     disputes: number;
     /**
      * Dec 2, real games (reports/anticheat-real.md): the mixture against an engine's 2nd or 3rd choice over the window's counted, priced
-     * moves within Maia's range (`second`); hard finds past move `finds.from`, against the number a person at the level finds (`finds`);
-     * and timing (`timing`: watch-level only).
+     * moves within Maia's range (`second`: over every game, its watch's; `reviewEvidence` over the games not anchored, its review's), on
+     * the read the main check takes there; hard finds past move `finds.from`, against the number a person at the level finds (`finds`);
+     * and timing (`timing`). Hard finds and timing are facts while their bars are null.
      */
-    second: { evidence: number; p: number; moves: number };
+    second: { evidence: number; reviewEvidence: number; p: number; moves: number; reviewMoves: number };
     rareFinds: { finds: number; expected: number; z: number | null; moves: number };
     timing: DuelTiming;
+    /**
+     * The level's strongest reason: the check that put them at it whose evidence is furthest past its bar there (evidence over bar), for
+     * the review page's order (the #1155 review's S1). Null at none.
+     */
+    strongest: { by: DuelReason; evidence: number; bar: number; over: number } | null;
   };
   /**
    * The game past Maia's range (its `id`) the deep check should read: at watch there, short of a review, the newest game there it hasn't
@@ -853,7 +861,7 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   const inLevel: DuelLevel = inReview ? "review" : inWatch ? "watch" : "none";
   const aboveLevel: DuelLevel = aboveReview ? "review" : aboveWatch ? "watch" : "none";
   const level: DuelLevel = RANK[inLevel] >= RANK[aboveLevel] ? inLevel : aboveLevel;
-  return { read, ratios, fg, solid, run, fast, fastCross, aboveAt, aboveRun, aboveReview, aboveWatch, inLevel, aboveLevel, level };
+  return { read, ratios, fg, solid, solidReview, run, fast, fastCross, aboveAt, aboveRun, aboveReview, aboveWatch, inLevel, aboveLevel, level };
 }
 
 /**
@@ -882,6 +890,46 @@ export function duelFinds(games: readonly DuelGameRead[], d: DuelSettings = FAIR
 }
 
 const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
+
+/** The checks that set a 1 v 1 level (the review page's order reads the strongest: DuelVerdict's `signals.strongest`). */
+export type DuelReason = "games" | "one game" | "two games" | "past Maia's range" | "2nd/3rd choice" | "hard finds" | "timing" | "devices' numbers";
+
+/**
+ * The level's strongest reason (the #1155 review's S1): each check's evidence against its own bar at the level reached (a review's bars
+ * for a review, a watch's for a watch), the one furthest past it; if none is past its bar (an anchored game's watch), the nearest.
+ */
+function strongestReason(
+  level: DuelLevel,
+  x: {
+    inR: ReturnType<typeof readGames>;
+    aboveR: ReturnType<typeof readGames>;
+    second: { evidence: number; reviewEvidence: number };
+    solidIn: boolean;
+    solidRev: boolean;
+    rareFinds: { z: number | null; expected: number };
+    timing: DuelTiming;
+    disputes: number;
+  },
+  d: DuelSettings,
+): { by: DuelReason; evidence: number; bar: number; over: number } | null {
+  if (level === "none") return null;
+  const review = level === "review";
+  const tries: { by: DuelReason; evidence: number; bar: number }[] = [];
+  const { inR, aboveR, second } = x;
+  if (x.solidRev) tries.push({ by: "games", evidence: inR.run.review.evidence, bar: review ? d.levels.review : d.levels.watch });
+  if (!review && x.solidIn) tries.push({ by: "games", evidence: inR.run.all.evidence, bar: d.levels.watch });
+  if (inR.fast) tries.push({ by: inR.fast.games === 1 ? "one game" : "two games", evidence: inR.fast.evidence, bar: inR.fast.bar });
+  if (aboveR.aboveRun) tries.push({ by: "past Maia's range", evidence: aboveR.aboveRun.evidence, bar: review ? aboveR.aboveRun.bar : aboveR.aboveRun.watch });
+  if (x.solidRev) tries.push({ by: "2nd/3rd choice", evidence: second.reviewEvidence, bar: review ? d.second.review : d.second.watch });
+  if (!review && x.solidIn) tries.push({ by: "2nd/3rd choice", evidence: second.evidence, bar: d.second.watch });
+  if (!review && x.solidIn && d.finds.watch !== null && x.rareFinds.z !== null && x.rareFinds.expected >= d.finds.minExpected) tries.push({ by: "hard finds", evidence: x.rareFinds.z, bar: d.finds.watch });
+  if (!review && d.timing.watch !== null) tries.push({ by: "timing", evidence: x.timing.score, bar: d.timing.watch });
+  if (!review && d.disputeWatch !== null) tries.push({ by: "devices' numbers", evidence: x.disputes, bar: d.disputeWatch });
+  const over = (t: { evidence: number; bar: number }) => (t.bar > 0 ? t.evidence / t.bar : 0);
+  const past = tries.filter((t) => t.evidence >= t.bar);
+  const pick = (past.length ? past : tries).reduce<(typeof tries)[number] | null>((a, t) => (!a || over(t) > over(a) ? t : a), null);
+  return pick && { ...pick, evidence: round2(pick.evidence), bar: round2(pick.bar), over: round2(over(pick)) };
+}
 
 /**
  * A player's 1 v 1 level from their checked games (any order; only `at` within `windowDays`, at most `windowGames` of the newest).
@@ -915,26 +963,40 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const lied = d.disputeWatch !== null && disputes >= d.disputeWatch;
   const r = RANK[aboveR.aboveLevel] > RANK[inR.inLevel] ? aboveR : inR;
   const decided: DuelLevel = RANK[aboveR.aboveLevel] > RANK[inR.inLevel] ? aboveR.aboveLevel : inR.inLevel;
-  // Dec 2, real games: an engine's 2nd or 3rd choice, hard finds and timing over the window (the devices' read; within Maia's range for
-  // the first two, every game for timing).
-  const inRange = dev.read.filter((g) => !duelGameAbove(g, d));
-  const secondRs: number[] = [];
+  // Dec 2, real games: an engine's 2nd or 3rd choice and hard finds over the window's games within Maia's range, on the read the main
+  // check takes there (the deep check's numbers where it read a game, so the deep check, "Weigh now" and the deep-read release can lower
+  // them too: the #1155 review's S3); timing over every game, on the devices' think times. As the main check's games: an anchored game
+  // counts toward the 2nd/3rd check's watch only (the #1155 review's M2: an honest improver's rating trails them).
+  const inRange = inR.read.filter((g) => !duelGameAbove(g, d));
+  const secondAll: number[] = [];
+  const secondRev: number[] = [];
   for (const g of inRange) {
     const level = duelGameLevel(g, d);
+    const anchoredGame = duelGameAnchored(g, d);
     for (const m of countedMoves(g)) {
       const x = duelSecondRatio(m, level, d);
-      if (x !== null) secondRs.push(x);
+      if (x === null) continue;
+      secondAll.push(x);
+      if (!anchoredGame) secondRev.push(x);
     }
   }
-  const sec = mixtureFit(secondRs);
-  const second = { evidence: round2(sec.evidence), p: round2(sec.p), moves: secondRs.length };
+  const sec = mixtureFit(secondAll);
+  const secRev = mixtureFit(secondRev);
+  const second = { evidence: round2(sec.evidence), reviewEvidence: round2(secRev.evidence), p: round2(sec.p), moves: secondAll.length, reviewMoves: secondRev.length };
   const rareFinds = duelFinds(inRange, d);
   const timing = duelTiming(recent, d);
-  const solidIn = dev.solid >= d.minGames;
-  const secondReview = solidIn && second.evidence >= d.second.review;
-  const extraWatch = (solidIn && (second.evidence >= d.second.watch || (rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch))) || timing.score >= d.timing.watch;
+  const solidIn = inR.solid >= d.minGames;
+  const solidRev = inR.solidReview >= d.minGames;
+  const secondReview = solidRev && second.reviewEvidence >= d.second.review;
+  const secondWatch = (solidIn && second.evidence >= d.second.watch) || (solidRev && second.reviewEvidence >= d.second.watch);
+  // (Hard finds and timing never flag while their bars are null (Dec 2: shown to a person as facts; the #1155 review's S2).)
+  const findsWatch = solidIn && d.finds.watch !== null && rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch;
+  const timingWatch = d.timing.watch !== null && timing.score >= d.timing.watch;
   const base: DuelLevel = decided === "none" && lied ? "watch" : decided;
-  const level: DuelLevel = base === "review" || secondReview ? "review" : base === "watch" || extraWatch ? "watch" : "none";
+  const level: DuelLevel = base === "review" || secondReview ? "review" : base === "watch" || secondWatch || findsWatch || timingWatch ? "watch" : "none";
+  // (The level's strongest reason, each against its own bar at that level, for the review page's order: the #1155 review's S1, so a
+  // review by the 2nd/3rd check with no main evidence doesn't sit at the bottom of the list.)
+  const strongest = strongestReason(level, { inR, aboveR, second, solidIn, solidRev, rareFinds, timing, disputes }, d);
   // Facts for a person, never points (Dec 1, simplified): strength against what their rating shows, results, the climb, mistakes.
   const losses = recent.flatMap((g) => countedMoves(g).map((m) => m.loss));
   const perf = matchPerf(losses);
@@ -1000,6 +1062,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     second,
     rareFinds,
     timing,
+    strongest,
   };
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const h = d.human;
@@ -1014,13 +1077,13 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       : []),
     ...(deepFirst.length ? ["their newest game past Maia's range goes to the deep check, which tells an engine's moves from a strong player's far better than the devices' numbers"] : []),
     ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
-    ...(solidIn && second.evidence >= d.second.watch
-      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
+    ...(secondWatch || secondReview
+      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves${second.reviewEvidence !== second.evidence ? ` (${second.reviewEvidence} over the ${second.reviewMoves} of games a review reads, not anchored)` : ""} (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
       : []),
-    ...(solidIn && rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch
+    ...(findsWatch
       ? [`past move ${Math.round(d.finds.from / 2)} they found ${rareFinds.finds} moves near the engine's best where a person at their level finds about ${rareFinds.expected} (z ${rareFinds.z}; the bar ${d.finds.watch}, a watch)`]
       : []),
-    ...(timing.score >= d.timing.watch
+    ...(timingWatch
       ? [`their timing reads as a relay: score ${timing.score} over ${timing.moves} moves (the bar ${d.timing.watch}, a watch only: a bad connection or a slow phone changes timing too)`]
       : []),
     ...(lied ? [`their device's numbers differed from our program's on the same build in games against ${disputes} different opponents`] : []),
