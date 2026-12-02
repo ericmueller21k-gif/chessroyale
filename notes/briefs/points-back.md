@@ -49,3 +49,13 @@ never more than 150; chess.com: recent games only, sometimes delayed or missed).
    with the sim's numbers.
 4. **A name and one plain line** for the Handbook's Chess first and the ranked screen: "Rank Shield" (director's pick; Eric may
    rename), e.g. "Rank Shield: if you lose rating to a cheater, you get every point back." (`docs/rules/writing.md`).
+
+**Renamed Rank Protection (Eric, Dec 2):** "Rank Protection - your line plus something about new accounts, mention 2 things, less lost for
+new accounts, and we try to avoid pairing proven accounts with new ones. New pairs with new even if rank disparity is higher between them.
+We never want you to feel like you lost ranked points unfairly (add this line but make it stronger)". So the job adds:
+- **Matchmaking (with the `ranked` lane):** new accounts (fewer than N rated games) are paired with other new accounts whenever the queue
+  allows, with a wider rating window between them; established accounts face new ones only when nothing else is near. Measure queue times.
+- **The player-facing text** (Chess first in the Handbook, and the ranked screen's info), the director's draft for Eric:
+  > **Rank Protection.** If you lose rating to a player we later confirm was cheating, you get every point back. New accounts are paired
+  > with other new accounts whenever possible, even across a bigger rating gap, and if you do lose to a new account, it costs you fewer
+  > points. Every ranked point you lose should be lost fairly at the board, and if it wasn't, we give it back.
