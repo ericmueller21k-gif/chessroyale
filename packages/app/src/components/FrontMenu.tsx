@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { account } from "../account.ts";
+import { account, limitedGuest } from "../account.ts";
+import { GUEST_LINES } from "@chessroyale/core";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { liveLineParts, useLive } from "../live.ts";
 import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.tsx";
@@ -52,9 +53,10 @@ const crown = () => (
   </Icon>
 );
 
-function Item({ label, icon, on, tip, tour, title, disabled, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; onClick: () => void }) {
+function Item({ label, icon, on, tip, tour, title, disabled, locked, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; onClick: () => void }) {
+  // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav), so not disabled.)
   return (
-    <button type="button" class={`fd-menu-item${on ? " on" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`fd-menu-item${on ? " on" : ""}${locked ? " guest-locked" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
       <span class="fd-menu-icon">{icon}</span>
       <span>{label}</span>
     </button>
@@ -69,6 +71,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
   const p = account().profile;
   const tip = game;
   const questsOn = questsForYou();
+  const guest = limitedGuest();
   return (
     <nav class="fd-side" aria-label="Menu">
       <Logo onClick={nav.home} />
@@ -86,7 +89,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           onClick={() => nav.handbook()}
           icon={<Icon d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />}
         />
-        <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
+        <Item tip={tip} tour="chess-town" label="Chess Town" on={page === "town"} locked={guest} title={guest ? GUEST_LINES.town : undefined} onClick={nav.chessTown} icon={<Pic ch={ARENA_TOWN_BADGE} scale={1} class="fd-menu-crest" />} />
         <Item tip={tip} tour="boss-battle" label="Boss Battle" on={page === "raid"} onClick={nav.soloBoss} icon={crown()} />
         <Item
           tip={tip}
@@ -139,6 +142,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           tour="shop"
           label="Shop & crates"
           on={page === "shop"}
+          locked={guest}
+          title={guest ? GUEST_LINES.shop : undefined}
           onClick={nav.shop}
           icon={
             <Icon>

@@ -39,15 +39,21 @@ function legalOf(fen: string): string[] {
 export const duelCountFrom = (moves: readonly string[], book: number = FAIRPLAY.signals.bookPlies): number => Math.max(book, theoryPlies(moves));
 
 /**
- * The plies a finished game's devices score, both sides': from the book and theory on (duelCountFrom), each with more than one legal move
- * and a position Stockfish takes (engine.ts never sends one it refuses), at most `duel.maxPlies` of them.
+ * The plies a finished game's devices score, both sides': from the book on (`signals.bookPlies`), each with more than one legal move and
+ * a position Stockfish takes (engine.ts never sends one it refuses), at most `duel.maxPlies` of them counted from the book as before
+ * theory, then the theory plies (duelCountFrom) left out. So theory only ever takes plies away: a long game's late plies past the cap
+ * stay unscored as they were.
  */
 export function duelJudgePlies(moves: readonly string[], book: number = FAIRPLAY.signals.bookPlies, max: number = FAIRPLAY.duel.maxPlies): number[] {
   const fens = duelPositions(moves);
+  const from = duelCountFrom(moves, book);
   const out: number[] = [];
-  for (let ply = duelCountFrom(moves, book); ply < moves.length && out.length < max; ply++) {
+  for (let ply = book, counted = 0; ply < moves.length && counted < max; ply++) {
     const fen = fens[ply]!;
-    if (legalOf(fen).length > 1 && !stockfishRefuses(fen)) out.push(ply);
+    if (legalOf(fen).length > 1 && !stockfishRefuses(fen)) {
+      counted++;
+      if (ply >= from) out.push(ply);
+    }
   }
   return out;
 }

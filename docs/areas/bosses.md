@@ -5,6 +5,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
 [god-king.md](god-king.md).
 
 ## How it works today
+
+- **A guest's bosses** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, the boss menu's first `GUEST.bosses` (3); the rest show greyed on the select and in Boss alone's menu, a tap puts him on the stage with START greyed ("Sign up to play this boss.") and opens the sign-up prompt, a random boss is one of the 3 (`bossesOff`), and the server refuses a guest's result against another. The Battle Tower is locked for guests.
 - **Power tips** (Nov 24, a pilot of five; [2026-11-24-power-tips.md](../decisions/2026-11-24-power-tips.md); `packages/app/src/power-tips.ts`):
   the first time you see a power (Birdie's train warning, Hollow's first dark square, Sawyer's split, Chandy's first lock after his taught
   captures, Boingo's pie), the boss says a line to the God King and he answers, explaining it, in place of the boss's own line for that

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { FRONT_DOOR } from "@chessroyale/core";
 import { BOARD_SEL, test } from "./helpers.ts";
 
 /** Auto chess's shared test helpers (autochess.spec.ts and autochess-board.spec.ts; split Nov 10, unchanged). */
@@ -41,6 +42,17 @@ export function watchErrors(page: Page) {
 }
 
 export const root = (p: Page) => p.locator(".ac-root");
+
+/**
+ * Opens an Auto Chess address and waits for its screen to be there. Its first draw waits on two answers from our server: the screen's
+ * own chunk and the sign-in options (/api/auth/config, which say whether the address's test switches apply). On a busy CI shard one of
+ * them took over expect's 5 s once (main c6e216d9, Dec 2: an empty page, and the retry drew in 1.5 s). So the wait is the app's own limit
+ * for that request (FRONT_DOOR.accountTimeoutMs), after which it draws the game anyway. Every Auto Chess address opens through this.
+ */
+export async function openAutoChess(page: Page, url: string) {
+  await page.goto(url);
+  await expect(root(page)).toBeAttached({ timeout: FRONT_DOOR.accountTimeoutMs });
+}
 export const goldOf = async (p: Page) => Number(await p.locator(".ac-gold-you b").innerText());
 export const hp = async (p: Page, who: "you" | "bot") => Number(await p.locator(`.ac-hp-${who} b`).innerText());
 export const soundCount = (p: Page, name: string) => p.evaluate((n) => (window as any).__soundLog.filter((l: string) => l.startsWith(`${n}:`)).length, name);

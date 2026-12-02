@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
-import { bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
-import { giveCrates, named, test } from "./helpers.ts";
+import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { expectOpeningStart, giveCrates, named, test, watchOpening } from "./helpers.ts";
 
 /**
  * Two crates (Beta Crate · Series 001 joined Winter, Oct 11, 2026): you choose one, its page shows its own boxes
@@ -26,6 +26,8 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     await expect(page.locator(`.odds-row ${box}`)).toHaveCount(4);
     await expect(page.locator(".odds-row")).toHaveCount(5 + crate.items.length);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    // (Frame by frame from its layer's first frame: the same start as a boss crate's, shop.spec's Boingo test. Dec 2.)
+    const watched = await watchOpening(page);
     await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
     await expect(page.locator(`.spin-tile.present ${box}`).first()).toBeVisible({ timeout: 20_000 });
     // Its item's card, and Done the moment it shows, while it's still forming (Nov 25): it's seen all the same, so coming back to the
@@ -49,6 +51,7 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     // (The card names a Smiley Face with its expression, "Smiley Face · Smile" (core `itemName`): its base name is the crate's item.)
     expect(crate.items.map((i) => itemDef(i)!.name)).toContain(early.name?.replace(/ · .*$/, ""));
     expect(early.opacity, "Done tapped while the card was still forming").toBeLessThan(1);
+    expectOpeningStart(await watched(), CRATE_OPEN.pullPx);
     await expect(page.getByTestId("crate-opening")).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("hunchess-crate-unseen")), "seen once Done is tapped").toBeNull();
     await page.goto("/shop?crates");

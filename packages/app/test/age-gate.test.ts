@@ -150,12 +150,13 @@ describe("Sign in without the question (Nov 12)", () => {
     expect([account().age, account().pending]).toEqual([null, null]);
   });
 
-  it("Google: back with the server asking, the box asks; the answer goes to Google again, back to the same page", async () => {
+  it("Google: back with the server asking, the box asks; the answer goes to Google again, back to the same page, with the email boxes", async () => {
     askAgeForGoogle("/settings");
     expect(account().pending).toEqual({ kind: "google", next: "/settings" });
     page.href = "";
-    await answerAge(thirteen.month, thirteen.year);
-    expect(page.href).toBe("/api/auth/google/start?next=%2Fsettings");
+    // (With the email boxes the question showed: the trip to Google carries them, as the code's check does. The #1130 delta review.)
+    await answerAge(thirteen.month, thirteen.year, { updates: false, offers: true });
+    expect(page.href).toBe("/api/auth/google/start?next=%2Fsettings&emails=01");
     expect(account().pending).toBeNull();
   });
 

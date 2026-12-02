@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "../src/rules.ts";
 import { isTheory, theoryInfo, theoryPlies } from "../src/theory.ts";
-import { duelCountFrom, duelJudgePlies } from "../src/duel/judge.ts";
+import { duelCountFrom, duelJudgePlies, duelPositions } from "../src/duel/judge.ts";
+import { stockfishRefuses } from "../src/uci.ts";
 
 const BOOK = FAIRPLAY.signals.bookPlies;
 /** The Najdorf's main line to 5...a6: ten plies of theory every master knows. */
@@ -70,5 +71,25 @@ describe("opening theory (Dec 1): a move into a known position is never evidence
     expect(duelJudgePlies(RUY)).toEqual([]);
     // (Another start, as no ranked game has: no theory.)
     expect(theoryPlies(["e2e4"], "8/8/8/8/8/8/4K3/4k3 w - - 0 1")).toBe(0);
+  });
+
+  it("the cap counts from the book as before theory: theory only takes plies away, and a long game's last scored ply stays where it was (review of #1131, nit 4)", () => {
+    const moves = game([...RUY, "a8a7"], 60);
+    const fens = duelPositions(moves);
+    for (const max of [10, 30, FAIRPLAY.duel.maxPlies]) {
+      // (The list as it was before theory: from the book, the first `max` plies that can be scored.)
+      const old: number[] = [];
+      for (let p = BOOK; p < moves.length && old.length < max; p++) if (legalMoves(fens[p]!).length > 1 && !stockfishRefuses(fens[p]!)) old.push(p);
+      expect(duelJudgePlies(moves, BOOK, max)).toEqual(old.filter((p) => p >= RUY.length));
+    }
+    expect(duelJudgePlies(moves, BOOK, 10).at(-1)).toBe(BOOK + 9);
+  });
+
+  it("the set's hashes match nothing one move outside it: the review's colliding line leaves theory at 7.Ne5 (review of #1131, finding 1)", () => {
+    expect(theoryInfo().until).toMatch(/^\d{4}-\d{2}$/);
+    // (1.c4 c5 2.g3 Nc6 3.Nc3 g6 4.Bg2 Bg7 5.Nf3 e6 6.O-O Nge7 is masters' theory; 7.Ne5 never played there.)
+    const english = ["c2c4", "c7c5", "g2g3", "b8c6", "b1c3", "g7g6", "f1g2", "f8g7", "g1f3", "e7e6", "e1g1", "g8e7"];
+    expect(theoryPlies(english)).toBe(english.length);
+    expect(theoryPlies([...english, "f3e5", "e8g8"])).toBe(english.length);
   });
 });

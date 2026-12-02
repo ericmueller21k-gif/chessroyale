@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { OPS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
+import { GUEST_LINES, OPS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -12,6 +12,7 @@ import { openLobbyCode } from "./codes.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } from "./accounts.ts";
+import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
@@ -131,6 +132,8 @@ export default {
         await pruneProblems(sql, Date.now()).catch(failed("prune"));
         // Sign-in code records an hour old (the privacy policy says an hour).
         await purgeEmailCodes(sql, Date.now()).catch(failed("codes"));
+        // Guests' 50 v 50 claims past keeping (guest-crowd.ts: GUEST.keepDays).
+        await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
         // Ranked 1 v 1's games past keeping (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a player in a fair-play review).
@@ -303,7 +306,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const raid = url.searchParams.get("mode") === "raid";
       // (A mode resting, a kill switch: no new matches. The bosses resting are never met: the lobby's object sees to it.)
       if (isPaused(rawEnv, raid ? "raid" : "crowd")) return pausedResponse(raid ? "raid" : "crowd");
-      const may = await mayPlay(request, env, waitUntil);
+      // (50 v 50: a guest too, once a day, Dec 2: guest-crowd.ts. Its lobby claims the day as the guest takes a seat.)
+      const may = await mayPlay(request, env, waitUntil, raid ? false : { leaving: url.searchParams.get("from")?.toUpperCase() });
       if (may instanceof Response) return may;
       const fill = Math.max(3, Math.min(600, Number(env.MATCH_FILL_SECONDS ?? 60) || 60));
       const type = url.searchParams.get("type") === "botsoff" ? "botsoff" : "default";
@@ -324,6 +328,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         const released = /^[A-Z2-9]{5}$/.test(from) && typeof body?.seat === "string" ? await env.LOBBIES.get(env.LOBBIES.idFromName(from)).release(body.seat) : null;
         if (!released) return json({ message: "That lobby has started." }, 409);
         since = released.joinedAt;
+        // (A guest's seat there was given up before its match began: so is that lobby's claim on the day. The next lobby claims it.)
+        if (may.guest && may.uid && env.DB) await releaseGuestCrowd(d1Sql(env.DB), { uid: may.uid, device: readCookie(request, DEVICE_COOKIE) }, from, Date.now()).catch(() => undefined);
       }
       try {
         // A code, or "Servers are busy, you're in line: about N s" (busy, with the ticket to ask again with).
@@ -681,12 +687,19 @@ async function engineCaller(request: Request, env: Env, waitUntil: WaitUntil): P
  * Whether this request may start online play (PLAY, a new lobby): signed in where sign-in is set up (401 otherwise),
  * and not banned for fair play (an evasion ban banCheck finds now: the ban answer, ban-gate.ts, as the gate gives a banned session).
  * Else go ahead, with whether the account is in fair play's engine pool (its queues are the pool's own; nothing in the answer says so).
+ * `crowd` (PLAY's public 50 v 50): a guest may too, once a day (Dec 2, guest-crowd.ts): refused with the sign-up line once this device
+ * or guest has played today's in a lobby other than the one it's `leaving` (`guest` in the answer). Its lobby claims the day as the guest
+ * sits down (lobby-do.ts).
  */
-async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response | { pooled: boolean; uid?: string }> {
+async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil, crowd: false | { leaving?: string } = false): Promise<Response | { pooled: boolean; uid?: string; guest?: boolean }> {
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
-  if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
+  const guest = signInRequired(env) && !isSignedIn(me);
+  // (Never a device the age gate marked too young: its guest plays bots and the bosses, as before. The age gate's decision.)
+  if (guest && (!crowd || !me || ageAnswer(request) === "under")) return json({ message: SIGN_IN_TO_PLAY }, 401);
+  // (`leaving`: a Bots off → Default switch's lobby, whose claim it gives up. A read that fails lets them through: the lobby decides.)
+  if (guest && crowd && (await guestCrowdPlayed(d1Sql(env.DB), { uid: me!.id, device: readCookie(request, DEVICE_COOKIE) }, Date.now(), crowd.leaving).catch(() => false))) return json({ message: GUEST_LINES.crowdRefused, signUp: true }, 403);
   const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
-  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
+  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}), ...(guest ? { guest } : {}) };
 }

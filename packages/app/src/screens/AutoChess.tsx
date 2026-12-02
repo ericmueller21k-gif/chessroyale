@@ -116,8 +116,10 @@ const TICK_MS = 120;
 const SAY_MS = 4200;
 /** At the end of the adjust step the fight waits at most this long for the bot's last look. */
 const BOT_WAIT_MS = 2500;
-/** A pawn that cashes in stands on the last rank this long (its move's slide), then leaves the board. */
+/** A pawn that cashes in stands on the last rank this long from the first frame that draws it there (its move's slide), then leaves the board. */
 const CASH_LEAVE_MS = 220;
+/** The fight waits at most this long for a frame that draws a cashing-in pawn on its square (a hidden tab draws none). */
+const CASH_FRAME_WAIT_MS = 1500;
 /** A press on a silhouette on the board is a tap while the pointer stays this close to where it went down (a finger always wobbles); farther, it is neither a tap nor a drag, and does nothing. */
 const TAP_SLOP_PX = 10;
 /**
@@ -381,11 +383,12 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
 
 /**
  * The screen waits for the app's answer about test switches (a moment, never an account: a failed one answers too), so
- * `?quick=1` and `?seed=` are read once they are known.
+ * `?quick=1` and `?seed=` are read once they are known. An address with nothing after it (every player's) has no switch to read, so
+ * it draws at once rather than waiting on that answer (Dec 2: on a slow connection it was a blank screen until it came).
  */
 export function AutoChessScreen({ onBack }: { onBack: () => void }) {
   const { config } = useAccount();
-  if (!config) return <div class="fd-splash" />;
+  if (!config && location.search) return <div class="fd-splash" />;
   return <AutoChessGame onBack={onBack} />;
 }
 
@@ -635,10 +638,23 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
         play("acCash");
         // (From the round's own colors: this runs from the timer made on the first render, whose `orientation` is round 1's.)
         addFloat(cfg.cashInGold, cellOf(square, color === "w" ? "white" : "black"));
-        setTimeout(() => {
+        const leave = () => {
           const now = gref.current;
           if (now.fight?.plies === s.ply) commit({ ...now, fight: { ...now.fight, fen: s.fen } });
-        }, CASH_LEAVE_MS);
+        };
+        // (Its stay starts at the first frame drawn with it there, and the fight's next move waits for that frame: a busy phone that
+        // draws no frame for a while never skips it. A hidden tab draws no frames, so there the wait gives up after CASH_FRAME_WAIT_MS.)
+        return new Promise<void>((drawn) => {
+          let started = false;
+          const stay = () => {
+            if (started) return;
+            started = true;
+            setTimeout(leave, CASH_LEAVE_MS);
+            drawn();
+          };
+          requestAnimationFrame(stay);
+          setTimeout(stay, CASH_FRAME_WAIT_MS);
+        });
       },
       cfg,
     });

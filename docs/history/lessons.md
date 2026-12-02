@@ -1299,3 +1299,15 @@ whole disc where only its top should be, for every frame of the fade. The spec c
 was done, never the pixels, and the frames tool's stills skipped the fade. A frame-by-frame record of the fade (every painted frame,
 before and after) showed it at once. **The fix:** the field is one canvas; the sky, the moon and the land are drawn on it in the same
 frame, and the canvas fades as one. The spec reads the canvas's own pixels every frame. docs/decisions/2026-12-02-moo-moon-sync.md.
+
+## A boss crate that opened over a busy room (Dec 2, 2026)
+
+Eric opened a boss crate and found it different from the winter and beta crates: "it should function the same", it "seemed like a bit
+cheaply built". All of them already used the one opening component, and recorded from the Crates tab they matched frame for frame. The
+difference was where they opened. A series crate opens from the Crates tab, a page the town stops drawing under (Nov 30). A boss crate
+also opens from its shop's "Open now" and the claw machine, over a room whose frame loop went on under the opening. On a phone at 4×
+slower the claw's opening got half the frames (34 ms each against 17), and on a real phone that is when a strip's tiles can't be painted
+in time. The claw's Open now also skipped the tap sound and the sounds made ahead that every other Open had. The tests opened boss crates
+only to see their reveal. **The fix:** a shared signal (`crate-open/cover.ts`) stops the town and the shop rooms while any opening is up;
+one Open tap (`openTap`) for every button; and a recorder (`watchOpening`) holds a winter crate's and a boss crate's "Open now" to the same
+first frames, with the room drawing none under it. docs/decisions/2026-12-02-boss-crate-open.md.

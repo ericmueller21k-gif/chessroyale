@@ -310,6 +310,24 @@ describe("both devices score a finished game, and our residents' program what th
     expect(String(after.want ?? "")).not.toMatch(/nobody scored/);
   });
 
+  it("a side settled before theory was left out, its missing count holding theory plies: late numbers for the plies still scored clear it (review of #1131, finding 3)", async () => {
+    const { sql, bob, play } = await setup();
+    const moves = line(6);
+    const id = await play(moves, T0);
+    await post(sql, bob, id, reports(moves, { w: human, b: human }), T0 + MIN);
+    const late = T0 + (FAIRPLAY.duel.programWaitHours * 60 + 1) * MIN;
+    expect(await duelRun(sql, late)).toEqual({ settled: 1 });
+    // (The older server also counted White's plies in theory as missing: three more than the list holds now.)
+    const checks = JSON.parse((await row(sql, id))!.checked!);
+    checks.w.n.missing += 3;
+    await sql.run("UPDATE ranked_1v1_games SET checked = ? WHERE id = ?", JSON.stringify(checks), id);
+    await program(sql, { [id]: moves }, { w: human, b: human }, late + MIN);
+    const after = await side(sql, id, "w");
+    expect(after.n).toMatchObject({ missing: 0 });
+    expect(after.want).toBeUndefined();
+    expect((await residentsJudgeList(sql, 20, late + 2 * MIN)).games).toEqual([]);
+  });
+
   it("two accounts on one device: no device's number counts; our program scores every ply and nobody is charged (S5)", async () => {
     const { sql, ann, bob, play } = await setup();
     await sql.run("INSERT INTO fairplay_devices (user_id, device, first_seen, last_seen) VALUES (?, 'D1', ?, ?), (?, 'D1', ?, ?)", ann.id, T0, T0, bob.id, T0, T0);

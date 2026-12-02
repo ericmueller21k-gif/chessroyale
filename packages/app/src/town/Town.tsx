@@ -109,6 +109,7 @@ import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
+import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 
 const CHIPS = TOWN_FEEL.maxChips;
 /** A chip's face's canvas, in pixels a side (twice its size on the page). */
@@ -312,9 +313,12 @@ export function TownScreen({
     };
   }, []);
   const narrowNow = useRef(false);
+  // (Under a crate opening's layer too, Dec 2: crate-open/cover.ts.)
+  const [crateUp, setCrateUp] = useState(openingUp);
+  useEffect(() => onOpeningUp(setCrateUp), []);
   // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
-  narrowNow.current = narrow || covered;
-  useEffect(() => ctl.current?.squeeze(narrow || covered), [narrow, covered]);
+  narrowNow.current = narrow || covered || crateUp;
+  useEffect(() => ctl.current?.squeeze(narrow || covered || crateUp), [narrow, covered, crateUp]);
   /** The step it's on, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading?"): `LOAD_STEPS`. */
   const [loadStep, setLoadStep] = useState<LoadStep>("pictures");
   useLayoutEffect(() => {
