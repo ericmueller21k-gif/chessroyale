@@ -17,7 +17,7 @@ import { PAYMENTS, heldAt } from "@chessroyale/core";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, userFromToken, type Sql, type Stmt } from "./accounts.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
-import { claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
+import { PAY_ADMIN_LINES, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
@@ -34,6 +34,7 @@ const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ([
 export const PAY_LINES = {
   noMatch: (q: string) => `Nothing matches "${q}". Try an account id, an email, an order number or a Stripe id.`,
   noOrder: "No purchase has that order number.",
+  nothing: PAY_ADMIN_LINES.nothing,
   notThis: "That order isn't this account's.",
   notHeld: "This account isn't held.",
   notClosed: "This account isn't closed.",
@@ -382,7 +383,7 @@ ${action(
   "refund-all",
   "Refund everything",
   "ban",
-  !u ? PAY_LINES.deleted : left.length ? null : "Nothing to refund: every purchase is refunded or charged back already.",
+  !u ? PAY_LINES.deleted : left.length ? null : PAY_LINES.nothing,
   `Refund everything for ${name}? ${plural(left.length, "purchase")}, ${usd(leftCents)} before tax. Every coin they gave is taken back, spent ones too, so the balance can go below zero. Items stay. It counts as one refund toward the hold.`,
   `${plural(left.length, "purchase")} to refund, ${usd(leftCents)} before tax, at any age. Spent coins are taken back too, and it counts as one refund toward the hold.`,
 )}

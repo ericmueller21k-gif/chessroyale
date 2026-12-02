@@ -1,0 +1,382 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BUY_LINES, PAYMENTS, REFUND_LINES, shopItem } from "@chessroyale/core";
+import { buyItem, createGuest, createSession, ensureSchema, grantReward, shopState, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
+import { deleteAccount, accountDownload } from "../src/account-data.ts";
+import { esc, handleAdmin } from "../src/admin.ts";
+import { ledgerMismatches } from "../src/ledger.ts";
+import { handleOpsAdmin } from "../src/ops-admin.ts";
+import { PAY_LINES, findAccount, handlePaymentsAdmin, liftHold, refundAll, reopen } from "../src/payments-admin.ts";
+import { answerBand, buyStatus, chargeback, closedSignIn, creditPurchase, orderNumber, recordCheckout, refundCoins, refundEverything, type SendRefund } from "../src/purchases.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * The admins' Payments tab (Dec 2, payments PR 10; payments-admin.ts; docs/decisions/2026-12-02-payments-admin.md): admins only, its
+ * actions from the page only and logged with the admin, each once however often it's pressed: Refund everything (every purchase in full,
+ * spent coins too, one count toward the hold), Refund in full, Lift hold, Reopen (within 90 days of the closing); the lists and Find.
+ */
+
+// (The ops page, which holds support's JSON refund route, imports the engine server's Container, which needs the Workers runtime.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
+// (The coin shop is free while SHOP_FREE is on: these buy with coins, so it's off, as refunds.test.ts has it.)
+vi.mock("@chessroyale/core", async (orig) => ({ ...(await orig<typeof import("@chessroyale/core")>()), SHOP_FREE: false }));
+afterEach(() => vi.useRealTimers());
+
+const DAY = 86_400_000;
+const T0 = Date.UTC(2026, 11, 2, 12, 0);
+const ERIC = "admin:eric@example.com";
+const STORM = "king-storm";
+const pack = (coins: number) => PAYMENTS.packs.find((p) => p.coins === coins)!;
+
+async function world() {
+  const { sql, db, d1 } = memoryDb();
+  await ensureSchema(sql, d1);
+  return { sql, db, d1 };
+}
+/** A signed-in account that may buy (its band answered 18+). */
+async function signedIn(sql: Sql, email: string, now = T0) {
+  const user = await signInWithIdentity(sql, (await createGuest(sql, now, email.split("@")[0]!)).user, "email", email, {}, now);
+  expect(await answerBand(sql, user.id, "18+", "US", now)).toMatchObject({ ok: true });
+  return user;
+}
+/** A pack bought and paid at `now` (tax 12 cents), as PR 8's checkout and webhook will. Answers its order number. */
+async function buy(sql: Sql, user: User, coins: number, session: string, now = T0): Promise<string> {
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  const p = pack(coins);
+  const paid = { id: session, paid: true, subtotalCents: p.cents, taxCents: 12, currency: "usd", paymentIntent: `pi_${session}`, cardCountry: "US" };
+  expect(await creditPurchase(sql, paid, now)).toMatchObject({ ok: true, credited: "now", coins });
+  return orderNumber(session);
+}
+const coinsOf = async (sql: Sql, id: string) => (await sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", id))?.coins ?? 0;
+const statusOf = async (sql: Sql, session: string) => (await sql.first<{ status: string }>("SELECT status FROM purchases WHERE session_id = ?", session))?.status;
+const countsOf = (sql: Sql, id: string) =>
+  sql.first<{ refund_count: number; hold_until: number | null; chargebacks: number; closed_at: number | null }>("SELECT refund_count, hold_until, chargebacks, closed_at FROM users WHERE id = ?", id);
+const logOf = (sql: Sql, id: string) => sql.all<{ at: number; by: string; action: string; detail: string }>("SELECT at, by, action, detail FROM payments_log WHERE user_id = ? ORDER BY id", id);
+/** The money side, recorded: every call, and Stripe's answer. */
+function money() {
+  const calls: Parameters<SendRefund>[0][] = [];
+  const send: SendRefund = async (r) => (calls.push(r), { ok: true, ref: `re_${calls.length}` });
+  return { calls, send };
+}
+
+describe("Refund everything (claims): every purchase in full, at any age, spent coins too; one count toward the hold", () => {
+  it("refunds every paid or part-refunded purchase in full, takes back every coin they gave (spent ones too, below zero), counts once, logs it with the admin; items stay", async () => {
+    const { sql } = await world();
+    const kid = await signedIn(sql, "kid@example.com");
+    await buy(sql, kid, 520, "cs_test_kid_1", T0);
+    await buy(sql, kid, 200, "cs_test_kid_2", T0 + 1);
+    const o3 = await buy(sql, kid, 200, "cs_test_kid_3", T0 + 2);
+    // Some bought coins spent on an item (no earned coins, so from the oldest purchase), and the newest refunded by the player already.
+    expect(await buyItem(sql, kid.id, STORM, T0 + 3)).toMatchObject({ ok: true });
+    expect(await refundCoins(sql, kid.id, o3, T0 + 4, money().send)).toMatchObject({ ok: true, coins: 200 });
+    expect((await countsOf(sql, kid.id))?.refund_count).toBe(1);
+    const m = money();
+    // 40 days on: past the player's own window.
+    const r = await refundAll(sql, ERIC, kid.id, T0 + 40 * DAY, m.send);
+    expect(r).toBe("Refunded 2 purchases: 720 coins taken back and $6.98 before tax (2 sent, 0 pending). It counts as one refund toward the hold.");
+    expect([await statusOf(sql, "cs_test_kid_1"), await statusOf(sql, "cs_test_kid_2"), await statusOf(sql, "cs_test_kid_3")]).toEqual(["refunded", "refunded", "refunded"]);
+    // PR 9's rule: every coin the purchases gave that wasn't taken back, spent ones too: the wallet below zero by what was spent.
+    expect(await coinsOf(sql, kid.id)).toBe(-shopItem(STORM)!.price);
+    expect((await shopState(sql, kid.id)).owned).toContain(STORM);
+    expect(await ledgerMismatches(sql, kid.id)).toEqual([]);
+    // The money: each purchase's price not refunded yet and its tax in proportion, once each, newest first.
+    expect(m.calls.map((c) => [c.session, c.cents, c.key])).toEqual([
+      ["cs_test_kid_2", 211, "cs_test_kid_2:claim"],
+      ["cs_test_kid_1", 511, "cs_test_kid_1:claim"],
+    ]);
+    // One count for the whole claim (the player's own refund made 1): 2, so no hold yet.
+    expect(await countsOf(sql, kid.id)).toMatchObject({ refund_count: 2, hold_until: null });
+    expect(await logOf(sql, kid.id)).toEqual([{ at: T0 + 40 * DAY, by: ERIC, action: "refund everything", detail: "2 purchases: 720 coins taken back and $6.98 before tax (2 sent, 0 pending)." }]);
+  });
+
+  it("idempotent: a second press refunds nothing more and counts nothing; two presses at once refund each purchase once and count once", async () => {
+    const { sql } = await world();
+    const pat = await signedIn(sql, "pat@example.com");
+    for (let i = 1; i <= 4; i++) await buy(sql, pat, 200, `cs_test_pat_${i}`, T0 + i);
+    const m = money();
+    const both = await Promise.all([refundAll(sql, ERIC, pat.id, T0 + DAY, m.send), refundAll(sql, ERIC, pat.id, T0 + DAY, m.send)]);
+    expect(both.filter((r) => r.startsWith("Refunded"))).not.toHaveLength(0);
+    expect(m.calls.map((c) => c.session).sort()).toEqual(["cs_test_pat_1", "cs_test_pat_2", "cs_test_pat_3", "cs_test_pat_4"]);
+    expect(await coinsOf(sql, pat.id)).toBe(0);
+    expect((await countsOf(sql, pat.id))?.refund_count).toBe(1);
+    // Pressed again: nothing to refund, nothing counted, nothing sent, no new log row.
+    const rows = (await logOf(sql, pat.id)).length;
+    expect(await refundAll(sql, ERIC, pat.id, T0 + 2 * DAY, m.send)).toBe(PAY_LINES.nothing);
+    expect(m.calls).toHaveLength(4);
+    expect((await countsOf(sql, pat.id))?.refund_count).toBe(1);
+    expect(await logOf(sql, pat.id)).toHaveLength(rows);
+    expect(await ledgerMismatches(sql, pat.id)).toEqual([]);
+  });
+
+  it("the 3rd count starts the hold; a charged-back purchase is left as it is; a deleted account's kept sales are refused (one at a time instead)", async () => {
+    const { sql } = await world();
+    const quin = await signedIn(sql, "quin@example.com");
+    const [o1, o2] = [await buy(sql, quin, 200, "cs_test_quin_1"), await buy(sql, quin, 200, "cs_test_quin_2", T0 + 1)];
+    await buy(sql, quin, 200, "cs_test_quin_3", T0 + 2);
+    await buy(sql, quin, 520, "cs_test_quin_4", T0 + 3);
+    expect(await refundCoins(sql, quin.id, o1, T0 + 4, money().send)).toMatchObject({ ok: true });
+    expect(await refundCoins(sql, quin.id, o2, T0 + 5, money().send)).toMatchObject({ ok: true });
+    expect(await chargeback(sql, { session: "cs_test_quin_3" }, T0 + 6)).toMatchObject({ ok: true, taken: 200 });
+    // (Three counted already: held. Refund everything still refunds, as support's path does while held.)
+    expect((await countsOf(sql, quin.id))?.refund_count).toBe(3);
+    const r = await refundEverything(sql, quin.id, T0 + 7, money().send);
+    expect(r).toEqual({ ok: true, purchases: 1, coins: 520, cents: 499, sent: 1, missed: [] });
+    expect(await countsOf(sql, quin.id)).toMatchObject({ refund_count: 4, hold_until: T0 + 7 + PAYMENTS.hold.days * DAY });
+    expect(await statusOf(sql, "cs_test_quin_3")).toBe("disputed");
+    // A deleted account: refused with why.
+    const ro = await signedIn(sql, "ro@example.com");
+    await buy(sql, ro, 200, "cs_test_ro_1");
+    await deleteAccount(sql, ro, T0 + 1);
+    expect(await refundAll(sql, ERIC, "deleted", T0 + 2, money().send)).toBe(PAY_LINES.deleted);
+    expect(await statusOf(sql, "cs_test_ro_1")).toBe("paid");
+  });
+});
+
+describe("Lift hold and Reopen", () => {
+  it("Lift hold ends the hold now (buying back), once; the count stays, so the next refund starts a new hold; logged with the admin", async () => {
+    const { sql } = await world();
+    const val = await signedIn(sql, "val@example.com");
+    const orders = [];
+    for (let i = 1; i <= 4; i++) orders.push(await buy(sql, val, 200, `cs_test_val_${i}`, T0 + i));
+    for (const [i, o] of orders.slice(0, 3).entries()) expect(await refundCoins(sql, val.id, o, T0 + 10 + i, money().send)).toMatchObject({ ok: true });
+    expect((await buyStatus(sql, val.id, "US", T0 + DAY)).line).toBe(BUY_LINES.held);
+    await sql.run("UPDATE users SET held_taps = 4 WHERE id = ?", val.id);
+    const until = (await countsOf(sql, val.id))!.hold_until!;
+    expect(await liftHold(sql, ERIC, val.id, T0 + DAY)).toBe(`Hold lifted (it ran until ${new Date(until).toISOString().slice(0, 16).replace("T", " ")} UTC). The count stays at 3, so their next refund or chargeback starts a new hold.`);
+    expect(await countsOf(sql, val.id)).toMatchObject({ refund_count: 3, hold_until: T0 + DAY });
+    expect((await buyStatus(sql, val.id, "US", T0 + DAY)).line).toBeNull();
+    expect(await logOf(sql, val.id)).toEqual([
+      { at: T0 + DAY, by: ERIC, action: "lift hold", detail: `held until ${new Date(until).toISOString().slice(0, 16).replace("T", " ")} UTC; 3 refunds and chargebacks counted; 4 Buy taps while held` },
+    ]);
+    // Again: not held, nothing written.
+    expect(await liftHold(sql, ERIC, val.id, T0 + DAY + 1)).toBe(PAY_LINES.notHeld);
+    expect(await logOf(sql, val.id)).toHaveLength(1);
+    // Two at once on a new hold: one lifts it, one log row.
+    expect(await refundCoins(sql, val.id, orders[3]!, T0 + 2 * DAY, money().send)).toMatchObject({ ok: true });
+    expect((await countsOf(sql, val.id))?.hold_until).toBe(T0 + 2 * DAY + PAYMENTS.hold.days * DAY);
+    await Promise.all([liftHold(sql, ERIC, val.id, T0 + 3 * DAY), liftHold(sql, "admin:other@example.com", val.id, T0 + 3 * DAY)]);
+    expect((await logOf(sql, val.id)).filter((l) => l.action === "lift hold")).toHaveLength(2);
+    expect((await countsOf(sql, val.id))?.hold_until).toBe(T0 + 3 * DAY);
+  });
+
+  it("Reopen: a closed account within its 90 days (day 89) signs in again, once, logged; at day 91 it's refused with why, and stays closed", async () => {
+    const { sql } = await world();
+    const closeOne = async (email: string) => {
+      const u = await signedIn(sql, email);
+      await buy(sql, u, 200, `cs_test_${email[0]}_1`);
+      await buy(sql, u, 200, `cs_test_${email[0]}_2`, T0 + 1);
+      await chargeback(sql, { session: `cs_test_${email[0]}_1` }, T0 + 2);
+      expect(await chargeback(sql, { session: `cs_test_${email[0]}_2` }, T0 + 3)).toMatchObject({ closed: true });
+      return u;
+    };
+    const wes = await closeOne("wes@example.com");
+    const xia = await closeOne("xia@example.com");
+    expect(await closedSignIn(sql, "email", "wes@example.com")).toBe(true);
+    // Day 89: reopened. Its chargebacks stay counted.
+    expect(await reopen(sql, ERIC, wes.id, T0 + 3 + 89 * DAY)).toBe("Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again.");
+    expect(await countsOf(sql, wes.id)).toMatchObject({ closed_at: null, chargebacks: 2 });
+    expect(await closedSignIn(sql, "email", "wes@example.com")).toBe(false);
+    const s = await createSession(sql, wes.id, T0 + 3 + 89 * DAY);
+    expect((await userFromToken(sql, s, T0 + 3 + 89 * DAY))?.id).toBe(wes.id);
+    expect(await logOf(sql, wes.id)).toEqual([{ at: T0 + 3 + 89 * DAY, by: ERIC, action: "reopen", detail: `closed ${new Date(T0 + 3).toISOString().slice(0, 16).replace("T", " ")} UTC (chargebacks)` }]);
+    // Again: not closed, nothing written.
+    expect(await reopen(sql, ERIC, wes.id, T0 + 90 * DAY)).toBe(PAY_LINES.notClosed);
+    expect(await logOf(sql, wes.id)).toHaveLength(1);
+    // Day 91 (and day 90 exactly): past the keep. Refused with why; still closed; nothing logged.
+    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 90 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3));
+    expect(await reopen(sql, ERIC, xia.id, T0 + 3 + 91 * DAY)).toBe(PAY_LINES.pastKeep(T0 + 3));
+    expect((await countsOf(sql, xia.id))?.closed_at).toBe(T0 + 3);
+    expect(await closedSignIn(sql, "email", "xia@example.com")).toBe(true);
+    expect(await logOf(sql, xia.id)).toEqual([]);
+  });
+});
+
+describe("the page: admins only, its actions from the page only", () => {
+  async function site() {
+    const w = await world();
+    const eric = await signedIn(w.sql, "eric@example.com");
+    const env = { DB: w.d1, ADMIN_EMAILS: "Eric@Example.com", FAIRPLAY_REVIEW_TOKEN: "test-review-token-0123456789" };
+    const cookie = async (u: User) => `hc_session=${await createSession(w.sql, u.id, Date.now())}`;
+    const m = money();
+    const call = (path: string, init: RequestInit & { cookie?: string } = {}) =>
+      handlePaymentsAdmin(new Request(`https://hunchess.test${path}`, { ...init, headers: { ...(init.cookie ? { cookie: init.cookie } : {}), ...(init.headers ?? {}) } }), env, m.send);
+    const post = (id: string, fields: Record<string, string>, c: string, origin = "https://hunchess.test") =>
+      call(`/admin/payments/account/${id}`, { method: "POST", body: new URLSearchParams(fields), cookie: c, headers: { origin, "content-type": "application/x-www-form-urlencoded" } });
+    return { ...w, eric, env, m, call, post, ericCookie: await cookie(eric), cookie };
+  }
+
+  it("'Not found' for anyone but an admin (a player, no session, the reviewer's token); a player's POST and another site's change nothing", async () => {
+    const w = await site();
+    const now = Date.now();
+    const yan = await signedIn(w.sql, "yan@example.com", now);
+    await buy(w.sql, yan, 200, "cs_test_yan_1", now);
+    const yanCookie = await w.cookie(yan);
+    expect((await w.call("/admin/payments"))!.status).toBe(404);
+    expect((await w.call("/admin/payments", { cookie: yanCookie }))!.status).toBe(404);
+    expect((await w.call("/admin/payments", { headers: { authorization: "Bearer test-review-token-0123456789" } }))!.status).toBe(404);
+    expect((await w.call(`/admin/payments/account/${yan.id}`, { cookie: yanCookie }))!.status).toBe(404);
+    expect((await w.post(yan.id, { action: "refund-all" }, yanCookie))!.status).toBe(404);
+    expect((await w.post(yan.id, { action: "refund-all" }, w.ericCookie, "https://evil.test"))!.status).toBe(403);
+    expect(await statusOf(w.sql, "cs_test_yan_1")).toBe("paid");
+    expect(w.m.calls).toEqual([]);
+    expect(await logOf(w.sql, yan.id)).toEqual([]);
+    expect((await w.call("/admin/payments", { cookie: w.ericCookie }))!.status).toBe(200);
+    // Not its paths: not handled here.
+    expect(await w.call("/admin/other")).toBeNull();
+  });
+
+  it("the tab bar on both pages; the lists, newest first, paged, each Newer and Older shown (greyed when there's none)", async () => {
+    const w = await site();
+    const now = Date.now();
+    const zed = await signedIn(w.sql, "zed@example.com", now);
+    const rows = PAYMENTS.admin.pageRows;
+    // (One more refund than a page holds; each refund's hold cleared, so the next purchase and refund go through.)
+    for (let i = 0; i <= rows; i++) {
+      await w.sql.run("UPDATE users SET hold_until = NULL WHERE id = ?", zed.id);
+      const o = await buy(w.sql, zed, 200, `cs_test_zed_${String(i).padStart(2, "0")}`, now - 60 * 60_000 + 10 * i);
+      expect(await refundCoins(w.sql, zed.id, o, now - 60 * 60_000 + 10 * i + 1, money().send)).toMatchObject({ ok: true });
+    }
+    await w.sql.run("UPDATE refunds SET comment = '<b>too pricey</b>' WHERE session_id = ?", `cs_test_zed_${String(rows).padStart(2, "0")}`);
+    const html = await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text();
+    expect(html).toContain('<nav class="tabs"><a href="/admin/fairplay">Fair play</a><b>Payments</b></nav>');
+    // Newest first: the last refund's order first, its comment escaped; one page of rows, then Older.
+    const newest = await orderNumber(`cs_test_zed_${String(rows).padStart(2, "0")}`);
+    const oldest = await orderNumber("cs_test_zed_00");
+    expect(html.indexOf(newest)).toBeGreaterThan(-1);
+    expect(html).toContain("&lt;b&gt;too pricey&lt;/b&gt;");
+    expect(html).not.toContain(oldest);
+    expect(html).toContain('<span class="muted">← Newer</span> · page 1 · <a href="/admin/payments?refunds=2#refunds">Older →</a>');
+    const two = await (await w.call("/admin/payments?refunds=2", { cookie: w.ericCookie }))!.text();
+    expect(two).toContain(oldest);
+    expect(two).toContain('<a href="/admin/payments#refunds">← Newer</a> · page 2 · <span class="muted">Older →</span>');
+    // The fair play page has the same bar.
+    const fair = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie: w.ericCookie } }), w.env))!.text();
+    expect(fair).toContain('<nav class="tabs"><b>Fair play</b><a href="/admin/payments">Payments</a></nav>');
+  });
+
+  it("chargebacks say which they were (1st, 2nd, not counted) and the account's state; holds and closures are listed", async () => {
+    const w = await site();
+    const now = Date.now();
+    const amy = await signedIn(w.sql, "amy@example.com", now);
+    const [a1] = [await buy(w.sql, amy, 200, "cs_test_amy_1", now - 5000), await buy(w.sql, amy, 200, "cs_test_amy_2", now - 4000), await buy(w.sql, amy, 200, "cs_test_amy_3", now - 3000)];
+    expect(await refundCoins(w.sql, amy.id, a1, now - 2500, money().send)).toMatchObject({ ok: true });
+    await chargeback(w.sql, { session: "cs_test_amy_1" }, now - 2000);
+    await chargeback(w.sql, { session: "cs_test_amy_2" }, now - 1000);
+    await chargeback(w.sql, { session: "cs_test_amy_3" }, now - 500);
+    const html = await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text();
+    const cb = html.slice(html.indexOf('id="chargebacks"'), html.indexOf('id="holds"'));
+    const which = [...cb.matchAll(/<td>(1st|2nd|not counted)<\/td><td>(?:<b class="banned">)?(open|closed)/g)].map((x) => `${x[1]} ${x[2]}`);
+    expect(which).toEqual(["2nd closed", "1st closed", "not counted closed"]);
+    const holds = html.slice(html.indexOf('id="holds"'), html.indexOf('id="closures"'));
+    expect(holds).toContain(`<a href="/admin/payments/account/${amy.id}">amy</a></td><td>3</td>`);
+    const closures = html.slice(html.indexOf('id="closures"'));
+    expect(closures).toContain(`<a href="/admin/payments/account/${amy.id}">amy</a></td><td>`);
+    expect(closures).toContain("<td>chargebacks</td>");
+  });
+
+  it("Find by id, profile link, email, order number (typed any way), payment intent, session or a refund's Stripe id; a deleted account's sale alone; nothing: back with why", async () => {
+    const w = await site();
+    const now = Date.now();
+    const bo = await signedIn(w.sql, "bo@example.com", now);
+    const order = await buy(w.sql, bo, 200, "cs_test_bo_1", now);
+    await refundCoins(w.sql, bo.id, order, now + 1, w.m.send);
+    for (const q of [bo.id, `https://hunchess.com/profile/${bo.id}`, "BO@example.com", "cs_test_bo_1", "pi_cs_test_bo_1", "re_1", order.toLowerCase().replace(/-/g, " ")]) {
+      const found = await findAccount(w.sql, q);
+      expect(found?.id, q).toBe(bo.id);
+    }
+    expect(await findAccount(w.sql, "pi_cs_test_bo_1")).toEqual({ id: bo.id, order });
+    const r = (await w.call(`/admin/payments/find?q=${encodeURIComponent(order)}`, { cookie: w.ericCookie }))!;
+    expect([r.status, r.headers.get("location")]).toEqual([303, `https://hunchess.test/admin/payments/account/${bo.id}?order=${order}`]);
+    const page = await (await w.call(`/admin/payments/account/${bo.id}?order=${order}`, { cookie: w.ericCookie }))!.text();
+    expect(page).toContain(`<tr class="hard"><td>${order}</td>`);
+    expect(page).toContain("bo@example.com");
+    // Nothing matches: back to the lists with why.
+    const none = (await w.call("/admin/payments/find?q=nobody", { cookie: w.ericCookie }))!;
+    expect(decodeURIComponent(none.headers.get("location")!.replace(/\+/g, " "))).toContain(PAY_LINES.noMatch("nobody"));
+    // A deleted account's kept sale: found by its order, shown alone, under the deleted account; its other kept sales never.
+    const cy = await signedIn(w.sql, "cy@example.com", now);
+    const kept = await buy(w.sql, cy, 520, "cs_test_cy_1", now);
+    await buy(w.sql, cy, 200, "cs_test_cy_2", now + 1);
+    await deleteAccount(w.sql, cy, now + 2);
+    expect(await findAccount(w.sql, kept)).toEqual({ id: "deleted", order: kept });
+    const sale = await (await w.call(`/admin/payments/account/deleted?order=${kept}`, { cookie: w.ericCookie }))!.text();
+    expect(sale).toContain(kept);
+    expect(sale).not.toContain(await orderNumber("cs_test_cy_2"));
+    expect(sale).toContain(esc(PAY_LINES.deleted));
+  });
+
+  it("the account's actions from the page: asked first, greyed with why when they don't apply; Refund everything then back with what happened, twice is once; Refund in full by order", async () => {
+    const w = await site();
+    const now = Date.now();
+    const di = await signedIn(w.sql, "di@example.com", now);
+    await buy(w.sql, di, 520, "cs_test_di_1", now - 2000);
+    const o2 = await buy(w.sql, di, 200, "cs_test_di_2", now - 1000);
+    const page = async () => (await (await w.call(`/admin/payments/account/${di.id}`, { cookie: w.ericCookie }))!.text());
+    const before = await page();
+    // Each action asked first (the browser's confirm); the ones that don't apply greyed, with why beside them.
+    expect(before).toMatch(/data-confirm="Refund everything for di\? 2 purchases, \$6\.98 before tax\./);
+    expect(before).toContain(`<button class="clear" disabled>Lift hold</button><span class="muted">${esc(PAY_LINES.notHeld)}</span>`);
+    expect(before).toContain(`<button class="clear" disabled>Reopen</button><span class="muted">${esc(PAY_LINES.notClosed)}</span>`);
+    // Refund in full by order (support's email path): another account's order refused.
+    const other = await signedIn(w.sql, "ed@example.com", now);
+    const theirs = await buy(w.sql, other, 200, "cs_test_ed_1", now);
+    const refused = (await w.post(di.id, { action: "refund-order", order: theirs }, w.ericCookie))!;
+    expect(new URL(refused.headers.get("location")!).searchParams.get("note")).toBe(PAY_LINES.notThis);
+    expect(await statusOf(w.sql, "cs_test_ed_1")).toBe("paid");
+    const one = (await w.post(di.id, { action: "refund-order", order: o2 }, w.ericCookie))!;
+    expect(new URL(one.headers.get("location")!).searchParams.get("note")).toBe(`Refunded order ${o2} in full: 200 coins taken back and $1.99 before tax (sent).`);
+    // Refund everything: the rest; pressed twice, nothing more.
+    const all = (await w.post(di.id, { action: "refund-all" }, w.ericCookie))!;
+    expect(all.status).toBe(303);
+    expect(new URL(all.headers.get("location")!).searchParams.get("note")).toBe("Refunded 1 purchase: 520 coins taken back and $4.99 before tax (1 sent, 0 pending). It counts as one refund toward the hold.");
+    const again = (await w.post(di.id, { action: "refund-all" }, w.ericCookie))!;
+    expect(new URL(again.headers.get("location")!).searchParams.get("note")).toBe(PAY_LINES.nothing);
+    expect(w.m.calls.map((c) => c.session)).toEqual(["cs_test_di_2", "cs_test_di_1"]);
+    expect((await countsOf(w.sql, di.id))?.refund_count).toBe(2);
+    expect((await logOf(w.sql, di.id)).map((l) => [l.by, l.action])).toEqual([
+      [ERIC, "refund in full"],
+      [ERIC, "refund everything"],
+    ]);
+    const after = await page();
+    expect(after).toContain(`<button class="ban" disabled>Refund everything</button><span class="muted">${PAY_LINES.nothing}</span>`);
+    expect(after).toContain("<button disabled>Refund in full</button> <span class=\"muted\">Refunded in full.</span>");
+    // An unknown action changes nothing.
+    expect(new URL((await w.post(di.id, { action: "smite" }, w.ericCookie))!.headers.get("location")!).searchParams.get("note")).toBe(PAY_LINES.unknown);
+  });
+
+  it("support's JSON route logs its refund with the admin too", async () => {
+    const w = await site();
+    const now = Date.now();
+    const fa = await signedIn(w.sql, "fa@example.com", now);
+    const order = await buy(w.sql, fa, 200, "fake_fa_1", now);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const r = (await handleOpsAdmin(
+        new Request("https://hunchess.test/api/admin/payments/refund", {
+          method: "POST",
+          headers: { cookie: w.ericCookie, origin: "https://hunchess.test", "content-type": "application/json" },
+          body: JSON.stringify({ order }),
+        }),
+        w.env as never,
+      ))!;
+      expect([r.status, await r.json()]).toEqual([200, { coins: 200, cents: 199, sent: true }]);
+    } finally {
+      log.mockRestore();
+    }
+    expect((await logOf(w.sql, fa.id)).map((l) => [l.by, l.action, l.detail])).toEqual([[ERIC, "refund in full", `order ${order}: 200 coins taken back, $1.99 before tax, sent`]]);
+  });
+});
+
+describe("the log and the account's data", () => {
+  it("the download has the actions on the account (what and when, never who); deleting keeps them as the deleted account's, with only the day", async () => {
+    const { sql } = await world();
+    const gil = await signedIn(sql, "gil@example.com");
+    await buy(sql, gil, 200, "cs_test_gil_1");
+    expect(await refundAll(sql, ERIC, gil.id, T0 + 3_600_000, money().send)).toMatch(/^Refunded 1 purchase/);
+    const d = (await accountDownload(sql, gil, T0 + 3_600_001)) as { purchases: { adminActions: unknown[] } };
+    expect(d.purchases.adminActions).toEqual([{ at: new Date(T0 + 3_600_000).toISOString(), action: "refund everything", detail: "1 purchase: 200 coins taken back and $1.99 before tax (1 sent, 0 pending)." }]);
+    expect(JSON.stringify(d)).not.toContain("eric@example.com");
+    await deleteAccount(sql, gil, T0 + 2 * DAY);
+    expect(await logOf(sql, gil.id)).toEqual([]);
+    expect(await logOf(sql, "deleted")).toEqual([{ at: T0 - (T0 % DAY), by: ERIC, action: "refund everything", detail: "1 purchase: 200 coins taken back and $1.99 before tax (1 sent, 0 pending)." }]);
+  });
+});
