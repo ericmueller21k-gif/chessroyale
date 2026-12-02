@@ -1,15 +1,20 @@
 import {
   BUY_LINES,
   PAYMENTS,
+  REFUND_LINES,
   bandAfter,
   buyAnswer,
   buyMonthStart,
   checkoutLine,
+  cleanComment,
   inRefundWindow,
   isBuyBand,
   packOf,
+  refundOffer,
   refundableCoins,
+  shopItem,
   spendPlan,
+  taxBack,
   type BuyFacts,
   type BuyStatus,
   type CoinPack,
@@ -19,7 +24,7 @@ import {
 import type { Sql, Stmt, User } from "./accounts.ts";
 import { SIGNED_IN } from "./friends.ts";
 import { RateLimiter } from "./limits.ts";
-import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, spendLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
+import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
 
 /**
  * Purchases: bought coins, stored (Nov 26; the payments design's section 2, docs/decisions/2026-11-17-payments-design.md, PR 5 of its
@@ -117,6 +122,8 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "users", column: "held_taps", type: "INTEGER NOT NULL DEFAULT 0" },
   // The coin screen's heads-up (PR 7, Eric, Dec 2): 1 once its "Don't show this again" was ticked. NULL: it shows at each Buy coins.
   { table: "users", column: "buy_notice_off", type: "INTEGER" },
+  // The chargeback message (PR 9; the design's section 4): the chargebacks it has been shown for. It shows once while `chargebacks` is more.
+  { table: "users", column: "chargeback_seen", type: "INTEGER NOT NULL DEFAULT 0" },
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
@@ -230,18 +237,20 @@ export async function heldTap(sql: Sql, userId: string, now: number): Promise<bo
 }
 
 /**
- * The quiet flag's count (the design's section 3 and call 4), for PR 9's refund batch (and a chargeback's): one more refund or
- * chargeback, all time; the PAYMENTS.hold.after-th starts a hold of PAYMENTS.hold.days days, and each one after it starts the days
- * again (never shortening a later end). In the statement, so two at once count two. Nothing calls it yet but tests.
+ * The quiet flag's count (the design's section 3 and call 4), in a refund's batch and a chargeback's (PR 9: refundCoins, chargeback;
+ * `guard`, their op's own, so it counts only when they apply): one more refund or chargeback, all time; the PAYMENTS.hold.after-th starts
+ * a hold of PAYMENTS.hold.days days, and each one after it starts the days again (never shortening a later end). In the statement, so
+ * two at once count two. Item returns don't count (no money moves).
  */
-export const holdCount = (userId: string, now: number): Stmt =>
+export const holdCount = (userId: string, now: number, guard: Cond = cond("1")): Stmt =>
   stmt(
     `UPDATE users SET refund_count = refund_count + 1,
        hold_until = CASE WHEN refund_count + 1 >= ? THEN MAX(COALESCE(hold_until, 0), ?) ELSE hold_until END
-     WHERE id = ?`,
+     WHERE id = ? AND ${guard.sql}`,
     PAYMENTS.hold.after,
     now + PAYMENTS.hold.days * DAY_MS,
     userId,
+    ...guard.params,
   );
 
 /**
@@ -648,7 +657,11 @@ export async function findOrder(sql: Sql, typed: string): Promise<OrderFound | n
   return null;
 }
 
-/** One purchase as the Purchases page shows it: its order number (orderNumber, from its session), the pack, what it cost, its status, when paid. */
+/**
+ * One purchase as the Purchases page shows it: its order number (orderNumber, from its session), the pack, what it cost, its status, when
+ * paid, and its Refund (PR 9; core's refundOffer): what a refund gives back now (`refund`), or why it can't (`refundLine`: its greyed
+ * Refund's line).
+ */
 export interface PurchaseLine {
   order: string;
   pack: string;
@@ -657,28 +670,43 @@ export interface PurchaseLine {
   /** paid, refunded, part_refunded or disputed (unclaimed is never an account's own; pending and expired weren't paid). */
   status: string;
   paidAt: number;
+  refund: { coins: number; cents: number } | null;
+  refundLine: string | null;
+}
+
+/** The Purchases page's read (GET /api/buy/purchases). */
+export interface PurchasesAnswer {
+  coins: number;
+  refundable: number;
+  purchases: PurchaseLine[];
+  /** Item returns (PR 9): how many are left and the items that can be returned. */
+  returns: { left: number; items: ReturnableItem[] };
 }
 
 /**
  * The Purchases page and the profile's line (GET /api/buy/purchases): the coins, how many are refundable now (`refundable`'s total),
- * and every paid purchase of this account's only, newest first. A checkout never paid (pending, expired) isn't a purchase and isn't
- * listed. Each one's order number comes from its session, never its `ref` (review M1).
+ * and every paid purchase of this account's only, newest first, each with its Refund (core's refundOffer, from the coins as read with
+ * the purchases); and the item returns. A checkout never paid (pending, expired) isn't a purchase and isn't listed. Each one's order
+ * number comes from its session, never its `ref` (review M1).
  */
-export async function purchaseList(sql: Sql, userId: string, now: number): Promise<{ coins: number; refundable: number; purchases: PurchaseLine[] }> {
-  const [{ coins: refundableNow }, { coins }, rows] = await Promise.all([
-    refundable(sql, userId, now),
-    readCoins(sql, userId),
-    sql.all<{ session_id: string; pack: string; coins: number; cents: number; status: string; paid_at: number }>(
-      `SELECT session_id, pack, coins, cents, status, paid_at FROM purchases
-       WHERE user_id = ? AND paid_at IS NOT NULL AND status NOT IN ('pending', 'expired', 'unclaimed')
-       ORDER BY paid_at DESC, session_id`,
-      userId,
-    ),
-  ]);
+export async function purchaseList(sql: Sql, userId: string, now: number): Promise<PurchasesAnswer> {
+  const [{ coins, held }, rows, returns] = await Promise.all([readCoins(sql, userId), ownPurchases(sql, userId), itemReturns(sql, userId)]);
   const purchases = await Promise.all(
-    rows.map(async (r) => ({ order: await orderNumber(r.session_id), pack: r.pack, coins: r.coins, cents: r.cents, status: r.status, paidAt: r.paid_at })),
+    rows.map(async (r) => {
+      const offer = refundOffer(factsOfOwn(r), coins, now);
+      return {
+        order: await orderNumber(r.session_id),
+        pack: r.pack,
+        coins: r.coins,
+        cents: r.cents,
+        status: r.status,
+        paidAt: r.paid_at,
+        refund: offer.line === null ? { coins: offer.coins, cents: offer.cents } : null,
+        refundLine: offer.line,
+      };
+    }),
   );
-  return { coins, refundable: refundableNow, purchases };
+  return { coins, refundable: refundableCoins(coins, held.map(unspentOf), now), purchases, returns };
 }
 
 /**
@@ -702,4 +730,351 @@ export async function fakeCheckout(
   if (!paid.ok) return { ok: false, message: BUY_LINES.retry };
   const n = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL AND status != 'unclaimed'", user.id);
   return { ok: true, coins: paid.coins, first: (n?.n ?? 0) === 1 };
+}
+
+// ---------------- Refunds, item returns and chargebacks (Dec 2, payments PR 9; docs/decisions/2026-12-02-refunds.md) ----------------
+
+/**
+ * The money side of a refund (the design's "coins first, money second"): what goes back to the buyer, in cents with the tax given back
+ * in proportion, for the purchase's session (Stripe finds the charge by it, or by its payment intent). `key`: the request's
+ * idempotency key, the session and the refund's kind ("coins", "claim"), so a retry never refunds twice. Never a ledger id or a
+ * `ref` (docs/areas/payments.md: nothing sent to Stripe names the ledger). Answers Stripe's refund id, or a failure (the refund stays
+ * `pending` for a retry).
+ */
+export interface RefundMoney {
+  session: string;
+  paymentIntent: string | null;
+  cents: number;
+  key: string;
+}
+export type SendRefund = (r: RefundMoney) => Promise<{ ok: true; ref: string | null } | { ok: false }>;
+
+/**
+ * The stand-in for Stripe's Refund API until PR 8 (TODO(payments PR 8): replace it with the call, and deleted with fakeCheckout): the
+ * stand-in checkout's purchases (`fake_` sessions) took no money, so none goes back and it's sent at once; any other stays pending.
+ */
+export const standInRefund: SendRefund = async (r) => (r.session.startsWith("fake_") ? { ok: true, ref: null } : { ok: false });
+
+/** A purchase of the account's own, as the refunds read it. */
+interface Own {
+  session_id: string;
+  ref: string | null;
+  pack: string;
+  status: string;
+  coins: number;
+  remaining: number;
+  cents: number;
+  tax_cents: number;
+  paid_at: number;
+  payment_intent: string | null;
+}
+const OWN_COLS = "session_id, ref, pack, status, coins, remaining, cents, tax_cents, paid_at, payment_intent";
+/** The account's paid purchases (never a pending, expired or unclaimed checkout), newest first, each with the wallet's coins (`wallet`) as of the same read. */
+const ownPurchases = (sql: Sql, userId: string) =>
+  sql.all<Own & { wallet: number }>(
+    `SELECT ${OWN_COLS}, COALESCE((SELECT coins FROM wallets WHERE user_id = ?1), 0) AS wallet FROM purchases
+     WHERE user_id = ?1 AND paid_at IS NOT NULL AND status NOT IN ('pending', 'expired', 'unclaimed') ORDER BY paid_at DESC, session_id`,
+    userId,
+  );
+/**
+ * The account's own purchase with this order number (as the player sees it) and the wallet's coins, both from one read; or null: none of
+ * the account's (another's, or none).
+ */
+async function ownPurchase(sql: Sql, userId: string, order: unknown): Promise<(Own & { wallet: number }) | null> {
+  const want = typeof order === "string" ? cleanOrder(order) : null;
+  if (!want) return null;
+  for (const p of await ownPurchases(sql, userId)) if ((await orderNumber(p.session_id)) === want) return p;
+  return null;
+}
+
+const factsOfOwn = (p: Own) => ({ status: p.status, coins: p.coins, remaining: p.remaining, cents: p.cents, paidAt: p.paid_at });
+
+/** A refund's op: one per purchase and kind, by its ledger reference (never a Stripe id): `refund:<ref>`, `chargeback:<ref>`. */
+export const refundOpId = (ref: string) => `refund:${ref}`;
+export const chargebackOpId = (ref: string) => `chargeback:${ref}`;
+
+/** The money of a refund row just written, sent (`send`); sent: marked so, with Stripe's refund id. Failed: it stays pending. */
+async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: number, send: SendRefund): Promise<boolean> {
+  const money = cents + taxBack(p.tax_cents, cents, p.cents);
+  const sent = money > 0 ? await send({ session: p.session_id, paymentIntent: p.payment_intent, cents: money, key: `${p.session_id}:${kind}` }).catch(() => ({ ok: false as const })) : { ok: true as const, ref: null };
+  if (sent.ok) await sql.run("UPDATE refunds SET status = 'sent', stripe_ref = ? WHERE op_id = ? AND status = 'pending'", sent.ref, opId);
+  return sent.ok;
+}
+
+/**
+ * The player's Refund (POST /api/buy/refund {order}; Eric, Nov 17: "Refunds should be hassle free"; the design's section 3): one of
+ * the account's own purchases, by its order number, paid less than PAYMENTS.refundDays days ago and still `paid` (never refunded or
+ * charged back before), gives back its unspent coins (no more than the wallet holds: core's refundOffer) and the money in proportion.
+ * **Coins first, money second:** one op, `refund:<ref>`: the coins off the wallet and all the purchase's unspent coins off it
+ * (takeBackLegs), the purchase marked refunded (in full when its whole pack goes back, else part_refunded) with `refunded_cents` (before
+ * tax), the refunds row (kind `coins`, pending) and the quiet flag's count (holdCount), all in one batch, guarded on what was read; then
+ * the money (`send`: Stripe from PR 8, the stand-in until then). Opened items stay. A change between the read and the write (coins
+ * earned or spent, a give-back) refuses it; it's read and tried again once. A second refund of it is refused with its line.
+ */
+export async function refundCoins(
+  sql: Sql,
+  userId: string,
+  order: unknown,
+  now: number,
+  send: SendRefund = standInRefund,
+): Promise<{ ok: true; coins: number; cents: number; sent: boolean } | { ok: false; message: string }> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const p = await ownPurchase(sql, userId, order);
+    const me = p?.ref ? await ledgerAccount(sql, userId) : null;
+    if (!p?.ref || !me) return { ok: false, message: REFUND_LINES.notFound };
+    const coins = p.wallet;
+    const offer = refundOffer(factsOfOwn(p), coins, now);
+    if (offer.line !== null) return { ok: false, message: offer.line };
+    const ref = p.ref;
+    const opId = refundOpId(ref);
+    // (All of its unspent coins go back when the wallet holds them, so more coins since change nothing; else exactly what was read.)
+    const all = offer.coins === p.remaining;
+    const done = await applyOp(sql, me, {
+      id: opId,
+      reason: "refund",
+      now,
+      when: and(
+        cond("EXISTS (SELECT 1 FROM purchases WHERE ref = ? AND user_id = ? AND status = 'paid' AND remaining = ? AND paid_at > ?)", ref, userId, p.remaining, now - PAYMENTS.refundDays * DAY_MS),
+        cond(`${COINS} ${all ? ">=" : "="} ?`, userId, all ? offer.coins : coins),
+      ),
+      legs: takeBackLegs(userId, ref, offer.coins, p.remaining, ref),
+      also: (ours) => [
+        stmt(
+          `UPDATE purchases SET status = ?, refunded_cents = refunded_cents + ? WHERE ref = ? AND ${ours.sql}`,
+          offer.coins === p.coins ? "refunded" : "part_refunded",
+          offer.cents,
+          ref,
+          ...ours.params,
+        ),
+        stmt(
+          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) SELECT ?, ?, ?, 'coins', ?, ?, 'pending', ? WHERE ${ours.sql}`,
+          opId,
+          p.session_id,
+          userId,
+          offer.cents,
+          offer.coins,
+          now,
+          ...ours.params,
+        ),
+        holdCount(userId, now, ours),
+      ],
+    });
+    if (done === "applied") return { ok: true, coins: offer.coins, cents: offer.cents, sent: await sendMoney(sql, opId, p, "coins", offer.cents, send) };
+    if (done === "replay") return { ok: false, message: REFUND_LINES.refunded };
+  }
+  return { ok: false, message: REFUND_LINES.retry };
+}
+
+/**
+ * The refund message's optional comment (Eric, Nov 18: "If there's something we could be doing better, please submit a comment ...
+ * optional"; POST /api/buy/refund/comment {order, comment}): stored on the account's own refund of that purchase, once (a second is
+ * ignored), PAYMENTS.commentMax characters at most. For the admins' Payments tab (PR 10); erased with the account.
+ */
+export async function refundComment(sql: Sql, userId: string, order: unknown, text: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (typeof text === "string" && text.trim().length > PAYMENTS.commentMax) return { ok: false, message: REFUND_LINES.commentLong };
+  const comment = cleanComment(text);
+  if (!comment) return { ok: false, message: REFUND_LINES.commentEmpty };
+  const p = await ownPurchase(sql, userId, order);
+  if (!p) return { ok: false, message: REFUND_LINES.notFound };
+  const had = await sql.first<{ comment: string | null }>("SELECT comment FROM refunds WHERE session_id = ? AND user_id = ? AND kind = 'coins'", p.session_id, userId);
+  if (!had) return { ok: false, message: REFUND_LINES.noRefund };
+  await sql.run("UPDATE refunds SET comment = ? WHERE session_id = ? AND user_id = ? AND kind = 'coins' AND comment IS NULL", comment, p.session_id, userId);
+  return { ok: true };
+}
+
+/**
+ * The coin shop's buy op (accounts.ts buyItem): `shop:<ledger id>:<item>`, and after the item's n-th return `…:r<n>`, so a returned item
+ * can be bought again (its first buy's op is spent). Its return's op: `return:<buy op>` (once per buy).
+ */
+export const shopOpId = (account: string, item: string, returned: number) => `shop:${account}:${item}${returned ? `:r${returned}` : ""}`;
+export const returnOpId = (buyOp: string) => `return:${buyOp}`;
+/** How often this account has returned this item (each return's first leg is the item's, reason `return`). */
+export async function itemReturned(sql: Sql, account: string, item: string): Promise<number> {
+  return (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM ledger WHERE account = ? AND reason = 'return' AND leg = 0 AND asset_kind = 'shop' AND asset_id = ?", account, item))?.n ?? 0;
+}
+/** The account's item returns used, all time (the statement's guard counts the same). */
+const RETURNS_USED = "(SELECT COUNT(*) FROM ledger WHERE account = ? AND reason = 'return' AND leg = 0)";
+
+/** An item the account bought with coins and still has: it can be returned for `coins` while returns are left. */
+export interface ReturnableItem {
+  item: string;
+  coins: number;
+  boughtAt: number;
+}
+
+/**
+ * Item returns (Eric, Dec 2: "we'll just give everyone 2"): how many the account has left (PAYMENTS.itemReturns in all, for life) and
+ * every coin shop item it bought with coins (a buy op with coins in it: never one got free while SHOP_FREE was on, an admin's copy or a
+ * starter) and still has, newest first. Crate items aren't bought with coins (opened items stay).
+ */
+export async function itemReturns(sql: Sql, userId: string): Promise<{ left: number; items: ReturnableItem[] }> {
+  // (A read: an account with no ledger id yet has bought nothing and returned nothing, and none is made for it here.)
+  const me = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
+  if (!me) return { left: PAYMENTS.itemReturns, items: [] };
+  const [used, rows] = await Promise.all([
+    sql.first<{ n: number }>(`SELECT ${RETURNS_USED} AS n`, me.account),
+    sql.all<{ item: string; coins: number; at: number }>(
+      `SELECT b.asset_id AS item, -SUM(c.delta) AS coins, b.created_at AS at FROM ledger b
+       JOIN ledger c ON c.op_id = b.op_id AND c.asset_kind = 'coins' AND c.delta < 0
+       WHERE b.account = ? AND b.reason = 'shop' AND b.leg = 0 AND b.asset_kind = 'shop' AND b.delta = 1
+         AND NOT EXISTS (SELECT 1 FROM ledger r WHERE r.op_id = 'return:' || b.op_id AND r.leg = 0)
+         AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = b.asset_id)
+       GROUP BY b.op_id ORDER BY b.created_at DESC, b.asset_id`,
+      me.account,
+      userId,
+    ),
+  ]);
+  return { left: Math.max(0, PAYMENTS.itemReturns - (used?.n ?? 0)), items: rows.map((r) => ({ item: r.item, coins: r.coins, boughtAt: r.at })) };
+}
+
+/**
+ * An item return (POST /api/buy/return {item}; Eric, Dec 2, Riot-style: "return an item bought with coins, get the coins back"): a coin
+ * shop item the account bought with coins and still has goes, and its price comes back where it came from: each purchase the buy drew
+ * on gets its share back while it's still `paid` (so those coins are bought, and refundable in their window, again), and the rest is
+ * earned. One op, `return:<buy op>`, guarded in its statement: the item still yours, fewer than PAYMENTS.itemReturns returns used (so two
+ * at once can't pass the count), and the purchases given back still paid. Taken off if worn. No time limit, no money: it doesn't count
+ * toward the hold. Answers the coins back.
+ */
+export async function returnItem(sql: Sql, userId: string, itemId: unknown, now: number): Promise<{ ok: true; coins: number } | { ok: false; message: string }> {
+  const item = typeof itemId === "string" && shopItem(itemId) ? itemId : null;
+  const me = item ? await ledgerAccount(sql, userId) : null;
+  if (!item || !me) return { ok: false, message: REFUND_LINES.notOwned };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const owned = await sql.first("SELECT 1 AS ok FROM inventory WHERE user_id = ? AND item_id = ?", userId, item);
+    if (!owned) return { ok: false, message: REFUND_LINES.notOwned };
+    const buyOp = shopOpId(me.account, item, await itemReturned(sql, me.account, item));
+    const legs = await sql.all<{ asset_kind: string; asset_id: string; delta: number }>("SELECT asset_kind, asset_id, delta FROM ledger WHERE op_id = ? ORDER BY leg", buyOp);
+    const price = -legs.filter((l) => l.asset_kind === "coins" && l.delta < 0).reduce((n, l) => n + l.delta, 0);
+    if (!price) return { ok: false, message: REFUND_LINES.notBought };
+    const used = (await sql.first<{ n: number }>(`SELECT ${RETURNS_USED} AS n`, me.account))?.n ?? 0;
+    if (used >= PAYMENTS.itemReturns) return { ok: false, message: REFUND_LINES.returnsUsed };
+    const draws = legs.filter((l) => l.asset_kind === "purchase" && l.delta < 0).map((l) => ({ ref: l.asset_id, take: -l.delta }));
+    const paid = draws.length
+      ? new Set((await sql.all<{ ref: string }>("SELECT ref FROM purchases WHERE user_id = ? AND status = 'paid' AND ref IN (SELECT value FROM json_each(?))", userId, JSON.stringify(draws.map((d) => d.ref)))).map((r) => r.ref))
+      : new Set<string>();
+    const back = draws.filter((d) => paid.has(d.ref));
+    const done = await applyOp(sql, me, {
+      id: returnOpId(buyOp),
+      reason: "return",
+      now,
+      when: and(
+        cond("EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)", userId, item),
+        cond(`${RETURNS_USED} < ?`, me.account, PAYMENTS.itemReturns),
+        cond(
+          "(SELECT COUNT(*) FROM purchases WHERE user_id = ? AND status = 'paid' AND ref IN (SELECT value FROM json_each(?))) = ?",
+          userId,
+          JSON.stringify(back.map((d) => d.ref)),
+          back.length,
+        ),
+      ),
+      legs: [leg.shopItemOut(userId, item), leg.coins(userId, price, item), ...back.map((d) => leg.purchase(userId, d.ref, d.take, item))],
+      also: (ours) => [stmt(`DELETE FROM equipped WHERE user_id = ? AND item_id = ? AND ${ours.sql}`, userId, item, ...ours.params)],
+    });
+    if (done === "applied") return { ok: true, coins: price };
+    // (A replay: this buy was returned by another tap just now. Refused: the count, the item or a purchase changed since the read.)
+    if (done === "replay") return { ok: true, coins: price };
+  }
+  const left = await itemReturns(sql, userId);
+  return { ok: false, message: left.left <= 0 ? REFUND_LINES.returnsUsed : REFUND_LINES.retry };
+}
+
+/** A charged-back purchase marked so (its unspent coins are taken to 0 by the ledger's legs, never here), if `guard` holds. */
+const disputed = (session: string, guard: Cond): Stmt => stmt(`UPDATE purchases SET status = 'disputed' WHERE session_id = ? AND ${guard.sql}`, session, ...guard.params);
+
+/** What a chargeback did: the coins taken back now (`taken`), closing the account if it was its PAYMENTS…2nd; before; or nothing found. */
+export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
+
+/**
+ * A chargeback (the design's section 4; Eric, Nov 18: "don't fight chargebacks"; PR 8's webhook calls it on `charge.dispute.created`
+ * with the payment intent, tests with the session): never countered. Its purchase's coins come back off the wallet, all of them that
+ * weren't refunded already (the balance may go below zero: earned coins pay it back before any can be spent), its unspent coins to 0,
+ * the purchase `disputed`, the account's `chargebacks` + 1 and the quiet flag's count (holdCount). The 2nd closes the account
+ * (`closed_at`, `closed_reason` "chargebacks"; every session ended; sign-in refused: closedSignIn), Eric: "the second chargeback closes
+ * the account". Once per purchase, in one batch (its refunds row, kind `chargeback`, is this attempt's guard, so a retry or a second
+ * event changes nothing). With no account (deleted, so the kept row has no `ref`; or a payment never credited, `unclaimed`): only the
+ * row's record. `dispute`: Stripe's dispute id (kept as the refunds row's `stripe_ref`).
+ */
+export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null = null): Promise<Chargeback> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const p = await sql.first<{ session_id: string; ref: string | null; user_id: string; status: string; coins: number; remaining: number; cents: number; refunded_cents: number }>(
+      `SELECT session_id, ref, user_id, status, coins, remaining, cents, refunded_cents FROM purchases WHERE ${"session" in by ? "session_id" : "payment_intent"} = ?`,
+      "session" in by ? by.session : by.paymentIntent,
+    );
+    if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
+    if (p.status === "disputed" || (p.ref && (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", chargebackOpId(p.ref))))) return { ok: true, before: true };
+    const money = Math.max(0, p.cents - p.refunded_cents);
+    const credited = p.status !== "unclaimed" && !!p.ref;
+    const me = credited ? await ledgerAccount(sql, p.user_id) : null;
+    if (!me || !p.ref) {
+      // (No account to take from: only the record, once. The refunds row goes in while the purchase isn't disputed yet, then it is.)
+      await sql.batch([
+        stmt(
+          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
+           SELECT 'deleted:' || lower(hex(randomblob(12))), ?, ?, 'chargeback', ?, 0, ?, 'lost', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status != 'disputed')`,
+          p.session_id,
+          p.user_id,
+          money,
+          dispute,
+          now,
+          p.session_id,
+        ),
+        disputed(p.session_id, cond("1")),
+      ]);
+      return { ok: true, taken: 0, closed: false };
+    }
+    const ref = p.ref;
+    const refundedCoins = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(coins), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id))?.n ?? 0;
+    const take = Math.max(0, p.coins - refundedCoins);
+    const opId = chargebackOpId(ref);
+    const nonce = newId(9);
+    const mine = cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ? AND status = ?)", opId, `new:${nonce}`);
+    const legs = takeBackLegs(me.user, ref, take, p.remaining, ref);
+    await sql.batch([
+      // (This attempt's row, only while the purchase is as read: its guard, and every statement after it checks it's this attempt's.)
+      stmt(
+        `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
+         SELECT ?, ?, ?, 'chargeback', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND ref = ? AND status = ? AND remaining = ?)
+         ON CONFLICT (op_id) DO NOTHING`,
+        opId,
+        p.session_id,
+        me.user,
+        money,
+        take,
+        dispute,
+        `new:${nonce}`,
+        now,
+        p.session_id,
+        ref,
+        p.status,
+        p.remaining,
+      ),
+      ...(legs.length ? opStatements(me, { id: opId, reason: "chargeback", now, when: mine, legs }, nonce) : []),
+      disputed(p.session_id, mine),
+      stmt(`UPDATE users SET chargebacks = chargebacks + 1 WHERE id = ? AND ${mine.sql}`, me.user, ...mine.params),
+      holdCount(me.user, now, mine),
+      stmt(`UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ? AND chargebacks >= 2 AND closed_at IS NULL AND ${mine.sql}`, now, me.user, ...mine.params),
+      stmt(`DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL) AND ${mine.sql}`, me.user, me.user, ...mine.params),
+      stmt("UPDATE refunds SET status = 'lost' WHERE op_id = ? AND status = ?", opId, `new:${nonce}`),
+    ]);
+    if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) {
+      const closed = await sql.first<{ closed_at: number | null }>("SELECT closed_at FROM users WHERE id = ?", me.user);
+      return { ok: true, taken: take, closed: closed?.closed_at === now };
+    }
+    // (Not written: the purchase changed since the read (a refund, a spend's draw): read again once.)
+  }
+  return { ok: false, why: "retry" };
+}
+
+/** A chargeback's one-time message (the design's section 4): due while the account has more chargebacks than it has seen the message for. */
+export async function chargebackNoticeSeen(sql: Sql, userId: string): Promise<void> {
+  await sql.run("UPDATE users SET chargeback_seen = chargebacks WHERE id = ?", userId);
+}
+
+/**
+ * A sign-in to a closed account (the design's section 4: "sign-in is refused (the ban's path)"; api.ts, by email and by Google): is the
+ * account this email or Google account signs in to closed? (For Google, the address it brings too: the same person.)
+ */
+export async function closedSignIn(sql: Sql, kind: "google" | "email", value: string, email: string | null = null): Promise<boolean> {
+  const col = kind === "google" ? "google_sub" : "email";
+  return !!(await sql.first(`SELECT 1 AS ok FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2))`, value, kind === "google" ? email : null));
 }

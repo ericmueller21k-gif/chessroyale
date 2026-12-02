@@ -221,6 +221,14 @@ export const leg = {
     source: null,
     writes: (o) => [stmt(`INSERT INTO inventory (user_id, item_id, acquired_at) SELECT ?, ?, ? WHERE ${o.sql}`, user, item, now, ...o.params)],
   }),
+  /** A shop item given back (Dec 2, payments PR 9: an item return, purchases.ts returnItem): off the inventory. */
+  shopItemOut: (user: string, item: string): Leg => ({
+    kind: "shop",
+    asset: item,
+    delta: -1,
+    source: null,
+    writes: (o) => [stmt(`DELETE FROM inventory WHERE user_id = ? AND item_id = ? AND ${o.sql}`, user, item, ...o.params)],
+  }),
   /** A crate item into the locker, from `crate`. */
   item: (user: string, it: NewItem, crate: string, now: number): Leg => ({
     kind: "item",
@@ -272,7 +280,7 @@ export const leg = {
   /**
    * A purchase's coins still unspent (Nov 26, payments PR 5; purchases.ts): its row's `remaining`, by its ledger reference (`ref`, made
    * at checkout; never the Checkout Session's id). Paid in by creditPurchase with the wallet's coins, taken down by a spend (spendLegs)
-   * and, later, a refund. Its row is already there (made at checkout): the op's guard checks it is, and is the account's.
+   * and to 0 by a refund or a chargeback (takeBackLegs); an item return gives a spend's share back while the purchase is still paid. Its row is already there (made at checkout): the op's guard checks it is, and is the account's.
    */
   purchase: (user: string, ref: string, delta: number, source: string | null = null): Leg => ({
     kind: "purchase",
@@ -307,6 +315,16 @@ export const leg = {
 export function spendLegs(user: string, plan: Pick<SpendPlan, "price" | "draws">, source: string | null = null): Leg[] {
   if (!plan.price) return [];
   return [walletLeg("coins", user, -plan.price, source), ...plan.draws.map((d) => leg.purchase(user, d.ref, -d.take, source))];
+}
+
+/**
+ * A purchase's coins taken back (Dec 2, payments PR 9; purchases.ts refundCoins and chargeback): `coins` off the wallet (that purchase's
+ * own, so never earned first; a chargeback's may take the wallet below zero) and all its unspent coins (`remaining`) off the purchase, so
+ * a refunded or charged-back purchase holds none. None for an amount of 0. The only way coins leave the wallet but a spend.
+ */
+export function takeBackLegs(user: string, ref: string, coins: number, remaining: number, source: string | null = null): Leg[] {
+  if (coins < 0 || remaining < 0) throw new Error("ledger: a take-back takes amounts of 0 or more");
+  return [...(coins > 0 ? [walletLeg("coins", user, -coins, source)] : []), ...(remaining > 0 ? [leg.purchase(user, ref, -remaining, source)] : [])];
 }
 
 /**

@@ -3,6 +3,12 @@ import {
   BUY_BANDS,
   BUY_LINES,
   PAYMENTS,
+  REFUND_LINES,
+  cleanComment,
+  refundOffer,
+  returnsLeftLine,
+  taxBack,
+  type RefundFacts,
   XP,
   bandAfter,
   bandAskAgainAt,
@@ -309,5 +315,42 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(checkoutLine(buyAnswer({ ...teen, spentCents: 4802 }, now), "coins-200")).toBe("Monthly limit for players under 18: $1.98 left.");
     // Due to be asked again: the question first, every pack tappable (an 18+ answer would lift the cap).
     expect(buyAnswer({ ...teen, spentCents: 4802 }, bandAskAgainAt("16-17", now)!)).toMatchObject({ askBand: true, leftCents: null, packs: PAYMENTS.packs.map((p) => ({ ...p, line: null })) });
+  });
+});
+
+describe("refunds (payments PR 9): refundOffer, the comment, the returns' line", () => {
+  const T = Date.UTC(2026, 11, 2, 12);
+  const D = 86_400_000;
+  const p = (over: Partial<RefundFacts> = {}): RefundFacts => ({ status: "paid", coins: 520, cents: 499, remaining: 520, paidAt: T, ...over });
+  it("an untouched pack: all its coins and its whole price; partly spent: the unspent part, the price in proportion rounded down", () => {
+    expect(refundOffer(p(), 520, T)).toEqual({ coins: 520, cents: 499, line: null });
+    expect(refundOffer(p({ remaining: 320 }), 1000, T)).toEqual({ coins: 320, cents: Math.floor((499 * 320) / 520), line: null });
+  });
+  it("never more than the wallet holds (after a chargeback took coins back); nothing worth a cent: refused", () => {
+    expect(refundOffer(p(), 100, T)).toEqual({ coins: 100, cents: 95, line: null });
+    expect(refundOffer(p(), 0, T)).toMatchObject({ line: REFUND_LINES.spent });
+    expect(refundOffer(p(), -50, T)).toMatchObject({ line: REFUND_LINES.spent });
+    expect(refundOffer(p({ coins: 200, cents: 199, remaining: 1 }), 1, T)).toMatchObject({ coins: 0, line: REFUND_LINES.tooLittle });
+  });
+  it("its window: 14 days of 24 hours from the payment; refunded or charged back first", () => {
+    expect(refundOffer(p(), 520, T + PAYMENTS.refundDays * D - 1).line).toBeNull();
+    expect(refundOffer(p(), 520, T + PAYMENTS.refundDays * D).line).toBe(REFUND_LINES.old);
+    expect(refundOffer(p({ status: "part_refunded", remaining: 0 }), 520, T + 30 * D).line).toBe(REFUND_LINES.refunded);
+    expect(refundOffer(p({ status: "refunded" }), 520, T).line).toBe(REFUND_LINES.refunded);
+    expect(refundOffer(p({ status: "disputed" }), 520, T).line).toBe(REFUND_LINES.disputed);
+    expect(refundOffer(p({ remaining: 0 }), 520, T).line).toBe(REFUND_LINES.spent);
+  });
+  it("the tax back in proportion, never more than was paid; the comment trimmed, empty or too long refused; the returns' line", () => {
+    expect(taxBack(40, 199, 199)).toBe(40);
+    expect(taxBack(40, 99, 199)).toBe(19);
+    expect(taxBack(0, 99, 199)).toBe(0);
+    expect(cleanComment("  more bosses  ")).toBe("more bosses");
+    expect(cleanComment("   ")).toBeNull();
+    expect(cleanComment(42)).toBeNull();
+    expect(cleanComment("x".repeat(PAYMENTS.commentMax))).toHaveLength(PAYMENTS.commentMax);
+    expect(cleanComment("x".repeat(PAYMENTS.commentMax + 1))).toBeNull();
+    expect(returnsLeftLine(2)).toBe("You can return 2 more items that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(1)).toBe("You can return 1 more item that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(0)).toBe(REFUND_LINES.returnsUsed);
   });
 });

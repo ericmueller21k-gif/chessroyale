@@ -55,7 +55,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend } from "./purchases.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, shopOpId } from "./purchases.ts";
 import { isBlockedText, isReservedName } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
@@ -1104,6 +1104,8 @@ export interface Profile {
   chatOn: boolean;
   /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
   emails?: EmailChoices;
+  /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
+  chargebackNotice?: true;
   /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
   guest?: { crowdPlayed: boolean };
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
@@ -1134,7 +1136,12 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       ),
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql.first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null }>("SELECT chat_on, email_updates, email_offers FROM users WHERE id = ?", user.id).catch(() => null),
+    sql
+      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number }>(
+        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen FROM users WHERE id = ?",
+        user.id,
+      )
+      .catch(() => null),
     shopState(sql, user.id, admin),
     lockerState(sql, user.id, admin, welcome),
     rankedSummary(sql, user.id, admins),
@@ -1171,6 +1178,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     chatOn,
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
+    ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
   };
 }
 
@@ -1478,9 +1486,11 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // once (the second is the same op); two items at once can't go below zero. The coins: earned first, then bought (Nov 26,
   // purchases.ts applySpend: planned from a fresh read, guarded on it, planned again once if something changed meanwhile).
   const me = await ledgerAccount(sql, userId);
+  // (Its op: `shop:<ledger id>:<item>`, then `…:r<n>` once it has been returned n times (an item return, PR 9), so it can be bought again.)
+  const returned = me ? await itemReturned(sql, me.account, item.id) : 0;
   const done = me
     ? await applySpend(sql, me, price, (spend) => ({
-        id: `shop:${me.account}:${item.id}`,
+        id: shopOpId(me.account, item.id, returned),
         reason: "shop",
         now,
         when: cond(`NOT EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?) AND (${spend.when.sql})`, userId, item.id, ...spend.when.params),

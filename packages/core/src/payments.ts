@@ -261,3 +261,78 @@ export function checkoutLine(status: BuyStatus, packId: string): string | null {
   if (!pack) return BUY_LINES.noPack;
   return pack.line ?? (status.askBand ? BUY_LINES.band : null);
 }
+
+// ---------------- Refunds (Dec 2, payments PR 9; the design's sections 3 and 4; docs/decisions/2026-12-02-refunds.md) ----------------
+// A purchase's unspent coins can be refunded for PAYMENTS.refundDays days, no questions asked: the coins come off and the money goes
+// back, in proportion to the coins (refundOffer). Opened items stay. Once refunded (in full or in part) or charged back, a purchase holds
+// no unspent coins and can't be refunded again. Every line a player sees about it is here.
+
+/** A purchase as the refund rule reads it (the server's row). */
+export interface RefundFacts {
+  /** paid | refunded | part_refunded | disputed (an account's own purchases are never another status). */
+  status: string;
+  /** The pack's coins and price before tax, as bought. */
+  coins: number;
+  cents: number;
+  /** Its coins still unspent. */
+  remaining: number;
+  paidAt: number;
+}
+
+/** What a refund of one purchase would give back now: its coins and the money (before tax), or why it can't. */
+export type RefundOffer = { coins: number; cents: number; line: null } | { coins: 0; cents: 0; line: string };
+
+/** Every line a player sees about refunds and item returns (the server's refusals and each greyed Refund's and Return's line). */
+export const REFUND_LINES = {
+  old: `Coins can be refunded for ${PAYMENTS.refundDays} days after you buy them. For anything else, email support@hunchess.com.`,
+  spent: "You've spent the coins from this purchase.",
+  /** Its unspent coins are worth less than a cent (one coin of a pack). */
+  tooLittle: "Too little is left of this purchase to refund.",
+  refunded: "This purchase has been refunded.",
+  disputed: "This purchase was charged back.",
+  /** An order number that isn't one of this account's purchases (another account's, or none). */
+  notFound: "We couldn't find that purchase on your account.",
+  /** The refund message's comment: too long (the box stops at PAYMENTS.commentMax anyway), or empty. */
+  commentLong: `Please keep it under ${PAYMENTS.commentMax} characters.`,
+  commentEmpty: "Write something first, or close this.",
+  /** A comment for a purchase with no refund of the player's own. */
+  noRefund: "That purchase hasn't been refunded.",
+  returnsUsed: `You've used your ${PAYMENTS.itemReturns} item returns.`,
+  notBought: "Only items you bought with coins can be returned.",
+  notOwned: "You don't have that item.",
+  /** Signed out (a guest): no purchases, no returns. */
+  guest: "Sign in to see your purchases.",
+  retry: "That didn't go through. Try again.",
+} as const;
+
+/** How many item returns are left, as the Purchases page says it. */
+export const returnsLeftLine = (left: number): string =>
+  left <= 0 ? REFUND_LINES.returnsUsed : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back.`;
+
+/**
+ * A refund of this purchase now, with `coins` in the wallet: its unspent coins (never more than the wallet holds: after a chargeback
+ * took coins back, earned is below zero and the wallet can hold less than a purchase's unspent coins), and the money in proportion to the
+ * coins (its price before tax × coins ÷ the pack's coins, rounded down; the server adds the tax paid in the same proportion). Or why
+ * not, in this order: refunded or charged back already, past the window, nothing left unspent.
+ */
+export function refundOffer(p: RefundFacts, coins: number, now: number): RefundOffer {
+  const no = (line: string): RefundOffer => ({ coins: 0, cents: 0, line });
+  if (p.status === "refunded" || p.status === "part_refunded") return no(REFUND_LINES.refunded);
+  if (p.status === "disputed") return no(REFUND_LINES.disputed);
+  if (p.status !== "paid") return no(REFUND_LINES.notFound);
+  if (!inRefundWindow(p.paidAt, now)) return no(REFUND_LINES.old);
+  const n = Math.min(p.remaining, Math.max(0, coins));
+  if (n <= 0) return no(REFUND_LINES.spent);
+  const cents = Math.floor((p.cents * n) / p.coins);
+  return cents > 0 ? { coins: n, cents, line: null } : no(REFUND_LINES.tooLittle);
+}
+
+/** The tax given back with `cents` of a price of `price` that paid `tax` (in proportion, rounded down: never more than was paid). */
+export const taxBack = (tax: number, cents: number, price: number): number => (price > 0 ? Math.floor((Math.max(0, tax) * cents) / price) : 0);
+
+/** The refund message's comment, cleaned: trimmed, or null when empty or longer than PAYMENTS.commentMax. */
+export function cleanComment(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const t = text.trim();
+  return t && t.length <= PAYMENTS.commentMax ? t : null;
+}
