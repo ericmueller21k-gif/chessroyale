@@ -993,12 +993,13 @@ export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
  * reports/timeout-move.md). The picker is `timeoutMove` (packages/chess/src/timeout-move.ts), used for Dash's flag, 50 v 50's miss
  * (the pick made for you, and the team's move when nobody on it picked), any other turn nobody picked (a raid, a final's mover, a
  * boss battle, Classic), and Squads' missed moves, picks and votes. Each site keeps its own seeded draw.
- * - With the judge's numbers: its top `skipTop` moves are left out; of the rest it scored, one at random that is **safe**: it
- *   loses at most `lossCap` points against the judge's best and gives up no material by the exchange check (`materialSlips`:
- *   `materialPawns` or more left to be taken, against what the best move gives up). None safe: the lowest-ranked safe move of
- *   the top `skipTop` (the judge's best always is), so a forced move is still found.
- * - Without them (Squads decides a half without an engine): one at random of the moves allowed that give up no material by the
- *   same check and allow no mate in one; none, the move the exchange check rates best.
+ * A move is **safe** when, by the exchange check, it leaves nothing to be taken (`materialPawns` or more; when every move loses
+ * material, as against a fork, no more than the least any loses; passing up a capture doesn't count) and allows no mate in one.
+ * - With the judge's numbers: its top `skipTop` moves are left out; of the safe moves it scored below them, one at random that
+ *   loses at most `lossCap` points against its best; none, the least-bad of them (as when the other side has just hung a piece:
+ *   not taking it is the cost of not moving); none safe below the top, the weakest safe one of the top (a forced move).
+ * - Without them (Squads decides a half without an engine): one at random of the safe moves allowed; none, the move the
+ *   exchange check rates best.
  */
 export const TIMEOUT_MOVE = { skipTop: 3, lossCap: 10, materialPawns: 1 };
 export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;

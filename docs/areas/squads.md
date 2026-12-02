@@ -77,7 +77,11 @@ move.
     move's time runs to the block if that came later. Two of a squad's moves being thought about at once (Relay's two
     movers each half) drain it twice as fast (`bankRunsOut`).
   - **The cap on a move** (the option's `capSeconds`, the match's `capMs`) bounds every move while the bank lasts. A
-    mover or picker who hasn't chosen by then misses (a random move it may play), the bank draining meanwhile.
+    mover or picker who hasn't chosen by then misses (the timeout move, below), the bank draining meanwhile.
+  - **A missed move, pick or vote** plays the timeout move (`TIMEOUT_MOVE`, `timeoutMove`; Eric, Dec 2, the same in every mode:
+    "a move that ... doesn't lose you the game, but it shouldn't be like a top engine move"; a random legal move until then). A half has
+    no engine, so it's one at random of the moves that leave nothing to be taken and allow no mate in one (`timeoutAllowed`, seeded
+    as before; docs/decisions/2026-12-02-timeout-move.md).
   - **Move replay's free time** (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md): coming back to a board
     (Relay's rotation, Pairs' slots; your board last turn was another), a move's free seconds grow by
     `replaySecondsPerMove` (0.5 s) for each move played there since you last played it (`movesSinceLastPlayed` in
@@ -118,8 +122,8 @@ move.
     lobby in play across the deploy) finishes on 4: seat i on board (i + turn) mod 4, as before (`relaySeat` picks the
     rule by the match's board count).
   - **Pairs** (round 2, 2 boards): `pairSchedule`: partners 1+2, 1+3, 1+4 (and the other two), player 1's pair
-    alternating slots; slot 0 plays board 1, slot 1 board 2. Each picks; a coin plays one. A missed pick is a random
-    move other than the partner's. One move to play: it plays itself.
+    alternating slots; slot 0 plays board 1, slot 1 board 2. Each picks; a coin plays one. A missed pick is the timeout
+    move, never the partner's. One move to play: it plays itself.
   - **Same-move tokens** (Pairs; `tokens.ts`): each squad has `tokens.perMatch` (5) a match. Both partners on the same
     move with a token left: it plays (no coin) and a token burns, logged in the match's `tokenLog`. At 0, picks must
     differ (`choose`: "no_tokens"). After the half the server asks the judge (`judgeTokenUse` over the bot engine's
@@ -127,8 +131,8 @@ move.
     expected score, about two pawns from level), refunds it (`settleTokenUse`); no judge, no refund. Every use, its
     verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown.
   - **The final** (one board): the whole squad to move votes (one duty, four players). Every pick made in time counts
-    once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, a
-    random move (the "vote" event). Picks show live to their own squad only. No tokens.
+    once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, the
+    timeout move (the "vote" event, `random: true`). Picks show live to their own squad only. No tokens.
   - **Move blocks** (Mercenary; `blocks.ts`; no block points to start, only the shop's, so none in round 1 and none in
     Classic: Eric, Oct 19, `docs/decisions/2026-10-19-squads-blocks-from-the-shop.md`): on its turn on a board, before its move there is settled, any of a
     squad's players with a duty there may block moves of the other squad (`placeBlock`): a piece to a square, by how
@@ -754,7 +758,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - Screen: tiny boards across the top for every board in the lobby (the old TinyBoard/MiniBoard), your squad's 4
   highlighted, YOU and NEXT marked; your board full size; « » keep stepping through that board's moves. The tiny
   boards become tappable only after you have moved: tap to watch one full size, "Back to my board".
-- Missed move: a random legal move is played (Eric: not playing must always hurt), logged on the player's record;
+- Missed move: a random legal move is played (Eric: not playing must always hurt; since Dec 2 the timeout move), logged on the player's record;
   repeat no-shows are replaced by a bot.
 - Board win 1, draw ½. A squad that passes half the points (2 of 3) has clinched: the match ends at once.
 
@@ -762,7 +766,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - The pair rule: both pick, each sees the other's pick, you can't pick the same move, a coin flip picks which plays
   (the existing reveal animation).
 - Partners change every turn (1+2 & 3+4, then 1+3 & 2+4, then 1+4 & 2+3) and your board alternates.
-- Missed pick: that slot becomes a random legal move, so the coin may play junk.
+- Missed pick: that slot becomes a random legal move, so the coin may play junk (since Dec 2 the timeout move).
 - Clinch at 1.5 of 2.
 
 ### Final, Pick and Block (4 v 4 on one board, always to the end)

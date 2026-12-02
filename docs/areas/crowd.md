@@ -133,10 +133,15 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   out, ties go through"), "Why was I cut?" (the elimination breakdown: "level with the last player through" only at the
   last cut, with why). `stageBreakSeconds` 10.
 - **The AFK rule (50 v 50; Eric, Nov 4; `CROWD_MISSES`, docs/decisions/2026-11-04-crowd-votes-afk.md).** A miss gets a
-  pick made for it, one of the engine's top `defaultFromTop` (5) at random by the position and the player (`hashPick`:
+  pick made for it, the timeout move (below) drawn by the position and the player (`hashPick`:
   nothing drawn from the match's random source), kept in `defaultMove` with `move` still null, so it never counts in the
-  tally, the draw, the average or the sure share; nobody on the team picked, the team plays one of those at random (team
-  turns only; a final's mover and a boss battle as before). It scores the lowest round score of anyone in the group who
+  tally, the draw, the average or the sure share; nobody on the team picked, the team plays the timeout move (drawn from the
+  match's random source, as before).
+- **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md).**
+  Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's mover, a boss battle, Classic; Dash's
+  flag; Squads too), as does 50 v 50's pick made for a miss: of the moves below the judge's top `skipTop` that leave nothing to
+  be taken and allow no mate in one, one at random within `lossCap` of the best; none, the least-bad of them; none, the weakest
+  safe top move. Never a Last Stand on it. Measured in reports/timeout-move.md. It scores the lowest round score of anyone in the group who
   picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a move was picked for you (1 of
   3)" (`missLine` in `game.ts`; "Missed: picked for you (1 of 3)" under 380 px; the finals' "missed (2 of 3)"; `missNo` on
   the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
