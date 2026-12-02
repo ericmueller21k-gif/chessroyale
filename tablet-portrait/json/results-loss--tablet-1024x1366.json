@@ -14,13 +14,13 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 322,
-  "y": 878,
-  "w": 380,
-  "h": 380,
-  "ofShortSide": 0.37,
-  "ofHeight": 0.28,
-  "ofWidth": 0.37
+  "x": 257,
+  "y": 786,
+  "w": 508,
+  "h": 508,
+  "ofShortSide": 0.5,
+  "ofHeight": 0.37,
+  "ofWidth": 0.5
  },
  "bubbles": [
   {
@@ -28,7 +28,7 @@
    "text": "Snap! I win!",
    "box": {
     "x": 356,
-    "y": 235,
+    "y": 168,
     "w": 134,
     "h": 37
    },
