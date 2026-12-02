@@ -207,7 +207,7 @@ export function Privacy() {
           <p>
             Each online match's moves and how they compare with strong play, a fair-play score, and the same for your boss battles.
             For ranked 1 v 1, how your moves compare with the way players at your level usually play, and your hidden rating over
-            your recent games. Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
+            your recent games. How many times you switched away from the game while it was your move. Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
             your browser, with the accounts that played online with it. If you're banned, a fingerprint of your email or Google id, so
             a new account made with it is banned too.
           </p>

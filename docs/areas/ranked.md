@@ -297,8 +297,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Fair play** ([fairplay.md](fairplay.md), "1 v 1"; Dec 1): every ranked game is checked. Between two people its outcome asks
   both players' apps to score its positions after the book (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
-  neither app is asked: the residents' program scores the person's moves (`judgeAsks`). The engine server checks games whose devices
-  are missing or disagree, or that look suspicious, within its daily budget. A player whose recent games, or one game, read as an
+  neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
+  agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
   engine's goes to review (their rank held, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
@@ -422,8 +422,8 @@ kill switch `PAUSE_MODE_RANKS`.
   device while its ticket is being seated), `ranked-store.test.ts` (recording:
   placements, ranks, no coins of its own (the old daily count left as it was), once (and the answer to a repeat), a race with another game, aborted games,
   fair play's hold (no rank change, no coins), a deleted account; the purge by fair play's rule; the profile; the
-  download, deleting, a guest's merge), `fairplay-duel.test.ts`, `fairplay-duel-detection.test.ts` (fair play's checks: both devices, the engine server's order and budget, the flag; the engine check within the engine server's 8 moves
-  a search), `kill-switches.test.ts` (the 1 v 1 queue resting), `account-data.test.ts` (the tables pinned and covered);
+  download, deleting, a guest's merge), `fairplay-duel.test.ts`, `fairplay-duel-detection.test.ts` (fair play's checks: both devices on one build, our program where they don't agree, the deep check's
+  order and read, the flag), `kill-switches.test.ts` (the 1 v 1 queue resting), `account-data.test.ts` (the tables pinned and covered);
   `packages/app/test/duel.test.ts` (the hint once per device, an expired ticket, the clock sample, a move resent after
   a reconnect, clocks, the result's words, the home screen's label), `internal-handbook.test.ts` (1 v 1's words follow the
   settings).

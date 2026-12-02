@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { HANDBOOK_INTRO, handbookPage } from "../handbook/content.ts";
@@ -156,6 +156,66 @@ function BlockView({ b }: { b: Block }) {
   }
 }
 
+/** How long the reader rests (no touch, no scroll) before "Back to top" fades in (Eric, Dec 2). */
+const TOP_BUTTON_IDLE_MS = 1000;
+
+/**
+ * "Back to top" (Eric, Dec 2: "if you don't tap for a second, fade in a 'back to top' small button bottom centered"): once the reader is
+ * more than a screen down and has rested a second, a small pill fades in over the page at the bottom center; any touch or scroll fades it
+ * out again. It floats (fixed), so nothing moves. Phones only: a computer's frame hides it (styles.css, `.hb-top`).
+ */
+function BackToTop() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    let touching = false;
+    const arm = () => {
+      clearTimeout(timer);
+      if (!touching) timer = window.setTimeout(() => setShown(scrollY > innerHeight), TOP_BUTTON_IDLE_MS);
+    };
+    const busy = () => {
+      setShown(false);
+      arm();
+    };
+    const down = () => {
+      touching = true;
+      busy();
+    };
+    const up = () => {
+      touching = false;
+      arm();
+    };
+    const opts = { passive: true } as const;
+    addEventListener("scroll", busy, opts);
+    addEventListener("touchstart", down, opts);
+    addEventListener("touchmove", busy, opts);
+    addEventListener("touchend", up, opts);
+    addEventListener("touchcancel", up, opts);
+    addEventListener("wheel", busy, opts);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener("scroll", busy);
+      removeEventListener("touchstart", down);
+      removeEventListener("touchmove", busy);
+      removeEventListener("touchend", up);
+      removeEventListener("touchcancel", up);
+      removeEventListener("wheel", busy);
+    };
+  }, []);
+  const toTop = () => {
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  };
+  return (
+    <button type="button" class={`hb-top${shown ? " shown" : ""}`} aria-hidden={!shown} tabIndex={shown ? 0 : -1} onClick={toTop}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5M5 12l7-7 7 7" />
+      </svg>
+      Back to top
+    </button>
+  );
+}
+
 export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => void; backLabel?: string }) {
   const page = useMemo(() => handbookPage(), []);
   const admin = !!useAccount().profile?.admin;
@@ -229,6 +289,7 @@ export function HandbookScreen({ onBack, backLabel = "Back" }: { onBack: () => v
         ))}
         {toContents}
       </section>
+      <BackToTop />
     </div>
   );
 }

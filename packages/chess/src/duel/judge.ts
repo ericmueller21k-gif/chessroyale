@@ -44,6 +44,19 @@ export function duelJudgePlies(moves: readonly string[], book: number = FAIRPLAY
   return out;
 }
 
+/**
+ * The judge's build: the engine file every device and our residents' program run, its budget, and the job's own revision (bump
+ * `DUEL_JUDGE_REV` whenever a change to the judge's job or the engine's options changes a device's numbers for a position). Two numbers
+ * for one ply are compared only when they come from the same build: a mismatch is a missing check, never a dispute (Dec 1, simplified;
+ * Fable's point 9: players on two cached versions of the app). The engine package's version is checked against node_modules by a test.
+ */
+export const DUEL_ENGINE_BUILD = "stockfish-19.0.0-lite-single";
+export const DUEL_JUDGE_REV = 1;
+export function duelJudgeVersion(): string {
+  const s = DEFAULT_SETTINGS;
+  return `${DUEL_ENGINE_BUILD}/n${s.engineNodes}/h${s.engineHashMb}/c${s.botCandidateMoves}/r${DUEL_JUDGE_REV}`;
+}
+
 /** The judge's job for one ply: the crowd's job with one pick and no bots (the top moves at the game's budget, then the pick if outside them). */
 export function duelJudgeJob(fen: string, move: string, ply: number): JudgeJob {
   const s = DEFAULT_SETTINGS;
@@ -106,9 +119,28 @@ export function packedClasses(p: DuelPacked): { near: string[]; good: string[] }
   const list = (x: string | undefined) => (x ? x.split(" ").filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)) : []);
   return { near: list(near), good: list(good) };
 }
-export function unpackDuelMove(p: unknown, moves: readonly string[], times: readonly number[]): DuelMove | null {
+/**
+ * A packed pick read back, with its time and the page switches while it was played (`away`, by ply: Dec 1, the case page only) from the
+ * game's row, and the count of its scored moves near the best or good (`sound`: core duelFullTop) when they were kept.
+ */
+export function unpackDuelMove(p: unknown, moves: readonly string[], times: readonly number[], away: readonly number[] = []): DuelMove | null {
   if (!Array.isArray(p) || p.length < 9) return null;
   const [ply, best, loss, rank, bestExp, gap, near, legal, recapture] = p as DuelPacked;
   if (!Number.isInteger(ply) || ply < 0 || ply >= moves.length || typeof best !== "string" || ![loss, rank, bestExp, near, legal].every((x) => typeof x === "number" && Number.isFinite(x))) return null;
-  return { ply, move: moves[ply]!, best, loss, rank, bestExp, gap: typeof gap === "number" ? gap : null, near, legal, ...(recapture ? { recapture: true } : {}), thinkMs: times[ply] ?? 0 };
+  const c = packedClasses(p as DuelPacked);
+  return {
+    ply,
+    move: moves[ply]!,
+    best,
+    loss,
+    rank,
+    bestExp,
+    gap: typeof gap === "number" ? gap : null,
+    near,
+    legal,
+    ...(recapture ? { recapture: true } : {}),
+    thinkMs: times[ply] ?? 0,
+    ...(c ? { sound: c.near.length + c.good.length } : {}),
+    ...(away[ply] ? { away: away[ply] } : {}),
+  };
 }

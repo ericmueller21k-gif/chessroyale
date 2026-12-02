@@ -90,6 +90,8 @@ export interface FinishedDuel {
   reason: DuelReason;
   moves: readonly string[];
   times: readonly number[];
+  /** Times each mover's page was switched away from during their move, by ply (fair play's case page only). */
+  away?: readonly number[];
   startedAt: number;
   endedAt: number;
   /** A test's clock (seconds a side): unranked where test switches are off (duel-do.ts). */
@@ -212,8 +214,8 @@ export async function recordDuel(
     const ladderNow = "(SELECT ladder FROM ranked_1v1 WHERE user_id = ?)";
     await sql.batch([
       stmt(
-        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, white_points, black_points, pre)
-         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
+        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre)
+         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
         g.id,
         g.players.w,
         g.players.w,
@@ -224,6 +226,7 @@ export async function recordDuel(
         g.reason,
         g.moves.join(" "),
         g.times.map((t) => Math.round(t)).join(","),
+        g.away?.some((n) => n > 0) ? g.away.join(",") : null,
         g.startedAt,
         g.endedAt,
         nonce,

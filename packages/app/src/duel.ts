@@ -228,7 +228,19 @@ export class NetDuel implements DuelSession {
     document.addEventListener("visibilitychange", this.onVisible);
   }
 
+  /** Page switches while it's your move (fair play's case page only, never scored, nothing shown: Dec 1): the ply, and how many. */
+  private awayPly = -1;
+  private awayN = 0;
+
   private onVisible = () => {
+    const v = this.view;
+    if (document.visibilityState === "hidden" && !this.watch && v && v.phase === "play" && !v.end && sideOf(v.moves) === this.you) {
+      if (this.awayPly !== v.moves.length) {
+        this.awayPly = v.moves.length;
+        this.awayN = 0;
+      }
+      this.awayN++;
+    }
     if (document.visibilityState !== "visible" || this.closed || !this.retryTimer) return;
     clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -452,7 +464,8 @@ export class NetDuel implements DuelSession {
     this.pending = ply;
     this.pendingMove = { uci, ply };
     crumb(`1v1 move ${uci}`);
-    this.send({ t: "move", uci, ply });
+    const away = this.awayPly === ply ? this.awayN : 0;
+    this.send({ t: "move", uci, ply, ...(away ? { away } : {}) });
     this.emit();
   }
 
