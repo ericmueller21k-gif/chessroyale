@@ -54,6 +54,7 @@
     "wrangler.jsonc",
     "e2e/helpers.ts",
     "e2e/boss-battle.ts",
+    "e2e/viewports.ts",
     "packages/core/src/**",
     "packages/chess/src/runner.ts",
     "packages/chess/src/runner-tools.ts",
