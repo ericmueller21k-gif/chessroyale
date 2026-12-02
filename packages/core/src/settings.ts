@@ -5424,6 +5424,38 @@ export const FAIRPLAY = {
     like: { top3: -1.5, evidence: 0.04, at2000: -1.055, per100: 0.0202, over: 0.07 },
   },
   /**
+   * HunChess AntiCheat (Eric, Dec 2; docs/decisions/2026-12-02-anticheat-unify.md; the numbers: reports/anticheat-pool.md): one record per
+   * player across modes, each mode read by its own measured bars, the strongest outcome taken (1 v 1's review level pools; the crowd's ban
+   * level pools, its review goes to a person). Outcomes: none, watch, the silent pool, then the lock (a person reviews for a ban) or an
+   * automatic release. Every number of the pool is here, so the real-games job's result is a settings change.
+   */
+  anticheat: {
+    /**
+     * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
+     * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
+     * `fast.one`, `fast.two`, `levels.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
+     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 92% of pooled engine users still
+     * cheating there locked (median 4 pool games); 2.5 if a run shows an honest player locked at 2.
+     */
+    lockTimes: 2,
+    /**
+     * The automatic release (Eric, Dec 2: "7-10 is fine"): their newest `games` ranked 1 v 1 pool games, each with `minCounted` counted
+     * moves or more and read by the deep check, below watch together at the rating they had when pooled; nothing of theirs waiting for
+     * prices. Losing or resigning short games never counts, so it can't be gamed by throwing (the sim's release gamers). 10 sent the fewest
+     * honest players to a person (108 against 163 at 7), for about a day more in the pool. On release their 1 v 1 rating, deviation,
+     * rank points, peak and streak go back to what they were when pooled.
+     */
+    release: { games: 10, minCounted: 12 },
+    /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
+    againDays: 90,
+    /**
+     * The pool's ranked 1 v 1 matchmaking: pooled players are paired only with each other, or, once one has waited `residentAfterMs`
+     * with nobody pooled in range, with a resident in range (residents.ts), as ranked's pairing widens with the wait (core pairUp).
+     */
+    residentAfterMs: 15_000,
+  },
+  /**
    * The boss results guard (Eric, Nov 29: "the most likely way people cheat is by just using an engine on their second monitor"; "we
    * don't flag a single game"; docs/decisions/2026-11-30-boss-results-guard.md). Solo boss battles and Battle Tower floors are played on
    * the device, so nobody judges their moves: the server weighs their results instead. Every boss battle is recorded (server
