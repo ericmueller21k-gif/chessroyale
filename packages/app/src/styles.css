@@ -8784,6 +8784,29 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .crate-room .odds-more > :not(summary) {
   margin: 8px 2px 0;
 }
+/* A short phone (360 × 740): the stage, the Open and the rows a little smaller, so the closed page still fits without scrolling. */
+@media (max-height: 760px) {
+  .crate-room {
+    gap: 8px;
+  }
+  .crate-stage {
+    height: 124px;
+  }
+  .crate-stage .crate-hero-art {
+    width: 104px;
+    height: 104px;
+    margin-top: 14px;
+  }
+  .crate-room .crate-open-btn {
+    height: 50px;
+  }
+  .tier-row,
+  .odds-more summary {
+    min-height: 43px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
 /* The Welcome Crate's page in the room: its name and state under the stage, its rides below. */
 .crate-room .welcome-crate-hero {
   display: grid;
@@ -8798,6 +8821,9 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 .crate-room .welcome-progress {
   font-weight: 700;
+}
+.crate-room .welcome-thanks {
+  color: #ffe7a8;
 }
 .odds-list {
   display: grid;
