@@ -17,6 +17,7 @@ import { PAYMENTS, heldAt } from "@chessroyale/core";
 import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, userFromToken, type Sql, type Stmt } from "./accounts.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
+import { cond, newId, type Cond } from "./ledger.ts";
 import { PAY_ADMIN_LINES, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 
 const DAY = 86_400_000;
@@ -38,14 +39,19 @@ export const PAY_LINES = {
   notThis: "That order isn't this account's.",
   notHeld: "This account isn't held.",
   notClosed: "This account isn't closed.",
-  pastKeep: (closedAt: number) => `Closed on ${day(closedAt)}, which is more than ${KEEP_DAYS} days ago, so it can't be reopened.`,
+  pastKeep: (closedAt: number) => `Closed on ${day(closedAt)}: ${KEEP_DAYS} days have passed, so it can't be reopened.`,
   deleted: "A deleted account's kept sales are refunded one at a time with Refund in full. It has no hold and can't be reopened.",
+  countedBefore: "It doesn't count toward the hold: an earlier Refund everything of the same purchases counted.",
   unknown: "Choose an action on this page.",
 } as const;
 
-/** One action on an account, written to payments_log (only when it changed something): who, when, the account, what, and what it did. */
-const logRow = (by: string, userId: string, action: string, detail: string, now: number): Stmt =>
-  stmt("INSERT INTO payments_log (at, by, user_id, action, detail) VALUES (?, ?, ?, ?, ?)", now, by, userId, action, detail);
+/**
+ * One action on an account, written to payments_log in the batch of the change it records, only when `guard` holds (the change applies):
+ * who, when, the account, what, and what it did. `opId`: to find the row again and say what happened in the end. Its detail gives days,
+ * never a time of day (a kept row's time is cut to its day when the account goes; PR 10's review, finding 2).
+ */
+const logRow = (by: string, userId: string, action: string, detail: string, now: number, guard: Cond, opId: string | null = null): Stmt =>
+  stmt(`INSERT INTO payments_log (at, by, user_id, action, detail, op_id) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`, now, by, userId, action, detail, opId, ...guard.params);
 
 // ---------------- The actions ----------------
 
@@ -58,22 +64,28 @@ export async function refundOrder(sql: Sql, by: string, typed: string, now: numb
   const found = await findOrder(sql, typed);
   if (!found) return { ok: false, message: PAY_LINES.noOrder };
   if (account !== undefined && found.userId !== account) return { ok: false, message: PAY_LINES.notThis };
-  const r = await claimPurchase(sql, found.sessionId, now, send);
-  if (r.ok) await sql.batch([logRow(by, found.userId, "refund in full", `order ${cleanOrder(typed)}: ${plural(r.coins, "coin")} taken back, ${usd(r.cents)} before tax, ${r.sent ? "sent" : "pending"}`, now)]);
+  // (Its log row goes in the claim's own batch, as pending, so a request cut off while the money is sent still names the admin; then sent.)
+  const opId = `full:${newId(9)}`;
+  const detail = (c: { coins: number; cents: number }, sent: boolean) => `order ${cleanOrder(typed)}: ${plural(c.coins, "coin")} taken back, ${usd(c.cents)} before tax, ${sent ? "sent" : "pending"}`;
+  const r = await claimPurchase(sql, found.sessionId, now, send, (ours, c) => [logRow(by, found.userId, "refund in full", detail(c, false), now, ours, opId)]);
+  if (r.ok && r.sent) await sql.run("UPDATE payments_log SET detail = ? WHERE op_id = ?", detail(r, true), opId);
   return r;
 }
 
-/** Refund everything on an account (purchases.ts refundEverything), logged: answers what happened, as the page says it. */
+/**
+ * Refund everything on an account (purchases.ts refundEverything, which writes its log row with the admin in its first refund's batch),
+ * then what it did in that row: answers what happened, as the page says it.
+ */
 export async function refundAll(sql: Sql, by: string, userId: string, now: number, send: SendRefund = standInRefund): Promise<string> {
   if (userId === DELETED_ID) return PAY_LINES.deleted;
-  const r = await refundEverything(sql, userId, now, send);
+  const r = await refundEverything(sql, userId, by, now, send);
   if (!r.ok) return r.message;
   const missed = await Promise.all(r.missed.map(async (m) => `${await orderNumber(m.session)}: ${m.message}`));
   const missedLine = missed.length ? ` Not refunded: ${missed.join(" ")}` : "";
   if (!r.purchases) return `Nothing was refunded.${missedLine}`;
   const what = `${plural(r.purchases, "purchase")}: ${plural(r.coins, "coin")} taken back and ${usd(r.cents)} before tax (${num(r.sent)} sent, ${num(r.purchases - r.sent)} pending)`;
-  await sql.batch([logRow(by, userId, "refund everything", `${what}.${missedLine}`, now)]);
-  return `Refunded ${what}. It counts as one refund toward the hold.${missedLine}`;
+  await sql.run("UPDATE payments_log SET detail = ? WHERE op_id = ?", `${what}.${r.counted ? "" : ` ${PAY_LINES.countedBefore}`}${missedLine}`, r.logId);
+  return `Refunded ${what}. ${r.counted ? "It counts as one refund toward the hold." : PAY_LINES.countedBefore}${missedLine}`;
 }
 
 /**
@@ -84,9 +96,9 @@ export async function liftHold(sql: Sql, by: string, userId: string, now: number
   const u = await sql.first<{ hold_until: number | null; refund_count: number; held_taps: number }>("SELECT hold_until, refund_count, held_taps FROM users WHERE id = ?", userId);
   if (!u || !heldAt(u.hold_until, now)) return PAY_LINES.notHeld;
   const guard = ["id = ? AND hold_until = ? AND hold_until > ?", userId, u.hold_until, now] as const;
-  const detail = `held until ${when(u.hold_until)} UTC; ${plural(u.refund_count, "refund or chargeback", "refunds and chargebacks")} counted; ${plural(u.held_taps, "Buy tap")} while held`;
+  const detail = `held until ${day(u.hold_until!)}; ${plural(u.refund_count, "refund or chargeback", "refunds and chargebacks")} counted; ${plural(u.held_taps, "Buy tap")} while held`;
   await sql.batch([
-    stmt(`INSERT INTO payments_log (at, by, user_id, action, detail) SELECT ?, ?, ?, 'lift hold', ? WHERE EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, now, by, userId, detail, ...guard.slice(1)),
+    logRow(by, userId, "lift hold", detail, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
     stmt(`UPDATE users SET hold_until = ? WHERE ${guard[0]}`, now, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'lift hold' AND at = ? AND by = ?", userId, now, by);
@@ -104,26 +116,20 @@ export function reopenRefusal(closedAt: number | null, now: number): string | nu
 /**
  * Reopen a closed account (the design's section 4 and call 5: within its 90 days): `closed_at` and `closed_reason` cleared, so it signs in
  * again (closedSignIn and userFromToken read only an open account). Its chargebacks stay counted, so another one closes it again, and a
- * hold stays until lifted. Guarded on the closing as read, with its log row in the same batch.
+ * hold stays until lifted. The write alone decides, with its log row in the same batch: the closing as read, and less than
+ * PAYMENTS.closed.keepDays days ago (no check of the window before it, so the tests of day 90 test the write's own guard; PR 10's review,
+ * nit 6). Refused: reopenRefusal says why.
  */
 export async function reopen(sql: Sql, by: string, userId: string, now: number): Promise<string> {
   const u = await sql.first<{ closed_at: number | null; closed_reason: string | null }>("SELECT closed_at, closed_reason FROM users WHERE id = ?", userId);
-  const why = u ? reopenRefusal(u.closed_at, now) : PAY_LINES.notClosed;
-  if (why || !u?.closed_at) return why ?? PAY_LINES.notClosed;
+  if (!u || u.closed_at === null) return PAY_LINES.notClosed;
   const guard = ["id = ? AND closed_at = ? AND closed_at > ?", userId, u.closed_at, now - KEEP_DAYS * DAY] as const;
   await sql.batch([
-    stmt(
-      `INSERT INTO payments_log (at, by, user_id, action, detail) SELECT ?, ?, ?, 'reopen', ? WHERE EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`,
-      now,
-      by,
-      userId,
-      `closed ${when(u.closed_at)} UTC (${u.closed_reason ?? "no reason recorded"})`,
-      ...guard.slice(1),
-    ),
+    logRow(by, userId, "reopen", `closed ${day(u.closed_at)} (${u.closed_reason ?? "no reason recorded"})`, now, cond(`EXISTS (SELECT 1 FROM users WHERE ${guard[0]})`, ...guard.slice(1))),
     stmt(`UPDATE users SET closed_at = NULL, closed_reason = NULL WHERE ${guard[0]}`, ...guard.slice(1)),
   ]);
   const done = await sql.first("SELECT 1 AS ok FROM payments_log WHERE user_id = ? AND action = 'reopen' AND at = ? AND by = ?", userId, now, by);
-  return done ? "Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again." : PAY_LINES.notClosed;
+  return done ? "Reopened: the account can sign in again. Its chargebacks stay counted, so another one closes it again." : (reopenRefusal(u.closed_at, now) ?? PAY_LINES.notClosed);
 }
 
 // ---------------- Find ----------------
@@ -278,7 +284,7 @@ async function listPage(sql: Sql, url: URL, by: string, now: number): Promise<st
   );
   const closureRows = shown(closures).map((c) => {
     const refusal = reopenRefusal(c.closed_at, now);
-    return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${day(c.closed_at + KEEP_DAYS * DAY)})</span>` : day(c.closed_at + KEEP_DAYS * DAY)}</td></tr>`;
+    return `<tr><td>${accountLink(c.id, c.name)}</td><td>${when(c.closed_at)}</td><td>${esc(c.closed_reason ?? "")}</td><td>${refusal ? `<span class="muted">past (${when(c.closed_at + KEEP_DAYS * DAY)})</span>` : when(c.closed_at + KEEP_DAYS * DAY)}</td></tr>`;
   });
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${accountLink(l.user_id, l.name)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.detail ?? "")}</td></tr>`);
   return `<h1>Payments</h1>
@@ -290,7 +296,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <p class="muted">The 2nd chargeback closes the account. A dispute on a purchase refunded in full already, or one never credited, is recorded but doesn't count.</p>
 <h2 id="holds">Holds</h2>${table(["Account", "Refunds and chargebacks", "Held until", "Buy taps while held"], holdRows, "Nobody has been held.")}${pager(url, "holds", hp, holds.length > ROWS)}
 <p class="muted">The ${ordinal(PAYMENTS.hold.after)} refund or chargeback starts a ${PAYMENTS.hold.days}-day hold on buying coins, and each one after it starts the ${PAYMENTS.hold.days} days again.</p>
-<h2 id="closures">Closures</h2>${table(["Account", "Closed", "Why", "Can be reopened until"], closureRows, "No account is closed.")}${pager(url, "closures", xp, closures.length > ROWS)}
+<h2 id="closures">Closures</h2>${table(["Account", "Closed", "Why", "Can be reopened before"], closureRows, "No account is closed.")}${pager(url, "closures", xp, closures.length > ROWS)}
 <h2>Recent actions</h2>${table(["When", "Account", "Action", "By", "What it did"], logRows, "No actions yet.")}`;
 }
 
@@ -388,14 +394,14 @@ ${action(
   `${plural(left.length, "purchase")} to refund, ${usd(leftCents)} before tax, at any age. Spent coins are taken back too, and it counts as one refund toward the hold.`,
 )}
 ${action(id, "lift-hold", "Lift hold", "clear", !u ? PAY_LINES.deleted : held ? null : PAY_LINES.notHeld, `Lift ${name}'s hold now? The count stays at ${num(u?.refund_count ?? 0)}, so their next refund or chargeback starts a new hold.`, "The hold ends now. The count stays, so their next refund or chargeback starts a new one.")}
-${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened until ${day(u.closed_at + KEEP_DAYS * DAY)}.` : "")}
+${action(id, "reopen", "Reopen", "clear", reopenWhy, `Reopen ${name}'s account? They can sign in again.`, u?.closed_at ? `They can sign in again. It can be reopened before ${when(u.closed_at + KEEP_DAYS * DAY)} UTC.` : "")}
 </div>`;
 
   const purchaseRows = purchases.map((p) => {
     const o = orders.get(p.session_id)!;
     const why = claimLine(p.status);
     const owed = p.cents - p.refunded_cents;
-    const refund = `<form method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(`Refund order ${o} in full? ${usd(owed)} before tax goes back${u ? ", and every coin of it not taken back yet, spent ones too" : ""}. It counts as one refund toward the hold.`)}"><input type="hidden" name="action" value="refund-order"><input type="hidden" name="order" value="${esc(o)}"><button${why ? " disabled" : ""}>Refund in full</button>${why ? ` <span class="muted">${esc(why)}</span>` : ""}</form>`;
+    const refund = `<form method="post" action="/admin/payments/account/${esc(id)}" data-confirm="${esc(`Refund order ${o} in full? ${usd(owed)} before tax goes back${u ? ", and every coin of it not taken back yet, spent ones too. It counts as one refund toward the hold" : ""}.`)}"><input type="hidden" name="action" value="refund-order"><input type="hidden" name="order" value="${esc(o)}"><button${why ? " disabled" : ""}>Refund in full</button>${why ? ` <span class="muted">${esc(why)}</span>` : ""}</form>`;
     return `<tr${o === order ? ' class="hard"' : ""}><td>${esc(o)}</td><td>${esc(p.pack)}</td><td>${usd(p.cents)}${p.tax_cents ? ` + ${usd(p.tax_cents)} tax` : ""}</td><td>${num(p.coins)} (${num(p.remaining)} unspent)</td><td>${esc(p.status)}</td><td>${p.refunded_cents ? usd(p.refunded_cents) : ""}</td><td>${when(p.paid_at ?? p.created_at)}${p.paid_at ? "" : " (checkout)"}</td><td class="wrap">${esc(p.session_id)}<br>${esc(p.payment_intent ?? "")}${p.card_country ? ` · ${esc(p.card_country)}` : ""}</td><td>${refund}</td></tr>`;
   });
   const refundRows = refunds.map(
