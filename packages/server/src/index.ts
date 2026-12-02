@@ -16,7 +16,7 @@ import { purgeTokenDrops } from "./boss-tokens.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -592,7 +592,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       const town = url.searchParams.get("town") === "1" ? { town: true } : {};
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
-      const resident = me.resident === 1 ? { resident: true } : {};
+      const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
       const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       return json({ ...first, botRating: Math.round(rating) });
     } catch {

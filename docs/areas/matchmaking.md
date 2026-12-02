@@ -8,8 +8,11 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 - **"Play now" is the queue.** POST `/api/play` hands the press to the matchmaker (a Durable Object), which answers
   with a lobby code, or "Servers are busy, you're in line: about N s" with a ticket to ask again with.
 - **One queue per mode and type** (`queueName`): crowd-default, crowd-botsoff, raid-default, raid-botsoff; each with an engine pool's
-  own (`.engine`) for accounts fair play pooled, set from the account on every ask (1 v 1 and Squads too; a party with a pooled member
-  queues there), never by the browser; its lobbies seat no newcomer from the other side ([fairplay.md](fairplay.md)). The three
+  own (`.engine`) for accounts fair play pooled, set from the account on every ask (Squads too; a party with a pooled member queues
+  there), never by the browser; its lobbies seat no newcomer from the other side ([fairplay.md](fairplay.md)). Ranked 1 v 1 keeps one
+  queue (HunChess AntiCheat, Dec 2): a pooled account's ticket says so (`pool`, from the account; a resident's `resident`), and
+  `poolMayMeet` pairs it only with another pooled ticket, or with a resident in range once it has waited `FAIRPLAY.anticheat.residentAfterMs`;
+  a ticket made before a pooling or a release is dropped on its next ask, so the app asks afresh. Its Cancel still asks the old `.engine` queue. The three
   matchmaking types, picked on the home screen under the mode and remembered per device:
   - **Default:** real players; bots fill the empty seats once the lobby has waited `MATCH_FILL_SECONDS` (60 s; 8 s in
     the e2e suite). Bots pop into the seats over `FRONT_DOOR.fillShowMs`.
