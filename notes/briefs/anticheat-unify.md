@@ -19,7 +19,8 @@ only pool until more games are played to confirm or auto release".
    stays). Outcomes: **none → watch → silent pool → confirmed (a person reviews for a ban) or auto-released.**
    - **The silent pool (the main outcome):** matched only with other pooled players, or residents at their level when the pool is
      small; never told; their games deep-checked first. A lower bar than a ban review, because a mistaken pooling is cheap to undo.
-   - **Auto-release** after N clean games without the evidence building (N from the real-games data; aim 5-10), quietly back to the
+   - **Auto-release** after **7 to 10 clean games** (Eric, Dec 2: "7-10 is fine. Honest players will get slaughtered by cheaters, then we
+     move them back and reward them back their lost points, no harm done"; the exact number in that range from the real-games data), quietly back to the
      normal pool, **rating changes from pool games undone** on release; a pool game against a later-confirmed cheater feeds points-back.
    - Confirmation: more games past a higher bar → a person's review → ban (never automatic).
 4. One package (`packages/anticheat`, or the private repo if Eric has made it), one settings block, one case page showing every mode.
