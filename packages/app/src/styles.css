@@ -30823,6 +30823,10 @@ piece.bd-smashed {
   padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
   background: rgba(4, 5, 14, 0.62);
 }
+/* (While it's open, the page under it doesn't scroll: layout audit item 11, Dec 2. Its own card still scrolls on a short screen.) */
+html:has(.coins-scrim) {
+  overflow: hidden;
+}
 .coins-pop {
   display: flex;
   flex-direction: column;
@@ -31138,6 +31142,16 @@ piece.bd-smashed {
   }
   .coins-foot {
     margin-top: 14px;
+  }
+}
+/* The upright tablet (Eric, Dec 2: the phone's layout scaled up, about 75% of the width, never edge to edge): the phone's card zoomed by
+   --tz, as the front door's pages are, with the moments over it (the heads-up, the band question, the checkout) zoomed with it. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .coins-scrim {
+    zoom: var(--tz);
+  }
+  .coins-pop {
+    max-width: 560px;
   }
 }
 .coin-dialog-back {
