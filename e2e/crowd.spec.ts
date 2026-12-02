@@ -15,13 +15,20 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
     await soloFromHome(page);
     await expect.poll(() => phase(page), { timeout: 30_000 }).toMatch(/play|watching/);
     // The longest real names (a 100-player lobby numbers them: "… 2") and the widest numbers, late in a game:
-    // move 34, you at −112.5, the cut line around −120.
+    // move 34, you at −112.5, the cut line around −121. The scores are set within each team, as the cut is a team's line
+    // and the sides are drawn at random: on each team the first 24 bots score above you and the rest score below −119.
+    // That puts you 25th of your 50, with 34 going through, and 8.5 points above the line, more than one move can
+    // change at the first cut (a ±2 cap, a miss at −4).
+    // (Dec 2: the scores were set by place in the whole lobby; a draw that put 34 of the high ones on your team
+    // started you below your line, and you went out though you played the engine's best move.)
     await page.evaluate(() => {
       const m = (window as any).match;
       const long = ["Queen's Gambit Quinn", "Trompowsky Trina", "Prophylaxis Pia", "King's Indian Kip", "Bishop Pair Paul", "Zwischenzug Zak"];
+      const seen: Record<string, number> = {};
       m.runner.state.players.forEach((p: any, i: number) => {
         if (p.isBot) p.name = `${long[i % long.length]} 2`;
-        p.stageScore = p.id === "you" ? -112.5 : -100 - (i % 37) * 0.7;
+        const j = p.id === "you" ? -1 : (seen[p.colour] = (seen[p.colour] ?? -1) + 1);
+        p.stageScore = j < 0 ? -112.5 : j < 24 ? -100 - j * 0.45 : -119 - (j - 24) * 0.25;
       });
       m.phase = { ...m.phase, board: { ...m.phase.board, fen: m.phase.board.fen.replace(/\d+$/, "34") } };
       m.emit();
@@ -47,10 +54,10 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
     // The countdown is in moves, as the board counts them (Nov 1): with ?rounds=2 a stage is one move, so this one is the
     // cut's, which says what it leaves since the 50 v 50 rework (C3; "cut now" before it): "34 v 34 next", on a narrow phone "to 34v34".
     expect(bar.text, device).toContain("to 34v34");
-    // Play to the first cut (up to 30 go out: ties at the line go through) and hold it there. You play the engine's best
-    // move, so you go through: nobody's pick scores better than yours, and you start well above your team's line. (A
-    // bot's pick, which this copied before, is now and then a random legal move, `botRandomMoveChance`; one put you out,
-    // and then the first name listed is yours, "You" in red and not struck through, by design.)
+    // Play to the first cut (up to 32 go out: ties at the line go through) and hold it there. You start well above your
+    // team's line (above) and play the engine's best move, so you go through. (A bot's pick, which this copied before, is
+    // now and then a random legal move, `botRandomMoveChance`; one put you out, and then the first name listed is yours,
+    // "You" in red and not struck through, by design.)
     const stopAt = Date.now() + 120_000;
     while ((await phase(page)) !== "stageBreak" && Date.now() < stopAt) {
       if ((await phase(page)) === "play") {
