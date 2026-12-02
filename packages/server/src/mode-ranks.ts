@@ -130,6 +130,65 @@ export const LOBBY_CODE = /^[A-Z2-9]{5}$/;
 
 const isMine = (mode: RankMode) => `EXISTS (SELECT 1 FROM ranked_modes WHERE user_id = ? AND mode = '${mode}' AND last_match = ?)`;
 const RESULT_IN = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)";
+/** Their result from this lobby is in and its rank still to be written (results.rank_wait; recordModeRank). */
+const RANK_WAITS = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1)";
+
+/** A leave's mark (ranked_conduct, this mode; no fee: rp 0), keyed by the match: only for an account, and only where `guard` holds. */
+const leaveMark = (mode: RankMode, userId: string, key: string, at: number, games: number, rp: number, guard: string, ...params: unknown[]): Stmt =>
+  stmt(
+    `INSERT OR IGNORE INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce)
+     SELECT ?, ?, ?, '${mode}', 'leave', ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${guard}`,
+    userId,
+    key,
+    at,
+    games,
+    rp,
+    key,
+    userId,
+    ...params,
+  );
+
+/**
+ * Their rank's write, naming this match its last_match: only for an account, only where `guard` holds, and only if their row's games
+ * and ladder are still `before`'s (compare-and-set, as ranked.ts recordDuel).
+ */
+const rankWrite = (mode: RankMode, userId: string, key: string, next: ModeRecord, before: ModeRecord, guard: string, ...params: unknown[]): Stmt =>
+  stmt(
+    `INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match)
+     SELECT ?, '${mode}', ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${guard}
+       AND COALESCE((SELECT games FROM ranked_modes WHERE user_id = ? AND mode = '${mode}'), 0) = ?
+       AND (SELECT ladder FROM ranked_modes WHERE user_id = ? AND mode = '${mode}') IS ?
+     ON CONFLICT (user_id, mode) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
+       ladder = excluded.ladder, peak = excluded.peak, last_at = excluded.last_at, last_match = excluded.last_match`,
+    userId,
+    next.rating,
+    next.rd,
+    next.games,
+    next.wins,
+    next.ladder,
+    next.peak,
+    next.lastAt,
+    key,
+    userId,
+    ...params,
+    userId,
+    before.games,
+    userId,
+    before.ladder,
+  );
+
+/** A change with a leave's fee (LEAVES.leaveRp more off the ladder; none in placements, the match that completes them included). */
+function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving: boolean): ModeDone & { fee: number } {
+  let { next, change } = done;
+  let fee = 0;
+  if (leaving && next.ladder !== null && !change.placed) {
+    const ladder = ladderAfterFee(next.ladder, LEAVES.leaveRp)!;
+    fee = next.ladder - ladder;
+    next = { ...next, ladder, peak: Math.max(fresh.peak ?? 0, ladder) };
+    change = { ...change, points: change.points === null ? null : change.points - fee, after: rankView(next, modeRankSettings(mode)) };
+  }
+  return { next, change, fee };
+}
 
 /** One person's 50 v 50 result with its rank (recordModeResult, mode "crowd"; core crowdRankOf from the entrants). */
 export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> =>
@@ -149,7 +208,8 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
 export async function recordModeResult(sql: Sql, userId: string, mode: RankMode, r: MatchResult & { lobby: string }, at: number, since: number, work: ModeRankWork, tries = 4): Promise<ModeDone | null> {
   if (!LOBBY_CODE.test(r.lobby)) {
     console.log(`mode ranks: ${userId}'s result in "${r.lobby}" has no lobby code to key it: written unranked`);
-    await recordResult(sql, userId, r, at, { since });
+    // (Not "Ranked" on the profile: nothing moved. The review of #1116, N2.)
+    await recordResult(sql, userId, { ...r, ranked: false }, at, { since });
     return null;
   }
   const key = matchKey(r.lobby, at);
@@ -159,62 +219,16 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     const fresh = await modeRecordOf(sql, userId, mode);
     // (No account: recordResult writes nothing for it either.)
     const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
-    const mark = (rp: number, games: number, guard: string, ...params: unknown[]): Stmt =>
-      stmt(
-        `INSERT OR IGNORE INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce)
-         SELECT ?, ?, ?, '${mode}', 'leave', ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${guard}`,
-        userId,
-        key,
-        at,
-        games,
-        rp,
-        key,
-        userId,
-        ...params,
-      );
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
-      const pre = leaving && fresh ? [mark(0, fresh.record.games, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
+      const pre = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
       await recordResult(sql, userId, r, at, { since }, { pre, rp: null });
       return null;
     }
-    // A leave: LEAVES.leaveRp more off the ladder (none in placements, the match that completes them included).
-    let { next, change } = done;
-    let fee = 0;
-    if (leaving && next.ladder !== null && !change.placed) {
-      const ladder = ladderAfterFee(next.ladder, LEAVES.leaveRp)!;
-      fee = next.ladder - ladder;
-      next = { ...next, ladder, peak: Math.max(fresh.record.peak ?? 0, ladder) };
-      change = { ...change, points: change.points === null ? null : change.points - fee, after: rankView(next, modeRankSettings(mode)) };
-    }
-    const before = fresh.record;
-    const write = stmt(
-      `INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match)
-       SELECT ?, '${mode}', ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND NOT ${RESULT_IN}
-         AND COALESCE((SELECT games FROM ranked_modes WHERE user_id = ? AND mode = '${mode}'), 0) = ?
-         AND (SELECT ladder FROM ranked_modes WHERE user_id = ? AND mode = '${mode}') IS ?
-       ON CONFLICT (user_id, mode) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
-         ladder = excluded.ladder, peak = excluded.peak, last_at = excluded.last_at, last_match = excluded.last_match`,
-      userId,
-      next.rating,
-      next.rd,
-      next.games,
-      next.wins,
-      next.ladder,
-      next.peak,
-      next.lastAt,
-      key,
-      userId,
-      userId,
-      r.lobby,
-      since,
-      userId,
-      before.games,
-      userId,
-      before.ladder,
-    );
-    const pre = [write, ...(leaving ? [mark(fee, next.games, IS_MINE, userId, key)] : [])];
+    const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
+    const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
+    const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
     await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points });
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
@@ -225,14 +239,69 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
 }
 
 /**
+ * One person's mode rank written after its result (Squads; the review of #1116, S1): the result row went in already, its XP and coins
+ * with it, waiting for its rank (results.rank_wait 1: ResultRankPart's `waits`), because its place couldn't be compared yet. As
+ * recordModeResult's write, from their own row read fresh, in one batch: their rank, only if their row's games and ladder are still
+ * what was read and that result still waits (it then names this match as its last_match); a leave's mark, only with that write; and
+ * the result row's rank points and `ranked`, its wait over, only with that write. Held, or nobody to compare with: the row's wait over
+ * (`ranked` as given, rp null), and a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
+ * between) wrote nothing: read again, `tries` times. Nothing waits (a call after one whose answer was lost, or the row gone with its
+ * account): nothing more is written. `ranked`: the row's label on the profile once its rank is written (core: another squad with a
+ * person to compare with, and not held).
+ */
+export async function recordModeRank(sql: Sql, userId: string, mode: RankMode, lobby: string, at: number, since: number, ranked: boolean, work: ModeRankWork, tries = 4): Promise<ModeDone | null> {
+  const key = matchKey(lobby, at);
+  const IS_MINE = isMine(mode);
+  const waits = async () => !!(await sql.first<{ n: number }>(`SELECT 1 AS n WHERE ${RANK_WAITS}`, userId, lobby, since));
+  /** The row's rank points and label, its wait over: only while it waits, and where `guard` holds. */
+  const settle = (rp: number | null, guard: string, ...params: unknown[]): Stmt =>
+    stmt(
+      `UPDATE results SET rp = ?, ranked = ?, rank_wait = NULL WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1 AND ${guard}`,
+      rp,
+      ranked ? 1 : 0,
+      userId,
+      lobby,
+      since,
+      ...params,
+    );
+  for (let attempt = 0; attempt < tries; attempt++) {
+    if (!(await waits())) return null;
+    const fresh = await modeRecordOf(sql, userId, mode);
+    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    const leaving = work.leave && work.penalties;
+    if (!done || !fresh) {
+      // Nothing to move: the wait over, and a leave's mark (no fee) only with it (both only while it waits).
+      const mark = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
+      await sql.batch([...mark, settle(null, "1")]);
+      return null;
+    }
+    const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
+    await sql.batch([
+      rankWrite(mode, userId, key, next, fresh.record, RANK_WAITS, userId, lobby, since),
+      ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : []),
+      settle(change.points, IS_MINE, userId, key),
+    ]);
+    // Written: this try's (or, its answer lost, an earlier one's).
+    if (!(await waits())) return { next, change };
+    if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", userId))) return null;
+  }
+  throw new Error(`mode ranks: ${userId}'s rank in ${lobby} couldn't be written (their record kept changing)`);
+}
+
+/** A result waiting for its rank, written without one (the ranks paused or turned off meanwhile, or the rank failing for good). */
+export const endRankWait = (sql: Sql, userId: string, lobby: string, since: number): Promise<unknown> =>
+  sql.run("UPDATE results SET ranked = 0, rank_wait = NULL WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1", userId, lobby, since);
+
+/**
  * Your 50 v 50 or Squads match's rank for its results screen (core ModeRankResult; `GET /api/xp?game=CODE`'s `rank`, beside the XP):
  * null unless that result is a mode rank's (`on`: whose ranks are recorded now) and written. `counted`: the match is the one your rank
  * in that mode last counted (its last_match), so it reads true from the write until your next counted match; `rp` the result's own.
+ * `waiting`: the result is in and its rank still to come (results.rank_wait: Squads, until its place can be compared).
  */
 export async function gameRankOf(sql: Sql, userId: string, code: unknown, since: number, now = Date.now(), on: (mode: RankMode) => boolean = () => true): Promise<ModeRankResult | null> {
   if (typeof code !== "string" || !LOBBY_CODE.test(code)) return null;
-  const res = await sql.first<{ mode: string; played_at: number; rp: number | null }>(
-    "SELECT mode, played_at, rp FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
+  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rank_wait: number | null }>(
+    "SELECT mode, played_at, rp, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
     userId,
     code,
     since,
@@ -241,7 +310,7 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
   if (!res || !mode || !on(mode)) return null;
   const row = await sql.first<{ games: number; ladder: number | null; last_match: string | null }>("SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
   const counted = row?.last_match === matchKey(code, res.played_at);
-  return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now) };
+  return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
 }
 
 // ---------------- Squads (PR 4) ----------------
@@ -261,22 +330,27 @@ const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: s
  * only ever used where it's certain: squadsSettled), and its people: every person whose Squads record was read as they took their
  * seat (SquadsRecord.modes; bots never), a leaver with their own place (the worst the squad could still finish when they left: their
  * `leftAs` result), everyone else the squad's. A squad whose own match rested on its own party's devices (`unvouched`, by squad) has no
- * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word).
+ * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word). Nor does a squad
+ * whose every person left before the bracket (`leftAs` "early"): it played as bots alone (the review of #1116, S3). A person who left
+ * early from a squad that still has someone stays in its strength, since their seat's bot plays at their level.
  */
 export function squadsEntrantsOf(rec: Pick<SquadsRecord, "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">): SquadEntrant[] {
-  return rec.squads.map((sq) => ({
-    id: String(sq.id),
-    place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
-    people: rec.unvouched?.[sq.id]
+  return rec.squads.map((sq) => {
+    const people = rec.unvouched?.[sq.id]
       ? []
       : sq.players.flatMap((p) => {
           const seat = p.isBot ? undefined : rec.modes?.[p.id];
           if (!seat) return [];
           const left = rec.humans.find((h) => h.id === p.id)?.leftAs;
           const place = left?.how === "resigned" ? left.result?.placement : undefined;
-          return [{ id: p.id, record: seatRecord(seat), ...(place !== undefined ? { place } : {}) }];
-        }),
-  }));
+          return [{ id: p.id, record: seatRecord(seat), early: left?.how === "early", ...(place !== undefined ? { place } : {}) }];
+        });
+    return {
+      id: String(sq.id),
+      place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
+      people: people.every((p) => p.early) ? [] : people.map(({ early: _, ...p }) => p),
+    };
+  });
 }
 
 /**

@@ -344,6 +344,12 @@ export interface SquadsReward {
    * time never counts). Missing on a reward queued before Dec 2: written at the write's time.
    */
   queuedAt?: number;
+  /**
+   * Written, all but its Squads rank (mode ranks PR 4; the review of #1116, S1): its XP, coins, crates and results row went in at once,
+   * the row waiting for its rank (results.rank_wait), and it stays queued for its rank alone, written once its place can be compared
+   * with every other squad's (squads-do.ts writeRewardQueue, squadsSettled).
+   */
+  rankOnly?: true;
 }
 
 export type SquadsTimer = "fill" | "begin" | "voteEnd" | "voteNext" | "bracket";

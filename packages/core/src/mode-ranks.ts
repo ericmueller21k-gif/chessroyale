@@ -456,6 +456,8 @@ export interface ModeRankResult {
   counted: boolean;
   rp: number | null;
   rank: RankView;
+  /** The result is in and its rank still to come (Squads: written once its place can be compared with every other squad's). */
+  waiting?: true;
 }
 
 // ---------------- Leavers ----------------

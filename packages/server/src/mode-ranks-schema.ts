@@ -40,6 +40,10 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
   // profile's recent rows and the results screen: NULL when none moved (in placements, held by fair play, nobody to compare with, not a
   // ranked match) and on every row from before.
   { table: "results", column: "rp", type: "INTEGER" },
+  // A result written before its rank (Dec 2, 2026; the review of #1116's S1): 1 while its mode rank waits to be written (Squads: its XP,
+  // coins and row go in at once, its rank once its place can be compared with every other squad's: mode-ranks.ts recordModeRank, which
+  // writes `rp` and `ranked` and sets this back to NULL in the rank's own batch). NULL on every other row and every row from before.
+  { table: "results", column: "rank_wait", type: "INTEGER" },
 ];
 
 /** A stored row of ranked_modes. */

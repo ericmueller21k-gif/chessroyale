@@ -13,7 +13,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type Sql } from "./acco
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { modeRanksOn, modeRecordOf, modeSeatOf, recordModeResult, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -240,7 +240,8 @@ export class SquadsLobby extends DurableObject<Env> {
   /**
    * Placements on profiles (unranked) and rewards in wallets: each reward waiting in the record, in order, taken out (and the record
    * stored) only once it's written; a failed one and those after it wait for the next try (the next alarm or wake). One write at a
-   * time. True: none left waiting.
+   * time: a call during a pass has it go again once it ends (rewards queued meanwhile, or a rank now comparable), unless it failed,
+   * whatever still waits (the review of #1116, S2). True: none left, written or waiting.
    */
   private writeRewards(): Promise<boolean> {
     if (this.writing) {
@@ -248,19 +249,24 @@ export class SquadsLobby extends DurableObject<Env> {
       return this.writing;
     }
     this.writing = (async () => {
-      let ok = true;
+      let pass: { failed: boolean; waiting: boolean };
       do {
         this.writeAgain = false;
-        ok = await this.writePending();
-      } while (ok && this.writeAgain);
-      return ok;
+        pass = await this.writePending();
+      } while (!pass.failed && this.writeAgain);
+      return !pass.failed && !pass.waiting;
     })().finally(() => (this.writing = null));
     return this.writing;
   }
 
-  private async writePending(): Promise<boolean> {
+  /**
+   * One pass over the rewards waiting (writeRewardQueue). `failed`: a write failed (it and those after it wait for the next try).
+   * `waiting`: some are still in the queue without having failed: held a moment for fair play's picks, or a rank whose place can't be
+   * compared yet (not done, so the lobby doesn't close on them: closeIfDue).
+   */
+  private async writePending(): Promise<{ failed: boolean; waiting: boolean }> {
     const rec = this.record;
-    if (!rec?.rewardQueue.length || !this.env.DB) return true;
+    if (!rec?.rewardQueue.length || !this.env.DB) return { failed: false, waiting: false };
     const sql = d1Sql(this.env.DB);
     let done: Awaited<ReturnType<typeof writeRewardQueue>> = { written: 0, refused: [], failure: null };
     try {
@@ -292,8 +298,7 @@ export class SquadsLobby extends DurableObject<Env> {
         .catch(() => false);
       if (stored && fairChanged) this.fairStored = rec.fairV ?? 0;
     }
-    // (Rewards still waiting for their rank's comparison (squadsRankOf "wait"): not done yet, so the lobby doesn't close on them.)
-    return !done.failure && !rec.rewardQueue.length;
+    return { failed: !!done.failure, waiting: !done.failure && rec.rewardQueue.length > 0 };
   }
 
   /** The engine server's verdict on bot work two devices disagreed about. */
@@ -1024,16 +1029,21 @@ export class SquadsParty extends DurableObject<Env> {
 
 /** When the first reward held for fair play's picks may go anyway (writeRewardQueue), if one may still be held at `now`. */
 export function heldUntil(rec: Pick<SquadsRecord, "rewardQueue">, now: number): number | null {
-  const at = rec.rewardQueue.flatMap((r) => (r.queuedAt !== undefined && r.queuedAt + SQUADS_LOBBY.fairHoldMs > now ? [r.queuedAt + SQUADS_LOBBY.fairHoldMs] : []));
+  const at = rec.rewardQueue.flatMap((r) => (!r.rankOnly && r.queuedAt !== undefined && r.queuedAt + SQUADS_LOBBY.fairHoldMs > now ? [r.queuedAt + SQUADS_LOBBY.fairHoldMs] : []));
   return at.length ? Math.min(...at) : null;
 }
 
 /**
  * The lobby's rewards waiting (`rewardQueue`), written in order, each taken out once written. At the first that fails, it and those
- * after it wait for the next try, every one of them marked (its `failedAt`, the first time: one window for the queue). Answers how
- * many went, the players the daily cap refused, and the failure (null: none left waiting). Each goes with its person's fair play (the
- * record's `fair`, as recorded by then; `mail`: fair play's emails), taken out of the record once written (the review's m5). One whose
- * person still has picks with the judge (`open`) waits for them, up to SQUADS_LOBBY.fairHoldMs after it was queued (the known gap).
+ * after it wait for the next try, each marked (its `failedAt`, the first time: one window for the queue), but those waiting anyway (the
+ * review of #1116, N3). Answers how many went, the players the daily cap refused, and the failure (null: none failed; some may still
+ * wait). Each goes with its person's fair play (the record's `fair`, as recorded by then; `mail`: fair play's emails), taken out of the
+ * record once written (the review's m5). One whose person still has picks with the judge (`open`) waits for them, up to
+ * SQUADS_LOBBY.fairHoldMs after it was queued (the known gap).
+ *
+ * The mode ranks (PR 4; the review of #1116, S1: only the rank waits): a reward that carries a Squads rank (squadsRankOf) goes in at
+ * once, its XP, coins, crates and results row, the row waiting for its rank; the rank is written next, in the same pass when its place
+ * can be compared with every other squad's (squadsSettled), else the entry stays queued for its rank alone (`rankOnly`) until it can.
  */
 export async function writeRewardQueue(
   sql: Sql,
@@ -1046,27 +1056,47 @@ export async function writeRewardQueue(
 ): Promise<{ written: number; refused: string[]; failure: unknown }> {
   let written = 0;
   const refused: string[] = [];
+  // (Waiting this pass: a rank whose place can't be compared yet, or a reward held a moment for fair play's picks.)
+  const waits = (r: SquadsReward, rank: SquadsRankWork | null, now: number) =>
+    r.rankOnly ? !!rank && !rank.settled : r.queuedAt !== undefined && now < r.queuedAt + SQUADS_LOBBY.fairHoldMs && !!open?.(r.playerId);
+  const done = (r: SquadsReward) => {
+    const i = rec.rewardQueue.indexOf(r);
+    if (i >= 0) rec.rewardQueue.splice(i, 1);
+  };
   for (const r of [...rec.rewardQueue]) {
     const now = Date.now();
-    if (r.queuedAt !== undefined && now < r.queuedAt + SQUADS_LOBBY.fairHoldMs && open?.(r.playerId)) continue;
-    // The mode ranks (PR 4): a reward that carries a rank waits, in the queue, until its squad's place can be compared with every other
-    // squad's (squadsSettled); those after it go on.
     const rank = squadsRankOf(rec, r, ranks);
-    if (rank === "wait") continue;
+    if (waits(r, rank, now)) continue;
+    const whole = !r.rankOnly;
     try {
-      const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail }, rank);
-      const i = rec.rewardQueue.indexOf(r);
-      if (i >= 0) rec.rewardQueue.splice(i, 1);
-      if (rec.fair?.[r.playerId]) {
-        delete rec.fair[r.playerId];
-        rec.fairV = (rec.fairV ?? 0) + 1;
+      if (whole) {
+        // (Its rank's time is its row's: kept with it.)
+        if (rank) r.queuedAt ??= now;
+        const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail }, rank);
+        if (rec.fair?.[r.playerId]) {
+          delete rec.fair[r.playerId];
+          rec.fairV = (rec.fairV ?? 0) + 1;
+        }
+        written++;
+        if (out === "refused") refused.push(r.playerId);
+        if (!rank) {
+          done(r);
+          continue;
+        }
+        // Written but for its rank: queued for that alone (a failure of the reward's own write no longer counts against it).
+        r.rankOnly = true;
+        delete r.failedAt;
+        if (!rank.settled) continue;
       }
-      written++;
-      if (out === "refused") refused.push(r.playerId);
+      // Its rank (none: the ranks paused or turned off meanwhile, so the row stops waiting, unranked).
+      await writeRank(sql, rec.code, rec.createdAt, r, Date.now(), rank);
+      done(r);
+      if (!whole) written++;
     } catch (e) {
-      // (Every reward still waiting, not only this one: the queue shares one window, so a lasting fault ends within one
-      // MATCH_SAVE.strictMinutes, not one after another; the delta review's N2.)
-      for (const w of rec.rewardQueue) w.failedAt ??= now;
+      // (Every reward still in the queue, not only this one: the queue shares one window, so a lasting fault ends within one
+      // MATCH_SAVE.strictMinutes, not one after another; the delta review's N2. But not one waiting anyway: its window starts when it
+      // first fails itself, the review of #1116's N3.)
+      for (const w of rec.rewardQueue) if (w === r || !waits(w, squadsRankOf(rec, w, ranks), now)) w.failedAt ??= now;
       return { written, refused, failure: e };
     }
   }
@@ -1079,26 +1109,33 @@ export interface SquadsRanks {
   penalties: boolean;
 }
 
-/** What a reward's write needs for its person's Squads rank (mode-ranks.ts recordModeResult): the lobby's squads, how they left. */
+/**
+ * What a reward's Squads rank needs (mode-ranks.ts recordModeRank): the lobby's squads, how they left, and whether its place can be
+ * compared with every other squad's yet (`settled`: squadsSettled).
+ */
 export interface SquadsRankWork {
   entrants: SquadEntrant[];
   leave: boolean;
   penalties: boolean;
+  settled: boolean;
 }
 
 /**
  * A reward's rank (the mode ranks, PR 4): null when it carries none (the ranks off, not a ranked lobby, no results row, a person whose
- * record wasn't read as they took their seat, or their squad's own match rested on its own party's devices: squadsEntrantsOf); "wait"
- * while their place can't be compared with every other squad's yet (squadsSettled); else the work for its write.
+ * record wasn't read as they took their seat, or their squad's own match rested on its own party's devices: squadsEntrantsOf); else
+ * the work for its write, `settled` once their place can be compared with every other squad's (squadsSettled).
  */
-export function squadsRankOf(rec: Partial<Pick<SquadsRecord, "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">>, r: SquadsReward, ranks: SquadsRanks): SquadsRankWork | "wait" | null {
+export function squadsRankOf(rec: Partial<Pick<SquadsRecord, "code" | "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">>, r: SquadsReward, ranks: SquadsRanks): SquadsRankWork | null {
   if (!ranks.on || !r.userId || !r.recorded || !rec.modes?.[r.playerId] || !rec.squads || !rec.placed || !rec.humans || !rec.phase) return null;
-  if (!squadsRankedLobby({ auto: !!rec.auto, test: rec.test, testUsed: rec.testUsed })) return null;
+  // (A code that couldn't key its rank never carries one: every lobby's passes, mode-ranks.ts LOBBY_CODE.)
+  if (!squadsRankedLobby({ auto: !!rec.auto, test: rec.test, testUsed: rec.testUsed }) || !LOBBY_CODE.test(rec.code ?? "")) return null;
   const entrants = squadsEntrantsOf({ squads: rec.squads, modes: rec.modes, placed: rec.placed, bracket: rec.bracket ?? null, humans: rec.humans, unvouched: rec.unvouched });
   if (!entrants.some((q) => q.people.some((p) => p.id === r.playerId))) return null;
-  if (!squadsSettled({ phase: rec.phase, placed: rec.placed }, entrants, r.squadId, r.placement)) return "wait";
-  return { entrants, leave: !!r.resigned, penalties: ranks.penalties };
+  return { entrants, leave: !!r.resigned, penalties: ranks.penalties, settled: squadsSettled({ phase: rec.phase, placed: rec.placed }, entrants, r.squadId, r.placement) };
 }
+
+/** A reward's row counts for its rank (the profile's "Ranked", not "Casual"): another squad with a person to compare with. */
+const countsFor = (rank: SquadsRankWork, r: SquadsReward) => rank.entrants.some((q) => q.id !== String(r.squadId) && q.people.length > 0);
 
 /**
  * One reward, written so that writing it again changes nothing: its XP and play coins (keyed by the lobby: server/xp.ts; the
@@ -1110,7 +1147,9 @@ export function squadsRankOf(rec: Partial<Pick<SquadsRecord, "auto" | "test" | "
  * the placement, and a minute or two of D1 trouble never costs the coins (the review's M1). `unvouched`: this squad's bots only its own
  * party's devices moved (SquadsRecord.unvouched): its coins by the solo rule, no placement bonus (the review's m2). `fair`: their
  * judged picks in this lobby, recorded first as a 50 v 50 result's are (lobby-do.ts writeResult; once a lobby: recordFairPlay's `since`),
- * held to the same window as the XP.
+ * held to the same window as the XP. Its time is the result's (`queuedAt`: when the placement was decided, or the leave taken), never
+ * this try's: the row's, the XP's day and the daily cap's. `rank`: it carries a Squads rank, so its row waits for it (results.rank_wait;
+ * writeRank writes it).
  */
 export async function writeReward(
   sql: Sql,
@@ -1125,6 +1164,7 @@ export async function writeReward(
   rank: SquadsRankWork | null = null,
 ): Promise<Outcome | null> {
   if (!r.userId) return null;
+  const at = r.queuedAt ?? now;
   if (r.recorded) {
     const lenient = r.failedAt !== undefined && now - r.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
     // Fair play (docs/decisions/2026-12-02-squads-fairplay.md): their picks, judged as a 50 v 50's, with Squads' own skips.
@@ -1141,7 +1181,7 @@ export async function writeReward(
       key: `squads:${code}:${created}`,
       facts: { ms: r.playMs ?? 0, moves: r.moves ?? 0, won: r.placement === 1, resigned: !!r.resigned, abandoned: !!r.abandoned },
       signedInOnly,
-      now,
+      now: at,
       paused,
       quest: "squads",
       // (Play coins, Nov 25: the placement's bonus for someone still in their seat when it was decided; one who resigned or left gets
@@ -1155,36 +1195,49 @@ export async function writeReward(
       return null;
     });
     const result = { mode: "squads" as const, online: true, placement: r.placement, players: SQUADS.squadCount, teamWon: r.placement === 1, ranked: false, lobby: code, playMs: r.playMs ?? null, moves: r.moves ?? null, xp };
-    // (Its time: when the placement was decided, or the leave taken (`queuedAt`), never this try's.)
-    const at = r.queuedAt ?? now;
-    // The Squads rank (PR 4; mode-ranks.ts): it moves in the result row's own batch, from the person's own row read fresh, everyone else
-    // from the lobby's record (squadsRankOf). A rank that still can't be written once lenient: logged and counted, and the result row
-    // goes in alone (rp null), so the person keeps their placement, as a 50 v 50 result's (lobby-do.ts writeResult).
-    // (Its row is `ranked` (the profile's "Ranked", not "Casual") when it counted: another squad with a person was there to compare with.)
-    const userId = r.userId;
-    const counts = !!rank && rank.entrants.some((q) => q.id !== String(r.squadId) && q.people.length > 0);
-    const ranked = rank
-      ? await (async () => {
-          const held = !(await eligibleForRanked(sql, userId));
-          await recordModeResult(sql, userId, "squads", { ...result, ranked: counts, held }, at, created, {
-            rankOf: (fresh) => squadsRankOfPlayer(r.playerId, fresh, rank.entrants, at),
-            leave: rank.leave,
-            penalties: rank.penalties,
-            held,
-          });
-          return true;
-        })().catch((e: unknown) => {
-          if (!lenient) throw e;
-          console.log(`squads rank for ${code}: ${String(e)}`);
-          countCall("squads.modeRankFailed");
-          return false;
-        })
-      : false;
-    if (!ranked) await recordResult(sql, r.userId, result, at, { since: created });
+    if (rank) {
+      // The Squads rank (PR 4; the review of #1116, S1): the row goes in now, waiting for its rank (rp null), labeled as it should end
+      // ("Ranked" when another squad with a person is there to compare with and fair play doesn't hold them) and marked held as theirs is.
+      const held = !(await eligibleForRanked(sql, r.userId));
+      await recordResult(sql, r.userId, { ...result, ranked: countsFor(rank, r) && !held, held }, at, { since: created }, { pre: [], rp: null, waits: true });
+    } else await recordResult(sql, r.userId, result, at, { since: created });
     // (A finished game: maybe the Welcome Crate, once ever: welcome.ts.)
     await grantWelcomeCrate(sql, r.userId, now).catch(() => false);
   }
-  return grantReward(sql, r.userId, 0, r.crates, opKeys.squadsReward(code, created), now, squadsDailyCap(now));
+  return grantReward(sql, r.userId, 0, r.crates, opKeys.squadsReward(code, created), at, squadsDailyCap(at));
+}
+
+/**
+ * A reward's Squads rank, after its row (mode-ranks.ts recordModeRank: in one batch, the rank's compare-and-set from their own row
+ * read fresh, a leave's mark, and the row's rank points and label, guarded on the row still waiting, so a retry never counts twice),
+ * everyone else from the lobby's record (squadsRankOf), at the row's time. `rank` null: none any more (the ranks paused or turned off
+ * meanwhile): the row stops waiting, unranked. Throws if D1 fails, so the lobby keeps it to try again; once lenient (MATCH_SAVE.
+ * strictMinutes after its first failed try), a rank that still fails is logged and counted and the row stops waiting, unranked, so
+ * nothing waits for good (as a 50 v 50 result's rank: lobby-do.ts writeResult).
+ */
+export async function writeRank(sql: Sql, code: string, created: number, r: SquadsReward, now: number, rank: SquadsRankWork | null): Promise<void> {
+  if (!r.userId) return;
+  const userId = r.userId;
+  if (!rank) {
+    await endRankWait(sql, userId, code, created);
+    return;
+  }
+  const at = r.queuedAt ?? now;
+  const lenient = r.failedAt !== undefined && now - r.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
+  try {
+    const held = !(await eligibleForRanked(sql, userId));
+    await recordModeRank(sql, userId, "squads", code, at, created, countsFor(rank, r) && !held, {
+      rankOf: (fresh) => squadsRankOfPlayer(r.playerId, fresh, rank.entrants, at),
+      leave: rank.leave,
+      penalties: rank.penalties,
+      held,
+    });
+  } catch (e) {
+    if (!lenient) throw e;
+    console.log(`squads rank for ${code}: ${String(e)}`);
+    countCall("squads.modeRankFailed");
+    await endRankWait(sql, userId, code, created);
+  }
 }
 
 /**

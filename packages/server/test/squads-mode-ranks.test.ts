@@ -8,13 +8,14 @@ import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
 import { forgetModeTopPlaces } from "../src/mode-ranks-schema.ts";
 import { LOBBY_CODE, gameRankOf, matchKey, modeSeatOf, recordModeResult, squadsEntrantsOf, type ModeSeat } from "../src/mode-ranks.ts";
+import { gameXpOf } from "../src/xp.ts";
 import { newSquadsRecord, seatBotSkill, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the Squads object imports it.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
-const { SquadsLobby, writeReward, writeRewardQueue } = await import("../src/squads-do.ts");
+const { SquadsLobby, writeRank, writeReward, writeRewardQueue } = await import("../src/squads-do.ts");
 
 /**
  * The Squads rank recorded (mode ranks PR 4; server mode-ranks.ts, squads-lobby.ts, squads-do.ts): each person's record read as they
@@ -245,6 +246,62 @@ describe("the Squads object: the read as a person takes a seat", () => {
     expect(seatOf(O.record(), ann)!.rating).toBe(1700);
   });
 
+  it("a reward queued during a pass is written by the next, while another's rank still waits; not done until it's written (#1116's S2)", async () => {
+    const { sql, d1, user } = await setup();
+    const people: Person[] = [];
+    for (const [id, squad, seat] of [["ann", 0, true], ["bo", 2, true], ["cy", 4, true], ["di", 6, false]] as const) {
+      const u = await user(id);
+      if (seat) await store(sql, u, settled(1500));
+      people.push({ id, squad, user: u, ...(seat ? { seat: modeSeatOf(settled(1500)) } : {}) });
+    }
+    const [ann, bo, , di] = people as [Person, Person, Person, Person];
+    // Ann's squad is out in round 1 (her rank waits: Bo's and Cy's still play theirs); Di's reward carries no rank.
+    const rec = lobby(people, bracketAfter([1, null, null, null]));
+    rec.rewardQueue = [reward(ann, 5, T0), reward(di, 5, T0, { recorded: false, crates: 1 })];
+    // The pass's first write: meanwhile Bo's squad loses its match (SquadsCore.placeNew queues his reward, and persist asks for a write
+    // while this one is on).
+    let racing = true;
+    const db = {
+      ...d1,
+      batch: async (stmts: never[]) => {
+        if (racing) {
+          racing = false;
+          rec.bracket = bracketAfter([1, 3, null, null]);
+          rec.placed = Object.fromEntries(placements(rec.bracket));
+          rec.rewardQueue.push(reward(bo, 5, T0 + MIN));
+          void o.writeRewards();
+        }
+        return d1.batch(stmts);
+      },
+    } as unknown as D1Database;
+    let loading: Promise<unknown> = Promise.resolve();
+    const ctx = {
+      storage: { get: async () => undefined, put: async () => undefined, setAlarm: async () => undefined, deleteAlarm: async () => undefined },
+      getWebSockets: () => [],
+      waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined),
+      blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+    };
+    const obj = new SquadsLobby(ctx as unknown as DurableObjectState, { DB: db, ...TEST } as never);
+    await loading;
+    const o = obj as unknown as { record: SquadsRecord | null; writeRewards(): Promise<boolean> };
+    o.record = rec;
+    // Not done (Ann's and Bo's ranks wait for Cy's squad), but Bo's reward is in at once, not at the next wake (up to a minute).
+    expect(await o.writeRewards()).toBe(false);
+    expect(racing).toBe(false);
+    expect(await results(sql, bo.user)).toMatchObject([{ placement: 5, rp: null, played_at: T0 + MIN }]);
+    expect(rec.rewardQueue.map((r) => [r.playerId, r.rankOnly])).toEqual([
+      ["ann", true],
+      ["bo", true],
+    ]);
+    // Cy's squad wins its match: both ranks go in, and nothing is left.
+    rec.bracket = bracketAfter([1, 3, 4, null]);
+    rec.placed = Object.fromEntries(placements(rec.bracket));
+    expect(await o.writeRewards()).toBe(true);
+    expect(rec.rewardQueue).toEqual([]);
+    expect((await results(sql, ann.user))[0]!.rp).toBeLessThan(0);
+    expect((await results(sql, bo.user))[0]!.rp).toBeLessThan(0);
+  });
+
   it("none for players while it's off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a test lobby", async () => {
     for (const [env, test] of [[{}, false], [{ ...TEST, PAUSE_MODE_RANKS: "1" }, false], [TEST, true]] as const) {
       const O = await squadsObject(env, test);
@@ -283,7 +340,9 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect((await results(sql, bo.user))[0]!.rp).toBe(want("bo", settled(1500), rec, T0 - 5 * MIN).change.points);
     expect((await results(sql, bo.user))[0]!.rp).toBeLessThan(0);
     // Again (a retry whose answer was lost): nothing more.
-    await writeReward(sql, "SQUAD", rec.createdAt, reward(ann, 1, T0), T0 + MIN, true, false, false, { moves: [] }, { entrants: squadsEntrantsOf(rec), leave: false, penalties: true });
+    const work = { entrants: squadsEntrantsOf(rec), leave: false, penalties: true, settled: true };
+    await writeReward(sql, "SQUAD", rec.createdAt, reward(ann, 1, T0), T0 + MIN, true, false, false, { moves: [] }, work);
+    await writeRank(sql, "SQUAD", rec.createdAt, reward(ann, 1, T0), T0 + MIN, work);
     expect(await row(sql, ann.user)).toEqual(r);
     expect(await results(sql, ann.user)).toHaveLength(1);
   });
@@ -386,23 +445,43 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", cy.user)).toEqual([]);
   });
 
-  it("a place is written once it can be compared: a round-1 loser waits for the round's other squads with people in them", async () => {
+  it("only the rank waits: a round-1 loser's XP, coins and row go in at once, its rank once its place can be compared (#1116's S1)", async () => {
     const { sql, people } = await world([{ id: "ann", squad: 0, stored: settled(1500) }, { id: "bo", squad: 2, stored: settled(1500) }, { id: "di", squad: 6 }]);
-    const [ann, bo, di] = people as [Person, Person, Person];
+    const [ann, , di] = people as [Person, Person, Person];
+    const before = await row(sql, ann.user);
     // Ann's squad lost round 1's first match; Bo's is still playing its own (it may yet finish level with hers, or ahead).
     const rec = lobby(people, bracketAfter([1, null, null, 6]));
     expect(rec.placed[0]).toBe(5);
     rec.rewardQueue = [reward(ann, 5, T0), reward(di, 3, T0, { recorded: false, crates: 1 })];
-    // (Di's squad went on (round 2): ahead whatever happens. A reward with no rank never waits.)
-    const first = await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON);
-    expect(first).toEqual({ written: 1, refused: [], failure: null });
-    expect(rec.rewardQueue.map((r) => r.playerId)).toEqual(["ann"]);
-    expect(await results(sql, ann.user)).toEqual([]);
-    // Bo's squad wins its match: certainly ahead of hers now. Written, with the time it was decided.
+    // (Di's squad went on (round 2): ahead whatever happens. A reward with no rank goes as ever.)
+    expect(await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON)).toEqual({ written: 2, refused: [], failure: null });
+    // Ann's reward is in: her XP for the results screen at once (GET /api/xp's, asked within XP.asksMs), her row waiting for its rank.
+    expect((await gameXpOf(sql, ann.user, "SQUAD", T0 + 1_000))!.after).toBeGreaterThan(0);
+    expect(await gameRankOf(sql, ann.user, "SQUAD", T0 - MIN, T0 + 1_000)).toMatchObject({ mode: "squads", counted: false, rp: null, waiting: true });
+    expect(await results(sql, ann.user)).toEqual([{ lobby: "SQUAD", placement: 5, rp: null, held: 0, played_at: T0 }]);
+    expect(await sql.all("SELECT ranked, rank_wait FROM results WHERE user_id = ?", ann.user)).toEqual([{ ranked: 1, rank_wait: 1 }]);
+    expect(await row(sql, ann.user)).toEqual(before);
+    expect(rec.rewardQueue).toMatchObject([{ playerId: "ann", rankOnly: true }]);
+    // Nothing moved: still waiting, written again as often as asked, nothing more.
+    expect(await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON)).toEqual({ written: 0, refused: [], failure: null });
+    // Bo's squad wins its match: certainly ahead of hers now. Her rank, with the time it was decided, on her row; its wait over.
     rec.bracket = bracketAfter([1, 2, null, 6]);
     rec.placed = Object.fromEntries(placements(rec.bracket));
     expect(await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON)).toEqual({ written: 1, refused: [], failure: null });
-    expect(await results(sql, ann.user)).toMatchObject([{ placement: 5, played_at: T0, rp: want("ann", settled(1500), rec, T0).change.points }]);
+    expect(rec.rewardQueue).toEqual([]);
+    const w = want("ann", settled(1500), rec, T0);
+    expect(await results(sql, ann.user)).toMatchObject([{ placement: 5, played_at: T0, rp: w.change.points }]);
+    expect(await sql.all("SELECT ranked, rank_wait FROM results WHERE user_id = ?", ann.user)).toEqual([{ ranked: 1, rank_wait: null }]);
+    const after = (await row(sql, ann.user))!;
+    expect(after).toMatchObject({ games: 21, last_at: T0, last_match: matchKey("SQUAD", T0) });
+    // The results screen and the profile show it.
+    const answer = (await gameRankOf(sql, ann.user, "SQUAD", T0 - MIN, T0 + 2 * MIN))!;
+    expect(answer).toMatchObject({ counted: true, rp: w.change.points });
+    expect(answer.waiting).toBeUndefined();
+    expect((await publicProfile(sql, ann.user, T0 + 2 * MIN, undefined, { modeRanks: true }))!.recent[0]).toMatchObject({ ranked: true, rp: w.change.points });
+    // Again (a retry whose answer was lost): nothing more.
+    await writeRank(sql, "SQUAD", rec.createdAt, { ...reward(ann, 5, T0), rankOnly: true }, T0 + 3 * MIN, { entrants: squadsEntrantsOf(rec), leave: false, penalties: true, settled: true });
+    expect(await row(sql, ann.user)).toEqual(after);
     // The same, Bo's squad losing it instead: level with hers (her expected result against it).
     const tie = lobby(people, bracketAfter([1, 3, null, 6]));
     expect(squadsEntrantsOf(tie).find((q) => q.id === "2")!.place).toBe(5);
@@ -410,7 +489,65 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     const over = lobby(people, bracketAfter([1, null, null, 6]), { phase: "results", code: "SQUAE" });
     over.rewardQueue = [reward(ann, 5, T0 + MIN)];
     expect(await writeRewardQueue(sql, over, true, false, undefined, undefined, ON)).toMatchObject({ written: 1 });
+    expect(over.rewardQueue).toEqual([]);
     expect((await results(sql, ann.user)).map((r) => r.lobby)).toEqual(["SQUAD", "SQUAE"]);
+    expect(await sql.all("SELECT rank_wait FROM results WHERE user_id = ?", ann.user)).toEqual([{ rank_wait: null }, { rank_wait: null }]);
+  });
+
+  it("a rank that waits: written unranked if the ranks are paused meanwhile; held by fair play, labeled not ranked (#1116's S1, N2)", async () => {
+    const { sql, people } = await world([{ id: "ann", squad: 0, stored: settled(1500) }, { id: "bo", squad: 2, stored: settled(1500) }]);
+    const [ann, bo] = people as [Person, Person];
+    const before = await row(sql, ann.user);
+    const rec = lobby(people, bracketAfter([1, null, null, null]));
+    rec.rewardQueue = [reward(ann, 5, T0)];
+    await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON);
+    expect(rec.rewardQueue).toMatchObject([{ rankOnly: true }]);
+    // PAUSE_MODE_RANKS meanwhile: no rank any more; the row stops waiting, not ranked.
+    expect(await writeRewardQueue(sql, rec, true, false, undefined, undefined, { on: false, penalties: true })).toEqual({ written: 1, refused: [], failure: null });
+    expect(rec.rewardQueue).toEqual([]);
+    expect(await sql.all("SELECT rp, ranked, rank_wait FROM results WHERE user_id = ?", ann.user)).toEqual([{ rp: null, ranked: 0, rank_wait: null }]);
+    expect(await row(sql, ann.user)).toEqual(before);
+    // Bo, held by fair play once his rank comes to be written: unmoved, and his row not "Ranked" (nothing moved).
+    await setCase(sql, bo.user, "review", "admin:test", "a test", T0);
+    const boBefore = await row(sql, bo.user);
+    rec.bracket = bracketAfter([1, 3, null, null]);
+    rec.placed = Object.fromEntries(placements(rec.bracket));
+    rec.rewardQueue = [reward(bo, 5, T0 + MIN)];
+    rec.phase = "results";
+    await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON);
+    expect(await row(sql, bo.user)).toEqual(boBefore);
+    expect(await sql.all("SELECT rp, ranked, held, rank_wait FROM results WHERE user_id = ?", bo.user)).toEqual([{ rp: null, ranked: 0, held: 1, rank_wait: null }]);
+  });
+
+  it("a failed write marks the rewards it holds up, not a rank that waits anyway: its window starts when it fails itself (#1116's N3)", async () => {
+    const { sql, people } = await world([{ id: "ann", squad: 0, stored: settled(1500) }, { id: "bo", squad: 2, stored: settled(1500) }, { id: "cy", squad: 4, stored: settled(1500) }]);
+    const [ann, bo] = people as [Person, Person, Person];
+    // Ann's rank waits (Cy's squad still plays round 1); then Bo's squad loses its match (his record wasn't read: no rank), and D1
+    // fails as his reward goes in.
+    const rec = lobby(people, bracketAfter([1, 3, null, null]));
+    delete rec.modes!.bo;
+    rec.rewardQueue = [{ ...reward(ann, 5, T0), rankOnly: true }, reward(bo, 5, T0 + MIN)];
+    const fail = async () => {
+      throw new Error("D1 is down");
+    };
+    const broken: Sql = { ...sql, run: fail, first: fail, all: fail, batch: fail };
+    expect(String((await writeRewardQueue(broken, rec, true, false, undefined, undefined, ON)).failure)).toContain("D1 is down");
+    expect(rec.rewardQueue[0]!.failedAt).toBeUndefined();
+    expect(rec.rewardQueue[1]!.failedAt).toBeTypeOf("number");
+  });
+
+  it("a reward's XP and crates count on the day it was decided, not the day it was written (#1116's S1: the result's own time)", async () => {
+    const { sql, people } = await world([{ id: "ann", squad: 0 }]);
+    const ann = people[0]!;
+    const midnight = Date.UTC(2026, 11, 2);
+    await writeReward(sql, "SQUAD", midnight - 60 * MIN, reward(ann, 1, midnight - 5_000, { crates: 1 }), midnight + 15_000, true);
+    // (Its XP, play coins and crate: the game's own. The Welcome Crate, given as it's written, is the write's.)
+    const ops = await sql.all<{ reason: string; created_at: number }>(
+      "SELECT DISTINCT reason, created_at FROM ledger WHERE reason <> 'welcome' AND account IN (SELECT account FROM ledger_accounts WHERE user_id = ?)",
+      ann.user,
+    );
+    expect(ops.map((o) => o.reason).sort()).toEqual(["play", "play-bonus", "reward", "xp", "xp-win"]);
+    expect(ops.every((o) => o.created_at === midnight - 5_000)).toBe(true);
   });
 
   it("not counted: ranks off, a test lobby, a test control used, a seat whose record wasn't read, a squad on its own devices' word, fair play's hold", async () => {
@@ -446,6 +583,32 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     const held = await plain(lobby(people, DONE, { phase: "results" }));
     expect(held.row).toEqual(before);
     expect(held.results).toMatchObject([{ rp: null, held: 1 }]);
+    // (And its row isn't "Ranked": nothing moved. #1116's N2.)
+    expect(held.ranked).toEqual([{ ranked: 0 }]);
+  });
+
+  it("not counted: a squad whose only person left during the votes played as bots; one who left early from a squad with someone still counts (#1116's S3)", async () => {
+    const { sql, people } = await world([
+      { id: "ann", squad: 0, stored: settled(1500) },
+      { id: "cy", squad: 4, stored: settled(1500) },
+      { id: "dee", squad: 6, stored: settled(1500) },
+      { id: "eve", squad: 6, stored: settled(1500) },
+    ]);
+    const ann = people[0]!;
+    const rec = lobby(people, DONE, { phase: "results" });
+    for (const id of ["cy", "dee"]) Object.assign(rec.humans.find((h) => h.id === id)!, { left: true, leftAs: { how: "early", result: null } });
+    const entrants = squadsEntrantsOf(rec);
+    expect(entrants.find((q) => q.id === "4")!.people).toEqual([]);
+    expect(entrants.find((q) => q.id === "6")!.people.map((p) => p.id)).toEqual(["dee", "eve"]);
+    // Ann is measured against Dee and Eve's squad alone, never Cy's four bots.
+    rec.rewardQueue = [reward(ann, 1, T0)];
+    await writeRewardQueue(sql, rec, true, false, undefined, undefined, ON);
+    const w = want("ann", settled(1500), rec, T0);
+    expect(w.change.opponents).toBe(1);
+    expect((await results(sql, ann.user))[0]!.rp).toBe(w.change.points);
+    // Everyone else real left during the votes: nobody to compare with.
+    for (const id of ["eve"]) Object.assign(rec.humans.find((h) => h.id === id)!, { left: true, leftAs: { how: "early", result: null } });
+    expect(squadsEntrantsOf(rec).filter((q) => q.id !== "0").every((q) => q.people.length === 0)).toBe(true);
   });
 });
 
