@@ -1,4 +1,4 @@
-# HunChess AntiCheat: one block for every PvP mode, with the silent pool (Opus, xhigh; `fairplay`; FULL lane) — QUEUED
+# HunChess AntiCheat: one block for every PvP mode, with the silent pool (Opus, xhigh; `fairplay`; FULL lane) — STARTED Dec 2
 
 Starts after #1127, the theory PR, the real-games job and Squads recording have merged. **Eric, Dec 2:** "make a HunChess AntiCheat
 that's our own"; "consolidate all the anti cheating into a singular block that runs against all games (maybe not PvE mode if it's
@@ -34,6 +34,29 @@ only pool until more games are played to confirm or auto release".
 4. One package (`packages/anticheat`, or the private repo if Eric has made it), one settings block, one case page showing every mode.
    The 50 v 50 suspicion score retires once the sim shows the new scorer at least as good.
 
-Prove it: unit tests per adapter and outcome (pool entry, release with ratings restored, confirmation), the pool's matchmaking e2e,
-the sim per mode, typecheck. Honest numbers first in the PR body (falsely pooled per 1,000, time to release). Full brief to be finalized
-when the inputs land.
+**Settled by the pool sim (Dec 2, `reports/anticheat-pool.md` on `claude/anticheat-pool-sim`; read it first, and reuse
+`packages/sim/scripts/fairplay-pool-sim.ts` rather than writing another):**
+- Pool entry at today's review bars: honest pooled about 19 per 1,000 in 21 days (3.5 under 20 games, 39 at 70+), released after a
+  median 10 pool games (3 days), rating restored, never ending lower than with no pool. Prepared players were the edge case before
+  theory was skipped (758 per 1,000), 5.7 with it: theory skipping (#1131) is on main, so read it in.
+- **Lock bar: 2× today's review bar** (theory skipped: 0 of 18,000 honest locked, 92% of cheating users locked). 2.5× if a run shows
+  honest players locked at 2×.
+- **Release: 10 clean games**, each with **12+ counted moves**, read clean *together* (not a count of games; resigning early can't
+  get out). **A second pooling within 90 days goes to a person** instead of auto-releasing. With that, gamers reach a person 63% of
+  the time, 3% end free.
+- Rating read at the time of pooling (the live rating made no difference).
+- Expected pool: about 155 of 6,000 players (16 locked); pool games vs residents about 5.5%.
+The real-games job (`claude/duel-detection-real-games`) will retune the review bars from real Lichess games; keep every bar and
+number in one settings block so its result is a settings change.
+
+**Order:** start now from main with the package, the record, the 1 v 1 and 50 v 50 adapters, the scorer moved in, the outcomes (watch,
+pool, lock, release, a person's review) and the pool's matchmaking. Squads recording (#1129) merges soon: once it's on main, merge
+main in and add the Squads adapter. Rank Protection (points back, pool games undone) is the next job: leave a clear hook (an event
+per undone pool game and per confirmed cheater) and don't build its payouts here.
+
+Prove it: unit tests per adapter and outcome (pool entry, release with ratings restored, the second pooling to a person, the lock,
+locked players' moves no longer scored), the pool's matchmaking e2e, one pool sim rerun at the chosen settings on GitHub Actions
+(batch.yml if on main, else a temporary push-triggered workflow on your branch, removed before you finish; never your box), typecheck.
+Honest numbers first in the PR body (falsely pooled per 1,000, time to release, honest locked). Push at each real step; PR body to
+`notes/pr-body.md`. Don't open PRs or wait on CI. Commits end with only `Claude-Session: <your session URL>`. American English.
+Report in 5 lines.
