@@ -17,18 +17,7 @@
  *   npx tsx packages/sim/scripts/anticheat-real/anchored.ts read <dir>    # pass 2's artifact → each improver's games 51 to 80 through duelLevel
  */
 import { spawnSync } from "node:child_process";
-import {
-  constants,
-  createCipheriv,
-  createDecipheriv,
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  privateDecrypt,
-  publicEncrypt,
-  randomBytes,
-} from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
@@ -42,6 +31,7 @@ import type { Label } from "./labels.ts";
 import { CHUNK, chunkGames, fileSize } from "./scan.ts";
 import { allMoves, gameInput, ranked, replaced, replay } from "./analyze.ts";
 import { median, per1000, quantile } from "./stats.ts";
+import { Sealed as SealedFile, makeKeys, sealedFiles, unseal as unsealWith } from "./seal.ts";
 
 const D = FAIRPLAY.duel;
 const A = D.human.anchor;
@@ -54,55 +44,19 @@ const DIR = CACHE + "anchored/";
 const PLAN = ROOT + "packages/sim/data/anticheat-real-batch/anchored-plan.json.gz";
 const OUT = ROOT + "reports/anticheat-anchored/";
 
-// ---------------- Sealing: AES-256-GCM lines under an RSA-OAEP key ----------------
+// ---------------- Sealing (seal.ts): this run's public key in ANCHOR_PUB, the private key in the cache ----------------
 
-/** A file of sealed lines: the first line the AES key under the public key, then each line its IV, tag and gzipped text. */
-class Sealed {
-  private key = randomBytes(32);
-  constructor(private file: string) {
+class Sealed extends SealedFile {
+  constructor(file: string) {
     const pub = process.env.ANCHOR_PUB;
     if (!pub) throw new Error("ANCHOR_PUB is not set");
-    const k = createPublicKey({ key: Buffer.from(pub, "base64"), format: "der", type: "spki" });
-    writeFileSync(file, publicEncrypt({ key: k, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, this.key).toString("base64") + "\n");
-  }
-  line(text: string): void {
-    const iv = randomBytes(12);
-    const c = createCipheriv("aes-256-gcm", this.key, iv);
-    const ct = Buffer.concat([c.update(gzipSync(text)), c.final()]);
-    appendFileSync(this.file, Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64") + "\n");
+    super(file, pub);
   }
 }
-
-function unseal(file: string): string[] {
-  const priv = createPrivateKey(readFileSync(DIR + "key.pem", "utf8"));
-  const [head, ...rest] = readFileSync(file, "utf8").split("\n").filter(Boolean);
-  const key = privateDecrypt({ key: priv, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(head!, "base64"));
-  return rest.map((l) => {
-    const b = Buffer.from(l, "base64");
-    const d = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
-    d.setAuthTag(b.subarray(12, 28));
-    return gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString("utf8");
-  });
-}
-
-/** Every sealed file under `dir` whose name starts with `prefix`. */
-function sealedFiles(dir: string, prefix: string): string[] {
-  const out: string[] = [];
-  const walk = (d: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      if (e.isDirectory()) walk(d + "/" + e.name);
-      else if (e.name.startsWith(prefix) && e.name.endsWith(".sealed")) out.push(d + "/" + e.name);
-    }
-  };
-  walk(dir);
-  return out;
-}
+const unseal = (file: string): string[] => unsealWith(file, DIR + "key.pem");
 
 function keys(): void {
-  mkdirSync(DIR, { recursive: true });
-  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 3072 });
-  writeFileSync(DIR + "key.pem", privateKey.export({ type: "pkcs8", format: "pem" }));
-  console.log("ANCHOR_PUB=" + publicKey.export({ type: "spki", format: "der" }).toString("base64"));
+  console.log("ANCHOR_PUB=" + makeKeys(DIR));
 }
 
 const shardOf = (): [number, number] => (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
