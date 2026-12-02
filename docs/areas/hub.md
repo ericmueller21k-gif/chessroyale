@@ -228,7 +228,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     the tag stands beside the pawn instead, as it did when the room was short (Oct 18), so home fits with no scrolling
     from 360×640 up in every mode. At 320×568 home fits too, with a small pawn (about 51 px).
     ([docs/decisions/2026-10-18-phone-home-fits.md](../decisions/2026-10-18-phone-home-fits.md)). Big tap targets, no
-    sideways scroll at 320–430 px; a long name on your home card ellipsizes.
+    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, and shows whole from 360 px, the tag
+    centered above "View profile" (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
   - **Your profile (Nov 11):** "View profile" in the card's bottom-right corner (13 px words and its box at the bottom edge on cards under 110 px); `e2e/home-layout.spec.ts`, "View profile never covers your name".
   - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
@@ -254,7 +255,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`); "matches
   running" and "in queue" left the line (still in `/api/live`).
 - **The queue screen:** the lobby's seats fill on screen (people, then bots popping in after the fill time), the wait
-  so far, "Switch to Default" in Bots off. The match starts in place.
+  so far, "Switch to Default" in Bots off. The match starts in place. On a phone under 800 px tall the seats are 4:3, so the lobby's chat
+  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).
 - **Player counts hidden** (Eric, Nov 29, [decision](../decisions/2026-11-29-hide-player-counts.md)): `PLAYER_COUNTS.show` (settings.ts, off) hides every count of how
   many players there are (the ladder's total, home's online count, the Colosseum's viewers); `true` brings them all back. The server still sends them.
 - **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, 1 v 1 picked

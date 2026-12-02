@@ -20,7 +20,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   [2026-11-09-boss-result-v2.md](../decisions/2026-11-09-boss-result-v2.md)): no God King, the boss on the left (his bow, his line),
   your pawn on the right facing him (your XP is in the bar under the row now). A loss: his `kingAttack` plays
   where he stands (landing to laugh, 1.9 s) and your pawn jolts at each lash; a win: his defeat; a draw: both stand. Your pawn's art is
-  centered in its column (Nov 11). 16 px between his figure and your pawn at rest (12 under 360): on the end screen the row's gap is 48 px, or more for a boss drawn further right in his idle, defeat or victory (`--rd-reach`, ResultDuo, from his frames; Smudgy 50, Folio 52, Nov 25), so no number is tuned by hand to the bosses of the day; e2e/boss-result.spec.ts's victory meets Smudgy, the nearest; his blow lands on your pawn but never passes it. A level reached during the bar's fill: your pawn hops. Tests: `e2e/boss-result.spec.ts`,
+  centered in its column (Nov 11). 16 px between his figure and your pawn at rest (12 under 360): on the end screen the row's gap is 48 px, or more for a boss drawn further right in his idle, defeat or victory (`--rd-reach`, ResultDuo, from his frames; Smudgy 50, Folio 52, Nov 25), so no number is tuned by hand to the bosses of the day; at 360 px your pawn's column gives up its empty right side so the row fits its column (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); e2e/boss-result.spec.ts's victory meets Smudgy, the nearest, and checks 360 × 740 too; his blow lands on your pawn but never passes it. A level reached during the bar's fill: your pawn hops. Tests: `e2e/boss-result.spec.ts`,
   `e2e/formats.spec.ts` (after a Last Stand); frames: `node scripts/frames-boss-result.mjs <dir> <boss> <win|loss|draw|resign> [width]`.
   XP's rules and storage: [accounts.md](accounts.md), "XP and levels".
   Nov 25 (round 2c): on a computer, no move of yours to review (resigned at once, the mate test) makes the result's column the page's,
@@ -523,7 +523,7 @@ below):
 - **The same frame in every phase** (Eric, Nov 14: "the board split only replaces the single board";
   [decision](../decisions/2026-11-14-recluse-same-frame.md)): the phase change and phase 2 draw phase 1's whole boss screen:
   a computer's boss bar at the top (no title line; "Phase 2" where it said the move) and its tools, his figure or bust, the
-  Moves panel and the chat (`besideBoard`; a phone's panel left of the God King, `BossPanel`), your pawn and your team's
+  Moves panel and the chat (`besideBoard`; a phone's panel left of the God King, `BossPanel`: in the light theme on the theme's surface since Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)), your pawn and your team's
   (`PartyMates` keeps the placed "out" team from phase 1's end on, `match.simul`), the God King. Only the board's square
   changes: the four boards inside it (`FOUR` in `Recluse2.tsx`). Test: `e2e/hidden-boss-room.spec.ts` (the square, the Moves
   panel, chat, pawns and God King within 2 px of the man's fight; the four boards' gaps equal).
@@ -879,7 +879,8 @@ below):
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
 - **The shared game frame on a computer (Nov 26; [decision](../decisions/2026-11-26-boss-frame.md)).** From 1100 px wide with a mouse, Boss
-  alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, and the
+  alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, the
+  crowd's reveal (`CrowdReveal`, `WatchScreen`: the God King's move and his Last Stand play in it; Dec 2, [decision](../decisions/2026-12-02-gk-banner-no-shift.md)) and the
   Hidden Boss's phase change and phase 2, which keep phase 1's boxes; a Battle Tower floor keeps its own) take the 50 v 50's frame (`board-size.css`: the same `--cf-*`
   sizes, gap and drawing step): the left column (a raid's scoreboard, its table from the board's top down to over the boss, who stands under
   it on the board's foot and never covers it, its rows scrolling (`board-foot.ts`); Boss alone's boss column,

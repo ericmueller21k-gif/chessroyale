@@ -23,6 +23,7 @@
       "packages/server/src/ranked.ts",
       "e2e/helpers.ts",
       "e2e/boss-battle.ts",
+      "e2e/viewports.ts",
       "packages/app/src/net.ts",
       "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
@@ -53,6 +54,7 @@
     "wrangler.jsonc",
     "e2e/helpers.ts",
     "e2e/boss-battle.ts",
+    "e2e/viewports.ts",
     "packages/core/src/**",
     "packages/chess/src/runner.ts",
     "packages/chess/src/runner-tools.ts",
@@ -824,6 +826,7 @@
         "packages/app/src/sound-worker.ts",
         "packages/app/src/piece-sounds.ts",
         "packages/app/src/move-sound.ts",
+        "packages/app/src/menu-sounds.ts",
         "packages/app/public/sounds/**"
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]

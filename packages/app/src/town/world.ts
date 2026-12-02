@@ -10,8 +10,9 @@ import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
 import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
-import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
+import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_LOTS, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { ROW_OVERLAP_PX, ROW_PX } from "./rows.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 
 export interface Sq {
@@ -163,6 +164,47 @@ export const LAMPS: readonly Sq[] = props.filter((p) => p.kind === "lamp").map((
 export const TABLES: readonly Table[] = tables;
 /** Everything standing in the park. */
 export const PROPS: readonly Prop[] = props;
+
+/**
+ * The town's shop (Dec 2; shop-front.ts): the look-alike on Colosseum Row that the row draws as the storefront (rows.ts `shop`). A place
+ * with no boss and no lot of its own: a tap on its front (or the ground before it) walks you to its door and opens its card, "Shop" and
+ * "Go in"; Go in opens Shop & crates, as the town's bar does. (The test plan's copy of it is a front like any other.)
+ * `prop`: its front's index in PROPS; `lot`: its index in STREET_LOTS (its box's); `x`: its front's middle; `half`: half its width
+ * (squares); `door`: the sidewalk square before its middle; `r0`, `r1`: its lot's rows.
+ */
+export interface ShopPlace {
+  prop: number;
+  lot: number;
+  x: number;
+  half: number;
+  door: Sq;
+  r0: number;
+  r1: number;
+}
+export const SHOP_PLACE: ShopPlace | null = (() => {
+  const b = STREET_BUILDINGS.findIndex((l) => l.look?.store && !l.copy);
+  if (b < 0) return null;
+  const l = STREET_BUILDINGS[b]!;
+  const x = l.at!.x;
+  return {
+    prop: props.findIndex((p) => p.kind === "front" && p.lot === b),
+    lot: STREET_LOTS.indexOf(l),
+    x,
+    half: (l.look!.w - 2 * ROW_OVERLAP_PX) / ROW_PX / 2,
+    door: { c: wrapI(Math.round(x)), r: l.r0 - 1 },
+    r0: l.r0,
+    r1: l.r0 + l.d - 1,
+  };
+})();
+/** Whether a tap on square (c, r) means the shop: a square of its lot under its front, or its door's row across its width. */
+export function onShop(c: number, r: number): boolean {
+  const s = SHOP_PLACE;
+  if (!s) return false;
+  const cc = colI(c);
+  const rr = rowI(r);
+  if (cc < 0 || rr < 0 || (rr !== s.door.r && (rr < s.r0 || rr > s.r1))) return false;
+  return Math.abs(wrapFX(cc - s.x)) <= s.half;
+}
 /** The table whose stool (c, r) is, or null. */
 export const stoolAt = (c: number, r: number): Table | null => {
   const wc = wrapI(c);

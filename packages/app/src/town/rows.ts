@@ -72,6 +72,8 @@ export interface RowSide {
   cornerDepth: number;
   /** (The test plan: plan.ts `doublePlan`) Which copy of the plan it is laid in (none: the plan's own). */
   copy?: number;
+  /** The town's shop (Dec 2): the look-alike `back` fronts before this home is drawn as the storefront at its width (shop-front.ts). */
+  shop?: { before: HomeId; back: number };
 }
 /** A home anchoring a row: its id and its lot's first square along (its lot is `w` squares). */
 export interface RowHome {
@@ -251,6 +253,11 @@ export function layRow(side: RowSide, homes: readonly RowHome[]): Placed[] {
   }
   // Depth: a corner's look-alike a deep box, the rest flat fronts.
   for (const p of out) if (p.kind === "look") p.look = { ...p.look!, depth: p.look!.corner ? side.cornerDepth : side.flat, flat: !p.look!.corner };
+  // The town's shop (Dec 2): laid after every front is picked, in one look-alike's place at its exact span, so the row's other fronts
+  // stay as they were.
+  const k = side.shop ? out.findIndex((p) => p.kind === "home" && p.home === side.shop!.before) : -1;
+  const slot = k >= 0 ? out[k - side.shop!.back] : undefined;
+  if (slot?.kind === "look") slot.look = { ...slot.look!, store: true };
   return out;
 }
 
@@ -296,7 +303,7 @@ const SIDES: readonly RowSide[] = [
   sideOf("colrow-s-east", "colosseum-row", "N", 32.5, AVE_E, 34, 34, 604, { ...BACK, inset: ROW_INSET_BACK }),
   // Colosseum Row's north side: from the plaza's east side round over the wrap (Seam Avenue ends at Colosseum Row) to its west side, its
   // backs against the back wall (the north edge round: its corners as deep as the homes, so the plaza's sides are built to the wall).
-  sideOf("colrow-n", "colosseum-row", "S", 32.5, 12.5 + SIZE, 40, 43, 701, { flat: ROW_FLAT, cornerDepth: ROW_DEPTH, landmark: true }),
+  sideOf("colrow-n", "colosseum-row", "S", 32.5, 12.5 + SIZE, 40, 43, 701, { flat: ROW_FLAT, cornerDepth: ROW_DEPTH, landmark: true, shop: { before: "clown", back: 2 } }),
   // Seam Avenue's own stretch between South Street's and Fountain Street's corners: east of it (fronts face west) and west of it
   // (facing east, one square deep).
   { id: "ave-e", street: "seam-ave", facing: "W", a0: cornerBack(17, "S"), a1: cornerBack(25, "N"), d0: 3, d1: 5, corner0: false, corner1: false, seed: 1101, inset: ROW_INSET_BACK, flat: ROW_FLAT, cornerDepth: ROW_FLAT },

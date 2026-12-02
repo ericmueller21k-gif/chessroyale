@@ -228,6 +228,12 @@ test("a phone: the God King at the strip's right edge, the panel to his left, th
       } else {
         await expect(tabs).toHaveCount(0);
         await expect(page.locator(".dk-panel .mv-box")).toBeVisible();
+        // The light theme's panel in the theme's surface, its words dark (Dec 2, the layout audit's item 7: a black box under the board).
+        const look = await page.evaluate(() => {
+          const bp = document.querySelector(".dk-panel .bp")!;
+          return { theme: document.documentElement.getAttribute("data-theme"), bg: getComputedStyle(bp).backgroundColor, ink: getComputedStyle(bp.querySelector(".mv-box")!).color };
+        });
+        expect(look, `${at}: the light panel (the tests' default theme)`).toEqual({ theme: "light", bg: "rgb(255, 255, 255)", ink: "rgb(29, 31, 36)" });
         if (SHOTS && size === "390x844") await page.screenshot({ path: `${SHOTS}/phone-alone-panel.png` });
       }
       // A tap: full size over the board, ✕ at its top right closes it; again, then Escape.
