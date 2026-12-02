@@ -138,7 +138,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The Mythic Crate** (Nov 27; [2026-11-27-banana-suit-prize.md](../decisions/2026-11-27-banana-suit-prize.md); core's `MYTHIC_CRATE`, look `mythic`):
   every opening a Transcendent spin over the series crates' Legendary (80) and Mythic (20) items, the Banana Suit `MYTHIC_CRATE_ODDS.bananaSuit`
   (2) of the Mythic share (`CrateDef.prize`, `fischerOdds`). Held in `series_crates` ("mythic") and opened with a key by `openCrate`; not in
-  `CRATES`, so no reward or bonus gives it. The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (never behind "Show unowned": nothing hidden), its page saying none can be earned yet; its page and the FAQ show its odds; admins'
+  `CRATES`, so no reward or bonus gives it. The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (behind "Show unowned" since Dec 2, as every crate you don't hold), its page saying none can be earned yet; its page and the FAQ show its odds; admins'
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:
   [2026-11-01-rides-v2.md](../decisions/2026-11-01-rides-v2.md)): items in the `ride` slot, one at a time, that your pawn sits on,
@@ -218,8 +218,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     the same way normal crate animations work"; [2026-11-02-nov2-fixes-b.md](../decisions/2026-11-02-nov2-fixes-b.md)): the Crates tab
     lists the boss crates under **"Boss crates"**, below the others, its boss's token on the crate's corner, its blurb and **"You have
     2"**. Beside the title, **"Show unowned"** (Eric, Nov 24, his exception to "nothing hidden"; [decision](../decisions/2026-11-24-quests-gap.md),
-    `boss-crate-rows.ts`): unchecked by default, only the ones you hold (none: "You have no boss crates yet. Check Show unowned to see them
-    all."); checked, every one, greyed with **"You have none"** at none (a tap still shows what's inside); remembered on this device. Its page says **"You have 2."** or
+    `boss-crate-rows.ts`): unchecked by default, only the ones you hold (since Dec 2 the box covers every crate you don't hold, see the
+    Crates tab's order); checked, every one, greyed with **"You have none"** at none (a tap still shows what's inside); remembered on this device. Its page says **"You have 2."** or
     **"You have none. Babur's shop in the town sells it."**; **"▶ Open"** (greyed at none; no test switches for these) opens it with the
     Crates tab's own strip, unwrap, Fischer Random and reveal, from the crate's own pool (`BOSS_CRATES`); "▶ Open another" greys when none
     is left. The locker's `bossCrates` (crate id → how many). **Opening** (`POST /api/locker/open {crate}` with a boss crate's id:
@@ -252,9 +252,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
   [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: Keys × N and Crates × N; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
-  now."); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; the series
-  crates you don't hold, greyed with a padlock; "Boss crate choice" greyed with none to choose; with the box checked, the boss crates you
-  don't hold); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
+  now."); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; with the box
+  checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
+  choice" greyed at none, the boss crates; unchecked, those are hidden and one line says "Check Show unowned to see the crates you don't
+  have." Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
   reveal seen; its page and its ride stay.
 - **The HunChess Welcome Crate** (Eric, Nov 6; [2026-11-06-welcome-crate.md](../decisions/2026-11-06-welcome-crate.md); core's

@@ -85,7 +85,7 @@ import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
 import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRowView } from "../welcome-rows.ts";
-import { bossCratesShown, NO_BOSS_CRATES_LINE, readShowUnowned, saveShowUnowned } from "../boss-crate-rows.ts";
+import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate-rows.ts";
 import { BoostCrateDialog, BoostCrateRow, BoostStock } from "../components/BoostCrate.tsx";
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
@@ -222,7 +222,7 @@ export function CratesPanel() {
   const welcomeShown = welcomeRowsShown(welcome, unseen && isWelcomeCrate(unseen.crate) ? welcomeResumeRow(welcome) : null);
   const bosses = BOSS_CRATES.filter((c) => profile?.admin || heldOf(locker, c) > 0 || !adminFirst({ id: c.boss }));
   const heldBoss = bossCratesShown(bosses, (c) => heldOf(locker, c), false);
-  // ("Show unowned" (Nov 24) now covers the boss crates you don't hold, in More crates: the ones you hold are under Ready to open.)
+  // ("Show unowned" (Nov 24; every crate since Dec 2) covers the crates you don't hold, in More crates: the ones you hold are under Ready to open.)
   const moreBoss = showUnowned ? bosses.filter((c) => heldOf(locker, c) === 0) : [];
   const picks = locker?.bossPicks ?? 0;
   const pickRow = <BossPickRow picks={picks} onOpen={() => setPicking(true)} />;
@@ -276,20 +276,19 @@ export function CratesPanel() {
             Show unowned
           </label>
         </div>
-        {/* Welcome Crates still to earn (their meters filling), then the series crates you don't hold (greyed, a padlock: shown, not
-            hidden, their pages still show what's inside), the boss crate choice with none to choose (greyed), and with "Show unowned"
-            every boss crate you don't hold. */}
+        {/* Welcome Crates still to earn (their meters filling: you're earning into them), then, with "Show unowned" only, every crate you
+            don't hold: the series crates and the Mythic Crate (greyed, a padlock; their pages still show what's inside), the Coin Boost
+            Crate and the boss crate choice with none (greyed), and the boss crates. (Eric, Dec 2: unticked, it "shouldn't be showing all
+            these grayed out crates"; his exception to "nothing hidden" now covers every unowned crate, not only the boss crates of Nov 24.
+            docs/decisions/2026-12-02-crates-show-unowned-all.md.) */}
         {welcomeShown.filter((r) => r.state !== "ready").map(welcomeRow)}
-        {CRATES.filter((c) => heldOf(locker, c) === 0).map(seriesRow)}
-        {/* (The Mythic Crate, Nov 27: always listed while you hold none, greyed with a padlock as the series crates, never behind "Show
-            unowned": nothing hidden (Eric's rule; the boss crates are his one exception, Nov 24). Its page shows its odds. Right after the series crates, so ticking "Show
-            unowned" moves only what is below the boss rows.) */}
-        {heldOf(locker, MYTHIC_CRATE) === 0 && seriesRow(MYTHIC_CRATE)}
-        {boostCrates === 0 && boostRow}
-        {picks === 0 && pickRow}
+        {showUnowned && CRATES.filter((c) => heldOf(locker, c) === 0).map(seriesRow)}
+        {showUnowned && heldOf(locker, MYTHIC_CRATE) === 0 && seriesRow(MYTHIC_CRATE)}
+        {showUnowned && boostCrates === 0 && boostRow}
+        {showUnowned && picks === 0 && pickRow}
         {/* (A boss in the game for admins first, Timber: his crate on an admin's list only, or one you hold.) */}
         {moreBoss.map(bossRow)}
-        {!showUnowned && <p class="small muted no-boss-crates">{heldBoss.length ? MORE_BOSS_CRATES_LINE : NO_BOSS_CRATES_LINE}</p>}
+        {!showUnowned && <p class="small muted no-boss-crates">{SHOW_UNOWNED_LINE}</p>}
         <p class="small muted crates-how">
           Each crate opens with a crate key. Crates and keys come from leveling up and the daily reward, and an opening sometimes gives a bonus crate (with its key if it needs one). A daily quest
           sometimes gives a Coin Boost Crate (no key needed) or a Crate Bonus.
@@ -302,8 +301,8 @@ export function CratesPanel() {
   );
 }
 
-/** "Check Show unowned" when the boss crates you hold are all under Ready to open. */
-const MORE_BOSS_CRATES_LINE = "Check Show unowned to see the boss crates you don't have.";
+/** More crates' line with "Show unowned" unticked (Dec 2): every crate you hold is under Ready to open. */
+const SHOW_UNOWNED_LINE = "Check Show unowned to see the crates you don't have.";
 
 /** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
