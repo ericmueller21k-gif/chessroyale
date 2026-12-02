@@ -1,6 +1,7 @@
 # An anchored 1 v 1 game is read for a review at the top of the player's rating (Dec 2)
 
-**HELD for Eric** (he asked for Fable's look at the whole of HunChess AntiCheat; this is its first change, `review.md` on
+Eric asked for Fable's look at the whole of HunChess AntiCheat, and OK'd going on with the work (Dec 2: "keep investing in the
+anti-cheat until it's more polished, as long as it keeps finding improvements"). This is the look's first change (`review.md` on
 `review/fable-anticheat-whole`, points 1.2 and 5; the director's brief `notes/briefs/anticheat-fable-first.md`).
 
 **What changed.** A game anchored below the top of a player's rating (their rating 50 games before held its level down: core

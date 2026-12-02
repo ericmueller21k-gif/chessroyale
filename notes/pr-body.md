@@ -1,6 +1,7 @@
 ## HunChess AntiCheat: Fable's first change (an anchored 1 v 1 game read for a review at the top of the rating), and the pool sim at the shipped bars
 
-**HELD for Eric.** He asked for Fable's look at the whole of HunChess AntiCheat (`review.md` on `review/fable-anticheat-whole`); this is
+Eric asked for Fable's look at the whole of HunChess AntiCheat (`review.md` on `review/fable-anticheat-whole`) and OK'd going on with
+the AntiCheat work (Dec 2: "keep investing in the anti-cheat until it's more polished, as long as it keeps finding improvements"). This is
 its first change, point 5 (with 1.2), and its 4.1 measured. Brief: `notes/briefs/anticheat-fable-first.md`. **Full lane** (fair play,
 the residents' protocol's optional fields, stored side JSON; no schema change). Nothing tuned: the bars are main's.
 
@@ -59,7 +60,7 @@ anchored level. Past Maia's range at the top, the bars past the range read it fo
 
 - **The pool sim** with the change (batch 46931007849): honest pooled 28.6 → 28.4 per 1,000; improvers 32.6 → 38.9, returning 45.8 →
   51.6 (each within the other's range); none locked at 2×; engine users on 40% of moves pooled 19% → 31%.
-- **For Eric and the director:** the change catches the climb-then-engine case Fable found and most slow climbers, and costs the sim's
+- **The trade-off:** the change catches the climb-then-engine case Fable found and most slow climbers, and costs the sim's
   held-out fast improvers 244 → 590 per 1,000 reviewed over 100 games (a review pools them; the pool releases them after about 30
   games). Real improvers read this way: 0 of 51 and 0 of 103. Cost: a second Maia pricing for anchored sides, one more Maia call a ply
   in an anchored side's deep check.
