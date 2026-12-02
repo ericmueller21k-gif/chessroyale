@@ -25,3 +25,7 @@ packages/sim/.pool-runs/
 
 # The opening theory crawl's cache (build-theory.ts): the set is src/theory-data.ts, built from the committed data/theory-masters.txt.gz
 packages/chess/data/theory-cache/
+
+# Fair play on real games (packages/sim/scripts/anticheat-real): the Lichess cache, never committed; the batch shard file (judge.ts shard) and the anchored re-read's plan are committed only on a throwaway branch while its run goes, never a PR's
+packages/sim/data/anticheat-real/
+packages/sim/data/anticheat-real-batch/

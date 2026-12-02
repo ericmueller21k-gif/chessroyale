@@ -20,8 +20,8 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { FAIRPLAY, duelControl, ratingForLoss } from "@chessroyale/core";
+import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMoveRatio, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -175,15 +175,20 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
 }
 
 /** A side's check as core's duelLevel reads it (null: not done). `opp`: the other side's stored check (the lies this side's device told). */
-function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | "ended_at" | "pre">, c: Color, check: DuelCheck | null, mine: Stored | undefined, opp: Stored | undefined): DuelGameInput | null {
+function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | "ended_at" | "pre" | "control" | "times">, c: Color, check: DuelCheck | null, mine: Stored | undefined, opp: Stored | undefined): DuelGameInput | null {
   if (!check?.done) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
+  // (Timing reads each move's clock before it and the game's speed: Dec 2, real games.)
+  const ctl = duelControl(row.control);
+  const clocks = duelClocks(ctl.baseSeconds * 1000, ctl.incrementSeconds * 1000, splitTimes(row));
+  const clocked = (ms: readonly DuelMove[]) => ms.map((m) => (clocks[m.ply] === undefined ? m : { ...m, clockMs: clocks[m.ply]! }));
   return {
     id: row.id,
     at: row.ended_at,
-    moves: check.moves,
+    moves: clocked(check.moves),
     source: check.src,
-    ...(check.deep?.length ? { deep: check.deep } : {}),
+    speed: duelSpeedOf(ctl.baseSeconds, ctl.incrementSeconds),
+    ...(check.deep?.length ? { deep: clocked(check.deep) } : {}),
     ...(!check.deep?.length && mine?.want && mine.t !== undefined ? { deepWait: true } : {}),
     score: scoreOf(row.result, c),
     rating: pre[c]?.r ?? null,
@@ -221,8 +226,9 @@ interface GameRow {
   ended_at: number;
   checked: string | null;
   pre: string | null;
+  control: string;
 }
-const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre";
+const GAME_COLS = "id, white_id, black_id, result, moves, times, away, ended_at, checked, pre, control";
 const splitMoves = (r: Pick<GameRow, "moves">) => (r.moves ? r.moves.split(" ") : []);
 const splitTimes = (r: Pick<GameRow, "times">) => (r.times ? r.times.split(",").map(Number) : []);
 const splitAway = (r: Pick<GameRow, "away">) => (r.away ? r.away.split(",").map(Number) : []);
@@ -1192,11 +1198,16 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   return "none";
 }
 
-/** The review page's 1 v 1 tab: players at watch or review, the highest evidence first, with their numbers (none a person has decided on since: their next check says). */
+/**
+ * The review page's 1 v 1 tab: players at watch or review, with their numbers (none a person has decided on since: their next check says).
+ * Reviews first, then by the level's strongest reason (core duelLevel's `signals.strongest`: its evidence over its bar), then the main
+ * evidence: a review by the 2nd/3rd check alone has no main evidence (the #1155 review's S1).
+ */
 export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: string; name: string | null; level: string; score: number; at: number; status: string | null; reasons: string[]; signals: DuelVerdict["signals"] | null }[]> {
   const rows = await sql.all<{ user_id: string; level: string; score: number; verdict: string; at: number; name: string | null; status: string | null }>(
     `SELECT d.user_id, d.level, d.score, d.verdict, d.at, u.name, c.status FROM fairplay_duel d LEFT JOIN users u ON u.id = d.user_id
-     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at ORDER BY d.score DESC LIMIT ?`,
+     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at
+     ORDER BY CASE d.level WHEN 'review' THEN 0 ELSE 1 END, COALESCE(json_extract(d.verdict, '$.signals.strongest.over'), 0) DESC, d.score DESC LIMIT ?`,
     limit,
   );
   return rows.map((r) => {
