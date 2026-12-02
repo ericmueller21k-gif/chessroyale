@@ -115,6 +115,8 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "users", column: "closed_reason", type: "TEXT" },
   // Taps on a greyed Buy while held (at most one a minute counted), for the admins' Payments tab.
   { table: "users", column: "held_taps", type: "INTEGER NOT NULL DEFAULT 0" },
+  // The coin screen's heads-up (PR 7, Eric, Dec 2): 1 once its "Don't show this again" was ticked. NULL: it shows at each Buy coins.
+  { table: "users", column: "buy_notice_off", type: "INTEGER" },
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
@@ -587,3 +589,65 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
     userId,
   ),
 ];
+
+/** Does the coin screen open with its heads-up (PR 7; Eric, Dec 2)? Yes until its "Don't show this again" is ticked. */
+export async function buyHeadsUp(sql: Sql, userId: string): Promise<boolean> {
+  return (await sql.first<{ off: number | null }>("SELECT buy_notice_off AS off FROM users WHERE id = ?", userId))?.off !== 1;
+}
+
+/** The heads-up's "Don't show this again", ticked (POST /api/buy/heads-up): never shown to this account again. */
+export async function buyHeadsUpOff(sql: Sql, userId: string): Promise<void> {
+  await sql.run("UPDATE users SET buy_notice_off = 1 WHERE id = ?", userId);
+}
+
+/** One purchase as the Purchases page shows it: its order number (the ledger reference), the pack, what it cost, its status, when paid. */
+export interface PurchaseLine {
+  order: string;
+  pack: string;
+  coins: number;
+  cents: number;
+  /** paid, refunded, part_refunded or disputed (unclaimed is never an account's own; pending and expired weren't paid). */
+  status: string;
+  paidAt: number;
+}
+
+/**
+ * The Purchases page and the profile's line (GET /api/buy/purchases): the coins, how many are refundable now (`refundable`'s total),
+ * and every paid purchase, newest first. A checkout never paid (pending, expired) isn't a purchase and isn't listed.
+ */
+export async function purchaseList(sql: Sql, userId: string, now: number): Promise<{ coins: number; refundable: number; purchases: PurchaseLine[] }> {
+  const [{ coins: refundableNow }, { coins }, rows] = await Promise.all([
+    refundable(sql, userId, now),
+    readCoins(sql, userId),
+    sql.all<{ ref: string; pack: string; coins: number; cents: number; status: string; paid_at: number }>(
+      `SELECT ref, pack, coins, cents, status, paid_at FROM purchases
+       WHERE user_id = ? AND ref IS NOT NULL AND paid_at IS NOT NULL AND status NOT IN ('pending', 'expired', 'unclaimed')
+       ORDER BY paid_at DESC, ref`,
+      userId,
+    ),
+  ]);
+  return { coins, refundable: refundableNow, purchases: rows.map((r) => ({ order: r.ref, pack: r.pack, coins: r.coins, cents: r.cents, status: r.status, paidAt: r.paid_at })) };
+}
+
+/**
+ * The stand-in for Stripe until PR 8 (POST /api/buy/fake; only where TEST_SWITCHES is on: local, the e2e, staging): a checkout made
+ * and paid at once, through the real rule and the real credit (recordCheckout, then creditPurchase with a paid session of the pack's
+ * price, no tax). A refusal answers its line, as PR 8's checkout will. `first`: this is the account's first paid purchase (the coin
+ * screen's one-time pop-up). PR 8 deletes it.
+ */
+export async function fakeCheckout(
+  sql: Sql,
+  user: Pick<User, "id" | "email" | "google_sub">,
+  packId: unknown,
+  now: number,
+  country: string | null,
+  paused: boolean,
+): Promise<{ ok: true; coins: number; first: boolean } | { ok: false; message: string }> {
+  const session = `fake_${newId()}`;
+  const made = await recordCheckout(sql, user, packId, session, now, country, paused);
+  if (!made.ok) return made;
+  const paid = await creditPurchase(sql, { id: session, paid: true, subtotalCents: made.pack.cents, taxCents: 0, currency: PAYMENTS.currency, paymentIntent: null, cardCountry: country }, now);
+  if (!paid.ok) return { ok: false, message: BUY_LINES.retry };
+  const n = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL AND status != 'unclaimed'", user.id);
+  return { ok: true, coins: paid.coins, first: (n?.n ?? 0) === 1 };
+}
