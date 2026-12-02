@@ -521,6 +521,18 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     expect(await caseOf(sql, later.id)).toBeNull();
   });
 
+  it("a pooled guest signing in to an account brings the pool there, and the account's identity is kept as a pooled account's", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const kim = await made(sql, "Kim", T0 - 30 * DAY);
+    const g = await createGuest(sql, T0, "Guest");
+    await setCase(sql, g.user.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    expect((await signInWithIdentity(sql, g.user, "email", "kim@example.com", {}, T0 + DAY)).id).toBe(kim.id);
+    expect((await caseOf(sql, kim.id))?.status).toBe("pool");
+    expect(await sql.all("SELECT kind FROM fairplay_identities WHERE user_id = ?", kim.id)).toEqual([{ kind: "email" }]);
+  });
+
   it("an honest new account on a new device, and an older account on the pooled account's device, are left alone: a review-level match goes to a person", async () => {
     vi.setSystemTime(T0 + DAY);
     const { sql } = memoryDb();

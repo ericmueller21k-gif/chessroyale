@@ -193,7 +193,8 @@ const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN '
  *     open (one at a time: the account's case is the one kept);
  *   - then what setCase does as a case opens: a guest's open case keeps the account's evidence the full time and queues
  *     it for the deep re-check; the account in review or banned has its online results of the last holdBackDays held,
- *     banned all of them, and a ban keeps its sign-in identities (`identities`, hashed: identityHashes).
+ *     banned all of them, and a ban or the pool keeps its sign-in identities (`identities`, hashed: identityHashes; the pool's since
+ *     Fable 1.4, fairplay.ts linkPooled).
  * A guest has no identities of its own (it has no email or Google account), so fair play keeps none for it.
  */
 export function fairPlayMoves(from: string, to: string, now: number, identities: readonly [string, string][]): Stmt[] {
@@ -257,7 +258,7 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
       now - FAIRPLAY.holdBackDays * DAY,
     ),
     ...identities.map(([kind, hash]) =>
-      s(`INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE ${hasCase("?1", "'banned'")}`, to, kind, hash, now),
+      s(`INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE ${hasCase("?1", "'banned', 'pool'")}`, to, kind, hash, now),
     ),
     // The boss results guard's battles and flag (fairplay-bosses.ts): the account's, to weigh again with its own.
     ...bossMoves(from, to),
