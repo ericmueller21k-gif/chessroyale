@@ -127,9 +127,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   `reports/fairplay-duel.md`): every ranked game is checked automatically. The decisions, in order:
   [2026-12-01-duel-detection.md](../decisions/2026-12-01-duel-detection.md) (devices first, the fast path),
   [-v2.md](../decisions/2026-12-01-duel-detection-v2.md) (the human-move check, the anchor),
-  [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range), and
+  [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range),
   [-simplify.md](../decisions/2026-12-01-duel-detection-simplify.md) (Dec 1: no side left alone, the evidence alone decides, the deep check
-  on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step).
+  on the residents' host, Maia's unscored moves scored, bars past the range as a start and a step), and
+  [-simplify-review.md](../decisions/2026-12-01-duel-detection-simplify-review.md) (its review's fixes: differences never a watch, the deep
+  read replacing the devices' in range, stale waits ended, two draws pooled).
   - **Both devices score it** (a game between two people). A finished ranked game's outcome names the plies to score (`judge`: from
     the book on, both sides', at most `maxPlies`; `judgeAsks`); each player's app scores them with the judge's own job (the top 8 at
     the game's engine budget and the pick: chess `duel/judge.ts`, app `duel-judge.ts`, on its own engine, a dozen plies a post) and
@@ -177,7 +179,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     reported games, a player in review's, and the new games of a player at watch or review; 1 a watched player's other games, the
     verdict's ask past Maia's range (`deepFirst`: the newest game there it hasn't read, once a watch) and upsets (`upsetGap`); 2 new
     accounts (`newGames`) and fast risers (`riseGap` over `riseGames`); reported first within a tier, then the newest; a side it failed
-    on last, and after `deep.failTries` it stops waiting. The case page's press sends a player's 20 newest games at tier 0 (`checkDuelGames`).
+    on last, and after `deep.failTries` it stops waiting. A tier 2 or 3 wait ends `deep.waitDays` after its game (`endStaleWaits`, run by
+    `duelRun`; the #1127 review's S5: at launch nearly every account is new). The pricing loop reads a deep side whenever a pass priced
+    nothing, and posts a refused deep read as failed (M1). The case page's press sends a player's 20 newest games at tier 0
+    (`checkDuelGames`), with or without the engine server (N2).
     The engine server no longer checks 1 v 1.
   - **The 1 v 1 level** (core `duelLevel`, after every check: `duelRelevel`): the newest `windowGames` checked games of `windowDays`
     since the case's last decision. Every counted, priced move is near the engine's best, good or a mistake; a person at the game's
@@ -197,7 +202,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       (`above.drift`: `per100` a game for each 100 the top of their rating is past `from`, core `duelAboveDrift`), since an honest
       player's evidence a game there grows about 0.44 for each 100 rating points.
     - **The deep read:** within Maia's range the deep check's numbers replace the devices' for the games it read, as main's server check
-      did (`deep.inRange`, the #1127 review's S2: keeping the higher of the two raised honest improvers' reviews by about a third). Past
+      did (`deep.inRange`, the #1127 review's S2: keeping the higher of the two raised honest improvers' reviews by a third or more). Past
       the range a game it read is read twice, as the devices' numbers and as its own, and the higher level stands (S4).
     - Numbers that differed from ours against `disputeWatch` different opponents: a watch, while that's on (off since the #1127 review).
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
@@ -261,7 +266,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   check's group and read and the judge's build; with core `duel-fairplay.test.ts`: signals, the evidence alone deciding, the fast path,
   the anchor and its floor, anchored games, past Maia's range (a bar for every run, the start and step, a strong person's surplus
   under every bar), the deep read beside the devices', the plies whose top moves are all sound, mistakes and page switches as facts,
-  lies, the order; `residents-human.test.ts`: Maia's unscored moves scored by the judge first), `ban-sign-in.test.ts` (sign-ins refused, evasion and
+  lies, the order; `residents-human.test.ts`: Maia's unscored moves scored by the judge first, and the pricing loop's pass reading a deep side whenever it
+  priced nothing and posting a refused read as failed; the #1127 review's fixes in `fairplay-duel-detection.test.ts`: differences never
+  a watch with each device's app version kept, the deep read replacing the devices' in range, stale tier 2 and 3 waits ended, the press
+  without the engine server), `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks).
 - e2e: `e2e/fairplay.spec.ts` (a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
