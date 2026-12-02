@@ -1,7 +1,7 @@
 {
  "screen": "squads-votes",
  "size": "tablet-1024x1366",
- "url": "http://localhost:8788/squads/MXGNZ?nolanding&debug&clock=90,0,3,0",
+ "url": "http://localhost:8788/squads/M3BZT?nolanding&debug&clock=90,0,3,0",
  "window": {
   "w": 1024,
   "h": 1366
@@ -15,12 +15,12 @@
  "scrollers": [],
  "board": {
   "x": 14,
-  "y": 96,
-  "w": 628,
-  "h": 628,
-  "ofShortSide": 0.61,
-  "ofHeight": 0.46,
-  "ofWidth": 0.61
+  "y": 70,
+  "w": 996,
+  "h": 996,
+  "ofShortSide": 0.97,
+  "ofHeight": 0.73,
+  "ofWidth": 0.97
  },
  "bubbles": [],
  "banners": [],

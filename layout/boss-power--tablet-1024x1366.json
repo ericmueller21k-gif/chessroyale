@@ -11,39 +11,28 @@
   "scrollY": 0,
   "at": 0
  },
- "cut": [
-  {
-   "el": "canvas.boss-char-sprite",
-   "box": {
-    "x": -19,
-    "y": 486,
-    "w": 105,
-    "h": 104
-   },
-   "past": "left"
-  }
- ],
+ "cut": [],
  "scrollers": [],
  "board": {
-  "x": 96,
-  "y": 121,
-  "w": 464,
-  "h": 464,
-  "ofShortSide": 0.45,
-  "ofHeight": 0.34,
-  "ofWidth": 0.45
+  "x": 14,
+  "y": 153,
+  "w": 996,
+  "h": 996,
+  "ofShortSide": 0.97,
+  "ofHeight": 0.73,
+  "ofWidth": 0.97
  },
  "bubbles": [
   {
-   "el": "div.bc-bubble.fit1",
+   "el": "div.bc-bubble.bc-bar-bubble",
    "text": "Yoink! That time's mine now, cuz.",
    "box": {
-    "x": 0,
-    "y": 443,
-    "w": 220,
-    "h": 49
+    "x": 103,
+    "y": 97,
+    "w": 323,
+    "h": 48
    },
-   "overBoard": 56,
+   "overBoard": 0,
    "overFigures": []
   }
  ],

@@ -8,30 +8,19 @@
  },
  "page": {
   "scrollX": 0,
-  "scrollY": 387,
+  "scrollY": 0,
   "at": 0
  },
- "cut": [
-  {
-   "el": "div#app",
-   "box": {
-    "x": 0,
-    "y": 0,
-    "w": 1024,
-    "h": 1753
-   },
-   "past": "bottom"
-  }
- ],
+ "cut": [],
  "scrollers": [],
  "board": {
-  "x": 16,
-  "y": 721,
-  "w": 992,
-  "h": 992,
-  "ofShortSide": 0.97,
-  "ofHeight": 0.73,
-  "ofWidth": 0.97
+  "x": 204,
+  "y": 681,
+  "w": 612,
+  "h": 612,
+  "ofShortSide": 0.6,
+  "ofHeight": 0.45,
+  "ofWidth": 0.6
  },
  "bubbles": [],
  "banners": [],

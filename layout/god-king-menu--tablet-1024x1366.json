@@ -14,13 +14,13 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 96,
-  "y": 121,
-  "w": 464,
-  "h": 464,
-  "ofShortSide": 0.45,
-  "ofHeight": 0.34,
-  "ofWidth": 0.45
+  "x": 14,
+  "y": 153,
+  "w": 996,
+  "h": 996,
+  "ofShortSide": 0.97,
+  "ofHeight": 0.73,
+  "ofWidth": 0.97
  },
  "bubbles": [],
  "banners": [],

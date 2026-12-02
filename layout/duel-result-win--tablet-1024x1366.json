@@ -1,7 +1,7 @@
 {
  "screen": "duel-result-win",
  "size": "tablet-1024x1366",
- "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+ "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
  "window": {
   "w": 1024,
   "h": 1366
@@ -14,13 +14,13 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 14,
-  "y": 114,
-  "w": 628,
-  "h": 628,
-  "ofShortSide": 0.61,
-  "ofHeight": 0.46,
-  "ofWidth": 0.61
+  "x": 292,
+  "y": 639,
+  "w": 436,
+  "h": 436,
+  "ofShortSide": 0.43,
+  "ofHeight": 0.32,
+  "ofWidth": 0.43
  },
  "bubbles": [],
  "banners": [],

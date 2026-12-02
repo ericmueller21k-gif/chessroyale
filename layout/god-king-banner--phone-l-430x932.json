@@ -24,8 +24,8 @@
  },
  "bubbles": [
   {
-   "el": "div.gk-bubble",
-   "text": "Stand tall. Kings bow to no beast.",
+   "el": "div.gk-bubble.fit1",
+   "text": "Raise your banners. This one ends on our terms.",
    "box": {
     "x": 26,
     "y": 601,

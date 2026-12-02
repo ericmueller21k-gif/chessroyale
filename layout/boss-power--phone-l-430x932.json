@@ -24,13 +24,13 @@
  },
  "bubbles": [
   {
-   "el": "div.gk-bubble",
-   "text": "Hold the center, and hold your nerve.",
+   "el": "div.bc-bubble.bc-bar-bubble",
+   "text": "Yoink! That time's mine now, cuz.",
    "box": {
-    "x": 26,
-    "y": 601,
-    "w": 254,
-    "h": 47
+    "x": 103,
+    "y": 97,
+    "w": 229,
+    "h": 48
    },
    "overBoard": 0,
    "overFigures": []

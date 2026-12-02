@@ -1,7 +1,7 @@
 {
  "screen": "squads-votes",
  "size": "wide-2048x1152",
- "url": "http://localhost:8788/squads/F3CTS?nolanding&debug&clock=90,0,3,0",
+ "url": "http://localhost:8788/squads/S4SES?nolanding&debug&clock=90,0,3,0",
  "window": {
   "w": 2048,
   "h": 1152

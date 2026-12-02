@@ -24,8 +24,8 @@
  },
  "bubbles": [
   {
-   "el": "div.gk-bubble.fit1",
-   "text": "My blade is yours. Tap me when it counts.",
+   "el": "div.gk-bubble",
+   "text": "Stand tall. Kings bow to no beast.",
    "box": {
     "x": 26,
     "y": 561,

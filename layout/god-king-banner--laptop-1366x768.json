@@ -14,7 +14,7 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 369,
+  "x": 358,
   "y": 63,
   "w": 640,
   "h": 640,
@@ -25,12 +25,12 @@
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "Sixty-four squares, and not one of them is theirs.",
+   "text": "Leave this one to me.",
    "box": {
-    "x": 1181,
-    "y": 459,
-    "w": 167,
-    "h": 81
+    "x": 1170,
+    "y": 487,
+    "w": 178,
+    "h": 52
    },
    "overBoard": 0,
    "overFigures": [
@@ -42,7 +42,7 @@
   {
    "el": "div.fight-banner.king-cut",
    "box": {
-    "x": 369,
+    "x": 358,
     "y": 63,
     "w": 640,
     "h": 640
@@ -56,180 +56,5 @@
   "h": 768
  },
  "phase": "reveal",
- "moved": {
-  "board": {
-   "before": [
-    358,
-    63,
-    640,
-    640
-   ],
-   "during": [
-    369,
-    63,
-    640,
-    640
-   ]
-  },
-  "dock": {
-   "before": [
-    358,
-    709,
-    640,
-    34
-   ],
-   "during": [
-    369,
-    709,
-    640,
-    34
-   ]
-  },
-  "around": {
-   "div.board.hb": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     369,
-     63,
-     640,
-     640
-    ]
-   },
-   "div.power-board": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     369,
-     63,
-     640,
-     640
-    ]
-   },
-   "div.timer-bar": {
-    "before": [
-     358,
-     57,
-     640,
-     6
-    ],
-    "during": null
-   },
-   "div.timer-bar.below": {
-    "before": [
-     358,
-     703,
-     640,
-     6
-    ],
-    "during": null
-   },
-   "div.board-wrap": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     369,
-     63,
-     640,
-     640
-    ]
-   },
-   "div.board-row": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     344,
-     63,
-     690,
-     640
-    ]
-   },
-   "div.boss-bar.has-char": {
-    "before": [
-     358,
-     6,
-     640,
-     49
-    ],
-    "during": [
-     369,
-     6,
-     640,
-     49
-    ]
-   },
-   "div.gm-tools": {
-    "before": [
-     1026,
-     21,
-     330,
-     28
-    ],
-    "during": [
-     1022,
-     21,
-     280,
-     28
-    ]
-   },
-   "div.board-area": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     344,
-     63,
-     690,
-     640
-    ]
-   },
-   "div.boss-dock.dk-pawn": {
-    "before": [
-     358,
-     709,
-     640,
-     34
-    ],
-    "during": [
-     369,
-     709,
-     640,
-     34
-    ]
-   },
-   "section.mv-side": {
-    "before": [
-     1026,
-     63,
-     330,
-     368
-    ],
-    "during": [
-     1022,
-     63,
-     280,
-     247
-    ]
-   }
-  }
- }
+ "moved": {}
 }

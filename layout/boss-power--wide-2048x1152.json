@@ -22,7 +22,22 @@
   "ofHeight": 0.89,
   "ofWidth": 0.5
  },
- "bubbles": [],
+ "bubbles": [
+  {
+   "el": "div.bc-bubble",
+   "text": "Yoink! That time's mine now, cuz.",
+   "box": {
+    "x": 294,
+    "y": 774,
+    "w": 220,
+    "h": 52
+   },
+   "overBoard": 0,
+   "overFigures": [
+    "canvas.boss-char-sprite"
+   ]
+  }
+ ],
  "banners": [],
  "main": {
   "x": 12,

@@ -1,7 +1,7 @@
 {
  "screen": "duel-result-win",
  "size": "phone-s-360x740",
- "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+ "url": "http://localhost:8788/1v1/QMXVK?nolanding&debug&pool=lskyz1tl",
  "window": {
   "w": 360,
   "h": 740
@@ -32,7 +32,7 @@
  ],
  "board": {
   "x": 16,
-  "y": 931,
+  "y": 679,
   "w": 328,
   "h": 328,
   "ofShortSide": 0.91,

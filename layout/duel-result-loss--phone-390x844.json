@@ -1,7 +1,7 @@
 {
  "screen": "duel-result-loss",
  "size": "phone-390x844",
- "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+ "url": "http://localhost:8788/1v1/Q3M98?nolanding&debug&pool=lsyu3e9p",
  "window": {
   "w": 390,
   "h": 844
@@ -26,7 +26,7 @@
  "scrollers": [],
  "board": {
   "x": 16,
-  "y": 931,
+  "y": 679,
   "w": 357,
   "h": 357,
   "ofShortSide": 0.92,

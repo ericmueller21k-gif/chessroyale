@@ -23,20 +23,7 @@
    "ofHeight": 0.45,
    "ofWidth": 0.92
   },
-  "bubbles": [
-   {
-    "el": "div.gk-bubble.fit1",
-    "text": "A boss? I've toppled taller towers.",
-    "box": {
-     "x": 26,
-     "y": 531,
-     "w": 209,
-     "h": 47
-    },
-    "overBoard": 0,
-    "overFigures": []
-   }
-  ],
+  "bubbles": [],
   "banners": [],
   "main": {
    "x": 0,
@@ -73,8 +60,8 @@
   },
   "bubbles": [
    {
-    "el": "div.gk-bubble.fit1",
-    "text": "My blade is yours. Tap me when it counts.",
+    "el": "div.gk-bubble",
+    "text": "Stand tall. Kings bow to no beast.",
     "box": {
      "x": 26,
      "y": 561,
@@ -121,13 +108,13 @@
   },
   "bubbles": [
    {
-    "el": "div.gk-bubble",
-    "text": "Hold the center, and hold your nerve.",
+    "el": "div.bc-bubble.bc-bar-bubble",
+    "text": "Yoink! That time's mine now, cuz.",
     "box": {
-     "x": 26,
-     "y": 601,
-     "w": 254,
-     "h": 47
+     "x": 103,
+     "y": 97,
+     "w": 229,
+     "h": 48
     },
     "overBoard": 0,
     "overFigures": []
@@ -156,39 +143,28 @@
    "scrollY": 0,
    "at": 0
   },
-  "cut": [
-   {
-    "el": "canvas.boss-char-sprite",
-    "box": {
-     "x": -19,
-     "y": 486,
-     "w": 105,
-     "h": 104
-    },
-    "past": "left"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 96,
-   "y": 121,
-   "w": 464,
-   "h": 464,
-   "ofShortSide": 0.45,
-   "ofHeight": 0.34,
-   "ofWidth": 0.45
+   "x": 14,
+   "y": 153,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [
    {
-    "el": "div.bc-bubble.fit1",
+    "el": "div.bc-bubble.bc-bar-bubble",
     "text": "Yoink! That time's mine now, cuz.",
     "box": {
-     "x": 0,
-     "y": 443,
-     "w": 220,
-     "h": 49
+     "x": 103,
+     "y": 97,
+     "w": 323,
+     "h": 48
     },
-    "overBoard": 56,
+    "overBoard": 0,
     "overFigures": []
    }
   ],
@@ -276,7 +252,22 @@
    "ofHeight": 0.89,
    "ofWidth": 0.5
   },
-  "bubbles": [],
+  "bubbles": [
+   {
+    "el": "div.bc-bubble",
+    "text": "Yoink! That time's mine now, cuz.",
+    "box": {
+     "x": 294,
+     "y": 774,
+     "w": 220,
+     "h": 52
+    },
+    "overBoard": 0,
+    "overFigures": [
+     "canvas.boss-char-sprite"
+    ]
+   }
+  ],
   "banners": [],
   "main": {
    "x": 12,
@@ -314,7 +305,7 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "A boss? I've toppled taller towers.",
+    "text": "Courage. I fight beside you.",
     "box": {
      "x": 26,
      "y": 531,
@@ -361,7 +352,7 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "My blade is yours. Tap me when it counts.",
+    "text": "Stand tall. Kings bow to no beast.",
     "box": {
      "x": 26,
      "y": 561,
@@ -441,42 +432,29 @@
    "scrollY": 0,
    "at": 0
   },
-  "cut": [
-   {
-    "el": "canvas.boss-char-sprite",
-    "box": {
-     "x": -19,
-     "y": 486,
-     "w": 105,
-     "h": 104
-    },
-    "past": "left"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 96,
-   "y": 121,
-   "w": 464,
-   "h": 464,
-   "ofShortSide": 0.45,
-   "ofHeight": 0.34,
-   "ofWidth": 0.45
+   "x": 14,
+   "y": 153,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Steel's ready. Say the word.",
+    "text": "Courage. I fight beside you.",
     "box": {
-     "x": 710,
-     "y": 405,
-     "w": 250,
-     "h": 52
+     "x": 678,
+     "y": 1195,
+     "w": 240,
+     "h": 34
     },
     "overBoard": 0,
-    "overFigures": [
-     "canvas.gk-canvas"
-    ]
+    "overFigures": []
    }
   ],
   "banners": [],
@@ -515,7 +493,7 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "The board is set. Let the reckoning begin.",
+    "text": "Think twice, move once. I'll guard the rest.",
     "box": {
      "x": 1170,
      "y": 473,
@@ -564,7 +542,7 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Hold the center, and hold your nerve.",
+    "text": "A boss? I've toppled taller towers.",
     "box": {
      "x": 1815,
      "y": 801,
@@ -899,13 +877,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 745,
-   "y": 174,
-   "w": 256,
-   "h": 256,
-   "ofShortSide": 0.25,
-   "ofHeight": 0.19,
-   "ofWidth": 0.25
+   "x": 320,
+   "y": 601,
+   "w": 408,
+   "h": 408,
+   "ofShortSide": 0.4,
+   "ofHeight": 0.3,
+   "ofWidth": 0.4
   },
   "bubbles": [],
   "banners": [],
@@ -1736,7 +1714,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 1092,
+   "scrollY": 1076,
    "at": 0
   },
   "cut": [
@@ -1746,7 +1724,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 2458
+     "h": 2442
     },
     "past": "bottom"
    }
@@ -1759,7 +1737,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 2458
+   "h": 2442
   },
   "phase": null
  },
@@ -1996,7 +1974,7 @@
  "crowd-lobby--phone-s-360x740": {
   "screen": "crowd-lobby",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/lobby/N7FU7?nolanding&debug&pace=quick&pool=lskcrubj",
+  "url": "http://localhost:8788/lobby/8D7DJ?nolanding&debug&pace=quick&pool=lsosuodc",
   "window": {
    "w": 360,
    "h": 740
@@ -2028,7 +2006,7 @@
  "crowd-lobby--phone-390x844": {
   "screen": "crowd-lobby",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/lobby/W2E7S?nolanding&debug&pace=quick&pool=lsu3t7lg",
+  "url": "http://localhost:8788/lobby/9H46V?nolanding&debug&pace=quick&pool=ls6rr8a8",
   "window": {
    "w": 390,
    "h": 844
@@ -2060,7 +2038,7 @@
  "crowd-lobby--phone-l-430x932": {
   "screen": "crowd-lobby",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/lobby/QCAXB?nolanding&debug&pace=quick&pool=lsakcenf",
+  "url": "http://localhost:8788/lobby/56CBP?nolanding&debug&pace=quick&pool=lsb44k99",
   "window": {
    "w": 430,
    "h": 932
@@ -2092,7 +2070,7 @@
  "crowd-lobby--tablet-1024x1366": {
   "screen": "crowd-lobby",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+  "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2103,7 +2081,13 @@
    "at": 0
   },
   "cut": [],
-  "scrollers": [],
+  "scrollers": [
+   {
+    "el": "div.qrow",
+    "hidesY": 0,
+    "hidesX": 393
+   }
+  ],
   "board": null,
   "bubbles": [],
   "banners": [],
@@ -2118,7 +2102,7 @@
  "crowd-lobby--laptop-1366x768": {
   "screen": "crowd-lobby",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/lobby/K9MPH?nolanding&debug&pace=quick&pool=lsorumni",
+  "url": "http://localhost:8788/lobby/GF9S9?nolanding&debug&pace=quick&pool=lsdw4w72",
   "window": {
    "w": 1366,
    "h": 768
@@ -2144,7 +2128,7 @@
  "crowd-lobby--wide-2048x1152": {
   "screen": "crowd-lobby",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/lobby/78UV3?nolanding&debug&pace=quick&pool=ls7jl3an",
+  "url": "http://localhost:8788/lobby/M8RSC?nolanding&debug&pace=quick&pool=ls0v8qkq",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2170,7 +2154,7 @@
  "crowd-match--phone-s-360x740": {
   "screen": "crowd-match",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/lobby/N7FU7?nolanding&debug&pace=quick&pool=lskcrubj",
+  "url": "http://localhost:8788/lobby/8D7DJ?nolanding&debug&pace=quick&pool=lsosuodc",
   "window": {
    "w": 360,
    "h": 740
@@ -2199,12 +2183,12 @@
    "w": 0,
    "h": 0
   },
-  "phase": "watching"
+  "phase": "play"
  },
  "crowd-match--phone-390x844": {
   "screen": "crowd-match",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/lobby/W2E7S?nolanding&debug&pace=quick&pool=lsu3t7lg",
+  "url": "http://localhost:8788/lobby/9H46V?nolanding&debug&pace=quick&pool=ls6rr8a8",
   "window": {
    "w": 390,
    "h": 844
@@ -2233,12 +2217,12 @@
    "w": 0,
    "h": 0
   },
-  "phase": "play"
+  "phase": "watching"
  },
  "crowd-match--phone-l-430x932": {
   "screen": "crowd-match",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/lobby/QCAXB?nolanding&debug&pace=quick&pool=lsakcenf",
+  "url": "http://localhost:8788/lobby/56CBP?nolanding&debug&pace=quick&pool=lsb44k99",
   "window": {
    "w": 430,
    "h": 932
@@ -2267,12 +2251,12 @@
    "w": 0,
    "h": 0
   },
-  "phase": "play"
+  "phase": "watching"
  },
  "crowd-match--tablet-1024x1366": {
   "screen": "crowd-match",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+  "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2283,26 +2267,15 @@
    "at": 0
   },
   "cut": [],
-  "scrollers": [
-   {
-    "el": "div.qrow",
-    "hidesY": 0,
-    "hidesX": 771
-   },
-   {
-    "el": "div.qrow.emoji",
-    "hidesY": 0,
-    "hidesX": 188
-   }
-  ],
+  "scrollers": [],
   "board": {
    "x": 14,
-   "y": 96,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "y": 70,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [],
   "banners": [],
@@ -2312,12 +2285,12 @@
    "w": 0,
    "h": 0
   },
-  "phase": "play"
+  "phase": "watching"
  },
  "crowd-match--laptop-1366x768": {
   "screen": "crowd-match",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/lobby/K9MPH?nolanding&debug&pace=quick&pool=lsorumni",
+  "url": "http://localhost:8788/lobby/GF9S9?nolanding&debug&pace=quick&pool=lsdw4w72",
   "window": {
    "w": 1366,
    "h": 768
@@ -2352,12 +2325,12 @@
    "w": 1346,
    "h": 768
   },
-  "phase": "play"
+  "phase": "watching"
  },
  "crowd-match--wide-2048x1152": {
   "screen": "crowd-match",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/lobby/78UV3?nolanding&debug&pace=quick&pool=ls7jl3an",
+  "url": "http://localhost:8788/lobby/M8RSC?nolanding&debug&pace=quick&pool=ls0v8qkq",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2397,7 +2370,7 @@
  "duel-game--phone-s-360x740": {
   "screen": "duel-game",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "url": "http://localhost:8788/1v1/QMXVK?nolanding&debug&pool=lskyz1tl",
   "window": {
    "w": 360,
    "h": 740
@@ -2437,7 +2410,7 @@
  "duel-game--phone-390x844": {
   "screen": "duel-game",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "url": "http://localhost:8788/1v1/Q3M98?nolanding&debug&pool=lsyu3e9p",
   "window": {
    "w": 390,
    "h": 844
@@ -2477,7 +2450,7 @@
  "duel-game--phone-l-430x932": {
   "screen": "duel-game",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "url": "http://localhost:8788/1v1/6NMJD?nolanding&debug&pool=lslqk7ci",
   "window": {
    "w": 430,
    "h": 932
@@ -2517,7 +2490,7 @@
  "duel-game--tablet-1024x1366": {
   "screen": "duel-game",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2531,12 +2504,12 @@
   "scrollers": [],
   "board": {
    "x": 14,
-   "y": 114,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "y": 90,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [],
   "banners": [],
@@ -2551,7 +2524,7 @@
  "duel-game--laptop-1366x768": {
   "screen": "duel-game",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
   "window": {
    "w": 1366,
    "h": 768
@@ -2585,7 +2558,7 @@
  "duel-game--wide-2048x1152": {
   "screen": "duel-game",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2619,7 +2592,7 @@
  "duel-queue--phone-s-360x740": {
   "screen": "duel-queue",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lswmeiew",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lskyz1tl",
   "window": {
    "w": 360,
    "h": 740
@@ -2645,7 +2618,7 @@
  "duel-queue--phone-390x844": {
   "screen": "duel-queue",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsrgn3y9",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsyu3e9p",
   "window": {
    "w": 390,
    "h": 844
@@ -2671,7 +2644,7 @@
  "duel-queue--phone-l-430x932": {
   "screen": "duel-queue",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsc57q5n",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lslqk7ci",
   "window": {
    "w": 430,
    "h": 932
@@ -2697,7 +2670,7 @@
  "duel-queue--tablet-1024x1366": {
   "screen": "duel-queue",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsmet08i",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lso4dbuk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2723,7 +2696,7 @@
  "duel-queue--laptop-1366x768": {
   "screen": "duel-queue",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lshdftgg",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lscz7ovg",
   "window": {
    "w": 1366,
    "h": 768
@@ -2749,7 +2722,7 @@
  "duel-queue--wide-2048x1152": {
   "screen": "duel-queue",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lspmgb0y",
+  "url": "http://localhost:8788/1v1?nolanding&debug&pool=lsc2u3c9",
   "window": {
    "w": 2048,
    "h": 1152
@@ -2775,7 +2748,7 @@
  "duel-result-loss--phone-s-360x740": {
   "screen": "duel-result-loss",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "url": "http://localhost:8788/1v1/QMXVK?nolanding&debug&pool=lskyz1tl",
   "window": {
    "w": 360,
    "h": 740
@@ -2806,7 +2779,7 @@
   ],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 328,
    "h": 328,
    "ofShortSide": 0.91,
@@ -2826,7 +2799,7 @@
  "duel-result-loss--phone-390x844": {
   "screen": "duel-result-loss",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "url": "http://localhost:8788/1v1/Q3M98?nolanding&debug&pool=lsyu3e9p",
   "window": {
    "w": 390,
    "h": 844
@@ -2851,7 +2824,7 @@
   "scrollers": [],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 357,
    "h": 357,
    "ofShortSide": 0.92,
@@ -2871,7 +2844,7 @@
  "duel-result-loss--phone-l-430x932": {
   "screen": "duel-result-loss",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "url": "http://localhost:8788/1v1/6NMJD?nolanding&debug&pool=lslqk7ci",
   "window": {
    "w": 430,
    "h": 932
@@ -2896,7 +2869,7 @@
   "scrollers": [],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 397,
    "h": 397,
    "ofShortSide": 0.92,
@@ -2916,7 +2889,7 @@
  "duel-result-loss--tablet-1024x1366": {
   "screen": "duel-result-loss",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -2929,13 +2902,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 14,
-   "y": 114,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "x": 292,
+   "y": 639,
+   "w": 436,
+   "h": 436,
+   "ofShortSide": 0.43,
+   "ofHeight": 0.32,
+   "ofWidth": 0.43
   },
   "bubbles": [],
   "banners": [],
@@ -2950,7 +2923,7 @@
  "duel-result-loss--laptop-1366x768": {
   "screen": "duel-result-loss",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
   "window": {
    "w": 1366,
    "h": 768
@@ -2984,7 +2957,7 @@
  "duel-result-loss--wide-2048x1152": {
   "screen": "duel-result-loss",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
   "window": {
    "w": 2048,
    "h": 1152
@@ -3018,7 +2991,7 @@
  "duel-result-win--phone-s-360x740": {
   "screen": "duel-result-win",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/1v1/72BS6?nolanding&debug&pool=lswmeiew",
+  "url": "http://localhost:8788/1v1/QMXVK?nolanding&debug&pool=lskyz1tl",
   "window": {
    "w": 360,
    "h": 740
@@ -3049,7 +3022,7 @@
   ],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 328,
    "h": 328,
    "ofShortSide": 0.91,
@@ -3069,7 +3042,7 @@
  "duel-result-win--phone-390x844": {
   "screen": "duel-result-win",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/1v1/RFZCT?nolanding&debug&pool=lsrgn3y9",
+  "url": "http://localhost:8788/1v1/Q3M98?nolanding&debug&pool=lsyu3e9p",
   "window": {
    "w": 390,
    "h": 844
@@ -3094,7 +3067,7 @@
   "scrollers": [],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 357,
    "h": 357,
    "ofShortSide": 0.92,
@@ -3114,7 +3087,7 @@
  "duel-result-win--phone-l-430x932": {
   "screen": "duel-result-win",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/1v1/U5Q73?nolanding&debug&pool=lsc57q5n",
+  "url": "http://localhost:8788/1v1/6NMJD?nolanding&debug&pool=lslqk7ci",
   "window": {
    "w": 430,
    "h": 932
@@ -3139,7 +3112,7 @@
   "scrollers": [],
   "board": {
    "x": 16,
-   "y": 931,
+   "y": 679,
    "w": 397,
    "h": 397,
    "ofShortSide": 0.92,
@@ -3159,7 +3132,7 @@
  "duel-result-win--tablet-1024x1366": {
   "screen": "duel-result-win",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/1v1/EW8YB?nolanding&debug&pool=lsmet08i",
+  "url": "http://localhost:8788/1v1/3G6DG?nolanding&debug&pool=lso4dbuk",
   "window": {
    "w": 1024,
    "h": 1366
@@ -3172,13 +3145,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 14,
-   "y": 114,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "x": 292,
+   "y": 639,
+   "w": 436,
+   "h": 436,
+   "ofShortSide": 0.43,
+   "ofHeight": 0.32,
+   "ofWidth": 0.43
   },
   "bubbles": [],
   "banners": [],
@@ -3193,7 +3166,7 @@
  "duel-result-win--laptop-1366x768": {
   "screen": "duel-result-win",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/1v1/P55ZJ?nolanding&debug&pool=lshdftgg",
+  "url": "http://localhost:8788/1v1/36E5N?nolanding&debug&pool=lscz7ovg",
   "window": {
    "w": 1366,
    "h": 768
@@ -3227,7 +3200,7 @@
  "duel-result-win--wide-2048x1152": {
   "screen": "duel-result-win",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/1v1/V9MNK?nolanding&debug&pool=lspmgb0y",
+  "url": "http://localhost:8788/1v1/X9WKF?nolanding&debug&pool=lsc2u3c9",
   "window": {
    "w": 2048,
    "h": 1152
@@ -3441,7 +3414,7 @@
   "bubbles": [
    {
     "el": "div.gk-bubble.fit1",
-    "text": "Raise your banners. This one ends on our terms.",
+    "text": "Let's give the bards something to sing about.",
     "box": {
      "x": 26,
      "y": 531,
@@ -3556,8 +3529,8 @@
   },
   "bubbles": [
    {
-    "el": "div.gk-bubble",
-    "text": "Stand tall. Kings bow to no beast.",
+    "el": "div.gk-bubble.fit1",
+    "text": "Raise your banners. This one ends on our terms.",
     "box": {
      "x": 26,
      "y": 601,
@@ -3604,38 +3577,36 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 96,
-   "y": 121,
-   "w": 464,
-   "h": 464,
-   "ofShortSide": 0.45,
-   "ofHeight": 0.34,
-   "ofWidth": 0.45
+   "x": 14,
+   "y": 153,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [
    {
-    "el": "div.gk-bubble",
-    "text": "Every crowd needs a champion. Today, I'm yours.",
+    "el": "div.gk-bubble.leaving",
+    "text": "My sword remembers every boss it has met.",
     "box": {
-     "x": 710,
-     "y": 391,
-     "w": 250,
-     "h": 66
+     "x": 566,
+     "y": 1195,
+     "w": 352,
+     "h": 34
     },
     "overBoard": 0,
-    "overFigures": [
-     "canvas.gk-canvas"
-    ]
+    "overFigures": []
    }
   ],
   "banners": [
    {
     "el": "div.fight-banner.king-cut",
     "box": {
-     "x": 96,
-     "y": 121,
-     "w": 464,
-     "h": 464
+     "x": 14,
+     "y": 153,
+     "w": 996,
+     "h": 996
     }
    }
   ],
@@ -3664,7 +3635,7 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 369,
+   "x": 358,
    "y": 63,
    "w": 640,
    "h": 640,
@@ -3675,12 +3646,12 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Sixty-four squares, and not one of them is theirs.",
+    "text": "Leave this one to me.",
     "box": {
-     "x": 1181,
-     "y": 459,
-     "w": 167,
-     "h": 81
+     "x": 1170,
+     "y": 487,
+     "w": 178,
+     "h": 52
     },
     "overBoard": 0,
     "overFigures": [
@@ -3692,7 +3663,7 @@
    {
     "el": "div.fight-banner.king-cut",
     "box": {
-     "x": 369,
+     "x": 358,
      "y": 63,
      "w": 640,
      "h": 640
@@ -3706,182 +3677,7 @@
    "h": 768
   },
   "phase": "reveal",
-  "moved": {
-   "board": {
-    "before": [
-     358,
-     63,
-     640,
-     640
-    ],
-    "during": [
-     369,
-     63,
-     640,
-     640
-    ]
-   },
-   "dock": {
-    "before": [
-     358,
-     709,
-     640,
-     34
-    ],
-    "during": [
-     369,
-     709,
-     640,
-     34
-    ]
-   },
-   "around": {
-    "div.board.hb": {
-     "before": [
-      358,
-      63,
-      640,
-      640
-     ],
-     "during": [
-      369,
-      63,
-      640,
-      640
-     ]
-    },
-    "div.power-board": {
-     "before": [
-      358,
-      63,
-      640,
-      640
-     ],
-     "during": [
-      369,
-      63,
-      640,
-      640
-     ]
-    },
-    "div.timer-bar": {
-     "before": [
-      358,
-      57,
-      640,
-      6
-     ],
-     "during": null
-    },
-    "div.timer-bar.below": {
-     "before": [
-      358,
-      703,
-      640,
-      6
-     ],
-     "during": null
-    },
-    "div.board-wrap": {
-     "before": [
-      358,
-      63,
-      640,
-      640
-     ],
-     "during": [
-      369,
-      63,
-      640,
-      640
-     ]
-    },
-    "div.board-row": {
-     "before": [
-      358,
-      63,
-      640,
-      640
-     ],
-     "during": [
-      344,
-      63,
-      690,
-      640
-     ]
-    },
-    "div.boss-bar.has-char": {
-     "before": [
-      358,
-      6,
-      640,
-      49
-     ],
-     "during": [
-      369,
-      6,
-      640,
-      49
-     ]
-    },
-    "div.gm-tools": {
-     "before": [
-      1026,
-      21,
-      330,
-      28
-     ],
-     "during": [
-      1022,
-      21,
-      280,
-      28
-     ]
-    },
-    "div.board-area": {
-     "before": [
-      358,
-      63,
-      640,
-      640
-     ],
-     "during": [
-      344,
-      63,
-      690,
-      640
-     ]
-    },
-    "div.boss-dock.dk-pawn": {
-     "before": [
-      358,
-      709,
-      640,
-      34
-     ],
-     "during": [
-      369,
-      709,
-      640,
-      34
-     ]
-    },
-    "section.mv-side": {
-     "before": [
-      1026,
-      63,
-      330,
-      368
-     ],
-     "during": [
-      1022,
-      63,
-      280,
-      247
-     ]
-    }
-   }
-  }
+  "moved": {}
  },
  "god-king-banner--wide-2048x1152": {
   "screen": "god-king-banner",
@@ -3899,7 +3695,7 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 564,
+   "x": 577,
    "y": 63,
    "w": 1024,
    "h": 1024,
@@ -3910,12 +3706,12 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "I'll be watching. Call me if it gets ugly.",
+    "text": "Leave this one to me.",
     "box": {
-     "x": 1808,
-     "y": 809,
-     "w": 180,
-     "h": 66
+     "x": 1815,
+     "y": 829,
+     "w": 146,
+     "h": 52
     },
     "overBoard": 0,
     "overFigures": [
@@ -3927,7 +3723,7 @@
    {
     "el": "div.fight-banner.king-cut",
     "box": {
-     "x": 564,
+     "x": 577,
      "y": 63,
      "w": 1024,
      "h": 1024
@@ -3935,272 +3731,13 @@
    }
   ],
   "main": {
-   "x": 52,
+   "x": 12,
    "y": 0,
-   "w": 1945,
+   "w": 2025,
    "h": 1152
   },
   "phase": "reveal",
-  "moved": {
-   "board": {
-    "before": [
-     577,
-     63,
-     1024,
-     1024
-    ],
-    "during": [
-     564,
-     63,
-     1024,
-     1024
-    ]
-   },
-   "dock": {
-    "before": [
-     577,
-     1093,
-     1024,
-     34
-    ],
-    "during": [
-     564,
-     1093,
-     1024,
-     34
-    ]
-   },
-   "around": {
-    "div.board.hb": {
-     "before": [
-      577,
-      63,
-      1024,
-      1024
-     ],
-     "during": [
-      564,
-      63,
-      1024,
-      1024
-     ]
-    },
-    "div.power-board": {
-     "before": [
-      577,
-      63,
-      1024,
-      1024
-     ],
-     "during": [
-      564,
-      63,
-      1024,
-      1024
-     ]
-    },
-    "div.timer-bar": {
-     "before": [
-      577,
-      57,
-      1024,
-      6
-     ],
-     "during": null
-    },
-    "div.timer-bar.below": {
-     "before": [
-      577,
-      1087,
-      1024,
-      6
-     ],
-     "during": null
-    },
-    "div.board-wrap": {
-     "before": [
-      577,
-      63,
-      1024,
-      1024
-     ],
-     "during": [
-      564,
-      63,
-      1024,
-      1024
-     ]
-    },
-    "div.board-row": {
-     "before": [
-      577,
-      63,
-      1024,
-      1024
-     ],
-     "during": [
-      538,
-      63,
-      1077,
-      1024
-     ]
-    },
-    "div.boss-bar.has-char": {
-     "before": [
-      577,
-      6,
-      1024,
-      49
-     ],
-     "during": [
-      564,
-      6,
-      1024,
-      49
-     ]
-    },
-    "div.gm-tools": {
-     "before": [
-      1629,
-      21,
-      340,
-      28
-     ],
-     "during": [
-      1601,
-      21,
-      340,
-      28
-     ]
-    },
-    "div.board-area": {
-     "before": [
-      577,
-      63,
-      1024,
-      1024
-     ],
-     "during": [
-      538,
-      63,
-      1077,
-      1024
-     ]
-    },
-    "div.boss-dock.dk-pawn": {
-     "before": [
-      577,
-      1093,
-      1024,
-      34
-     ],
-     "during": [
-      564,
-      1093,
-      1024,
-      34
-     ]
-    },
-    "section.mv-side": {
-     "before": [
-      1629,
-      63,
-      340,
-      682
-     ],
-     "during": [
-      1601,
-      63,
-      340,
-      439
-     ]
-    },
-    "div.tower-space": {
-     "before": [
-      244,
-      0,
-      305,
-      1152
-     ],
-     "during": [
-      284,
-      0,
-      240,
-      1152
-     ]
-    },
-    "div.screen.game": {
-     "before": [
-      549,
-      0,
-      1420,
-      1152
-     ],
-     "during": [
-      524,
-      0,
-      1473,
-      1152
-     ]
-    },
-    "div.arena": {
-     "before": [
-      244,
-      0,
-      1793,
-      1152
-     ],
-     "during": [
-      284,
-      0,
-      1713,
-      1152
-     ]
-    },
-    "nav.fd-side": {
-     "before": [
-      12,
-      0,
-      232,
-      1152
-     ],
-     "during": [
-      52,
-      0,
-      232,
-      1152
-     ]
-    },
-    "div.gm-main": {
-     "before": [
-      244,
-      0,
-      1793,
-      1152
-     ],
-     "during": [
-      284,
-      0,
-      1713,
-      1152
-     ]
-    },
-    "div.gm-frame.gm-labels": {
-     "before": [
-      12,
-      0,
-      2025,
-      1152
-     ],
-     "during": [
-      52,
-      0,
-      1945,
-      1152
-     ]
-    }
-   }
-  }
+  "moved": {}
  },
  "god-king-menu--phone-s-360x740": {
   "screen": "god-king-menu",
@@ -4320,13 +3857,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 96,
-   "y": 121,
-   "w": 464,
-   "h": 464,
-   "ofShortSide": 0.45,
-   "ofHeight": 0.34,
-   "ofWidth": 0.45
+   "x": 14,
+   "y": 153,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [],
   "banners": [],
@@ -4527,7 +4064,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 19856,
+   "scrollY": 18183,
    "at": 0
   },
   "cut": [
@@ -4537,7 +4074,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 21222
+     "h": 19549
     },
     "past": "bottom"
    }
@@ -4550,7 +4087,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 21222
+   "h": 19549
   },
   "phase": null
  },
@@ -5077,17 +4614,17 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 19856,
-   "at": 15693
+   "scrollY": 18183,
+   "at": 14506
   },
   "cut": [
    {
     "el": "div#app",
     "box": {
      "x": 0,
-     "y": -15693,
+     "y": -14506,
      "w": 1024,
-     "h": 21222
+     "h": 19549
     },
     "past": "top,bottom"
    }
@@ -5098,9 +4635,9 @@
   "banners": [],
   "main": {
    "x": 0,
-   "y": -15693,
+   "y": -14506,
    "w": 1024,
-   "h": 21222
+   "h": 19549
   },
   "phase": null
  },
@@ -5455,7 +4992,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 424,
+   "scrollY": 380,
    "at": 0
   },
   "cut": [
@@ -5465,7 +5002,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 1790
+     "h": 1746
     },
     "past": "bottom"
    }
@@ -5478,7 +5015,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 1790
+   "h": 1746
   },
   "phase": null
  },
@@ -5975,7 +5512,7 @@
     },
     "overBoard": 0,
     "overFigures": [
-     "canvas.fx-sprite"
+     "canvas.boss-char-sprite"
     ]
    }
   ],
@@ -6035,7 +5572,7 @@
     },
     "overBoard": 0,
     "overFigures": [
-     "canvas.fx-sprite"
+     "canvas.boss-char-sprite"
     ]
    }
   ],
@@ -6118,30 +5655,19 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 491,
+   "scrollY": 0,
    "at": 0
   },
-  "cut": [
-   {
-    "el": "div#app",
-    "box": {
-     "x": 0,
-     "y": 0,
-     "w": 1024,
-     "h": 1857
-    },
-    "past": "bottom"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 16,
-   "y": 825,
-   "w": 992,
-   "h": 992,
-   "ofShortSide": 0.97,
-   "ofHeight": 0.73,
-   "ofWidth": 0.97
+   "x": 257,
+   "y": 786,
+   "w": 508,
+   "h": 508,
+   "ofShortSide": 0.5,
+   "ofHeight": 0.37,
+   "ofWidth": 0.5
   },
   "bubbles": [
    {
@@ -6149,13 +5675,13 @@
     "text": "Snap! I win!",
     "box": {
      "x": 356,
-     "y": 182,
+     "y": 168,
      "w": 134,
      "h": 37
     },
     "overBoard": 0,
     "overFigures": [
-     "canvas.boss-char-sprite"
+     "canvas.fx-sprite"
     ]
    }
   ],
@@ -6253,7 +5779,7 @@
     },
     "overBoard": 0,
     "overFigures": [
-     "canvas.boss-char-sprite"
+     "canvas.fx-sprite"
     ]
    }
   ],
@@ -6456,30 +5982,19 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 491,
+   "scrollY": 0,
    "at": 0
   },
-  "cut": [
-   {
-    "el": "div#app",
-    "box": {
-     "x": 0,
-     "y": 0,
-     "w": 1024,
-     "h": 1857
-    },
-    "past": "bottom"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 16,
-   "y": 825,
-   "w": 992,
-   "h": 992,
-   "ofShortSide": 0.97,
-   "ofHeight": 0.73,
-   "ofWidth": 0.97
+   "x": 257,
+   "y": 786,
+   "w": 508,
+   "h": 508,
+   "ofShortSide": 0.5,
+   "ofHeight": 0.37,
+   "ofWidth": 0.5
   },
   "bubbles": [
    {
@@ -6487,7 +6002,7 @@
     "text": "Oh, snap…",
     "box": {
      "x": 356,
-     "y": 182,
+     "y": 168,
      "w": 107,
      "h": 37
     },
@@ -6749,30 +6264,19 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 491,
-   "at": 477
+   "scrollY": 0,
+   "at": 0
   },
-  "cut": [
-   {
-    "el": "div#app",
-    "box": {
-     "x": 0,
-     "y": -477,
-     "w": 1024,
-     "h": 1857
-    },
-    "past": "top,bottom"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 16,
-   "y": 348,
-   "w": 992,
-   "h": 992,
-   "ofShortSide": 0.97,
-   "ofHeight": 0.73,
-   "ofWidth": 0.97
+   "x": 257,
+   "y": 786,
+   "w": 508,
+   "h": 508,
+   "ofShortSide": 0.5,
+   "ofHeight": 0.37,
+   "ofWidth": 0.5
   },
   "bubbles": [],
   "banners": [],
@@ -6973,7 +6477,7 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 1445,
+   "scrollY": 1395,
    "at": 0
   },
   "cut": [
@@ -6983,7 +6487,7 @@
      "x": 0,
      "y": 0,
      "w": 1024,
-     "h": 2811
+     "h": 2761
     },
     "past": "bottom"
    }
@@ -6996,7 +6500,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 2811
+   "h": 2761
   },
   "phase": null
  },
@@ -7384,10 +6888,21 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 0,
+   "scrollY": 422,
    "at": 0
   },
-  "cut": [],
+  "cut": [
+   {
+    "el": "div#app",
+    "box": {
+     "x": 0,
+     "y": 0,
+     "w": 1024,
+     "h": 1788
+    },
+    "past": "bottom"
+   }
+  ],
   "scrollers": [],
   "board": null,
   "bubbles": [],
@@ -7396,7 +6911,7 @@
    "x": 0,
    "y": 0,
    "w": 1024,
-   "h": 1366
+   "h": 1788
   },
   "phase": null
  },
@@ -7461,7 +6976,7 @@
  "squads-end--phone-s-360x740": {
   "screen": "squads-end",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/squads/EVUVE?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/7C5TN?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 360,
    "h": 740
@@ -7487,7 +7002,7 @@
  "squads-end--phone-390x844": {
   "screen": "squads-end",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/squads/N9MDB?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/U2Y3Y?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 390,
    "h": 844
@@ -7513,7 +7028,7 @@
  "squads-end--phone-l-430x932": {
   "screen": "squads-end",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/squads/EYFZ7?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/SXQSR?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 430,
    "h": 932
@@ -7539,7 +7054,7 @@
  "squads-end--tablet-1024x1366": {
   "screen": "squads-end",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/4XE2Y?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/AKY8U?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7565,7 +7080,7 @@
  "squads-end--laptop-1366x768": {
   "screen": "squads-end",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/squads/34235?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/HC2XX?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1366,
    "h": 768
@@ -7591,7 +7106,7 @@
  "squads-end--wide-2048x1152": {
   "screen": "squads-end",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/squads/RAH6W?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/JJDGV?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 2048,
    "h": 1152
@@ -7617,7 +7132,7 @@
  "squads-game--phone-s-360x740": {
   "screen": "squads-game",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/squads/8DTMF?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/MSYRH?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 360,
    "h": 740
@@ -7657,7 +7172,7 @@
  "squads-game--phone-390x844": {
   "screen": "squads-game",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/squads/4ZKC7?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/JXQM9?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 390,
    "h": 844
@@ -7691,7 +7206,7 @@
  "squads-game--phone-l-430x932": {
   "screen": "squads-game",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/squads/GY9BS?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/PCJSJ?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 430,
    "h": 932
@@ -7725,7 +7240,7 @@
  "squads-game--tablet-1024x1366": {
   "screen": "squads-game",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/MXGNZ?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/M3BZT?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7738,13 +7253,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 14,
-   "y": 150,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "x": 25,
+   "y": 186,
+   "w": 972,
+   "h": 972,
+   "ofShortSide": 0.95,
+   "ofHeight": 0.71,
+   "ofWidth": 0.95
   },
   "bubbles": [],
   "banners": [],
@@ -7759,7 +7274,7 @@
  "squads-game--laptop-1366x768": {
   "screen": "squads-game",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/squads/2TPNH?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/KQZ47?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1366,
    "h": 768
@@ -7799,7 +7314,7 @@
  "squads-game--wide-2048x1152": {
   "screen": "squads-game",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/squads/F3CTS?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/S4SES?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 2048,
    "h": 1152
@@ -7833,7 +7348,7 @@
  "squads-party--phone-s-360x740": {
   "screen": "squads-party",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/?nolanding&debug&pool=ls6y8ekf",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsocclnw",
   "window": {
    "w": 360,
    "h": 740
@@ -7859,7 +7374,7 @@
  "squads-party--phone-390x844": {
   "screen": "squads-party",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/?nolanding&debug&pool=lszmbtq0",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsgobho4",
   "window": {
    "w": 390,
    "h": 844
@@ -7885,7 +7400,7 @@
  "squads-party--phone-l-430x932": {
   "screen": "squads-party",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/?nolanding&debug&pool=ls0y0lfz",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsftiqqh",
   "window": {
    "w": 430,
    "h": 932
@@ -7911,7 +7426,7 @@
  "squads-party--tablet-1024x1366": {
   "screen": "squads-party",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/?nolanding&debug&pool=lsastfju",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsy8uqq9",
   "window": {
    "w": 1024,
    "h": 1366
@@ -7937,7 +7452,7 @@
  "squads-party--laptop-1366x768": {
   "screen": "squads-party",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/?nolanding&debug&pool=ls3x6x9j",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsfgawvw",
   "window": {
    "w": 1366,
    "h": 768
@@ -7971,7 +7486,7 @@
  "squads-party--wide-2048x1152": {
   "screen": "squads-party",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/?nolanding&debug&pool=lstkyodt",
+  "url": "http://localhost:8788/?nolanding&debug&pool=lsqr43xm",
   "window": {
    "w": 2048,
    "h": 1152
@@ -8005,7 +7520,7 @@
  "squads-votes--phone-s-360x740": {
   "screen": "squads-votes",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/squads/8DTMF?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/MSYRH?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 360,
    "h": 740
@@ -8039,7 +7554,7 @@
  "squads-votes--phone-390x844": {
   "screen": "squads-votes",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/squads/4ZKC7?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/JXQM9?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 390,
    "h": 844
@@ -8073,7 +7588,7 @@
  "squads-votes--phone-l-430x932": {
   "screen": "squads-votes",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/squads/GY9BS?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/PCJSJ?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 430,
    "h": 932
@@ -8107,7 +7622,7 @@
  "squads-votes--tablet-1024x1366": {
   "screen": "squads-votes",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/MXGNZ?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/M3BZT?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -8121,12 +7636,12 @@
   "scrollers": [],
   "board": {
    "x": 14,
-   "y": 96,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "y": 70,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [],
   "banners": [],
@@ -8141,7 +7656,7 @@
  "squads-votes--laptop-1366x768": {
   "screen": "squads-votes",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/squads/2TPNH?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/KQZ47?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1366,
    "h": 768
@@ -8181,7 +7696,7 @@
  "squads-votes--wide-2048x1152": {
   "screen": "squads-votes",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/squads/F3CTS?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/S4SES?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 2048,
    "h": 1152
@@ -8215,7 +7730,7 @@
  "squads-watch--phone-s-360x740": {
   "screen": "squads-watch",
   "size": "phone-s-360x740",
-  "url": "http://localhost:8788/squads/EVUVE?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/7C5TN?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 360,
    "h": 740
@@ -8255,7 +7770,7 @@
  "squads-watch--phone-390x844": {
   "screen": "squads-watch",
   "size": "phone-390x844",
-  "url": "http://localhost:8788/squads/N9MDB?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/U2Y3Y?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 390,
    "h": 844
@@ -8289,7 +7804,7 @@
  "squads-watch--phone-l-430x932": {
   "screen": "squads-watch",
   "size": "phone-l-430x932",
-  "url": "http://localhost:8788/squads/EYFZ7?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/SXQSR?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 430,
    "h": 932
@@ -8323,7 +7838,7 @@
  "squads-watch--tablet-1024x1366": {
   "screen": "squads-watch",
   "size": "tablet-1024x1366",
-  "url": "http://localhost:8788/squads/4XE2Y?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/AKY8U?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1024,
    "h": 1366
@@ -8336,13 +7851,13 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 14,
-   "y": 150,
-   "w": 628,
-   "h": 628,
-   "ofShortSide": 0.61,
-   "ofHeight": 0.46,
-   "ofWidth": 0.61
+   "x": 25,
+   "y": 186,
+   "w": 972,
+   "h": 972,
+   "ofShortSide": 0.95,
+   "ofHeight": 0.71,
+   "ofWidth": 0.95
   },
   "bubbles": [],
   "banners": [],
@@ -8357,7 +7872,7 @@
  "squads-watch--laptop-1366x768": {
   "screen": "squads-watch",
   "size": "laptop-1366x768",
-  "url": "http://localhost:8788/squads/34235?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/HC2XX?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 1366,
    "h": 768
@@ -8397,7 +7912,7 @@
  "squads-watch--wide-2048x1152": {
   "screen": "squads-watch",
   "size": "wide-2048x1152",
-  "url": "http://localhost:8788/squads/RAH6W?nolanding&debug&clock=90,0,3,0",
+  "url": "http://localhost:8788/squads/JJDGV?nolanding&debug&clock=90,0,3,0",
   "window": {
    "w": 2048,
    "h": 1152
@@ -8814,15 +8329,17 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Eyes on your queen. She's in danger!",
+    "text": "Guard the queen!",
     "box": {
-     "x": 26,
+     "x": 88,
      "y": 561,
-     "w": 214,
-     "h": 47
+     "w": 152,
+     "h": 34
     },
     "overBoard": 0,
-    "overFigures": []
+    "overFigures": [
+     "canvas.gk-canvas"
+    ]
    }
   ],
   "banners": [],
@@ -8861,17 +8378,15 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Guard the queen!",
+    "text": "Eyes on your queen. She's in danger!",
     "box": {
-     "x": 128,
+     "x": 26,
      "y": 601,
-     "w": 152,
-     "h": 34
+     "w": 254,
+     "h": 47
     },
     "overBoard": 0,
-    "overFigures": [
-     "canvas.gk-canvas"
-    ]
+    "overFigures": []
    }
   ],
   "banners": [],
@@ -8899,28 +8414,26 @@
   "cut": [],
   "scrollers": [],
   "board": {
-   "x": 96,
-   "y": 121,
-   "w": 464,
-   "h": 464,
-   "ofShortSide": 0.45,
-   "ofHeight": 0.34,
-   "ofWidth": 0.45
+   "x": 14,
+   "y": 153,
+   "w": 996,
+   "h": 996,
+   "ofShortSide": 0.97,
+   "ofHeight": 0.73,
+   "ofWidth": 0.97
   },
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "Eyes on your queen. She's in danger!",
+    "text": "Guard the queen!",
     "box": {
-     "x": 710,
-     "y": 405,
-     "w": 250,
-     "h": 52
+     "x": 766,
+     "y": 1195,
+     "w": 152,
+     "h": 34
     },
     "overBoard": 0,
-    "overFigures": [
-     "canvas.gk-canvas"
-    ]
+    "overFigures": []
    }
   ],
   "banners": [],
@@ -8959,12 +8472,12 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "They're after your queen. Move her or shield her!",
+    "text": "Eyes on your queen. She's in danger!",
     "box": {
      "x": 1163,
-     "y": 468,
+     "y": 483,
      "w": 185,
-     "h": 81
+     "h": 66
     },
     "overBoard": 0,
     "overFigures": [
@@ -9008,12 +8521,12 @@
   "bubbles": [
    {
     "el": "div.gk-bubble",
-    "text": "They're after your queen. Move her or shield her!",
+    "text": "Your queen is under attack!",
     "box": {
      "x": 1796,
-     "y": 810,
+     "y": 839,
      "w": 178,
-     "h": 81
+     "h": 52
     },
     "overBoard": 0,
     "overFigures": [
@@ -9175,30 +8688,19 @@
   },
   "page": {
    "scrollX": 0,
-   "scrollY": 387,
+   "scrollY": 0,
    "at": 0
   },
-  "cut": [
-   {
-    "el": "div#app",
-    "box": {
-     "x": 0,
-     "y": 0,
-     "w": 1024,
-     "h": 1753
-    },
-    "past": "bottom"
-   }
-  ],
+  "cut": [],
   "scrollers": [],
   "board": {
-   "x": 16,
-   "y": 721,
-   "w": 992,
-   "h": 992,
-   "ofShortSide": 0.97,
-   "ofHeight": 0.73,
-   "ofWidth": 0.97
+   "x": 204,
+   "y": 681,
+   "w": 612,
+   "h": 612,
+   "ofShortSide": 0.6,
+   "ofHeight": 0.45,
+   "ofWidth": 0.6
   },
   "bubbles": [],
   "banners": [],

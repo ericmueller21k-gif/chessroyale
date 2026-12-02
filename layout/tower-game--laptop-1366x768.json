@@ -25,12 +25,12 @@
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "They're after your queen. Move her or shield her!",
+   "text": "Eyes on your queen. She's in danger!",
    "box": {
     "x": 1163,
-    "y": 468,
+    "y": 483,
     "w": 185,
-    "h": 81
+    "h": 66
    },
    "overBoard": 0,
    "overFigures": [

@@ -1,7 +1,7 @@
 {
  "screen": "crowd-match",
  "size": "laptop-1366x768",
- "url": "http://localhost:8788/lobby/K9MPH?nolanding&debug&pace=quick&pool=lsorumni",
+ "url": "http://localhost:8788/lobby/GF9S9?nolanding&debug&pace=quick&pool=lsdw4w72",
  "window": {
   "w": 1366,
   "h": 768
@@ -36,5 +36,5 @@
   "w": 1346,
   "h": 768
  },
- "phase": "play"
+ "phase": "watching"
 }

@@ -1,7 +1,7 @@
 {
  "screen": "squads-watch",
  "size": "phone-s-360x740",
- "url": "http://localhost:8788/squads/EVUVE?nolanding&debug&clock=90,0,3,0",
+ "url": "http://localhost:8788/squads/7C5TN?nolanding&debug&clock=90,0,3,0",
  "window": {
   "w": 360,
   "h": 740

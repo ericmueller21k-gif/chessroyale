@@ -1,7 +1,7 @@
 {
  "screen": "squads-watch",
  "size": "tablet-1024x1366",
- "url": "http://localhost:8788/squads/4XE2Y?nolanding&debug&clock=90,0,3,0",
+ "url": "http://localhost:8788/squads/AKY8U?nolanding&debug&clock=90,0,3,0",
  "window": {
   "w": 1024,
   "h": 1366
@@ -14,13 +14,13 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 14,
-  "y": 150,
-  "w": 628,
-  "h": 628,
-  "ofShortSide": 0.61,
-  "ofHeight": 0.46,
-  "ofWidth": 0.61
+  "x": 25,
+  "y": 186,
+  "w": 972,
+  "h": 972,
+  "ofShortSide": 0.95,
+  "ofHeight": 0.71,
+  "ofWidth": 0.95
  },
  "bubbles": [],
  "banners": [],

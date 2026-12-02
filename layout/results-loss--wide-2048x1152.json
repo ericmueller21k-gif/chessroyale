@@ -34,7 +34,7 @@
    },
    "overBoard": 0,
    "overFigures": [
-    "canvas.boss-char-sprite"
+    "canvas.fx-sprite"
    ]
   }
  ],

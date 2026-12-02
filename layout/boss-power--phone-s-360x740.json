@@ -22,20 +22,7 @@
   "ofHeight": 0.45,
   "ofWidth": 0.92
  },
- "bubbles": [
-  {
-   "el": "div.gk-bubble.fit1",
-   "text": "A boss? I've toppled taller towers.",
-   "box": {
-    "x": 26,
-    "y": 531,
-    "w": 209,
-    "h": 47
-   },
-   "overBoard": 0,
-   "overFigures": []
-  }
- ],
+ "bubbles": [],
  "banners": [],
  "main": {
   "x": 0,

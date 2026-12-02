@@ -25,15 +25,17 @@
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "Eyes on your queen. She's in danger!",
+   "text": "Guard the queen!",
    "box": {
-    "x": 26,
+    "x": 88,
     "y": 561,
-    "w": 214,
-    "h": 47
+    "w": 152,
+    "h": 34
    },
    "overBoard": 0,
-   "overFigures": []
+   "overFigures": [
+    "canvas.gk-canvas"
+   ]
   }
  ],
  "banners": [],

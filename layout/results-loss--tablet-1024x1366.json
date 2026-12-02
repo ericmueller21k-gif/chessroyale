@@ -8,30 +8,19 @@
  },
  "page": {
   "scrollX": 0,
-  "scrollY": 491,
+  "scrollY": 0,
   "at": 0
  },
- "cut": [
-  {
-   "el": "div#app",
-   "box": {
-    "x": 0,
-    "y": 0,
-    "w": 1024,
-    "h": 1857
-   },
-   "past": "bottom"
-  }
- ],
+ "cut": [],
  "scrollers": [],
  "board": {
-  "x": 16,
-  "y": 825,
-  "w": 992,
-  "h": 992,
-  "ofShortSide": 0.97,
-  "ofHeight": 0.73,
-  "ofWidth": 0.97
+  "x": 257,
+  "y": 786,
+  "w": 508,
+  "h": 508,
+  "ofShortSide": 0.5,
+  "ofHeight": 0.37,
+  "ofWidth": 0.5
  },
  "bubbles": [
   {
@@ -39,13 +28,13 @@
    "text": "Snap! I win!",
    "box": {
     "x": 356,
-    "y": 182,
+    "y": 168,
     "w": 134,
     "h": 37
    },
    "overBoard": 0,
    "overFigures": [
-    "canvas.boss-char-sprite"
+    "canvas.fx-sprite"
    ]
   }
  ],

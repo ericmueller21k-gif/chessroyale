@@ -1,7 +1,7 @@
 {
  "screen": "crowd-lobby",
  "size": "tablet-1024x1366",
- "url": "http://localhost:8788/lobby/3VV83?nolanding&debug&pace=quick&pool=lsf3ho3t",
+ "url": "http://localhost:8788/lobby/ZRDSN?nolanding&debug&pace=quick&pool=lskmefrk",
  "window": {
   "w": 1024,
   "h": 1366
@@ -12,7 +12,13 @@
   "at": 0
  },
  "cut": [],
- "scrollers": [],
+ "scrollers": [
+  {
+   "el": "div.qrow",
+   "hidesY": 0,
+   "hidesX": 393
+  }
+ ],
  "board": null,
  "bubbles": [],
  "banners": [],

@@ -14,38 +14,36 @@
  "cut": [],
  "scrollers": [],
  "board": {
-  "x": 96,
-  "y": 121,
-  "w": 464,
-  "h": 464,
-  "ofShortSide": 0.45,
-  "ofHeight": 0.34,
-  "ofWidth": 0.45
+  "x": 14,
+  "y": 153,
+  "w": 996,
+  "h": 996,
+  "ofShortSide": 0.97,
+  "ofHeight": 0.73,
+  "ofWidth": 0.97
  },
  "bubbles": [
   {
-   "el": "div.gk-bubble",
-   "text": "Every crowd needs a champion. Today, I'm yours.",
+   "el": "div.gk-bubble.leaving",
+   "text": "My sword remembers every boss it has met.",
    "box": {
-    "x": 710,
-    "y": 391,
-    "w": 250,
-    "h": 66
+    "x": 566,
+    "y": 1195,
+    "w": 352,
+    "h": 34
    },
    "overBoard": 0,
-   "overFigures": [
-    "canvas.gk-canvas"
-   ]
+   "overFigures": []
   }
  ],
  "banners": [
   {
    "el": "div.fight-banner.king-cut",
    "box": {
-    "x": 96,
-    "y": 121,
-    "w": 464,
-    "h": 464
+    "x": 14,
+    "y": 153,
+    "w": 996,
+    "h": 996
    }
   }
  ],

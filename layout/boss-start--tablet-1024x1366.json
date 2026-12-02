@@ -11,42 +11,29 @@
   "scrollY": 0,
   "at": 0
  },
- "cut": [
-  {
-   "el": "canvas.boss-char-sprite",
-   "box": {
-    "x": -19,
-    "y": 486,
-    "w": 105,
-    "h": 104
-   },
-   "past": "left"
-  }
- ],
+ "cut": [],
  "scrollers": [],
  "board": {
-  "x": 96,
-  "y": 121,
-  "w": 464,
-  "h": 464,
-  "ofShortSide": 0.45,
-  "ofHeight": 0.34,
-  "ofWidth": 0.45
+  "x": 14,
+  "y": 153,
+  "w": 996,
+  "h": 996,
+  "ofShortSide": 0.97,
+  "ofHeight": 0.73,
+  "ofWidth": 0.97
  },
  "bubbles": [
   {
    "el": "div.gk-bubble",
-   "text": "Steel's ready. Say the word.",
+   "text": "Courage. I fight beside you.",
    "box": {
-    "x": 710,
-    "y": 405,
-    "w": 250,
-    "h": 52
+    "x": 678,
+    "y": 1195,
+    "w": 240,
+    "h": 34
    },
    "overBoard": 0,
-   "overFigures": [
-    "canvas.gk-canvas"
-   ]
+   "overFigures": []
   }
  ],
  "banners": [],
