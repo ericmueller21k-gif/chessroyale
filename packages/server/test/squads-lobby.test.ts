@@ -546,7 +546,8 @@ describe("squads lobby: rewards", () => {
     L.core.message(b, { t: "leave" });
     expect(L.last(b, "left")).toMatchObject({ how: "resigned", result: { placement: 5, players: 8 } });
     const bo = L.core.takeRewards();
-    // (Queued with its time: it waits a moment for any of his picks still with fair play's judge, squads-do.ts writeRewardQueue.)
+    // (Queued with its time: it waits a moment for any of his picks still with fair play's judge, squads-do.ts writeRewardQueue; and
+    // it's the time it was decided: its result's and its Squads rank's, never a retry's. Mode ranks PR 4.)
     expect(bo).toEqual([{ playerId: b, userId: "ub", squadId: expect.any(Number), placement: 5, coins: 0, crates: 0, recorded: true, moves: 0, playMs: 0, resigned: true, queuedAt: L.now }]);
     L.runUntil(() => L.core.record.phase === "results", 3 * 3_600_000, "the results");
     const rewards = L.core.takeRewards();

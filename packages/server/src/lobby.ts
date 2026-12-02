@@ -4619,10 +4619,14 @@ export class LobbyCore {
   /**
    * The mode ranks (PR 3): a person's 50 v 50 record as the Durable Object read it when they took their seat (lobby-do.ts; only in a
    * public 50 v 50 while the ranks are recorded). Kept once, from their first seat; never a practice seat's (a tester's power-ups).
+   * Checked again here, after the Durable Object's read (#1111's review, N2): only while the match hasn't begun (a seat taken as it
+   * starts keeps none), and one record per account (two first hellos of one account at once, two tabs, keep the first).
    */
   keepModeSeat(playerId: string, seat: ModeSeat | null): void {
     const h = this.human(playerId);
-    if (!seat || !h || h.practice || this.r.modes?.[playerId]) return;
+    if (!seat || !h || h.practice || this.r.phase !== "lobby" || this.r.modes?.[playerId]) return;
+    const account = this.r.accounts?.[playerId];
+    if (account && Object.entries(this.r.accounts ?? {}).some(([pid, uid]) => uid === account && this.r.modes?.[pid])) return;
     (this.r.modes ??= {})[playerId] = seat;
   }
 
