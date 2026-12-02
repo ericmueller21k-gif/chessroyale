@@ -261,3 +261,6 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **New accounts meet new accounts first, and that stays (Eric, Dec 2, a standing rule).** The sim showed honest newcomers meet more smurfs and fresh cheaters (busy queue: 5% -> 16% smurfs in their first 10 games). Eric: established players who like the game shouldn't be punished by constant new accounts; newcomers play a few, maybe meet a cheater, and get out of that pool. Don't propose dropping it again.
 
 - **Watch review branches too (Dec 2 lesson).** A reviewer finishing doesn't wake the director: the AntiCheat review sat done for 3.5 h unnoticed. When starting any reviewer, start a background watcher on `git ls-remote origin refs/heads/review/<name>` in the same step.
+
+- **AntiCheat keeps going (Eric, Dec 2 morning):** "keep investing in the anti-cheat further until it's more polished ... as long as it's continuing to find improvements and it's working, then continue on." Work through Fable's whole-AntiCheat list (review/fable-anticheat-whole) in rounds, each measured; stop a line of work when it stops finding improvements.
+- **Canada/Quebec extras: not before launch (Eric, Dec 2):** no postal address/phone on Contact, no Quebec French requirement; act only if a province asks after launch.
