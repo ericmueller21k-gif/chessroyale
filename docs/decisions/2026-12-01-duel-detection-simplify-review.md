@@ -31,3 +31,10 @@ The director's calls, as built:
 
 The fixes are on `claude/duel-detection-simplify-fixes`, cut from #1127's head so it fast-forwards #1127's branch (the helper didn't push
 to a PR it didn't open).
+
+**The delta review** (`review/duel-detection-simplify-delta`). **D1:** the engines start before the per-side catch (`HumanWork.start`),
+so an engine that won't load idles the loop and charges no side; only a 400 is posted again as failed (a network error, a 5xx or a 409
+isn't held against the side). **D2:** the sweep leaves out reported games and the games of a player at watch or review, whatever tier
+their side stored, by the deep list's own test; a report or a case can come after the game settled. **N-b:** its last statement
+touches only rows whose every waiting side was at tier 2 or 3. **N-a:** the sim's method text says the deep read replaces the devices'
+within the range.

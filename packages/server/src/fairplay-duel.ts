@@ -989,19 +989,23 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
 /**
  * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
  * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
- * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and a
- * watched or reviewed player's (tiers 0 and 1) wait until they're read. Three statements a run.
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and the games
+ * of a player at watch or review wait until they're read, whatever tier their side stored (a report or a case can come after the game
+ * settled: the delta review's D2; the same test as the deep list's first query). Three statements a run; the last touches only rows whose
+ * every waiting side was at tier 2 or 3 (N-b).
  */
 export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
   for (const c of ["w", "b"] as const) {
     await sql.run(
-      `UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want', '$.${c}.t')
-       WHERE server_wait > 0 AND ended_at < ? AND json_extract(checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(checked, '$.${c}.t'), 3) >= 2`,
+      `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
+       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch'))`,
       before,
     );
   }
-  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND ended_at < ?`, before);
+  await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 2 AND ended_at < ?`, before);
 }
 
 /**

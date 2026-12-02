@@ -469,6 +469,26 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
+  it("D2 (the #1127 delta review): a game reported after it settled, or a player at watch or review, keeps waiting past waitDays", async () => {
+    const s = await setup();
+    const cat = (await createGuest(s.sql, T0, "Cat")).user;
+    const dan = (await createGuest(s.sql, T0, "Dan")).user;
+    const a = await agreed(s, line(150), T0, { w: human, b: human });
+    // (Bob reports Ann two hours after the game settled: her side's stored tier is still 2.)
+    expect(await reportPlayer(s.sql, s.bob, s.ann.id, "Cheating", a.slice(0, 5), T0 + 2 * 60 * MIN)).toMatchObject({ ok: true });
+    expect((await side(s.sql, a, "w")).t).toBe(2);
+    // (A person puts Cat at watch after her game settled.)
+    const id = await s.play(line(151), T0, { w: cat.id, b: dan.id });
+    const r = reports(line(151), { w: human, b: human });
+    await post(s.sql, cat, id, r, T0 + MIN);
+    await post(s.sql, dan, id, r, T0 + MIN);
+    expect(await decide(s.sql, cat.id, "watch", "admin", "a person's look", T0 + 3 * 60 * MIN)).toMatchObject({ ok: true });
+    await duelRun(s.sql, T0 + FAIRPLAY.duel.deep.waitDays * 86_400_000 + MIN);
+    expect((await side(s.sql, a, "w")).want).toBeDefined();
+    expect((await side(s.sql, id, "w")).want).toBeDefined();
+    expect((await residentsDeepList(s.sql, 20, T0 + FAIRPLAY.duel.deep.waitDays * 86_400_000 + 2 * MIN)).sides.map((x) => `${x.game}:${x.side}`)).toEqual(expect.arrayContaining([`${a}:w`, `${id}:w`]));
+  });
+
   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {
     const s = await setup();
     const { sql, d1 } = s;

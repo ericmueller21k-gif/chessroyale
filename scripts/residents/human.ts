@@ -35,9 +35,12 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
 
 /**
  * The work one pass does beside the server: pricing a side (Maia, and the judge for its unscored moves) and reading a deep side (the full
- * network and Maia). Each throws when it can't, and `reset` drops the engines after a throw. The loop's are real; a test's stand in.
+ * network and Maia). `start` readies the engines a kind of work needs; it runs outside the per-side catch, so an engine that won't start
+ * goes to the loop's catch, which idles and posts nothing (the #1127 delta review's D1: a side is never charged for our own engine). Each
+ * work throws when it can't do that side, and `reset` drops the engines after a throw. The loop's are real; a test's stand in.
  */
 export interface HumanWork {
+  start(kind: "price" | "deep"): Promise<void>;
   price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
   deep(ask: DeepAsk): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]> }>;
   reset(what: "maia" | "deep" | "all"): void;
@@ -46,9 +49,10 @@ export interface HumanWork {
 /**
  * One pass: the sides waiting to be priced, then, when it priced nothing (none listed, or every one listed failed or was tried lately),
  * one side of the deep check (the #1127 review's M1: a side Maia can't price is listed last and stays listed, so waiting for an empty
- * list stopped the deep check for good). A deep post the server doesn't take (anything but 200) is posted again as failed, so the
- * server lists it after the rest and stops after `deep.failTries`. `tried`: what was asked lately (not again before RETRY_MS). Whether
- * it did anything.
+ * list stopped the deep check for good). A deep post the server refuses as malformed (400) is posted again as failed, so the server
+ * lists it after the rest and stops after `deep.failTries`; any other answer (a network error, a 5xx, a 409 for a side no longer waiting)
+ * isn't held against the side (the delta review's D1). `tried`: what was asked lately (not again before RETRY_MS). Whether it did
+ * anything. Throws when an engine won't start (the loop idles).
  */
 export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, work: HumanWork, tried: Map<string, number>, slot = 0, slots = 1): Promise<boolean> {
   let priced = false;
@@ -64,6 +68,7 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
     // (Priced already and still listed: the server refused part of it. Not again before RETRY_MS.)
     if (tried.has(key)) continue;
     tried.set(key, now);
+    await work.start("price");
     const t = Date.now();
     let prices: Record<string, [number, number, number]>;
     try {
@@ -94,6 +99,7 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
       const key = `${ask.game}:${ask.side}:d:${ask.level}`;
       if (tried.has(key)) continue;
       tried.set(key, Date.now());
+      await work.start("deep");
       const t = Date.now();
       const failed = { game: ask.game, side: ask.side, level: ask.level, failed: true };
       let body: Record<string, unknown>;
@@ -109,8 +115,8 @@ export async function humanPass(api: Pick<Api, "request">, world: JudgeWorld, wo
       if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/deep");
       if (p.status !== 200) {
         world.error(`deep-${p.status}`);
-        // (Refused, a 400 or 409: counted as a failure, so it doesn't come back first on every pass.)
-        if (body !== failed) await api.request("POST", "/api/admin/residents/deep", { admin: true, body: failed });
+        // (Refused as malformed: counted as a failure, so it doesn't come back first on every pass.)
+        if (p.status === 400 && body !== failed) await api.request("POST", "/api/admin/residents/deep", { admin: true, body: failed });
       }
       deepStats.sides++;
       deepStats.plies += ask.plies.length;
@@ -136,16 +142,17 @@ export async function humanLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
     return eng.maia!;
   };
   const work: HumanWork = {
-    async price(ask) {
-      const m = await maiaReady();
+    async start(kind) {
+      await maiaReady();
       // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
-      const judge = (eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }));
-      return priceSide(m, ask, judge);
+      if (kind === "price") eng.judge ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
+      else eng.deep ??= await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD);
+    },
+    async price(ask) {
+      return priceSide(eng.maia!, ask, eng.judge);
     },
     async deep(ask) {
-      const m = await maiaReady();
-      const deep = (eng.deep ??= await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD));
-      return deepSide(m, deep, ask);
+      return deepSide(eng.maia!, eng.deep!, ask);
     },
     reset(what) {
       if (what !== "deep") {

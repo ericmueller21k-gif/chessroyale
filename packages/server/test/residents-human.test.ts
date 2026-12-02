@@ -103,7 +103,10 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
   const world = { stopping: () => false, error: () => {}, log: () => {}, paused: () => {} };
   const side = { game: "G1", side: "w", level: 1800, moves: ["e2e4"], plies: [{ ply: 8, near: [], good: [] }] } as unknown as HumanAsk;
   const deepSide = { game: "G2", side: "b", level: 1800, moves: ["e2e4"], plies: [{ ply: 9, best: null, group: [] }] };
-  const work = (priceFails: boolean) => ({
+  const work = (priceFails: boolean, startFails = false) => ({
+    start: async () => {
+      if (startFails) throw new Error("Maia didn't load");
+    },
     price: async () => {
       if (priceFails) throw new Error("Maia couldn't");
       return { "8": [0.5, 0.3, 0.5] as [number, number, number] };
@@ -123,12 +126,28 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
     expect(ok.calls.some((c) => c.path.startsWith("/api/admin/residents/deep"))).toBe(false);
   });
 
-  it("M1: a deep post the server refuses is posted again as failed, so it's listed after the rest", async () => {
-    const { api, calls } = server([], [deepSide], 409);
+  it("M1: a deep post the server refuses as malformed (400) is posted again as failed, so it's listed after the rest", async () => {
+    const { api, calls } = server([], [deepSide], 400);
     await humanPass(api, world, work(false), new Map());
     const posts = calls.filter((c) => c.method === "POST" && c.path === "/api/admin/residents/deep").map((c) => c.body as { failed?: boolean; scores?: object });
     expect(posts).toHaveLength(2);
     expect(posts[0]!.scores).toBeDefined();
     expect(posts[1]).toEqual({ game: "G2", side: "b", level: 1800, failed: true });
+  });
+
+  it("D1 (the #1127 delta review): any other refusal (a network error, a 5xx, a 409) isn't held against the side", async () => {
+    for (const status of [0, 409, 500, 503]) {
+      const { api, calls } = server([], [deepSide], status);
+      await humanPass(api, world, work(false), new Map());
+      expect(calls.filter((c) => c.method === "POST" && c.path === "/api/admin/residents/deep")).toHaveLength(1);
+    }
+  });
+
+  it("D1: an engine that won't start posts nothing (the loop idles); no side is charged for it", async () => {
+    for (const [human, deep] of [[[side], []], [[], [deepSide]]] as const) {
+      const { api, calls } = server([...human], [...deep]);
+      await expect(humanPass(api, world, work(false, true), new Map())).rejects.toThrow("Maia didn't load");
+      expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    }
   });
 });
