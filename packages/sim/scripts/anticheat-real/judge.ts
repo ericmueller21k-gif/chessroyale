@@ -16,18 +16,52 @@
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts extract pre|marked    # that batch's sides, put first in sides.jsonl
  *   npx tsx packages/sim/scripts/anticheat-real/judge.ts run <slot> <slots>
  */
-import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { createGunzip } from "node:zlib";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
+import { createGunzip, gunzipSync } from "node:zlib";
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { Chess } from "chess.js";
-import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, duelAnchor, glickoUpdate } from "@chessroyale/core";
-import { HumanUciEngine, runQuickJob, type UciEngine } from "@chessroyale/chess";
+import {
+  DEFAULT_SETTINGS,
+  FAIRPLAY,
+  RANKED_1V1,
+  duelAnchor,
+  glickoUpdate,
+} from "@chessroyale/core";
+import {
+  HumanUciEngine,
+  runQuickJob,
+  type UciEngine,
+} from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
-import { duelJudgeJob, duelJudgePlies, duelMoveFromReport, duelPositions, type DuelScored } from "@chessroyale/chess/duel";
+import {
+  duelJudgeJob,
+  duelJudgePlies,
+  duelMoveFromReport,
+  duelPositions,
+  type DuelScored,
+} from "@chessroyale/chess/duel";
 import { maiaProcess } from "../../src/maia-process.ts";
 import { priceSide } from "../../../../scripts/residents/human-price.ts";
-import { CACHE, MONTH, fnv1a, groupOf, speedOf, splitOf, type GameRec, type Group, type Speed } from "./common.ts";
+import {
+  CACHE,
+  MONTH,
+  ROOT,
+  fnv1a,
+  groupOf,
+  speedOf,
+  splitOf,
+  type GameRec,
+  type Group,
+  type Speed,
+} from "./common.ts";
 import type { Label, PlayerTotals } from "./labels.ts";
 
 /** Games a side's player is read over, and the fewest a clean or a marked player needs. */
@@ -101,8 +135,13 @@ export interface Judged {
   lv?: number[];
 }
 
-const mainSpeed = (p: PlayerTotals): Speed => (["blitz", "rapid", "bullet"] as const).reduce((a, s) => (p.speed[s] > p.speed[a] ? s : a), "blitz" as Speed);
-export const bandOf = (r: number): number => BANDS.findIndex((b, i) => r >= b && r < BANDS[i + 1]!);
+const mainSpeed = (p: PlayerTotals): Speed =>
+  (["blitz", "rapid", "bullet"] as const).reduce(
+    (a, s) => (p.speed[s] > p.speed[a] ? s : a),
+    "blitz" as Speed,
+  );
+export const bandOf = (r: number): number =>
+  BANDS.findIndex((b, i) => r >= b && r < BANDS[i + 1]!);
 
 /**
  * `select pre` (before the labels): players with 30+ games in their main speed, `PER_BAND` a rating band (the middle of their month's
@@ -111,12 +150,28 @@ export const bandOf = (r: number): number => BANDS.findIndex((b, i) => r >= b &&
  */
 const TITLED = Number(process.env.TITLED ?? 60);
 function select(mode: string): void {
-  const players = JSON.parse(readFileSync(CACHE + "players.json", "utf8")) as Record<string, PlayerTotals>;
+  const players = JSON.parse(
+    readFileSync(CACHE + "players.json", "utf8"),
+  ) as Record<string, PlayerTotals>;
   const file = CACHE + "sample.json";
-  const picks: SamplePick[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  const picks: SamplePick[] = existsSync(file)
+    ? JSON.parse(readFileSync(file, "utf8"))
+    : [];
   const have = new Set(picks.map((p) => p.key));
   const add: SamplePick[] = [];
-  const pickOf = (key: string, p: PlayerTotals, group: Group, title: string): SamplePick => ({ key, group, split: splitOf(key), speed: mainSpeed(p), band: bandOf((p.rmin + p.rmax) / 2), title });
+  const pickOf = (
+    key: string,
+    p: PlayerTotals,
+    group: Group,
+    title: string,
+  ): SamplePick => ({
+    key,
+    group,
+    split: splitOf(key),
+    speed: mainSpeed(p),
+    band: bandOf((p.rmin + p.rmax) / 2),
+    title,
+  });
   if (mode === "pre") {
     const bands: SamplePick[][] = BANDS.slice(0, -1).map(() => []);
     const titled: SamplePick[] = [];
@@ -126,28 +181,52 @@ function select(mode: string): void {
       if (p.title && p.title !== "LM") titled.push(pick);
       else bands[pick.band]!.push(pick);
     }
-    const order = (a: SamplePick, b: SamplePick) => fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick");
+    const order = (a: SamplePick, b: SamplePick) =>
+      fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick");
     for (const b of bands) add.push(...b.sort(order).slice(0, PER_BAND));
     add.push(...titled.sort(order).slice(0, TITLED));
-    console.log(`available with ${CLEAN_MIN}+ games by band: ${bands.map((b) => b.length).join(" / ")}; titled ${titled.length}`);
+    console.log(
+      `available with ${CLEAN_MIN}+ games by band: ${bands.map((b) => b.length).join(" / ")}; titled ${titled.length}`,
+    );
   } else if (mode === "marked") {
-    const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+    const labels = JSON.parse(
+      readFileSync(CACHE + "labels.json", "utf8"),
+    ) as Record<string, Label>;
     for (const [key, l] of Object.entries(labels)) {
       const p = players[key];
       const group = groupOf(l);
-      if (!p || have.has(key) || (group !== "gone" && group !== "marked") || p.speed[mainSpeed(p)] < MARKED_MIN) continue;
+      if (
+        !p ||
+        have.has(key) ||
+        (group !== "gone" && group !== "marked") ||
+        p.speed[mainSpeed(p)] < MARKED_MIN
+      )
+        continue;
       add.push(pickOf(key, p, group, p.title || l.title));
     }
     // (Marked and gone first: the cleanest label. Marked players still seen: at most MARKED_SEEN_MAX in the whole sample.)
-    add.sort((a, b) => (a.group === b.group ? fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick") : a.group === "gone" ? -1 : 1));
-    const room = Math.max(0, Number(process.env.MARKED_SEEN_MAX ?? Infinity) - picks.filter((p) => p.group === "marked").length);
+    add.sort((a, b) =>
+      a.group === b.group
+        ? fnv1a(a.key + "#pick") - fnv1a(b.key + "#pick")
+        : a.group === "gone"
+          ? -1
+          : 1,
+    );
+    const room = Math.max(
+      0,
+      Number(process.env.MARKED_SEEN_MAX ?? Infinity) -
+        picks.filter((p) => p.group === "marked").length,
+    );
     let taken = 0;
-    for (let i = 0; i < add.length; ) if (add[i]!.group === "marked" && taken++ >= room) add.splice(i, 1);
-    else i++;
+    for (let i = 0; i < add.length; )
+      if (add[i]!.group === "marked" && taken++ >= room) add.splice(i, 1);
+      else i++;
   } else throw new Error("select pre | select marked");
   writeFileSync(file, JSON.stringify([...picks, ...add]));
   writeFileSync(CACHE + `sample-${mode}.json`, JSON.stringify(add));
-  console.log(`select ${mode}: ${add.length} players added (${picks.length + add.length} in all)`);
+  console.log(
+    `select ${mode}: ${add.length} players added (${picks.length + add.length} in all)`,
+  );
 }
 
 async function* games(): AsyncGenerator<GameRec> {
@@ -155,7 +234,10 @@ async function* games(): AsyncGenerator<GameRec> {
     .filter((f) => /^games-\d+\.jsonl\.gz$/.test(f))
     .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
   for (const f of files) {
-    const rl = createInterface({ input: createReadStream(CACHE + f).pipe(createGunzip()), crlfDelay: Infinity });
+    const rl = createInterface({
+      input: createReadStream(CACHE + f).pipe(createGunzip()),
+      crlfDelay: Infinity,
+    });
     for await (const line of rl) if (line) yield JSON.parse(line) as GameRec;
   }
 }
@@ -175,7 +257,9 @@ function toUci(san: string[]): string[] | null {
 }
 
 async function extract(mode: string): Promise<void> {
-  const picks = JSON.parse(readFileSync(CACHE + `sample-${mode}.json`, "utf8")) as SamplePick[];
+  const picks = JSON.parse(
+    readFileSync(CACHE + `sample-${mode}.json`, "utf8"),
+  ) as SamplePick[];
   const want = new Map(picks.map((p) => [p.key, p]));
   // Every game of theirs in their main speed, in time order (the anchor needs their rating 50 games before).
   const seq = new Map<string, { rec: GameRec; side: "w" | "b" }[]>();
@@ -193,7 +277,9 @@ async function extract(mode: string): Promise<void> {
   const out: string[] = [];
   // A new account (made in the month) is read as HunChess reads one: its deviation from `startRd`, narrowed game by game as Glicko does
   // (core glickoUpdate); everyone else's settled (`minRd`).
-  const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+  const labels = JSON.parse(
+    readFileSync(CACHE + "labels.json", "utf8"),
+  ) as Record<string, Label>;
   const monthStart = Date.parse(`${MONTH}-01T00:00:00Z`);
   const R = RANKED_1V1.rating;
   for (const [key, list] of seq) {
@@ -202,54 +288,87 @@ async function extract(mode: string): Promise<void> {
     const isNew = (labels[key]?.created ?? 0) >= monthStart;
     let rdNow: number = isNew ? R.startRd : R.minRd;
     // (A marked player's first MARKED_GAMES: catch within 10 games is what's asked; a clean player's first GAMES.)
-    list.slice(0, p.group === "clean" ? GAMES : p.group === "gone" ? MARKED_GAMES : MARKED_SEEN_GAMES).forEach(({ rec, side }, n) => {
-      const uci = toUci(rec[11].split(" "));
-      if (!uci) return;
-      const inc = Number(rec[2].split("+")[1]);
-      const base = Number(rec[2].split("+")[0]);
-      const clk = rec[12];
-      const think: number[] = [];
-      const clock: number[] = [];
-      for (let i = 0; i < clk.length; i++) {
-        const before = i >= 2 ? clk[i - 2]! : base;
-        clock.push(before);
-        think.push(Math.max(0, Math.round((before - clk[i]! + (i >= 2 ? inc : 0)) * 1000)));
-      }
-      const rating = side === "w" ? rec[5] : rec[6];
-      const thenRec = n >= FAIRPLAY.duel.human.anchor.games ? list[n - FAIRPLAY.duel.human.anchor.games]! : null;
-      const then = thenRec ? (thenRec.side === "w" ? thenRec.rec[5] : thenRec.rec[6]) : null;
-      const rd = rdNow;
-      const a = duelAnchor({ r: rating, rd }, then === null ? null : { r: then, rd: R.minRd });
-      const s: Side = {
-        key,
-        group: p.group,
-        split: p.split,
-        title: p.title,
-        g: rec[0],
-        at: rec[1],
-        tc: rec[2],
-        side,
-        n,
-        rating,
-        opp: side === "w" ? rec[6] : rec[5],
-        score: side === "w" ? rec[9] : 1 - rec[9],
-        then,
-        level: a.level,
-        above: a.above,
-        rd,
-        moves: uci,
-        think,
-        clock,
-        ev: rec[13],
-        term: rec[10],
-      };
-      out.push(JSON.stringify(s));
-      if (isNew) rdNow = glickoUpdate({ rating, rd: rdNow }, { rating: s.opp, rd: R.minRd }, s.score).rd;
-    });
+    list
+      .slice(
+        0,
+        p.group === "clean"
+          ? GAMES
+          : p.group === "gone"
+            ? MARKED_GAMES
+            : MARKED_SEEN_GAMES,
+      )
+      .forEach(({ rec, side }, n) => {
+        const uci = toUci(rec[11].split(" "));
+        if (!uci) return;
+        const inc = Number(rec[2].split("+")[1]);
+        const base = Number(rec[2].split("+")[0]);
+        const clk = rec[12];
+        const think: number[] = [];
+        const clock: number[] = [];
+        for (let i = 0; i < clk.length; i++) {
+          const before = i >= 2 ? clk[i - 2]! : base;
+          clock.push(before);
+          think.push(
+            Math.max(
+              0,
+              Math.round((before - clk[i]! + (i >= 2 ? inc : 0)) * 1000),
+            ),
+          );
+        }
+        const rating = side === "w" ? rec[5] : rec[6];
+        const thenRec =
+          n >= FAIRPLAY.duel.human.anchor.games
+            ? list[n - FAIRPLAY.duel.human.anchor.games]!
+            : null;
+        const then = thenRec
+          ? thenRec.side === "w"
+            ? thenRec.rec[5]
+            : thenRec.rec[6]
+          : null;
+        const rd = rdNow;
+        const a = duelAnchor(
+          { r: rating, rd },
+          then === null ? null : { r: then, rd: R.minRd },
+        );
+        const s: Side = {
+          key,
+          group: p.group,
+          split: p.split,
+          title: p.title,
+          g: rec[0],
+          at: rec[1],
+          tc: rec[2],
+          side,
+          n,
+          rating,
+          opp: side === "w" ? rec[6] : rec[5],
+          score: side === "w" ? rec[9] : 1 - rec[9],
+          then,
+          level: a.level,
+          above: a.above,
+          rd,
+          moves: uci,
+          think,
+          clock,
+          ev: rec[13],
+          term: rec[10],
+        };
+        out.push(JSON.stringify(s));
+        if (isNew)
+          rdNow = glickoUpdate(
+            { rating, rd: rdNow },
+            { rating: s.opp, rd: R.minRd },
+            s.score,
+          ).rd;
+      });
   }
   // (A fixed random order of players, so every slot's share and any partial run are spread over the groups and bands.)
   const order = (l: string) => fnv1a((JSON.parse(l) as Side).key + "#run");
-  out.sort((a, b) => order(a) - order(b) || (JSON.parse(a) as Side).n - (JSON.parse(b) as Side).n);
+  out.sort(
+    (a, b) =>
+      order(a) - order(b) ||
+      (JSON.parse(a) as Side).n - (JSON.parse(b) as Side).n,
+  );
   // (A later batch goes first: the marked players are the scarcer and the more telling. The judging skips what's done, in any file.)
   const file = CACHE + "sides.jsonl";
   const before = existsSync(file) ? readFileSync(file, "utf8") : "";
@@ -260,19 +379,118 @@ async function extract(mode: string): Promise<void> {
 const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
 /** Maia's chance of `move` from her 20 likeliest (past them: what's left shared out over the other legal moves). */
-export function maiaChance(top: readonly { move: string; p: number }[], move: string, legal: number): number {
+export function maiaChance(
+  top: readonly { move: string; p: number }[],
+  move: string,
+  legal: number,
+): number {
   const hit = top.find((c) => c.move === move);
   if (hit) return hit.p;
   const left = Math.max(0, 1 - top.reduce((t, c) => t + c.p, 0));
   return Math.max(1e-5, left / Math.max(1, legal - top.length));
 }
 
+/** One side's plies judged and priced (the judge's own job, then Maia at the side's level): what `run` and `batch` write. */
+async function judgeSide(
+  side: Pick<Side, "side" | "level" | "moves">,
+  engine: UciEngine,
+  maiaReady: () => Promise<HumanUciEngine>,
+): Promise<Judged[]> {
+  const parity = side.side === "w" ? 0 : 1;
+  const fens = duelPositions(side.moves);
+  const out: Judged[] = [];
+  for (const ply of duelJudgePlies(side.moves)) {
+    if (ply % 2 !== parity) continue;
+    const fen = fens[ply]!;
+    const move = side.moves[ply]!;
+    const pre = await engine.topMovesAt(fen, 1, PRE_NODES);
+    const e = pre[0]?.expected;
+    if (e !== undefined && (e >= PRE_DECIDED || e <= 1 - PRE_DECIDED)) {
+      out.push({ ply, decided: true });
+      continue;
+    }
+    const report = await runQuickJob(engine, duelJudgeJob(fen, move, ply));
+    const m = duelMoveFromReport(
+      fen,
+      move,
+      ply,
+      ply > 0 ? side.moves[ply - 1]! : null,
+      report,
+    );
+    if (!m) continue;
+    const scores = [...report.top, ...(report.extra ?? [])].map(
+      (x) => [x.move, r4(x.expected)] as [string, number],
+    );
+    out.push({ ply, m, scores });
+  }
+  // Maia at the side's level: the game's own pricing (priceSide), and her 20 likeliest there (the same answer: asked once).
+  const mm = await maiaReady();
+  const seen = new Map<
+    string,
+    Awaited<ReturnType<HumanUciEngine["candidates"]>>
+  >();
+  const once: Pick<HumanUciEngine, "candidates"> = {
+    candidates: async (
+      fen: string,
+      rating: number,
+      allowed: readonly string[] | null,
+      opts: {
+        temperature: number;
+        topP: number;
+        multipv: number;
+        seed?: number;
+      },
+    ) => {
+      const k = `${fen}|${rating}|${allowed?.join(",") ?? ""}|${JSON.stringify(opts)}`;
+      if (!seen.has(k))
+        seen.set(k, await mm.candidates(fen, rating, allowed, opts));
+      return seen.get(k)!;
+    },
+  };
+  const ask = {
+    game: "",
+    side: side.side,
+    moves: side.moves,
+    level: side.level,
+    plies: out
+      .filter((j) => j.m)
+      .map((j) => ({
+        ply: j.ply,
+        near: j.m!.classes.near,
+        good: j.m!.classes.good,
+        ...(j.m!.classes.near.length + j.m!.classes.good.length >=
+          FAIRPLAY.duel.human.fullTop &&
+        j.m!.legal > FAIRPLAY.duel.human.fullTop
+          ? { best: j.m!.bestExp }
+          : {}),
+      })),
+  };
+  const prices = await priceSide(once, ask, engine);
+  for (const j of out) {
+    if (!j.m) continue;
+    j.human = prices[String(j.ply)];
+    const a = await once.candidates(fens[j.ply]!, side.level, null, {
+      temperature: 0,
+      topP: 1,
+      multipv: 20,
+    });
+    j.maia = (a?.moves ?? []).map(
+      (c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number],
+    );
+  }
+  return out;
+}
+
 async function run(slot: number, slots: number): Promise<void> {
-  const lines = readFileSync(CACHE + "sides.jsonl", "utf8").split("\n").filter(Boolean);
+  const lines = readFileSync(CACHE + "sides.jsonl", "utf8")
+    .split("\n")
+    .filter(Boolean);
   const outFile = CACHE + `judged-${slot}.jsonl`;
   // (What any slot has done, in any earlier order of the sides.)
   const done = new Set<string>();
-  for (const f of readdirSync(CACHE).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+  for (const f of readdirSync(CACHE).filter((x) =>
+    /^judged-\d+\.jsonl$/.test(x),
+  ))
     for (const l of readFileSync(CACHE + f, "utf8").split("\n"))
       if (l) {
         try {
@@ -283,13 +501,17 @@ async function run(slot: number, slots: number): Promise<void> {
         }
       }
   const s = DEFAULT_SETTINGS;
-  const engine: UciEngine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
+  const engine: UciEngine = await createNodeEngine({
+    nodes: s.engineNodes,
+    hashMb: s.engineHashMb,
+  });
   let maia: HumanUciEngine | null = null;
   const maiaReady = async () => {
     if (!maia?.ready()) {
       maia?.close();
       maia = new HumanUciEngine(maiaProcess());
-      if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+      if (!(await maia.init(180_000)))
+        throw new Error(`Maia didn't load: ${maia.error}`);
     }
     return maia;
   };
@@ -300,52 +522,74 @@ async function run(slot: number, slots: number): Promise<void> {
   for (let i = slot; i < lines.length; i += slots) {
     const side = JSON.parse(lines[i]!) as Side;
     if (done.has(side.key + ":" + side.g)) continue;
-    const parity = side.side === "w" ? 0 : 1;
-    const fens = duelPositions(side.moves);
-    const out: Judged[] = [];
-    for (const ply of duelJudgePlies(side.moves)) {
-      if (ply % 2 !== parity) continue;
-      const fen = fens[ply]!;
-      const move = side.moves[ply]!;
-      const pre = await engine.topMovesAt(fen, 1, PRE_NODES);
-      const e = pre[0]?.expected;
-      if (e !== undefined && (e >= PRE_DECIDED || e <= 1 - PRE_DECIDED)) {
-        out.push({ ply, decided: true });
-        skipped++;
-        continue;
-      }
-      const report = await runQuickJob(engine, duelJudgeJob(fen, move, ply));
-      const m = duelMoveFromReport(fen, move, ply, ply > 0 ? side.moves[ply - 1]! : null, report);
-      if (!m) continue;
-      const scores = [...report.top, ...(report.extra ?? [])].map((x) => [x.move, r4(x.expected)] as [string, number]);
-      out.push({ ply, m, scores });
-      plies++;
-    }
-    // Maia at the side's level: the game's own pricing (priceSide), and her 20 likeliest there (the same answer: asked once).
-    const mm = await maiaReady();
-    const seen = new Map<string, Awaited<ReturnType<HumanUciEngine["candidates"]>>>();
-    const once: Pick<HumanUciEngine, "candidates"> = {
-      candidates: async (fen: string, rating: number, allowed: readonly string[] | null, opts: { temperature: number; topP: number; multipv: number; seed?: number }) => {
-        const k = `${fen}|${rating}|${allowed?.join(",") ?? ""}|${JSON.stringify(opts)}`;
-        if (!seen.has(k)) seen.set(k, await mm.candidates(fen, rating, allowed, opts));
-        return seen.get(k)!;
-      },
-    };
-    const ask = { game: side.g, side: side.side, moves: side.moves, level: side.level, plies: out.filter((j) => j.m).map((j) => ({ ply: j.ply, near: j.m!.classes.near, good: j.m!.classes.good, ...((j.m!.classes.near.length + j.m!.classes.good.length >= FAIRPLAY.duel.human.fullTop && j.m!.legal > FAIRPLAY.duel.human.fullTop) ? { best: j.m!.bestExp } : {}) })) };
-    const prices = await priceSide(once, ask, engine);
-    for (const j of out) {
-      if (!j.m) continue;
-      j.human = prices[String(j.ply)];
-      const a = await once.candidates(fens[j.ply]!, side.level, null, { temperature: 0, topP: 1, multipv: 20 });
-      j.maia = (a?.moves ?? []).map((c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number]);
-    }
-    appendFileSync(outFile, JSON.stringify({ key: side.key, g: side.g, plies: out }) + "\n");
+    const out = await judgeSide(side, engine, maiaReady);
+    plies += out.filter((j) => j.m).length;
+    skipped += out.filter((j) => j.decided).length;
+    appendFileSync(
+      outFile,
+      JSON.stringify({ key: side.key, g: side.g, plies: out }) + "\n",
+    );
     sides++;
-    if (sides % 10 === 0) console.log(`slot ${slot}: ${sides} sides, ${plies} plies judged, ${skipped} decided passed over, ${((Date.now() - t0) / 1000 / Math.max(1, plies)).toFixed(2)} s a ply`);
+    if (sides % 10 === 0)
+      console.log(
+        `slot ${slot}: ${sides} sides, ${plies} plies judged, ${skipped} decided passed over, ${((Date.now() - t0) / 1000 / Math.max(1, plies)).toFixed(2)} s a ply`,
+      );
   }
   engine.close();
   (maia as HumanUciEngine | null)?.close();
   console.log(`slot ${slot} done: ${sides} sides`);
+  process.exit(0);
+}
+
+/**
+ * `batch` (GitHub Actions, scripts/batch.sh: SHARD=i/N): the sides in `packages/sim/data/anticheat-real-batch/sides.jsonl.gz` (an index,
+ * the side, the level and the moves: no names, ids, times or labels), those whose index is i mod N, judged and priced as `run` does,
+ * written to `reports/anticheat-real-batch/judged-<i>.jsonl` (the workflow keeps each runner's reports); merged back by index locally.
+ */
+async function batch(): Promise<void> {
+  const [k, n] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [
+    number,
+    number,
+  ];
+  const file = ROOT + "packages/sim/data/anticheat-real-batch/sides.jsonl.gz";
+  const lines = gunzipSync(readFileSync(file))
+    .toString("utf8")
+    .split("\n")
+    .filter(Boolean);
+  const outDir = ROOT + "reports/anticheat-real-batch/";
+  mkdirSync(outDir, { recursive: true });
+  const outFile = outDir + `judged-${k}.jsonl`;
+  const s = DEFAULT_SETTINGS;
+  const engine: UciEngine = await createNodeEngine({
+    nodes: s.engineNodes,
+    hashMb: s.engineHashMb,
+  });
+  let maia: HumanUciEngine | null = null;
+  const maiaReady = async () => {
+    if (!maia?.ready()) {
+      maia?.close();
+      maia = new HumanUciEngine(maiaProcess());
+      if (!(await maia.init(180_000)))
+        throw new Error(`Maia didn't load: ${maia.error}`);
+    }
+    return maia;
+  };
+  let done = 0;
+  for (const l of lines) {
+    const side = JSON.parse(l) as {
+      i: number;
+      side: "w" | "b";
+      level: number;
+      moves: string[];
+    };
+    if (side.i % n !== k) continue;
+    const out = await judgeSide(side, engine, maiaReady);
+    appendFileSync(outFile, JSON.stringify({ i: side.i, plies: out }) + "\n");
+    if (++done % 5 === 0) console.log(`shard ${k}/${n}: ${done} sides`);
+  }
+  engine.close();
+  (maia as HumanUciEngine | null)?.close();
+  console.log(`shard ${k}/${n} done: ${done} sides`);
   process.exit(0);
 }
 
@@ -355,9 +599,13 @@ async function run(slot: number, slots: number): Promise<void> {
  */
 const MIST_PLAYERS = Number(process.env.MIST_PLAYERS ?? 120);
 async function mistakes(slot: number, slots: number): Promise<void> {
-  const labels = JSON.parse(readFileSync(CACHE + "labels.json", "utf8")) as Record<string, Label>;
+  const labels = JSON.parse(
+    readFileSync(CACHE + "labels.json", "utf8"),
+  ) as Record<string, Label>;
   const judged: { key: string; g: string; plies: Judged[] }[] = [];
-  for (const f of readdirSync(CACHE).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+  for (const f of readdirSync(CACHE).filter((x) =>
+    /^judged-\d+\.jsonl$/.test(x),
+  ))
     for (const l of readFileSync(CACHE + f, "utf8").split("\n"))
       if (l)
         try {
@@ -370,7 +618,13 @@ async function mistakes(slot: number, slots: number): Promise<void> {
   for (const j of judged) count.set(j.key, (count.get(j.key) ?? 0) + 1);
   const keys: string[] = [];
   for (const g of ["clean", "gone", "marked"] as const)
-    keys.push(...[...count].filter(([k]) => groupOf(labels[k]) === g).sort((a, b) => b[1] - a[1] || fnv1a(a[0]) - fnv1a(b[0])).slice(0, MIST_PLAYERS).map(([k]) => k));
+    keys.push(
+      ...[...count]
+        .filter(([k]) => groupOf(labels[k]) === g)
+        .sort((a, b) => b[1] - a[1] || fnv1a(a[0]) - fnv1a(b[0]))
+        .slice(0, MIST_PLAYERS)
+        .map(([k]) => k),
+    );
   const want = new Set(keys.filter((_, i) => i % slots === slot));
   const sides = new Map<string, Side>();
   for (const l of readFileSync(CACHE + "sides.jsonl", "utf8").split("\n"))
@@ -379,9 +633,20 @@ async function mistakes(slot: number, slots: number): Promise<void> {
       if (want.has(s.key)) sides.set(s.key + ":" + s.g, s);
     }
   const outFile = CACHE + `mist-${slot}.jsonl`;
-  const done = new Set(existsSync(outFile) ? readFileSync(outFile, "utf8").split("\n").filter(Boolean).map((l) => { const o = JSON.parse(l) as { key: string; g: string }; return o.key + ":" + o.g; }) : []);
+  const done = new Set(
+    existsSync(outFile)
+      ? readFileSync(outFile, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => {
+            const o = JSON.parse(l) as { key: string; g: string };
+            return o.key + ":" + o.g;
+          })
+      : [],
+  );
   const maia = new HumanUciEngine(maiaProcess());
-  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  if (!(await maia.init(180_000)))
+    throw new Error(`Maia didn't load: ${maia.error}`);
   let n = 0;
   for (const j of judged) {
     const s = sides.get(j.key + ":" + j.g);
@@ -389,10 +654,20 @@ async function mistakes(slot: number, slots: number): Promise<void> {
     const fens = duelPositions(s.moves);
     const lv: Record<string, number[]> = {};
     for (const p of j.plies) {
-      if (!p.m || p.m.rank === 1 || p.m.loss <= FAIRPLAY.deep.nearBestLoss || p.m.loss <= FAIRPLAY.duel.goodLoss) continue;
+      if (
+        !p.m ||
+        p.m.rank === 1 ||
+        p.m.loss <= FAIRPLAY.deep.nearBestLoss ||
+        p.m.loss <= FAIRPLAY.duel.goodLoss
+      )
+        continue;
       const row: number[] = [];
       for (const lvl of MISTAKE_LEVELS) {
-        const b = await maia.candidates(fens[p.ply]!, lvl, null, { temperature: 0, topP: 1, multipv: 20 });
+        const b = await maia.candidates(fens[p.ply]!, lvl, null, {
+          temperature: 0,
+          topP: 1,
+          multipv: 20,
+        });
         row.push(r4(maiaChance(b?.moves ?? [], p.m.move, p.m.legal)));
       }
       lv[String(p.ply)] = row;
@@ -409,7 +684,10 @@ if (process.argv[1]?.endsWith("judge.ts")) {
   const cmd = process.argv[2];
   if (cmd === "select") select(process.argv[3] ?? "");
   else if (cmd === "extract") await extract(process.argv[3] ?? "");
-  else if (cmd === "run") await run(Number(process.argv[3]), Number(process.argv[4]));
-  else if (cmd === "mistakes") await mistakes(Number(process.argv[3]), Number(process.argv[4]));
+  else if (cmd === "run")
+    await run(Number(process.argv[3]), Number(process.argv[4]));
+  else if (cmd === "mistakes")
+    await mistakes(Number(process.argv[3]), Number(process.argv[4]));
+  else if (cmd === "batch") await batch();
   else console.log("select | extract | run <slot> <slots>");
 }

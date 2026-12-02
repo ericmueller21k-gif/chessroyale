@@ -1,6 +1,7 @@
 /** Small statistics for the real-games pipeline (common.ts): ranks, AUC, Spearman, percentiles, a logistic fit. */
 
-export const mean = (x: readonly number[]): number => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN);
+export const mean = (x: readonly number[]): number =>
+  x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN;
 export function sd(x: readonly number[]): number {
   if (x.length < 2) return NaN;
   const m = mean(x);
@@ -48,7 +49,10 @@ export function spearman(x: readonly number[], y: readonly number[]): number {
 }
 
 /** How well a score separates the positives (higher) from the rest: the chance a random positive scores above a random negative. */
-export function auc(score: readonly number[], pos: readonly boolean[]): { auc: number; n: number } {
+export function auc(
+  score: readonly number[],
+  pos: readonly boolean[],
+): { auc: number; n: number } {
   const s: number[] = [];
   const y: boolean[] = [];
   score.forEach((v, i) => {
@@ -69,23 +73,44 @@ export function auc(score: readonly number[], pos: readonly boolean[]): { auc: n
 }
 
 /** The share of positives over the bar that `fpr` of the negatives cross (the bar: the negatives' 1 − fpr quantile). */
-export function catchAt(score: readonly number[], pos: readonly boolean[], fpr: number): { bar: number; caught: number } {
+export function catchAt(
+  score: readonly number[],
+  pos: readonly boolean[],
+  fpr: number,
+): { bar: number; caught: number } {
   const neg = score.filter((v, i) => !pos[i] && Number.isFinite(v));
   const p = score.filter((v, i) => pos[i] && Number.isFinite(v));
   const bar = quantile(neg, 1 - fpr);
-  return { bar, caught: p.length ? p.filter((v) => v > bar).length / p.length : NaN };
+  return {
+    bar,
+    caught: p.length ? p.filter((v) => v > bar).length / p.length : NaN,
+  };
 }
 
 /** A logistic fit (Newton's method, a small ridge), on standardized features; returns a scorer for raw features. */
-export function logisticFit(X: readonly number[][], y: readonly boolean[], ridge = 1e-3): { w: number[]; score: (x: readonly number[]) => number; mu: number[]; sigma: number[] } {
+export function logisticFit(
+  X: readonly number[][],
+  y: readonly boolean[],
+  ridge = 1e-3,
+): {
+  w: number[];
+  score: (x: readonly number[]) => number;
+  mu: number[];
+  sigma: number[];
+} {
   const k = X[0]!.length;
   const mu = Array.from({ length: k }, (_, j) => mean(X.map((r) => r[j]!)));
-  const sigma = Array.from({ length: k }, (_, j) => sd(X.map((r) => r[j]!)) || 1);
+  const sigma = Array.from(
+    { length: k },
+    (_, j) => sd(X.map((r) => r[j]!)) || 1,
+  );
   const Z = X.map((r) => [1, ...r.map((v, j) => (v - mu[j]!) / sigma[j]!)]);
   let w = new Array<number>(k + 1).fill(0);
   for (let it = 0; it < 50; it++) {
     const g = new Array<number>(k + 1).fill(0);
-    const H = Array.from({ length: k + 1 }, () => new Array<number>(k + 1).fill(0));
+    const H = Array.from({ length: k + 1 }, () =>
+      new Array<number>(k + 1).fill(0),
+    );
     Z.forEach((z, i) => {
       const p = 1 / (1 + Math.exp(-z.reduce((t, v, j) => t + v * w[j]!, 0)));
       const e = (y[i] ? 1 : 0) - p;
@@ -102,7 +127,14 @@ export function logisticFit(X: readonly number[][], y: readonly boolean[], ridge
     w = w.map((v, j) => v + step[j]!);
     if (Math.max(...step.map(Math.abs)) < 1e-8) break;
   }
-  return { w, mu, sigma, score: (x) => w[0]! + x.reduce((t, v, j) => t + w[j + 1]! * ((v - mu[j]!) / sigma[j]!), 0) };
+  return {
+    w,
+    mu,
+    sigma,
+    score: (x) =>
+      w[0]! +
+      x.reduce((t, v, j) => t + w[j + 1]! * ((v - mu[j]!) / sigma[j]!), 0),
+  };
 }
 
 function solve(A: number[][], b: number[]): number[] {
@@ -110,7 +142,8 @@ function solve(A: number[][], b: number[]): number[] {
   const M = A.map((r, i) => [...r, b[i]!]);
   for (let c = 0; c < n; c++) {
     let p = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r]![c]!) > Math.abs(M[p]![c]!)) p = r;
+    for (let r = c + 1; r < n; r++)
+      if (Math.abs(M[r]![c]!) > Math.abs(M[p]![c]!)) p = r;
     [M[c], M[p]] = [M[p]!, M[c]!];
     const d = M[c]![c]! || 1e-12;
     for (let r = 0; r < n; r++) {
@@ -133,5 +166,7 @@ export function per1000(k: number, n: number): string {
   const f = (x: number) => (1000 * x).toFixed(x < 0.01 ? 1 : 0);
   return `${f(p)} (${f(Math.max(0, c - h))}–${f(Math.min(1, c + h))})`;
 }
-export const pct = (x: number, d = 0): string => (Number.isFinite(x) ? `${(100 * x).toFixed(d)}%` : "–");
-export const f2 = (x: number): string => (Number.isFinite(x) ? x.toFixed(2) : "–");
+export const pct = (x: number, d = 0): string =>
+  Number.isFinite(x) ? `${(100 * x).toFixed(d)}%` : "–";
+export const f2 = (x: number): string =>
+  Number.isFinite(x) ? x.toFixed(2) : "–";

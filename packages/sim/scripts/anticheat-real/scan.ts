@@ -9,9 +9,25 @@
  *   npx tsx packages/sim/scripts/anticheat-real/scan.ts child <i> <of>      # (one process's share)
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createGzip, zstdDecompressSync } from "node:zlib";
-import { CACHE, MONTH, evalCp, sampled, speedOf, type GameRec, type Speed } from "./common.ts";
+import {
+  CACHE,
+  MONTH,
+  evalCp,
+  sampled,
+  speedOf,
+  type GameRec,
+  type Speed,
+} from "./common.ts";
 
 const URL_ = `https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst`;
 const CHUNK = 128 * 1024 * 1024;
@@ -30,9 +46,24 @@ function fileSize(): number {
 function download(from: number, to: number, file: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tryOnce = (left: number) => {
-      const c = spawn("curl", ["-sS", "--retry", "4", "--retry-all-errors", "-r", `${from}-${to - 1}`, "-o", file, URL_], { stdio: ["ignore", "ignore", "inherit"] });
+      const c = spawn(
+        "curl",
+        [
+          "-sS",
+          "--retry",
+          "4",
+          "--retry-all-errors",
+          "-r",
+          `${from}-${to - 1}`,
+          "-o",
+          file,
+          URL_,
+        ],
+        { stdio: ["ignore", "ignore", "inherit"] },
+      );
       c.on("exit", (code) => {
-        if (code === 0 && existsSync(file) && statSync(file).size === to - from) return resolve();
+        if (code === 0 && existsSync(file) && statSync(file).size === to - from)
+          return resolve();
         if (left > 0) return setTimeout(() => tryOnce(left - 1), 10_000);
         reject(new Error(`download ${from}-${to} failed (${code})`));
       });
@@ -47,7 +78,10 @@ function download(from: number, to: number, file: string): Promise<void> {
  */
 const SKIP = Buffer.from([0x50, 0x2a, 0x4d, 0x18]);
 const isFrameHead = (buf: Buffer, at: number): boolean =>
-  at + 12 <= buf.length && buf.subarray(at, at + 4).equals(SKIP) && buf.readUInt32LE(at + 4) === 4 && (at + 16 > buf.length || buf.subarray(at + 12, at + 16).equals(MAGIC));
+  at + 12 <= buf.length &&
+  buf.subarray(at, at + 4).equals(SKIP) &&
+  buf.readUInt32LE(at + 4) === 4 &&
+  (at + 16 > buf.length || buf.subarray(at + 12, at + 16).equals(MAGIC));
 
 /** The first frame head at or after `from` (or -1). */
 function nextFrame(buf: Buffer, from: number): number {
@@ -61,12 +95,15 @@ function* frames(buf: Buffer, at: number, until = Infinity): Generator<string> {
   while (at < until && isFrameHead(buf, at)) {
     const size = buf.readUInt32LE(at + 8);
     if (at + 12 + size > buf.length) return;
-    yield zstdDecompressSync(buf.subarray(at + 12, at + 12 + size)).toString("utf8");
+    yield zstdDecompressSync(buf.subarray(at + 12, at + 12 + size)).toString(
+      "utf8",
+    );
     at += 12 + size;
   }
 }
 
-const MOVE = /\d+\.(?:\.\.)? (\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\] \}/g;
+const MOVE =
+  /\d+\.(?:\.\.)? (\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\] \}/g;
 
 interface PlayerStat {
   games: number;
@@ -143,7 +180,14 @@ class Reader {
     if (!keepW && !keepB) return;
     const welo = Number(h.WhiteElo);
     const belo = Number(h.BlackElo);
-    const res = h.Result === "1-0" ? 1 : h.Result === "0-1" ? 0 : h.Result === "1/2-1/2" ? 0.5 : -1;
+    const res =
+      h.Result === "1-0"
+        ? 1
+        : h.Result === "0-1"
+          ? 0
+          : h.Result === "1/2-1/2"
+            ? 0.5
+            : -1;
     if (!Number.isFinite(welo) || !Number.isFinite(belo) || res < 0) return;
     const san: string[] = [];
     const clk: number[] = [];
@@ -159,10 +203,27 @@ class Reader {
     }
     if (san.length < 16) return;
     const d = (h.UTCDate ?? "").replace(/\./g, "-");
-    const ts = Math.round(Date.parse(`${d}T${h.UTCTime ?? "00:00:00"}Z`) / 1000);
+    const ts = Math.round(
+      Date.parse(`${d}T${h.UTCTime ?? "00:00:00"}Z`) / 1000,
+    );
     const id = (h.Site ?? "").slice(-8);
     this.kept++;
-    this.out([id, ts, h.TimeControl!, w, b, welo, belo, wt, bt, res, h.Termination ?? "", san.join(" "), clk, anyEval ? ev : null]);
+    this.out([
+      id,
+      ts,
+      h.TimeControl!,
+      w,
+      b,
+      welo,
+      belo,
+      wt,
+      bt,
+      res,
+      h.Termination ?? "",
+      san.join(" "),
+      clk,
+      anyEval ? ev : null,
+    ]);
     for (const [name, keep, r, t] of [
       [w, keepW, welo, wt],
       [b, keepB, belo, bt],
@@ -170,7 +231,20 @@ class Reader {
       if (!keep) continue;
       const key = name.toLowerCase();
       let p = this.players.get(key);
-      if (!p) this.players.set(key, (p = { games: 0, evalGames: 0, rmin: r, rmax: r, title: t, speed: { bullet: 0, blitz: 0, rapid: 0 }, first: ts, last: ts }));
+      if (!p)
+        this.players.set(
+          key,
+          (p = {
+            games: 0,
+            evalGames: 0,
+            rmin: r,
+            rmax: r,
+            title: t,
+            speed: { bullet: 0, blitz: 0, rapid: 0 },
+            first: ts,
+            last: ts,
+          }),
+        );
       p.games++;
       if (anyEval) p.evalGames++;
       p.rmin = Math.min(p.rmin, r);
@@ -206,12 +280,21 @@ async function scanChunk(i: number, size: number): Promise<void> {
     n++;
   }
   // (Where the next frame starts: walk the heads again, cheaply.)
-  while (at < (last ? Infinity : CHUNK) && isFrameHead(buf, at) && at + 12 + buf.readUInt32LE(at + 8) <= buf.length) at += 12 + buf.readUInt32LE(at + 8);
+  while (
+    at < (last ? Infinity : CHUNK) &&
+    isFrameHead(buf, at) &&
+    at + 12 + buf.readUInt32LE(at + 8) <= buf.length
+  )
+    at += 12 + buf.readUInt32LE(at + 8);
   if (!last) {
-    if (at < CHUNK) throw new Error(`chunk ${i}: a frame in range runs past the margin`);
+    if (at < CHUNK)
+      throw new Error(`chunk ${i}: a frame in range runs past the margin`);
     // The range's last game runs into the next frame: read that frame up to the next game's start.
     const tail = frames(buf, at).next();
-    if (tail.done) throw new Error(`chunk ${i}: the frame past the range isn't whole within the margin`);
+    if (tail.done)
+      throw new Error(
+        `chunk ${i}: the frame past the range isn't whole within the margin`,
+      );
     const t = tail.value;
     const cut = t.startsWith("[Event ") ? 0 : t.search(/\n\[Event /);
     reader.feed(cut >= 0 ? t.slice(0, cut + 1) : t);
@@ -222,9 +305,21 @@ async function scanChunk(i: number, size: number): Promise<void> {
     ws.on("finish", () => r());
     gz.end();
   });
-  writeFileSync(CACHE + `players-${i}.json`, JSON.stringify(Object.fromEntries(reader.players)));
-  writeFileSync(CACHE + `done-${i}`, JSON.stringify({ seen: reader.seen, kept: reader.kept, bySpeed: reader.bySpeed }));
-  console.log(`chunk ${i}: ${reader.seen} games with our clocks, ${reader.kept} kept, ${reader.players.size} players`);
+  writeFileSync(
+    CACHE + `players-${i}.json`,
+    JSON.stringify(Object.fromEntries(reader.players)),
+  );
+  writeFileSync(
+    CACHE + `done-${i}`,
+    JSON.stringify({
+      seen: reader.seen,
+      kept: reader.kept,
+      bySpeed: reader.bySpeed,
+    }),
+  );
+  console.log(
+    `chunk ${i}: ${reader.seen} games with our clocks, ${reader.kept} kept, ${reader.players.size} players`,
+  );
 }
 
 async function child(k: number, of: number): Promise<void> {
@@ -246,11 +341,31 @@ async function child(k: number, of: number): Promise<void> {
 
 async function main(): Promise<void> {
   mkdirSync(CACHE, { recursive: true });
-  if (process.argv[2] === "child") return child(Number(process.argv[3]), Number(process.argv[4]));
+  if (process.argv[2] === "child")
+    return child(Number(process.argv[3]), Number(process.argv[4]));
   const procs = Number(process.argv[2] ?? 5);
   const size = fileSize();
-  console.log(`${URL_}: ${(size / 1e9).toFixed(1)} GB, ${Math.ceil(size / CHUNK)} ranges, ${procs} processes`);
-  const kids = Array.from({ length: procs }, (_, k) => new Promise<number>((r) => spawn(process.execPath, ["--import", "tsx", new URL(import.meta.url).pathname, "child", String(k), String(procs)], { stdio: "inherit" }).on("exit", (c) => r(c ?? 1))));
+  console.log(
+    `${URL_}: ${(size / 1e9).toFixed(1)} GB, ${Math.ceil(size / CHUNK)} ranges, ${procs} processes`,
+  );
+  const kids = Array.from(
+    { length: procs },
+    (_, k) =>
+      new Promise<number>((r) =>
+        spawn(
+          process.execPath,
+          [
+            "--import",
+            "tsx",
+            new URL(import.meta.url).pathname,
+            "child",
+            String(k),
+            String(procs),
+          ],
+          { stdio: "inherit" },
+        ).on("exit", (c) => r(c ?? 1)),
+      ),
+  );
   const codes = await Promise.all(kids);
   console.log("exit codes", codes.join(" "));
 }
