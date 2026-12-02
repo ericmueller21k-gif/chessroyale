@@ -1635,9 +1635,9 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await rideNow(page)).you.ready, { message: "your shoes' frames are ready", timeout: 30_000 }).toBe(true);
   expect([(await rideNow(page)).you.ride, (await rideNow(page)).you.stepMs]).toEqual(["cheetah-shoes", 45]);
-  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes have none, so walking on them is silent; Sawyer's
-  // Dozer plays one looping source from its first step, and standing still it stops (holdMs after the last step; a hard stop since
-  // Nov 16, no fade).
+  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes tap once a square (a `steps` ride since Dec 2,
+  // as the pogo), never a loop; Sawyer's Dozer plays one looping source from its first step, and standing still it stops (holdMs after
+  // the last step; a hard stop since Nov 16, no fade).
   // (Each ride line of the sound log with its time, as the app writes it: ride-sound.ts.)
   const logRides = () =>
     page.evaluate(() => {
@@ -1658,7 +1658,10 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await ride([24, 25]);
   await ride([24, 29]);
   await page.waitForTimeout(400);
-  expect(await rideLog(), "Cheetah Shoes walk silently").toEqual([]);
+  // (Their taps come once their file is in: the town fetches it after its first frame, so by the second walk at the latest.)
+  const taps = (await rideLog()).map(([l]) => l);
+  expect(taps.length, "Cheetah Shoes tap as they walk").toBeGreaterThan(0);
+  expect(taps.filter((l) => !/^ride:boing:cheetah-shoes:[0-3]$/.test(l)), "only their taps: no loop").toEqual([]);
   expect((await rideNow(page)).you.sound).toMatchObject({ ride: null, live: 0 });
   await wearItem(page, "ride", dozer!);
   await page.goto("/town?sky=day");

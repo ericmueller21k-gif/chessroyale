@@ -700,10 +700,14 @@ export function walk(
   return out;
 }
 
-/** A ride's sound at this rate, leveled: a loop's 1.2 s, or a `steps` ride's one-shots back to back. Null: not one made here. */
+/**
+ * A ride's sound at this rate, leveled: a loop's 1.2 s, or a `steps` ride's one-shots back to back (leveled on a walk at `stepS` a square:
+ * its ride's pace). Null: not one made here.
+ */
 export function rideSynth(
   id: string,
   rate: number,
+  stepS = 0.09,
 ): {
   kind: "loop" | "steps";
   lengthS: number;
@@ -718,7 +722,7 @@ export function rideSynth(
   const heard =
     m.kind === "loop"
       ? raw.subarray(Math.round(0.1 * rate), Math.round(1.1 * rate))
-      : walk(raw, rate, lengthS, 12, 0.09, m.count);
+      : walk(raw, rate, lengthS, 12, stepS, m.count);
   const now = measure(heard, rate);
   const g =
     10 **

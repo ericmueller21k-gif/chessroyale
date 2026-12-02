@@ -1,19 +1,25 @@
 /**
- * Renders the rides' sounds made in code (packages/app/src/ride-synths.ts) to WAV, for listening: each ride's own file as the game would
- * load it (`source/<id>.wav`: a loop's 1.2 s, or a steps ride's one-shots back to back), a few seconds of riding on it (`<id>.wav`: a loop
- * played 3 s; a steps ride walked 6 squares, a rest, 6, a rest, 10), and every ride's 3 s in a row (`all-rides.wav`, 0.5 s between).
- *   npx tsx scripts/ride-sounds.ts <out dir>
+ * Renders the rides' sounds made in code (scripts/ride-synths.ts) to WAV, for listening: each ride's own file as the game would load it
+ * (`source/<id>.wav`: a loop's 1.2 s, or a steps ride's one-shots back to back), a few seconds of riding on it (`<id>.wav`: a loop played
+ * 3 s; a steps ride walked 6 squares, a rest, 6, a rest, 10, at its ride's pace), and every ride's 3 s in a row (`all-rides.wav`, 0.5 s
+ * between). With `--game`, also each one RIDE_SOUND lists into the game's files (packages/app/public/sounds/rides/<id>.wav): the rides
+ * Eric hasn't OK'd yet stay out.
+ *   npx tsx scripts/ride-sounds.ts <out dir> [--game]
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  SYNTH_RIDES,
-  rideSynth,
-  walk,
-} from "../packages/app/src/ride-synths.ts";
+import { RIDE_SOUND, RIDES } from "../packages/core/src/settings.ts";
+import { SYNTH_RIDES, rideSynth, walk } from "./ride-synths.ts";
+
+/** Your step on foot (TOWN_FEEL.youStepMs, 90 ms), in seconds; a ride's is this over its speed (RIDES.speed). */
+const FOOT_STEP_S = 0.09;
+const stepOf = (id: string) => FOOT_STEP_S / (RIDES.speed[id] ?? 1);
+const GAME = "packages/app/public/sounds/rides";
 
 const RATE = 24000;
-const dir = process.argv[2] ?? "out/ride-sounds";
+const dir =
+  process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "out/ride-sounds";
+const game = process.argv.includes("--game");
 mkdirSync(join(dir, "source"), { recursive: true });
 
 function wav(x: ArrayLike<number>, rate = RATE): Buffer {
@@ -49,9 +55,14 @@ function played(x: Float32Array, secs: number): Float64Array {
   return out;
 }
 
-/** A steps ride walked: 6 squares, a 0.5 s rest, 6, a rest, 10 (about 3 s). */
-function walked(x: Float32Array, lengthS: number, count: number): Float64Array {
-  const parts = [6, 6, 10].map((c) => walk(x, RATE, lengthS, c, 0.09, count));
+/** A steps ride walked at its pace: 6 squares, a 0.5 s rest, 6, a rest, 10. */
+function walked(
+  x: Float32Array,
+  lengthS: number,
+  count: number,
+  stepS: number,
+): Float64Array {
+  const parts = [6, 6, 10].map((c) => walk(x, RATE, lengthS, c, stepS, count));
   const rest = Math.round(0.5 * RATE);
   const out = new Float64Array(parts.reduce((s, p) => s + p.length + rest, 0));
   let at = 0;
@@ -65,12 +76,14 @@ function walked(x: Float32Array, lengthS: number, count: number): Float64Array {
 const all: number[] = [];
 const gap = new Array(Math.round(0.5 * RATE)).fill(0);
 for (const id of SYNTH_RIDES) {
-  const s = rideSynth(id, RATE)!;
+  const s = rideSynth(id, RATE, stepOf(id))!;
   writeFileSync(join(dir, "source", `${id}.wav`), wav(s.samples));
+  if (game && RIDE_SOUND.rides[id])
+    writeFileSync(join(GAME, `${id}.wav`), wav(s.samples));
   const heard =
     s.kind === "loop"
       ? played(s.samples, 3)
-      : walked(s.samples, s.lengthS, s.offsets.length);
+      : walked(s.samples, s.lengthS, s.offsets.length, stepOf(id));
   writeFileSync(join(dir, `${id}.wav`), wav(heard));
   const three = heard.subarray(0, Math.round(3 * RATE));
   all.push(...three, ...gap);
