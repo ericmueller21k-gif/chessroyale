@@ -1,7 +1,8 @@
 import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, WATCH_REFUSED, botLook, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
-import { applyMove, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
+import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
+  botTakesDraw,
   canOfferDraw,
   clocksRun,
   declineDraw,
@@ -534,6 +535,11 @@ export class BotDuel implements DuelSession {
   /** A town bot's game: Maia's loading step (Boss alone's: this device's Stockfish paused, Maia loaded alone). */
   private gate: MaiaGate | null = null;
   private readonly town: TownBotGame | null;
+  /**
+   * Your draw offer the bot will answer (RANKED_1V1.bot.draw): at `at` (a person's moment), from its Stockfish's look at the position if
+   * that's back by then (`expected`, the bot's), else from the material. The ticker answers it, so an offer standing is always answered.
+   */
+  private offer: { ply: number; at: number; expected: number | null } | null = null;
 
   /**
    * `town`: a game with a town bot (docs/areas/town-square.md, "The bots and playing them"): its name and look, its
@@ -630,6 +636,8 @@ export class BotDuel implements DuelSession {
     if (next.phase !== before.phase || next.end !== before.end) this.set(next);
     else this.state = next;
     if (this.state.end) return this.stopTicker();
+    this.answerOffer(now);
+    if (this.state.end) return this.stopTicker();
     if (this.state.phase === "play" && sideOf(this.state.moves) === this.botColor && this.thinking !== this.state.moves.length) void this.think(this.state.moves.length);
   }
 
@@ -650,12 +658,14 @@ export class BotDuel implements DuelSession {
     const [lo, hi] = RANKED_1V1.bot.thinkMs;
     const left = clocksRun(s) ? s.clocks[this.botColor] : RANKED_1V1.firstMoveSeconds * 1000;
     const think = Math.max(200, Math.min(rnd(lo, hi), left * RANKED_1V1.bot.clockShare));
-    let move: string | null = null;
-    try {
-      move = await this.engineMove(s.fen, think);
-    } catch {
-      move = null;
-    }
+    // An engine that errs or hangs (a paused or broken worker) never leaves the bot sitting: past `stallMs` it plays a legal move at
+    // random, as a resident does while Maia is down.
+    let gaveUp: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<null>((r) => (gaveUp = setTimeout(() => r(null), think + RANKED_1V1.bot.stallMs)));
+    let move = await Promise.race([this.engineMove(s.fen, think).catch(() => null), stalled]);
+    clearTimeout(gaveUp);
+    const legal = legalMoves(s.fen);
+    if (!move || !legal.includes(move)) move = legal[Math.floor(Math.random() * legal.length)] ?? null;
     const wait = think - (Date.now() - started);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (this.disposed || this.state.moves.length !== ply || this.state.end || !move) return;
@@ -728,18 +738,38 @@ export class BotDuel implements DuelSession {
     if (r.ok) this.set(r.state);
   }
 
-  /** The bot takes a draw when it's clearly behind on the board's material, never otherwise. */
+  /** Your draw offer: the bot looks at the position now and answers it a moment later (`answerOffer`, from the ticker). */
   draw() {
     const now = Date.now();
     const r = offerDraw(this.state, this.you, now);
     if (!r.ok) return;
     this.set(r.state);
-    setTimeout(() => {
-      if (this.disposed || this.state.drawOffer !== this.you) return;
-      const take = materialFor(this.state.fen, this.botColor) < materialFor(this.state.fen, this.you) - 2;
-      const answer = take ? offerDraw(this.state, this.botColor, Date.now()) : declineDraw(this.state, this.botColor, Date.now());
-      if (answer.ok) this.set(answer.state);
-    }, rnd(700, 1500));
+    const [lo, hi] = RANKED_1V1.bot.draw.answerMs;
+    const offer = { ply: r.state.moves.length, at: now + rnd(lo, hi), expected: null as number | null };
+    this.offer = offer;
+    const fen = r.state.fen;
+    const botToMove = sideOf(r.state.moves) === this.botColor;
+    void ownEngine()
+      .then((e) => e.topMovesAt(fen, 1, RANKED_1V1.bot.draw.evalNodes))
+      .then(([best]) => {
+        if (best && this.offer === offer) offer.expected = botToMove ? best.expected : 1 - best.expected;
+      })
+      .catch(() => undefined);
+  }
+
+  /** The bot's answer to your offer once its moment has come (RANKED_1V1.bot.draw, botTakesDraw); an offer gone meanwhile is forgotten. */
+  private answerOffer(now: number) {
+    const o = this.offer;
+    if (!o) return;
+    if (this.state.drawOffer !== this.you || this.state.phase !== "play") {
+      this.offer = null;
+      return;
+    }
+    if (now < o.at) return;
+    this.offer = null;
+    const take = botTakesDraw({ fen: this.state.fen, bot: this.botColor, ply: this.state.moves.length, expected: o.expected });
+    const answer = take ? offerDraw(this.state, this.botColor, now) : declineDraw(this.state, this.botColor, now);
+    if (answer.ok) this.set(answer.state);
   }
 
   drawNo() {
@@ -756,18 +786,6 @@ export class BotDuel implements DuelSession {
     this.disposed = true;
     this.stopTicker();
   }
-}
-
-/** Material on the board for a side (pawn 1, knight and bishop 3, rook 5, queen 9). */
-function materialFor(fen: string, c: Color): number {
-  const worth: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-  let n = 0;
-  for (const ch of fen.split(" ")[0]!) {
-    const low = ch.toLowerCase();
-    if (!worth[low]) continue;
-    if ((ch === low) === (c === "b")) n += worth[low]!;
-  }
-  return n;
 }
 
 /** A town bot's game: the bot's name ("Tempo Tess (bot)") and its crate items, or a sidekick's face (an image's address). */
