@@ -11,9 +11,12 @@
  *
  * A new boss adds its line to PACKS (and its effects file to FX_FILES).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER } from "@chessroyale/core";
+import { BOSS_ROSTER, MENU_SOUND } from "@chessroyale/core";
+import { makeBossSound } from "../src/characters/boss-sounds.ts";
+import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
+import { MENU_SELECT, MENU_SOUNDS, menuSound } from "../src/menu-sounds.ts";
 import { BOSS_KITS, RECLUSE_CHILD_KIT, type BossKit } from "../src/characters/kits.ts";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { SELECT_SOUND } from "../src/characters/boss-select.ts";
@@ -174,5 +177,80 @@ describe("no boss plays another boss's sound", () => {
       for (const s of sounds) if (borrowed(id!, s)) bad.push(`${name} (${id}): ${borrowed(id!, s)}`);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+/**
+ * The menu sounds are ours too (Eric, Dec 2: "I don't think we made that sound, right? That was from the pack ... we just need to make
+ * our own"): select, open and close are made in code (menu-sounds.ts), nothing of the 8-bit pack they replaced is left, and each is
+ * soft: well under a move's knock, and low in pitch.
+ */
+describe("the menu sounds are made in code", () => {
+  const RATE = 44100;
+  /** A sound's peak, its mean level, its loudest 30 ms (dBFS), its length, and its pitch by zero crossings over the part that sounds. */
+  function measure(s: Float32Array) {
+    let peak = 0;
+    let sum = 0;
+    const win = Math.round(RATE * 0.03);
+    let run = 0;
+    let loudest = 0;
+    s.forEach((v, i) => {
+      peak = Math.max(peak, Math.abs(v));
+      sum += v * v;
+      run += v * v - (i >= win ? s[i - win]! ** 2 : 0);
+      loudest = Math.max(loudest, run / win);
+    });
+    let first = -1;
+    let last = 0;
+    let crossings = 0;
+    s.forEach((v, i) => {
+      if (Math.abs(v) < peak * 0.05) return;
+      if (first < 0) first = i;
+      last = i;
+    });
+    for (let i = first + 1; i <= last; i++) if (s[i]! * s[i - 1]! < 0) crossings++;
+    return { peak, db: 10 * Math.log10(sum / s.length), loud30: 10 * Math.log10(loudest), hz: crossings / 2 / ((last - first) / RATE), ms: (s.length / RATE) * 1000 };
+  }
+
+  it("select, open and close play no file: each is made by menu-sounds.ts, through the same table as the bosses' sounds", () => {
+    for (const [name, made] of [["menuSelect", "select"], ["menuOpen", "open"], ["menuClose", "close"]] as const) {
+      expect(MADE_FROM.get(name), name).toEqual(["menu"]);
+      expect(src, name).toMatch(new RegExp(`\\n  ${name}: menuPlay\\("${made}"\\),`));
+      expect(makeBossSound(["menu", made], RATE)).toBe(menuSound(made, RATE));
+    }
+    expect(src).not.toContain("/sounds/menu/");
+    expect(existsSync(new URL("../public/sounds/menu", import.meta.url))).toBe(false);
+  });
+
+  it("the setting picks which select plays: A, B or C, each its own sound", () => {
+    expect(["A", "B", "C"]).toContain(MENU_SOUND.select);
+    expect(MENU_SELECT).toBe(`select${MENU_SOUND.select}`);
+    expect(menuSound("select", RATE)).toBe(menuSound(MENU_SELECT, RATE));
+    expect([...MENU_SOUNDS].sort()).toEqual(["close", "open", "selectA", "selectB", "selectC"]);
+    const [a, b, c] = [menuSound("selectA", RATE), menuSound("selectB", RATE), menuSound("selectC", RATE)];
+    expect(a).not.toEqual(b);
+    // (The chime is the long one: two notes.)
+    expect(c.length).toBeGreaterThan(a.length * 2);
+    expect(c.length).toBeGreaterThan(b.length * 2);
+  });
+
+  it("each is short and soft: its peak under a third of a move's, its loudest 30 ms and its mean level well under a move's, its pitch low", () => {
+    for (const rate of [24000, 44100, 48000]) for (const name of MENU_SOUNDS) for (const v of menuSound(name, rate)) expect(Number.isFinite(v)).toBe(true);
+    for (const name of MENU_SOUNDS) {
+      const m = measure(menuSound(name, RATE));
+      expect(m.peak, `${name} is audible`).toBeGreaterThan(0.05 * MENU_SOUND.level);
+      expect(m.peak, `${name} peak`).toBeLessThan(MOVE_PEAK / 3);
+      // (A move's mean level is its loudest 30 ms, near enough: the knock is 22 ms long. -19.9 dB against -21.3.)
+      expect(m.loud30, `${name} loudest 30 ms`).toBeLessThan(MOVE_MEAN_DB - 2);
+      expect(m.db, `${name} mean`).toBeLessThan(MOVE_MEAN_DB - 6);
+      // (Warm: the pack's select crossed zero like a 4 kHz note.)
+      expect(m.hz, `${name} pitch`).toBeGreaterThan(350);
+      expect(m.hz, `${name} pitch`).toBeLessThan(1300);
+      expect(m.ms, `${name} length`).toBeLessThan(400);
+    }
+    // Select's taps are shorter than a blink; the pair is softer than the select the setting ships with.
+    for (const name of ["selectA", "selectB", "open", "close"] as const) expect(menuSound(name, RATE).length / RATE).toBeLessThan(0.15);
+    expect(measure(menuSound("open", RATE)).peak).toBeLessThan(measure(menuSound("selectA", RATE)).peak);
+    expect(measure(menuSound("close", RATE)).peak).toBeCloseTo(measure(menuSound("open", RATE)).peak, 3);
   });
 });
