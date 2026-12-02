@@ -206,10 +206,11 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
-    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. Deleting: both are sales records,
-    // kept for tax as DELETED_ID's, naming nobody: the purchases by the ledger's part (above), the refunds here, without the comment.
+    // buying (the age band, refunds and chargebacks counted, a hold's end, closed) are in `account`. And what an admin did to its payments
+    // (PR 10's log: what and when, never who). Deleting: both are sales records, kept for tax as DELETED_ID's, naming nobody: the purchases
+    // by the ledger's part (above), the refunds here, without the comment; the admins' log with them, with only the day.
     name: "purchases",
-    tables: ["purchases", "refunds"],
+    tables: ["purchases", "refunds", "payments_log"],
     export: (sql, u) => purchasesDownload(sql, u.id),
     erase: (u) => refundsErase(u.id, DELETED_ID),
   },

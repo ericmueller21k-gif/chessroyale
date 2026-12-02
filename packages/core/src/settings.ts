@@ -4360,6 +4360,10 @@ export const PAYMENTS = {
   closed: {
     keepDays: 90,
   },
+  /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
+  admin: {
+    pageRows: 25,
+  },
   /**
    * The coin screen (PR 7; the design's sections 8 and 10): each pack says "or about N games of play" at `coinsPerGame` (the average
    * player's game: 15 minutes of PLAY_COINS.perMinute is 27, plus about 8 of bonus), and "Play to earn" says about `coinsPerGame ×
