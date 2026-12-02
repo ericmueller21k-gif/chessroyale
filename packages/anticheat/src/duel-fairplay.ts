@@ -1078,7 +1078,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     ...(deepFirst.length ? ["their newest game past Maia's range goes to the deep check, which tells an engine's moves from a strong player's far better than the devices' numbers"] : []),
     ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
     ...(secondWatch || secondReview
-      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves${second.reviewEvidence !== second.evidence ? ` (${second.reviewEvidence} over the ${second.reviewMoves} of games a review reads, not anchored)` : ""} (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
+      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves${second.reviewEvidence !== second.evidence ? ` (${second.reviewEvidence} over the ${second.reviewMoves} moves of the games a review reads, not anchored)` : ""} (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
       : []),
     ...(findsWatch
       ? [`past move ${Math.round(d.finds.from / 2)} they found ${rareFinds.finds} moves near the engine's best where a person at their level finds about ${rareFinds.expected} (z ${rareFinds.z}; the bar ${d.finds.watch}, a watch)`]
