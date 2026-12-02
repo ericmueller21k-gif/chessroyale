@@ -92,7 +92,7 @@ test("a test lobby straight at the final (SQUADS_TEST): its people play; Next ro
 });
 
 test("fair play (Dec 2): a real lobby's picks are judged on another player's device and written with the player's result; the review page shows the match as squads", async ({ baseURL, page }) => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(5 * 60_000);
   const base = baseURL!;
   const [ca, cb] = await Promise.all([guestCookie(base), guestCookie(base)]);
   const res = await fetch(`${base}/api/squads/party?pool=fair-${run}`, { method: "POST", headers: { cookie: ca ?? "" } });
@@ -102,16 +102,16 @@ test("fair play (Dec 2): a real lobby's picks are judged on another player's dev
   party.send({ t: "queue" });
   await expect.poll(() => party.party?.placed?.lobby, { timeout: 20_000 }).toMatch(/^[A-Z2-9]{5}$/);
   const { lobby, pass } = party.party!.placed!;
-  // One engine on both devices (any two honest devices answer alike): Ann plays its best every time; Bo, alone in his own party,
-  // only does the lobby's work (the bots', and the judge's of Ann's picks).
+  // One engine on both devices (any two honest devices answer alike): Ann plays its best every time; Bo, alone in his own party, plays
+  // too (so no half waits out his clock) and does the lobby's work (the bots', and the judge's of Ann's picks).
   const top = async (fen: string, n: number) => [...squadsLegalMoves(fen)].sort().slice(0, n).map((move, i) => ({ move, expected: 0.6 - i * 0.02 }));
   const ann = new SquadsClient({ base, name: "Ann", cookie: ca, play: true, engine: { topMoves: top }, thinkMs: [300, 600] });
-  const bo = new SquadsClient({ base, name: "Bo", cookie: cb, engine: { topMoves: top } });
+  const bo = new SquadsClient({ base, name: "Bo", cookie: cb, play: true, engine: { topMoves: top }, thinkMs: [300, 600] });
   await ann.join(lobby, pass);
   await bo.join(lobby);
-  await ann.until(() => ann.stats.chosen >= 5, 180_000, "five of Ann's picks");
-  // (A moment for the last of them to be judged, then she resigns: her result is written as she leaves, her picks with it.)
-  await new Promise((r) => setTimeout(r, 2_000));
+  // Three halves played with her pick in them (about 25 s of the lobby's time each, after a minute of votes), and she resigns the moment
+  // the third is: its pick is still with Bo's device as her result is queued, which waits for it (SQUADS_LOBBY.fairHoldMs).
+  await ann.until(() => ann.stats.played >= 3, 240_000, "three halves with Ann's pick played");
   ann.send({ t: "leave" });
   const me = (await (await fetch(`${base}/api/me`, { headers: { cookie: ca ?? "" } })).json()) as { user: { id: string } };
   const rows = () => localSql<{ lobby: string; mode: string; moves: string }>(page, "SELECT lobby, mode, moves FROM fairplay_matches WHERE user_id = ?", me.user.id);

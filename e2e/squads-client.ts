@@ -70,8 +70,8 @@ export class SquadsClient {
   errors: string[] = [];
   closed = false;
   test = false;
-  /** Counts for the report. */
-  stats = { botWork: 0, chosen: 0, refused: 0, messages: 0, bytes: 0 };
+  /** Counts for the report (`played`: halves played with this player's pick in them, the server's `acted`). */
+  stats = { botWork: 0, chosen: 0, refused: 0, messages: 0, bytes: 0, played: 0 };
   private timers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(private readonly o: ClientOptions) {}
@@ -164,6 +164,7 @@ export class SquadsClient {
         this.matches.set(msg.match.key, msg.match);
         break;
       case "half":
+        if (this.playerId && msg.acted.includes(this.playerId)) this.stats.played++;
         this.matches.set(msg.key, { ...msg.match, boards: msg.match.boards.map((b, i) => ({ ...b, moves: [...(this.matches.get(msg.key)?.boards[i]?.moves ?? []), ...movesOf(msg, i)] })) });
         break;
       case "turn": {
