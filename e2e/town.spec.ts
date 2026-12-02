@@ -236,6 +236,14 @@ test.describe("a deploy landed, the service worker in charge", () => {
     page.on("request", (r) => open.set(r, new URL(r.url()).pathname));
     page.on("requestfinished", (r) => open.delete(r));
     page.on("requestfailed", (r) => open.delete(r));
+    // (And the browser's own view of each worker, for the same message: Dec 2, a heartbeat that came and went had started the old one
+    // again as Chrome stopped it, which the page's requests can't show.)
+    const runs: string[] = [];
+    const cdp = await page.context().newCDPSession(page);
+    cdp.on("ServiceWorker.workerVersionUpdated", (e) => {
+      for (const v of e.versions) runs.push(`${new URL(v.scriptURL).pathname}:${v.runningStatus}/${v.status}`);
+    });
+    await cdp.send("ServiceWorker.enable");
     await page.goto("/town?sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     // (The worker is in charge once it has every file of this version: it takes over only after its precache.)
@@ -273,7 +281,7 @@ test.describe("a deploy landed, the service worker in charge", () => {
           const w = (s: ServiceWorker | null | undefined) => (s ? `${new URL(s.scriptURL).pathname}:${s.state}` : "none");
           return `the next worker's states ${JSON.stringify((window as any).__nextStates)}; now installing ${w(reg?.installing)}, waiting ${w(reg?.waiting)}, active ${w(reg?.active)}, in charge ${w(navigator.serviceWorker.controller)}`;
         });
-        throw new Error(`${e.message}\n${at}; the page's requests still on their way ${JSON.stringify([...open.values()])}`);
+        throw new Error(`${e.message}\n${at}; the page's requests still on their way ${JSON.stringify([...open.values()])}; the workers' runs ${JSON.stringify(runs.filter((r, i) => r !== runs[i - 1]).slice(-20))}`);
       });
     // Babur's challenge: his room's code and his intro's art, chunks of the tab's version, from its version's cache.
     const card = await tapInTown(page, "boss", "tiger", page.getByRole("dialog", { name: "Babur", exact: true }));
