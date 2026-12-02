@@ -457,6 +457,56 @@ describe("the way out of the engine pool", () => {
     expect((await poolPlayers(sql)).find((r) => r.userId === eve.id)).toMatchObject({ release: "suggest", mode: "crowd" });
   });
 
+  it("the one look waits until every one of their first `lookAt` is deep-checked, then locks on any of them at the ban level, as after each match (the delta 2 review's m1)", async () => {
+    const { sql, player } = await world();
+    const kim = await player("Kim");
+    const look = FAIRPLAY.release.lookAt;
+    await setCase(sql, kim.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    for (let i = 1; i <= look; i++) await recordFairPlay(sql, kim.id, { lobby: lobbyOf("KIM", i), mode: "crowd", moves: judged(false, true) }, T0 + i * HOUR);
+    // (The deep re-check goes newest first: the newest ten done and looking human, the first ten still waiting. The look waits.)
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1 WHERE user_id = ? AND played_at > ?", kim.id, T0 + (look - FAIRPLAY.release.matches) * HOUR);
+    await relevel(sql, kim.id, T0 + DAY);
+    expect((await caseOf(sql, kim.id))?.status).toBe("pool");
+    // (Ten more played; then the first ten are deep-checked, and the 4th was at the one-match ban bar. The lock after each match reads
+    // only the newest ones by now; the lock before the look reads the first ones as it would have after each of them.)
+    for (let i = look + 1; i <= look + 10; i++) await recordFairPlay(sql, kim.id, { lobby: lobbyOf("KIM", i), mode: "crowd", moves: judged(false, true) }, T0 + DAY + i * HOUR);
+    await sql.run(
+      "UPDATE fairplay_matches SET perf = 3000, summary = json_set(summary, '$.deepChecked', 20, '$.deepMatch', 20, '$.evidence', 15) WHERE user_id = ? AND lobby = ?",
+      kim.id,
+      lobbyOf("KIM", 4),
+    );
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1 WHERE user_id = ?", kim.id);
+    await relevel(sql, kim.id, T0 + 3 * DAY);
+    expect(await caseOf(sql, kim.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(/^locked in the pool \(a pool match at the ban level\): one match: /) });
+    expect(await sql.first("SELECT locked_at FROM anticheat_pool WHERE user_id = ?", kim.id)).toEqual({ locked_at: T0 + 3 * DAY });
+  });
+
+  it("the pool tab's \"Pooled by\": the crowd's pooling is released on its own until its one look; past it, or pooled again, a person's (the delta 2 review's n1)", async () => {
+    const { sql, d1, player } = await world();
+    const eric = await player("Eric");
+    const [ana, bo, cy] = [await player("Ana"), await player("Bo"), await player("Cy")];
+    const look = FAIRPLAY.release.lookAt;
+    for (const p of [ana, bo]) {
+      await setCase(sql, p.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+      for (let i = 1; i <= look; i++) await recordFairPlay(sql, p.id, { lobby: lobbyOf(`N${p.name.slice(0, 1)}`, i), mode: "crowd", moves: judged(false, true) }, T0 + i * HOUR);
+    }
+    // (Bo's one look: every one deep-checked, three too strong for a person at their level (as D2's): still pooled.)
+    await sql.run("UPDATE fairplay_matches SET perf = 3200 WHERE user_id = ? AND lobby IN (?, ?, ?)", bo.id, lobbyOf("NB", look - 1), lobbyOf("NB", look - 3), lobbyOf("NB", look - 5));
+    await sql.run("UPDATE fairplay_matches SET deep_done = 1 WHERE user_id = ?", bo.id);
+    await relevel(sql, bo.id, T0 + DAY);
+    // (Cy: released, then pooled by the crowd again.)
+    await setCase(sql, cy.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
+    await decide(sql, cy.id, "release", "admin:eric@example.com", "", T0 + HOUR);
+    await setCase(sql, cy.id, "pool", "detection", "level ban: one match", T0 + 2 * HOUR, null, "crowd");
+    for (const p of [ana, bo, cy]) expect((await caseOf(sql, p.id))?.status).toBe("pool");
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
+    const tab = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay?status=pool", { headers: { cookie: eric.cookie } }), env))!.text();
+    const rowOf = (id: string) => tab.split("<tr>").find((r) => r.includes(`/admin/fairplay/case/${id}"`)) ?? "";
+    expect(rowOf(ana.id)).toContain("<td>The crowd (released on its own)</td>");
+    expect(rowOf(bo.id)).toContain("<td>The crowd (its one look is done: a person releases them)</td>");
+    expect(rowOf(cy.id)).toContain("<td>The crowd (pooled again: a person releases them)</td>");
+  });
+
   it("any person's decision that takes a case out of the pool but a ban is logged as a release and starts the closer watch (S5)", async () => {
     const { sql, player } = await world();
     const [clr, wat, rev] = [await player("Clr"), await player("Wat"), await player("Rev")];
