@@ -69,6 +69,8 @@ test("the town square at /town: the world is drawn and fills its box under the b
   await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect(await colors(page), "the world is drawn, not blank").toBeGreaterThan(40);
+  // No "Save image as" on the world (Eric, Dec 2): a right-click on the canvas is the game's, never the browser's image menu.
+  expect(await canvas(page).evaluate((el) => !el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))).toBe(true);
 
   // The world fills the rest of the screen under the bar: the whole screen's width on a phone, the front door's center column's on a
   // computer (Oct 29: the town sits in the frame, between the menu and the live panel; its box is tested in town-desktop.spec.ts).
