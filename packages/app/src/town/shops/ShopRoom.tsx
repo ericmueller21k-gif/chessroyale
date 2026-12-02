@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -4707,9 +4707,12 @@ function startRoom(
     }
     keys.start();
   };
+  /** Frames drawn (the tests' `__shopCam().frames`: none under a crate opening, Dec 2). */
+  let framesN = 0;
   const frame = (now: number) => {
     raf = 0;
     if (!alive) return;
+    framesN++;
     // (`?report`, frame-report.ts: the room's frames go into the town's run, marked "in a room"; `?fps` counts them.)
     REC?.begin(now);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -5038,7 +5041,7 @@ function startRoom(
   /** (Tests) The camera: its zoom, where it looks, and the claw machine's close-up (0 to 1), with the claw's pose and the play's stage. */
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */
