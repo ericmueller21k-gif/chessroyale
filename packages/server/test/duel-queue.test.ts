@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CAPACITY, TOWN_TABLES, rankView } from "@chessroyale/core";
+import { CAPACITY, FAIRPLAY, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_BY_RATING, QueueCore, queueName, type QueueConfig } from "../src/queue.ts";
@@ -174,6 +174,47 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     q.place([a], "GAMEA", T0);
     expect(q.deliver(a.id)).toEqual({ code: "GAMEA", uid: "a" });
     expect(q.deliver(a.id)).toBeNull();
+  });
+
+  it("HunChess AntiCheat's silent pool (Dec 2): a pooled player meets only the pooled; after residentAfterMs with nobody pooled in range, a resident; never anyone else", () => {
+    const wait = FAIRPLAY.anticheat.residentAfterMs;
+    const q = new QueueCore(cfg(), T0, nextId);
+    const pooled = q.enqueue(null, T0, { ...info("p1", 1500), pool: true });
+    const honest = q.enqueue(null, T0, info("h1", 1500));
+    const resident = q.enqueue(null, T0, { ...info("r1", 1520), resident: true });
+    // (The honest player meets the resident at once; the pooled one, never the honest one, waits.)
+    const first = q.admit(T0, 0, PAIR_BY_RATING);
+    expect(first.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["h1", "r1"]]);
+    expect(q.waiting).toBe(1);
+    const p2 = q.enqueue(null, T0 + 1_000, { ...info("p2", 1550), pool: true });
+    const h2 = q.enqueue(null, T0 + 1_000, info("h2", 1500));
+    const both = q.admit(T0 + 1_000, 0, PAIR_BY_RATING);
+    expect(both.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p1", "p2"]]);
+    // A pooled player alone with an honest player and a resident: nobody until residentAfterMs, then the resident.
+    const p3 = q.enqueue(null, T0 + 2_000, { ...info("p3", 1500), pool: true });
+    q.enqueue(h2.id, T0 + 2_000);
+    const r2 = q.enqueue(null, T0 + 2_000, { ...info("r2", 1480), resident: true });
+    const h3 = q.enqueue(null, T0 + 2_000, info("h3", 1900));
+    const early = q.admit(T0 + 2_000, 0, PAIR_BY_RATING);
+    expect(early.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["h2", "r2"]]);
+    const r3 = q.enqueue(null, T0 + 2_000 + wait - 1, { ...info("r3", 1500), resident: true });
+    q.enqueue(p3.id, T0 + 2_000 + wait - 1);
+    q.enqueue(h3.id, T0 + 2_000 + wait - 1);
+    expect(q.admit(T0 + 2_000 + wait - 1, 0, PAIR_BY_RATING)).toEqual([]);
+    const late = q.admit(T0 + 2_000 + wait, 0, PAIR_BY_RATING);
+    expect(late.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p3", "r3"]]);
+    expect([pooled, honest, resident, p2].every((t) => t.id)).toBe(true);
+  });
+
+  it("the silent pool read again on each ask: a ticket made before the account was pooled (or released) is dropped, so the next ask makes one as it is now", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    const a = q.enqueue(null, T0, info("a", 1500));
+    expect(q.restrict(a.id, "a", { drop: false, notBefore: null, pool: false })).toBe(false);
+    expect(q.restrict(a.id, "a", { drop: false, notBefore: null, pool: true })).toBe(true);
+    expect(q.known(a.id)).toBe(false);
+    const b = q.enqueue(null, T0, { ...info("b", 1500), pool: true });
+    expect(q.restrict(b.id, "b", { drop: false, notBefore: null })).toBe(false);
+    expect(q.restrict(b.id, "b", { drop: false, notBefore: null, pool: false })).toBe(true);
   });
 
   it("its own queue name", () => {

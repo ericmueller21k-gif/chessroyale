@@ -194,7 +194,17 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
     ),
     s("DELETE FROM fairplay_appeals WHERE user_id = ?2 AND status = 'open' AND EXISTS (SELECT 1 FROM fairplay_appeals WHERE user_id = ?1 AND status = 'open')", to, from),
     s("UPDATE fairplay_log SET user_id = ?1, action = 'guest ' || action WHERE user_id = ?2", to, from),
-    ...["fairplay_matches", "fairplay_appeals"].map((t) => s(`UPDATE ${t} SET user_id = ?1 WHERE user_id = ?2`, to, from)),
+    ...["fairplay_matches", "fairplay_appeals", "anticheat_events"].map((t) => s(`UPDATE ${t} SET user_id = ?1 WHERE user_id = ?2`, to, from)),
+    // (HunChess AntiCheat, fairplay-pool.ts: a guest's pool row comes with its case when the account has none; the events name the account.)
+    s("UPDATE anticheat_events SET opp = ?1 WHERE opp = ?2", to, from),
+    s(
+      `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, snap, level, above)
+       SELECT ?1, since, again, locked_at, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), NULL, NULL
+       FROM anticheat_pool WHERE user_id = ?2`,
+      to,
+      from,
+    ),
+    s("DELETE FROM anticheat_pool WHERE user_id = ?", from),
     s("INSERT OR IGNORE INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT device, ?1, first_seen, last_seen FROM fairplay_devices WHERE user_id = ?2", to, from),
     s("DELETE FROM fairplay_devices WHERE user_id = ?", from),
     s("UPDATE reports SET reporter = ?1 WHERE reporter = ?2", to, from),

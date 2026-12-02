@@ -82,6 +82,20 @@ export async function openPool(sql: Sql, userId: string, now: number): Promise<{
   return { again };
 }
 
+/**
+ * A pooled player's row, made now if they have none (pooled before rows were kept, Dec 2: `since` their case's last change, their 1 v 1
+ * record now as the one a release restores). The row as it stands.
+ */
+export async function adoptPool(sql: Sql, userId: string, since: number): Promise<PoolRow> {
+  await sql.run(
+    `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, snap, level, above)
+     SELECT ?1, ?2, 0, NULL, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), NULL, NULL`,
+    userId,
+    since,
+  );
+  return (await poolOf(sql, userId))!;
+}
+
 /** The level a pooled player's pool games are read at, set once (the first pool game to settle sets it). */
 export async function setPoolLevel(sql: Sql, userId: string, level: number, above: boolean): Promise<void> {
   await sql.run("UPDATE anticheat_pool SET level = ?, above = ? WHERE user_id = ? AND level IS NULL", level, above ? 1 : 0, userId);

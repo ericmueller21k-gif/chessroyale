@@ -27,7 +27,7 @@ import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, 
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
-import { lockPool, poolOf, setPoolLevel } from "./fairplay-pool.ts";
+import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
 
 type Color = "w" | "b";
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
@@ -699,7 +699,7 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
     // (A pooled player's games are read at who they were when pooled, HunChess AntiCheat: their 1 v 1 record then, set as their first pool
     // game settles and kept; the pool sim found the live rating made no difference, and it's the one a release restores.)
     const cs = await caseOf(sql, uid);
-    const pool = cs?.status === "pool" ? await poolOf(sql, uid) : null;
+    const pool = cs?.status === "pool" ? await adoptPool(sql, uid, cs.updated_at) : null;
     const base = pool?.snap ? { r: pool.snap.rating, rd: pool.snap.rd } : { r: p.r, rd: p.rd };
     const a = pool?.level != null ? { level: pool.level, above: pool.above } : duelAnchor(base, then ? { r: then[0], rd: then[1] } : null, FAIRPLAY.duel, await decisionTop(sql, uid, cs));
     if (pool && pool.level == null) await setPoolLevel(sql, uid, a.level, a.above);
@@ -1161,7 +1161,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  * never released on its own, and a locked player's games aren't read. Read at the rating they had when pooled.
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
-  const pool = (await poolOf(sql, userId)) ?? { since: c.updated_at, again: false, lockedAt: null, snap: null, level: null, above: false };
+  const pool = await adoptPool(sql, userId, c.updated_at);
   if (pool.lockedAt !== null) return "none";
   const pricing = { n: 0 };
   const games = await duelInputs(sql, userId, now, pool.since, pricing);

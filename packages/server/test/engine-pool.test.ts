@@ -189,12 +189,13 @@ describe("every queue sends a pooled account to the pool's own (from the account
     await ensureSchema(sql, d1);
     const names: string[] = [];
     const engines: boolean[] = [];
+    const duels: { info?: Record<string, unknown>; recheck?: { pool?: boolean } }[] = [];
     const parties: { queue: string; pool?: string }[] = [];
     const MATCHMAKER = {
       idFromName: (n: string) => n,
       get: (n: string) => ({
         next: async (_o: unknown, _f: unknown, opts?: { engine?: boolean }) => (names.push(n), engines.push(!!opts?.engine), { code: "ABCDE" }),
-        duelNext: async () => (names.push(n), { searching: true, ticket: "ticket-0001", waitedMs: 0 }),
+        duelNext: async (_t: unknown, info?: Record<string, unknown>, recheck?: { pool?: boolean }) => (names.push(n), duels.push({ info, recheck }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }),
         cancel: async () => (names.push(n), {}),
       }),
     };
@@ -207,13 +208,14 @@ describe("every queue sends a pooled account to the pool's own (from the account
     const post = async (u: User, path: string) => {
       names.length = 0;
       engines.length = 0;
+      duels.length = 0;
       const res = await worker.fetch(new Request(`https://hunchess.test${path}`, { method: "POST", headers: { cookie: await cookie(u), "cf-connecting-ip": `10.2.0.${++ip}` } }), env as never, ctx);
-      return { status: res.status, body: (await res.json()) as Record<string, unknown>, names: [...names], engines: [...engines] };
+      return { status: res.status, body: (await res.json()) as Record<string, unknown>, names: [...names], engines: [...engines], duels: [...duels] };
     };
     return { sql, cheat, honest, post, parties };
   }
 
-  it("50 v 50 and Boss Battle online (Default and Bots off), Squads alone and 1 v 1 (its Cancel asks both queues); the answers look the same", async () => {
+  it("50 v 50 and Boss Battle online (Default and Bots off), Squads alone and 1 v 1 (one queue, the pool on the ticket; its Cancel asks both queues); the answers look the same", async () => {
     const w = await world();
     const routes: [string, string][] = [
       ["/api/play", "crowd-default"],
@@ -221,7 +223,6 @@ describe("every queue sends a pooled account to the pool's own (from the account
       ["/api/play?mode=raid", "raid-default"],
       ["/api/play?mode=raid&type=botsoff", "raid-botsoff"],
       ["/api/squads/play", "squads-default"],
-      ["/api/1v1/play", "ranked1v1-default"],
     ];
     for (const [path, queue] of routes) {
       const cheat = await w.post(w.cheat, path);
@@ -234,6 +235,15 @@ describe("every queue sends a pooled account to the pool's own (from the account
       expect(Object.keys(cheat.body).sort(), path).toEqual(Object.keys(honest.body).sort());
       expect(cheat.status, path).toBe(honest.status);
     }
+    // Ranked 1 v 1 (HunChess AntiCheat, Dec 2): one queue; the pool is on the ticket, from the account, and paired apart there (queue.ts
+    // poolMayMeet); asked again with a ticket, the account's pool is read again. The answers look the same.
+    const cheat1 = await w.post(w.cheat, "/api/1v1/play");
+    const honest1 = await w.post(w.honest, "/api/1v1/play");
+    expect([cheat1.names, honest1.names]).toEqual([["ranked1v1-default"], ["ranked1v1-default"]]);
+    expect([cheat1.duels[0]!.info!.pool, honest1.duels[0]!.info!.pool]).toEqual([true, undefined]);
+    expect(Object.keys(cheat1.body).sort()).toEqual(Object.keys(honest1.body).sort());
+    expect((await w.post(w.cheat, "/api/1v1/play?ticket=ticket-0001")).duels[0]!.recheck).toMatchObject({ pool: true });
+    expect((await w.post(w.honest, "/api/1v1/play?ticket=ticket-0001")).duels[0]!.recheck).toMatchObject({ pool: false });
     // Cancel asks both queues, whoever asks: a ticket made before a Release, or before the pool, is in the other one (the #618 review, m3).
     for (const u of [w.cheat, w.honest]) expect((await w.post(u, "/api/1v1/cancel?ticket=ticket-0001")).names).toEqual(["ranked1v1-default", "ranked1v1-default.engine"]);
     // A test's own pool keeps the engine pool apart too; the browser can't ask for the pool's queue (?pool=engine is a test's own).
