@@ -5713,6 +5713,14 @@ export const FAIRPLAY = {
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
   evidenceDaysUnflagged: 3,
+  /**
+   * An account deleted while in review or pooled (server account-data.ts): its hashed sign-in identities and device markers are kept this
+   * many days after the deletion, so a new account made to get around the decision is caught, then deleted (server fairplay.ts
+   * purgeEvidence). A ban's stay as long as the ban stands. 90: an evader comes back within days, and the pool already treats a return
+   * within `anticheat.againDays` (90) as a repeat; an honest player who left starts fresh after it. Its device links end sooner
+   * (`anticheat.personAfterDays` after the deletion: server fairplay.ts LINK_LIVE).
+   */
+  deletedKeepDays: 90,
   /** Entering review holds the player's online results from this many days back (the matches that put them there). */
   holdBackDays: 7,
   /**

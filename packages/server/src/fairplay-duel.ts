@@ -824,13 +824,13 @@ interface Lookup {
   rise: Map<string, number | null>;
 }
 
-async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
+async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<Lookup> {
   const ids = [...new Set(rows.flatMap((r) => [r.white_id, r.black_id]))];
   const codes = [...new Set(rows.map((r) => r.id.slice(0, 5)))];
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
-  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c")} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
   const reports = codes.length ? await sql.all<{ target: string; match: string }>(`SELECT DISTINCT target, match FROM reports WHERE match IN (${marks(codes.length)})`, ...codes) : [];
   return {
@@ -849,7 +849,7 @@ async function lookup(sql: Sql, rows: readonly GameRow[]): Promise<Lookup> {
  */
 async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?: Lookup): Promise<(Parameters<typeof duelDeepTier>[0] & { userId: string }) | null> {
   const userId = c === "w" ? row.white_id : row.black_id;
-  const l = look ?? (await lookup(sql, [row]));
+  const l = look ?? (await lookup(sql, [row], now));
   if (!l.resident.has(userId) || l.resident.get(userId)) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
   const status = l.status.get(userId);
@@ -897,7 +897,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   );
   const byTier = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait > 0 ORDER BY server_wait, ended_at DESC LIMIT ?`, n);
   const rows = [...new Map([...first, ...byTier].map((r) => [r.id, r])).values()];
-  const look = await lookup(sql, rows);
+  const look = await lookup(sql, rows, now);
   const cands: (NonNullable<Awaited<ReturnType<typeof candidateOf>>> & { row: GameRow; c: Color })[] = [];
   const stop = async (row: GameRow, c: Color) => {
     await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.want', '$.${c}.t') WHERE id = ?`, row.id);

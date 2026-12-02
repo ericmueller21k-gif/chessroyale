@@ -143,15 +143,18 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
   const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c")}` : ""}`
+      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)}` : ""}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";
   const rows = await sql.all<Case & { name: string; since: number; long: number; linked: number }>(
-    // (A ban outlives a deleted account: it's listed as a deleted player.)
+    // (A ban outlives a deleted account: it's listed as a deleted player. The priority's order by appeal, then review, then watch, before
+    // the limit: 500 watches updated since never push a review or an appeal off the list, the #1169 delta review's S2.)
     `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name, ${POOLED_SINCE("c")} AS since, ${long} AS long,
-       ${LINK_LIVE("c")} AS linked
-     FROM fairplay_cases c LEFT JOIN users u ON u.id = c.user_id WHERE ${where} ORDER BY long DESC, c.updated_at DESC LIMIT 500`,
+       ${LINK_LIVE("c", now)} AS linked
+     FROM fairplay_cases c LEFT JOIN users u ON u.id = c.user_id WHERE ${where}
+     ORDER BY long DESC, c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open') DESC,
+       CASE c.status WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END DESC, c.updated_at DESC LIMIT 500`,
     DELETED_NAME,
     ...(status === "open" || status === "all" ? [] : [status]),
   );

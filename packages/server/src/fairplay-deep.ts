@@ -141,7 +141,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const quiet = opts.all || offPeak(now);
   // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.
   // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
-  const watched = `((c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")}) OR (c.status IS NOT NULL AND ${LINKED_SQL("c")}))`;
+  const watched = `((c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")}) OR (c.status IS NOT NULL AND ${LINKED_SQL("c", now)}))`;
   const rows = await sql.all<QueueRow & { status: string | null; watched: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched FROM fairplay_matches m LEFT JOIN fairplay_cases c ON c.user_id = m.user_id
      WHERE m.deep_queued = 1 ${opts.userId ? "AND m.user_id = ?2" : ""} AND m.user_id NOT IN (SELECT id FROM users WHERE resident = 1) AND m.user_id NOT IN (SELECT user_id FROM anticheat_pool WHERE locked_at IS NOT NULL)

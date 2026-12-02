@@ -185,8 +185,10 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       await sql.run("INSERT OR REPLACE INTO fairplay_identities (kind, hash, user_id, at) VALUES (?, ?, ?, ?)", kind, hash, userId, now);
     }
   } else if (before?.status === "banned" || ((before?.status === "review" || before?.status === "pool") && status !== before.status)) {
-    // (A ban lifted, or a review or a pool decided: their identities go. An account deleted while in review kept them, account-data.ts.)
+    // (A ban lifted, or a review or a pool decided: their identities go. An account deleted while in review kept them, account-data.ts,
+    // and its device markers, which go now too: they were kept only for that decision, as purgeEvidence's end date.)
     await sql.run("DELETE FROM fairplay_identities WHERE user_id = ?", userId);
+    await sql.run("DELETE FROM fairplay_devices WHERE user_id = ?1 AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?1)", userId);
   }
 }
 
@@ -217,12 +219,15 @@ export const BANNED_MESSAGE = BANNED_LINE;
  * it: docs/decisions/2026-10-16-integrity-followups.md). Each owner has its own row; a banned one counts first. `userId` "" (an identity
  * with no account yet): every row counts. banCheck's and signInBan's one query.
  */
-async function identityOwner(sql: Sql, kind: string, hash: string, userId: string): Promise<{ user_id: string; status: string | null; live: number } | null> {
+async function identityOwner(sql: Sql, kind: string, hash: string, userId: string): Promise<{ user_id: string; status: string | null; live: number; since: number | null } | null> {
   // The account's last clearing by a person or the reviewer (a closing on its own, or an evasion review, isn't one).
   const cleared = `(SELECT MAX(at) FROM fairplay_log WHERE user_id = ?3 AND action = 'cleared' AND (by LIKE 'admin:%' OR by = 'reviewer'))`;
-  // (`live`: the owner's account is still there, a pooled one's since Fable 1.4; a deleted owner counts first after a banned one.)
-  return sql.first<{ user_id: string; status: string | null; live: number }>(
-    `SELECT i.user_id, c.status, EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id) AS live FROM fairplay_identities i LEFT JOIN fairplay_cases c ON c.user_id = i.user_id
+  // (`live`: the owner's account is still there, a pooled one's since Fable 1.4; a deleted owner counts first after a banned one. `since`:
+  // when a pooled owner went in, linkPooled's.)
+  return sql.first<{ user_id: string; status: string | null; live: number; since: number | null }>(
+    `SELECT i.user_id, c.status, EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id) AS live,
+       COALESCE((SELECT ap.since FROM anticheat_pool ap WHERE ap.user_id = i.user_id), c.updated_at) AS since
+     FROM fairplay_identities i LEFT JOIN fairplay_cases c ON c.user_id = i.user_id
      WHERE i.kind = ?1 AND i.hash = ?2 AND i.user_id != ?3
        AND (${cleared} IS NULL OR (i.at > ${cleared} AND (c.status IS NOT 'banned' OR c.decided_by IS NOT 'evasion')))
      ORDER BY COALESCE(c.status, 'banned') = 'banned' DESC, live LIMIT 1`,
@@ -334,12 +339,16 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
     if (owner?.status === "review" && c?.status !== "review" && c?.status !== "cleared") {
       await raiseCase(sql, user.id, "review", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in review`, now);
     }
-    // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly. One still there: linked.)
+    // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly. One still there: linked. An
+    // account made before that pooling goes to review instead, for a person: families share mailboxes, so it may be a sibling's "+tag"
+    // account, but a guest from before can also sign up with the deleted account's own email (the #1169 delta review's N5).)
     if (owner?.status === "pool" && !pooled && c?.status !== "cleared") {
       if (owner.live) linked ??= { userId: owner.user_id, what };
-      else {
+      else if ((Number(user.created_at) || 0) > (owner.since ?? 0)) {
         await setCase(sql, user.id, "pool", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool`, now);
         pooled = true;
+      } else if (c?.status !== "review") {
+        await raiseCase(sql, user.id, "review", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool (made before it was pooled)`, now);
       }
     }
   }
@@ -364,27 +373,52 @@ const LINK_TARGET = (l: string) => `substr(${l}.reason, ${LINKED.length + 2}, in
 const LINK_LINE = (l: string) => `${l}.action IN ('watch', 'note') AND ${l}.by = 'evasion' AND ${l}.reason LIKE '${LINKED} %'`;
 
 /**
- * SQL over a case row (`c`, its alias), whatever its status: the account's link to a pooled account lives (Fable 1.4; the #1169 review's
- * M1 and M3 a). That is a link line since the case's last decision (an automatic closing or release too, so a link that ended lets the
- * watch close), naming an account that is still pooled, written since that pooling began (a link is to one pooling, and ends with it:
- * released by a person or by its own detection's rule, the pooled account's relatives are anyone again); and no person or the reviewer
- * has ever decided on the account (they decide from then on). A case with a live link is a person's: the reviewer's open list leaves it
- * out (admin.ts openCases) and `decide` refuses the reviewer's decision on it.
+ * SQL: the pooled account `t` (an id) can still be linked to at `now`: it's still there, or it was deleted less than `personAfterDays`
+ * ago (its "account deleted" line). Nobody decides an account deleted while pooled (admin.ts longPooled leaves it out), so a link to it
+ * would never end (the #1169 delta review's S1); within those days it still catches an evader who deleted and started again on the same
+ * device. Its markers go later (FAIRPLAY.deletedKeepDays, purgeEvidence). `now` goes in as a number, as admin.ts LONG_POOLED's cutoff:
+ * these fragments sit in queries with either kind of placeholder.
  */
-export const LINK_LIVE = (c: string) =>
-  `(EXISTS (SELECT 1 FROM fairplay_log ll JOIN fairplay_cases lc ON lc.user_id = ${LINK_TARGET("ll")} AND lc.status = 'pool' LEFT JOIN anticheat_pool la ON la.user_id = lc.user_id
-      WHERE ll.user_id = ${c}.user_id AND ${LINK_LINE("ll")} AND ll.at > COALESCE(${c}.decided_at, 0) AND ll.at >= COALESCE(la.since, 0))
-    AND NOT EXISTS (SELECT 1 FROM fairplay_log lp WHERE lp.user_id = ${c}.user_id AND (lp.by LIKE 'admin:%' OR lp.by = 'reviewer')))`;
+const TARGET_THERE = (t: string, now: number) =>
+  `(EXISTS (SELECT 1 FROM users lu WHERE lu.id = ${t}) OR EXISTS (SELECT 1 FROM fairplay_log ld WHERE ld.user_id = ${t} AND ld.action = 'account deleted' AND ld.at > ${Math.floor(now - FAIRPLAY.anticheat.personAfterDays * DAY)}))`;
+/** A link line `ll` with the pooled case it names (`lc`) and that case's pool row (`la`): LINK_LIVE's and linkedTo's join. */
+const LINK_JOIN = `fairplay_log ll JOIN fairplay_cases lc ON lc.user_id = ${LINK_TARGET("ll")} AND lc.status = 'pool' LEFT JOIN anticheat_pool la ON la.user_id = lc.user_id`;
+/** Over LINK_JOIN: `ll` is a live link line of the case row `c` at `now` (LINK_LIVE). */
+const LIVE_LINE = (c: string, now: number) =>
+  `ll.user_id = ${c}.user_id AND ${LINK_LINE("ll")} AND ll.at > COALESCE(${c}.decided_at, 0) AND ll.at >= COALESCE(la.since, 0) AND ${TARGET_THERE("lc.user_id", now)}`;
+/** No person or the reviewer has ever decided on the account of case row `c`. */
+const UNDECIDED = (c: string) => `NOT EXISTS (SELECT 1 FROM fairplay_log lp WHERE lp.user_id = ${c}.user_id AND (lp.by LIKE 'admin:%' OR lp.by = 'reviewer'))`;
 
 /**
- * SQL over a case row (`c`): a pooled player's possible new account, at watch with a live link (LINK_LIVE; linkPooled): every game deep-checked
- * first, and the crowd's review level pools it.
+ * SQL over a case row (`c`, its alias), whatever its status: the account's link to a pooled account lives at `now` (Fable 1.4; the #1169
+ * review's M1 and M3 a). That is a link line since the case's last decision (an automatic closing or release too, so a link that ended lets the
+ * watch close), naming an account that is still pooled, written since that pooling began (a link is to one pooling, and ends with it:
+ * released by a person or by its own detection's rule, the pooled account's relatives are anyone again), and still there or deleted less
+ * than `personAfterDays` ago (TARGET_THERE); and no person or the reviewer has ever decided on the account (they decide from then on). A
+ * case with a live link is a person's, whatever its status (a review from reports too: the delta review's N2): the reviewer's open list
+ * leaves it out (admin.ts openCases) and `decide` refuses the reviewer's decision on it.
  */
-export const LINKED_SQL = (c: string) => `(${c}.status = 'watch' AND ${LINK_LIVE(c)})`;
+export const LINK_LIVE = (c: string, now: number) => `(EXISTS (SELECT 1 FROM ${LINK_JOIN} WHERE ${LIVE_LINE(c, now)}) AND ${UNDECIDED(c)})`;
 
-/** Whether this account is linked to a pooled one now (LINKED_SQL). */
-export async function isLinked(sql: Sql, userId: string): Promise<boolean> {
-  return !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINKED_SQL("c")}`, userId));
+/**
+ * SQL over a case row (`c`): a pooled player's possible new account, at watch with a live link at `now` (LINK_LIVE; linkPooled): every game
+ * deep-checked first, and the crowd's review level pools it.
+ */
+export const LINKED_SQL = (c: string, now: number) => `(${c}.status = 'watch' AND ${LINK_LIVE(c, now)})`;
+
+/** The pooled account this account is linked to now (LINKED_SQL), its newest live link's, or null. */
+export async function linkedTo(sql: Sql, userId: string, now: number): Promise<string | null> {
+  const r = await sql.first<{ target: string }>(
+    `SELECT lc.user_id AS target FROM fairplay_cases c JOIN ${LINK_JOIN}
+     WHERE c.user_id = ? AND c.status = 'watch' AND ${LIVE_LINE("c", now)} AND ${UNDECIDED("c")} ORDER BY ll.at DESC LIMIT 1`,
+    userId,
+  );
+  return r?.target ?? null;
+}
+
+/** Whether this account is linked to a pooled one now (linkedTo). `now`: the tests' clock unless given. */
+export async function isLinked(sql: Sql, userId: string, now = Date.now()): Promise<boolean> {
+  return (await linkedTo(sql, userId, now)) !== null;
 }
 
 /**
@@ -404,9 +438,10 @@ export async function isLinked(sql: Sql, userId: string): Promise<boolean> {
 async function linkPooled(sql: Sql, user: User, c: Case | null, identity: { userId: string; what: string } | null, now: number): Promise<void> {
   if (c && c.status !== "watch" && c.status !== "closed") return;
   const l = FAIRPLAY.anticheat.link;
-  // (A pooled account `pc` (its pool row `ap`) this account may be linked to: made after its pooling, and not released since a link to it.)
+  // (A pooled account `pc` (its pool row `ap`) this account may be linked to: made after its pooling, still there or deleted lately
+  // (TARGET_THERE), and not released since a link to it.)
   const open = (t: string) =>
-    `?2 > COALESCE(ap.since, pc.updated_at) AND NOT EXISTS (SELECT 1 FROM fairplay_log ll WHERE ll.user_id = ?1 AND ${LINK_LINE("ll")} AND ${LINK_TARGET("ll")} = ${t}
+    `?2 > COALESCE(ap.since, pc.updated_at) AND ${TARGET_THERE(t, now)} AND NOT EXISTS (SELECT 1 FROM fairplay_log ll WHERE ll.user_id = ?1 AND ${LINK_LINE("ll")} AND ${LINK_TARGET("ll")} = ${t}
        AND ll.at >= COALESCE(ap.since, 0) AND EXISTS (SELECT 1 FROM fairplay_log lr WHERE lr.user_id = ?1 AND lr.at > ll.at AND lr.reason LIKE '${RELEASED}%'))`;
   const made = Number(user.created_at) || 0;
   const owner = identity
@@ -433,7 +468,7 @@ async function linkPooled(sql: Sql, user: User, c: Case | null, identity: { user
   const why = owner ? `${LINKED} ${owner.user_id}: signed in with its ${identity!.what}` : device ? `${LINKED} ${device.user_id}: made after it was pooled, on a device it played from` : null;
   if (!why) return;
   const state = await sql.first<{ linked: number; person: number; status: string | null }>(
-    `SELECT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ?1 AND ${LINKED_SQL("c")}) AS linked,
+    `SELECT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ?1 AND ${LINKED_SQL("c", now)}) AS linked,
        EXISTS (SELECT 1 FROM fairplay_log WHERE user_id = ?1 AND (by LIKE 'admin:%' OR by = 'reviewer')) AS person,
        (SELECT status FROM fairplay_cases WHERE user_id = ?1) AS status`,
     user.id,
@@ -523,7 +558,7 @@ export async function decide(
     if (before?.status === "pool" || release) return { ok: false, status: 409, message: "engine pool cases are for a person" };
     // (So is a pooled player's possible new account while its link lives (LINK_LIVE): the reviewer's routine Watch would end the link
     // before any evidence. The #1169 review's M1.)
-    if (await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINK_LIVE("c")}`, userId))
+    if (await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINK_LIVE("c", now)}`, userId))
       return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
     // (A deleted account's kept case has no evidence left to weigh: account-data.ts.)
     if (!user) return { ok: false, status: 409, message: "the account was deleted; its case is for a person" };
@@ -768,7 +803,7 @@ export async function recordFairPlay(
   // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
   // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
   // And every match of an account linked to a pooled one (Fable 1.4, linkPooled), so its first match at the bar pools it.
-  const linked = c?.status === "watch" && (await isLinked(sql, userId));
+  const linked = c?.status === "watch" && (await isLinked(sql, userId, now));
   if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
@@ -928,9 +963,10 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
     return "watch";
   }
   // (An account linked to a pooled one, at watch (Fable 1.4, linkPooled): the review level pools it, as 1 v 1's does, quietly; the crowd's
-  // one look may release it.)
-  if (verdict.level === "review" && mode === "pool" && (await isLinked(sql, userId))) {
-    await setCase(sql, userId, "pool", "detection", `level review (linked to a pooled account): ${why}`, now, null, "crowd");
+  // one look may release it. The line names the pooled account, so a person releasing it finds who went in through it: the delta review's N3.)
+  const to = verdict.level === "review" && mode === "pool" ? await linkedTo(sql, userId, now) : null;
+  if (to) {
+    await setCase(sql, userId, "pool", "detection", `level review (${LINKED} ${to}): ${why}`, now, null, "crowd");
     return "pool";
   }
   if (verdict.level === "ban" && mode === "pool") {
@@ -1011,13 +1047,20 @@ let purgedAt = 0;
 /**
  * Deletes old evidence (at most every 10 minutes per instance): picks past their keep date, unless the player's case
  * is open (a pooled player's evidence stays while they're pooled). A watch case that has seen nothing new for FAIRPLAY.evidenceDays
- * closes first.
+ * closes first. An account deleted while in review or pooled: its hashed identities and device markers go FAIRPLAY.deletedKeepDays after
+ * the deletion (account-data.ts kept them to catch a new account made to get around the decision); its case and log stay, under an id
+ * no account has. A ban's stay while it stands.
  */
 export async function purgeEvidence(sql: Sql, now: number, force = false): Promise<void> {
   if (!force && now - purgedAt < 10 * 60_000) return;
   purgedAt = now;
   const stale = await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases WHERE status = 'watch' AND updated_at < ? LIMIT 100", now - FAIRPLAY.evidenceDays * DAY);
   for (const { user_id } of stale) await setCase(sql, user_id, "closed", "auto", `nothing new in ${FAIRPLAY.evidenceDays} days`, now);
+  // (Read through the cases' status index: pooled and in-review cases only, each by its key and its log's.)
+  const gone = `SELECT c.user_id FROM fairplay_cases c WHERE c.status IN ('review', 'pool') AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = c.user_id)
+    AND EXISTS (SELECT 1 FROM fairplay_log d WHERE d.user_id = c.user_id AND d.action = 'account deleted' AND d.at <= ?)`;
+  const ended = now - FAIRPLAY.deletedKeepDays * DAY;
+  await sql.batch([stmt(`DELETE FROM fairplay_identities WHERE user_id IN (${gone})`, ended), stmt(`DELETE FROM fairplay_devices WHERE user_id IN (${gone})`, ended)]);
   // (Open: watch, review or the pool, or a ban with an appeal still waiting.)
   await sql.run(
     `UPDATE fairplay_matches SET moves = NULL, keep_until = NULL, deep_queued = 0

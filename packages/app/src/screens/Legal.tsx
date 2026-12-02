@@ -77,7 +77,9 @@ function DraftList() {
         </li>
         <li>
           <strong>How long fair-play records are kept:</strong> as each item below says; a ban's record, with its hashed email or
-          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30).
+          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30). An account
+          deleted while in review or pooled keeps its hashed identities and browser identifiers until a person decides it, or{" "}
+          {FAIRPLAY.deletedKeepDays} days at most (decided Dec 2).
         </li>
       </ol>
     </>
@@ -397,7 +399,9 @@ export function Privacy() {
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
-          email or Google id and the browser identifiers stay, so a new account can't get around it.
+          email or Google id and the browser identifiers stay, so a new account can't get around it. A ban's stay as long as the ban
+          does. If we were still looking into it, the fingerprint and the browser identifiers are deleted when we decide, or{" "}
+          {FAIRPLAY.deletedKeepDays} days after you deleted your account if that comes first.
         </li>
         <li>
           <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and
