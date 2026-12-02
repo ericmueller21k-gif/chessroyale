@@ -83,6 +83,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     machine) is watched frame by frame from each of them, since what's under it differs.
   - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
     (`crate-open/cover.ts`), never one copy per opener.
+- **A crate opening that stumbled as it began** (Dec 2, [story](../docs/history/lessons.md#a-crate-opening-that-stumbled-as-it-began-dec-2-2026)):
+  - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
+  - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
+  - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
 
 ## Measure what's on screen; don't trust a screenshot
 

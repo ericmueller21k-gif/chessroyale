@@ -4218,6 +4218,13 @@ export const CRATE_OPEN = {
    */
   pullMs: 280,
   pullPx: 16,
+  /**
+   * How long the strip shows, still, before its pull-back (Eric, Dec 2: "You click open on a crate. It waits until it's fully ready, and
+   * then it loads, and it sits there and shows, doesn't ... move at all. Then it starts and does its little slingshot startup
+   * animation"; "it's not a consistent feel"). The strip waits unseen under "Opening…" for the server's answer, its sounds and its fonts,
+   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before the first strip only.
+   */
+  stillMs: 400,
 } as const;
 
 /**
@@ -4293,6 +4300,12 @@ export const PAYMENTS = {
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
   commentMax: 500,
   /**
+   * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
+   * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
+   * earned). No time limit, and no money moves, so they don't count toward the hold.
+   */
+  itemReturns: 2,
+  /**
    * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
    * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
    * pack 200, so a spend draws on 3 at most. A price that could need more (above about 20 × 200 coins) needs the draws passed as one
@@ -4333,6 +4346,15 @@ export const PAYMENTS = {
     after: 3,
     days: 90,
     tapGapMs: 60_000,
+  },
+  /**
+   * The coin screen (PR 7; the design's sections 8 and 10): each pack says "or about N games of play" at `coinsPerGame` (the average
+   * player's game: 15 minutes of PLAY_COINS.perMinute is 27, plus about 8 of bonus), and "Play to earn" says about `coinsPerGame ×
+   * gamesPerHour` coins an hour (140). Tweak them from `reports/coin-report.md`.
+   */
+  screen: {
+    coinsPerGame: 35,
+    gamesPerHour: 4,
   },
 } as const;
 

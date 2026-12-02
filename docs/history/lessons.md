@@ -1327,6 +1327,17 @@ busy computer missed it the same way, and every boss's short cued frame in his b
 **The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
 plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
 
+## A crate opening that stumbled as it began (Dec 2, 2026)
+
+Right after #1133, Eric opened Beta Crate Series 001 from its page: "still is like a little wonky, like right when the animation starts."
+#1133's recorder held the strip's position and the room under it, and both were right. Recorded at 4× slower, the first ~650 ms had about
+four frames. The crate page under the layer redrew its odds rows (an item picture each) at the tap and again when the answer came back.
+The stage forced a layout after each style change and drew its light masks on the first opening. The gold line was drawn bright, then
+dimmed as the strip was set up. And the box was measured after its drop animation existed, so it was read 340 px up, and the item came
+down from above the strip instead of rising out of the box. No test looked at the line's brightness or where the rise began. **The fix:**
+the odds memoized (`CrateOdds`), sizes read before any animation, the masks made at the first idle moment, the line's CSS its resting
+glow; `expectOpeningStart` now checks the line and the rise. docs/decisions/2026-12-02-crate-open-start.md.
+
 ## A heartbeat that kept the old service worker (Dec 2, 2026)
 
 **What happened:** main's run on e4d5f07d went red on a retry-only pass of `town.spec.ts:225` ("an old tab after a deploy"), the

@@ -187,7 +187,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };

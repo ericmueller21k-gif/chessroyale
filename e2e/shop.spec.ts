@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATES, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, discountLabel, shopPrice } from "@chessroyale/core";
+import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, presentItems, shopPrice } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady } from "./helpers.ts";
 
 /**
@@ -1345,8 +1345,8 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(page.locator(".boss-crate-row")).toHaveCount(1);
   // Open it as any crate opens: the strip spins, then the reveal (an item from Babur's crate).
   await row.click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 2.");
   const open = page.getByRole("button", { name: /^▶ Open$/ });
+  await expect(open).toBeEnabled();
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   const reveal = page.locator(".reveal-card");
@@ -1360,7 +1360,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   await expect(reveal.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   await reveal.getByRole("button", { name: "▶ Done" }).click();
-  await expect(page.locator(".crate-held")).toHaveText("You have none. Babur's shop in the town sells it.");
+  await expect(page.locator(".crate-open-why")).toHaveText("You have none. Babur's shop in the town sells it.");
   await expect(open).toBeDisabled();
   // Two items from Babur's crate in the locker now, the crates gone.
   locker = await lockerNow();
@@ -1431,7 +1431,7 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
   await expect(row).toHaveClass(/none/);
   await expect(row.locator(".crate-lock")).toBeVisible();
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("None can be earned yet");
+  await expect(page.locator(".crate-open-why")).toContainText("None can be earned yet");
   await page.goto("/shop?crates");
   // An admin's test grants: Mythic Crates and a key; its row under Ready to open.
   const grants = page.getByRole("region", { name: "Admin test grants" });
@@ -1441,14 +1441,15 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="mythic"]')).toContainText("You have 5");
   // Its page: one Transcendent spin, 100%; the Banana Suit among its items at 2.0% (MYTHIC_CRATE_ODDS.bananaSuit).
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("You have 5");
-  const odds = page.locator(".odds-row");
-  await expect(odds.filter({ hasText: "Transcendent" }).first().locator(".odds-pct")).toHaveText("100%");
-  await expect(odds.filter({ hasText: "Banana Suit" }).locator(".odds-pct")).toHaveText("2.0%");
-  await expect(page.getByText("Every one opens to a Transcendent spin: a Legendary or Mythic item.")).toBeVisible();
+  const spin = page.locator(".tier-row");
+  await expect(spin).toHaveCount(1);
+  await expect(spin).toContainText("Transcendent spin");
+  await expect(spin.locator(".tier-pct")).toHaveText("100%");
+  await spin.click();
+  await expect(page.locator(".crate-tile").filter({ hasText: "Banana Suit" }).locator(".crate-tile-pct")).toHaveText("2.0%");
   // Open it: the strip spins, then the reveal; the item is one of the Mythic Crate's.
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mythic-crate-page-${test.info().project.name}.png`, fullPage: true });
-  await page.getByRole("button", { name: "▶ Open · uses 1 key" }).click();
+  await page.getByRole("button", { name: "▶ Open · 1 key" }).click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   const reveal = page.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
@@ -1677,7 +1678,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   const reveal = opening.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   const frames = await watched();
-  expectOpeningStart(frames, CRATE_OPEN.pullPx);
+  expectOpeningStart(frames, CRATE_OPEN);
   expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
   // Done: back in the room, the card as it was, and the room drawing again.
@@ -2038,7 +2039,7 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
  * Rare frames and the item preview (Eric, Nov 12; docs/decisions/2026-11-27-rare-frames-preview.md). In the locker a Common tile
  * has no frame, a Legendary one gold and a Mythic one diamond, each tile the same size. A tile's own tap still wears it; its small
  * magnifier opens the preview instead: the pawn riding the ride (or wearing the hat) in a framed box, the item's name and
- * "Mythic · Ride", Close (Escape too); nothing worn by it. A crate's "Possible items" row opens the same preview with a tap.
+ * "Mythic · Ride", Close (Escape too); nothing worn by it. A crate's item tile (under its tier's row) opens the same preview with a tap.
  */
 test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier previews a pawn riding a ride or wearing a hat, the tile's tap still wears it", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Winter Crate's row listed though none is held, Dec 2.)
@@ -2079,11 +2080,12 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
   await expect(page.getByRole("dialog").locator(".item-preview-tier")).toHaveText("Common · Head");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // A crate's Possible items: the row's tap previews it (the Fire & Ice Crown, Mythic: diamond).
+  // A crate's items (Dec 2: under its Transcendent spin's row): a tile's tap previews it (the Fire & Ice Crown, Mythic: diamond).
   await page.getByRole("tab", { name: "Crates", exact: true }).click();
   await page.locator('.crate-row[data-crate="winter-1"]').click();
-  await expect(page.locator(".odds-item .odds-art.frame-gold")).toHaveCount(2);
-  await expect(page.locator(".odds-item .odds-art.frame-diamond")).toHaveCount(1);
+  await page.locator('.tier-row[data-tier="fischer"]').click();
+  await expect(page.locator(".crate-tile.frame-gold")).toHaveCount(2);
+  await expect(page.locator(".crate-tile.frame-diamond")).toHaveCount(1);
   await page.getByRole("button", { name: "Preview Fire & Ice Crown" }).click();
   await expect(page.getByRole("dialog").locator(".item-preview-stage.frame-diamond .avatar")).toHaveCount(1);
   await expect(page.getByRole("dialog").locator(".item-preview-tier")).toHaveText("Mythic · Head");
@@ -2159,15 +2161,19 @@ test("a locker tap shows its pick before the save answers, with \"Updating your 
 });
 
 /**
- * A crate page (Nov 27, Eric): "▶ Open" sits under the crate, the width of its box; a tap on the crate asks first ("Open this
- * crate?": Cancel or Escape closes it, nothing opens; Open starts the opening as the button does); "Colors and purity" opens by
- * default, and once a player closes it, it stays closed through a reload. Last in the file: its crates and item stay off the other tests' counts.
- * SHOP_SHOTS: the still for the PR, phone and computer.
+ * A crate's page, the crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): it arrives with every section closed (each
+ * tier's row and Colors and purity), with no "You have N", and with everything closed a 390 × 844 phone shows it all without scrolling. A
+ * tier's row opens its items beneath as tiles (by tier, then name), a tile opens the item's preview, and the row's second tap closes it.
+ * Leaving the page and coming back closes everything again ("always reset when you get out of the page"). A tap on the crate asks first
+ * ("Open this crate?": Cancel or Escape closes it, nothing opens; Open starts the opening as the button does). Last in the file: its
+ * crates and item stay off the other tests' counts. SHOP_SHOTS: the stills for the PR (closed, and a tier open), phone and computer.
  */
-test("a crate page (Nov 27): Open sits under the crate, its box's width; a tap on the crate asks first (Cancel closes, Open starts it); Colors and purity opens by default and stays closed once closed", async ({ page }) => {
+test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tier opens to its tiles and a tile previews; all closed again after leaving; a tap on the crate asks first", async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  const phone = test.info().project.name === "phone";
+  if (phone) await page.setViewportSize({ width: 390, height: 844 });
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const grants = page.getByRole("region", { name: "Admin test grants" });
@@ -2176,30 +2182,78 @@ test("a crate page (Nov 27): Open sits under the crate, its box's width; a tap o
   await grants.getByRole("button", { name: "+1 crate key" }).click();
   const row = page.locator('.crate-row[data-crate="beta-001"]');
   await expect(row).toContainText("You have 5");
+  const tiers = page.locator(".tier-row");
+  const colors = page.locator(".odds-colors");
+  const bonus = page.locator(".odds-bonus");
+  const allClosed = async (when: string) => {
+    await expect(tiers, when).toHaveCount(5);
+    expect(await tiers.evaluateAll((els) => els.map((e) => e.getAttribute("aria-expanded"))), `${when}: every tier closed`).toEqual(Array(5).fill("false"));
+    await expect(page.locator(".tier-items"), `${when}: no tiles`).toHaveCount(0);
+    await expect(colors, `${when}: Colors and purity closed`).toHaveJSProperty("open", false);
+    await expect(bonus, `${when}: Bonus crates closed`).toHaveJSProperty("open", false);
+  };
   await row.click();
-  // "Colors and purity" is open by default; a tap closes it, and after a reload it is still closed.
-  const colors = page.locator(".odds-more");
-  await expect(colors).toHaveJSProperty("open", true);
-  // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
-  const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
-  expect(chips).toHaveLength(PURITY_BANDS.length);
-  for (const chip of chips) expect(chip).toMatch(/: 1 in [\d,]+$|: \d+(\.\d{1,3})?%$/);
-  await colors.locator("summary").click();
-  await expect(colors).toHaveJSProperty("open", false);
+  await allClosed("on arrival");
+  await expect(page.locator(".crate-room")).not.toContainText("You have");
+  await expect(page.locator(".crate-room")).not.toContainText(crateDef("beta-001")!.blurb);
+  await expect(page.getByRole("button", { name: "▶ Open · 1 key" })).toBeEnabled();
+  // Closed, it all fits (the test switches under it are e2e's own, never a player's): nothing below the screen, nothing sideways.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const fit = await page.evaluate(() => ({
+    bottom: document.querySelector(".odds-colors")!.getBoundingClientRect().bottom + window.scrollY,
+    h: window.innerHeight,
+    sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  if (phone) expect(fit.bottom, "everything closed fits a 390 × 844 phone").toBeLessThanOrEqual(fit.h);
+  expect(fit.sideways).toBe(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-closed-${test.info().project.name}.png` });
+  // A tier opens to its items' tiles, by name; a tile previews its item; a second tap closes the tier.
+  const common = page.locator('.tier-row[data-tier="common"]');
+  await common.click();
+  await expect(common).toHaveAttribute("aria-expanded", "true");
+  const names = presentItems(crateDef("beta-001")!, "common")
+    .map((d) => itemDef(d)!.name)
+    .sort((a, b) => a.localeCompare(b));
+  const tiles = page.locator('.tier-items[data-tier="common"] .crate-tile');
+  await expect(tiles).toHaveCount(names.length);
+  expect(await tiles.locator(".crate-tile-name").allTextContents()).toEqual(names);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-common-${test.info().project.name}.png` });
+  await tiles.first().click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.locator("#item-preview-title")).toHaveText(names[0]!);
+  await expect(preview.locator(".item-preview-tier")).toContainText("Common");
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await common.click();
+  await expect(common).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".tier-items")).toHaveCount(0);
+  // Everything open, then leave the page (its back button, and another tab) and come back: all closed again.
+  for (const leave of ["back", "tab"] as const) {
+    await common.click();
+    await page.locator('.tier-row[data-tier="fischer"]').click();
+    await colors.locator("summary").click();
+    await expect(colors).toHaveJSProperty("open", true);
+    // (The bonus crate's odds in their own row, Dec 2: "Bonus crates · 25%", opening to the same words as the Handbook's.)
+    await expect(bonus.locator("summary")).toHaveText(`Bonus crates · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
+    await bonus.locator("summary").click();
+    await expect(bonus.locator(".crate-bonus-odds")).toBeVisible();
+    await expect(bonus.locator(".crate-bonus-odds")).toContainText("chance of a bonus crate");
+    // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
+    const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
+    expect(chips).toHaveLength(PURITY_BANDS.length);
+    for (const chip of chips) expect(chip).toMatch(/: 1 in [\d,]+$|: \d+(\.\d{1,3})?%$/);
+    await expect(page.locator(".tier-items")).toHaveCount(2);
+    if (leave === "back") await page.getByRole("button", { name: "‹ Crates" }).click();
+    else {
+      await page.getByRole("tab", { name: "Locker", exact: true }).click();
+      await page.getByRole("tab", { name: "Crates", exact: true }).click();
+    }
+    await row.click();
+    await allClosed(`after leaving by ${leave}`);
+  }
   await page.reload();
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("You have 5");
-  await expect(page.locator(".odds-more")).toHaveJSProperty("open", false);
-  // The Open sits under the crate: the crate's box's width, a gap below it, above the title.
-  const layout = await page.evaluate(() => {
-    const hero = document.querySelector(".crate-hero")!.getBoundingClientRect();
-    const open = document.querySelector(".crate-open-btn")!.getBoundingClientRect();
-    return { heroW: hero.width, openW: open.width, gap: open.top - hero.bottom };
-  });
-  expect(layout.openW).toBeCloseTo(layout.heroW, 0);
-  expect(layout.gap).toBeGreaterThanOrEqual(0);
-  expect(layout.gap).toBeLessThan(16);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-open-${test.info().project.name}.png` });
+  await allClosed("after a reload");
   // A tap on the crate asks first: Cancel closes it and nothing opens; Escape closes it too.
   const art = page.locator(".crate-art-btn");
   await art.click();
