@@ -54,7 +54,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   thing"): **Sign in** first, Google and the email code with no question; "New to HunChess?" **Sign up** below, which asks
   "Sign up: when were you born?" in the same box, then the same two ways ("Have an account? Sign in" goes back). The heading
   names the view ("Sign in to play online", "Sign up to join lobby ABCDE"). Both views are the same height (the question's rows
-  wrap where the email's do), so switching moves nothing below. [accounts.md](accounts.md), "The age gate";
+  wrap where the email's do), so switching moves nothing below. The question a sign-in waits on (an account new to us, by email or
+  Google) has the email boxes under it and keeps the same size too: Continue shares the month and year's row, and the box keeps unseen
+  room for its tallest view (`SignIn`'s `steady`, the landing only), so narrower than 390 px every view has some space under the ways
+  in (Dec 2, [2026-12-02-signin-question-steady.md](../decisions/2026-12-02-signin-question-steady.md)). [accounts.md](accounts.md), "The age gate";
   [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md).
   Its **demo reel**, 25 s on a loop, a pixel-font caption each (50 v 50; the park, Big Boy's challenge; ranked, the ranks up to
   Transcendent; the Hidden Boss), cut twice: a phone's portrait one (`/media/hunchess-reel.*`, 860 × 1544, the screen's whole width)

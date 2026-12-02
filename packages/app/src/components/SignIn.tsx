@@ -20,6 +20,11 @@ type SignInProps = {
   title?: string;
   /** The view it opens at: Sign in, or Sign up (the sign-up prompt's Sign up, Dec 2). */
   start?: "in" | "up";
+  /**
+   * Every view the same size (the landing, where the guest button sits below): the box keeps room for its tallest view, Sign in's age
+   * question with the email boxes (`Reserve`), so the question coming up moves nothing (eric.md, "nothing shifts"; the #1130 delta review).
+   */
+  steady?: boolean;
 };
 
 /**
@@ -42,8 +47,8 @@ export const SIGN_UP_ASK = "Sign up: when were you born?";
  * up asks "when were you born?" before the account is made, then offers the same two ways. A sign-in the server can't finish
  * without the answer (an email or Google account with no account yet, or an account from before the question) asks it then
  * (AGE_STEP_LINE), and the answer finishes it. A device that answered "too young" gets a friendly line instead, Sign in included.
- * Both views are the same height (the question's rows wrap as the email's do), so switching moves nothing. `next` is where Google
- * sends you back to. See docs/decisions/2026-11-12-signin-without-age.md and 2026-10-16-age-gate-and-real-money.md.
+ * Both views are the same height (the question's rows wrap as the email's do), so switching moves nothing; `steady` keeps the
+ * question a sign-in waits on (with the email boxes) the same height too. `next` is where Google sends you back to. See docs/decisions/2026-11-12-signin-without-age.md and 2026-10-16-age-gate-and-real-money.md.
  */
 export function SignIn(props: SignInProps) {
   const [, rerender] = useState(0);
@@ -70,14 +75,19 @@ export function SignIn(props: SignInProps) {
   const verb = up ? "Sign up" : "Sign in";
   return (
     <div class="signin-box">
-      <Heading class="signin-title" id="signin-ask">
-        {ask ?? `${verb}${props.title ? ` to ${props.title}` : ""}`}
-      </Heading>
-      {ask ? (
-        <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} emails={pending ? boxes : undefined} />
-      ) : (
-        <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
-      )}
+      <div class="signin-stack">
+        <div class="signin-view">
+          <Heading class="signin-title" id="signin-ask">
+            {ask ?? `${verb}${props.title ? ` to ${props.title}` : ""}`}
+          </Heading>
+          {ask ? (
+            <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} emails={pending ? boxes : undefined} />
+          ) : (
+            <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
+          )}
+        </div>
+        {props.steady && <Reserve Heading={Heading} />}
+      </div>
       <div class="signin-switch">
         <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
         <button
@@ -92,6 +102,28 @@ export function SignIn(props: SignInProps) {
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * The room the views need, in the same place as the view on screen and never seen (`steady`): Sign up's question (Sign in's height, as
+ * the guard checks) and Sign in's age question for a Google account, with the email boxes and the line under them. Laid out as those
+ * views are, so the box is the taller one's height at every width: Sign in's from 390 px wide (Continue in the month and year's row, the
+ * boxes' words on four lines), the question's below that, where every view gets its room (measured: +15 px at 375, +73 at 360, +89 at
+ * 320). Hidden from screen readers and taps; no labels, so nothing looks for them.
+ */
+function Reserve({ Heading }: { Heading: "h2" | "h3" }) {
+  return (
+    <>
+      <div class="signin-view signin-reserve" aria-hidden="true" inert>
+        <Heading class="signin-title">{SIGN_UP_ASK}</Heading>
+        <AgeQuestion again={false} reserve />
+      </div>
+      <div class="signin-view signin-reserve" aria-hidden="true" inert>
+        <Heading class="signin-title">{AGE_STEP_LINE}</Heading>
+        <AgeQuestion again reserve emails={{ value: { updates: false, offers: false }, set: () => {} }} />
+      </div>
+    </>
   );
 }
 
@@ -118,14 +150,15 @@ function EmailBoxes({ value, set }: Boxes) {
  * The age question: a birth month and year, nothing chosen to start with and no age mentioned, so the answer can't
  * be steered (the box's heading asks it). It's checked on this device; only the answer goes to the server, and "too young"
  * sticks. `again`: a Google sign-in waits for it, and goes back to Google once it's answered. `emails`: a sign-in waits for it,
- * which may make an account: the email boxes under it, sent as that sign-in goes again.
+ * which may make an account: the email boxes under it, sent as that sign-in goes again. `reserve`: the unseen copy that keeps its room
+ * (no labels, no note).
  */
-function AgeQuestion({ again, emails }: { again: boolean; emails?: Boxes }) {
+function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxes; reserve?: boolean }) {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   // (Back after a refused sign-in: why, until it's answered.)
-  const [msg, setMsg] = useState<string | null>(account().ageNote);
+  const [msg, setMsg] = useState<string | null>(reserve ? null : account().ageNote);
   const answer = () => {
     setBusy(true);
     setMsg(null);
@@ -133,10 +166,16 @@ function AgeQuestion({ again, emails }: { again: boolean; emails?: Boxes }) {
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
+  const go = (
+    <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
+      Continue
+    </button>
+  );
+  // (With the boxes, Continue joins the month and the year in one row, so the view keeps Sign in's size: eric.md, "nothing shifts".)
   return (
     <div class="signin-options">
-      <div class="signin-row signin-born" role="group" aria-labelledby="signin-ask">
-        <select aria-label="Birth month" value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
+      <div class={`signin-row signin-born${emails ? " signin-born-go" : ""}`} role={reserve ? undefined : "group"} aria-labelledby={reserve ? undefined : "signin-ask"}>
+        <select aria-label={reserve ? undefined : "Birth month"} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
           <option value="">Month</option>
           {MONTHS.map((m, i) => (
             <option key={m} value={String(i + 1)}>
@@ -144,7 +183,7 @@ function AgeQuestion({ again, emails }: { again: boolean; emails?: Boxes }) {
             </option>
           ))}
         </select>
-        <select aria-label="Birth year" value={year} onChange={(e) => setYear(e.currentTarget.value)}>
+        <select aria-label={reserve ? undefined : "Birth year"} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
           <option value="">Year</option>
           {birthYears(new Date()).map((y) => (
             <option key={y} value={String(y)}>
@@ -152,10 +191,9 @@ function AgeQuestion({ again, emails }: { again: boolean; emails?: Boxes }) {
             </option>
           ))}
         </select>
+        {emails && go}
       </div>
-      <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
-        Continue
-      </button>
+      {!emails && go}
       {emails && <EmailBoxes {...emails} />}
       {again && <p class="muted small signin-msg">Then pick your Google account again.</p>}
       {msg && <p class="muted small signin-msg">{msg}</p>}

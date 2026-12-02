@@ -289,6 +289,42 @@ test("a guest's 50 v 50 refused by the server (played today on this device): the
   await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
 });
 
+test("Sign in's age question with the email boxes (an account new to us, by email or Google) keeps Sign in's box: nothing below moves, at 390 and 320 (the #1130 delta review)", async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/email/verify", (r) => r.fulfill({ status: 403, json: { message: AGE_STEP_LINE, askAge: true } }));
+  const asked = page.getByRole("heading", { name: AGE_STEP_LINE });
+  const sizes = [{ width: 390, height: 844 }, { width: 320, height: 640 }, ...(test.info().project.name === "desktop" ? [{ width: 1280, height: 800 }] : [])];
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+    const before = await boxes(page);
+    // By email: the code's check asks the question, the boxes under it.
+    await page.getByLabel("Email", { exact: true }).fill("new@example.com");
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByLabel("6-digit code").fill("123456");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(asked).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(2);
+    expect(await boxes(page), `${size.width}: by email`).toEqual(before);
+    // Its Continue, the boxes and the switch are the ones on top (the room kept for it is never in the way).
+    for (const b of [page.getByRole("button", { name: "Continue" }), page.getByRole("checkbox").last(), page.getByRole("button", { name: "Sign up", exact: true })]) {
+      const r = (await b.boundingBox())!;
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("button, label")?.textContent, [r.x + r.width / 2, r.y + r.height / 2]), `${size.width}`).toBe(await b.evaluate((e) => e.closest("button, label")!.textContent));
+    }
+    // By Google: back from Google with the question, "Then pick your Google account again." under the boxes.
+    await page.goto("/?signin=age-google");
+    await expect(asked).toBeVisible();
+    await expect(page.getByText("Then pick your Google account again.").filter({ visible: true })).toBeVisible();
+    expect(await boxes(page), `${size.width}: by Google`).toEqual(before);
+    // And Sign up's question from there, as from Sign in.
+    await page.getByRole("button", { name: "Sign up", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
+    expect(await boxes(page), `${size.width}: Sign up`).toEqual(before);
+  }
+});
+
 test("the email boxes (Dec 2): Sign up's under its ways in, and the age question's when a new account signs in from Sign in; the first ticked only in the US; sent with the code's check", { tag: "@phone-only" }, async ({ page }) => {
   let config: object = { ...signInOn, updatesTicked: true };
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: config }));

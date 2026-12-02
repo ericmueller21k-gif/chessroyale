@@ -4192,10 +4192,24 @@ button.history-label {
 .signin-young {
   margin: 0;
 }
-/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. */
-.signin-box {
+/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. The view
+   (heading and step) shares its place with the unseen room for the tallest view where the box is `steady` (the landing). */
+.signin-box,
+.signin-view {
   display: grid;
   gap: 8px;
+}
+.signin-view {
+  align-content: start;
+}
+.signin-stack {
+  display: grid;
+}
+.signin-stack > * {
+  grid-area: 1 / 1;
+}
+.signin-reserve {
+  visibility: hidden;
 }
 .signin-title {
   margin: 0;
@@ -4554,6 +4568,18 @@ button.history-label {
 }
 .signin-options .signin-row:is(.signin-email, .signin-born) > :last-child {
   flex: 1 0 196px;
+}
+/* Sign in's age question (an account new to us signing in) has the email boxes under it: the month, the year and Continue share a row
+   (Continue on its own line where they don't fit), so the view fits Sign in's box (the #1130 delta review; eric.md, "nothing shifts"). */
+.signin-options .signin-row.signin-born-go > * {
+  flex: 1 1 auto;
+}
+.signin-options .signin-row.signin-born-go > select {
+  padding: 0 8px;
+}
+.signin-options .signin-row.signin-born-go > .btn {
+  flex: 1 0 auto;
+  padding: 0 12px;
 }
 
 /* ---- Pre-game votes ----

@@ -126,7 +126,7 @@ export function LandingScreen({
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); the box's heading follows: "Sign in to play online", "Sign up to
                 join lobby ABCDE". A device that answered the age question "too young": "Online play needs an account", no sign-in,
                 the guest button below.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} />
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} steady />
           </section>
           {!tooYoung() && (
             <div class="or-line" aria-hidden="true">
