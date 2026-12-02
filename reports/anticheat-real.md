@@ -348,4 +348,15 @@ npx tsx packages/sim/scripts/anticheat-real/anchored.ts plan <dir>    # clean im
 # batch.yml … args=judge, 40 runners × 6, env ANCHOR_PUB=…; its report artifact unzipped:
 npx tsx packages/sim/scripts/anticheat-real/anchored.ts read <dir>    # the numbers (ANCHOR_PREP: prepared moves a game; FAST_ONE etc.: other bars)
 npx tsx packages/sim/scripts/anticheat-real/analyze.ts                # the tables (DECIDED, ONLY_GAP: experiments)
+# the scale run (Dec 2): every pass on GitHub Actions from a throwaway branch, everything a runner uploads sealed under the run's key
+npx tsx packages/sim/scripts/anticheat-real/scale.ts keys             # prints SCALE_PUB=… for batch.yml's env; the private key stays in the cache
+# batch.yml job=packages/sim/scripts/anticheat-real/scale.ts args=scan, 40 runners × 4, env SCALE_PUB=…; its report artifact unzipped:
+npx tsx packages/sim/scripts/anticheat-real/scale.ts index <dir>      # every sampled player's games (rows.jsonl.gz in the cache)
+npx tsx packages/sim/scripts/anticheat-real/scale.ts cands            # each set's candidates
+npx tsx packages/sim/scripts/anticheat-real/scale.ts labels           # Lichess's labels, the sets' candidates first (~5.5 h for 131,000)
+npx tsx packages/sim/scripts/anticheat-real/scale.ts plan <run>       # a judging run's plan (SHARDS = runners × 4, RUN_SIDES); git add -f on the throwaway branch
+# batch.yml … args="judge <run>", 36 runners × 4, env SCALE_PUB=…; its shard artifacts unzipped into one folder:
+npx tsx packages/sim/scripts/anticheat-real/scale.ts collect <run> <dir>
+npx tsx packages/sim/scripts/anticheat-real/scale.ts plan <run> retry # the sides a run missed or stopped before, as a new run
+npx tsx packages/sim/scripts/anticheat-real/scale.ts read <tag>       # the numbers (tables-<tag>.md in the cache); run it from #1157's code for its read
 ```
