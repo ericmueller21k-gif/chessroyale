@@ -283,7 +283,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     `anchor.growth`, from `fairplay_duel_trail`; a new account's 1500 ± 350 reads as 2200; after a person's decision never below the top
     of their rating then, nor above the top of their rating now: S2, N4). Past `human.levelMax` with a settled deviation (about 2380) it's
     read at `levelMax` and marked (`hi`): only its own bars read it. **An anchored game** (below the top of their rating, held down by
-    their rating 50 games before: core `duelGameAnchored`) is priced at that top too (Fable's point 5, Dec 2; core `duelReviewTop`): the
+    their rating 50 games before: core `duelGameAnchored`) is priced at that top too (Fable's point 5, Dec 2, held for Eric:
+    [2026-12-02-anticheat-anchored-review.md](../decisions/2026-12-02-anticheat-anchored-review.md); core `duelReviewTop`): the
     side keeps it as `T` (`Thi` past the range), its prices as `ht`, the deep check's as `dht`; the pricing list asks for the side twice,
     and the deep check's list names the `top` it prices its group at too (`topPrices`). The level holds while those prices wait. **Unscored moves** (Fable's point 7): in a ply whose judge's top
     `human.fullTop` moves are all near the best or good, in a position with more (core `duelFullTop`; the list sends the judge's best score,
