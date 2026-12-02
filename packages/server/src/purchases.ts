@@ -1078,3 +1078,88 @@ export async function closedSignIn(sql: Sql, kind: "google" | "email", value: st
   const col = kind === "google" ? "google_sub" : "email";
   return !!(await sql.first(`SELECT 1 AS ok FROM users WHERE closed_at IS NOT NULL AND (${col} = ?1 OR (?2 IS NOT NULL AND email = ?2))`, value, kind === "google" ? email : null));
 }
+
+/** A support refund's op (the email path): `claim:<ref>`, once per purchase. */
+export const claimOpId = (ref: string) => `claim:${ref}`;
+
+/**
+ * The email path (Eric, Dec 2: "email support@hunchess.com with the order number ... a refund requested that way can be processed
+ * without a manual review"; the design's "parent or unauthorized claims"): support types the order number a player emailed (POST
+ * /api/admin/payments/refund, admins only; PR 10's Payments tab puts a button on it) and the purchase is refunded in full, at any age:
+ * all its money not refunded yet, and all its coins not taken back yet (spent ones too: the balance may go below zero, as a
+ * chargeback's), its unspent coins to 0, `refunded`, the refunds row (kind `claim`) and one count toward the hold (the design's call 4),
+ * in one op `claim:<ref>`; then the money through the same seam as the player's Refund. Opened items stay. A deleted account's kept sale:
+ * the money and the record only. Refused: no such order, refunded in full or charged back already.
+ */
+export async function claimRefund(
+  sql: Sql,
+  typedOrder: string,
+  now: number,
+  send: SendRefund = standInRefund,
+): Promise<{ ok: true; coins: number; cents: number; sent: boolean } | { ok: false; message: string }> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const found = await findOrder(sql, typedOrder);
+    const p = found
+      ? await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE session_id = ?`, found.sessionId)
+      : null;
+    if (!p) return { ok: false, message: "No purchase has that order number." };
+    if (p.status === "refunded") return { ok: false, message: REFUND_LINES.refunded };
+    if (p.status === "disputed") return { ok: false, message: REFUND_LINES.disputed };
+    if (p.status !== "paid" && p.status !== "part_refunded") return { ok: false, message: `That purchase is ${p.status}: nothing was credited, so refund it in Stripe.` };
+    const cents = Math.max(0, p.cents - p.refunded_cents);
+    const refundedCoins = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(coins), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id))?.n ?? 0;
+    const take = Math.max(0, p.coins - refundedCoins);
+    const me = p.ref ? await ledgerAccount(sql, p.user_id) : null;
+    const asRead = cond("EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = ? AND remaining = ? AND refunded_cents = ?)", p.session_id, p.status, p.remaining, p.refunded_cents);
+    const marked = (guard: Cond) => stmt(`UPDATE purchases SET status = 'refunded', refunded_cents = cents WHERE session_id = ? AND ${guard.sql}`, p.session_id, ...guard.params);
+    if (!me || !p.ref) {
+      // (A deleted account's kept sale: no ledger, no account; the money back and the record, once.)
+      const opId = `deleted:${newId()}`;
+      await sql.batch([
+        stmt(
+          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) SELECT ?, ?, ?, 'claim', ?, 0, 'pending', ? WHERE ${asRead.sql}`,
+          opId,
+          p.session_id,
+          p.user_id,
+          cents,
+          now,
+          ...asRead.params,
+        ),
+        marked(cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId)),
+      ]);
+      if (!(await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId))) continue;
+      return { ok: true, coins: 0, cents, sent: await sendMoney(sql, opId, p, "claim", cents, send) };
+    }
+    const ref = p.ref;
+    const opId = claimOpId(ref);
+    const legs = takeBackLegs(me.user, ref, take, p.remaining, ref);
+    const done = legs.length
+      ? await applyOp(sql, me, {
+          id: opId,
+          reason: "claim",
+          now,
+          when: asRead,
+          legs,
+          also: (ours) => [
+            marked(ours),
+            stmt(
+              `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) SELECT ?, ?, ?, 'claim', ?, ?, 'pending', ? WHERE ${ours.sql}`,
+              opId,
+              p.session_id,
+              me.user,
+              cents,
+              take,
+              now,
+              ...ours.params,
+            ),
+            holdCount(me.user, now, ours),
+          ],
+        })
+      : "refused";
+    if (done === "applied") return { ok: true, coins: take, cents, sent: await sendMoney(sql, opId, p, "claim", cents, send) };
+    if (done === "replay") return { ok: false, message: REFUND_LINES.refunded };
+    // (No coins left to take, and part refunded already: there's nothing for the ledger; the earlier refund took them. Or refused: read again.)
+    if (!legs.length) return { ok: false, message: REFUND_LINES.refunded };
+  }
+  return { ok: false, message: REFUND_LINES.retry };
+}

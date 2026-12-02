@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { BUY_LINES, MONTHS, birthYears, capLine, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
@@ -11,6 +11,7 @@ import { useAccount } from "./Profile.tsx";
 import {
   COIN_WORDS,
   answerBuyBand,
+  chargebackSeen,
   checkout,
   count,
   earnLine,
@@ -24,16 +25,25 @@ import {
   playLine,
   price,
   profileLine,
+  refundAskLine,
+  refundButton,
+  refundDoneLine,
+  refundPurchase,
+  refundUntilLine,
+  returnAskLine,
+  returnShopItem,
+  sendRefundComment,
   statusWord,
   type BuyAnswer,
   type PurchaseLine,
+  type PurchasesRead,
 } from "../payments.ts";
 
 /**
  * A small FF window over the page (the crates' style), for the coin screen's moments: the heads-up, the band question, the checkout and
  * the first purchase's pop-up. Escape is its `onEscape`, heard in a layout effect (an Escape as it opens isn't lost: LESSONS.md, Nov 11).
  */
-function CoinDialog({ id, title, label, onEscape, children }: { id: string; title?: string; label: string; onEscape: () => void; children: ComponentChildren }) {
+export function CoinDialog({ id, title, label, onEscape, children }: { id: string; title?: string; label: string; onEscape: () => void; children: ComponentChildren }) {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onEscape());
     addEventListener("keydown", key, true);
@@ -304,13 +314,27 @@ export function CoinsScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** A moment over the Purchases page: a refund to confirm, a refund's message, an item return to confirm. */
+type PurchaseMoment =
+  | { kind: "refund"; line: PurchaseLine & { refund: { coins: number; cents: number } } }
+  | { kind: "refunded"; order: string; cents: number }
+  | { kind: "return"; item: string; coins: number; left: number }
+  | null;
+
 /**
  * The Purchases page (Settings → ACCOUNT, the profile's coin line, and the coin screen): the profile's line, then each purchase with its
- * order number, date, price, coins and status, newest first. PR 9 adds each one's Refund button.
+ * order number, date, price, coins and status, newest first, each with its Refund (PR 9): with what it gives back, or greyed with the
+ * server's line under it (every row keeps that line, so nothing moves); then the item returns. Every rule is the server's.
  */
 export function PurchasesSheet({ onClose }: { onClose: () => void }) {
-  const [data, setData] = useState<{ coins: number; refundable: number; purchases: PurchaseLine[] } | null>(null);
+  const [data, setData] = useState<PurchasesRead | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [moment, setMoment] = useState<PurchaseMoment>(null);
+  const load = () =>
+    loadPurchases().then(
+      (d) => (setData(d), setFailed(null)),
+      (e: unknown) => setFailed((e as Error).message),
+    );
   useEffect(() => {
     let live = true;
     loadPurchases().then(
@@ -321,9 +345,14 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
       live = false;
     };
   }, []);
+  const returns = data?.returns ?? { left: 0, items: [] };
+  // (The sheet's Escape is heard first: with a moment over it, it closes the moment, never the sheet under it.)
+  const close = () => (moment ? setMoment(null) : onClose());
   return (
-    <Sheet id="purchases-title" title="Purchases" onClose={onClose} class="purchases-sheet">
+    <Sheet id="purchases-title" title="Purchases" onClose={close} class="purchases-sheet">
       <p class="purchases-line">{profileLine(data)}</p>
+      {/* (The same words always: a refund's outcome is its message, a return's the returns' count, so nothing above the list moves.) */}
+      <p class="purchases-note">{COIN_WORDS.refunds}</p>
       {failed ? (
         <p class="fd-error">{failed}</p>
       ) : !data ? (
@@ -332,26 +361,221 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
         <p class="fd-note purchases-empty">{COIN_WORDS.noPurchases}</p>
       ) : (
         <ul class="purchases-list">
-          {data.purchases.map((p) => (
-            <li key={p.order} class="purchase-row">
-              <div class="purchase-top">
-                <strong>
-                  <Coin size={18} /> {count(p.coins)} coins
-                </strong>
-                <span>{price(p.cents)}</span>
-              </div>
-              <div class="purchase-bottom">
-                <span>{new Date(p.paidAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-                <span class={`purchase-status s-${p.status}`}>{statusWord(p.status)}</span>
-              </div>
-              <div class="purchase-order">
-                Order <code>{p.order}</code>
-              </div>
+          {data.purchases.map((p) => {
+            const refund = p.refund ?? null;
+            return (
+              <li key={p.order} class="purchase-row" data-order={p.order}>
+                <div class="purchase-top">
+                  <strong>
+                    <Coin size={18} /> {count(p.coins)} coins
+                  </strong>
+                  <span>{price(p.cents)}</span>
+                </div>
+                <div class="purchase-bottom">
+                  <span>{new Date(p.paidAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                  <span class={`purchase-status s-${p.status}`}>{statusWord(p.status)}</span>
+                </div>
+                <div class="purchase-order">
+                  Order <code>{p.order}</code>
+                </div>
+                <button
+                  type="button"
+                  class={`fd-btn small purchase-refund${refund ? "" : " greyed"}`}
+                  aria-disabled={!refund}
+                  onClick={() => (refund ? (play("menuSelect"), setMoment({ kind: "refund", line: { ...p, refund } })) : play("menuClose"))}
+                >
+                  {refundButton(refund)}
+                </button>
+                <p class="purchase-refund-line">{refund ? refundUntilLine(p.paidAt) : (p.refundLine ?? "")}</p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <h3 class="fd-label purchases-returns-title">{COIN_WORDS.returnsTitle.toUpperCase()}</h3>
+      <p class="purchases-returns-line">{data ? returnsLeftLine(returns.left) : "…"}</p>
+      {returns.items.length === 0 ? (
+        <p class="fd-note purchases-empty purchases-returns-empty">{COIN_WORDS.noReturns}</p>
+      ) : (
+        <ul class="purchases-list purchases-returns">
+          {returns.items.map((r) => (
+            <li key={r.item} class="return-row" data-item={r.item}>
+              <span class="return-name">{shopItem(r.item)?.name ?? r.item}</span>
+              <span class="return-coins">
+                <Coin size={16} /> {count(r.coins)}
+              </span>
+              <button
+                type="button"
+                class={`fd-btn small return-btn${returns.left > 0 ? "" : " greyed"}`}
+                aria-disabled={returns.left <= 0}
+                onClick={() => (returns.left > 0 ? (play("menuSelect"), setMoment({ kind: "return", item: r.item, coins: r.coins, left: returns.left })) : play("menuClose"))}
+              >
+                Return
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {moment?.kind === "refund" && (
+        <RefundAsk
+          line={moment.line}
+          onCancel={() => setMoment(null)}
+          onDone={(r) => {
+            setMoment({ kind: "refunded", order: moment.line.order, cents: r.cents });
+            void load();
+          }}
+        />
+      )}
+      {moment?.kind === "refunded" && <RefundMessage order={moment.order} cents={moment.cents} onClose={() => setMoment(null)} />}
+      {moment?.kind === "return" && (
+        <ReturnAsk
+          item={moment.item}
+          coins={moment.coins}
+          left={moment.left}
+          onCancel={() => setMoment(null)}
+          onDone={() => {
+            setMoment(null);
+            void load();
+          }}
+        />
+      )}
     </Sheet>
+  );
+}
+
+/** A refund to confirm: what comes back and what comes off; Refund, or Cancel. The server's line if it refuses. */
+function RefundAsk({ line, onCancel, onDone }: { line: PurchaseLine & { refund: { coins: number; cents: number } }; onCancel: () => void; onDone: (r: { coins: number; cents: number }) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true);
+    setMsg(null);
+    refundPurchase(line.order)
+      .then((r) => (play("menuSelect"), onDone(r)))
+      .catch((e: unknown) => {
+        setMsg((e as Error).message);
+        setBusy(false);
+      });
+  };
+  return (
+    <CoinDialog id="purchase-refund-ask" title={COIN_WORDS.refundAsk} label={COIN_WORDS.refundAsk} onEscape={onCancel}>
+      <p>{refundAskLine(line.refund.cents, line.refund.coins)}</p>
+      <p class="coin-dialog-msg" role="status">
+        {msg ?? ""}
+      </p>
+      <div class="locker-dialog-actions">
+        <button type="button" class="ff-button small" disabled={busy} onClick={go}>
+          ▶ Refund
+        </button>
+        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </CoinDialog>
+  );
+}
+
+/**
+ * The refund's message (Eric, Nov 18; the design's section 3): what's on its way back, his words, and a box for an optional comment.
+ * Submit is greyed until there's text; Close skips it. Submitted, it thanks you, and the box and Submit grey (nothing moves).
+ */
+function RefundMessage({ order, cents, onClose }: { order: string; cents: number; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const submit = () => {
+    setBusy(true);
+    setMsg(null);
+    sendRefundComment(order, text)
+      .then(() => (setSent(true), setMsg(COIN_WORDS.refundThanks)))
+      .catch((e: unknown) => setMsg((e as Error).message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <CoinDialog id="purchase-refunded" label="Refunded" onEscape={onClose}>
+      <p class="refund-done">
+        <strong>{refundDoneLine(cents)}</strong> {COIN_WORDS.refundWhen}
+      </p>
+      <p>{COIN_WORDS.refundMessage}</p>
+      <textarea
+        class="refund-comment"
+        aria-label="Your comment (optional)"
+        maxLength={PAYMENTS.commentMax}
+        rows={3}
+        value={text}
+        disabled={sent}
+        onInput={(e) => setText(e.currentTarget.value)}
+      />
+      <p class="coin-dialog-msg" role="status">
+        {msg ?? ""}
+      </p>
+      <div class="locker-dialog-actions">
+        <button type="button" class="ff-button small" disabled={busy || sent || !text.trim()} onClick={submit}>
+          ▶ Submit
+        </button>
+        <button type="button" class="ff-button small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </CoinDialog>
+  );
+}
+
+/** An item return to confirm: its coins back and the returns left; Return, or Cancel. */
+function ReturnAsk({ item, coins, left, onCancel, onDone }: { item: string; coins: number; left: number; onCancel: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const title = `Return ${shopItem(item)?.name ?? "this item"}?`;
+  const go = () => {
+    setBusy(true);
+    setMsg(null);
+    returnShopItem(item)
+      .then(() => (play("menuSelect"), onDone()))
+      .catch((e: unknown) => {
+        setMsg((e as Error).message);
+        setBusy(false);
+      });
+  };
+  return (
+    <CoinDialog id="purchase-return-ask" title={title} label={title} onEscape={onCancel}>
+      <p>{returnAskLine(coins, left)}</p>
+      <p class="coin-dialog-msg" role="status">
+        {msg ?? ""}
+      </p>
+      <div class="locker-dialog-actions">
+        <button type="button" class="ff-button small" disabled={busy} onClick={go}>
+          ▶ Return
+        </button>
+        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </CoinDialog>
+  );
+}
+
+/**
+ * A chargeback's one-time message (the design's section 4; Eric's words, Nov 18), on home the next time the app opens: OK, and it's
+ * gone, here at once and on the server.
+ */
+export function ChargebackNotice() {
+  const { profile } = useAccount();
+  const [closed, setClosed] = useState(false);
+  if (!profile?.chargebackNotice || closed) return null;
+  const ok = () => {
+    setClosed(true);
+    void chargebackSeen();
+  };
+  return (
+    <CoinDialog id="chargeback-notice" label="About your chargeback" onEscape={ok}>
+      <p>{COIN_WORDS.chargeback}</p>
+      <div class="locker-dialog-actions">
+        <button type="button" class="ff-button small" autoFocus onClick={ok}>
+          ▶ OK
+        </button>
+      </div>
+    </CoinDialog>
   );
 }
 

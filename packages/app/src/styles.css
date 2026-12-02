@@ -30445,3 +30445,95 @@ piece.bd-smashed {
   user-select: all;
   word-break: break-all;
 }
+/* Refunds and item returns (payments PR 9). Each purchase's Refund shows always, greyed when it can't be refunded, with its line under it
+   (kept, two lines, empty or not, so no row changes height). */
+/* (The sheet scrolls as a whole: a list doesn't shrink into a scroll box of its own above the returns.) */
+.purchases-sheet .purchases-list {
+  flex: none;
+  overflow: visible;
+}
+.purchases-note {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fd-muted);
+}
+.purchase-refund {
+  width: 100%;
+  margin-top: 4px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.purchase-refund.greyed,
+.return-btn.greyed {
+  background: var(--fd-panel);
+  color: var(--fd-dim);
+  font-weight: 600;
+}
+.purchase-refund-line {
+  margin: 0;
+  /* (Two lines kept, the longest reason's, so a row is the same height refundable or not.) */
+  min-height: 2.8em;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fd-muted);
+  text-align: center;
+}
+.purchases-returns-title {
+  margin: 8px 0 0;
+  text-align: center;
+}
+.purchases-returns-line {
+  margin: 0;
+  min-height: 2.9em;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.return-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  font-size: 14px;
+}
+.return-name {
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.return-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.return-btn {
+  min-width: 84px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-weight: 800;
+}
+.refund-done {
+  text-align: center;
+}
+.refund-comment {
+  width: 100%;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font: 16px Archivo, system-ui, sans-serif;
+  resize: none;
+}
+.fd-delete-refund {
+  font-weight: 600;
+}

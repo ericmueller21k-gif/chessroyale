@@ -650,3 +650,71 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await expect(line).toContainText("Total coins … · Refundable …");
   await page.unroute("**/api/buy/purchases");
 });
+
+test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; nothing moves", async ({ page }) => {
+  test.setTimeout(90_000);
+  await asSignedIn(page, "refund");
+  await page.goto("/profile");
+  // A purchase, through the stand-in checkout (the real rule and credit): the band answered first, as the coin screen does.
+  const origin = new URL(page.url()).origin;
+  const post = (path: string, data: unknown) => page.request.post(path, { headers: { origin, "content-type": "application/json" }, data });
+  expect((await post("/api/buy/band", { band: "18+" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  await page.reload();
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText("Refundable 200");
+  await line.click();
+  const sheet = page.locator(".purchases-sheet");
+  const row = sheet.locator(".purchase-row").first();
+  const refund = row.locator(".purchase-refund");
+  await expect(refund).toHaveText("Refund $1.99 (200 coins)");
+  await expect(row.locator(".purchase-refund-line")).toContainText("You can refund the coins you haven't spent until");
+  const rowBox = await row.boundingBox();
+  // The item returns: none bought with coins yet (the coin shop is free while testing), and both returns left.
+  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back.");
+  await expect(sheet.locator(".purchases-returns-empty")).toHaveText("Items you buy with coins show here.");
+
+  // The confirmation: Cancel changes nothing.
+  await refund.click();
+  const ask = page.locator(".purchase-refund-ask");
+  await expect(ask).toContainText("Refund this purchase?");
+  await expect(ask).toContainText("You'll get $1.99 back the way you paid, and 200 coins come off your balance.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await refund.click();
+  await ask.getByRole("button", { name: "Refund" }).click();
+
+  // The message, Eric's words; Submit greyed until there's text; then the thanks.
+  const done = page.locator(".purchase-refunded");
+  await expect(done).toContainText("$1.99 is on its way back to you.");
+  await expect(done).toContainText(
+    "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
+  );
+  const submit = done.getByRole("button", { name: "Submit" });
+  await expect(submit).toBeDisabled();
+  const doneBox = await done.boundingBox();
+  await done.getByLabel("Your comment (optional)").fill("More bosses, please.");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(done.locator(".coin-dialog-msg")).toHaveText("Thanks! We read every one.");
+  await expect(submit).toBeDisabled();
+  expect((await done.boundingBox())?.height).toBe(doneBox?.height);
+  await done.getByRole("button", { name: "Close" }).click();
+  await expect(done).toHaveCount(0);
+
+  // The row: refunded, its Refund greyed with the reason under it, the same height; the line's refundable is 0.
+  await expect(row.locator(".purchase-status")).toHaveText("Refunded");
+  await expect(refund).toHaveText("Refund");
+  await expect(refund).toHaveAttribute("aria-disabled", "true");
+  await expect(row.locator(".purchase-refund-line")).toHaveText("This purchase has been refunded.");
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
+  expect((await row.boundingBox())?.height).toBe(rowBox?.height);
+  // A greyed Refund's tap opens nothing.
+  await refund.click({ force: true });
+  await expect(ask).toHaveCount(0);
+  // Escape closes the sheet (no moment over it).
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(line).toContainText("Refundable 0");
+});

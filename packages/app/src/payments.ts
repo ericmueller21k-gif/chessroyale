@@ -33,7 +33,36 @@ export const COIN_WORDS = {
   fakeOff: "Test payments are off on this site.",
   noPurchases: "You haven't bought any coins.",
   tapPrice: "Tap a price to buy.",
+  // ---- Refunds and item returns (PR 9, Dec 2). The greyed lines are the server's (core's REFUND_LINES). ----
+  refundAsk: "Refund this purchase?",
+  // (Eric, Nov 18: "sorry, you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be
+  // doing better, please submit a comment"; the design's section 3, word for word.)
+  refundMessage:
+    "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
+  refundThanks: "Thanks! We read every one.",
+  refundWhen: "Refunds can take 5 to 10 days to reach your account.",
+  returnsTitle: "Item returns",
+  noReturns: "Items you buy with coins show here.",
+  // (The design's section 4, Eric's words of Nov 18: "we don't fight them, but they do cost us money ... any further chargebacks will
+  // result in a termination of your account".)
+  chargeback:
+    "We saw a chargeback on your purchase. We don't fight chargebacks, but they do cost us money. If something's wrong, a refund in Settings → Purchases is quicker. Any further chargebacks will result in the termination of your account.",
 } as const;
+
+/** The refund's confirmation: what comes back and what comes off. */
+export const refundAskLine = (cents: number, coins: number): string =>
+  `You'll get ${price(cents)} back the way you paid, and ${count(coins)} ${coins === 1 ? "coin comes" : "coins come"} off your balance.`;
+/** The refund done, at the top of the refund message. */
+export const refundDoneLine = (cents: number): string => `${price(cents)} is on its way back to you.`;
+/** A purchase's Refund button: with what it gives back, or bare while it can't be refunded (greyed, with its line under it). */
+export const refundButton = (refund: { coins: number; cents: number } | null): string =>
+  refund ? `Refund ${price(refund.cents)} (${count(refund.coins)} ${refund.coins === 1 ? "coin" : "coins"})` : "Refund";
+/** The line under a purchase that can be refunded: the last day it can. */
+export const refundUntilLine = (paidAt: number): string =>
+  `You can refund the coins you haven't spent until ${new Date(paidAt + PAYMENTS.refundDays * 86_400_000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.`;
+/** An item return's confirmation. */
+export const returnAskLine = (coins: number, left: number): string =>
+  `You'll get ${count(coins)} coins back, and you'll have ${left - 1 === 0 ? "no item returns" : left - 1 === 1 ? "1 item return" : `${left - 1} item returns`} left.`;
 
 /** "or about N games of play" under a pack (Eric, Nov 17: "every pack shows 'or about N games of play'"). */
 export const gamesOfPlay = (coins: number): number => Math.max(1, Math.round(coins / PAYMENTS.screen.coinsPerGame));
@@ -117,8 +146,39 @@ export interface PurchaseLine {
   cents: number;
   status: string;
   paidAt: number;
+  /** What a refund gives back now (PR 9; the server's rule, core's refundOffer), or null with why (`refundLine`). Missing from an older server. */
+  refund?: { coins: number; cents: number } | null;
+  refundLine?: string | null;
 }
-export const loadPurchases = () => api<{ coins: number; refundable: number; purchases: PurchaseLine[] }>("/api/buy/purchases");
+/** GET /api/buy/purchases: the coins, the refundable total, each purchase, and the item returns (PR 9; missing from an older server). */
+export interface PurchasesRead {
+  coins: number;
+  refundable: number;
+  purchases: PurchaseLine[];
+  returns?: { left: number; items: { item: string; coins: number; boughtAt: number }[] };
+}
+export const loadPurchases = () => api<PurchasesRead>("/api/buy/purchases");
+
+const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
+/**
+ * A purchase's unspent coins refunded, by its order number (POST /api/buy/refund): the server takes the coins and sends the money (its
+ * refund seam: Stripe from PR 8). Answers what came back, or throws the server's line.
+ */
+export async function refundPurchase(order: string): Promise<{ coins: number; cents: number }> {
+  const r = await post<{ coins: number; cents: number }>("/api/buy/refund", { order });
+  await refreshProfile().catch(() => undefined);
+  return r;
+}
+/** The refund message's optional comment, kept with that refund. */
+export const sendRefundComment = (order: string, comment: string) => post<{ ok: true }>("/api/buy/refund/comment", { order, comment });
+/** An item bought with coins returned for its coins (2 for life). */
+export async function returnShopItem(item: string): Promise<{ coins: number }> {
+  const r = await post<{ coins: number }>("/api/buy/return", { item });
+  await refreshProfile().catch(() => undefined);
+  return r;
+}
+/** The chargeback message seen: it shows once. */
+export const chargebackSeen = () => post<{ ok: true }>("/api/buy/notice", {}).catch(() => undefined);
 
 /**
  * The checkout, the one function PR 8 replaces: today the stand-in (POST /api/buy/fake, a checkout made and paid at once through the

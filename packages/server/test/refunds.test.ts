@@ -9,6 +9,7 @@ import {
   buyStatus,
   chargeback,
   chargebackNoticeSeen,
+  claimRefund,
   closedSignIn,
   creditPurchase,
   itemReturns,
@@ -379,6 +380,46 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(db.prepare("SELECT status FROM purchases WHERE session_id = 'cs_test_ro_1'").get()).toEqual({ status: "disputed" });
     expect(db.prepare("SELECT kind, coins, status FROM refunds WHERE session_id = 'cs_test_ro_1'").all()).toEqual([{ kind: "chargeback", coins: 0, status: "lost" }]);
     expect((db.prepare("SELECT op_id FROM refunds WHERE session_id = 'cs_test_ro_1'").get() as { op_id: string }).op_id).toMatch(/^deleted:[0-9a-f]{24}$/);
+    expect((db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n).toBe(legs);
+  });
+});
+
+describe("the email path: support refunds a purchase in full by the order number a player emailed", () => {
+  it("at any age, spent coins too (below zero), refunded in full, one count toward the hold; once; typed any way; a deleted account's sale: the money and the record", async () => {
+    const { sql, db } = await world();
+    const sue = await signedIn(sql, "sue@example.com");
+    const order = await buy(sql, sue, 520, "cs_test_sue_1");
+    expect(await buyItem(sql, sue.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    const m = money();
+    // 30 days on (past the player's own window), typed in lower case with spaces.
+    const typed = order.toLowerCase().replace(/-/g, " ");
+    expect(await claimRefund(sql, typed, T0 + 30 * DAY, m.send)).toEqual({ ok: true, coins: 520, cents: 499, sent: true });
+    expect(await coinsOf(sql, sue.id)).toBe(-price(STORM));
+    expect(await rowOf(sql, "cs_test_sue_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 499 });
+    expect(m.calls).toEqual([{ session: "cs_test_sue_1", paymentIntent: "pi_cs_test_sue_1", cents: 511, key: "cs_test_sue_1:claim" }]);
+    expect(await countsOf(sql, sue.id)).toMatchObject({ refund_count: 1, chargebacks: 0 });
+    expect((await shopState(sql, sue.id)).owned).toContain(STORM);
+    expect(await ledgerMismatches(sql, sue.id)).toEqual([]);
+    expect(await claimRefund(sql, order, T0 + 31 * DAY, m.send)).toEqual({ ok: false, message: REFUND_LINES.refunded });
+    expect(await claimRefund(sql, "0000-0000-0000-0000-0000-0000", T0, m.send)).toMatchObject({ ok: false });
+    expect(m.calls).toHaveLength(1);
+    // After the player's own refund of the unspent part: the rest of the money and the spent coins.
+    const tia = await signedIn(sql, "tia@example.com");
+    const o2 = await buy(sql, tia, 520, "cs_test_tia_1");
+    expect(await buyItem(sql, tia.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    expect(await refundCoins(sql, tia.id, o2, T0 + 2, money().send)).toMatchObject({ ok: true, coins: 220, cents: Math.floor((499 * 220) / 520) });
+    expect(await claimRefund(sql, o2, T0 + 3, money().send)).toEqual({ ok: true, coins: 300, cents: 499 - Math.floor((499 * 220) / 520), sent: true });
+    expect(await rowOf(sql, "cs_test_tia_1")).toEqual({ remaining: 0, status: "refunded", refunded_cents: 499 });
+    expect(await coinsOf(sql, tia.id)).toBe(-300);
+    expect(await countsOf(sql, tia.id)).toMatchObject({ refund_count: 2 });
+    expect(await ledgerMismatches(sql, tia.id)).toEqual([]);
+    // A deleted account's kept sale.
+    const uma = await signedIn(sql, "uma@example.com");
+    const o3 = await buy(sql, uma, 200, "cs_test_uma_1");
+    await deleteAccount(sql, uma, T0 + 1);
+    const legs = (db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n;
+    expect(await claimRefund(sql, o3, T0 + 2, money().send)).toEqual({ ok: true, coins: 0, cents: 199, sent: true });
+    expect(await claimRefund(sql, o3, T0 + 3, money().send)).toEqual({ ok: false, message: REFUND_LINES.refunded });
     expect((db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n).toBe(legs);
   });
 });

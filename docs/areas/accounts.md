@@ -153,6 +153,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   answer on every `/api/*` route, ends that session and marks the browser; the app then shows only the ban screen (the line). The
   whole device is banned (Eric, Nov 13): a marked browser gets the ban answer on every route, sign-in's included, whatever session
   it carries (another account's is ended). The sign-in routes run without a session. A lifted ban signs in as before.
+- **A closed account** (payments PR 9, the 2nd chargeback; [payments.md](payments.md)): its sessions end as it closes, and its sign-in is
+  refused after the ban's check (`closedSignIn`): by email, 403 with "This account is closed. Questions: support@hunchess.com"; by
+  Google, back with `?signin=closed` and the same line. Unlike a ban, the device isn't marked: another account signs in on it.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
 - **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take
