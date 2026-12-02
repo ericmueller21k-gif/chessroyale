@@ -146,7 +146,7 @@ describe("Squads final: the majority vote", () => {
     expect(vote(late.events)).toMatchObject({ picks: ["e2e4", null, null, null], move: "e2e4" });
   });
 
-  it("nobody picked: a random legal move plays (the same for the same seed), everyone missed", () => {
+  it("nobody picked: the timeout move plays (here at the start any move: none gives anything up; the same for the same seed), everyone missed", () => {
     const seen = new Set<string>();
     for (let seed = 1; seed < 30; seed++) {
       const out = resolveHalf(final(START_FEN, seed), NO_INPUTS);

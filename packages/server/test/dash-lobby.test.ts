@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, hangOnTimeline, legalMoves, rushTimeline, sanLineToUci, stallTimeline, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { MatchRunner, hangOnTimeline, legalMoves, rushTimeline, sanLineToUci, stallTimeline, timeoutChoices, type BoardScore, type Opening, type ScoredMove, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
 /**
  * Dash online (docs/decisions/2026-11-03-dash.md): the server sets every clock against him. A raid's move timer after his slap is
  * slapMoveSeconds shorter; a scrambled move's deadline is scrambleSeconds from its start, and a pick after it (and its grace) is
- * refused; nobody picking in time gets a move played for the crowd from the host's top moves (the flag), never a loss.
+ * refused; nobody picking in time gets the timeout move played for the crowd from the host's scores (the flag), never a loss.
  */
 
 type Msg = ServerMessage;
@@ -33,16 +33,16 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
     if (core.nextAlarm && core.nextAlarm <= now) core.alarm();
   };
   const runner = () => (core as unknown as { runner: MatchRunner }).runner;
-  /** The host's scores: every legal move scored, the best by a hash; its top moves, best first. */
-  const scored = new Map<string, string[]>();
+  /** The host's scores: every legal move scored, the best by a hash; its moves, best first, with their losses. */
+  const scored = new Map<string, ScoredMove[]>();
   const hostScores = () => {
     const req = last("p1", "scoreRequest");
     if (!req) return false;
     const boards: BoardScore[] = req.jobs.map((j) => {
       const legal = j.allowed ?? legalMoves(j.fen);
       const exp = Object.fromEntries(legal.map((m) => [m, 0.3 + 0.4 * hash(j.fen + m)]));
-      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!));
       const best = legal.reduce((a, b) => (exp[b]! > exp[a]! ? b : a));
+      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!).map((move) => ({ move, loss: (exp[best]! - exp[move]!) * 100 })));
       return { boardId: j.boardId, bestMove: best, bestExpected: exp[best]!, expectedAfter: exp, botPicks: {}, botThinkMs: {} };
     });
     core.message("p1", { t: "scores", key: req.key, boards });
@@ -125,12 +125,12 @@ describe("Dash online: the server's clocks", () => {
     L.advance(first * 1000 + L.settings.lateGraceMs + 1);
     L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(fen)[0]! });
     expect(L.hostScores()).toBe(true);
-    // Nobody picked in time: the flag's move, one of the host's top flagTop moves, played for the crowd; no loss on time.
+    // Nobody picked in time: the flag's move, the timeout move of the host's scores (TIMEOUT_MOVE), played for the crowd; no loss on time.
     const played = L.runner().boards.get(L.runner().state.boards[0]!)!.history.at(-1);
     const d = L.runner().boss!.powers!.dash!;
     expect(d.flags).toBe(1);
     expect(d.flag!.move).toBe(played);
-    expect(L.scored.get(fen)!.slice(0, BOSS_POWERS.flagTop)).toContain(played);
+    expect(timeoutChoices(fen, null, L.scored.get(fen)!)).toContain(played);
     expect(L.runner().boss!.result ?? null).toBeNull();
     // The next move is scrambled too, its jab first.
     const next = L.toRound();

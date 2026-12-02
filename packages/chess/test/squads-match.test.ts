@@ -338,6 +338,13 @@ describe("Squads team clock: draining", () => {
     expect(halfDuties({ ...m, capMs: 60_000 }).duties[0]!.deadlineMs).toBe(60_000);
   });
 
+  it("a missed move is the timeout move (TIMEOUT_MOVE; Eric, Dec 2: safe, never a strong one; a random legal move until then): here the only move that doesn't allow mate in one", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const out = resolveHalf(relay(Array(4).fill(MERCY), { seed }), NO_INPUTS);
+      expect(ofKind(out.events, "relay").map((e) => [e.missed, e.move])).toEqual(Array(4).fill([true, "a3c2"]));
+    }
+  });
+
   it("an increment (a setting) is credited for each move made in time, not for a miss", () => {
     const m = relay(undefined, { incrementMs: 1_000 });
     const moves = firstMoves(m);

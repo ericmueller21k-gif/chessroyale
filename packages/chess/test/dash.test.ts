@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, DASH_HANG_ON, DASH_STALL, DASH_TAP, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
-import { DASH_ANIM, DASH_FX, MatchRunner, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
+import { DASH_ANIM, DASH_FX, MatchRunner, START_FEN, timeoutChoices, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { dashBattle } from "../src/bosses/dash.ts";
 import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
@@ -8,7 +8,7 @@ import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md): Clock Slap (each capture of his steals time from your clock: the bank,
  * or a raid's next move), Time Scramble (after the usual warning, your next 5 moves get 3 s each), and out of time never a loss
- * (a move played for you from the judge's top moves).
+ * (the timeout move played for you: TIMEOUT_MOVE, safe and never one of the judge's best).
  */
 
 const S = BOSS_POWERS;
@@ -27,8 +27,8 @@ async function crowdMove(r: MatchRunner, inTime = true) {
   const fen = fenOf(r);
   const allowed = r.crowdAllowed() ?? legalMoves(fen);
   const move = inTime ? crowdPick(fen, allowed, mulberry32(fen.length * 31 + allowed.length)) : null;
-  await r.score(new Map([["h0", { move, thinkMs: inTime ? 1000 : r.allowedMsFor("h0") }]]));
-  return { fen, move };
+  const report = await r.score(new Map([["h0", { move, thinkMs: inTime ? 1000 : r.allowedMsFor("h0") }]]));
+  return { fen, move, allowed, report };
 }
 
 describe("Dash: his roster line and numbers", () => {
@@ -41,8 +41,8 @@ describe("Dash: his roster line and numbers", () => {
     expect(menuBosses({ admin: false, raid: true }).some((b) => b.id === "dash")).toBe(false);
     expect(menuBosses({ admin: true, raid: true }).some((b) => b.id === "dash")).toBe(true);
     // (Eric, Nov 26: 3 moves of 5 seconds the first time, 3 moves of 3 seconds the second; was his 5 moves of 3 seconds. The sim's: 30 s
-    // a slap off the bank, the flag from the top 4, the usual meter.)
-    expect([S.scrambleMoves, S.scrambleSeconds, S.slapBankSeconds, S.slapMoveSeconds, S.slapMoveMin, S.flagTop, S.rageSpeed.dash]).toEqual([3, [5, 3], 30, 6, 8, 4, 1]);
+    // a slap off the bank, the usual meter. His flag is every mode's timeout move since Dec 2: timeout-move.test.ts.)
+    expect([S.scrambleMoves, S.scrambleSeconds, S.slapBankSeconds, S.slapMoveSeconds, S.slapMoveMin, S.rageSpeed.dash]).toEqual([3, [5, 3], 30, 6, 8, 1]);
     // His moments hold the screen as long as his animations: the slap, TIME SCRAMBLE!'s banner and his spin, his jab.
     expect(POWER_FX.slap).toBe(DASH_ANIM.clockSlap);
     expect(DASH_FX.scramble).toBe(1500 + DASH_ANIM.timeScramble);
@@ -89,21 +89,21 @@ describe("Dash: the clock", () => {
     expect(dashMoveClock(boss({ dash: { ...slap.dash, slap: { at: 4, ms: 30000, bank: true } } }, 4), 1200)).toBe(1200);
   });
 
-  it("the flag's move: one of the judge's top flagTop moves allowed, at random, seeded (the same every time); with none ranked, any allowed", () => {
+  it("the flag's move: the timeout move of the moves allowed (never the judge's top 3 while a safe one is below), seeded (the same every time)", () => {
     const allowed = ["a2a3", "b2b3", "c2c3", "d2d4", "e2e4", "g1f3"];
-    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"];
+    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: i }));
     const seen = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
-      const m = flagMove(seed, 7, allowed, ranked)!;
-      expect(ranked.slice(0, S.flagTop)).toContain(m);
-      expect(flagMove(seed, 7, allowed, ranked)).toBe(m);
+      const m = flagMove(seed, 7, START_FEN, allowed, ranked)!;
+      expect(["c2c3", "b2b3", "a2a3"]).toContain(m);
+      expect(flagMove(seed, 7, START_FEN, allowed, ranked)).toBe(m);
       seen.add(m);
     }
-    expect(seen.size).toBe(S.flagTop);
-    // (A ranked move not allowed is passed over; none ranked: any allowed.)
-    expect(flagMove(3, 7, ["a2a3"], ranked)).toBe("a2a3");
-    expect(allowed).toContain(flagMove(3, 7, allowed, []));
-    expect(flagMove(3, 7, [], ranked)).toBeNull();
+    expect(seen.size).toBe(3);
+    // (A ranked move not allowed is passed over; none allowed: none.)
+    expect(flagMove(3, 7, START_FEN, ["a2a3"], ranked)).toBe("a2a3");
+    expect(allowed).toContain(flagMove(3, 7, START_FEN, allowed, []));
+    expect(flagMove(3, 7, START_FEN, [], ranked)).toBeNull();
   });
 });
 
@@ -124,12 +124,14 @@ describe("Dash: in a battle", () => {
   it("an empty bank isn't a loss; nobody picking in time gets the flag's move played, his jab as the next turn begins", async () => {
     const r = battle(5, { bank: true });
     r.state = { ...r.state, players: r.state.players.map((p) => ({ ...p, bankMs: 0 })) };
-    const { fen } = await crowdMove(r, false);
+    const { fen, allowed, report } = await crowdMove(r, false);
     expect(r.bossOutOfTime()).toBe(false);
     expect(r.stageComplete()).toBe(false);
     const d = r.boss!.powers!.dash!;
     expect(d.flags).toBe(1);
     expect(legalMoves(fen)).toContain(d.flag!.move);
+    // (The timeout move of the round's scored moves: TIMEOUT_MOVE, safe and never one of the judge's best while a safe one is below.)
+    expect(timeoutChoices(fen, allowed, report.boards[0]!.scored)).toContain(d.flag!.move);
     expect(r.boards.get(r.state.boards[0]!)!.history.at(-1)).toBe(d.flag!.move);
     await r.playBoss(fakeEngine());
     r.deal();
