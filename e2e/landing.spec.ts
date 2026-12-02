@@ -243,9 +243,9 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, Party, rank
   // Sign up: the landing's box, at Sign up.
   await prompt(page).getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
-  // Back as a guest: the locked boss on the stage, START greyed with its line (the prompt closed first).
+  // Back as a guest, on the Boss Battle screen as it was: the locked boss on the stage, START greyed with its line (the prompt closed first).
   await page.getByRole("button", { name: "Play vs 99 bots as a guest" }).click();
-  await openSoloBoss(page);
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await page.locator(`.bs-tile[data-boss="${beyond.id}"]`).click();
   await promptShown(page, "the locked boss again");
   await expect(page.locator(".bs-line")).toHaveText(GUEST_LINES.boss);
