@@ -5,7 +5,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
-import { RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
+import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRelevel, duelRun, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
@@ -529,6 +529,15 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     await deep(s.sql, human, PLAIN, T0 + 3 * MIN);
     const v = (await duelRelevel(s.sql, s.ann.id, T0 + 4 * MIN))!.verdict;
     expect(v).toMatchObject({ level: "none", signals: { read: "deep", deep: 1 } });
+  });
+
+  it("an account linked to a pooled one (Fable 1.4, at watch): its every game waits at tier 0, a quiet one too; a new account's at tier 2", async () => {
+    const s = await setup();
+    await setCase(s.sql, s.ann.id, "watch", "evasion", `${LINKED} someone: made after it was pooled, on a device it played from`, T0 - MIN);
+    const id = await agreed(s, line(102), T0, { w: human, b: human });
+    expect(await side(s.sql, id, "w")).toMatchObject({ t: 0, want: "the player is linked to a pooled account" });
+    expect(await side(s.sql, id, "b")).toMatchObject({ t: 2, want: "a new or fast-rising account" });
+    expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {
