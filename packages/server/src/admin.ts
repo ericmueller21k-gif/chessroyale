@@ -664,7 +664,7 @@ export async function handleAdmin(
   if (cm) {
     const d = await caseDetail(sql, cm[1]!, { email: true, lines: true });
     const bosses = d ? { flag: await bossFlagOf(sql, cm[1]!), battles: await bossBattles(sql, cm[1]!, 0, BOSS_PAGE_BATTLES) } : null;
-    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!)) : notFound();
+    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!), "fairplay") : notFound();
   }
   // The engine pool's download, a file a page (?after=<userId>): pooled players, the evidence and how they do in the pool (JSON, no emails).
   if (url.pathname === "/admin/fairplay/pool.json") {
@@ -694,7 +694,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels));
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels), "fairplay");
   }
   return notFound();
 }
@@ -728,8 +728,19 @@ export function policy() {
 
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const when = (t: number | null | undefined) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "");
-/** An admin page (fair play's, ops'): server-rendered, light and dark, never framed or indexed. */
-export const adminPage = (title: string, body: string) =>
+/** The admin pages with a tab in the bar on top (PR 10): fair play's review and payments, side by side. */
+export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"] } as const;
+/** The bar of admin tabs, `tab` the one open (bold, not a link). */
+const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
+  `<nav class="tabs">${Object.entries(ADMIN_TABS)
+    .map(([k, [name, href]]) => (k === tab ? `<b>${esc(name)}</b>` : `<a href="${href}">${esc(name)}</a>`))
+    .join("")}</nav>`;
+
+/**
+ * An admin page (fair play's, payments', ops'): server-rendered, light and dark, never framed or indexed. `tab`: the page's tab in the bar
+ * on top (fair play's and payments'; the ops page has none). A form with `data-confirm` asks first (the browser's own confirm).
+ */
+export const adminPage = (title: string, body: string, tab?: keyof typeof ADMIN_TABS) =>
   new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title)} · HunChess</title><style>
@@ -744,7 +755,9 @@ td.wrap{white-space:normal;min-width:180px}.pill{display:inline-block;border-rad
 form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text],textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);flex:1 1 260px}
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
-</style></head><body><main>${body}</main></body></html>`,
+nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
+button:disabled{opacity:.45;cursor:default}
+</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script>document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" } },
   );
 
