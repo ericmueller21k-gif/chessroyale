@@ -396,7 +396,7 @@ export function Privacy() {
           the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
-          <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
+          <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
           email or Google id and the browser identifiers stay, so a new account can't get around it.
         </li>
         <li>

@@ -16,7 +16,9 @@ agree. Background: DECISIONS.md, "Fair play"; the numbers behind the thresholds:
 
 `GET /api/admin/fairplay/cases?status=open|review|watch|pool|banned|all`
 
-- `open` (the default): players in review or on watch, and bans with an appeal waiting. Highest priority first.
+- `open` (the default): players in review or on watch, and bans with an appeal waiting. Highest priority first. Your `open` list leaves
+  out an account linked to a pooled one ("linked to pooled account …" in its reason or log) while that account is pooled: a person
+  decides those. Pooled players are never on it (they're the `pool` list).
 - Each case: `userId`, `name`, `status`, `reason` (why it's open), `cheatingReports` (different accounts, last 7 days),
   `reports` (all), `maxScore` and `matches` (last 30 days), `latestPerf`, `openAppeal`, `priority`.
 - Also `policy`: the thresholds in force.
@@ -54,7 +56,7 @@ agree. Background: DECISIONS.md, "Fair play"; the numbers behind the thresholds:
   at the ban bar on two matches it puts the player in the engine pool (`policy.enforcement` "pool"; status `pool`); on one match it
   opens a review ("level ban on one match"), yours to weigh like any other: one lobby's judges may have forged it.
 - Answers `{ ok: true, status, by }`, or `400` (no reason, a bad decision), `404` (no such player), `409` (a banned
-  case, a pooled one, one with an open appeal, or the case of a deleted account: those are for a person).
+  case, a pooled one, one linked to a pooled account, one with an open appeal, or the case of a deleted account: those are for a person).
 
 ## How to decide
 
@@ -64,6 +66,8 @@ matches.
 
 **Never decide** (leave it for Eric, and move on):
 - a banned case, a pooled one (status `pool`: only a person releases it), or one with an appeal waiting (the API refuses anyway);
+- an account linked to a pooled one (its reason or log says "linked to pooled account …"), while that account is pooled: it may be the
+  pooled player's new account, and a person decides it once its games show something (the API leaves it out of `open` and refuses it);
 - a "Deleted player" (an account deleted while banned or in review): its case is kept so deleting can't get around
   fair play, with no evidence left to weigh; the API refuses it too;
 - a case open only because of "Offensive name or icon", "Offensive chat" or "Something else" reports: names, chat and

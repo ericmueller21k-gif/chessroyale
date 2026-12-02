@@ -66,20 +66,27 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     guest's row came into the account) is one no release gives back, so a ban pays it (the delta 3 review's R1). A ban needs no event: it lists a banned player's victims from the games themselves. A banned pooled player's 1 v 1 pool games
     were against pooled players (made whole by their own release, or banned too) or residents (paid). Their 50 v 50 pool matches' victims
     are paid, pooled then or not: no release gives crowd rank points back.
-  - **A pooled player's new account is linked** (Fable 1.4, Dec 2; [-new-account-link.md](../decisions/2026-12-02-anticheat-new-account-link.md)):
-    a pooled account's sign-in identities are kept hashed while it's pooled (`setCase`; gone on release). An account or guest made after a
-    pooling that plays from a device the pooled account played from, or any account with a pooled account's identity (its normalized email
-    or Google id: a mailbox is one person's, however old the account), starts at watch by "evasion", its line "linked to pooled account …"
-    (`linkPooled` in `banCheck`: PLAY, a lobby's hello, the Hidden Boss's door, friends' routes). While linked (`LINKED_SQL`: that line since
-    the case's last decision, and no person or the reviewer has ever decided on the account) every game is deep-checked first (1 v 1 at tier
-    0: core `duelDeepTier`'s `linked`; every crowd match queued and read at any hour, in full, as a review's) and the crowd's review level
-    pools it (mode "crowd": its one look may release it), as 1 v 1's review level pools anyone. Nothing on its screen differs. An account
-    made before the pooling on the shared device is never linked (families share devices); an account deleted while pooled still sends a new
-    account with its identity straight back to the pool. Network addresses are never used (the privacy page says we never keep them).
+  - **A pooled player's new account is linked** (Fable 1.4, Dec 2, and the #1169 review's fixes; [-new-account-link.md](../decisions/2026-12-02-anticheat-new-account-link.md)):
+    a pooled account's sign-in identities are kept hashed while it's pooled (`setCase`; a pooled guest signing up in place or Google
+    bringing an email too: fairplay-schema.ts `keepIdentities`; gone on release). An account or guest made after a pooling starts at watch
+    by "evasion", its line "linked to pooled account …" (`linkPooled` in `banCheck`: PLAY, a lobby's hello, the Hidden Boss's door, friends'
+    routes), when it has a variant of the pooled account's email (a "+tag", Gmail's dots), or plays from a device the pooled account played
+    from within `link.deviceRecentDays` (30) of its pooling, or after, that `link.deviceAccounts` (3) accounts or fewer have played from.
+    Families share devices and mailboxes, so an account made before the pooling is never linked. A link (`LINK_LIVE`) is to one pooling: it
+    lives while the account it names is still pooled, until the case's next decision, and only while no person or the reviewer has ever
+    decided on the account. An account released from the pool since its link (the crowd's look, 1 v 1's rule) isn't linked to that pooling
+    again; a watch that closed on its own is. While linked at watch (`LINKED_SQL`) every game is deep-checked first (1 v 1 at tier 0: core
+    `duelDeepTier`'s `linked`; every crowd match queued and read at any hour, in full, as a review's) and the crowd's review level pools it
+    (mode "crowd": its one look may release it), as 1 v 1's review level pools anyone. A case with a live link is a person's: the
+    reviewer's open list leaves it out (in SQL) and `decide` refuses the reviewer's decision (409); the person's list marks it "linked".
+    Nothing on its screen differs. An account deleted while pooled still sends a new account with its identity straight back to the pool.
+    Network addresses are never used (the privacy page says we never keep them).
   - **Nobody sits pooled forever** (Fable 2, Dec 2; [-pooled-no-end.md](../decisions/2026-12-02-anticheat-pooled-no-end.md)): a pooled
-    player with no lock `personAfterDays` (14) after going in leads the review page's open list, the longest first, "pooled N days, no lock:
-    a person decides" (admin.ts `openCases`, `longPooled`), and the morning digest counts and links them. Never an automatic release; the
-    reviewer's open list leaves them out (it never decides a pooled case).
+    player with no lock `personAfterDays` (14) after going in (the pool row's `since`) is listed in the review page's own block above the
+    cases, "Pooled 14 days or more, no lock: a person decides", the longest first, 20 of them and a link to the pool tab for the rest
+    (admin.ts `longPooled`), and the morning digest counts and links them. The open list keeps reviews, watches and appeals only, so they
+    never push those off it (the #1169 review's M2). Never an automatic release. An account deleted while pooled isn't one: there's no one
+    to decide for.
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
 - **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
@@ -496,9 +503,13 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   `points-back.test.ts` (the notice's line).
 - Fable 1.4 and 2 (Dec 2): `engine-pool.test.ts` ("a pooled player's new account": a device-linked new account at watch, every match
   queued, pooled by one review-level match with no email; a +tag email on another device linked, the identity kept only while pooled; an
-  honest new account on a new device and an older account on the shared device left alone; a person's Watch ends the link; "nobody sits
-  pooled forever": the open list's order and label, the reviewer's list, the digest), `fairplay-deep.test.ts` (a linked account's match read
-  at peak hours, in full), `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
+  honest new account on a new device and an older account on the shared device left alone; a person's Watch ends the link, no line after;
+  the review's fixes: a linked case off the reviewer's list and refused it; the link ends with the pooling, even pooled again; the crowd's
+  release holds, a closed watch is linked again; a device used long ago or shared by more than 3 accounts links nobody; an older +tag
+  account isn't linked; a pooled guest signing up keeps its identity; a deleted pooled owner counts first; "nobody sits pooled forever":
+  the block, its order, 20 shown and a link, the open list and the reviewer's list unchanged, the days from the pool row, deleted
+  accounts left out, the digest), `fairplay-deep.test.ts` (a linked account's match read at peak hours, in full),
+  `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident at once; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
