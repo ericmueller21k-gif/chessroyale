@@ -13,6 +13,12 @@ again", "skipped" or "deleted", with no partial erase. EXPLAIN shows the `LEFT_O
 `users_closed` as a covering index. Download and Erase are admin-only, check the origin, are logged, and the Download file is the
 player's own file. The privacy page matches the code.
 
+**After the director's merge of main (26dbf388, PR 11's pages).** The three places that describe a closed account agree with each other
+and with the code: Purchases (`Legal.tsx:200-201`), the list under deleting your account (`:397-398`) and the terms (`:506-507`). Each
+says the data is kept 90 days and then deleted as Delete account deletes it, which also keeps the sales records Purchases describes.
+Their reasons differ in wording ("in case it was a mistake" and "in case it's reopened") but don't conflict. The admin note at `:71` now
+reads "Stripe's email receipts on, and Quebec: …", which is fine. I read this text only; I didn't run the tests again on the merged head.
+
 ## Must
 
 None.
