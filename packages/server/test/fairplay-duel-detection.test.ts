@@ -432,7 +432,13 @@ describe("a flag from the games, for a person", () => {
     const s = await setup();
     const cat = (await createGuest(s.sql, T0, "Cat")).user;
     const put = (id: string, level: string, score: number, strongest: { by: string; evidence: number; bar: number; over: number } | null) =>
-      s.sql.run("INSERT INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, ?, ?, ?, ?)", id, level, score, JSON.stringify({ reasons: [], signals: { evidence: score, strongest } }), T0);
+      s.sql.run("INSERT INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, ?, ?, ?, ?)", id, level, score, JSON.stringify({ reasons: [], signals: { evidence: score, strongest, ...(id === s.ann.id ? readings : {}) } }), T0);
+    // (Ann's row carries the 2nd/3rd check, hard finds and timing, which the Signals column shows: the #1155 delta review's should 3.)
+    const readings = {
+      second: { evidence: 30, reviewEvidence: 25, p: 0.6, moves: 40, reviewMoves: 30 },
+      rareFinds: { finds: 7, expected: 2.5, z: 2.8, moves: 50 },
+      timing: { moves: 60, scored: 55, rho: 0.1, longMinusShort: null, longGood: null, slowGood: null, cv: null, fast: 0.25, recap: 1.2, score: 1.4 },
+    };
     await put(s.ann.id, "review", 0, { by: "2nd/3rd choice", evidence: 30, bar: 20, over: 1.5 });
     await put(s.bob.id, "watch", 13, { by: "games", evidence: 13, bar: 10, over: 1.3 });
     await put(cat.id, "review", 15, { by: "games", evidence: 15, bar: 14, over: 1.07 });
@@ -443,6 +449,12 @@ describe("a flag from the games, for a person", () => {
     const cookie = `hc_session=${await createSession(s.sql, eric.id, Date.now())}`;
     const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay?status=1v1", { headers: { cookie } }), { DB: s.d1, ADMIN_EMAILS: "eric@example.com" }))!.text();
     expect(page).toContain("30 <span class=\"muted\">(2nd/3rd choice, the bar 20)</span>");
+    const dl = FAIRPLAY.duel;
+    expect(page).toContain(
+      ` · 2nd/3rd choice <b>30</b> over 40 moves (25 over the games a review reads) (watch ${dl.second.watch}, review ${dl.second.review}, p 60%)` +
+        ` · hard finds past move ${Math.round(dl.finds.from / 2)}: 7 against 2.5 a person finds (z 2.8) over 50 moves` +
+        ` · timing 1.4 over 60 moves (long thinks against loss 0.1, instant moves 25%, recaptures 1.2× their usual time)`,
+    );
   });
 
   it("timing reads each move's clock from the game's control and think times, and the game's speed (the #1155 review's S6)", async () => {

@@ -243,7 +243,11 @@ describe("a player's 1 v 1 level", () => {
 
   it("a game anchored below who they are now counts toward a watch only, one game or many (the director's call, Dec 1)", () => {
     const anchored = (k: number) => engineGame(k, 24, { rating: 1800, rd: 60, level: 1600 });
-    expect(duelLevel([anchored(0)], 1800, NOW).level).toBe("watch");
+    const one = duelLevel([anchored(0)], 1800, NOW);
+    expect(one.level).toBe("watch");
+    // (Its strongest reason is the path that put them there, the anchored game over the fast path's bar: the #1155 delta review's nit.)
+    expect(one.signals.strongest).toMatchObject({ by: "one game", bar: d.fast.one });
+    expect(one.signals.strongest!.evidence).toBeGreaterThanOrEqual(d.fast.one);
     const many = duelLevel(Array.from({ length: 8 }, (_, k) => anchored(k)), 1800, NOW);
     expect(many.level).toBe("watch");
     expect(many.signals).toMatchObject({ anchoredGames: 8, reviewEvidence: 0, anchored: true });
@@ -581,6 +585,16 @@ describe("an engine's 2nd or 3rd choice (Dec 2, real games; Fable's idea 3)", ()
     expect(v).toMatchObject({ level: "watch", signals: { strongest: { by: "2nd/3rd choice" } } });
     // (The same games not anchored: a review.)
     expect(duelLevel(games.map((g) => ({ ...g, rating: 1500 })), 1500, NOW).level).toBe("review");
+  });
+
+  it("a review needs `minGames` solid games not anchored: two not anchored and one anchored is a watch (the #1155 delta review's should 3)", () => {
+    // (Every move the engine's 2nd or 3rd choice. Counting the anchored game toward the review's games made this a review on two games.)
+    const every = (k: number, rating: number) => game(k, Array.from({ length: 24 }, () => 3), { id: `B${k}`, rating }, { sound: 5, near: 1, ...plain });
+    const games = [every(0, 1500), every(1, 1900), every(2, 1500)];
+    expect(games.map((g) => duelGameAnchored(g))).toEqual([false, true, false]);
+    const v = duelLevel(games, 1500, NOW, { ...d, minGames: 3 });
+    expect(v.signals.second.reviewEvidence).toBeGreaterThan(d.second.review);
+    expect(v.level).toBe("watch");
   });
 
   it("within Maia's range it reads the deep check's numbers where it read a game, so the deep check can lower it (the #1155 review's S3)", () => {

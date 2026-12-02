@@ -809,8 +809,9 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   const fg = read.map((g) => duelFastGame(g, d));
   let fast: Hit | null = null;
   let fastCross = false;
-  // (An anchored game over `fast.one`, or two in a row within the range with an anchored one over `fast.two`: a watch.)
-  let fastWatch = false;
+  // (An anchored game over `fast.one`, or two in a row within the range with an anchored one over `fast.two`: a watch. `fastWatchHit` is
+  // the one furthest past its bar, so the strongest reason names it: the #1155 delta review's nit.)
+  let fastWatchHit: { evidence: number; bar: number; games: 1 | 2 } | null = null;
   for (let i = 0; i < fg.length; i++) {
     const one = fg[i]!;
     const pair = i + 1 < fg.length ? fg[i + 1]! : null;
@@ -820,8 +821,13 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
       const both = duelMixture([...ratios[i]!, ...ratios[i + 1]!].filter(reviewable));
       tries.push({ evidence: both.evidence, bar: f.two, counted: both.moves, games: 2, level: Math.max(one.level, pair.level), p: both.p, at: [i, i + 1] });
     }
-    if (one.anchored && !one.above && one.allCounted >= f.minCounted && one.all >= f.one) fastWatch = true;
-    if (pair && !one.above && !pair.above && (one.anchored || pair.anchored) && one.allCounted + pair.allCounted >= f.minCounted && duelMixture([...ratios[i]!, ...ratios[i + 1]!]).evidence >= f.two) fastWatch = true;
+    const watchTries: { evidence: number; bar: number; games: 1 | 2 }[] = [];
+    if (one.anchored && !one.above && one.allCounted >= f.minCounted && one.all >= f.one) watchTries.push({ evidence: one.all, bar: f.one, games: 1 });
+    if (pair && !one.above && !pair.above && (one.anchored || pair.anchored) && one.allCounted + pair.allCounted >= f.minCounted) {
+      const both = duelMixture([...ratios[i]!, ...ratios[i + 1]!]).evidence;
+      if (both >= f.two) watchTries.push({ evidence: both, bar: f.two, games: 2 });
+    }
+    for (const t of watchTries) if (!fastWatchHit || t.evidence / t.bar > fastWatchHit.evidence / fastWatchHit.bar) fastWatchHit = t;
     for (const t of tries) {
       const cross = t.evidence >= t.bar;
       if (cross && !fastCross) fast = t;
@@ -835,7 +841,8 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   const aboveAt = read.map((_, i) => i).filter((i) => fg[i]!.above && ratios[i]!.length >= d.minCounted);
   let aboveRun: Run | null = null;
   let aboveReview = false;
-  let aboveWatch = false;
+  // (The run furthest past its watch bar: a watch past the range can come from a run other than `aboveRun`, the one nearest its review bar.)
+  let aboveWatchRun: Run | null = null;
   for (let k = 1; k <= aboveAt.length; k++) {
     for (let s0 = 0; s0 + k <= aboveAt.length; s0++) {
       const at = aboveAt.slice(s0, s0 + k);
@@ -850,18 +857,20 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
       if (cross && !aboveReview) aboveRun = run;
       else if (!aboveReview && (!aboveRun || m.evidence - run.bar > aboveRun.evidence - aboveRun.bar)) aboveRun = run;
       aboveReview ||= cross;
-      aboveWatch ||= m.evidence >= run.watch;
+      if (m.evidence >= run.watch && (!aboveWatchRun || m.evidence / run.watch > aboveWatchRun.evidence / aboveWatchRun.watch)) aboveWatchRun = run;
     }
   }
+  const fastWatch = fastWatchHit !== null;
   const lv = d.levels;
   // (Within Maia's range, and past it: kept apart, since the deep read stands in for the devices' within the range and is weighed beside
   // them past it. The #1127 review's S2.)
   const inReview = (solidReview >= d.minGames && run.review.evidence >= lv.review) || fastCross;
   const inWatch = (solid >= d.minGames && run.all.evidence >= lv.watch) || (solidReview >= d.minGames && run.review.evidence >= lv.watch) || fastWatch;
   const inLevel: DuelLevel = inReview ? "review" : inWatch ? "watch" : "none";
+  const aboveWatch = aboveWatchRun !== null;
   const aboveLevel: DuelLevel = aboveReview ? "review" : aboveWatch ? "watch" : "none";
   const level: DuelLevel = RANK[inLevel] >= RANK[aboveLevel] ? inLevel : aboveLevel;
-  return { read, ratios, fg, solid, solidReview, run, fast, fastCross, aboveAt, aboveRun, aboveReview, aboveWatch, inLevel, aboveLevel, level };
+  return { read, ratios, fg, solid, solidReview, run, fast, fastCross, fastWatchHit, aboveAt, aboveRun, aboveReview, aboveWatch, aboveWatchRun, inLevel, aboveLevel, level };
 }
 
 /**
@@ -896,7 +905,9 @@ export type DuelReason = "games" | "one game" | "two games" | "past Maia's range
 
 /**
  * The level's strongest reason (the #1155 review's S1): each check's evidence against its own bar at the level reached (a review's bars
- * for a review, a watch's for a watch), the one furthest past it; if none is past its bar (an anchored game's watch), the nearest.
+ * for a review, a watch's for a watch), the one furthest past it. At watch that includes the paths only a watch takes: an anchored game
+ * or pair over the fast path's bars, and the run past Maia's range furthest past its watch bar (the #1155 delta review's nit). If none is
+ * past its bar, the nearest.
  */
 function strongestReason(
   level: DuelLevel,
@@ -919,7 +930,9 @@ function strongestReason(
   if (x.solidRev) tries.push({ by: "games", evidence: inR.run.review.evidence, bar: review ? d.levels.review : d.levels.watch });
   if (!review && x.solidIn) tries.push({ by: "games", evidence: inR.run.all.evidence, bar: d.levels.watch });
   if (inR.fast) tries.push({ by: inR.fast.games === 1 ? "one game" : "two games", evidence: inR.fast.evidence, bar: inR.fast.bar });
-  if (aboveR.aboveRun) tries.push({ by: "past Maia's range", evidence: aboveR.aboveRun.evidence, bar: review ? aboveR.aboveRun.bar : aboveR.aboveRun.watch });
+  if (!review && inR.fastWatchHit) tries.push({ by: inR.fastWatchHit.games === 1 ? "one game" : "two games", evidence: inR.fastWatchHit.evidence, bar: inR.fastWatchHit.bar });
+  const aboveRun = review ? aboveR.aboveRun : (aboveR.aboveWatchRun ?? aboveR.aboveRun);
+  if (aboveRun) tries.push({ by: "past Maia's range", evidence: aboveRun.evidence, bar: review ? aboveRun.bar : aboveRun.watch });
   if (x.solidRev) tries.push({ by: "2nd/3rd choice", evidence: second.reviewEvidence, bar: review ? d.second.review : d.second.watch });
   if (!review && x.solidIn) tries.push({ by: "2nd/3rd choice", evidence: second.evidence, bar: d.second.watch });
   if (!review && x.solidIn && d.finds.watch !== null && x.rareFinds.z !== null && x.rareFinds.expected >= d.finds.minExpected) tries.push({ by: "hard finds", evidence: x.rareFinds.z, bar: d.finds.watch });
