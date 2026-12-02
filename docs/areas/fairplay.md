@@ -19,8 +19,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   don't count (about 4 in 5 of those not already decided, in the review's sample:
   [docs/decisions/2026-10-18-carrot-patch.md](../decisions/2026-10-18-carrot-patch.md)). Nor do picks made with the
   engine's moves on screen that the game showed: a power-up (`powerUp`), or Squads Mercenary's Stockfish token
-  (`engineToken`: sanctioned help, skip reason "engineToken"). Squads isn't recorded yet; its matches log which
-  choices had a token's lines on screen (`assists`, `isAssisted`), so when it is, they go in with `engineToken`.
+  (`engineToken`: sanctioned help, skip reason "engineToken"). Squads is recorded too: "Squads" below.
 - **Premoves** (chess.com's, Oct 28; [docs/decisions/2026-10-28-arrows-and-premoves.md](../decisions/2026-10-28-arrows-and-premoves.md)):
   a premove plays the moment the turn opens, so its think time is a round trip, not thinking, and a premoved hard find
   would read as a fast one. The rule: a pick is marked a premove only if the server had that move before any browser
@@ -33,6 +32,17 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   it as any pick. Anything else is timed as every pick was before premoves (a premove made while the boss thinks, or
   while the other team chooses, is). The review page shows "(premove)" by its time. 1 v 1 has no timing signal (below), so
   nothing there is marked.
+- **Squads** (Dec 2; [2026-12-02-squads-fairplay.md](../decisions/2026-12-02-squads-fairplay.md); `squads-fair.ts`): every person's
+  pick is a `FairMove` as a 50 v 50 pick is, read by the same score. Its numbers come from Squads' own device work (the lobby's
+  `askFair`, `fairDue`): the board's top moves (the half's bot work when it has them), then each pick outside them scored from the
+  position after it, on idle devices only (never ahead of the bots' work), the picks' own squad last, waiting for two parties' answers
+  when two parties' devices are up. Numbers that rest on the picker's own party's devices alone never count (`trustedFor`), and a pick
+  no other party could judge isn't asked. No crowd (teammates see each other's picks), so the score reads strength, the no-crowd
+  evidence and streaks. Skipped: a Stockfish token's lines (`engineToken`), blocks that took moves away (`power`), a teammate's same
+  pick made first, on screen (`teammate`, bots included), admins (their Cheat lines never reach the server; under `SQUADS_TEST`, local
+  and e2e only, everyone else is recorded), and a lobby a test control touched. Squads has no premoves. The picks are kept in the
+  lobby's record under their own storage key, "fair" (written only when picks were added), and go in with each result
+  (`writeReward`, once a lobby); a result written as a match ends can miss its last half's picks.
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
@@ -277,7 +287,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | What | Where |
 | --- | --- |
 | Signals, the suspicion score, levels (pure) | `packages/core/src/fairplay.ts`; thresholds `FAIRPLAY` in settings.ts |
-| Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`) |
+| Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`); Squads: `squads-fair.ts` (pure), `squads-lobby.ts` (`askFair`, `fairDue`, `noteFair`), `squads-do.ts` (`writeReward`) |
 | Reports, cases, bans, appeals, device markers, `eligibleForRanked` | `packages/server/src/fairplay.ts`, tables `fairplay-schema.ts`, emails `fairplay-mail.ts` |
 | The deep re-check | `packages/server/src/fairplay-deep.ts`, `fairplay-engine.ts`; the cron in `wrangler.jsonc`, `scheduled()` in `index.ts` |
 | Ranked 1 v 1's checks: the level, the fast path and the server's order (pure); the jobs; the devices' posts, settling, the server, the flag, the digest line; the app's judge; the residents' judge | core `duel-fairplay.ts`; chess `duel/judge.ts`; server `fairplay-duel.ts` (`/api/1v1/judge` in `index.ts`, `/api/admin/residents/judge` in `residents.ts`, the outcome's `judge` in `duel-do.ts`, `pre` in `ranked.ts`); app `duel-judge.ts`; `scripts/residents/judge.ts` |
@@ -296,6 +306,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 - Unit: `packages/core/test/fairplay.test.ts`, `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts` (with core `boss-guard.test.ts`),
+  `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it, idle devices only, each skip, a test
+  lobby, never the picker's own party's devices alone, written once with the result, the score and the review page),
   `fairplay-duel.test.ts` and `fairplay-duel-detection.test.ts` (1 v 1: both devices, disputes and their watch, one device alone never a
   review, residents' games scored by the program, a shared device, a missing device, the flag, the server's tiers, order, budget,
   partial checks and failures, settling by a query budget, the digest line, the note when a level falls back, the level held while
@@ -309,7 +321,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and
   computer; reporting; the engine pool; the boss results guard; 1 v 1: two real browsers score a finished game alike, and a cheating
   account's games, posted through `/api/1v1/judge` by both devices, put it in review on their own, on the `1v1` tab; the review token
-  is set in `playwright.config.ts`).
+  is set in `playwright.config.ts`); Squads: `e2e/squads.spec.ts`, "fair play (Dec 2)" (a real lobby's picks judged on another
+  player's device and written as the player resigns, on the case page as squads).
 
 ## Rules for this area
 

@@ -189,7 +189,8 @@ move.
     vote before you lock in), paid at once; one a player a half (the final: one for the squad). Its lines are your top
     moves in your position, your side to move (`tokenLines`: blocked moves out, never a reply), shown to you (the
     final: the whole squad, `assistShownTo`), worked out on each such device. Logged in the match's `assists`, and the
-    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence.
+    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence
+    (`engineToken`).
   - **The shield** acts as the half is played: the first block placed against its squad that would take effect (the
     mercy rules and lifts weighed first) is "shielded": not in effect, its points still spent.
   - **Bots** (`botShop`, `botUsesStockfish`, `botChipTap`): a squad of bots shops a few seconds into its window, saving
@@ -465,10 +466,11 @@ bot lobby on Bullet in time; a test link's clock by name, old ids and numbers; a
 playing on to its results), `squads-mercenary-lobby.test.ts` (the Mode vote; every wallet to everyone; one shared wallet, purchases live to the
 squad, caps, putting back, closed once the match starts; the kit; catch-up; the Stockfish token and a shield through
 the server; bots' shopping; a whole Mercenary bot lobby's coins adding up), `squads-queue.test.ts` (the queue,
-parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match,
-restart, closing), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
+parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match, fair play's picks under their own key,
+restart, closing), `squads-fairplay.test.ts` (fair play: [fairplay.md](fairplay.md), "Squads"), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
 burst coalesced to one message a window, views naming no board, disconnecting, coming back, leaving, an app that never
-says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final);
+says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final; fair play's record of a real
+lobby's picks: [fairplay.md](fairplay.md), "Squads");
 `e2e/squads-test-tools.spec.ts` (the start link and Cheat lines, and a player without them); `e2e/squads-v2.spec.ts`
 (a token burned and refunded, a block and its arrow until they've moved, Cheat lines while blocking);
 `e2e/squads-clocks.spec.ts` (the Clock vote's cards in chess form, whole at 320 px; the winner on the match's card,
