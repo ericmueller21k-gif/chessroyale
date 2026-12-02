@@ -402,6 +402,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     between them on a busy runner (0.2 to 0.7 s beside a WebGL town), or both go to the browser together (CDP).
   - A wait that has another way through (a glide) gives up as soon as it can tell, counted in frames, not after a fixed time.
   - A town load costs 5 to 9 s on software WebGL: a spec opens the town once it needs it, signed in first.
+  - A test of a game's real-time window (the town chat's 15 s wait) holds the page's date (`page.clock.setFixedTime`) and moves it,
+    never racing real time with round trips (Dec 2, [story](../docs/history/lessons.md#a-15-second-wait-raced-by-the-test-dec-2-2026)).
+    Not `pauseAt` for longer than a moment in the town: it stops the live line, and the local server forgets a room after about 10 s.
 
 - **A mate the test walked into** (Nov 20, [story](../docs/history/lessons.md#a-mate-the-test-walked-into-and-a-figure-measured-before-it-came-nov-20-2026)):
   - A spec that just needs a move plays `pickMove` (`e2e/helpers.ts`): a move the game takes, quiet, never one that lets the boss mate at
@@ -534,6 +537,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
     test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
     lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+
+- **Scores set across the lobby, cut by team** (Dec 2, `crowd.spec.ts:7`, `docs/decisions/2026-12-02-flaky-crowd-cut.md`): a test that
+  sets standings to put you through sets them where the rule draws its line (a 50 v 50's cut is a team's line). Who lands on your team
+  is a random draw, so scores set by place in the whole list left you below your own line about once in 600 runs.
 
 - **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
   test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test

@@ -1113,8 +1113,13 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   const asked: string[] = [];
   page.on("request", (r: Request) => void (r.method() === "POST" && r.url().includes("/api/town/chat") && asked.push(r.url())));
   await field.fill(`hello town ${run}`);
-  // The wait ends 15 s after the server's answer comes (it says `waitMs`: 15 s), so between `beforeSend` + 15 s and `seenAt` + 15 s.
-  const beforeSend = Date.now();
+  // The wait ends 15 s after the server's answer comes (it says `waitMs`: 15 s), on the page's clock (town/chat-net.ts' `townSendWaitMs`).
+  // That clock is the test's from just before the send: its time stands at `held` until the test moves it, so the checks below may take
+  // their time (on a busy runner they took 11 to 14 s, and over 15 on 3 of 6 of GitHub's: a "too soon" try went; Dec 2). Only the date
+  // stands: the page's timers run, so its live line keeps asking (the local server forgets a room nobody asks about for about 10 s).
+  // The server's own wait runs on real time: it ends by `seenAt` + 15 s.
+  const held = Date.now();
+  await page.clock.setFixedTime(held);
   await page.keyboard.press("Enter");
   const mine = page.locator(".tc-player").filter({ hasText: `hello town ${run}` });
   await expect(mine).toHaveCount(1);
@@ -1127,37 +1132,24 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   await expect(field).toBeHidden();
   expect(await rectOf(page, ".town-chat"), "the box didn't change").toEqual(b);
 
-  // Two tries inside the 15 s, first and at once, before the checks below: on a slow runner those checks took 14 s, and a second try
-  // after them came past the wait and went (main 65902dc3). A gray line in the stream that only you see, "Sorry, you can't send another
-  // message for N seconds." (N rounded up: the wait left as you try), with this device's time; your words stay; nothing goes to the server.
-  // N for a try between `from` and `to` (ms since 1970, the same clock as the page's): from the latest the wait can end, tried at
-  // `from`, to the earliest, tried at `to`.
-  const nRange = (from: number, to: number) => [Math.max(1, Math.ceil((beforeSend + 15_000 - to) / 1000)), Math.ceil((seenAt + 15_000 - from) / 1000)] as const;
+  // Two tries inside the 15 s: a gray line in the stream that only you see, "Sorry, you can't send another message for N seconds." (N
+  // rounded up: the wait left as you try), with this device's time; your words stay; nothing goes to the server.
   const sorry = hush(page);
   const nOf = async () => Number((await sorry.textContent())!.match(/for (\d+) second/)![1]);
   await openTyping(page);
   await field.fill(`too soon ${run}`);
-  const try1 = Date.now();
   await field.press("Enter");
   await expect(sorry).toHaveCount(1);
-  const seen1 = Date.now();
   const firstId = (await sorry.getAttribute("data-id"))!;
-  const n1 = await nOf();
-  // Another try replaces it (one at a time): a new line in its place (not the same line's text changed), with the wait left then.
-  const try2 = Date.now();
+  expect(await nOf(), "the first try, as the answer came: the whole 15 s left").toBe(15);
+  // Another try 3.5 s on replaces it (one at a time): a new line in its place (not the same line's text changed), with the wait left then.
+  await page.clock.setFixedTime(held + 3500);
   await field.press("Enter");
   await expect(sorry, "the line replaced: a new line in its place").not.toHaveAttribute("data-id", firstId);
   await expect(sorry, "one at a time").toHaveCount(1);
-  const seen2 = Date.now();
   expect(asked, "nothing went to the server inside the wait").toHaveLength(1);
   const n2 = await nOf();
-  const r1 = nRange(try1, seen1);
-  const r2 = nRange(try2, seen2);
-  expect(n1, `the first try's N: the wait left as it came (${r1.join(" to ")})`).toBeGreaterThanOrEqual(r1[0]);
-  expect(n1).toBeLessThanOrEqual(Math.min(15, r1[1]));
-  expect(n2, `the second try's N: the wait left as it came (${r2.join(" to ")})`).toBeGreaterThanOrEqual(r2[0]);
-  expect(n2).toBeLessThanOrEqual(Math.min(15, r2[1]));
-  expect(n2, "no more left than at the first try").toBeLessThanOrEqual(n1);
+  expect(n2, "11.5 s left, rounded up").toBe(12);
   const sorryText = /^\[(1[0-2]|[1-9]):[0-5]\d\] Sorry, you can't send another message for (1[0-5]|[1-9]) seconds?\.$/;
   await expect(sorry).toHaveText(sorryText);
   expect((await sorry.textContent())!.replace(/^\[[^\]]*\] /, ""), "the words, with N rounded up").toBe(tooSoonText(n2 * 1000));
@@ -1185,8 +1177,14 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   await expect(page.locator(".tc-menu")).toHaveCount(0);
   await expect(field).toBeFocused();
 
-  // Past the 15 s the same words go, and the line you got goes after the next one comes (or its minute).
-  await page.waitForTimeout(Math.max(0, seenAt + 15_500 - Date.now())); // (the wait ends by `seenAt` + 15 s)
+  // Just before the 15 s are up, still too soon (and nothing goes); at 15 s the same words go, and the line you got goes after the next
+  // one comes (or its minute). (The server's wait is real time's, over by `seenAt` + 15 s: waited for first.)
+  await page.waitForTimeout(Math.max(0, seenAt + 15_500 - Date.now()));
+  await page.clock.setFixedTime(held + 14_999);
+  await field.press("Enter");
+  await expect(sorry).toHaveText(/ for 1 second\.$/);
+  expect(asked, "nothing went a moment before the wait was up").toHaveLength(1);
+  await page.clock.setFixedTime(held + 15_000);
   await field.press("Enter");
   await expect(lineOf(page, `too soon ${run}`)).toHaveCount(1);
   expect(asked, "the second message went once the wait was up").toHaveLength(2);
