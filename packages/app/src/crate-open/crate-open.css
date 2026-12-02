@@ -103,6 +103,10 @@
 .cox-stage.cox-ahead {
   visibility: hidden;
 }
+/* (The first strip under "Opening…": laid out, unseen, until it starts. Dec 2.) */
+.cox-stage.cox-wait {
+  visibility: hidden;
+}
 
 /* ---- 1. The strip ---- */
 .cox-reel {

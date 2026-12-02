@@ -59,7 +59,7 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     // (The card names a Smiley Face with its expression, "Smiley Face · Smile" (core `itemName`): its base name is the crate's item.)
     expect(crate.items.map((i) => itemDef(i)!.name)).toContain(early.name?.replace(/ · .*$/, ""));
     expect(early.opacity, "Done tapped while the card was still forming").toBeLessThan(1);
-    expectOpeningStart(await watched(), CRATE_OPEN.pullPx);
+    expectOpeningStart(await watched(), CRATE_OPEN);
     expect(await page.evaluate(() => (window as unknown as { __oddsChanged: number }).__oddsChanged), "the crate's odds under the opening untouched").toBe(0);
     await expect(page.getByTestId("crate-opening")).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("hunchess-crate-unseen")), "seen once Done is tapped").toBeNull();

@@ -1063,6 +1063,8 @@ export function CrateOpening({
   const [stage, setStage] = useState<"spin" | "fischer" | "spin2">("spin");
   // The card has formed (the reveal is shown: the crate is seen).
   const [shown, setShown] = useState(!!resume);
+  // The first strip has shown (Dec 2: it waits unseen under "Opening…" until everything it needs is in, then holds still a beat).
+  const [stripUp, setStripUp] = useState(false);
   const [round, setRound] = useState(0);
   // The bonus crate's card (Nov 24): up a beat after the item's card has formed, until its OK (`bonusSeen`: its OK tapped).
   const [bonusUp, setBonusUp] = useState<BonusRoll | null>(null);
@@ -1079,6 +1081,7 @@ export function CrateOpening({
     setError(null);
     setStage("spin");
     setShown(false);
+    setStripUp(false);
     setBonusUp(null);
     setBonusSeen(false);
     setCalming(false);
@@ -1149,8 +1152,8 @@ export function CrateOpening({
     setShown(false);
     // (Its sounds made ahead in the sound worker, while the server answers: none is made on the opening's frames.)
     warmCrateSounds();
-    // (Under "Opening…": the server's answer, and the strip's first sounds made in the worker, up to a short wait.)
-    const ready = crateSoundsReady(1500);
+    // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait) and the fonts.)
+    const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready]);
     opener(crate.id, force)
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it).
@@ -1201,7 +1204,7 @@ export function CrateOpening({
           <CrateName name={crate.name} />
         </h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? (!result ? "Opening…" : "")}
+          {error ?? ((!result || !stripUp) && !still ? "Opening…" : "")}
         </p>
       </div>
       <div class="cox-room">
@@ -1221,6 +1224,7 @@ export function CrateOpening({
               cardClass={result ? revealClass(result.item) : ""}
               cardBody={fischer ? null : details}
               go={!!strips}
+              onShown={() => setStripUp(true)}
               onStop={
                 fischer
                   ? () => {

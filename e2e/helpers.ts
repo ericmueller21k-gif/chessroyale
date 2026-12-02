@@ -1072,6 +1072,7 @@ export type OpeningFrame = {
   room: number | null;
   line: number | null;
   rise: { y: number; top: number; bottom: number } | null;
+  shown: boolean;
 };
 
 /**
@@ -1107,6 +1108,7 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
         room,
         line: line ? Number(getComputedStyle(line).opacity) : null,
         rise,
+        shown: !!track && !document.querySelector(`${stage}.cox-wait`),
       });
     };
     const tick = () => {
@@ -1130,20 +1132,25 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
 }
 
 /**
- * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip drawn and still under "Opening…" from the
- * layer's first frame, then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
+ * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip laid out, unseen, under "Opening…" from the
+ * layer's first frame; shown once everything is in and held still `stillMs` from its first frame shown; then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
  * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
  * (Dec 2, Eric on a series crate's: "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md.) The gold
  * line shows one brightness from the first frame until the spin (it was drawn bright, then dimmed as the strip was set up), and the
  * item's rise begins inside its box (it came down from above the strip).
  */
-export function expectOpeningStart(frames: OpeningFrame[], pullPx: number) {
+export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: { pullPx: number; stillMs: number }) {
   const at = (f: OpeningFrame) => `at ${f.t} ms: ${JSON.stringify(f)}`;
   expect(frames.length, "frames recorded").toBeGreaterThan(30);
   expect(frames[0], "its first frame: the strip drawn and at rest, under Opening…").toMatchObject({ x: 0, opening: true });
   // (Until the spin: its own glow starts with it.)
   const still = frames.slice(0, Math.max(1, frames.findIndex((f) => f.x !== null && f.x < 0)));
   for (const f of still) expect(f.line!, `the line as on the first frame until the spin ${at(f)}`).toBeCloseTo(frames[0]!.line!, 2);
+  // (Shown only once everything is in, then still for the same beat every time before its pull-back: Eric, Dec 2, "a consistent feel".)
+  const up = frames.find((f) => f.shown);
+  const moves = frames.find((f) => f.x !== null && f.x !== 0);
+  expect(up && moves && moves.t - up.t, `the strip still ${stillMs} ms from its first frame shown ${up && at(up)} to its first move ${moves && at(moves)}`).toBeGreaterThanOrEqual(stillMs - 20);
+  expect(moves!.t - up!.t, `…and no longer ${at(moves!)}`).toBeLessThanOrEqual(stillMs + 250);
   const rise = frames.find((f) => f.rise);
   if (rise) expect(rise.rise!.y >= rise.rise!.top && rise.rise!.y <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
   for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);

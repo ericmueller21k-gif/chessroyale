@@ -19,8 +19,8 @@
 import "./crate-open.css";
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { tierInfo, type ItemTier } from "@chessroyale/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
@@ -145,6 +145,7 @@ export function CrateStage({
   cardBody,
   go,
   hidden = false,
+  onShown,
   onStop,
   onCard,
 }: {
@@ -169,6 +170,8 @@ export function CrateStage({
   go: boolean;
   /** Mounted ahead and out of sight (Fischer Random's second strip, under its banner). */
   hidden?: boolean;
+  /** The first strip has shown (it waits unseen until it starts, then holds still `CRATE_OPEN.stillMs` before its pull-back). */
+  onShown?: () => void;
   /** The strip has stopped and settled (and a beat). */
   onStop?: () => void;
   /** The card has formed: the reveal is shown. */
@@ -180,6 +183,8 @@ export function CrateStage({
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
   const T = timeline(undefined, ending !== "beam");
   const reduced = reducedMotion();
+  // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
+  const [shown, setShown] = useState(T.pullMs === 0);
 
   // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame. (Every
   // size read first, before any animation exists: one layout, not one forced after each, and the box measured where it rests, not
@@ -213,11 +218,14 @@ export function CrateStage({
     const light = ending !== "none" && tier ? buildTierLight(root, b.T, tier, reduced) : [];
     for (const a of light) all.push((a.pause(), a));
     let ran = false;
+    // (Shown on the next frame; then, timed from the frame after, the strip holds still `CRATE_OPEN.stillMs` and its clock starts: the
+    // same beat every time, whatever work lands in it. A strip without a pull-back: a frame's lead, so its first frame drawn is its first.)
     let raf = requestAnimationFrame(() => {
+      setShown(true);
+      onShown?.();
       raf = requestAnimationFrame(() => {
         ran = true;
-        // (A frame's lead, so the first frame drawn is the strip's first.)
-        const lead = 50;
+        const lead = b.T.pullMs ? CRATE_OPEN.stillMs : 50;
         const start = (document.timeline.currentTime as number) + lead;
         for (const a of all) a.startTime = start;
         hooks.__crateAnims = all;
@@ -240,7 +248,7 @@ export function CrateStage({
 
   return (
     <div
-      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${reduced ? " still" : ""}`}
+      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${shown ? "" : " cox-wait"}${reduced ? " still" : ""}`}
       ref={stage}
       style={{ ...maskVars(), "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
       aria-hidden={hidden ? "true" : undefined}
