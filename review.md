@@ -1,4 +1,4 @@
-# Review: payments PR 7 (#1136, head 137b5909)
+# Review: payments PR 7 (#1136, head 137b5909; re-read at 205c8397, with #1130 merged in)
 
 Read-only, full lane. **Verdict: merge after M1 to M3.** What's sound: the client sends only a pack id, and `recordCheckout` and
 `creditPurchase` take the coins and price from `PAYMENTS` and the row. The stand-in answers 404 without `TEST_SWITCHES`, which only
@@ -25,10 +25,12 @@ the checkout window.
 **M3. No test keeps another account's orders out of Purchases** (the probe above). *Fix:* in `server/test/coin-screen.test.ts`, Bob buys a
 pack too. Assert that Ann's list has only her two refs and Bob's has only his one.
 
-**m1. Guests once #1130 lands.** #1130 sends `/shop` home and answers 403 to POSTs under `/api/buy/`. The profile's coin line and
-Settings → Purchases stay live for a guest, though. This PR's test also asserts that a guest can tick the heads-up, which #1130 forbids
-where sign-in is set up. *Fix (in whichever PR merges second):* grey both entries for a limited guest, with a tap opening the sign-up
-prompt. Drop that assertion.
+**m1. Guests (re-checked at 205c8397).** The server refuses a guest correctly. Where sign-in is set up, a throwaway probe got 403
+`{signUp: true}` on every new write, `heads-up` and `fake` included, as well as `band` and `tap`. It wrote no row and no flag, and a signed-in
+account still buys. The reads answer the guest's own empty state: `/api/buy/purchases` gives `{0, 0, []}`, and `/api/buy` greys every pack.
+Two gaps remain in the app. The profile's coin line and Settings → Purchases stay live for a guest, though Open locker beside the line is
+greyed. *Fix:* give both `guest-locked` when `limitedGuest()`, with a tap opening the sign-up prompt. Also, `coin-screen.test.ts` asserts
+that a guest can tick the heads-up. That is true only where sign-in isn't set up, so say so in the test or drop it.
 
 **m2. Wording.** It matches Eric's Dec 2 answers: 2 item returns, the 14-day refund, and chargebacks by email with the order number. But
 "refunded within 14 days from your profile" can be read as 14 days from the profile. It also points to a button PR 9 builds. Suggested:
