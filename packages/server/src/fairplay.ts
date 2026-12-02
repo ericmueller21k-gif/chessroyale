@@ -212,12 +212,25 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 export const BANNED_MESSAGE = BANNED_LINE;
 
 /**
+ * SQL: a person or the reviewer has decided on the account `me` since evasion last put it in review or the pool for `owner` (both SQL
+ * expressions; banCheck's lines, by "evasion", name the account): they weighed it, so banCheck doesn't do it again for that owner. Before,
+ * nothing recorded that, and their Watch was undone at the account's next PLAY, its results held again each time (the #1177 review's
+ * S1 a). The account's own lines only: a guest's decision never becomes the account's (fairplay-schema.ts fairPlayMoves). A clearing does
+ * more (identityOwner leaves out every row it weighed); another owner (an account deleted or banned since, with the identity or on the
+ * device) is weighed afresh.
+ */
+const WEIGHED = (me: string, owner: string) =>
+  `EXISTS (SELECT 1 FROM fairplay_log we WHERE we.user_id = ${me} AND we.by = 'evasion' AND we.action NOT LIKE 'guest %' AND instr(we.reason, 'account ' || ${owner}) > 0
+    AND EXISTS (SELECT 1 FROM fairplay_log wd WHERE wd.user_id = ${me} AND wd.id > we.id AND wd.action NOT LIKE 'guest %' AND (wd.by LIKE 'admin:%' OR wd.by = 'reviewer')))`;
+
+/**
  * Which account owns this identity in fair play's kept identities (banned and pooled accounts' (setCase), and those of accounts deleted
  * while banned, in review or pooled: account-data.ts), as `userId` should weigh it: an account cleared by a person or the reviewer leaves out the rows
  * that clearing weighed (written by then) and later evasion bans, which only repeat bans already weighed (so a cousin cleared of an
  * evasion ban stays cleared through a report, a watch or its closing, while a later real ban of an account with its identity catches
- * it: docs/decisions/2026-10-16-integrity-followups.md). Each owner has its own row; a banned one counts first. `userId` "" (an identity
- * with no account yet): every row counts. banCheck's and signInBan's one query.
+ * it: docs/decisions/2026-10-16-integrity-followups.md), and an owner in review or pooled whose review or pooling of it a person or the
+ * reviewer has decided since (WEIGHED). Each owner has its own row; a banned one counts first. `userId` "" (an identity with no account
+ * yet): every row counts. banCheck's and signInBan's one query.
  */
 async function identityOwner(sql: Sql, kind: string, hash: string, userId: string): Promise<{ user_id: string; status: string | null; live: number; since: number | null } | null> {
   // The account's last clearing by a person or the reviewer (a closing on its own, or an evasion review, isn't one).
@@ -230,6 +243,7 @@ async function identityOwner(sql: Sql, kind: string, hash: string, userId: strin
      FROM fairplay_identities i LEFT JOIN fairplay_cases c ON c.user_id = i.user_id
      WHERE i.kind = ?1 AND i.hash = ?2 AND i.user_id != ?3
        AND (${cleared} IS NULL OR (i.at > ${cleared} AND (c.status IS NOT 'banned' OR c.decided_by IS NOT 'evasion')))
+       AND (COALESCE(c.status, 'banned') NOT IN ('review', 'pool') OR NOT ${WEIGHED("?3", "i.user_id")})
      ORDER BY COALESCE(c.status, 'banned') = 'banned' DESC, live LIMIT 1`,
     kind,
     hash,
@@ -340,22 +354,23 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
       await raiseCase(sql, user.id, "review", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in review`, now);
     }
     // (An account deleted while in the engine pool: a new one with its identity goes back in, as quietly. One still there: linked. An
-    // account made before that pooling goes to review instead, for a person: families share mailboxes, so it may be a sibling's "+tag"
-    // account, but a guest from before can also sign up with the deleted account's own email (the #1169 delta review's N5).)
+    // account made before that pooling goes to review instead, for a person (OLDER_REVIEW): families share mailboxes, so it may be a
+    // sibling's "+tag" account, but a guest from before can also sign up with the deleted account's own email (the #1169 delta review's N5).)
     if (owner?.status === "pool" && !pooled && c?.status !== "cleared") {
       if (owner.live) linked ??= { userId: owner.user_id, what };
       else if ((Number(user.created_at) || 0) > (owner.since ?? 0)) {
         await setCase(sql, user.id, "pool", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool`, now);
         pooled = true;
       } else if (c?.status !== "review") {
-        await raiseCase(sql, user.id, "review", "evasion", `signed in with the ${what} of account ${owner.user_id}, deleted while in the engine pool (made before it was pooled)`, now);
+        await raiseCase(sql, user.id, "review", "evasion", `${BEFORE_POOLING} ${owner.user_id}: signed in with its ${what} (a person decides)`, now);
       }
     }
   }
   if (device && c?.status !== "review" && c?.status !== "cleared") {
+    // (A banned account whose review of this one a person or the reviewer has decided since is weighed: WEIGHED.)
     const shared = await sql.first<{ user_id: string }>(
       `SELECT d.user_id FROM fairplay_devices d JOIN fairplay_cases c ON c.user_id = d.user_id
-       WHERE d.device = ? AND d.user_id != ? AND c.status = 'banned' LIMIT 1`,
+       WHERE d.device = ?1 AND d.user_id != ?2 AND c.status = 'banned' AND NOT ${WEIGHED("?2", "d.user_id")} LIMIT 1`,
       device,
       user.id,
     );
@@ -367,8 +382,15 @@ export async function banCheck(sql: Sql, user: User | null, device: string | nul
 
 /** How the line of an account linked to a pooled one starts (banCheck's; LINKED_SQL reads it), the pooled account's id next, then ":". */
 export const LINKED = "linked to pooled account";
-/** The pooled account a link line names (SQL over a log row `l`): the id after LINKED, up to the first ":" (an id never has one). */
-const LINK_TARGET = (l: string) => `substr(${l}.reason, ${LINKED.length + 2}, instr(substr(${l}.reason, ${LINKED.length + 2}), ':') - 1)`;
+/**
+ * How banCheck's line for an account made before a pooled account went in, with its identity, once that account is deleted, starts
+ * (OLDER_REVIEW reads it), the deleted account's id next, then ":".
+ */
+export const BEFORE_POOLING = "made before the pooling of deleted account";
+/** The account a line starting `prefix` names (SQL over a log row `l`): the id after the prefix, up to the first ":" (an id never has one). */
+const NAMED = (l: string, prefix: string) => `substr(${l}.reason, ${prefix.length + 2}, instr(substr(${l}.reason, ${prefix.length + 2}), ':') - 1)`;
+/** The pooled account a link line names (SQL over a log row `l`). */
+const LINK_TARGET = (l: string) => NAMED(l, LINKED);
 /** A link line (SQL over a log row `l`): banCheck's, by "evasion". A guest's merged lines ("guest …") aren't: the account is weighed on its own. */
 const LINK_LINE = (l: string) => `${l}.action IN ('watch', 'note') AND ${l}.by = 'evasion' AND ${l}.reason LIKE '${LINKED} %'`;
 
@@ -399,6 +421,20 @@ const UNDECIDED = (c: string) => `NOT EXISTS (SELECT 1 FROM fairplay_log lp WHER
  * leaves it out (admin.ts openCases) and `decide` refuses the reviewer's decision on it.
  */
 export const LINK_LIVE = (c: string, now: number) => `(EXISTS (SELECT 1 FROM ${LINK_JOIN} WHERE ${LIVE_LINE(c, now)}) AND ${UNDECIDED(c)})`;
+
+/**
+ * SQL over a case row (`c`): an account made before a pooled account went in, put in review because it has that account's identity and
+ * the account was deleted while pooled (banCheck's BEFORE_POOLING line; the #1169 delta review's N5). It's a person's, as a live link's
+ * case is (the #1177 review's S1 b): the identity is the only evidence there is, and the reviewer decides from games. So while the case
+ * is in review, no person or the reviewer has written to it since that line (they decide from then on), and the deleted account's
+ * identities are kept (until a person decides that account, or FAIRPLAY.deletedKeepDays pass: purgeEvidence), the reviewer's open list
+ * leaves it out (admin.ts openCases) and `decide` refuses the reviewer's decision.
+ */
+export const OLDER_REVIEW = (c: string) =>
+  `(${c}.status = 'review' AND EXISTS (SELECT 1 FROM fairplay_log ol WHERE ol.user_id = ${c}.user_id AND ol.action = 'review' AND ol.by = 'evasion'
+      AND ol.reason LIKE '${BEFORE_POOLING} %'
+      AND EXISTS (SELECT 1 FROM fairplay_identities oi WHERE oi.user_id = ${NAMED("ol", BEFORE_POOLING)})
+      AND NOT EXISTS (SELECT 1 FROM fairplay_log od WHERE od.user_id = ${c}.user_id AND od.id > ol.id AND (od.by LIKE 'admin:%' OR od.by = 'reviewer'))))`;
 
 /**
  * SQL over a case row (`c`): a pooled player's possible new account, at watch with a live link at `now` (LINK_LIVE; linkPooled): every game
@@ -525,7 +561,8 @@ export type CaseMailer = (user: User, kind: "banned" | "cleared" | "lifted" | "u
  * A decision on a case by `by` ("admin:<email>" or "reviewer"), with a written reason for the log, and optionally a
  * note for the player (`notice`, in the email). A ban, or clearing someone who was in review or banned, emails them.
  * The automated reviewer never bans and never decides appeals: it reviews, watches and clears, and can't change a banned case, a pooled
- * one, one linked to a pooled account (LINK_LIVE) or one with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
+ * one, one linked to a pooled account (LINK_LIVE), an older account of a deleted pooled one in review for its identity (OLDER_REVIEW) or one
+ * with an open appeal. Release (a person's): a pooled player back to the usual queues, cleared, with no email (they were never
  * told); the reason may be left out. Any person's decision that takes a case out of the pool but a ban (Release, Clear, Watch, Review) is
  * logged as a release ("released from the engine pool: …"), so it starts the closer watch (setCase; RELEASE_WATCH).
  */
@@ -558,8 +595,10 @@ export async function decide(
     if (before?.status === "pool" || release) return { ok: false, status: 409, message: "engine pool cases are for a person" };
     // (So is a pooled player's possible new account while its link lives (LINK_LIVE): the reviewer's routine Watch would end the link
     // before any evidence. The #1169 review's M1.)
-    if (await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${LINK_LIVE("c", now)}`, userId))
-      return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
+    // (And an older account of a deleted pooled one, in review for its identity (OLDER_REVIEW): the #1177 review's S1.)
+    const held = await sql.first<{ linked: number; older: number }>(`SELECT ${LINK_LIVE("c", now)} AS linked, ${OLDER_REVIEW("c")} AS older FROM fairplay_cases c WHERE c.user_id = ?`, userId);
+    if (held?.linked) return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
+    if (held?.older) return { ok: false, status: 409, message: "an older account of a deleted pooled one is for a person" };
     // (A deleted account's kept case has no evidence left to weigh: account-data.ts.)
     if (!user) return { ok: false, status: 409, message: "the account was deleted; its case is for a person" };
     // (A resident's, residents.ts: no automatic source opens or moves one.)

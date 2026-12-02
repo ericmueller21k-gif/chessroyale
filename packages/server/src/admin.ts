@@ -15,7 +15,7 @@ import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
-import { LINK_LIVE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
@@ -137,13 +137,14 @@ const LISTS = ["open", "review", "watch", "pool", "banned", "all"] as const;
  * A case list, highest priority first: "open" is review, watch and bans with an open appeal (players pooled with no lock after
  * `personAfterDays` are the page's own block above it, longPooled, so they never push these off the list: the #1169 review's M2).
  * `reviewer`: the automated reviewer's "open" list, without the cases it never decides that it would otherwise reach first: a pooled
- * player's possible new account while its link lives (fairplay.ts LINK_LIVE, the review's M1). In SQL, before the limit.
+ * player's possible new account while its link lives (fairplay.ts LINK_LIVE, the review's M1), and an older account of a deleted pooled one
+ * in review for its identity (fairplay.ts OLDER_REVIEW, the #1177 review's S1). In SQL, before the limit.
  */
 export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[number] = "open", limit = 100, opts: { reviewer?: boolean } = {}): Promise<CaseRow[]> {
   const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)}` : ""}`
+      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)} AND NOT ${OLDER_REVIEW("c")}` : ""}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";

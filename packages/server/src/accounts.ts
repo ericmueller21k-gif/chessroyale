@@ -361,6 +361,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...PURCHASES_COLUMNS,
 ];
 const AFTER_COLUMNS = [
+  // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
+  // after the columns, since a table from before Oct 16 is rebuilt first and its indexes would go with it: fairplay-schema.ts IDENTITIES_REKEY.)
+  `CREATE INDEX IF NOT EXISTS fairplay_identities_user ON fairplay_identities (user_id)`,
   `CREATE INDEX IF NOT EXISTS users_rating ON users (rating)`,
   // (The friends page's player search, Nov 11, 2026: a name's prefix in any case is a range on this, never a scan: friends.ts, searchPlayers.)
   `CREATE INDEX IF NOT EXISTS users_name ON users (name COLLATE NOCASE)`,

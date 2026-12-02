@@ -3,7 +3,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { atBanBar, matchSignals, newAccountPool, type FairMove } from "@chessroyale/anticheat";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { createGuest, createSession, ensureSchema, identityHashes, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { LINKED, banCheck, caseOf, decide, eligibleForRanked, isLinked, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { BEFORE_POOLING, LINKED, appeal, banCheck, caseOf, decide, eligibleForRanked, isLinked, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { fairPlayDigest, handleAdmin, longPooled, openCases, poolExport, poolPlayers } from "../src/admin.ts";
 import { lockPool, poolOf } from "../src/fairplay-pool.ts";
 import { purgeDuelGames } from "../src/ranked.ts";
@@ -774,6 +774,25 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     expect(await caseOf(sql, again.id)).toBeNull();
   });
 
+  it("a person's decision on a live account's review, pooling or ban keeps its device markers: only a deleted account's go with it (the #1177 review's S2, F2)", async () => {
+    vi.setSystemTime(T0 + DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const opened = async (name: string, status: "review" | "pool" | "banned") => {
+      const u = await made(sql, name, T0 - 100 * DAY);
+      await banCheck(sql, u, `dev-${name.toLowerCase()}-0123456789ab`, T0 - DAY);
+      await setCase(sql, u.id, status, status === "banned" ? "admin:eric@example.com" : "detection", "a match scored 20", T0, null, status === "pool" ? "crowd" : null);
+      return u;
+    };
+    const rev = await opened("Rev", "review");
+    const pooled = await opened("Pooled", "pool");
+    const ban = await opened("Ban", "banned");
+    expect(await decide(sql, rev.id, "clear", "admin:eric@example.com", "nothing there", T0 + DAY)).toMatchObject({ ok: true });
+    expect(await decide(sql, pooled.id, "release", "admin:eric@example.com", "", T0 + DAY)).toMatchObject({ ok: true });
+    expect(await decide(sql, ban.id, "clear", "admin:eric@example.com", "a mistake", T0 + DAY)).toMatchObject({ ok: true });
+    for (const u of [rev, pooled, ban]) expect(await sql.all("SELECT device FROM fairplay_devices WHERE user_id = ?", u.id)).toHaveLength(1);
+  });
+
   it("an account deleted while pooled sends a newer account with its email to the pool, and an older one to review for a person (the #1169 delta review's N5, D5)", async () => {
     vi.setSystemTime(T0 + 2 * DAY);
     const { sql } = memoryDb();
@@ -782,10 +801,82 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     const sib = await made(sql, "Sib", T0 - 250 * DAY, "pat+sib@example.com");
     await deleteAccount(sql, pat, T0 + DAY);
     expect(await banCheck(sql, sib, OTHER, T0 + 2 * DAY)).toEqual({ banned: false });
-    expect(await caseOf(sql, sib.id)).toMatchObject({ status: "review", reason: `signed in with the email address of account ${pat.id}, deleted while in the engine pool (made before it was pooled)` });
+    expect(await caseOf(sql, sib.id)).toMatchObject({ status: "review", reason: `${BEFORE_POOLING} ${pat.id}: signed in with its email address (a person decides)` });
     expect(await poolOf(sql, sib.id)).toBeNull();
     const again = await made(sql, "Again", T0 + 2 * DAY, "pat@example.com");
     expect(await banCheck(sql, again, OTHER, T0 + 2 * DAY + 1)).toEqual({ banned: false, pooled: true });
+  });
+
+  it("an older account of a deleted pooled one, in review for its identity, is a person's: off the reviewer's list and its decision refused until a person decides it or the deleted account's identities go (the #1177 review's S1 b, F3)", async () => {
+    vi.setSystemTime(T0 + 2 * DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const pat = await pooledPat(sql);
+    const sib = await made(sql, "Sib", T0 - 250 * DAY, "pat+sib@example.com");
+    const sib2 = await made(sql, "Sib2", T0 - 250 * DAY, "pat+sib2@example.com");
+    await deleteAccount(sql, pat, T0 + DAY);
+    for (const u of [sib, sib2]) await banCheck(sql, u, OTHER, T0 + 2 * DAY);
+    const listed = async (at: number, reviewer: boolean) => (await openCases(sql, at, "open", 100, { reviewer })).map((c) => c.userId).sort();
+    expect(await listed(T0 + 2 * DAY, false)).toEqual([sib.id, sib2.id].sort());
+    expect(await listed(T0 + 2 * DAY, true)).toEqual([]);
+    expect(await decide(sql, sib.id, "clear", "reviewer", "no engine use in its games", T0 + 2 * DAY + 1)).toMatchObject({ ok: false, status: 409 });
+    expect((await caseOf(sql, sib.id))?.status).toBe("review");
+    // A person's decision: the reviewer's from then on, as a linked account's.
+    expect(await decide(sql, sib.id, "review", "admin:eric@example.com", "a sibling's account: its games decide", T0 + 2 * DAY + 2)).toMatchObject({ ok: true, status: "review" });
+    expect(await listed(T0 + 2 * DAY + 3, true)).toEqual([sib.id]);
+    // Sib2's: the reviewer's once the deleted account's identities go, FAIRPLAY.deletedKeepDays after the deletion.
+    const end = T0 + DAY + FAIRPLAY.deletedKeepDays * DAY;
+    vi.setSystemTime(end);
+    await purgeEvidence(sql, end, true);
+    expect(await listed(end, true)).toEqual([sib.id, sib2.id].sort());
+    expect(await decide(sql, sib2.id, "clear", "reviewer", "no engine use in its games", end + 1)).toMatchObject({ ok: true, status: "cleared" });
+  });
+
+  it("a person's or the reviewer's Watch on evasion's review or pooling holds at the next PLAYs, and another owner is weighed afresh (the #1177 review's S1 a, F4, F5)", async () => {
+    vi.setSystemTime(T0 + 2 * DAY);
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const FAMILY = "dev-family-0123456789";
+    // Pat: pooled, then deleted. Sib: older, with a "+tag" of its email (review). New: newer, with its email (the pool).
+    const pat = await pooledPat(sql);
+    const sib = await made(sql, "Sib", T0 - 250 * DAY, "pat+sib@example.com");
+    // Rev: deleted while in review; Cousin has a "+tag" of its email. Ban: banned, on Kid's device.
+    const rev = await made(sql, "Rev", T0 - 300 * DAY);
+    await setCase(sql, rev.id, "review", "detection", "a match scored 20", T0);
+    const cousin = await made(sql, "Cousin", T0 - 250 * DAY, "rev+cousin@example.com");
+    const ban = await made(sql, "Ban", T0 - 300 * DAY);
+    await banCheck(sql, ban, FAMILY, T0 - DAY);
+    await setCase(sql, ban.id, "banned", "admin:eric@example.com", "engine moves", T0);
+    const kid = await made(sql, "Kid", T0 - 250 * DAY);
+    for (const u of [pat, rev]) await deleteAccount(sql, u, T0 + DAY);
+    const nu = await made(sql, "New", T0 + 2 * DAY, "pat@example.com");
+    let t = T0 + 2 * DAY;
+    const players = [
+      [sib, OTHER],
+      [cousin, "dev-cousin-0123456789"],
+      [kid, FAMILY],
+      [nu, "dev-new-0123456789ab"],
+    ] as const;
+    const play = async () => {
+      for (const [u, device] of players) await banCheck(sql, u, device, t);
+      return Promise.all(players.map(async ([u]) => (await caseOf(sql, u.id))?.status));
+    };
+    expect(await play()).toEqual(["review", "review", "review", "pool"]);
+    expect(await decide(sql, sib.id, "watch", "admin:eric@example.com", "a sibling's account: watching", t + 1)).toMatchObject({ ok: true });
+    expect(await decide(sql, cousin.id, "watch", "reviewer", "unsure: watching", t + 1)).toMatchObject({ ok: true });
+    expect(await decide(sql, kid.id, "watch", "reviewer", "unsure: watching", t + 1)).toMatchObject({ ok: true });
+    expect(await decide(sql, nu.id, "watch", "admin:eric@example.com", "the family's new account: watching", t + 1)).toMatchObject({ ok: true });
+    for (let k = 0; k < 3; k++) {
+      t += 7 * DAY;
+      vi.setSystemTime(t);
+      expect(await play()).toEqual(["watch", "watch", "watch", "watch"]);
+    }
+    // Another banned account on Kid's device: weighed afresh.
+    const ban2 = await made(sql, "Ban2", T0 - 300 * DAY);
+    await banCheck(sql, ban2, FAMILY, t);
+    await setCase(sql, ban2.id, "banned", "admin:eric@example.com", "engine moves", t + 1);
+    await banCheck(sql, kid, FAMILY, t + 2);
+    expect(await caseOf(sql, kid.id)).toMatchObject({ status: "review", reason: `plays from a device banned account ${ban2.id} played from` });
   });
 
   it("a pooled account made with Google keeps the email Google brings at a later sign-in (the #1169 delta review's N1)", async () => {
@@ -871,21 +962,25 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     expect(page.slice(page.indexOf("<h2>Cases</h2>"))).toContain(">Rev<");
   });
 
-  it("500 watches updated since never push a review or an appeal off the open list: the priority's order comes before the limit (the #1169 delta review's S2, D6)", async () => {
+  it("500 watches updated since never push a review or a ban's appeal off the open list: the priority's order comes before the limit (the #1169 delta review's S2, D6; the #1177 review's S2, F1)", async () => {
     const now = T0 + 10 * DAY;
     vi.setSystemTime(now);
     const { sql } = memoryDb();
     await ensureSchema(sql);
+    // (An appeal is a ban's (fairplay.ts appeal), and a ban sorts last by its status: the appeal's own term keeps it on the list.)
+    const ban = await player(sql, "Ban");
+    await setCase(sql, ban.id, "banned", "admin:eric@example.com", "engine moves", now - 3 * DAY);
+    expect(await appeal(sql, ban.id, "please look at my games again", now - 3 * DAY)).toEqual({ ok: true });
     const rev = await player(sql, "Rev");
-    await setCase(sql, rev.id, "review", "detection", "a match scored 20", now - 3 * DAY);
-    await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'please', 'open')", rev.id, now - 3 * DAY);
-    const rev2 = await player(sql, "Rev2");
-    await setCase(sql, rev2.id, "review", "detection", "a match scored 20", now - 4 * DAY);
+    await setCase(sql, rev.id, "review", "detection", "a match scored 20", now - 4 * DAY);
     for (let i = 0; i < 500; i++)
       await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'watch', 'a report', ?, ?)", `w${i}`, now - DAY, now - DAY + i);
     const open = await openCases(sql, now, "open");
     expect(open.length).toBe(100);
-    expect(open.slice(0, 2).map((c) => c.userId)).toEqual([rev.id, rev2.id]);
+    expect(open.slice(0, 2)).toMatchObject([
+      { userId: ban.id, openAppeal: true },
+      { userId: rev.id, status: "review" },
+    ]);
   });
 
   it("the days count from the pool row's own start, a guest's pooling brought in at sign-in too; a note doesn't move it (the #1169 review's S4, P8)", async () => {
