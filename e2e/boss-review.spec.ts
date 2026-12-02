@@ -139,7 +139,7 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
     // With a bar over the page (the queue's or a maintenance banner: --banner-h), the board leaves it room too: still no scroll (the layout
     // sweep, Dec 2: the board read the window's whole height, 100vh, so the bar pushed the caption out of the window).
     await page.evaluate(() => document.documentElement.style.setProperty("--qbar-h", "48px"));
-    await expect.poll(async () => (await big()).board[2]).toBeLessThan(g.board[2]);
+    await expect.poll(async () => (await big()).board[2]).toBeLessThan(g.board[2]!);
     const q = await big();
     expect(q.scroll, "no scroll under a bar").toBeLessThanOrEqual(q.h);
     expect(q.text, "the caption in the window under a bar").toBeLessThanOrEqual(q.h);

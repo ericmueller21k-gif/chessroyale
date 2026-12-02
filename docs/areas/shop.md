@@ -316,7 +316,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `equipItem`, and shows them worn in `publicProfile`, `looksOf` and `duelEntrant` (a worn copy of an item they've since
   really got shows the purest real one). Deleting ignores them and buying goes by what's really owned. A new item in `ITEM_DEFS` or a new worn shop slot is covered with no change; a new catalog
   needs its line in `admin-copies.ts`. Chat packs are left out
-  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All).
+  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All). Dec 2: the six slot tabs stay on one row at 360 px (4 px side padding; check in `e2e/shop.spec.ts`, [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md)).
 - **Rare frames and the item preview** (Nov 27; [2026-11-27-rare-frames-preview.md](../decisions/2026-11-27-rare-frames-preview.md)):
   Legendary tiles wear a gold frame, Mythic a diamond one (`ITEM_FRAMES`, `frameClass` in settings.ts), in the locker and a crate's lists.
   A locker tile's magnifier (`.locker-peek`; the tile's tap still wears it) or a crate's item row opens `ItemPreview` (Crates.tsx): your

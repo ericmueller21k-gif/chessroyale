@@ -106,6 +106,13 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     900 × 600 and up **with a mouse** (`pointer: fine`; the side menu beside the screen, from Nov 1, `game-frame.css`, takes its width
     (`--win-w`): 60 px from 900 to 1099, 80 with icons only, 232 with labels, wherever the board keeps its size: [hub.md](hub.md)): phones and tablets, a tablet on its side included, keep their
     sizes to the pixel. Auto chess has its own board and frame: not changed. Tests: `e2e/desktop-board.spec.ts`.
+  - **One rule for every board (Dec 2, the layout sweep; `reports/layout-sweep.md`):** a board's side is the smaller of its column's width
+    and the app's height (`--app-h`) less the room its screen needs above and below it. No px cap on a board and never `100vh` (a bar
+    over the page, the queue's or a maintenance banner, takes its share). Previews are the exception: mini boards in cards and grids, the
+    tiny boards, the Colosseum's flat board. Dec 2: the review list's move board (`.bm-board-wrap`) was 260 px at most and now fills its
+    list (check in `e2e/solo.spec.ts`); the results review reads `--app-h` (check in `e2e/boss-review.spec.ts`). The phone rules (eight
+    `--app-h` less a room in `styles.css`) are to move into `board-size.css` as `--bd-room` (listed, not done).
+    [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md).
   - **Real screens** (Nov 25; docs/decisions/2026-11-25-real-screens.md): every computer layout is checked at **laptop 1536 × 730**
     (1080p at Windows' recommended 125%, scale 1.25: Eric's), **laptop 1280 × 600** (1080p at 150%, 1.5), **laptop 1366 × 650**
     (768p, 1) and **desktop 1920 × 960** (1), not only 1280 × 800 / 1440 × 900 / 1920 × 1080 (`REAL_SCREENS`, `realLayout` in

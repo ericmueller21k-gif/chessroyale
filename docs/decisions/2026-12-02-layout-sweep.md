@@ -1,0 +1,13 @@
+# The layout sweep: every screen at the six sizes, and one board-sizing rule (Dec 2, 2026)
+
+Eric, Dec 2: "for the majority of things we do want to set things to fit the size when it makes sense ... if you're not sure, let me know."
+
+- The stills tool covers every screen a player meets (45 screens, six sizes, about 13 minutes on 3 workers; it now runs its cases side by
+  side). Report: `reports/layout-sweep.md`; stills on `stills/layout-sweep`.
+- The rule: a board's side is the smaller of its column's width and the app's height (`--app-h`) less its screen's room. No px cap on a
+  board and never `100vh`. Previews (mini boards in cards and grids, the tiny boards, the Colosseum's flat board) are the exception.
+- Fixed here: the review list's move board (260 px at most → the list's width), the results review board (`100vh` → `--app-h`), the
+  locker's tabs on one row at 360 px. My call: these three are plain leftovers, so they ship without asking.
+- Left for Eric (four questions in the report): the Colosseum's flat board on a phone, where an end screen with little to show sits, the
+  phone's sign-in box under the demo, and the 1 v 1 result's order on a phone. Moving the phone rules into `board-size.css` is listed as a
+  bigger change, after the tablet work.
