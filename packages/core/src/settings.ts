@@ -4341,6 +4341,17 @@ export const PAYMENTS = {
     tapGapMs: 60_000,
   },
   /**
+   * A closed account (the 2nd chargeback; the design's section 4 and call 5): its data is kept `keepDays` days so an admin's Reopen
+   * (the Payments tab, PR 10) can undo the closing; from then on Reopen shows greyed with why. 24-hour days from `closed_at`.
+   */
+  closed: {
+    keepDays: 90,
+  },
+  /** The admins' Payments tab (`/admin/payments`, PR 10): each list (refunds, chargebacks, holds, closures) shows this many rows a page. */
+  admin: {
+    pageRows: 25,
+  },
+  /**
    * The coin screen (PR 7; the design's sections 8 and 10): each pack says "or about N games of play" at `coinsPerGame` (the average
    * player's game: 15 minutes of PLAY_COINS.perMinute is 27, plus about 8 of bonus), and "Play to earn" says about `coinsPerGame ×
    * gamesPerHour` coins an hour (140). Tweak them from `reports/coin-report.md`.
