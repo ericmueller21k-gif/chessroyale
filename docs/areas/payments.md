@@ -22,8 +22,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   `fakeCheckout`, the app's `FakeCheckout` and `COIN_WORDS.fake*` (each marked `TODO(payments PR 8)`).
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
-  server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back; two lines' room, so a row keeps its height). A tap
-  asks first, then **`POST /api/buy/refund`** {order} (the order number: the server finds the account's own purchase by it, never
+  server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back, held; three lines' room, the longest reason's at
+  320 px, so every row is one height at every width). A tap asks first, then **`POST /api/buy/refund`** {order} (the order number: the server finds the account's own purchase by it, never
   another's): its unspent coins (no more than the wallet holds) and the price × those coins ÷ the pack's coins (before tax, rounded down;
   the tax paid goes back in the same proportion). **Coins first, money second:** one op `refund:<ref>` takes the coins and the
   purchase's unspent coins to 0 (ledger.ts `takeBackLegs`), marks it `refunded` (the whole pack) or `part_refunded` with
@@ -31,7 +31,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   read (read again once); then the money through the server's seam **`SendRefund`** (`standInRefund` until PR 8: a `fake_` session's is
   sent at once; key `<session>:<kind>`, never a ref). A purchase is refunded once. Opened items stay. Then the refund message (Eric's
   words; **`POST /api/buy/refund/comment`** {order, comment}: Submit greyed until there's text, kept once, `commentMax`). Refunds work
-  while paused (`PAUSE_PAYMENTS`) and while held.
+  while paused (`PAUSE_PAYMENTS`). **While held, Refund is greyed** with `REFUND_LINES.held` (no reason, no date) and refused, the write
+  guarded on it too (Eric, Dec 2: "abuse quietly greys refunds (the hold)"); support's email path still refunds. **The refund flow's
+  moments** (Refund?, the refund message, Return?, the chargeback notice) are the app's normal card (`RefundCard`, Coins.tsx: `fd-sheet`,
+  the sign-up prompt's look, light and dark) with its normal buttons, never the FF window (Eric, Dec 2: "keep our normal color scheme
+  ... we don't want the blue there"). The coin screen's own moments (PR 7) keep `CoinDialog`.
 - **Item returns** (PR 9; Eric, Dec 2: "we'll just give everyone 2"; `returnItem`, `itemReturns`): Purchases lists the coin shop items you
   bought with coins and still have (never one got free, a starter or an admin's copy) and how many returns are left
   (`PAYMENTS.itemReturns`, 2 for life, no time limit). **`POST /api/buy/return`** {item}: one op `return:<buy op>` takes the item (and off
@@ -44,11 +48,14 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   home the next time the app opens (`chargebackNotice` in `/api/me` while `chargebacks` > `chargeback_seen`; **`POST /api/buy/notice`**).
   **The 2nd closes the account** in the same batch (`closed_at`, `closed_reason` "chargebacks", every session ended); its sign-in is
   refused by email (403, `BUY_LINES.closed`) and Google (`?signin=closed`, the same line on home) (`closedSignIn`, api.ts). The device isn't
-  banned. A deleted account's kept sale: only its record.
+  banned. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
+  is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
+  hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts.
 - **The email path** (PR 9; Eric, Dec 2): the coin screen's line asks players to email support with their order number. Support refunds
   that purchase in full, any age, no review: **`POST /api/admin/payments/refund`** {order} (admins only, ops-admin.ts; `claimRefund`): all
   its money not refunded yet and all its coins not taken back (spent ones too, below zero if they must), `refunded`, kind `claim`, one
-  count toward the hold, op `claim:<ref>`; a deleted account's kept sale: the money and the record. PR 10's tab adds its button.
+  count toward the hold, op `claim:<ref>`; a deleted account's kept sale: the money and the record. Each one is logged with the admin's
+  email and the order (`support refund of order … by admin:…`). It works while the account is held. PR 10's tab adds its button.
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
   item returns, chargebacks, closing and the email path (PR 9, above). Not yet: Stripe (PR 8: the checkout, the webhook that credits, the
@@ -269,13 +276,22 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   session already paid is credited while paused only because `creditPurchase` takes no pause. A
   `recordCheckout` refused as ended ("That checkout has ended."): make a new session, never send the old one.
 - **For PR 8, from PR 9:** replace `standInRefund` with Stripe's Refund API (POST /v1/refunds with the payment intent, the amount, and
-  the seam's `key` as the Idempotency-Key); retry pending refunds in the 15-minute cron and alert ops after 24 h; call `chargeback()` on
+  the seam's `key` as the Idempotency-Key and as the refund's metadata `key`); retry pending refunds in the 15-minute cron and alert ops
+  after 24 h. **Never twice, past Stripe's 24 hours** (the review's finding 3: idempotency keys expire after 24 h, and a `sent` write can
+  fail after Stripe accepted): before any retry, list the payment intent's refunds (GET /v1/refunds?payment_intent=…) and match metadata
+  `key` (`<session>:<kind>`, never the op id, which holds the `ref`); one found is marked `sent` with its id, never sent again. **On
+  `refund.failed`** (a closed card, say), give the coins back to that purchase (its `remaining` and the wallet, through the ledger, and the
+  purchase back to its status before) and alert ops. **Void a pending refund when its purchase is disputed** (Stripe refuses a refund on a
+  disputed charge): mark it `void` in the same batch as `chargeback()`'s, so the cron never sends it. Record Stripe's own disputed
+  amount on the chargeback's row (`dispute.amount`) in place of ours; call `chargeback()` on
   `charge.dispute.created` with the payment intent and the dispute id (a dispute closed won: give the coins back, and it doesn't count:
   not built); Dashboard refunds (`charge.refunded` for a refund we didn't send: kind `dashboard`, the coins back as a refund's, its
   `refunded_cents` the pre-tax part of Stripe's amount, which includes tax; dedupe on `stripe_ref`, a UNIQUE index). Closing an account or
   starting a hold should expire its open checkout (as deleting does). **For PR 10:** the Payments tab's Refund button on
   `/api/admin/payments/refund`, Lift hold, and Reopen with the closed account's 90-day keep and then its erase (closed accounts are kept
-  until then).
+  until then); beside Reopen, **Download and Erase** for one closed or banned account (it can't sign in to Settings, so it emails support
+  for its data: the privacy page says so; the review's finding 4); and others see a closed account as a deleted one (the design's words;
+  not built).
 - **For PR 8 (Stripe):** refund an `unclaimed` purchase at once (found by its row's status, never by the credit's answer alone).
   Deleting an account expires its open Checkout Sessions (each is open up to 30 minutes). Send no `client_reference_id`: the credit
   matches on our row (session → account). If Stripe must carry something, the director's call is the purchase's `ref`; weigh first

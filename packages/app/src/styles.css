@@ -12468,13 +12468,16 @@ button.fd-logo {
   }
 }
 /* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
-   words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. */
-.fd-sheet-scrim.su-scrim {
+   words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
+   card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */
+.fd-sheet-scrim.su-scrim,
+.fd-sheet-scrim.refund-card-scrim {
   z-index: 70;
   align-items: center;
   padding: 16px;
 }
-.fd-sheet.su-card {
+.fd-sheet.su-card,
+.fd-sheet.refund-card {
   position: relative;
   width: min(100%, 420px);
   border-radius: 22px;
@@ -30475,8 +30478,8 @@ piece.bd-smashed {
 }
 .purchase-refund-line {
   margin: 0;
-  /* (Two lines kept, the longest reason's, so a row is the same height refundable or not.) */
-  min-height: 2.8em;
+  /* (Three lines kept, the longest reason's at 320 px (past 14 days), so a row is the same height refundable or not, at every width.) */
+  min-height: 4.2em;
   font-size: 12px;
   line-height: 1.4;
   color: var(--fd-muted);
@@ -30522,17 +30525,38 @@ piece.bd-smashed {
   color: var(--fd-gold-ink);
   font-weight: 800;
 }
-.refund-done {
-  text-align: center;
+.refund-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.refund-card p {
+  margin: 0;
+  line-height: 1.45;
+}
+/* (Its message's line is kept, empty or not, so the buttons never move; in the card's own colors, light and dark.) */
+.refund-card .coin-dialog-msg {
+  color: var(--fd-sub);
+}
+.refund-card-actions {
+  display: grid;
+  gap: 8px;
 }
 .refund-comment {
   width: 100%;
   min-height: 84px;
   box-sizing: border-box;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-bg);
+  color: var(--fd-text);
   font: 16px Archivo, system-ui, sans-serif;
+  text-align: left;
   resize: none;
+}
+.refund-comment:disabled {
+  opacity: 0.6;
 }
 .fd-delete-refund {
   font-weight: 600;

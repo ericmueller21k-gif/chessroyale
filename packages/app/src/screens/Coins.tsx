@@ -59,6 +59,28 @@ export function CoinDialog({ id, title, label, onEscape, children }: { id: strin
   );
 }
 
+/**
+ * The refund flow's moments (Refund?, the refund message, Return?, the chargeback notice): the app's normal card, as the sign-up prompt's
+ * (`fd-sheet`, in the middle of the screen, light and dark mode), with its normal buttons. Never the FF window: Eric, Dec 2, "the Final
+ * Fantasy style blue box, that looks a bit goofy for being like on a refund ... keep our normal color scheme". Escape is `onEscape`,
+ * heard in a layout effect as CoinDialog's.
+ */
+function RefundCard({ id, title, label, onEscape, children }: { id: string; title?: string; label: string; onEscape: () => void; children: ComponentChildren }) {
+  useLayoutEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onEscape());
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, [onEscape]);
+  return (
+    <div class="fd-sheet-scrim refund-card-scrim">
+      <div class={`fd-sheet refund-card ${id}`} role="dialog" aria-modal="true" aria-label={label}>
+        {title && <h2 class="refund-card-title">{title}</h2>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** The heads-up (Eric, Dec 2): shown at each Buy coins until "Don't show this again" is ticked (stored on the account). */
 function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: () => void }) {
   const [never, setNever] = useState(false);
@@ -458,20 +480,20 @@ function RefundAsk({ line, onCancel, onDone }: { line: PurchaseLine & { refund: 
       });
   };
   return (
-    <CoinDialog id="purchase-refund-ask" title={COIN_WORDS.refundAsk} label={COIN_WORDS.refundAsk} onEscape={onCancel}>
+    <RefundCard id="purchase-refund-ask" title={COIN_WORDS.refundAsk} label={COIN_WORDS.refundAsk} onEscape={onCancel}>
       <p>{refundAskLine(line.refund.cents, line.refund.coins)}</p>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={busy} onClick={go}>
-          ▶ Refund
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy} onClick={go}>
+          Refund
         </button>
-        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>
-    </CoinDialog>
+    </RefundCard>
   );
 }
 
@@ -493,7 +515,7 @@ function RefundMessage({ order, cents, onClose }: { order: string; cents: number
       .finally(() => setBusy(false));
   };
   return (
-    <CoinDialog id="purchase-refunded" label="Refunded" onEscape={onClose}>
+    <RefundCard id="purchase-refunded" label="Refunded" onEscape={onClose}>
       <p class="refund-done">
         <strong>{refundDoneLine(cents)}</strong> {COIN_WORDS.refundWhen}
       </p>
@@ -510,15 +532,15 @@ function RefundMessage({ order, cents, onClose }: { order: string; cents: number
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={busy || sent || !text.trim()} onClick={submit}>
-          ▶ Submit
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy || sent || !text.trim()} onClick={submit}>
+          Submit
         </button>
-        <button type="button" class="ff-button small" onClick={onClose}>
+        <button type="button" class="fd-btn" onClick={onClose}>
           Close
         </button>
       </div>
-    </CoinDialog>
+    </RefundCard>
   );
 }
 
@@ -538,20 +560,20 @@ function ReturnAsk({ item, coins, left, onCancel, onDone }: { item: string; coin
       });
   };
   return (
-    <CoinDialog id="purchase-return-ask" title={title} label={title} onEscape={onCancel}>
+    <RefundCard id="purchase-return-ask" title={title} label={title} onEscape={onCancel}>
       <p>{returnAskLine(coins, left)}</p>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" disabled={busy} onClick={go}>
-          ▶ Return
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy} onClick={go}>
+          Return
         </button>
-        <button type="button" class="ff-button small" disabled={busy} onClick={onCancel}>
+        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>
-    </CoinDialog>
+    </RefundCard>
   );
 }
 
@@ -568,14 +590,14 @@ export function ChargebackNotice() {
     void chargebackSeen();
   };
   return (
-    <CoinDialog id="chargeback-notice" label="About your chargeback" onEscape={ok}>
+    <RefundCard id="chargeback-notice" label="About your chargeback" onEscape={ok}>
       <p>{COIN_WORDS.chargeback}</p>
-      <div class="locker-dialog-actions">
-        <button type="button" class="ff-button small" autoFocus onClick={ok}>
-          ▶ OK
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" autoFocus onClick={ok}>
+          OK
         </button>
       </div>
-    </CoinDialog>
+    </RefundCard>
   );
 }
 

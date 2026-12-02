@@ -740,6 +740,10 @@ export async function fakeCheckout(
  * idempotency key, the session and the refund's kind ("coins", "claim"), so a retry never refunds twice. Never a ledger id or a
  * `ref` (docs/areas/payments.md: nothing sent to Stripe names the ledger). Answers Stripe's refund id, or a failure (the refund stays
  * `pending` for a retry).
+ *
+ * TODO(payments PR 8), the review's finding 3 (docs/areas/payments.md, "For PR 8, from PR 9"): Stripe's idempotency keys last 24 hours,
+ * so before any retry list the payment intent's refunds and match metadata `key` (this `key`, never an op id); on `refund.failed` give
+ * the coins back to that purchase and alert ops; void a pending refund when its purchase is disputed (Stripe refuses those).
  */
 export interface RefundMoney {
   session: string;
