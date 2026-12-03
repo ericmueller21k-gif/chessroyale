@@ -78,6 +78,27 @@ async function phone(browser: Browser, name: string) {
   const ctx = await browser.newContext({ ...SCREEN, colorScheme: theme() });
   const page = await ctx.newPage();
   await named(page, name);
+  // (A computer's clips: the recording window is wider than 16:9 only so the game fills the frame's height, and at that width a game
+  // screen's menu would show its labels (FrontMenu.tsx useMenuLabels: they fit there). Kept to its icons, as on a laptop, so the crop past
+  // it (LP_WIDE_X) leaves none of it in the clip.)
+  if (WIDE)
+    await page.addInitScript(() => {
+      // (And the menu itself unseen, its room kept: a screen that centers its content puts it inside the crop. The clips show the game.)
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = ".fd-side { visibility: hidden !important; }";
+        document.head.append(st);
+      });
+      const list = DOMTokenList.prototype;
+      const add = list.add;
+      const toggle = list.toggle;
+      list.add = function (...tokens: string[]) {
+        return add.apply(this, tokens.filter((t) => t !== "gm-labels"));
+      };
+      list.toggle = function (token: string, force?: boolean) {
+        return token === "gm-labels" ? (this.remove(token), false) : toggle.call(this, token, force as boolean);
+      };
+    });
   await page.addInitScript(() => {
     try {
       localStorage.setItem("brc.sound", "0");
