@@ -1,39 +1,36 @@
 # Day streak on home: a key on day 3, a boss crate pick on day 7 (Eric's pick A)
 
-**Lane: full** (coins, crates and the ledger: add `full-e2e`). Branch `claude/day-streak`, main merged in (#1204, #1210). Stills: `stills/day-streak`, folder `build/` (9).
+**Lane: full** (coins, crates and the ledger: add `full-e2e`). Branch `claude/day-streak`, main merged in (#1204, #1210). Stills: `stills/day-streak`, `build/` and `review-fix/` (6).
 
 ## What players see
-- The top of home's card shows a flame and "4-day streak", 7 days that stay greyed until played (day 3 shows a key, day 7 a boss crate), and one line under them:
-  "Play one full game: +200 XP" with its crate, key or boss crate, "Tomorrow: +200 XP" once today is played, or "You missed yesterday, and your streak was saved."
-  The block is the same box when loading, for a guest (greyed, "Sign in to keep a streak", a tap opens sign-up), for no streak yet ("Start a streak today") and after.
-  A tap opens "Your day streak", a short note on how it works, with the new day in your own time. Profiles get a "Longest streak: 12 days" line.
-- The card's room comes from the pawn. Your name sits beside the pawn on phone cards of 200 to 300 px and on short computer cards (a 1024 px window).
-  On cards under 200 px (360 × 640) the pawn steps aside. RANKED, PLAY and everything below stay exactly where they were.
-- Day 3 of each week of the streak pays a crate key and day 7 a boss crate pick, with that day's daily reward; the reward card adds "Day 3 of your streak: +1 crate key". The Handbook (XP section) gets one point.
+- Home's card: a flame and "4-day streak", 7 days greyed until played (day 3 a key, day 7 a boss crate), and a line: "Play a game today: +200 XP" with its prizes, "Tomorrow: +200 XP",
+  or "You missed yesterday, and your streak was saved." One box loading, for a guest ("Sign in to keep a streak", a tap opens sign-up), with no streak ("Start a streak today") and after.
+  A tap opens "Your day streak": the rule (15 of your own moves; a game against bots or a boss on your own must also last a little while), the prizes, the forgiven day, the new day's hour.
+- Short phone cards (under 200 px: 375 × 667, 360 × 740/780) keep every part, smaller: words, ⓘ, line, the days' names and a pawn of 30 to 72 px. **For Eric:** under 90 px
+  (360 × 640's 73) one row keeps the words and the 7 days; the line, names, ⓘ and pawn need about 95 px. On the 95 px card a name too long for one line ends in "…".
+- Day 3 of each week of the streak pays a crate key, day 7 a boss crate pick; the card says "Day 3 of your streak: +1 crate key". Profiles: "Longest streak: 12 days". Handbook: two points.
 
 ## With #1204 (solo pays little): the call
-- **A solo device game counts as the day's "one full game"** (it pays the daily reward), **but its key or boss crate pick waits**, paid as #1204 pays levels: games that earn coins pay the owed ones,
-  oldest first, `SOLO_PAY.waitingPerGame` (2) a game beside their own. Why: a solo-only player or a script would otherwise get a boss crate pick a week with no checked game; all at once,
-  a months-long device streak cashes in with one room game (#1204's S2); dropping it costs honest players who play solo on day 7. Days before `STREAK.prizesFrom` (Dec 3) owe nothing.
-- New text: the device card's "Day 7 of your streak: the boss crate comes with your next game that earns coins." (or "within your next 2 games…"); the room card's "Days 3 and 7 of your
-  streak: +1 crate key · +1 boss crate"; the note's "A game that earns no coins keeps your streak going, and its prize comes with a later game that does."; the Handbook's "A streak
-  day's key or boss crate from one of these games waits the same way." Decision: `docs/decisions/2026-12-03-streak-prizes-wait.md`.
+- **A device game, a Boss Battle party or a raid of one counts for the streak, but its key or pick waits**, as #1204's levels do: games that earn coins pay the owed ones, oldest first,
+  2 a game beside their own. Why: otherwise a script gets a boss crate pick a week with no checked game; all at once, a long device streak cashes in with one room game (#1204's S2).
+  Days before `STREAK.prizesFrom` (Dec 3) owe nothing. New text: "Day 7 of your streak: the boss crate comes with your next game that earns coins." (or "within your next 2 games…"),
+  "Days 3 and 7 of your streak: +1 crate key · +1 boss crate". Decision: `docs/decisions/2026-12-03-streak-prizes-wait.md`.
 
 ## How it works
-- The streak is the XP days in a row (08:00 UTC) with a `daily:` ledger op. One miss in any 7 is forgiven; two misses in a row end it. Core `streak.ts`, `STREAK` in settings. No table, no migration.
-- Prize op `streak:<day>:<ledger id>` (reason "streak"), paid right after the game that paid that day's daily reward (`payStreak`, one read, beside `payLevels`), with any owed. One op a day,
-  so a replay, a second game, two rooms at once or a retry can't pay it twice; a failure leaves it owed. A deleted account's ledger id goes with it, so rejoining starts at day 1.
-- `/api/me` adds `streak` (one read; the round-trip test is still at 5 or fewer), public profiles `bestStreak`, a result's rewards `streak` (its days). Day counts reuse one set: 0.04 ms a year.
+- The XP days in a row (08:00 UTC) with a `daily:` op; one miss in any 7 forgiven, two in a row end it. Core `streak.ts`, `STREAK`. No table, no migration.
+- Prize op `streak:<day>:<ledger id>`, paid right after the game that paid that day's daily reward (`payStreak`, one read, beside `payLevels`), with any owed; once per day.
+  A day written late (its daily row after a later day's: rowid order) keeps the streak but pays no prize (the review's S1: two "day 7" picks before).
+- `/api/me` adds `streak` (round trips still 5 or fewer), public profiles `bestStreak`, results `streak` (its days). Day counts reuse one set: 0.04 ms for a year of days.
 
 ## Tests
-- New: `server/test/streak.test.ts` (10, 4 for #1204: 14 device-only days pay no key or pick; room games then pay them 2 a game; day 7's device morning and room evening;
-  `prizesFrom`), `core/test/streak.test.ts` (8), and an e2e check in `e2e/home-layout.spec.ts` ("the day streak": one box in 5 states, the line, the note).
+- `server/test/streak.test.ts` (12): weekly prizes; once; two rooms at once; forgiven miss; delete and rejoin; `/api/me`; 14 device-only days; room games paying 2 a game;
+  a device morning and room evening; 7 days of device, party and raid-of-one games (a 7-day streak, no streak rows, 2 owed, then paid); the late write; `prizesFrom`. Core (8), xp lines.
 - Changed checks (none guards a rule in eric.md):
-  - `home-layout.spec.ts` "your tag sits above your pawn's head": short card ≤ 189 → ≤ 300 (computer ≤ 460), no pawn check where the pawn steps aside; "phone: home
-    fits … from 360×640": pawn ≥ 48 → pawn ≥ 48 on cards of 200 px or more.
-  - `home-ranked.spec.ts` "test rank and level": parts neither page shows (the pawn under 200 px) are skipped.
-  - `core/test/xp.test.ts` rewardLines: + `streak: null`; the streak's `{ day }` → `{ days: [] }`, plus the waiting line, the days-that-waited line and readRewards checks.
-- Local: typecheck; core, server and app unit tests (6,092 passed); `home-layout` and `home-ranked` on phone (29 passed).
+  - `home-layout` "the day streak": + 375 × 667, 360 × 740 and 360 × 640 (every part inside the card, one box per state); the line "Play one full game:" → "Play a game today:".
+  - "phone: home fits": pawn ≥ 48 on cards ≥ 200 px → also ≥ 30 on 90 to 199 px. "your tag sits above your pawn's head": short card ≤ 189 → ≤ 300 (computer ≤ 460).
+  - `home-ranked` "test rank and level": parts neither page shows are skipped. `core/test/xp.test.ts`: `streak: { day }` → `{ days: [] }`, plus the waiting and paid-days lines.
+- Local: typecheck; core, server, app units (6,094); `home-layout`, `home-ranked` on phone (29); the streak checks on desktop (2).
+- Follow-ups (the review): S3 (paused rewards end streaks), S4 (bestStreak's cost: fixed here), S5 (an e2e through the real server), N1 to N7.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
