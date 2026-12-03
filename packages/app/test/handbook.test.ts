@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -22,7 +22,7 @@ const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.b
 
 describe("the Handbook's contents", () => {
   it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {
@@ -113,6 +113,24 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("squads");
     for (const c of SQUADS.clocks) expect(t).toContain(clockLabel(c));
     expect(t).toContain(`${SQUADS.tokens.perMatch} same-move tokens`);
+  });
+
+  it("the Weekly Cup's official rules (the legal call; review S4): who runs it, the tiebreaks in order, payment in 72 hours, no cash value, cancel or move, public results; the event's page links to them", () => {
+    expect(handbookAnchors(page)).toContain("weekly-cup-rules");
+    const t = text("weekly-cup");
+    for (const claim of [
+      "HunChess LLC runs the Weekly Cup",
+      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
+      `within ${WEEKLY_CUP.holdHours} hours of the end`,
+      "no cash value",
+      "We may cancel or move a week's event",
+      "show publicly on the event's standings and in Past winners",
+    ])
+      expect(t).toContain(claim);
+    const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
+    const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
+    expect(ui).toContain("Read the full Weekly Cup rules");
+    expect(app).toContain('onRules={() => nav.handbook("weekly-cup-rules")}');
   });
 
   it("every boss a player can meet, with the boss menu's words for its powers; none for admins first", () => {

@@ -5946,7 +5946,8 @@ button.history-label {
   top: var(--py, -100px);
   z-index: 2147483000;
   translate: -100% calc(-100% - 1px);
-  font-size: 12px;
+  /* (Your clock's own digit size, set from it as it shows (ClockPlus): Eric, Dec 2, "the plus 10 seconds is like so small".) */
+  font-size: var(--plus-size, 12px);
   font-weight: 800;
   line-height: 1;
   color: var(--good);
@@ -14455,11 +14456,15 @@ button.fd-seat {
   .fd-menu-crest {
     margin: -3px;
   }
-  /* (A short window, a laptop's: the menu's rows 42 px, not 48, so the column fits with the Handbook's row (Dec 1); 48 px is a phone's tap
-     target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over.) */
+  /* (A short window, a laptop's: the menu's rows 40 px, not 48, and 16 px above and below the column, not 24, so it fits with the Handbook's
+     row (Dec 1) and Events' (Dec 3); 48 px is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over
+     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; now it fits with 5 px to spare.) */
   @media (max-height: 700px) {
+    .fd-side {
+      padding-block: 16px;
+    }
     .fd-menu-item {
-      min-height: 42px;
+      min-height: 40px;
     }
   }
   /* The right column (RightPanel, Eric's mockup of Nov 7): the window's height, never scrolling as a whole (its chat's lines scroll). */
@@ -27146,19 +27151,20 @@ body.mo-on .mm-scrim {
   paint-order: stroke fill;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
   transform: translate(-50%, -50%);
-  animation: dash-fly 420ms cubic-bezier(0.35, 0, 0.45, 1) forwards;
+  /* (Off your clock at its digits' size, a beat over the number so you see it go, then across the board into his clock, shrinking in.) */
+  animation: dash-fly var(--fly-ms, 700ms) cubic-bezier(0.45, 0, 0.35, 1) forwards;
 }
 @keyframes dash-fly {
   0% {
-    transform: translate(-50%, -50%) scale(1.35);
-    opacity: 0;
-  }
-  15% {
+    transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
+  18% {
+    transform: translate(-50%, calc(-50% - 0.6em)) scale(1.1);
+  }
   100% {
-    transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px))) scale(0.7);
-    opacity: 0.95;
+    transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px))) scale(0.55);
+    opacity: 1;
   }
 }
 /* Time Scramble's banner: his teal and orange. */
@@ -31418,6 +31424,36 @@ html:has(.coins-scrim) {
 }
 .fd-delete-refund {
   font-weight: 600;
+}
+/* A bubble placed by its speaker's head (speech-place.ts, Eric, Dec 2: "using the space we have above these guys when they talk"):
+   above him, its tail pointing down at his head (`down`), or beside him, its tail pointing at him (`left`: he's left of it; `right`).
+   `--tail-at` is where along that edge the tail sits. These outrank every place's own tail (the placement owns it). */
+.bc-bubble[data-tail]::after,
+.gk-bubble[data-tail]::after {
+  inset: auto !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.bc-bubble[data-tail="down"]::after,
+.gk-bubble[data-tail="down"]::after {
+  left: calc(var(--tail-at, 50%) - 10px) !important;
+  bottom: -11px !important;
+  border-right: 3px solid #1a1406 !important;
+  border-bottom: 3px solid #1a1406 !important;
+}
+.bc-bubble[data-tail="left"]::after,
+.gk-bubble[data-tail="left"]::after {
+  left: -11px !important;
+  top: calc(var(--tail-at, 50%) - 10px) !important;
+  border-left: 3px solid #1a1406 !important;
+  border-bottom: 3px solid #1a1406 !important;
+}
+.bc-bubble[data-tail="right"]::after,
+.gk-bubble[data-tail="right"]::after {
+  right: -11px !important;
+  top: calc(var(--tail-at, 50%) - 10px) !important;
+  border-right: 3px solid #1a1406 !important;
+  border-top: 3px solid #1a1406 !important;
 }
 /* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
    birth-date selects in the card's own colors, light and dark. */

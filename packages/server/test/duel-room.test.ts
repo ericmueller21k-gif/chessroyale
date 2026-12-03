@@ -566,3 +566,34 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.last("b", "chat")?.line.from).toBe("w");
   });
 });
+
+describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", () => {
+  function cupRoom() {
+    let now = T0;
+    const conn: Record<Color, boolean> = { w: false, b: false };
+    const io: DuelIO = { now: () => now, send: () => undefined, connected: (c) => conn[c] };
+    const record = newDuelRecord("CUPAB", now, { w: player("uw", "Wendy"), b: player("ub", "Bo") }, { event: { id: "wc-2026-12-05", round: 2, rounds: 7, board: 3 } });
+    const core = () => new DuelCore(record, io);
+    core().startEvent();
+    return { record, core, at: (t: number) => ((now = t), core().alarm()), conn };
+  }
+  it("starts as it's made, with nobody connected: the versus moment, no vote, Blitz 3+2; its view names the event", () => {
+    const r = cupRoom();
+    expect(r.record.game).not.toBeNull();
+    r.at(T0 + VERSUS + 10);
+    expect(r.record.game!.control).toBe("blitz");
+    const v = r.core().view();
+    expect(v.event).toEqual({ id: "wc-2026-12-05", name: "Weekly Cup", round: 2, rounds: 7, board: 3 });
+    expect(r.record.noShow).toBeNull();
+  });
+  it("nobody moves: White loses by forfeit after the event's 30 seconds; recorded with its event, nothing of ranked's leave rules", () => {
+    const r = cupRoom();
+    r.at(T0 + VERSUS + OVERLAY + 29_000);
+    expect(r.core().end).toBeNull();
+    r.at(T0 + VERSUS + OVERLAY + 30_000);
+    expect(r.core().end).toMatchObject({ result: "0-1", reason: "no_first_move", by: "w" });
+    expect(r.record.conduct).toEqual({});
+    const f = r.core().takeFinished();
+    expect(f).toMatchObject({ result: "0-1", event: { id: "wc-2026-12-05", round: 2, board: 3 }, seen: { w: false, b: false } });
+  });
+});

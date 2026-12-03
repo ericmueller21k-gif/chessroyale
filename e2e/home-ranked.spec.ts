@@ -254,14 +254,14 @@ test("the hidden /bosses opens the solo boss picker straight away (a player too)
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("Other modes under Chess Town (no heading since Nov 22): Boss Battle (the rotating boss faces) and Auto chess (the army picture) side by side at half width each, the card's look; Auto chess opens /autochess, and its gear's Leave is home (no back button since Nov 8)", async ({ page }) => {
+test("Other modes under Chess Town (no heading since Nov 22): Boss Battle (the rotating boss faces), Auto chess (the army picture) and Events side by side at a third of the width each (Dec 3), the card's look; Auto chess opens /autochess, and its gear's Leave is home (no back button since Nov 8)", async ({ page }) => {
   await named(page, "Knight");
   await page.goto("/");
   const main = page.getByRole("main");
   const town = main.getByRole("button", { name: "Chess Town", exact: true });
   const solo = main.getByRole("button", { name: /^Boss Battle/ });
   const auto = main.getByRole("button", { name: /^Auto chess/ });
-  await expect(auto).toHaveText(/^Auto chessBuild an army$/);
+  await expect(auto).toHaveText(/^Auto chess$/);
   // Auto chess's picture is the drawn army (a canvas at its own size, with pixels on it), no longer the board's knight.
   await expect(auto.locator("svg.fd-knight")).toHaveCount(0);
   const army = auto.locator(".rd-face canvas");
@@ -272,16 +272,18 @@ test("Other modes under Chess Town (no heading since Nov 22): Boss Battle (the r
   await expect(solo.locator("svg.fd-crown")).toHaveCount(0);
   const at = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
   const play = await at(main.getByRole("button", { name: "PLAY", exact: true }));
-  const [t, s, a] = [await at(town), await at(solo), await at(auto)];
+  const events = main.locator(".fd-events-card");
+  const [t, s, a, e] = [await at(town), await at(solo), await at(auto), await at(events)];
   expect(t.y, "Chess Town under PLAY").toBeGreaterThanOrEqual(play.y + play.height);
   expect(s.y, "the cards under Chess Town").toBeGreaterThanOrEqual(t.y + t.height);
-  // (Eric, Oct 26: Boss Battle and Auto chess sit side by side, half width each, the same size; the pair is as wide as Chess Town's
-  // button, PLAY's width.)
-  expect(Math.abs(t.width - (a.x + a.width - s.x)), "Chess Town as wide as the pair").toBeLessThan(2);
-  expect(Math.abs(s.width - a.width), "the two half cards the same width").toBeLessThan(2);
-  expect(Math.abs(s.height - a.height), "the two half cards the same height").toBeLessThan(2);
-  expect(Math.abs(s.y - a.y), "the two half cards side by side").toBeLessThan(2);
+  // (Eric, Oct 26: Boss Battle and Auto chess sit side by side, the same size, and the row is as wide as Chess Town's button, PLAY's
+  // width. Dec 3: Events joins them at the far right, a third wide each.)
+  expect(Math.abs(t.width - (e.x + e.width - s.x)), "Chess Town as wide as the row").toBeLessThan(2);
+  expect(Math.abs(s.width - a.width) + Math.abs(a.width - e.width), "the three cards the same width").toBeLessThan(2);
+  expect(Math.abs(s.height - a.height) + Math.abs(a.height - e.height), "the three cards the same height").toBeLessThan(2);
+  expect(Math.abs(s.y - a.y) + Math.abs(a.y - e.y), "the three cards side by side").toBeLessThan(2);
   expect(s.x + s.width, "Boss Battle left of Auto chess").toBeLessThanOrEqual(a.x + 1);
+  expect(a.x + a.width, "Auto chess left of Events").toBeLessThanOrEqual(e.x + 1);
   await auto.click();
   await expect(page.locator(".ac-title strong")).toHaveText("Auto chess");
   expect(new URL(page.url()).pathname).toBe("/autochess");
@@ -442,7 +444,7 @@ test("Eric's rule (Oct 18, Oct 25): home's options panel is always there, greyed
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-test("home, said once (Eric, Oct 28): no ⓘ; the three options are titles only and fill the row; the line above PLAY keeps its box through every pick; the cards' pictures sit left of their words, the cards are shorter and PLAY is taller; home still fits", async ({ page }) => {
+test("home, said once (Eric, Oct 28): no ⓘ; the three options are titles only and fill the row; the line above PLAY keeps its box through every pick; the cards' pictures sit above their names (three cards since Dec 3), the cards are shorter and PLAY is taller; home still fits", async ({ page }) => {
   // ("3 times in this screen it says the same thing": docs/decisions/2026-10-28-home-said-once.md.)
   await named(page, "Once");
   const sizes: [number, number, number][] = desktop()
@@ -535,20 +537,20 @@ test("home, said once (Eric, Oct 28): no ⓘ; the three options are titles only 
     // (One line for what PLAY does, and it's the one above.)
     await expect(page.locator(".fd-hint")).toHaveCount(1);
 
-    // The Other modes cards: the picture left of the words, vertically level with the card's middle, the words whole and on one
-    // line, and the cards shorter (the pair was 84 px on a phone and 64 px on a computer; Nov 1: the full-width Boss Arena card is
-    // gone, Chess Town's button above Other modes is PLAY's size).
+    // The Other modes cards: the words whole and on one line, and the cards shorter (the pair was 84 px on a phone and 64 px on a
+    // computer; Nov 1: the full-width Boss Arena card is gone, Chess Town's button above Other modes is PLAY's size). Since the
+    // Weekly Cup (Dec 3) three cards share the row, each picture above its name and centered with it, at the same height as before.
     const cards = page.getByRole("main").locator(".rd-card");
-    await expect(cards).toHaveCount(2);
+    await expect(cards).toHaveCount(3);
     const heights: number[] = [];
     for (let i = 0; i < 2; i++) {
       const card = cards.nth(i);
       const c = (await card.boundingBox())!;
       const face = (await card.locator(".rd-face").boundingBox())!;
       const text = (await card.locator(".rd-card-text").boundingBox())!;
-      expect(face.x + face.width, `${at}: card ${i}: the picture left of the words`).toBeLessThanOrEqual(text.x + 0.5);
-      expect(Math.abs(face.y + face.height / 2 - (c.y + c.height / 2)), `${at}: card ${i}: the picture level with the card's middle`).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(text.y + text.height / 2 - (c.y + c.height / 2)), `${at}: card ${i}: the words level with the card's middle`).toBeLessThanOrEqual(3);
+      expect(face.y + face.height, `${at}: card ${i}: the picture above the words`).toBeLessThanOrEqual(text.y + 0.5);
+      expect(Math.abs(face.x + face.width / 2 - (c.x + c.width / 2)), `${at}: card ${i}: the picture centered in the card`).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(text.x + text.width / 2 - (c.x + c.width / 2)), `${at}: card ${i}: the words centered in the card`).toBeLessThanOrEqual(3);
       const whole = await card.evaluate((e) => [...e.querySelectorAll(".rd-card-text > *")].every((x) => x.scrollWidth <= x.clientWidth + 0.5 && x.getBoundingClientRect().height < 24));
       expect(whole, `${at}: card ${i}: the words whole, each on one line`).toBe(true);
       heights.push(c.height);

@@ -1431,3 +1431,43 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
   });
   return { games, inputs };
 }
+
+// ---------------- The Weekly Cup's prize hold (Dec 3; docs/areas/events.md) ----------------
+
+/**
+ * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
+ * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
+ * request gone after `asked`). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
+ * (`deep.failTries`): read so far as it could, and the prize goes to a person.
+ */
+export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string, asked: boolean): Promise<"waiting" | "read" | { unread: number }> {
+  if (!gameIds.length) return "read";
+  const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
+  let waiting = 0;
+  let unread = 0;
+  for (const row of rows) {
+    const c: Color = row.white_id === userId ? "w" : "b";
+    if (row.white_id !== userId && row.black_id !== userId) continue;
+    const s = (parseJson<Checks>(row.checked) ?? {})[c];
+    if (row.fair_at === null || !s?.done) {
+      waiting++;
+      continue;
+    }
+    if (s.dm) continue;
+    // (The deep check gave up on it: not read, so a person looks before the prize goes out.)
+    if ((s.f ?? 0) >= FAIRPLAY.duel.deep.failTries) {
+      unread++;
+      continue;
+    }
+    if (s.want) {
+      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0);
+      waiting++;
+      continue;
+    }
+    // (Asked before and its request gone with no read: nothing there to read.)
+    if (asked) continue;
+    await want(sql, row.id, c, "a Weekly Cup prize", 0);
+    waiting++;
+  }
+  return waiting ? "waiting" : unread ? { unread } : "read";
+}

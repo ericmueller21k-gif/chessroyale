@@ -81,7 +81,9 @@ export type AssetKind =
   // (The coin boost, Nov 26: coin-boost.ts. Coin Boost Crates held, boost minutes left, the Crate Bonus's level-ups left.)
   | "boost_crate"
   | "boost_min"
-  | "crate_bonus";
+  | "crate_bonus"
+  // (The Weekly Cup's secret chest, Dec 3: events.ts. One per account, ever, while it's unopened; asset_id its event.)
+  | "event_chest";
 
 /** A condition in SQL with its parameters. */
 export interface Cond {
@@ -289,6 +291,21 @@ export const leg = {
     source,
     writes: (o) => [stmt(`UPDATE purchases SET remaining = remaining + ? WHERE ref = ? AND user_id = ? AND ${o.sql}`, delta, ref, user, ...o.params)],
   }),
+  /** The Weekly Cup's secret chest won (one per account, ever: the table's key), or opened (to `item`, its ride). */
+  eventChestIn: (user: string, event: string, now: number): Leg => ({
+    kind: "event_chest",
+    asset: event,
+    delta: 1,
+    source: null,
+    writes: (o) => [stmt(`INSERT INTO event_chests (user_id, event_id, granted_at) SELECT ?, ?, ? WHERE ${o.sql}`, user, event, now, ...o.params)],
+  }),
+  eventChestOut: (user: string, event: string, item: { id: string; def: string }, now: number): Leg => ({
+    kind: "event_chest",
+    asset: event,
+    delta: -1,
+    source: item.id,
+    writes: (o) => [stmt(`UPDATE event_chests SET opened_at = ?, item_id = ?, def = ? WHERE user_id = ? AND event_id = ? AND opened_at IS NULL AND ${o.sql}`, now, item.id, item.def, user, event, ...o.params)],
+  }),
   welcomeOut: (user: string, milestone: number, item: { id: string; def: string }, now: number): Leg => ({
     kind: "welcome",
     asset: String(milestone),
@@ -474,6 +491,8 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   { kind: "boost_crate", rows: "SELECT user_id, '' AS asset, boost_crates AS n FROM wallets" },
   { kind: "boost_min", rows: "SELECT user_id, '' AS asset, boost_minutes AS n FROM wallets" },
   { kind: "crate_bonus", rows: "SELECT user_id, '' AS asset, crate_bonus AS n FROM wallets" },
+  // (The Weekly Cup's secret chest while unopened, Dec 3.)
+  { kind: "event_chest", rows: "SELECT user_id, event_id AS asset, 1 AS n FROM event_chests WHERE opened_at IS NULL" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */
 const BALANCES = HOLDINGS.map((h) => `SELECT '${h.kind}' AS kind, asset, n FROM (${h.rows}) WHERE user_id = ?1`);
@@ -517,7 +536,7 @@ export function mergeMoves(from: string, to: string, now: number): Stmt[] {
         `INSERT INTO ledger (${COLS})
          SELECT 'merge:' || g.account || ':' || b.kind || ':' || b.asset, l.leg, CASE l.leg WHEN 0 THEN g.account ELSE o.account END, b.kind, b.asset,
            CASE l.leg WHEN 0 THEN -b.n ELSE b.gets END, 'merge', NULL, ?3, ?4
-         FROM (SELECT kind, asset, n, CASE WHEN kind = 'welcome' OR (kind = 'shop' AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ?2 AND item_id = asset)) THEN 0 ELSE n END AS gets
+         FROM (SELECT kind, asset, n, CASE WHEN kind = 'welcome' OR kind = 'event_chest' OR (kind = 'shop' AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ?2 AND item_id = asset)) THEN 0 ELSE n END AS gets
                FROM (${balance})) b,
            (SELECT 0 AS leg UNION ALL SELECT 1) l,
            (SELECT account FROM ledger_accounts WHERE user_id = ?1) g,
@@ -551,7 +570,7 @@ export function mergeMoves(from: string, to: string, now: number): Stmt[] {
       to,
       from,
     ),
-    ...["inventory", "wallets", "boss_tokens", "series_crates", "welcome_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
+    ...["inventory", "wallets", "boss_tokens", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
   ];
 }
 
@@ -584,7 +603,7 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       keptAs,
       userId,
     ),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 

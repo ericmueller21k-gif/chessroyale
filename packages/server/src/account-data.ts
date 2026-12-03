@@ -213,6 +213,39 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: () => [],
   },
   {
+    // The Weekly Cup (events.ts, Dec 3): each event the player signed up for (the name they played under, when they signed up and checked
+    // in, paused, withdrew, disqualified, their place), each game they played in one (the round, board, their color, the opponent's name,
+    // the result), each prize (place, coins, the chest, paid or not) and their secret chest (when won and opened, the ride it gave: in their
+    // items). Deleting: past standings keep a "Deleted player" in their place (a new random id, the same in each of their events' rows), so
+    // other players' results and tiebreaks stand; the chest goes with the ledger's store, below; the admins' log names them no more.
+    name: "weeklyCup",
+    tables: ["event_entries", "event_games", "event_payouts", "event_chests"],
+    export: async (sql, u) => ({
+      entries: await all(sql, "SELECT event_id, name, registered_at, checked_in_at, paused, withdrawn_at, struck, place FROM event_entries WHERE user_id = ? ORDER BY registered_at", u.id),
+      games: await all(
+        sql,
+        `SELECT g.event_id, g.round, g.board, CASE WHEN g.white_id = ?1 THEN 'white' ELSE 'black' END AS color, o.name AS opponent, g.result, g.reason, g.ended_at
+         FROM event_games g LEFT JOIN event_entries o ON o.event_id = g.event_id AND o.user_id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
+         WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.event_id, g.round`,
+        u.id,
+      ),
+      prizes: await all(sql, "SELECT event_id, place, coins, paid_coins, chest, status, paid_at FROM event_payouts WHERE user_id = ? ORDER BY event_id", u.id),
+      chest: await sql.first("SELECT event_id, granted_at, opened_at, item_id, def FROM event_chests WHERE user_id = ?", u.id),
+    }),
+    erase: (u, { now }) => {
+      const ghost = `deleted-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+      return [
+        // (Deleted mid-event: withdrawn, so the next round never pairs anyone against a player who's gone.)
+        stmt("UPDATE event_entries SET withdrawn_at = ? WHERE user_id = ? AND withdrawn_at IS NULL AND event_id IN (SELECT id FROM events WHERE status = 'running')", now, u.id),
+        stmt("UPDATE event_entries SET user_id = ?, name = 'Deleted player' WHERE user_id = ?", ghost, u.id),
+        stmt("UPDATE event_games SET white_id = ? WHERE white_id = ?", ghost, u.id),
+        stmt("UPDATE event_games SET black_id = ? WHERE black_id = ?", ghost, u.id),
+        stmt("UPDATE event_payouts SET user_id = ? WHERE user_id = ?", ghost, u.id),
+        stmt("UPDATE event_log SET detail = replace(detail, ?, ?) WHERE instr(detail, ?) > 0", u.id, ghost, u.id),
+      ];
+    },
+  },
+  {
     // The ledger (ledger.ts, Nov 6): every change to the player's coins, crates, crate keys, tokens, shop items, crate items, boss
     // crates and Welcome Crates (what, how many, why, from which game, battle or crate, and when). Deleting: every balance above is
     // closed in it and goes (wallets, inventory, items, boss_tokens, boss_crates, welcome_crates), then the account's ledger id; the
@@ -379,6 +412,8 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  events: "each week's Weekly Cup: its start, status and settings (events.ts)",
+  event_log: "admins' actions on the Weekly Cup (an account's id in a prize decision is replaced when the account is deleted: weeklyCup's erase)",
 };
 
 /** The account itself (users) and its sessions: first in the download, last to go. */

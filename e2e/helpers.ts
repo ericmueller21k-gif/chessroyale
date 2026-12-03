@@ -60,6 +60,21 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
 let questsSeenDefault = true;
 
 /**
+ * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
+ * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
+ * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
+ */
+async function quietEvents(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (localStorage.getItem("hunchess.events.test") !== "1") localStorage.setItem("hunchess.events.quiet", "1");
+    } catch {
+      /* no storage: the pop-up may show over home */
+    }
+  });
+}
+
+/**
  * The renderer watchdog (Nov 24; docs/decisions/2026-11-24-renderer-watchdog.md). Twice in CI (moo.spec Nov 20, boss-bar.spec Nov 24) a
  * 5 s expect ran for minutes, to the test's timeout, with no trace: Playwright's expect makes its first check without any timeout, so a
  * page whose main thread never answers holds it until the test times out. This names the code: the test's page is pinged every
@@ -176,6 +191,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
   seenQuests: [
     async ({ context, questsSeen, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
+      await quietEvents(context);
       await use();
     },
     { auto: true },
@@ -188,6 +204,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         const ctx = await real(options);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
+        await quietEvents(ctx);
         return ctx;
       }) as typeof browser.newContext;
       await use(browser);

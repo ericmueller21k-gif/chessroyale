@@ -98,6 +98,39 @@ export interface FinishedDuel {
   testSeconds?: number | null;
   /** Who left early (ranked's leave rules: duel rules' conductOf), as the game's room decided it. Missing: nobody. */
   conduct?: DuelConduct;
+  /** A Weekly Cup game: its event, round and board, and whether each side came (duel-room.ts). */
+  event?: { id: string; round: number; rounds: number | null; board: number };
+  seen?: Record<Color, boolean>;
+}
+
+/**
+ * A Weekly Cup game kept (Dec 3; docs/areas/events.md): its row in ranked_1v1_games with its event, so every fair-play check of 1 v 1
+ * games reads it (and the prize hold waits for them), with no rank points and nothing of either player's rank moved. `pre` as a ranked
+ * game's (fair play reads each side against their rating then). Once (the id is the key).
+ */
+export async function recordEventGame(sql: Sql, g: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }): Promise<void> {
+  const [w, b] = await Promise.all([rankedRecordOf(sql, g.players.w), rankedRecordOf(sql, g.players.b)]);
+  const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
+  await sql.run(
+    `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, event)
+     SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?`,
+    g.id,
+    g.players.w,
+    g.players.w,
+    g.players.b,
+    g.players.b,
+    g.control,
+    g.result,
+    g.reason,
+    g.moves.join(" "),
+    g.times.map((t) => Math.round(t)).join(","),
+    g.away?.some((n) => n > 0) ? g.away.join(",") : null,
+    g.startedAt,
+    g.endedAt,
+    randomToken(9),
+    JSON.stringify({ w: preOf(w.record), b: preOf(b.record) }),
+    g.event.id,
+  );
 }
 
 /** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */

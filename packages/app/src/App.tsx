@@ -42,6 +42,8 @@ import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } f
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
+import { EventPage, PastPage } from "./events/EventsUI.tsx";
+import { currentEvent, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -483,6 +485,12 @@ export function App() {
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
   /** The season ladder (/ladder: screens/Ladder.tsx; Eric, Nov 25). */
   const [showLadder, setShowLadder] = useState(() => location.pathname === "/ladder");
+  /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
+  const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
+    const m = location.pathname.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
+    if (!m) return null;
+    return m[1] === "past" ? { past: true } : { id: m[1] ?? null };
+  });
   /**
    * Open the home screen's boss menu or Play with friends: the computer's side menu, or the hidden /bosses (Eric's way
    * straight to the solo boss picker, unlisted, not admin-gated; Oct 16). Used once: a match started clears it.
@@ -971,7 +979,7 @@ export function App() {
     if (again && seat) townRanked(seat);
   };
   /** Watching a ranked game from the town (its table's Spectate): the game, and where you stood to come back to. */
-  const [watching, setWatching] = useState<{ session: NetDuel; stand: Stand } | null>(null);
+  const [watching, setWatching] = useState<{ session: NetDuel; stand?: Stand; event?: string } | null>(null);
   const watchingRef = useRef(watching);
   watchingRef.current = watching;
   const watchFromTown = (code: string, stand: Stand) => {
@@ -989,18 +997,70 @@ export function App() {
     townFromWatch.current = false;
     return back;
   };
-  /** Leaving the spectator view: back to the town where you stood. */
+  /** Leaving the spectator view: back to the town where you stood (or to the Weekly Cup's page it was opened from). */
   const backFromWatch = () => {
     const w = watchingRef.current;
     if (!w) return;
+    if (w.event) {
+      w.session.dispose();
+      setWatching(null);
+      openEvent(w.event);
+      return;
+    }
     townFromWatch.current = true;
     w.session.dispose();
     setWatching(null);
     setTownSeat(null);
-    setTownStand(w.stand);
+    setTownStand(w.stand ?? null);
     setShowTown(true);
     if (location.pathname !== "/town") history.replaceState(null, "", "/town");
   };
+
+  // ---------------- The Weekly Cup (docs/areas/events.md) ----------------
+
+  /** The list the Events card, its pop-up and the pull into your game read (events.ts: one shared poll). */
+  const eventsList = useEvents();
+  /** An event's page (null: the live or next one), or Past winners. */
+  const openEvent = (id: string | null) => {
+    goHome();
+    setEventView({ id });
+    history.replaceState(null, "", `/events${id ? `/${id}` : ""}${location.search}`);
+  };
+  const openEventsPast = () => {
+    goHome();
+    setEventView({ past: true });
+    history.replaceState(null, "", `/events/past${location.search}`);
+  };
+  /** Your game in it: the 1 v 1 screen, whose end page's Back to the event comes back here. */
+  const playEventGame = (code: string, _id: string) => {
+    setEventView(null);
+    joinDuel(code);
+  };
+  /** Watching one of its games (Watch on its page): the spectator view, whose Back comes back to the page. */
+  const watchFromEvent = (code: string, id: string) => {
+    const d = new NetDuel(code, true);
+    d.connect();
+    setEventView(null);
+    setWatching((old) => {
+      old?.session.dispose();
+      return { session: d, event: id };
+    });
+  };
+  /**
+   * Your game is ready (Eric's design: it pulls you in wherever you are in the app, as a found 1 v 1 does): once per game, with the found
+   * sound and buzz, unless you're in another match or already in this game.
+   */
+  const pulled = useRef(new Set<string>());
+  const yourCupGame = yourLiveGame(eventsList);
+  useEffect(() => {
+    const g = yourCupGame;
+    if (!g || g.over || pulled.current.has(g.code)) return;
+    if (match || squads || (duel && duel.snapshot().code === g.code)) return;
+    pulled.current.add(g.code);
+    searchFoundAlert();
+    setEventView(null);
+    joinDuel(g.code);
+  }, [yourCupGame?.code, yourCupGame?.over]);
 
   // ---------------- A town bot's game (docs/areas/town-square.md, "Playing a bot") ----------------
 
@@ -2090,6 +2150,7 @@ export function App() {
     setShowShop(false);
     setShowFriends(false);
     setShowLadder(false);
+    setEventView(null);
     // (From /friends or /ladder, the page's query and hash stay: a test switch or tour link, as the pop-up kept them before, Nov 11.)
     if (location.pathname !== "/") history.replaceState(null, "", location.pathname === "/friends" || location.pathname === "/ladder" ? `/${location.search}${location.hash}` : "/");
   };
@@ -2154,6 +2215,8 @@ export function App() {
       setShowLadder(true);
       history.replaceState(null, "", `/ladder${location.search}${location.hash}`);
     },
+    // (The Weekly Cup: the live or next event's page; a computer's side menu has it under Ladder.)
+    events: () => openEvent(null),
     signIn: () => chooseGuest(false),
   };
   /**
@@ -2171,7 +2234,7 @@ export function App() {
       }
       setSideAsk({ exit: { ...e, go: () => { setSideNext({ page: k, from }); e.go(); } }, then: k });
     };
-    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook") };
+    return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
   // The town's side menu (and its panel, and the global chat's sign-in): each page that leaves asks first. Chess Town itself doesn't.
   // Play with friends, Daily Quests, Shop & crates and Profile open over the town instead (townLayer; another of them switches it, Chess
@@ -2196,6 +2259,7 @@ export function App() {
     // (The ladder over the town too, as the shop and your profile: a page to look at, nothing to leave the town for. A player's row opens
     // their profile in the same layer, and its Back comes back to the list.)
     ladder: () => openTownLayer({ page: "ladder" }),
+    events: () => askLeave("Events", () => nav.events()),
     settings: () => askLeave("Settings", nav.settings),
     handbook: (section?: string) => askLeave("the Handbook", () => nav.handbook(section)),
     friendsList: () => askLeave("your friends", nav.friendsList),
@@ -2207,7 +2271,7 @@ export function App() {
   const duelOver = duelSnap?.phase === "over";
   const duelNav = sideNav(
     "duel",
-    () => (duelSnap && !duelOver ? { kind: duelSnap.moves.length < 2 ? "leave" : "resign", note: duelSnap.moves.length < 2 ? "The game is called off: no result, and no rank change." : "It counts as a loss.", go: () => duel!.resign() } : null),
+    () => (duelSnap && !duelOver ? { kind: duelSnap.moves.length < 2 && !duelSnap.event ? "leave" : "resign", note: duelSnap.moves.length < 2 && !duelSnap.event ? "The game is called off: no result, and no rank change." : "It counts as a loss.", go: () => duel!.resign() } : null),
     leaveDuel,
   );
   const squadsNav = sideNav("squads", () => (squads ? squadsExit(squads, { onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }) : null), leaveSquads);
@@ -2412,7 +2476,14 @@ export function App() {
           onAway={duelGoAway}
           onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : leaveDuel}
           onAgain={
-            townGame.current
+            duel?.snapshot().event
+              ? () => {
+                  // (A Weekly Cup game's Back to the event: its page.)
+                  const id = duel!.snapshot().event!.id;
+                  leaveDuel();
+                  openEvent(id);
+                }
+              : townGame.current
               ? () => backToTown()
               : duelTown.current
                 ? () => backFromTownDuel(true)
@@ -2716,6 +2787,21 @@ export function App() {
       </FrontFrame>
     );
   }
+  // The Weekly Cup's pages (docs/areas/events.md): an event's, or Past winners.
+  if (!match && eventView) {
+    const id = "past" in eventView ? null : (eventView.id ?? currentEvent(eventsList)?.id ?? null);
+    return (
+      <FrontFrame page="events" nav={nav}>
+        {"past" in eventView ? (
+          <PastPage onBack={nav.home} onOpen={(pid) => openEvent(pid)} />
+        ) : id ? (
+          <EventPage key={id} id={id} onBack={nav.home} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
+        ) : (
+          <div class="fd-page ld ev-page" />
+        )}
+      </FrontFrame>
+    );
+  }
   if (!match && showLadder) {
     return (
       <FrontFrame page="ladder" nav={nav}>
@@ -2862,6 +2948,8 @@ export function App() {
         onChessFirst={() => openHandbook("home", "chess-first")}
         onShop={() => guestTap() || setShowShop("shop")}
         onLadder={nav.ladder}
+        onEvent={(id: string) => openEvent(id)}
+        onEventsPast={openEventsPast}
       />
     </FrontFrame>
     );
