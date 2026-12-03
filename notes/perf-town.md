@@ -82,4 +82,6 @@ roofs 0.7), the ground 2.3, the haze 1.15, the GL submit 1.1, the edge chips 0.8
 
 ## Fixes (each its own branch from main, numbers in `notes/pr-body-perf-town-<n>.md`)
 
-- [ ] perf-town-1: the boxes' plans kept while the camera stands still.
+- [x] perf-town-1 (`claude/perf-town-1`, pushed): the buildings' plans kept while the camera stands still. 1.3 to 1.9 ms a draw → 0.01;
+  our JS a frame at rest 13.2 → 11.6 ms at 4x, 3.29 → 2.65 at 1x; walking unchanged; 0 differences in 429 fresh-against-kept checks.
+  `notes/pr-body-perf-town-1.md`.
