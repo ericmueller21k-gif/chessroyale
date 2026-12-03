@@ -16,16 +16,10 @@ export const COIN_WORDS = {
   headsUpTitle: "Heads up",
   headsUp: "Everything in HunChess can be earned by playing. Buying coins only gets you there faster, and it helps pay for running the game.",
   dontShow: "Don't show this again",
-  notes:
-    "Everything in HunChess can be earned by playing. Coins and items are cosmetic and have no cash value. Please don't spend money you can't afford to lose. Every purchase helps pay for running HunChess, and we appreciate it.",
-  refundsTitle: "Refunds",
-  // (Review m2: 14 days from buying, not from the profile; the 2 item returns are for the account's whole life, Eric, Dec 2: "2 refunds
-  // per account".)
+  // (The coin pop-up's old notes (cosmetic, no cash value, refunds, a payment problem) moved to the Handbook and the terms: Eric, Dec 2,
+  // "all the text at the bottom ... just make it one line". COIN_WORDS.refunds stays: Purchases says it.)
   refunds:
     "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
-  problemTitle: "Something wrong with a payment?",
-  problem:
-    "Email support@hunchess.com with your order number and we'll make it right. Please ask us before filing a chargeback with your bank: each one costs us a fee, and we'll refund you faster anyway.",
   firstPurchase: "Your coins are in. Your refundable balance is always in your profile.",
   // TODO(payments PR 8): the stand-in checkout's words go with it (Coins.tsx FakeCheckout, the server's fakeCheckout and /api/buy/fake).
   fakeTitle: "Test checkout",
@@ -71,9 +65,8 @@ export const playLine = (coins: number): string => {
   return `or about ${n} ${n === 1 ? "game" : "games"} of play`;
 };
 
-/** Play to earn's line: about 140 coins an hour. */
-export const earnLine = (): string =>
-  `Every game you play earns coins, about ${PAYMENTS.screen.coinsPerGame * PAYMENTS.screen.gamesPerHour} an hour, and wins and top finishes earn more.`;
+/** Play to earn's one line (Eric, Dec 2, of the coin pop-up: "keep it clean"): about 140 coins an hour. */
+export const earnLine = (): string => `Play to earn about ${count(PAYMENTS.screen.coinsPerGame * PAYMENTS.screen.gamesPerHour)} coins an hour.`;
 
 /** A pack's price as its Buy shows it: always with cents ("$1.99", "$5.00"). */
 export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
@@ -121,6 +114,35 @@ export function packRows(status: BuyStatus | null): { pack: { id: string; coins:
   const added = status.packs.filter((x) => !PAYMENTS.packs.some((p) => p.id === x.id)).map((pack) => ({ pack, greyed: !!pack.line }));
   return [...known, ...added];
 }
+
+/**
+ * The coin pop-up's "Best value" (Eric, Dec 2: "we can even put like a best value type of thing"): the pack with the most coins per
+ * dollar among those on sale (the server's packs once it answers, this app's while it loads), never a hard-coded id; a tie goes to the
+ * bigger pack. Null with no packs.
+ */
+export function bestValue(packs: readonly { id: string; coins: number; cents: number }[]): string | null {
+  let best: { id: string; coins: number; cents: number } | null = null;
+  for (const p of packs) {
+    if (p.cents <= 0) continue;
+    const d = best ? p.coins * best.cents - best.coins * p.cents : 1;
+    if (d > 0 || (d === 0 && best && p.coins > best.coins)) best = p;
+  }
+  return best?.id ?? null;
+}
+
+/**
+ * A pack's "+N%" chip: how many more coins per dollar it gives than the pack giving the fewest, rounded; null under 2% (the smallest
+ * pack, or one barely better), so no chip says "+0%" or "+1%".
+ */
+export function morePercent(pack: { coins: number; cents: number }, packs: readonly { coins: number; cents: number }[]): number | null {
+  const rates = packs.filter((p) => p.cents > 0).map((p) => p.coins / p.cents);
+  if (!rates.length || pack.cents <= 0) return null;
+  const n = Math.round((pack.coins / pack.cents / Math.min(...rates) - 1) * 100);
+  return n >= 2 ? n : null;
+}
+
+/** How many coins a pack's picture stacks (its size at a glance): 1 to 6, growing with the coins. */
+export const pileSize = (coins: number): number => (coins >= 5000 ? 6 : coins >= 2000 ? 4 : coins >= 1000 ? 3 : coins >= 500 ? 2 : 1);
 
 /** A held tap is posted at most once a minute from here too (the server counts one a minute anyway). */
 let lastHeldTap = -Infinity;

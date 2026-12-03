@@ -61,7 +61,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   purchases come next; who may buy coins is decided on the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "Everything in the shop is 50% off during beta." (from `SHOP.discount`). Then the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
-  Then the **cards** (2 a row on a phone, the page scrolls; 4 on a computer): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
+  Then the **cards** (2 a row on a phone, the page scrolls; on a computer 5 a row where their room is 540 px or more, a step smaller, else 4: Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
   Gift Crate (`WinterCrateArt`), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
   (`SHOP.discount`, 0.5; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
   and the bundle, the full price struck through beside the discounted one; at 0 no ribbons and no strike. **Limited items**
@@ -147,8 +147,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:
   [2026-11-01-rides-v2.md](../decisions/2026-11-01-rides-v2.md)): items in the `ride` slot, one at a time, that your pawn sits on,
-  all Mythic, with a color, a purity and shine like every item: **Riding Chirp**, **Moon's Ride**, and (Nov 1) **Hollow's Bulb** (two
-  colors: the glass and its glow), **Brush Ride**, **Alfil's Howdah**, **Balloon Pup**, **Big Boy's Buggy**, **Boingo's Pogo**, **Paper
+  all Mythic, with a color, a purity and shine like every item: **Riding Chirp**, **Moon's Ride**, and (Nov 1) **Hollow's Smog** (id `hollow-bulb`; two
+  colors: the smoke, always dark, and its glints; the bulb until Nov 28, redrawn as a small cloud of his board smoke:
+  [2026-11-28-hollow-ride-smoke.md](../decisions/2026-11-28-hollow-ride-smoke.md)), **Brush Ride**, **Alfil's Howdah**, **Balloon Pup**, **Big Boy's Buggy**, **Boingo's Pogo**, **Paper
   Crane**, **Candy Cane Sled**, **Giraffe Gallop**, **Puddles's Mower**, **Sawyer's Dozer**, **Rodeo Bull**, **Cheetah Shoes** (Dash's, in his crate since Nov 3:
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
@@ -159,7 +160,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `summary.md`, `views-summary.md` and `trail-summary.md` there have the artist's notes; Nov 1; Moon's Ride redrawn as a rounded star Nov 17, from `out/star-ride/`, its id kept; the same day its pawn sunk into a hollowed-out seat, cut 70, and the edge round the seat curved so nothing beside the pawn is cut straight; then the star drawn once, behind the pawn, which a ride's `pose.hide` clips below the seat's lip: nothing of a ride's drawing over the pawn, [2026-11-17-star-seat-one-layer.md](../decisions/2026-11-17-star-seat-one-layer.md)) into
   `components/rides/` (`kit.ts`: the types; `load.ts`: each drawing its own chunk, loaded when a ride is drawn, Nov 1: town-square.md,
   "Rides"); only their import lines changed and the `!`s the app's typecheck asks for, and
-  Hollow's Bulb's green cord was taken out of every view by hand (Eric, Nov 1: "we don't really need that"). The old cat, `hollow-steed`, isn't one. Each is a `Back` and a `Front` with the pawn
+  The old cat, `hollow-steed`, isn't one. Each is a `Back` and a `Front` with the pawn
   between them, raised onto its seat, maybe tilted and hidden below the seat (`pose`), and two animations: `idle` and `move` (one
   square of the town's walk): its side; all also have `views` (its back, walking up the screen, and its front, walking
   down) and a `trail` mark (town-square.md, "Rides"). Drawn: the locker's tile (`ItemArt`: the ride with a white pawn on it), the
@@ -175,7 +176,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   queue's and Squads' cards, the boss stage, the town's person card, and the public profile's Equipped Cosmetics row (four tiles at
   most; its View all lists the ride). Changing a ride's drawing or the paint (`item-paint.tsx`): `npx tsx scripts/measure-rides.ts`
   (the town's cells for it; a test fails until it's run).
-- **A boss's crate, sold inside the boss's home** (Nov 2, round 1: Babur's and Puddles'; since, Alfil's, Big Boy's, Timber's, Dash's and, Nov 3, Hollow's with Hollow's Bulb, shown to everyone; Nov 4, Wrangler's with Pen Pony and Grex's with Giraffe Gallop, everyone's; Nov 5, Ginger's with the Candy Cane Sled, everyone's (its id `boss-gingerbread`: his boss id is also the Gingerbread Man skin's item id, and nothing confuses the two), and Folio's with the Paper Crane, everyone's; Nov 6, Smudgy's with the Brush Ride and Boingo's with Boingo's Pogo, everyone's; Nov 23, Birdie's with Birdie's Train, admins first as he is, on his bar since the same day; town-square.md, "Inside a shop"): the
+- **A boss's crate, sold inside the boss's home** (Nov 2, round 1: Babur's and Puddles'; since, Alfil's, Big Boy's, Timber's, Dash's and, Nov 3, Hollow's with Hollow's Bulb (Hollow's Smog since Nov 28), shown to everyone; Nov 4, Wrangler's with Pen Pony and Grex's with Giraffe Gallop, everyone's; Nov 5, Ginger's with the Candy Cane Sled, everyone's (its id `boss-gingerbread`: his boss id is also the Gingerbread Man skin's item id, and nothing confuses the two), and Folio's with the Paper Crane, everyone's; Nov 6, Smudgy's with the Brush Ride and Boingo's with Boingo's Pogo, everyone's; Nov 23, Birdie's with Birdie's Train, admins first as he is, on his bar since the same day; town-square.md, "Inside a shop"): the
   Shopkeeper's card shows the crate, its prizes (the boss's ride first), its price (`BOSS_CRATE_PRICE` in core's settings: 3 of the boss's
   tokens, or 1 token and 1 crate key) and what you have. Since round 2 (below) buying is real.
 - **Boss tokens, crate keys and buying a boss crate** (Nov 2, round 2; [2026-11-02-boss-tokens.md](../decisions/2026-11-02-boss-tokens.md);
@@ -315,7 +316,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `equipItem`, and shows them worn in `publicProfile`, `looksOf` and `duelEntrant` (a worn copy of an item they've since
   really got shows the purest real one). Deleting ignores them and buying goes by what's really owned. A new item in `ITEM_DEFS` or a new worn shop slot is covered with no change; a new catalog
   needs its line in `admin-copies.ts`. Chat packs are left out
-  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All).
+  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All). Dec 2: the six slot tabs stay on one row at 360 px (4 px side padding; check in `e2e/shop.spec.ts`, [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md)).
 - **Rare frames and the item preview** (Nov 27; [2026-11-27-rare-frames-preview.md](../decisions/2026-11-27-rare-frames-preview.md)):
   Legendary tiles wear a gold frame, Mythic a diamond one (`ITEM_FRAMES`, `frameClass` in settings.ts), in the locker and a crate's lists.
   A locker tile's magnifier (`.locker-peek`; the tile's tap still wears it) or a crate's item row opens `ItemPreview` (Crates.tsx): your
@@ -325,14 +326,16 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 
 - **The crate opening** (Nov 24; [2026-11-24-crate-open-build.md](../decisions/2026-11-24-crate-open-build.md); `crate-open/`): every
   crate opens the same way (its page's Open, the Welcome Crate, a boss crate's "Open now" in its shop, Boingo's claw machine), on its own
-  layer over the screen it came from (`OpenLayer`): the whole phone screen, or a computer's middle column, top to bottom, on a blue-black
+  layer over the screen it came from (`OpenLayer`): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
+  window as a computer's is, up to 1.8: Dec 2), or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening
   over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). A crate's
   page doesn't draw its odds again under it (`CrateOdds`, memoized); the stage reads its sizes before its animations exist and its
   light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
-  down only on a short window). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  down only on a short window). The stage's middle line (the strip's, `STAGE_FOCUS`) stands on the layer's middle, its top under the title and the box's foot
+  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
   holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; the first strip only, silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.

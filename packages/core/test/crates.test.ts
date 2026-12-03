@@ -462,7 +462,7 @@ describe("rides (Oct 31)", () => {
     expect(rides.map((d) => [d.id, d.name, d.tier])).toEqual([
       ["riding-chirp", "Riding Chirp", "mythic"],
       ["moon-ride", "Moon's Ride", "mythic"],
-      ["hollow-bulb", "Hollow's Bulb", "mythic"],
+      ["hollow-bulb", "Hollow's Smog", "mythic"],
       ["smudgy-brush", "Brush Ride", "mythic"],
       ["alfil-howdah", "Alfil's Howdah", "mythic"],
       ["balloon-pup", "Balloon Pup", "mythic"],
@@ -482,7 +482,7 @@ describe("rides (Oct 31)", () => {
     for (const d of rides) {
       expect(CRATES.some((c) => c.items.includes(d.id)), d.id).toBe(false);
       for (const c of CRATES) expect(itemChance(c, d.id)).toBe(0);
-      // (One color, but Hollow's Bulb: its glow is the second, as drawn.)
+      // (One color, but Hollow's Smog: its glow is the second, as drawn.)
       expect(d.colors).toBe(d.id === "hollow-bulb" ? 2 : undefined);
       expect(d.faceLayer).toBeUndefined();
     }

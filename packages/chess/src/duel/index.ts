@@ -4,6 +4,7 @@
  * bot game by the same rules). Import from "@chessroyale/chess/duel".
  */
 export * from "./rules.ts";
+export * from "./bot-draw.ts";
 export * from "./protocol.ts";
 export * from "./judge.ts";
 export { isTheory, theoryInfo, theoryPlies } from "../theory.ts";

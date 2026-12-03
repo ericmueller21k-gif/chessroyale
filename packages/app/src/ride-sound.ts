@@ -6,8 +6,8 @@
  *
  * A `steps` ride (the pogo; Eric, Nov 15: "every time ... you go from one square to the next, it should be a boing"): each step your
  * walker begins (`rideStep`, its step event: no work on the frames between) plays the next of its file's boings as its own one-shot,
- * on the audio clock at the step's hop (`on`: its take-off or landing, from the ride's move frames, which play once a step), so they
- * overlap freely. No fade, no timer: standing, no steps, so nothing.
+ * on the audio clock at the step's hop (`on`: its take-off or landing, from the ride's move frames, which play once a step; or the step's
+ * start, for a sound that spans the step), so they overlap freely. No fade, no timer: standing, no steps, so nothing.
  *
  * A `loop` ride (the dozer): one loop at a time (`/sounds/rides/<id>.wav`: one loop of exactly 1 s with 0.1 s of itself either side).
  * A `synth` loop (Birdie's Train, Nov 23) has no file: its samples are made in code as its boss's sounds are (`SYNTHS`), when the town
@@ -135,7 +135,7 @@ const hops = new Map<string, number>();
  * frames play once a step, their times scaled to it (render.ts `drawRider`, rides.ts `moveIndex`). Read from its side view (its back
  * and front share its times and hop). A ride with no lifted frame: the step's start.
  */
-export function rideHop(id: string, on: RideStepSound["on"]): number {
+export function rideHop(id: string, on: "takeoff" | "landing"): number {
   const key = `${id}:${on}`;
   let h = hops.get(key);
   if (h !== undefined) return h;
@@ -171,7 +171,7 @@ export function rideStep(item: string | null | undefined, at: number, stepMs: nu
   const buf = buffers.get(id);
   if (!buf) return warmRideSound(id);
   const { ctx } = bus;
-  const when = ctx.currentTime + Math.max(0, at + rideHop(id, s.on) * stepMs - clock()) / 1000;
+  const when = ctx.currentTime + Math.max(0, at + (s.on === "start" ? 0 : rideHop(id, s.on)) * stepMs - clock()) / 1000;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const gain = ctx.createGain();

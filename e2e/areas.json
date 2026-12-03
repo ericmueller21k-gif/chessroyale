@@ -23,6 +23,7 @@
       "packages/server/src/ranked.ts",
       "e2e/helpers.ts",
       "e2e/boss-battle.ts",
+      "e2e/viewports.ts",
       "packages/app/src/net.ts",
       "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
@@ -43,7 +44,7 @@
   "full": [
     "package.json",
     "package-lock.json",
-    "packages/server/src/e2e-sql.ts", "packages/server/src/purchases.ts",
+    "packages/server/src/e2e-sql.ts", "packages/server/src/purchases.ts", "packages/server/src/identity.ts",
     "packages/*/package.json",
     "tsconfig.base.json",
     "e2e/tsconfig.json",
@@ -53,10 +54,12 @@
     "wrangler.jsonc",
     "e2e/helpers.ts",
     "e2e/boss-battle.ts",
+    "e2e/viewports.ts",
     "packages/core/src/**",
     "packages/chess/src/runner.ts",
     "packages/chess/src/runner-tools.ts",
     "packages/app/src/lazy.tsx",
+    "packages/app/src/media.ts",
     "packages/app/src/lazy-game.ts",
     "packages/app/src/shell.ts",
     "packages/app/src/loadbar.ts",
@@ -687,7 +690,7 @@
         "e2e/eval-bar.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/match-screen.spec.ts",
-        "e2e/panel.spec.ts"
+        "e2e/panel.spec.ts", "e2e/xp.spec.ts", "e2e/boss-result.spec.ts", "e2e/boss-review.spec.ts", "e2e/resign.spec.ts"
       ]
     },
     "a computer's board size, every game screen (board-size.css)": {
@@ -824,6 +827,7 @@
         "packages/app/src/sound-worker.ts",
         "packages/app/src/piece-sounds.ts",
         "packages/app/src/move-sound.ts",
+        "packages/app/src/menu-sounds.ts",
         "packages/app/public/sounds/**"
       ],
       "specs": ["e2e/piece-sounds.spec.ts", "e2e/sound.spec.ts"]

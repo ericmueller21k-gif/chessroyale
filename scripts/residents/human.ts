@@ -42,7 +42,8 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
 export interface HumanWork {
   start(kind: "price" | "deep"): Promise<void>;
   price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
-  deep(ask: DeepAsk): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]> }>;
+  /** (`topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */
+  deep(ask: DeepAsk): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }>;
   reset(what: "maia" | "deep" | "all"): void;
 }
 

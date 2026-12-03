@@ -515,22 +515,25 @@ test.describe("your account not loading (Nov 20)", () => {
 });
 
 /**
- * Buying coins (payments PR 7, Dec 2; screens/Coins.tsx, docs/decisions/2026-12-02-coin-screen.md): the coin count in the shop opens
- * the coin screen; its heads-up comes first each time until "Don't show this again" is ticked, then never; the packs greyed by the
+ * Buying coins (payments PR 7, Dec 2; screens/Coins.tsx, docs/decisions/2026-12-02-coin-screen.md, 2026-12-02-coin-shop-popup.md): the
+ * coin count in the shop opens the coin pop-up over the shop (its ✕, Escape and Back close it; Best value on the computed pack; one bottom
+ * line: the Handbook's Refunds and Purchases); its heads-up comes first each time until "Don't show this again" is ticked, then never; the packs greyed by the
  * server's lines (a tap shows the line); the band question at the first Buy, the stand-in checkout (Stripe's page until PR 8), the
  * first purchase's one-time pop-up; and your profile's "Total coins N · Refundable N", which opens Purchases with each order number.
  */
-test("buying coins: the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
+test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value computed, the bottom line's two links, the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
   test.setTimeout(90_000);
   await asSignedIn(page, "coins");
   await page.goto("/shop");
   const pill = page.locator(".shop-coins-buy");
   const before = Number((await pill.innerText()).replace(/\D/g, ""));
   const headsUp = page.locator(".coin-heads-up");
-  // Not now: back to the shop; asked again next time.
+  const layer = page.getByTestId("coins-layer");
+  // Not now: the pop-up closes, the shop as it was; asked again next time.
   await pill.click();
   await expect(headsUp).toContainText("Everything in HunChess can be earned by playing.");
   await headsUp.getByRole("button", { name: "Not now" }).click();
+  await expect(layer).toHaveCount(0);
   await expect(page.locator(".screen.shop")).toBeVisible();
   await pill.click();
   await expect(headsUp).toBeVisible();
@@ -546,6 +549,53 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
   await expect(headsUp).toHaveCount(0);
   await expect(packs.first()).toContainText("or about 6 games of play");
+  // A pop-up over the shop, never a page of its own (Eric, Dec 2): the shop stays under it, the address too.
+  await expect(layer).toBeVisible();
+  await expect(page.locator(".screen.shop")).toBeAttached();
+  expect(new URL(page.url()).pathname).toBe("/shop");
+  // Best value: the most coins per dollar (6,000 for $49.99 today), with its ribbon; the chips computed too.
+  await expect(page.locator(".coins-pack.best")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-6000");
+  await expect(page.locator(".coins-pack.best .coins-ribbon")).toHaveText("BEST VALUE");
+  await expect(page.locator(".coins-pack[data-pack='coins-520'] .coins-more")).toHaveText("+4%");
+  await expect(page.locator(".coins-pack[data-pack='coins-200'] .coins-more")).toHaveCount(0);
+  // Nothing overlaps on any phone width (320 to 430 px): each card's coins, words and price apart and inside its card.
+  const size = page.viewportSize()!;
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const clashes = await page.locator(".coins-pack").evaluateAll((cards) =>
+      cards.flatMap((card) => {
+        const c = card.getBoundingClientRect();
+        const parts = [".coins-pile", ".coins-pack-text", ".coins-buy"].map((s) => card.querySelector(s)!.getBoundingClientRect());
+        const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+        const inside = (a: DOMRect) => a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && a.top >= c.top - 0.5 && a.bottom <= c.bottom + 0.5;
+        const bad = [!apart(parts[0]!, parts[1]!), !apart(parts[1]!, parts[2]!), !apart(parts[0]!, parts[2]!), ...parts.map((p) => !inside(p))];
+        return bad.some(Boolean) ? [card.getAttribute("data-pack")] : [];
+      }),
+    );
+    expect(clashes, `${width} px`).toEqual([]);
+  }
+  await page.setViewportSize(size);
+  // ✕, Escape and the back gesture each close it, and the shop stays.
+  await layer.getByRole("button", { name: "Close" }).click();
+  await expect(layer).toHaveCount(0);
+  await pill.click();
+  await expect(layer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(layer).toHaveCount(0);
+  await pill.click();
+  await expect(layer).toBeVisible();
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator(".screen.shop")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/shop");
+  // The bottom line's Your purchases: the Purchases sheet over the pop-up; its ✕ back to the pop-up.
+  await pill.click();
+  await layer.locator(".coins-purchases-link").click();
+  await expect(page.locator(".purchases-sheet")).toBeVisible();
+  await page.locator(".purchases-sheet").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".purchases-sheet")).toHaveCount(0);
+  await expect(layer).toBeVisible();
 
   // The band question, then the stand-in checkout, then the one-time pop-up.
   await packs.first().locator(".coins-buy").click();
@@ -559,7 +609,7 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await checkout.getByRole("button", { name: "Pay $1.99" }).click();
   await expect(page.locator(".coin-first")).toContainText("Your coins are in. Your refundable balance is always in your profile.");
   await page.locator(".coin-first").getByRole("button", { name: "OK" }).click();
-  const shown = () => page.locator(".coins-page .shop-coins").innerText().then((t) => Number(t.replace(/\D/g, "")));
+  const shown = () => page.locator(".coins-count").innerText().then((t) => Number(t.replace(/\D/g, "")));
   await expect.poll(shown).toBe(before + 200);
   // A second purchase: no pop-up.
   await packs.nth(1).locator(".coins-buy").click();
@@ -589,7 +639,7 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
     }),
   );
   const box = await page.locator(".coins-packs").boundingBox();
-  await page.locator(".coins-page .fd-back").click();
+  await layer.getByRole("button", { name: "Close" }).click();
   await pill.click();
   await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
@@ -617,13 +667,15 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
       },
     }),
   );
-  await page.locator(".coins-page .fd-back").click();
+  await layer.getByRole("button", { name: "Close" }).click();
   await pill.click();
   const firstPack = page.locator(".coins-pack[data-pack='coins-200']");
   await expect(firstPack).toContainText("250 coins");
   await expect(firstPack.locator(".coins-buy")).toHaveText("$2.49");
   await expect(page.locator(".coins-pack.greyed")).toHaveCount(1);
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
+  // (Best value from the packs on sale: the server dropped 6,000, so it's the 2,300.)
+  await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-2300");
   expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
   await firstPack.locator(".coins-buy").click();
   await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
@@ -632,6 +684,10 @@ test("buying coins: the heads-up until ticked away, packs greyed by the server's
   await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
   await expect(page.locator(".coins-lead")).toHaveText("That coin pack isn't sold.");
   await page.unroute("**/api/buy");
+  // The bottom line's Refunds and chargebacks: the Handbook at its Refunds chapter.
+  await layer.locator(".coins-refunds-link").click();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator("#hb-refunds")).toBeInViewport();
 
   // The profile's line, and Purchases with each order number.
   await page.goto("/profile");

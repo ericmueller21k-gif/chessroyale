@@ -133,6 +133,53 @@ test("boss raid (solo): you against a boss from the starting position (Eric, Oct
   await expect(page.locator(".results h1")).toHaveText({ crowd: "Victory!", boss: "Defeat", draw: "A draw" }[end.result as "crowd" | "boss" | "draw"]);
 });
 
+test("the God King plays a move on a computer: the side menu, the board and the dock keep their boxes through his cut-in, no page scrollbar (Eric, Dec 2)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "desktop", "a computer's frame (the side menu beside the match)");
+  // (Eric's window, about 2000 px wide: the side menu's labels show, so its column is the widest it gets.)
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/?debug&clock=60&boss=1600");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 40_000 }).toBe("play");
+  const king = page.getByRole("button", { name: /God King: tap to summon/ });
+  await expect(king).toBeEnabled({ timeout: 10_000 });
+  // Every frame from here: the boxes, the page's scroll size, and whether his cut-in shows.
+  await page.evaluate(() => {
+    const w = window as any;
+    const box = (sel: string) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}` : "none";
+    };
+    w.__shift = [];
+    const tick = () => {
+      const de = document.documentElement;
+      w.__shift.push({
+        boxes: `menu ${box(".gm-frame > .fd-side")} board ${box(".hb-board")} dock ${box(".boss-dock")}`,
+        scroll: de.scrollWidth > de.clientWidth || de.scrollHeight > de.clientHeight,
+        cut: !!document.querySelector(".king-cut"),
+        kind: w.match?.phase.kind,
+      });
+      if (w.__shift.length < 3000) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await king.click();
+  await page.getByRole("menuitem", { name: /Play move/ }).click();
+  // (His cut-in banner itself: his sword in the dock is labeled "The God King plays the move" too, and on a busy machine both show at once.)
+  await expect(page.getByRole("alert", { name: /^The God King plays / })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".king-cut")).toHaveCount(0, { timeout: 10_000 });
+  // Through the boss's reply, back to your move.
+  await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
+  await page.waitForTimeout(300);
+  const s: { boxes: string; scroll: boolean; cut: boolean; kind: string }[] = await page.evaluate(() => (window as any).__shift);
+  expect(s.some((x) => x.cut)).toBe(true);
+  const before = s[0]!.boxes;
+  expect(before).not.toContain("none");
+  // (The reveal his move plays in drew other columns than the battle's other screens, Dec 2: the whole page moved as it came in.)
+  expect([...new Set(s.filter((x) => x.boxes !== before).map((x) => `${x.kind}${x.cut ? " (cut-in)" : ""}: ${x.boxes}`))]).toEqual([]);
+  expect(s.filter((x) => x.scroll).length).toBe(0);
+});
+
 test("boss raid alone flows like a chess site: your move is played, the boss replies, your turn (no reveal, no ring, no countdown)", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");

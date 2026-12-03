@@ -822,7 +822,7 @@ export async function quickTap(page: Page, x: number, y: number) {
  * What `__townAt` finds in the street town: a boss or a home (by its id), the Colosseum, a statue, a table, a bot (by its index), a player,
  * or a square (`[c, r]`: "tap-square", the point of it a tap reaches; "square", its middle).
  */
-export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square";
+export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square" | "shop";
 /** A thing's id for `__townAt`: a home's or a boss's id, an index, a player's uid or a square. */
 export type TownId = string | number | readonly [number, number];
 
@@ -995,7 +995,7 @@ export const NAME_BAR_PX = 34;
 export const boardTarget = (s: RealScreen) => s.height - 2 * NAME_BAR_PX - 40;
 
 /** A window on a real screen: its size and device scale, a computer's mouse. */
-export const realScreenContext = (browser: import("@playwright/test").Browser, s: RealScreen) =>
+export const realScreenContext = (browser: import("@playwright/test").Browser, s: { width: number; height: number; scale: number }) =>
   browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: false, hasTouch: false });
 
 /**
@@ -1056,7 +1056,9 @@ export async function endGaps(page: Page, root: string) {
     const gaps = items.slice(1).map((e, i) => ({ between: `${name(items[i]!)} → ${name(e)}`, px: e.getBoundingClientRect().top - items[i]!.getBoundingClientRect().bottom }));
     const spread = [top, ...top.querySelectorAll(".es-rewards")].map((e) => getComputedStyle(e).justifyContent).filter((j) => /space-|stretch/.test(j));
     const grow = items.filter((e) => Number(getComputedStyle(e).flexGrow) > 0 && !e.classList.contains("results-review")).map(name);
-    return { token: parseFloat(getComputedStyle(top).rowGap) * (parseFloat(getComputedStyle(top).zoom) || 1), gaps, spread, grow };
+    // (The zoom it's drawn at, its parents' included (`currentCSSZoom`): the 1 v 1's panel is zoomed on a tall window, Dec 2.)
+    const zoom = (top as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? (parseFloat(getComputedStyle(top).zoom) || 1);
+    return { token: parseFloat(getComputedStyle(top).rowGap) * zoom, gaps, spread, grow };
   }, root);
 }
 

@@ -20,7 +20,7 @@ import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -132,7 +132,7 @@ export function WatchScreen({
   const spectating = !!you?.out;
   const powerRow = fifty ? <LockedPowerRow match={match} /> : null;
   return (
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}`}>
+    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`}>
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
@@ -674,7 +674,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   }, [match, mine, still, landed, grow, slots]);
 
   return (
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
+    // (A boss battle's reveal, the God King's move and his Last Stand among it, takes the battle's shared frame like every other screen of it
+    // (bossFramed, game.ts): without it its columns had other sizes and the whole page moved as it came in. Eric, Dec 2.)
+    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
       {hud}
       <div class={`board-area${stand && ts >= LAST_STAND.crashAt && ts < LAST_STAND.crashAt + 450 ? " ls-shake" : ""}`}>
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}

@@ -47,8 +47,8 @@ function DraftList() {
       <h4>To decide before it's final (admins only)</h4>
       <ol>
         <li>
-          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, and a phone number for
-          Contact, which Canada's provinces ask a seller online to give (Eric).
+          <strong>Who runs HunChess:</strong> HunChess LLC (decided Nov 30); still its postal address, a P.O. box, for the privacy
+          policy (Eric). Contact gives only the email address: no postal address or phone before launch (Eric, Dec 2).
         </li>
         <li>
           <strong>The contact address:</strong> {CONTACT}, one address for everything (Eric, Oct 17). It has to reach a real
@@ -68,8 +68,7 @@ function DraftList() {
         </li>
         <li>
           <strong>Real-money purchases:</strong> none sold yet. Buying coins, the refund policy, prices and Contact are written (Dec 2).
-          Before purchases open: Stripe's email receipts on, and
-          Quebec: coin packs aren't sold there until these pages and the coin screen are in French (Eric's OK; the decision of Dec 2).
+          Before purchases open: Stripe's email receipts on. No French pages for Quebec before launch (Eric, Dec 2).
         </li>
         <li>
           <strong>EU and UK players:</strong> the legal bases are below ("Why we're allowed to"); transfers under the Standard
@@ -78,7 +77,9 @@ function DraftList() {
         </li>
         <li>
           <strong>How long fair-play records are kept:</strong> as each item below says; a ban's record, with its hashed email or
-          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30).
+          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30). An account
+          deleted while in review or pooled keeps its hashed identities and browser identifiers until a person decides it, or{" "}
+          {FAIRPLAY.deletedKeepDays} days at most (decided Dec 2).
         </li>
       </ol>
     </>
@@ -202,7 +203,9 @@ export function Privacy() {
             with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years, under
             one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
             chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
-            {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it.
+            {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. From the closing
+            until {PAYMENTS.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id. A hash can't be turned back into the
+            address, and we use it only to stop a new account made with either from buying coins after those chargebacks.
           </>
         }
       />
@@ -242,8 +245,8 @@ export function Privacy() {
             Each online match's moves and how they compare with strong play, a fair-play score, and the same for your boss battles.
             For ranked 1 v 1, how your moves compare with the way players at your level usually play, and your hidden rating over
             your recent games. How many times you switched away from the game while it was your move. Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
-            your browser, with the accounts that played online with it. If you're banned, a fingerprint of your email or Google id, so
-            a new account made with it is banned too.
+            your browser, with the accounts that played online with it. If you're banned, or while we look into your account, a
+            fingerprint of your email or Google id, so a new account made with it can't be used to get around our decision.
           </p>
         }
         why="to keep matches, boss battles and the Battle Tower fair. A report or a flag never bans anyone by itself, and borderline cases go to a person."
@@ -395,8 +398,10 @@ export function Privacy() {
           the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
-          <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
-          email or Google id and the browser identifiers stay, so a new account can't get around it.
+          <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
+          email or Google id and the browser identifiers stay, so a new account can't get around it. If it's banned, they stay as long
+          as the ban does. If we were still looking into it, the fingerprint and the browser identifiers are deleted when we decide, or{" "}
+          {FAIRPLAY.deletedKeepDays} days after you deleted your account if that comes first.
         </li>
         <li>
           <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and
@@ -509,8 +514,9 @@ export function Terms() {
         </li>
         <li>
           A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
-          {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. Questions
-          about a closed account go to <Mail />.
+          {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. From the
+          closing until {PAYMENTS.closed.barYears} years after that, a new account made with the same email address or Google account can play but
+          can't buy coins. Questions about a closed account go to <Mail />.
         </li>
       </ul>
 
@@ -590,8 +596,8 @@ export function Terms() {
 }
 
 /**
- * Contact (payments PR 11, Dec 2): the one address, what to put in an email, and who we are. The postal address and phone are Eric's
- * to give (`<Blank>`; never his home address or cell: the repo is public). Canada's provinces ask a seller online for both.
+ * Contact (payments PR 11, Dec 2): the one address, what to put in an email, and who we are. Email only (Eric, Dec 2: no postal address
+ * or phone before launch; docs/decisions/2026-12-02-canada-later.md).
  */
 export function Contact() {
   return (
@@ -611,9 +617,7 @@ export function Contact() {
           <strong>Never send</strong> your card number or a sign-in code. We'll never ask for them.
         </li>
       </ul>
-      <p>
-        HunChess LLC, <Blank>postal address</Blank>, <Blank>phone</Blank>.
-      </p>
+      <p>HunChess is run by HunChess LLC.</p>
     </>
   );
 }
