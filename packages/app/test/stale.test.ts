@@ -168,6 +168,25 @@ describe("a file that failed with no deploy (a dropped connection; main's run 45
     expect((await stale()).takePlace("raid")).toBe(true);
   });
 
+  it("a second failure on the same build on a screen with no place (on the way into a match from home, Dec 3): no reload; the screen says so", async () => {
+    const reloads = tab(false, "/");
+    const { chunkFailed } = await stale();
+    expect(await chunkFailed(1, async () => "same")).toBe(false);
+    expect(await chunkFailed(2, async () => "same")).toBe(false);
+    expect(reloads.n).toBe(0);
+  });
+
+  it("the player's Try again (reloadOnTap) loads the page again at once, keeping its place, even within the minute", async () => {
+    const reloads = tab(false, "/");
+    reloads.storage.set("brc.staleReloadAt", String(Date.now()));
+    const { reloadForStaleChunk, reloadOnTap, setPlace } = await stale();
+    expect(reloadForStaleChunk(), "on its own: not again within the minute").toBe(false);
+    setPlace(() => ({ raid: true }));
+    reloadOnTap();
+    expect(reloads.n).toBe(1);
+    expect((await stale()).takePlace("raid")).toBe(true);
+  });
+
   it("failures together ask the server once", async () => {
     tab();
     const { chunkFailed } = await stale();

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
 import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
-import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove, expectSameBoxes } from "./helpers.ts";
+import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, showSoloCoins, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * XP and levels on the end screen (Eric, Nov 9: "after a game, it shows your meter bar and then it shows it like moving. I don't want it
@@ -104,8 +104,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
   await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
-  // Its coins (PLAY_COINS, Nov 25), paid with its XP by the server: 12 counted minutes' 22 play coins; a solo win pays no bonus.
-  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(22);
+  // Its coins: none, a game on your device (SOLO_PAY, Eric's option 2, Dec 3; until then 12 counted minutes' 22 play coins), and the strip
+  // says why.
+  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(0);
+  await expect(page.getByTestId("es-coin-strip").getByTestId("es-cs-why")).toHaveText("Games on your device don't earn coins.");
   // (Never the minutes, Eric, Nov 9: "we dont want players to know they could just stall to get more XP"; the total counts them.)
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win +50");
   await expect(page.locator(".es-earned-xp .es-parts")).not.toContainText("min");
@@ -243,16 +245,18 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const page = await ctx.newPage();
     await sampleCoins(page);
     await page.addInitScript(() => ((window as any).__soundLog = []));
-    // (A won Boss alone game counted as 12 minutes: 22 play coins; a solo win pays no bonus.)
+    // (A won Boss alone game counted as 12 minutes, shown as paying 22 play coins: since Dec 3 a game on your device pays none, so the
+    // grant's coins are put in its answer for the strip's own checks: showSoloCoins.)
+    await showSoloCoins(page, 22);
     await page.goto("/?debug&pace=quick&win=1&boss=gingerbread&xpgame=12&quests=squad-up,fifty-fifty,regular");
     await bossAloneFromHome(page);
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
     await submitMove(page, "h5f7");
     await expect(rewards(page)).toHaveAttribute("data-es", "done", { timeout: 120_000 });
     const strip = page.getByTestId("es-coin-strip");
-    // The grant's number: the account's coins (the server's), the strip's total, its parts (never the minutes) and the day.
+    // The grant's number: the strip's total, its parts (never the minutes) and the day. (The account's coins: the server's, none.)
     const paid = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins);
-    expect(paid, s.at).toBe(22);
+    expect(paid, s.at).toBe(0);
     await expect(strip).toHaveAttribute("data-total", "22");
     await expect(strip).toHaveAttribute("aria-label", "+22 coins");
     await expect(strip).toHaveAttribute("data-cs", "done");

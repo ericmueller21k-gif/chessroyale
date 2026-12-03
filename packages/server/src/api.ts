@@ -5,8 +5,7 @@ import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
 import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
-import { NAME_NOT_ALLOWED, NAME_RESERVED, isBlockedText, isReservedName } from "./text-filter.ts";
-import { chatNoticeSeen } from "./chat-mod.ts";
+import { NAME_HELD, chatNoticeSeen } from "./chat-mod.ts";
 import { pointsBackSeen } from "./rank-protection.ts";
 import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
@@ -32,6 +31,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
+  checkName,
   buyItem,
   cleanEmail,
   createGuest,
@@ -734,16 +734,21 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me" && request.method === "PATCH") {
     if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: "Guests play under the default name and icon." }, 403);
     const body = (await request.json().catch(() => ({}))) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
-    // (A name with a slur or a hate term in it: text-filter.ts.)
-    if (typeof body.name === "string" && isBlockedText(String(body.name).slice(0, 64))) return json({ message: NAME_NOT_ALLOWED }, 400);
-    // ("HunChess" in a name: staff only, Eric Nov 27.)
-    if (typeof body.name === "string" && isReservedName(String(body.name).slice(0, 64)) && !admins(current)) return json({ message: NAME_RESERVED }, 400);
+    // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
+    if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
+    // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
+    // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
+    const staff = admins(current);
+    if (typeof body.name === "string") {
+      const c = checkName(body.name.slice(0, 64), staff);
+      if ("message" in c) return json({ message: c.message }, 400);
+    }
     if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: "Pick white or black." }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
     // (The email choices, Dec 2: a signed-in account's, either or both.)
     const e = body.emails;
     if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
-    const updated = await updateProfile(sql, current.id, body);
+    const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
   }
@@ -1125,7 +1130,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
   // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
   // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
-  // counts for no Welcome Crate). Answers {ok, xp}.
+  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays no coins and leaves its level rewards owed for the next
+  // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await request.json().catch(() => null)) as
       | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
@@ -1166,6 +1172,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
             unchecked: !checked,
           },
           cap: "solo",
+          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), no coins and its levels wait. A Battle Tower floor too, until its
+          // floors are played in a room: `tower` is the device's word as much as the rest.)
+          soloPay: "device",
           signedInOnly: signInRequired(env),
           now,
           paused: isPaused(env, "rewards", now),

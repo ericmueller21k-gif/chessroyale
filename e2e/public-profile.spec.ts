@@ -793,9 +793,9 @@ test("your own page: from your pawn, today's profile with View public profile at
 });
 
 test("an admin's ?rank= shows on their own public page, as on their profile", { tag: "@phone-only" }, async ({ page }) => {
-  await named(page, "Rank Admin");
+  await named(page, "Rank Tester");
   await page.goto("/?rank=gold-3");
-  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Admin");
+  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Tester");
   await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await page.getByRole("button", { name: "View public profile" }).click();
   await expect(page.locator(".pp-tier")).toHaveText("Gold III");

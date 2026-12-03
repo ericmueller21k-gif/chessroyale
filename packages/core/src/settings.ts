@@ -3536,6 +3536,12 @@ export const APP_CACHE = {
    * deploy (another build: the page loads again) from a dropped connection (the same build, or no answer: the load just fails).
    */
   staleCheckMs: 5_000,
+  /**
+   * The app's page on a return visit (app/sw-template.js): the service worker asks the network first, so an update shows on the next open,
+   * and answers with the copy it keeps when the network hasn't answered by now (ms). A connection that has stopped answering (between
+   * Wi-Fi and cell) drew nothing at all before (Dec 3, the app audit: no logo in 30 s). A first visit, with no copy kept, still waits.
+   */
+  pageWaitMs: 3_000,
 } as const;
 
 /**
@@ -3560,6 +3566,17 @@ export const FRONT_DOOR = {
    * it couldn't reach us, with Try again (Nov 20: a load that never ended left Profile on "Loading…" for good).
    */
   accountTimeoutMs: 20_000,
+  /**
+   * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
+   * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
+   * limit (`accountTimeoutMs`) and fills in the account if it answers.
+   */
+  splashWaitMs: 4_000,
+  /**
+   * Any other request to our API (account.ts `api()`): given up after this long, as no answer ("offline"), unless the caller sets its own
+   * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
+   */
+  apiTimeoutMs: 15_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
@@ -5519,6 +5536,24 @@ export const PLAY_COINS = {
     { upTo: 550, rate: 0.25 },
   ] as readonly { upTo: number; rate: number }[],
 } as const;
+
+/**
+ * Games whose pay rests on one device's word (Eric, Dec 3, the money review's option 2: "the pure challenge a boss from the main menu or
+ * inside their house in the town can get this new change"; docs/decisions/2026-12-03-solo-pays-little.md). Two kinds:
+ *   - **Results the device reports** (POST /api/results, /api/boss/solo/*): Solo against bots, a Solo raid, Boss alone, a boss challenged
+ *     in his home, and a Battle Tower floor played alone (until the tower's floors are played in a room).
+ *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
+ *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
+ * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach wait for the games a
+ * room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
+ * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
+ * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
+ * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
+ * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ */
+export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from
