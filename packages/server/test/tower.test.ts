@@ -674,7 +674,7 @@ describe("the API", () => {
     const visitor = await guest(sql, Date.now());
     const cookie = await cookieOf(sql, visitor.id);
     const env = { TEST_SWITCHES: "1" };
-    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [] } });
+    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [], beaten: [] } });
     const made = await call(d1, cookie, "/api/tower/run", { seed: 1, kind: "solo" }, env);
     expect(made).toMatchObject({ status: 200, body: { run: { floor: 1, fight: null } } });
     expect((await sql.first<{ seed: number }>("SELECT seed FROM tower_runs WHERE user_id = ?", visitor.id))!.seed).not.toBe(1);
