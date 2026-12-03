@@ -51,10 +51,18 @@ roofs 0.7), the ground 2.3, the haze 1.15, the GL submit 1.1, the edge chips 0.8
    same outputs: reusing them is the same pixels by construction. Rest is where players stand to chat, watch a table, read a card.
    - **PR 1 (perf-town-1): the boxes' plans kept while the view's numbers and your sight lines are unchanged.** Expected: about 2.5 ms
      of the rest frame's 11 to 16 at 4x (15 to 20%); walking unchanged.
-   - Then, if PR 1 holds: the ground's projection and the haze the same way (PR 2).
-2. **The park tables' boards allocate every frame** (`paintBoard`: a closure and four nested arrays for each of three slab quads, per
-   table, per frame; a live game's pieces `filter` + `sort`). Against eric.md's "nothing allocated per frame". Small (GC is 0.13 ms a
-   frame), cheap to fix with the same pixels. PR 3, small.
+   - Left, the same cause, smaller: the ground's projection and sort (about 0.6 ms at 4x, 5% of the rest frame; its key needs the sky's
+     mist too, which drifts with the hour) and the haze's ten round-joined strokes (1.45 ms; reusing them means keeping the GL layer's
+     triangles, a deeper change in paint-gl.ts). Not done; the director's call.
+2. **The frame allocates, mostly V8's boxed numbers.** A sampled allocation profile (unminified build, at rest, 4x) reads about 375 KB a
+   frame at rest and 550 walking: the park tables' `paintBoard` 45 KB, `proj` 35, the ground's row scan 25, the GL layer's `drawImage`
+   and `fillRect` 18 and 17. Most of it is doubles boxed as they're passed into calls or stored into a point's fields (`proj` alone
+   allocates about 40 bytes a call in a bare Node loop), which V8 does whatever the code. The cost is small: the young generation's
+   collections take 14 ms in 10 s at rest at 4x (0.14% of the main thread, a pause of about 5 ms at 4x each, three in 10 s).
+   - **Tried and dropped (perf-town-2):** `paintBoard`'s closure and four arrays per slab face, and a live game's `filter` + `sort`, made
+     allocation-free: 378 → 348 KB a frame (−8%), no measurable time. Not worth 40 lines (Eric, Oct 14: simple beats flashy). The real
+     lever would be points as typed arrays across camera.ts, boxes.ts and render.ts: a wide change for a GC that costs little; not
+     proposed.
 3. **Walking: no single cause.** The frame's cost is spread over a dozen parts, none over about 2.8 ms at 4x (the boxes' plans, the
    ground, the haze, the props, the GL submit). Earlier phases (Nov 27 to 29) already batch, grid and cache this path. Nothing found
    here that a same-pixels change would cut by much; not pursued.
@@ -82,6 +90,7 @@ roofs 0.7), the ground 2.3, the haze 1.15, the GL submit 1.1, the edge chips 0.8
 
 ## Fixes (each its own branch from main, numbers in `notes/pr-body-perf-town-<n>.md`)
 
+- [ ] perf-town-2: dropped (above, cause 2).
 - [x] perf-town-1 (`claude/perf-town-1`, pushed): the buildings' plans kept while the camera stands still. 1.3 to 1.9 ms a draw → 0.01;
   our JS a frame at rest 13.2 → 11.6 ms at 4x, 3.29 → 2.65 at 1x; walking unchanged; 0 differences in 429 fresh-against-kept checks.
   `notes/pr-body-perf-town-1.md`.
