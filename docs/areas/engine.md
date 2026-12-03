@@ -256,6 +256,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   (`packages/chess/src/chess960.ts`) write it, so its moves need no translation; scores, top moves and `playAtElo` work
   as they are. `rules.ts` routes Chess960 positions to those rules (normal ones run chess.js as before), so the judge's
   `scoreAfter` fallback works on them too.
+- **Legal moves, fast** (Dec 3): `legalMoves` reads chess.js's internal generator, as Squads' boards did, since its public
+  verbose moves build each move's SAN and two FENs (about 1 ms a position). Same moves, same order: `rules.test.ts` holds them to the
+  public API. [2026-12-03-duel-detection-cost.md](../decisions/2026-12-03-duel-detection-cost.md).
 
 ## Where the code is
 
