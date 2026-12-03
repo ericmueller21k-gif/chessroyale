@@ -97,6 +97,46 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
 
 });
 
+test("Unregister asks first; registered but missed check-in: Join now while the event runs, greyed with its line once round 3 begins (review M3, S5)", async ({ page }) => {
+  await page.goto("/?nolanding&noevents&debug");
+  const me = await asSignedIn(page, "cuplate");
+  const now = Date.now();
+  const id = eventId();
+  ownEvents.push(id);
+  await localSql(page, `UPDATE users SET created_at = ${now - 30 * DAY} WHERE id = '${me}'`);
+  await localSql(page, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES ('${me}', 1500, 60, 12, 0, 0, 0, 500)`);
+  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + DAY}, 'scheduled', ${now})`);
+  await page.goto(`/events/${id}?nolanding&noevents&debug`);
+  await page.getByRole("button", { name: "Register" }).click();
+  const signed = page.locator(".ev-signed");
+  await expect(signed).toContainText("You're in");
+  // (One tap on your own "You're in" asks first: dismissed, you stay in.)
+  let asked = "";
+  page.once("dialog", (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  await signed.click();
+  await expect.poll(() => asked).toBe("Unregister from the Weekly Cup?");
+  await expect(signed).toContainText("You're in");
+
+  // It runs without you (you never checked in): Join now, and joining checks you in for the next round.
+  await localSql(page, `UPDATE events SET status = 'running', rounds = 7, round = 1, round_at = ${Date.now()} WHERE id = '${id}'`);
+  await page.reload();
+  const join = page.getByRole("button", { name: "Join now" });
+  await expect(join).toBeEnabled();
+  await expect(page.locator(".ev-yours-sub")).toHaveText("Rounds you missed count as 0.");
+  await join.click();
+  await expect(page.getByRole("button", { name: "Waiting for round 2" })).toBeVisible();
+
+  // Round 3 under way and you not checked in: Join now stays, greyed, with the line.
+  await localSql(page, `UPDATE event_entries SET checked_in_at = NULL WHERE event_id = '${id}' AND user_id = '${me}'`);
+  await localSql(page, `UPDATE events SET round = 3 WHERE id = '${id}'`);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Join now" })).toBeDisabled();
+  await expect(page.locator(".ev-yours-sub")).toHaveText("Sign-up for this event has closed.");
+});
+
 test("home's bottom row: Boss Battle, Auto chess and Events side by side, the same height; the pop-up opens from the card with the countdown to the millisecond", async ({ page }) => {
   // (A fixed list, a week two days off: the first test's event, live on the same server, would otherwise be the one shown.)
   const now = Date.now();

@@ -653,11 +653,11 @@ function ResultChips({ rounds }: { rounds: string[] }) {
   );
 }
 
-/** The rules as the page says them (docs/rules/writing.md), from the settings. */
-function rules(): string[] {
+/** The rules as the page says them (docs/rules/writing.md), from the settings and, once it has started, the event's own rounds. */
+function rules(ev: CupSummary): string[] {
   const c = WEEKLY_CUP;
   return [
-    `${c.rounds} rounds of Blitz, 3 minutes each with 2 seconds added every move. Each round pairs you with someone on the same score, and never the same person twice.`,
+    `${ev.rounds ?? c.rounds} rounds of Blitz, 3 minutes each with 2 seconds added every move.${ev.rounds ? "" : " A big field plays a round or two more."} Each round pairs you with someone on the same score, and never the same person twice.`,
     "A win is 1 point and a draw is ½. Players on the same points are split by how strong their opponents' scores were.",
     `Check in during the ${c.checkInMinutes} minutes before it starts, or you won't be paired in round 1. You can still join until round ${c.lateJoinThrough} begins.`,
     `If you don't move in your first ${c.firstMoveSeconds} seconds or don't show up, you lose that game and sit out until you tap I'm back.`,
@@ -710,14 +710,23 @@ function Prizes({ page }: { page: CupPage }) {
 }
 
 /** Your line between your game and the next round: who's still playing, or how soon the next round (or the results) come. */
-function waitLine(ev: CupSummary, games: readonly { black: unknown; result: string | null }[], bye: boolean): string {
+function waitLine(
+  ev: CupSummary,
+  games: readonly { black: unknown; result: string | null }[],
+  bye: boolean,
+): string {
   if (bye) return "You have the bye this round: a point.";
   const last = ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds);
   const on = games.some((g) => g.black && g.result === null);
   const mins = Math.max(1, Math.round(WEEKLY_CUP.breakMs / 60_000));
   const soon = mins === 1 ? "in a minute" : `in ${mins} minutes`;
-  if (on) return last ? "Your game is over. The results come when the last game ends." : "Your game is over. The next round starts when the last game ends.";
-  return last ? `Every game is over. The results come ${soon}.` : `Every game is over. Round ${ev.round + 1} starts ${soon}.`;
+  if (on)
+    return last
+      ? "Your game is over. The results come when the last game ends."
+      : "Your game is over. The next round starts when the last game ends.";
+  return last
+    ? `Every game is over. The results come ${soon}.`
+    : `Every game is over. Round ${ev.round + 1} starts ${soon}.`;
 }
 
 /**
@@ -732,12 +741,15 @@ export function EventPage({
   onPlay,
   onWatch,
   onProfile,
+  onRules,
 }: {
   id: string;
   onBack: () => void;
   onPlay: (code: string) => void;
   onWatch: (code: string) => void;
   onProfile?: (uid: string) => void;
+  /** The Handbook's Weekly Cup rules. */
+  onRules?: () => void;
 }) {
   const [page, setPage] = useState<CupPage | null>(null);
   const [failed, setFailed] = useState(false);
@@ -816,6 +828,14 @@ export function EventPage({
   const myRow = page.standings?.find((s) => s.uid === account_uid(page));
   const mine = you?.game;
   const opponentName = mine?.opponent.name;
+  // (While it runs: why Join now is greyed, or null. A registered player who missed check-in joins with it while late join is open.)
+  const joinLine = you?.withdrawn
+    ? "You withdrew from this event."
+    : you?.registered
+      ? ev.round < WEEKLY_CUP.lateJoinThrough
+        ? null
+        : WEEKLY_CUP_TEXT.closed
+      : page.refusal;
   const hero = ended ? (
     <section class="ev-hero ev-end">
       <div class="ev-podium" aria-label="The top three">
@@ -865,7 +885,7 @@ export function EventPage({
           still on
         </span>
       </div>
-      {you?.registered && !you.withdrawn ? (
+      {you?.registered && !you.withdrawn && you.checkedIn ? (
         <div class="ev-yours">
           {mine && !mine.over ? (
             <>
@@ -902,7 +922,9 @@ export function EventPage({
             </>
           ) : (
             <>
-              <span class="ev-yours-line">{waitLine(ev, page.games, you.bye)}</span>
+              <span class="ev-yours-line">
+                {waitLine(ev, page.games, you.bye)}
+              </span>
               <button type="button" class="fd-btn ev-big" disabled>
                 {ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds)
                   ? "Waiting for the results"
@@ -925,21 +947,19 @@ export function EventPage({
         </div>
       ) : (
         <div class="ev-yours">
-          {page.refusal ? (
-            <span class="ev-yours-sub">{page.refusal}</span>
-          ) : (
-            <>
-              <button
-                type="button"
-                class="fd-btn primary ev-big"
-                disabled={busy}
-                onClick={() => void act("register")}
-              >
-                Join now
-              </button>
-              <span class="ev-yours-sub">Rounds you missed count as 0.</span>
-            </>
-          )}
+          {/* (Join now always shows, greyed with the reason when you can't: a registered player who missed check-in joins with it
+              until round lateJoinThrough begins.) */}
+          <button
+            type="button"
+            class="fd-btn primary ev-big"
+            disabled={busy || !!joinLine}
+            onClick={() => void act("register")}
+          >
+            Join now
+          </button>
+          <span class="ev-yours-sub">
+            {joinLine ?? "Rounds you missed count as 0."}
+          </span>
         </div>
       )}
     </section>
@@ -974,7 +994,10 @@ export function EventPage({
               type="button"
               class="fd-btn ev-big ev-signed"
               disabled={busy}
-              onClick={() => void act("unregister")}
+              onClick={() =>
+                confirm("Unregister from the Weekly Cup?") &&
+                void act("unregister")
+              }
             >
               <CheckMark /> {you.checkedIn ? "Checked in" : "You're in"} ·
               Unregister
@@ -1097,10 +1120,15 @@ export function EventPage({
             <section class="ev-sec ev-rules">
               <h2 class="ev-h">How it works</h2>
               <ul>
-                {rules().map((r) => (
+                {rules(ev).map((r) => (
                   <li key={r}>{r}</li>
                 ))}
               </ul>
+              {onRules && (
+                <button type="button" class="ev-rules-link" onClick={onRules}>
+                  Read the full Weekly Cup rules
+                </button>
+              )}
             </section>
           )}
         </div>

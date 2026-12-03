@@ -7263,7 +7263,6 @@ export const WEEKLY_CUP = {
 export const WEEKLY_CUP_TEXT = {
   guest: "Make a free account to enter.",
   region: "The Weekly Cup is open to players in the US and Canada for now.",
-  ineligible: "You can't enter this event right now.",
   young: (days: number) => `Your account can enter once it's ${days} days old.`,
   games: (have: number, need: number) => `Play ${need} ranked 1 v 1 games to enter (${have} of ${need}).`,
   device: "Another account on this device is already in this event.",

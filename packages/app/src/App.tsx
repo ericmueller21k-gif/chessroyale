@@ -2793,7 +2793,7 @@ export function App() {
         {"past" in eventView ? (
           <PastPage onBack={nav.home} onOpen={(pid) => openEvent(pid)} />
         ) : id ? (
-          <EventPage key={id} id={id} onBack={nav.home} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} />
+          <EventPage key={id} id={id} onBack={nav.home} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
         ) : (
           <div class="fd-page ld ev-page" />
         )}

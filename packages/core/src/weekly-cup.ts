@@ -488,16 +488,17 @@ export interface EntryFacts {
   country: string | null;
   createdAt: number;
   ratedGames: number;
-  /** Banned, pooled, in a review, or linked to a pooled account (fair play): never named on screen. */
-  held: boolean;
   now: number;
 }
 
-/** Why an account can't enter (the line a player reads), or null: it may. */
+/**
+ * Why an account can't enter (the line a player reads), or null: it may. Fair play never refuses an entry: a refusal only some accounts
+ * get would tell a held player they're held (review M5, docs/decisions/2026-12-03-weekly-cup-review-fixes.md). Their prizes go to a
+ * person instead (the server's personWhy), and a banned account can't sign in at all.
+ */
 export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null {
   if (!f.signedIn) return WEEKLY_CUP_TEXT.guest;
   if (!f.country || !s.countries.includes(f.country.toUpperCase())) return WEEKLY_CUP_TEXT.region;
-  if (f.held) return WEEKLY_CUP_TEXT.ineligible;
   if (f.now - f.createdAt < s.minAccountDays * DAY) return WEEKLY_CUP_TEXT.young(s.minAccountDays);
   if (f.ratedGames < s.minRatedGames) return WEEKLY_CUP_TEXT.games(f.ratedGames, s.minRatedGames);
   return null;

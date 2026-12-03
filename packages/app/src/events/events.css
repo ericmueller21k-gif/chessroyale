@@ -710,6 +710,22 @@
   line-height: 1.4;
   color: var(--fd-sub);
 }
+/* The link to the Handbook's Weekly Cup rules, under How it works. */
+.ev-rules-link {
+  align-self: flex-start;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--fd-link);
+  font:
+    700 13px Archivo,
+    system-ui,
+    sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .ev-list {
   display: flex;
   flex-direction: column;

@@ -85,7 +85,7 @@ describe("signing up for the Weekly Cup", () => {
     // (Signing up in the last 15 minutes checks you in too.)
     expect((await entriesOf(sql, ID))[0]!.checked_in_at).toBe(START - 5 * 60_000);
   });
-  it("refused, each with its line: a guest, another country, a new account, too few rated games, a pooled player (never named)", async () => {
+  it("refused, each with its line: a guest, another country, a new account, too few rated games; held by fair play, never (review M5)", async () => {
     const { sql } = await setup();
     const guest = (await createGuest(sql, START - 40 * DAY, "Guest")).user;
     expect(await register(sql, guest, ID, "US", BEFORE)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.guest });
@@ -96,9 +96,14 @@ describe("signing up for the Weekly Cup", () => {
     expect(await register(sql, young, ID, "US", BEFORE)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.young(WEEKLY_CUP.minAccountDays) });
     const few = await player(sql, "Few", { games: 4 });
     expect(await register(sql, few, ID, "US", BEFORE)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.games(4, WEEKLY_CUP.minRatedGames) });
-    const pooled = await player(sql, "Pool");
-    await sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES (?, 'pool', ?, ?)", pooled.id, BEFORE, BEFORE);
-    expect(await register(sql, pooled, ID, "US", BEFORE)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.ineligible });
+    // (A pooled or reviewed player signs up and plays like anyone: a line only they got would tell them they're held. Their prize goes
+    // to a person.)
+    for (const status of ["pool", "review", "watch"]) {
+      const held = await player(sql, `Held${status}`);
+      await sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES (?, ?, ?, ?)", held.id, status, BEFORE, BEFORE);
+      expect((await eventsList(sql, held, "US", BEFORE, false)).refusal).toBeNull();
+      expect(await register(sql, held, ID, "US", BEFORE)).toEqual({ ok: true });
+    }
   });
   it("one entry per person: an account that played from a device another entrant played from within 30 days can't sign up", async () => {
     const { sql } = await setup();
@@ -107,6 +112,33 @@ describe("signing up for the Weekly Cup", () => {
     for (const u of [a, twin]) await sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('dev1', ?, ?, ?)", u.id, BEFORE - DAY, BEFORE - DAY);
     expect((await register(sql, a, ID, "US", BEFORE)).ok).toBe(true);
     expect(await register(sql, twin, ID, "US", BEFORE)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.device });
+  });
+  it("two accounts on one device signing up at once: only one gets in (review S3)", async () => {
+    const { sql } = await setup();
+    const a = await player(sql, "Ann");
+    const twin = await player(sql, "Twin");
+    for (const u of [a, twin]) await sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('dev1', ?, ?, ?)", u.id, BEFORE - DAY, BEFORE - DAY);
+    const both = await Promise.all([register(sql, a, ID, "US", BEFORE), register(sql, twin, ID, "US", BEFORE)]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.find((r) => !r.ok)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.device });
+    expect(await entriesOf(sql, ID)).toHaveLength(1);
+  });
+  it("registered but missed check-in: joins while late join is open, as a late joiner; after round 3 begins, closed (review M3)", async () => {
+    const { sql } = await setup();
+    const q = await player(sql, "Quinn");
+    const r = await player(sql, "Rae");
+    const s = await player(sql, "Sam");
+    for (const u of [q, r, s]) expect((await register(sql, u, ID, "US", START - DAY)).ok).toBe(true);
+    await sql.run("UPDATE events SET status = 'running', rounds = 7, round = 1, round_at = ? WHERE id = ?", START, ID);
+    // (Join now: a sign-up again, which checks in; or Check in itself.)
+    expect(await register(sql, q, ID, "US", START + 600_000)).toEqual({ ok: true });
+    expect(await checkIn(sql, r.id, ID, START + 600_000)).toEqual({ ok: true });
+    const entries = await entriesOf(sql, ID);
+    expect([q, r, s].map((u) => entries.find((e) => e.user_id === u.id)!.checked_in_at)).toEqual([START + 600_000, START + 600_000, null]);
+    expect(planRound(entries, [])!.pairs).toHaveLength(1);
+    // Round 3 under way: late join has closed.
+    await sql.run("UPDATE events SET round = 3 WHERE id = ?", ID);
+    expect(await register(sql, s, ID, "US", START + 3_000_000)).toEqual({ ok: false, message: WEEKLY_CUP_TEXT.closed });
   });
   it("sign-up isn't open before last week's event ends; the list says why", async () => {
     const { sql } = await setup();

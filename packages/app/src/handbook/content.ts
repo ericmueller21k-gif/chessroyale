@@ -253,7 +253,8 @@ function squads(src: HandbookSources): HandbookSection {
 
 /**
  * The Weekly Cup (Dec 3; docs/areas/events.md): when, the format, who may enter, the prizes and the secret chest, fair play before payouts,
- * and the official rules' essentials (free, no cash value; docs/decisions/2026-12-03-weekly-cup-legal.md). Every number from WEEKLY_CUP.
+ * and its official rules (`#weekly-cup-rules`, linked from the event's page: docs/decisions/2026-12-03-weekly-cup-legal.md). Every number
+ * from WEEKLY_CUP.
  */
 function weeklyCup(): HandbookSection {
   const C = WEEKLY_CUP;
@@ -272,7 +273,15 @@ function weeklyCup(): HandbookSection {
 - **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
 - **Prizes are paid once the top games are checked for fair play,** usually within a day. A player found cheating is disqualified and the places move up.
 - **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
-- **Coins and items have no cash value** and can't be exchanged for money. We may cancel or move a week's event, and we say so on the Events card.
+
+### Weekly Cup rules {#weekly-cup-rules}
+This section is the ${C.name}'s official rules. Along with everything above:
+- **HunChess LLC runs the ${C.name}.**
+- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
+- **Prizes are paid within ${n(C.holdHours, "hour")} of the end** once the fair-play checks are done. A prize a person needs to look at can take longer.
+- **Coins and items have no cash value** and can't be exchanged for money.
+- **We may cancel or move a week's event,** and we say so on the Events card before it starts.
+- **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
 }

@@ -170,28 +170,19 @@ export async function currentEvents(sql: Sql, now: number): Promise<EventRow[]> 
 
 // ---------------- Who may sign up ----------------
 
-/** Held by fair play (banned, pooled, in a review, or linked to a pooled account): never named on screen. */
-async function heldByFairPlay(sql: Sql, userId: string, now: number): Promise<boolean> {
-  const row = await sql
-    .first(`SELECT 1 FROM fairplay_cases c WHERE c.user_id = ? AND (c.status IN ('review', 'pool', 'banned') OR ${LINKED_SQL("c", now)}) LIMIT 1`, userId)
-    .catch(() => null);
-  return !!row;
-}
+/**
+ * Another account in this event played from a device this one played from, both within WEEKLY_CUP.deviceDays (fair play's devices), as a
+ * condition on ?1 (the event), ?2 (the account) and `since` (the parameter it names): read for the line, and again inside the sign-up's
+ * INSERT so two sign-ups sent at once can't both pass.
+ */
+const CLASH = (since: string) => `EXISTS (SELECT 1 FROM event_entries e
+       JOIN fairplay_devices d1 ON d1.user_id = e.user_id AND d1.last_seen > ${since}
+       JOIN fairplay_devices d2 ON d2.device = d1.device AND d2.user_id = ?2 AND d2.last_seen > ${since}
+       WHERE e.event_id = ?1 AND e.user_id != ?2 AND e.withdrawn_at IS NULL)`;
+const deviceSince = (now: number) => now - WEEKLY_CUP.deviceDays * 24 * H;
 
-/** Another account in this event played from a device this one played from, both within WEEKLY_CUP.deviceDays (fair play's devices). */
 async function deviceClash(sql: Sql, eventId: string, userId: string, now: number): Promise<boolean> {
-  const since = now - WEEKLY_CUP.deviceDays * 24 * H;
-  const row = await sql
-    .first(
-      `SELECT 1 FROM event_entries e
-       JOIN fairplay_devices d1 ON d1.user_id = e.user_id AND d1.last_seen > ?3
-       JOIN fairplay_devices d2 ON d2.device = d1.device AND d2.user_id = ?2 AND d2.last_seen > ?3
-       WHERE e.event_id = ?1 AND e.user_id != ?2 AND e.withdrawn_at IS NULL LIMIT 1`,
-      eventId,
-      userId,
-      since,
-    )
-    .catch(() => null);
+  const row = await sql.first(`SELECT 1 WHERE ${CLASH("?3")}`, eventId, userId, deviceSince(now)).catch(() => null);
   return !!row;
 }
 
@@ -213,7 +204,7 @@ export async function refusalFor(sql: Sql, user: User | null, ev: EventRow, coun
   if (timing) return timing;
   if (!user) return WEEKLY_CUP_TEXT.guest;
   const rated = (await sql.first<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", user.id).catch(() => null))?.games ?? 0;
-  const line = entryRefusal({ signedIn: !!(user.email || user.google_sub), country, createdAt: user.created_at, ratedGames: rated, held: await heldByFairPlay(sql, user.id, now), now });
+  const line = entryRefusal({ signedIn: !!(user.email || user.google_sub), country, createdAt: user.created_at, ratedGames: rated, now });
   if (line) return line;
   if (await deviceClash(sql, ev.id, user.id, now)) return WEEKLY_CUP_TEXT.device;
   if ((await entrantsOf(sql, ev.id)) >= WEEKLY_CUP.maxEntrants) return WEEKLY_CUP_TEXT.full;
@@ -223,13 +214,33 @@ export async function refusalFor(sql: Sql, user: User | null, ev: EventRow, coun
 export type EntryAnswer = { ok: true } | { ok: false; message: string };
 
 /**
- * Signs up (free). In the last WEEKLY_CUP.checkInMinutes, or as a late joiner while the event runs, that also checks in. The row goes in
- * only while the event takes sign-ups and isn't full (in the statement: two at once never pass the cap); a second sign-up changes nothing.
+ * A registered player who missed check-in, joining while the event runs: checked in now, as a late joiner (their missed rounds count 0),
+ * only while late join is open (in the statement, as the sign-up's own guard is).
+ */
+async function lateCheckIn(sql: Sql, userId: string, id: string, now: number): Promise<EntryAnswer> {
+  await sql.run(
+    `UPDATE event_entries SET checked_in_at = ?1 WHERE event_id = ?2 AND user_id = ?3 AND checked_in_at IS NULL AND withdrawn_at IS NULL
+       AND EXISTS (SELECT 1 FROM events WHERE id = ?2 AND status = 'running' AND round < ?4)`,
+    now,
+    id,
+    userId,
+    WEEKLY_CUP.lateJoinThrough,
+  );
+  const ok = await sql.first("SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND checked_in_at IS NOT NULL AND withdrawn_at IS NULL", id, userId);
+  return ok ? { ok: true } : { ok: false, message: WEEKLY_CUP_TEXT.closed };
+}
+
+/**
+ * Signs up (free). In the last WEEKLY_CUP.checkInMinutes, or as a late joiner while the event runs, that also checks in; a player who
+ * registered and missed check-in joins the same way (lateCheckIn). The row goes in only while the event takes sign-ups, isn't full and
+ * no other entrant shares a device with this account (all in the statement: two at once never pass the cap or the device rule); a second
+ * sign-up changes nothing.
  */
 export async function register(sql: Sql, user: User | null, id: string, country: string | null, now: number, admin = false): Promise<EntryAnswer> {
   const ev = await eventRow(sql, id);
   if (!ev) return { ok: false, message: "No such event." };
-  if (user && (await sql.first("SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND withdrawn_at IS NULL", id, user.id))) return { ok: true };
+  const mine = user ? await sql.first<EntryRow>("SELECT * FROM event_entries WHERE event_id = ? AND user_id = ? AND withdrawn_at IS NULL", id, user.id) : null;
+  if (mine) return ev.status === "running" && mine.checked_in_at === null ? lateCheckIn(sql, user!.id, id, now) : { ok: true };
   const why = await refusalFor(sql, user, ev, country, now);
   if (why || !user) return { ok: false, message: why ?? WEEKLY_CUP_TEXT.guest };
   const { record } = await rankedRecordOf(sql, user.id);
@@ -239,6 +250,7 @@ export async function register(sql: Sql, user: User | null, id: string, country:
     `INSERT INTO event_entries (event_id, user_id, name, seed, registered_at, checked_in_at)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM events WHERE id = ?1 AND (status = 'scheduled' OR (status = 'running' AND round < ?7)))
        AND (SELECT COUNT(*) FROM event_entries WHERE event_id = ?1 AND withdrawn_at IS NULL) < ?8
+       AND NOT ${CLASH("?9")}
      ON CONFLICT (event_id, user_id) DO UPDATE SET withdrawn_at = NULL, checked_in_at = COALESCE(excluded.checked_in_at, event_entries.checked_in_at)
        WHERE event_entries.withdrawn_at IS NOT NULL AND (SELECT status FROM events WHERE id = ?1) = 'scheduled'`,
     id,
@@ -249,9 +261,11 @@ export async function register(sql: Sql, user: User | null, id: string, country:
     checkIn,
     WEEKLY_CUP.lateJoinThrough,
     WEEKLY_CUP.maxEntrants,
+    deviceSince(now),
   );
   const ok = await sql.first("SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND withdrawn_at IS NULL", id, user.id);
-  return ok ? { ok: true } : { ok: false, message: WEEKLY_CUP_TEXT.closed };
+  if (ok) return { ok: true };
+  return { ok: false, message: (await deviceClash(sql, id, user.id, now)) ? WEEKLY_CUP_TEXT.device : WEEKLY_CUP_TEXT.closed };
 }
 
 /** Unregisters (before the start only: the row goes). */
@@ -260,9 +274,10 @@ export async function unregister(sql: Sql, userId: string, id: string, now: numb
   return { ok: true };
 }
 
-/** Checks in (the last WEEKLY_CUP.checkInMinutes before the start). */
+/** Checks in (the last WEEKLY_CUP.checkInMinutes before the start; while it runs, a late join: lateCheckIn). */
 export async function checkIn(sql: Sql, userId: string, id: string, now: number): Promise<EntryAnswer> {
   const ev = await eventRow(sql, id);
+  if (ev?.status === "running") return lateCheckIn(sql, userId, id, now);
   if (!ev || ev.status !== "scheduled" || now < checkInOpensAt(ev.starts_at) || now >= ev.starts_at) return { ok: false, message: "Check-in isn't open." };
   await sql.run("UPDATE event_entries SET checked_in_at = ? WHERE event_id = ? AND user_id = ? AND checked_in_at IS NULL AND withdrawn_at IS NULL", now, id, userId);
   return { ok: true };

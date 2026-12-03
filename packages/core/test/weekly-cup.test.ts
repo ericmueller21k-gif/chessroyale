@@ -290,11 +290,10 @@ describe("who may enter", () => {
     expect(entryRefusal(ok)).toBeNull();
     expect(entryRefusal({ ...ok, country: "ca" })).toBeNull();
   });
-  it("each reason, in order: a guest, the country, fair play (never named), a new account, too few rated games", () => {
+  it("each reason, in order: a guest, the country, a new account, too few rated games (fair play never refuses: review M5)", () => {
     expect(entryRefusal({ ...ok, signedIn: false })).toBe(WEEKLY_CUP_TEXT.guest);
     expect(entryRefusal({ ...ok, country: "GB" })).toBe(WEEKLY_CUP_TEXT.region);
     expect(entryRefusal({ ...ok, country: null })).toBe(WEEKLY_CUP_TEXT.region);
-    expect(entryRefusal({ ...ok, held: true })).toBe(WEEKLY_CUP_TEXT.ineligible);
     expect(entryRefusal({ ...ok, createdAt: ok.now - 86_400_000 })).toBe(WEEKLY_CUP_TEXT.young(7));
     expect(entryRefusal({ ...ok, ratedGames: 4 })).toBe("Play 10 ranked 1 v 1 games to enter (4 of 10).");
   });
