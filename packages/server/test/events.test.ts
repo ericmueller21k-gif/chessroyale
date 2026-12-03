@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, startOnOrAfter } from "@chessroyale/core";
-import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { handleEventsApi } from "../src/events-api.ts";
+import type { Env } from "../src/index.ts";
 import {
   advancePayouts,
   applyResult,
@@ -130,6 +132,9 @@ describe("signing up for the Weekly Cup", () => {
 });
 
 describe("a small Weekly Cup played through", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   async function field(sql: Sql, n: number) {
     const ps: User[] = [];
     for (let i = 0; i < n; i++) {
@@ -231,6 +236,140 @@ describe("a small Weekly Cup played through", () => {
     expect(live.map((r) => r.user_id)).not.toContain(ps[0]!.id);
     const entries = await entriesOf(sql, ID);
     expect(entries.find((e) => e.user_id === ps[0]!.id)).toMatchObject({ struck: 1, place: null });
+  });
+
+  it("1st disqualified after 2nd to 8th were paid (the usual order): the new 1st is owed the difference and the chest, everyone moved up theirs (review M1)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 32);
+    await startEvent(sql, 5);
+    const seedOf = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 0; r < 5; r++) await playRound(sql, START + r * 600_000, (w, b) => (seedOf(w) < seedOf(b) ? "1-0" : "0-1"));
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    expect(await advancePayouts(sql, START + 3_700_000, readDeep)).toEqual({ paid: 7, person: 1 });
+    const coins = async (id: string) => (await sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", id))?.coins ?? 0;
+    const before = new Map((await sql.all<{ user_id: string; coins: number }>("SELECT user_id, coins FROM event_payouts WHERE event_id = ? AND status = 'paid'", ID)).map((r) => [r.user_id, r.coins]));
+    // The person looking at 1st finds the cheat.
+    await decidePrize(sql, ID, ps[0]!.id, "disqualify", "admin:e@x", START + 3_800_000);
+    await advancePayouts(sql, START + 3_900_000, readDeep);
+    const rows = await sql.all<{ user_id: string; place: number; coins: number; paid_coins: number; chest: number; status: string }>("SELECT * FROM event_payouts WHERE event_id = ? ORDER BY place, user_id", ID);
+    // (The new 1st: owed 24,000 with 12,000 paid, and the chest; waiting for a person, as 1st always does.)
+    const first = rows.find((r) => r.place === 1 && r.status !== "void")!;
+    expect(first).toMatchObject({ user_id: ps[1]!.id, coins: 24_000, paid_coins: 12_000, chest: 1, status: "person" });
+    expect((await decidePrize(sql, ID, ps[1]!.id, "pay", "admin:e@x", START + 4_000_000)).ok).toBe(true);
+    expect(await coins(ps[1]!.id)).toBe(24_000);
+    expect((await sql.first<{ event_id: string }>("SELECT event_id FROM event_chests WHERE user_id = ?", ps[1]!.id))?.event_id).toBe(ID);
+    // (Paying again changes nothing.)
+    expect((await decidePrize(sql, ID, ps[1]!.id, "pay", "admin:e@x", START + 4_000_001)).ok).toBe(false);
+    // Every prize now matches its player's place in the standings, and is paid in full: what they were paid before plus the difference.
+    const after = await sql.all<{ user_id: string; place: number; coins: number; paid_coins: number; status: string }>("SELECT * FROM event_payouts WHERE event_id = ? AND status != 'void' ORDER BY place", ID);
+    const entries = await entriesOf(sql, ID);
+    for (const r of after) {
+      expect(r.place).toBe(entries.find((e) => e.user_id === r.user_id)!.place);
+      expect(r).toMatchObject({ status: "paid", paid_coins: r.coins });
+      expect(await coins(r.user_id)).toBe(r.coins);
+      expect(r.coins).toBeGreaterThanOrEqual(before.get(r.user_id) ?? 0);
+      expect(await ledgerMismatches(sql, r.user_id)).toEqual([]);
+    }
+    expect(after.map((r) => r.place)).toContain(1);
+    await advancePayouts(sql, START + 4_100_000, readDeep);
+    expect((await eventRow(sql, ID))!.status).toBe("done");
+  });
+
+  it("an admin's one-place prize table with 16 checked in: one prize, never a prize of 0; a longer table pays more places (review M2)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 16);
+    await sql.run("UPDATE events SET prizes = '[50000]' WHERE id = ?", ID);
+    await startEvent(sql, 4);
+    const seedOf = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 0; r < 4; r++) await playRound(sql, START + r * 600_000, (w, b) => (seedOf(w) < seedOf(b) ? "1-0" : "0-1"));
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    expect((await eventRow(sql, ID))!.paid).toBe(1);
+    expect(await sql.all("SELECT place, coins FROM event_payouts WHERE event_id = ?", ID)).toEqual([{ place: 1, coins: 50_000 }]);
+    expect(await advancePayouts(sql, START + 3_700_000, readDeep)).toEqual({ paid: 0, person: 1 });
+    expect((await decidePrize(sql, ID, ps[0]!.id, "pay", "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    // (Ten places for 16 checked in: one per 4, so 4 of them.)
+    const { sql: sql2 } = await setup();
+    const qs = await field(sql2, 16);
+    await sql2.run("UPDATE events SET prizes = '[10,9,8,7,6,5,4,3,2,1]' WHERE id = ?", ID);
+    await startEvent(sql2, 4);
+    for (let r = 0; r < 4; r++) await playRound(sql2, START + r * 600_000, (w, b) => (qs.findIndex((p) => p.id === w) < qs.findIndex((p) => p.id === b) ? "1-0" : "0-1"));
+    await finishEvent(sql2, (await eventRow(sql2, ID))!, START + 3_600_000);
+    expect((await sql2.all<{ coins: number }>("SELECT coins FROM event_payouts WHERE event_id = ? ORDER BY place", ID)).map((r) => r.coins)).toEqual([10, 9, 8, 7]);
+  });
+
+  it("a prize that fails goes to a person with the error, and the others are still paid (review M2)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 16);
+    await startEvent(sql, 4);
+    const seedOf = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 0; r < 4; r++) await playRound(sql, START + r * 600_000, (w, b) => (seedOf(w) < seedOf(b) ? "1-0" : "0-1"));
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    const bad = ps[1]!.id;
+    const deep: DeepCheck = async (_s, _g, uid) => {
+      if (uid === bad) throw new Error("D1 hiccup");
+      return "read";
+    };
+    expect(await advancePayouts(sql, START + 3_700_000, deep)).toEqual({ paid: 2, person: 2 });
+    expect(await sql.first("SELECT status, why FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, bad)).toEqual({ status: "person", why: "The payout failed: Error: D1 hiccup" });
+  });
+
+  it("a prize goes to a person when the deep check couldn't read some games (review S1), or the winner was reported in the event (review S2)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 16);
+    await startEvent(sql, 4);
+    const seedOf = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 0; r < 4; r++) await playRound(sql, START + r * 600_000, (w, b) => (seedOf(w) < seedOf(b) ? "1-0" : "0-1"));
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    const [second, third] = [ps[1]!.id, ps[2]!.id];
+    // (A report on one of 3rd's event games, by its code: no case raised.)
+    const code = (await gamesOf(sql, ID)).find((g) => g.black_id && (g.white_id === third || g.black_id === third))!.code;
+    await sql.run("INSERT INTO reports (reporter, target, reason, at, match) VALUES (?, ?, 'Cheating', ?, ?)", ps[9]!.id, third, START + 1000, code);
+    const deep: DeepCheck = async (_s, _g, uid) => (uid === second ? { unread: 2 } : "read");
+    await advancePayouts(sql, START + 3_700_000, deep);
+    const why = async (uid: string) => sql.first("SELECT status, why FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, uid);
+    expect(await why(second)).toEqual({ status: "person", why: "The deep check couldn't read 2 of their games." });
+    expect(await why(third)).toEqual({ status: "person", why: "Reported in this event (1)." });
+    const others = await sql.all<{ status: string }>("SELECT status FROM event_payouts WHERE event_id = ? AND place > 1 AND user_id NOT IN (?, ?)", ID, second, third);
+    expect(others.length).toBeGreaterThan(0);
+    for (const o of others) expect(o.status).toBe("paid");
+  });
+
+  it("the admin page lists the last weeks' paid prizes with Disqualify, a top-up with what's paid; a change that changed nothing isn't logged (review S6, N7)", async () => {
+    vi.setSystemTime(START + 4 * 3_600_000);
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await ensureEvents(sql, BEFORE);
+    const ps = await field(sql, 8);
+    await startEvent(sql, 3);
+    const seedOf = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 0; r < 3; r++) await playRound(sql, START + r * 600_000, (w, b) => (seedOf(w) < seedOf(b) ? "1-0" : "0-1"));
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    const eric = await signInWithIdentity(sql, (await createGuest(sql, START, "Eric")).user, "email", "eric@example.com", {}, START);
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" } as unknown as Env;
+    const cookie = `hc_session=${await createSession(sql, eric.id, START)}`;
+    const call = (path: string, init: RequestInit = {}) => {
+      const url = new URL(`https://hunchess.test${path}`);
+      return handleEventsApi(new Request(url, { ...init, headers: { cookie, ...(init.headers ?? {}) } }), env, url, () => undefined);
+    };
+    const form = (fields: Record<string, string>) => ({ method: "POST", body: new URLSearchParams(fields), headers: { "content-type": "application/x-www-form-urlencoded" } });
+    expect((await call(`/admin/events/${ID}/pay`, form({ user: ps[0]!.id })))!.status).toBe(303);
+    const html = await (await call("/admin/events"))!.text();
+    const paid = html.slice(html.indexOf("<h2>Prizes paid</h2>"));
+    expect(paid).toContain(`<a href="/admin/fairplay/case/${ps[0]!.id}">P1</a></td><td>24,000</td>`);
+    expect(paid).toContain(`<a href="/admin/fairplay/case/${ps[1]!.id}">P2</a></td><td>12,000</td>`);
+    expect(paid).toContain(`action="/admin/events/${ID}/disqualify"`);
+    // A cheat found after the payout: 1st disqualified from the paid list. 2nd moves up (level with 3rd now: they share 1st), owed the
+    // difference, shown with what's paid.
+    expect((await call(`/admin/events/${ID}/disqualify`, form({ user: ps[0]!.id })))!.status).toBe(303);
+    expect(await sql.first("SELECT struck FROM event_entries WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id)).toEqual({ struck: 1 });
+    await advancePayouts(sql, START + 3_800_000, readDeep);
+    const again = await (await call("/admin/events"))!.text();
+    expect(again.slice(again.indexOf("<h2>Prizes waiting</h2>"), again.indexOf("<h2>Prizes paid</h2>"))).toContain(`<a href="/admin/fairplay/case/${ps[1]!.id}">P2</a></td><td>18,000 (12,000 paid)</td><td>yes</td><td>person</td>`);
+    // (End early on an event that's over changes nothing, and isn't logged.)
+    expect((await call(`/admin/events/${ID}/end`, form({ note: "x" })))!.status).toBe(303);
+    expect((await eventRow(sql, ID))!.status).toBe("checking");
+    expect((await sql.all<{ action: string }>("SELECT action FROM event_log WHERE event_id = ? ORDER BY at", ID)).map((r) => r.action)).toEqual(["prize pay", "prize disqualify"]);
   });
 
   it("a second win pays the coins only: the chest is one per account, ever", async () => {

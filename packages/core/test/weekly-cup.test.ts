@@ -259,6 +259,13 @@ describe("standings, tiebreaks and prizes", () => {
       { id: "e", place: 4, coins: 2_000, chest: false },
     ]);
     expect(prizesFor(rows, 2).map((x) => x.id)).toEqual(["a", "b"]);
+    // (An admin's one-place table: paid places follow the table, and a place with no coins is no prize: review M2.)
+    const one = { ...WEEKLY_CUP, prizes: [50_000] };
+    expect(paidPlaces(16, one)).toBe(1);
+    expect(prizesFor(rows, 4, one)).toEqual([
+      { id: "a", place: 1, coins: 25_000, chest: true },
+      { id: "b", place: 1, coins: 25_000, chest: true },
+    ]);
   });
   it("a whole simulated event (seeds 10 points apart): a top-quarter seed usually tops it, and every player has a place", () => {
     let topWins = 0;

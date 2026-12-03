@@ -465,7 +465,8 @@ export interface Prize {
 
 /**
  * Each prize from the standings: the table's coins for places 1 to `paid`; players sharing a place split the coins of the places they
- * cover (only the paid ones), evenly, rounded up to a whole coin. Everyone sharing 1st gets the chest.
+ * cover (only the paid ones), evenly, rounded up to a whole coin. Everyone sharing 1st gets the chest. A place with no coins in the table
+ * is no prize (an admin's short table: never a prize of 0, which the ledger refuses).
  */
 export function prizesFor(rows: readonly Standing[], paid: number, s: Cup = WEEKLY_CUP): Prize[] {
   const out: Prize[] = [];
@@ -473,7 +474,8 @@ export function prizesFor(rows: readonly Standing[], paid: number, s: Cup = WEEK
     if (r.place > paid) continue;
     let pot = 0;
     for (let p = r.place; p < r.place + r.tied && p <= paid; p++) pot += s.prizes[p - 1] ?? 0;
-    out.push({ id: r.id, place: r.place, coins: Math.ceil(pot / r.tied), chest: r.place === 1 });
+    const coins = Math.ceil(pot / r.tied);
+    if (coins > 0) out.push({ id: r.id, place: r.place, coins, chest: r.place === 1 });
   }
   return out;
 }

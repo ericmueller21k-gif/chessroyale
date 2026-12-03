@@ -64,13 +64,15 @@ export const EVENT_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS event_games_white ON event_games (white_id, event_id)`,
   `CREATE INDEX IF NOT EXISTS event_games_black ON event_games (black_id, event_id)`,
-  // The prizes, one row per paid place's player. `status`: held (fair play's checks running), person (a person must decide: `why`),
+  // The prizes, one row per paid place's player. `coins`: the prize for their place; `paid_coins`: how much of it is paid (a player a
+  // disqualification moved up is owed the difference). `status`: held (fair play's checks running), person (a person must decide: `why`),
   // paid, void (struck). `asked_at`: the deep check was asked for their games; `seen_at`: they closed its notice.
   `CREATE TABLE IF NOT EXISTS event_payouts (
     event_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
     place INTEGER NOT NULL,
     coins INTEGER NOT NULL,
+    paid_coins INTEGER NOT NULL DEFAULT 0,
     chest INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL,
     why TEXT,
