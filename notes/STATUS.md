@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 07:10: run 47025261042's 306 of 525 confirmed (all 12 shards succeeded; only the merge job was cut). claude/anticheat-slow-batch
+  reset to main by the Fable helper (it can't delete; the plan is on no ref now, local only). FOR ERIC: delete that branch (it's now
+  main's tip, harmless); plan commits 6dc58111 and ae7c11c0 stay fetchable by SHA until GitHub collects them; only a repo owner can
+  ask GitHub support to purge them sooner (they hold game times, clocks and ratings that can match public Lichess games; no names).
 - Dec 3 07:08: #1191 opened (anchor follow-up, full-e2e). #1190 body: merge #1191 first. Review (review/anticheat-slow-total 260cb61):
   merge both, no Musts. Shoulds S1-S7 -> follow-up helper (Opus) when a slot frees: S1 reason line miscount (17 -> 7), S2 case page 30
   rows vs detection 60, S3 two checks that can't fail (2 games < minGames; 90 days untested), S4 scale code unreviewed, S5 step on 1
