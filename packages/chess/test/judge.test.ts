@@ -7,6 +7,7 @@ import {
   distanceFrom,
   judgeBotPicks,
   judgedBoard,
+  jobMoves,
   legalMoves,
   recheckTargets,
   runJudgeJob,
@@ -124,6 +125,20 @@ describe("judge jobs", () => {
     const liar = judgedBoard(j, lie)!;
     const moves = verdictMoves(j, [report, lie], [honest, liar]);
     for (const m of [...j.picks, ...honest.botPicks]) expect(moves).toContain(m);
+    // (An honest report: every move it lists, the job's moves (jobMoves), all on its board. One padded with every legal move: nothing more,
+    // and its board drops the padding, so it's the honest board: the job decides the size, never a report, and no padded number rides into
+    // a verdict from a board. The delta review 3 of #1194, M1; its delta review 4, B1.)
+    const listed = [...new Set([...report.top, ...report.extra].map((m) => m.move))].sort();
+    expect([...jobMoves(j, report)].sort()).toEqual(listed);
+    expect(Object.keys(honest.expectedAfter).sort()).toEqual(listed);
+    expect(verdictMoves(j, [report], [honest])).toEqual(listed);
+    const padded = { ...report, extra: [...report.extra, ...legalMoves(j.fen).filter((m) => !listed.includes(m)).map((move) => ({ move, expected: 0.99 }))] };
+    expect(padded.extra.length + padded.top.length).toBe(legalMoves(j.fen).length);
+    expect([...jobMoves(j, padded)].sort()).toEqual(listed);
+    expect(judgedBoard(j, padded)).toEqual(honest);
+    expect(verdictMoves(j, [padded], [judgedBoard(j, padded)!])).toEqual(listed);
+    // (A spot check names no report: the boards' moves are the request.)
+    expect(verdictMoves(j, [], [honest])).toEqual(listed);
     const deep = await engine.scoreMovesAt!(j.fen, moves, 2_000_000);
     const verdict = verdictBoard(j, deep, honest)!;
     expect(verdict.expectedAfter.g2g4).toBeCloseTo(deep.find((m) => m.move === "g2g4")!.expected, 9);
@@ -137,6 +152,15 @@ describe("judge jobs", () => {
     // A lone judge (a spot check) only past the solo bar.
     expect(blameJudge(verdict, [liar], 4, 1000).blamed).toEqual([]);
     expect(blameJudge(verdict, [liar], 4, 10).blamed).toEqual([0]);
+    // (From a judge's board, the verdict takes only a pick or a bot's pick the server left out, never above the server's best; any other
+    // move it carries the server didn't score stays off the verdict. The delta review 4 of #1194, B1.)
+    const pick = j.picks[0]!;
+    const other = Object.keys(honest.expectedAfter).find((m) => !j.picks.includes(m) && !honest.botPicks.includes(m) && m !== honest.bestMove)!;
+    const inflated = { ...honest, expectedAfter: { ...honest.expectedAfter, [pick]: 1, [other]: 1 } };
+    const partial = verdictBoard(j, deep.filter((m) => m.move !== pick && m.move !== other), inflated)!;
+    expect(partial.expectedAfter[other]).toBeUndefined();
+    expect(partial.expectedAfter[pick]).toBe(partial.bestExpected);
+    expect(partial.bestExpected).toBe(Math.max(...deep.filter((m) => m.move !== pick && m.move !== other).map((m) => m.expected)));
   });
 
   it("never offers the barred move (the God King's Last Stand) as the best or as a bot's pick", async () => {

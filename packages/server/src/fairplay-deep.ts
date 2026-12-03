@@ -13,13 +13,13 @@
  * container instance ("fairplay-1", fairplay-engine.ts), so a match's re-checks never wait behind it.
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
-import { FAIRPLAY } from "@chessroyale/core";
+import { ENGINE_SERVER, FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 
-/** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs). */
-export const ENGINE_MOVES_MAX = 8;
+/** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs; ENGINE_SERVER.movesMax). */
+export const ENGINE_MOVES_MAX = ENGINE_SERVER.movesMax;
 
 /**
  * A position's legal moves in as few groups as the engine server takes (at most ENGINE_MOVES_MAX each), as near equal

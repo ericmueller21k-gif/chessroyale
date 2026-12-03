@@ -279,7 +279,7 @@ export async function recordDuel(
       ),
       ...writes,
     ]);
-    const row = await sql.first<{ nonce: string }>("SELECT nonce FROM ranked_1v1_games WHERE id = ?", g.id);
+    const row = await sql.first<{ nonce: string; white_points: number | null; black_points: number | null }>("SELECT nonce, white_points, black_points FROM ranked_1v1_games WHERE id = ?", g.id);
     if (row?.nonce === nonce) {
       for (const c of ["w", "b"] as const) {
         const ch = outcome[c].change;
@@ -288,13 +288,25 @@ export async function recordDuel(
       }
       return outcome;
     }
-    // Recorded before (a try whose answer was lost): nothing more to do; each player hears their rank as it stands.
+    // Recorded before (a try whose answer was lost, an eviction, a deploy): nothing more to do. Each player hears what the game did, from
+    // its own row (its points) while it's still their last game: the rank before it is their record then, less this game (the outside
+    // review of Dec 3: the replay named no points, so both result screens showed no change for a game that moved the rank; ranked.md,
+    // "loses nothing"). A game of theirs since: their rank as it stands, no points named.
     if (row) {
       const now2 = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
       const asItStands = async (c: Color): Promise<DuelOutcome> => {
-        const v = await rankOf(sql, now2[c].record);
+        const r = now2[c].record;
+        const v = await rankOf(sql, r);
         const mark = await markOf(sql, g.players[c], g.id);
-        return { change: isHeld[c] ? null : { before: v, after: v, points: null, placed: false }, coins: 0, ...(mark ? { conduct: mark } : {}) };
+        const conduct = mark ? { conduct: mark } : {};
+        if (isHeld[c]) return { change: null, coins: 0, ...conduct };
+        const last = await sql.first<{ last_game: string | null }>("SELECT last_game FROM ranked_1v1 WHERE user_id = ?", g.players[c]);
+        if (last?.last_game !== g.id || r.games < 1) return { change: { before: v, after: v, points: null, placed: false }, coins: 0, ...conduct };
+        const points = c === "w" ? row.white_points : row.black_points;
+        // (The game that finished the placements names no points: before it, no ladder.)
+        const placed = points === null && r.ladder !== null && r.games === RANKED_1V1.placements.games;
+        const ladder = r.ladder === null || placed ? null : r.ladder - (points ?? 0);
+        return { change: { before: await rankOf(sql, { games: r.games - 1, ladder }), after: v, points, placed }, coins: 0, ...conduct };
       };
       return { w: await asItStands("w"), b: await asItStands("b") };
     }

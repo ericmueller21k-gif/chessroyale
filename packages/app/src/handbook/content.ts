@@ -169,7 +169,7 @@ function chessFirst(): HandbookSection {
 Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
 
 - **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
-- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.
+- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.
 - **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
 - **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
 - **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
@@ -177,7 +177,7 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
   - Our servers check every online move, so an illegal move can never stand.
   - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
   - A real person reviews the case before anyone is banned.
-  - A banned player can't come back with a new account.
+  - A ban covers the player's email or Google account too, so a new account made with it can't play.
   - Every ban can be appealed.
 - **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
   - ${RANK_PROTECTION_TEXT.cheaters}

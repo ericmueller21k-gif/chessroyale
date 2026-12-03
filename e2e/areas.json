@@ -83,6 +83,7 @@
     "packages/server/src/api.ts",
     "packages/server/src/lobby.ts",
     "packages/server/src/lobby-do.ts",
+    "packages/server/src/socket-limits.ts",
     "packages/server/src/lobby-options.ts",
     "packages/server/src/accounts.ts",
     "packages/server/src/account-data.ts",

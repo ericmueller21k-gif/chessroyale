@@ -5,7 +5,7 @@ import { SquadsLobby } from "../src/squads-do.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ serverScoreAt: async () => null }));
-import { clearTopCache, type SquadsRecord } from "../src/squads-lobby.ts";
+import { type SquadsRecord } from "../src/squads-lobby.ts";
 
 /**
  * The Squads lobby's Durable Object (squads-do.ts) on a fake runtime: it stores each match under its own key and only
@@ -96,7 +96,6 @@ const send = (lobby: SquadsLobby, ws: FakeSocket, msg: object) => lobby.webSocke
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(10_000_000);
-  clearTopCache();
 });
 afterEach(() => vi.useRealTimers());
 

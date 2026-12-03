@@ -3748,7 +3748,11 @@ export interface JudgeConfig {
   blameMargin: number;
   soloBlame: number;
   strikes: number;
-  spotCheckShare: number;
+  auditShare: number;
+  pairAudits: number;
+  uncheckedJobs: number;
+  owedTries: number;
+  serverRestMs: number;
   graceMs: number;
   graceFactor: number;
   speedWeight: number;
@@ -3758,6 +3762,8 @@ export interface JudgeConfig {
   pairClassShare: number;
   benchNodes: number;
   defaultNps: number;
+  speedSamples: number;
+  jobNodes: number;
   deepOnDevices: boolean;
   deepNodes: number;
   deepWindowMs: number;
@@ -3789,24 +3795,74 @@ export const JUDGES: JudgeConfig = {
    * reports/judge-determinism.md), so only a gross lie is caught this way.
    */
   soloBlame: 50,
-  /** Strikes before a device is given no more jobs this match. */
+  /**
+   * Strikes before a device is given no more jobs this match. Each strike also goes on the account's fair-play record with the match's
+   * results: a watch case, a person to look (lobby-do.ts writeResult; the outside review of Dec 3, issue 3).
+   */
   strikes: 2,
   /**
-   * Share of jobs answered by one judge only, the other gone without answering (dropped, timed out), that the engine
-   * server checks afterwards. (A late judge's answer is compared with the one used when it comes, instead.)
+   * The audit (the outside review of Dec 3, issue 2: two accounts on the same modified app always agree): this share of the jobs two
+   * devices settled together (agreed, or two of three) in a public match goes to the engine server too, and the round waits for it. Its
+   * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
+   * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
+   * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
+   * An audit the engine server can't make for the day's checks being spent fails closed for its pair: their results pay as a solo game's
+   * and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its delta review, S1). One it
+   * can't make as it fails or rests (serverRestMs) is owed, made after the rest for blame only, and fails closed only if it's still
+   * unmade when the match ends or after `owedTries` tries (JudgesRecord.owed; the delta review 2 of #1194, S1). One the container won't
+   * search (its 400) fails closed at once, with no rest; one over its 8 moves goes in groups (ENGINE_SERVER.movesMax: the delta review 3).
    */
-  spotCheckShare: 0.25,
+  auditShare: 0.2,
+  /**
+   * From a pair of accounts' this-many-th job settled together in a public match on, every one is audited (the review of #1194, S1: two
+   * accounts that always agree, the lobby's only devices or drawn together often, had 80% of their quiet lies under soloBlame stand).
+   * 2: only a pair's first job together can go unaudited (auditShare), so a pair's lie stands at most once a match, 80% of the time.
+   * Honest pairs repeat too, more in a small lobby or one with few computers: the audits a match rise from about 16 to up to one a
+   * round there (docs/decisions/2026-12-03-judges-review-fixes.md has the counts). Counted by pair, never by account: a ring of k
+   * accounts gets about 0.8 × k(k−1)/2 such first jobs a match (3 to 5.3 for a ring of 5, the most among 25 phones), but counting
+   * each account's second job would audit 70 to 75 of 80 rounds in a big public lobby (14 to 36 by pair), each waiting on the one
+   * engine server (the delta review of #1194, S2: packages/sim/scripts/judge-audits.ts; docs/decisions/2026-12-03-judges-delta-fixes.md).
+   */
+  pairAudits: 2,
+  /**
+   * In a public match, a device whose account has this many jobs unchecked at once is given no more jobs until some are checked: failed
+   * closed (LobbyRecord.unaudited, for the rest of the match) or owed from a rest (until made). Else a pair once unchecked kept judging,
+   * and while the checks were off each later job scored on its numbers alone, others' results standing on them (the delta review 2 of
+   * #1194, M1). 2: a colluding pair is together job after job, so it's out at its second; an honest device in a big lobby judges 2 to 5
+   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. The
+   * players a day of spent checks marks: 23.5 of 30 phones, 23 of 60 (20 and 21 with no limit; 30 and 32 benching at the first);
+   * docs/decisions/2026-12-03-judges-delta2-fixes.md.
+   */
+  uncheckedJobs: 2,
+  /**
+   * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
+   * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
+   * again after every rest, all match long). A refusal for the day's budget, or the container's refusal of the request, fails it
+   * closed at the first.
+   */
+  owedTries: 2,
+  /**
+   * The engine server gave no answer in time, or an error (not a refusal for the day's budget): the lobby asks it nothing more for this
+   * long, as with no server, so a hung engine container costs one wait (SERVER_WAIT_MS, 14 s) in this long, not one every audited round
+   * (the review of #1194, S3). Then it asks again.
+   */
+  serverRestMs: 300_000,
   /**
    * After the first judge answers, how long the lobby waits for the second (ms), at least, or this fraction of the
-   * time the first took, whichever is longer, before using the first answer alone (so a round is never held up by a
-   * slow phone). The late answer is still compared when it comes, for blame (the scores used stand).
+   * time the first took, whichever is longer. Then the first answer goes to the engine server, and the late answer can
+   * still settle it first by matching it (one device's word never stands on its own: the outside review of Dec 3, issue 3).
+   * With no engine server to check it (none, or it can't this time) there's no grace: the second keeps its whole window to match, and
+   * only an answer it never matches is used alone, that board's round building no fair-play case (the review of #1194, M1). 1 s and 2 (were 150 ms and 0.25, when
+   * the first answer stood alone): the late answer, a phone's beside a computer's, usually comes within it, so the engine server is
+   * asked only for a partner really late or gone (the sim, honest devices: 46 lone checks a match at 150 ms, the round no faster).
    */
-  graceMs: 150,
-  graceFactor: 0.25,
+  graceMs: 1_000,
+  graceFactor: 2,
   /**
-   * Choosing judges: weight = (nodes per second) ^ speedWeight, so a computer judges more often than a phone. 2 (was 3,
-   * then 1): the speed is the device's own word until it's measured, so the cap below keeps what a claim buys small,
-   * while computers still mostly judge with computers (2026-11-10-judge-pairing.md).
+   * Choosing judges: weight = (nodes per second) ^ speedWeight, so a faster device judges more often. The speed is the lobby's own
+   * measure of the device's time on its jobs (`speedSamples`, `jobNodes`), never the device's word (the outside review of Dec 3:
+   * claiming the top speed got a pair drawn together 36% of the time among 8 phones); a device that hasn't answered a job yet counts as
+   * `defaultNps`. 2 (was 3, then 1): 2026-11-10-judge-pairing.md.
    */
   speedWeight: 2,
   /** The fastest a device's claimed speed counts (nodes/s; a fast desktop's real engine is about 2 to 3 million). */
@@ -3827,8 +3883,16 @@ export const JUDGES: JudgeConfig = {
   pairClassShare: 0.1,
   /** A device's speed check on joining: one search of this many nodes, timed. */
   benchNodes: 150_000,
-  /** A device that hasn't reported its speed yet counts as this fast (nodes/s): a typical phone. */
+  /** A device whose time on jobs isn't measured yet counts as this fast (nodes/s): a typical phone. */
   defaultNps: 250_000,
+  /** A device's measured speed: the median of its last this many answer times (a job sent to its answer). */
+  speedSamples: 7,
+  /**
+   * The work a job's answer takes, in nodes, to turn an answer time into a speed: about one search at engineNodes (the top-moves
+   * search runs while players think, from the prefetch; what's left is the search over picks outside it). Only the ratio between
+   * devices matters for the draw.
+   */
+  jobNodes: 250_000,
   /**
    * Deep checks on players' computers (DECISIONS.md, "Deep checks on players' computers"): with two capable devices
    * judging a board, they re-check its close calls themselves, and the engine server is asked only when they
@@ -4987,10 +5051,56 @@ export const ENGINE_SERVER = {
   soloDailySearches: 1000,
   soloShare: 1 / 3,
   /**
+   * The judges' checks (the audits of agreed jobs, JUDGES.auditShare, and one judge's answer checked alone; the outside review of Dec 3):
+   * this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts checksCap, the row "<day>:audit"), and every other search
+   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, an audit fails closed
+   * (its pair's results pay as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
+   */
+  auditShare: 1 / 3,
+  /**
    * A search group's second try (a container still waking, serverAllMovesAt) goes only with at least this much of the try's time
    * left. A timeout can fire a moment before the clock reads the deadline; without this it sent a pointless 1 ms search (Nov 14).
    */
   retryMinMs: 250,
+  /**
+   * The most moves the engine container searches at once: `engine/server.mjs` answers 400 to more (its own copy of this number, checked
+   * against this one in engine-server.test.ts). Not a tunable: it changes only with the container. Every caller splits a longer list
+   * into groups of at most this many (the judges' requests: server judges.ts judgeGroups; fair play's moveGroups), and every test's
+   * fake engine server holds the same rule (server test/engine-fake.ts): four rounds of fakes that answered any number of moves let
+   * the judges' requests over 8 go unseen (the delta review 3 of #1194, M1).
+   */
+  movesMax: 8,
+  /**
+   * A judges' request over `movesMax` moves goes in groups, one search each, sent together so nothing queues between them: they share
+   * this many searches' nodes (2 groups 1.5M nodes each, 3 groups 1M each, at the full 2M), so a split request takes about 4 s of the
+   * container (a plain one about 2.6 s). The container is one queue for every lobby (engine/server.mjs `serial`), and a request has
+   * `requestMs` from when it's sent: two split requests at once both fit (about 8 s); a third behind them runs out. Was 3 (each group at
+   * the full count, up to three searches, about 7.8 s), and two at once both failed (the delta review 4 of #1194, M1). The loss in the
+   * numbers: packages/sim/scripts/group-nodes.ts (docs/decisions/2026-12-03-judges-delta4-fixes.md).
+   */
+  splitSearches: 1.5,
+  /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
+  requestMs: 12_000,
+} as const;
+
+/**
+ * Each socket's limits in every room that reads players' messages (the Lobby, Squads' lobby and party, the 1 v 1 room; server
+ * socket-limits.ts): the outside review of Dec 3, issue 4 (docs/decisions/2026-12-03-socket-limits.md). A message past either limit is
+ * dropped unread; a socket that keeps flooding is closed. The app never comes near them: its busiest moment is a judge answering a few
+ * jobs at once, or a reconnect's handful of messages.
+ */
+export const SOCKET_LIMITS = {
+  /**
+   * The longest message read (characters). The largest the app sends is a host's scores: at most about 12,000 a board (256 scored moves
+   * with their replies, hostBoardOk's limit), so Classic's 8 boards stay under it. A judge's report is one board's.
+   */
+  maxChars: 128_000,
+  /** Each socket's token bucket: this many messages at once, then `perSecond`. */
+  burst: 60,
+  perSecond: 20,
+  /** A socket whose messages are dropped this many times within `windowMs` is closed (1008). */
+  closeAfter: 100,
+  windowMs: 10_000,
 } as const;
 
 /**
