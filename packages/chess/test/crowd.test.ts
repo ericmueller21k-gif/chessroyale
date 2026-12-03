@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_TIERS, CROWD_CUTS, CROWD_MISSES, pregameVotes, crowdPickOdds, bossDef, isPlayable, DEFAULT_SETTINGS, RAID_SETTINGS, raidBossElo, bossElo, bossStartPly, bossInfo, botVotes, clockAfterVote, modeSettings, mulberry32, tallyVotes, voteZoneAt, PREGAME_VOTES, type Settings } from "@chessroyale/core";
+import { BOSS_TIERS, CROWD_CUTS, CROWD_MISSES, TIMEOUT_MOVE, pregameVotes, crowdPickOdds, bossDef, isPlayable, DEFAULT_SETTINGS, RAID_SETTINGS, raidBossElo, bossElo, bossStartPly, bossInfo, botVotes, clockAfterVote, modeSettings, mulberry32, tallyVotes, voteZoneAt, PREGAME_VOTES, type Settings } from "@chessroyale/core";
 import { legalMoves, MatchRunner, moveNumber, sanLineToUci, timeoutChoices, type EngineLike, type Opening } from "../src/index.ts";
 
 const hash = (s: string) => {
@@ -26,7 +26,7 @@ const library: Opening[] = [
 describe("Crowd mode", () => {
   const base: Settings = { ...DEFAULT_SETTINGS, ...modeSettings("crowd") };
 
-  it("50 v 50's misses (CrowdMisses, Eric, Nov 4): a pick made for you (the timeout move since Dec 2) that never counts, the team's lowest score, and the 4th miss in the game removes you; bots never", async () => {
+  it("50 v 50's misses (CrowdMisses, Eric, Nov 4): a pick made for you (the timeout move since Dec 2; from your 3rd miss a random move, Dec 3) that never counts, the team's lowest score, and the 4th miss in the game removes you; bots never", async () => {
     const runner = new MatchRunner({
       settings: base,
       rng: mulberry32(3),
@@ -45,9 +45,10 @@ describe("Crowd mode", () => {
       const b = report.boards[0]!;
       const me = b.result.players.find((p) => p.playerId === "b0")!;
       const real = b.result.players.filter((p) => p.move !== null);
-      // The pick made for you: the timeout move (TIMEOUT_MOVE), with your misses so far; your move stays none.
+      // The pick made for you: the timeout move (TIMEOUT_MOVE) for your first safeAllowed misses, then a legal move at random (the
+      // timeout limit, Eric, Dec 3), with your misses so far; your move stays none.
       expect(me.move).toBeNull();
-      expect(timeoutChoices(b.fenBefore, null, b.scored)).toContain(me.defaultMove);
+      expect(misses <= TIMEOUT_MOVE.safeAllowed ? timeoutChoices(b.fenBefore, null, b.scored) : legalMoves(b.fenBefore)).toContain(me.defaultMove);
       expect(me.missNo).toBe(misses);
       expect(runner.player("b0").misses).toBe(misses);
       // Your score: the lowest of your team's real picks.
