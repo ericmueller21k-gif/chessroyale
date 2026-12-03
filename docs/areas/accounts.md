@@ -226,7 +226,11 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two
     lists first.
 - **Sign-in code records** go an hour after their code was sent, or a day after the address's first wrong code (the Worker's 15-minute
-  schedule, `purgeEmailCodes`). A new account is called "Player" until its owner picks
+  schedule, `purgeEmailCodes`). **Expired sessions** go there too (`purgeSessions`, at most `SIGN_IN.sessionPurgePerRun` a run), and so
+  do **idle guests** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-purges.md)): a guest (no email, no Google; not a test account
+  or a resident) unused `GUEST.idleDays` (90) days is erased as Delete account erases an account (`purgeIdleGuests`: its sessions and device
+  links go, its results stay under `deleted`, a fair-play file only if banned or in review), at most `GUEST.purgePerRun` (100) a run, each
+  batch refused by its guard if the guest came back meanwhile. A new account is called "Player" until its owner picks
   a name (never a Google name or the start of an email).
 - **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
   written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:

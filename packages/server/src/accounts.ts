@@ -120,6 +120,8 @@ const SCHEMA = [
     expires_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+  // (Expired sessions, purged by the Worker's schedule: purgeSessions, Dec 3.)
+  `CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires_at)`,
   `CREATE TABLE IF NOT EXISTS email_codes (
     email TEXT PRIMARY KEY,
     code_hash TEXT NOT NULL,
@@ -384,6 +386,8 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
+  // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
+  `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
@@ -628,6 +632,14 @@ export async function createSession(sql: Sql, userId: string, now: number): Prom
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+}
+
+/**
+ * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
+ * schedule, at most SIGN_IN.sessionPurgePerRun a run, oldest first.
+ */
+export async function purgeSessions(sql: Sql, now: number): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE rowid IN (SELECT rowid FROM sessions WHERE expires_at < ? ORDER BY expires_at LIMIT ?)", now, SIGN_IN.sessionPurgePerRun);
 }
 
 /** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */

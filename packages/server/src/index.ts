@@ -11,10 +11,10 @@ import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
 import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
-import { eraseClosed } from "./account-data.ts";
+import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
@@ -113,7 +113,7 @@ export default {
 
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
+   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), expired sessions and idle guests (accounts.ts purgeSessions, account-data.ts purgeIdleGuests), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
    * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
@@ -133,8 +133,14 @@ export default {
         const sql = d1Sql(db);
         await ensureSchema(sql, db);
         await pruneProblems(sql, Date.now()).catch(failed("prune"));
-        // Sign-in code records an hour old (the privacy policy says an hour).
+        // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
         await purgeEmailCodes(sql, Date.now()).catch(failed("codes"));
+        // Expired sessions, and guests unused for GUEST.idleDays erased as Delete account erases them, in batches (Dec 3, the accounts
+        // audit's issue 4: accounts.ts purgeSessions, account-data.ts purgeIdleGuests; the privacy policy says how long each is kept).
+        await purgeSessions(sql, Date.now()).catch(failed("sessions"));
+        await purgeIdleGuests(sql, Date.now(), failed("guests"))
+          .then((r) => r.erased && console.log(`idle guests: ${r.erased} erased${r.kept ? `, ${r.kept} kept (back meanwhile, or failed)` : ""}`))
+          .catch(failed("guests"));
         // Guests' 50 v 50 claims past keeping (guest-crowd.ts: GUEST.keepDays).
         await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).

@@ -4789,6 +4789,8 @@ export const SIGN_IN = {
   sendsPerHour: 5,
   wrongPerDay: 10,
   sendsPerIpMinute: 5,
+  /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
+  sessionPurgePerRun: 5000,
 } as const;
 
 /**
@@ -4802,6 +4804,13 @@ export const GUEST = {
   /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
    *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
   keepDays: 2,
+  /**
+   * A guest account (no email, no Google: never signed in) unused this many days (its `last_seen`) is erased by the Worker's 15-minute
+   * schedule as "Delete account" erases one, with everything in it (Dec 3, the accounts audit's issue 4: server account-data.ts
+   * purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). The privacy page says the days.
+   */
+  idleDays: 90,
+  purgePerRun: 100,
 } as const;
 
 /**

@@ -136,7 +136,7 @@ export function Privacy() {
           </p>
         }
         why="to run your account on every device you sign in on."
-        kept="until you delete your account."
+        kept={`until you delete your account. A guest account, one you never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
       />
       <Item
         title="Signing in"

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { CODE_LINES, codeHash, ensureSchema, purgeEmailCodes, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
+import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
+import { purgeIdleGuests } from "../src/account-data.ts";
 import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi } from "../src/api.ts";
-import { SIGN_IN, pausedLine } from "@chessroyale/core";
+import { GUEST, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -253,5 +254,64 @@ describe("issues 2 and 3: guessing codes and sending them to anyone", () => {
     on.turnstile.pass.add("good-token");
     expect((await on.call("/api/auth/email/start", { method: "POST", body: { email: "fay@example.com", turnstile: "good-token" } })).status).toBe(200);
     expect(on.sent.map((m) => m.to)).toEqual(["fay@example.com"]);
+  });
+});
+
+/** Every row in every table that names `id` anywhere (an account that's gone must leave none behind under its own id). */
+function rowsNaming(db: ReturnType<typeof memoryDb>["db"], id: string): string[] {
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
+  return tables.flatMap((t) => (db.prepare(`SELECT * FROM "${t}"`).all() as Record<string, unknown>[]).filter((r) => Object.values(r).includes(id)).map(() => t));
+}
+
+describe("issue 4: what was never erased", () => {
+  const DAY = 86_400_000;
+
+  it("probe 5: an expired session's row goes on the schedule; a live one stays", async () => {
+    const { sql, db } = await setUp();
+    const now = Date.now();
+    await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES ('u1', 'Player', 1, 1)");
+    await sql.run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, 'u1', 1, 2)", await sha256("some-old-token"));
+    const live = await createSession(sql, "u1", now);
+    await purgeSessions(sql, now);
+    expect(await userFromToken(sql, "some-old-token", now)).toBeNull();
+    expect((db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at < ?").get(now) as { n: number }).n, "expired session rows still stored").toBe(0);
+    expect((await userFromToken(sql, live, now))?.id).toBe("u1");
+  });
+
+  it("probe 7: guests made by cookieless visits are erased once unused for GUEST.idleDays, in batches, with nothing left under their ids", async () => {
+    // (Unlike the probe: a first visit still makes a guest account (guests are accounts: their solo games, their name); what the audit
+    // found missing was the erase, so this checks that every one of them goes once it's idle, not that none is made.)
+    const s = await setUp();
+    for (let i = 0; i < 200; i++) await s.call("/api/me");
+    const ids = (s.db.prepare("SELECT id FROM users").all() as { id: string }[]).map((r) => r.id);
+    expect(ids).toHaveLength(200);
+    // One of them played a solo game and played online from a device (its device link), and one came back yesterday.
+    await recordResult(s.sql, ids[0]!, { mode: "boss", online: false, placement: 1, players: 20 }, Date.now());
+    await s.sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('dev-1', ?, 1, 1)", ids[0]!);
+    // A signed-in account unused as long stays: only guests go.
+    await s.sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('signed', 'Ann', 'ann@example.com', 1, 1)");
+    const later = Date.now() + (GUEST.idleDays + 1) * DAY;
+    await s.sql.run("UPDATE users SET last_seen = ? WHERE id = ?", later - DAY, ids[1]!);
+    let runs = 0;
+    while ((await purgeIdleGuests(s.sql, later)).erased) runs++;
+    expect(runs).toBe(Math.ceil(199 / GUEST.purgePerRun));
+    expect((s.db.prepare("SELECT id FROM users ORDER BY id").all() as { id: string }[]).map((r) => r.id).sort()).toEqual([ids[1]!, "signed"].sort());
+    expect(rowsNaming(s.db, ids[0]!), "rows still under an erased guest's id").toEqual([]);
+    // Its result stays without it (as Delete account keeps results), its device link is gone.
+    expect((s.db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = 'deleted'").get() as { n: number }).n).toBe(1);
+    expect((s.db.prepare("SELECT COUNT(*) AS n FROM fairplay_devices").get() as { n: number }).n).toBe(0);
+  });
+
+  it("a guest that comes back (or signs in) between the purge's read and its erase is kept whole", async () => {
+    const s = await setUp();
+    const g = await createGuest(s.sql, 1);
+    await recordResult(s.sql, g.user.id, { mode: "boss", online: false, placement: 1, players: 20 }, 2);
+    const later = (GUEST.idleDays + 2) * DAY;
+    // The guest's next request lands just as the erase's batch is sent.
+    const racing = { ...s.sql, batch: async (st: Parameters<typeof s.sql.batch>[0]) => (await s.sql.run("UPDATE users SET last_seen = ? WHERE id = ?", later, g.user.id), s.sql.batch(st)) };
+    expect(await purgeIdleGuests(racing, later)).toEqual({ erased: 0, kept: 1 });
+    expect(await userFromToken(s.sql, g.token, later)).not.toBeNull();
+    expect((s.db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(g.user.id) as { n: number }).n).toBe(1);
+    expect(s.db.prepare("SELECT * FROM meta WHERE key = 'idle-guest-guard'").get()).toBeUndefined();
   });
 });
