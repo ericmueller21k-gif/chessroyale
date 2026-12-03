@@ -1,6 +1,6 @@
 import type { Rng } from "./rng.ts";
 import { BOSS_ROSTER, crowdFinalBoss, type BossDef } from "./boss.ts";
-import { CROWD_KNOCKOUTS, CROWD_PICK, CROWD_START, crowdFinalists, type Settings } from "./settings.ts";
+import { CROWD_KNOCKOUTS, CROWD_MIDGAME, CROWD_PICK, CROWD_START, crowdFinalists, type Settings } from "./settings.ts";
 
 /**
  * Crowd 50 v 50's pre-game votes. Before the first move, everyone (both teams) votes by dragging their own pawn into
@@ -377,12 +377,91 @@ export function botVotes(rng: Rng, ids: readonly string[], options: number, wind
 export const pregameVotes = (s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">>): readonly PregameVote[] =>
   s.mode === "crowd" && s.crowdTeams && s.augments ? (s.crowdCuts?.length ? CROWD_VOTES : PREGAME_VOTES) : [];
 
+/** (A vote during the game read without the clock's settings: the 50 v 50's own cap, CROWD_SETTINGS.) */
+const DEFAULT_MOVE_CLOCK = 20;
+
+/** What the two votes during a 50 v 50 read from the settings (their words follow the clock and the start). */
+export type MidgameVoteSettings = Pick<Settings, "mode" | "crowdTeams" | "augments" | "moveClockSeconds"> &
+  Partial<Pick<Settings, "crowdCuts" | "crowdMidgame" | "openingMoves" | "crowdStart">>;
+
+/** The ids of the two votes during a 50 v 50 (CROWD_MIDGAME), in the order they come. */
+export const MIDGAME_VOTE_IDS = ["restart", "time"] as const;
+export type MidgameVoteId = (typeof MIDGAME_VOTE_IDS)[number];
+export const isMidgameVote = (id: string | undefined): id is MidgameVoteId => id === "restart" || id === "time";
+
+/** "about 7 min" (a no-break space, so the number never ends a line on its own). */
+const aboutMinutes = (n: number) => `about ${n}\u00a0min`;
+
+/**
+ * How many minutes a restart adds (the restart cards' words): the moves from the new game's start to the first cut again, each a
+ * move of both sides at about 2 x (thinkShare of the move's limit + revealSeconds) (CROWD_MIDGAME). A whole minute, at least 1.
+ */
+export function restartMinutes(s: MidgameVoteSettings, startMoves: number): number {
+  const m = s.crowdMidgame ?? CROWD_MIDGAME;
+  const cut = s.crowdCuts?.[m.restartAfterCut - 1];
+  const moves = Math.max(0, (cut?.after ?? 14) - startMoves);
+  const moveSeconds = 2 * (m.thinkShare * s.moveClockSeconds + m.revealSeconds);
+  return Math.max(1, Math.round((moves * moveSeconds) / 60));
+}
+
+/**
+ * "Play on or start over?" (Eric, Dec 3), after the first cut: Continue on the left, then a new game from a random opening (in a
+ * Freestyle game a new shuffle, so it stays Freestyle), then Restart from this game's own start. The two that start over say how
+ * much longer the game gets. Nobody votes: Continue. Each option's change is the runner's (MatchRunner.applyMidgame): no patch here.
+ */
+function restartVote(s: MidgameVoteSettings): PregameVote {
+  const freestyle = s.crowdStart === "freestyle";
+  const own = s.openingMoves ?? 0;
+  const fresh = freestyle ? 0 : CROWD_START.randomOpeningMoves;
+  const options: VoteOption[] = [
+    { id: "continue", label: "Continue", blurb: "Keep playing this position", patch: {} },
+    freestyle
+      ? { id: "random", label: "New shuffle", blurb: `Start over with the back row shuffled again, ${aboutMinutes(restartMinutes(s, fresh))} longer`, patch: {} }
+      : { id: "random", label: "Random opening", blurb: `Start over from a random opening, ${aboutMinutes(restartMinutes(s, fresh))} longer`, patch: {} },
+    { id: "restart", label: "Restart", blurb: `Start over from the beginning, ${aboutMinutes(restartMinutes(s, own))} longer`, patch: {} },
+  ];
+  return { id: "restart", title: "Play on or start over?", defaultOption: optionIndex(options, "continue"), options };
+}
+
+const COUNT_WORDS = ["No", "One", "Two", "Three", "Four"];
+
+/**
+ * "How much time from here?" (Eric, Dec 3: "I just don't want to reduce the time"), after the cut to 4 a side: Same time, Double
+ * time (every clock doubled from here), Extra time (Eric's "time banks": extra 30 s each, for when a move's time runs out). Nobody
+ * votes: Same time. The changes are the runner's (MatchRunner.applyMidgame).
+ */
+function timeVote(s: MidgameVoteSettings): PregameVote {
+  const m = s.crowdMidgame ?? CROWD_MIDGAME;
+  const cap = s.moveClockSeconds;
+  const options: VoteOption[] = [
+    { id: "same", label: "Same time", blurb: `Keep up to ${cap} s a move`, patch: {} },
+    { id: "double", label: "Double time", blurb: `Up to ${cap * m.doubleBy} s a move instead of ${cap}`, patch: {} },
+    { id: "extra", label: "Extra time", blurb: `${COUNT_WORDS[m.extraTimes] ?? m.extraTimes} extra ${m.extraSeconds} s each, for when your time runs out`, patch: {} },
+  ];
+  return { id: "time", title: "How much time from here?", defaultOption: optionIndex(options, "same"), options };
+}
+
+/** One of the two votes during a 50 v 50, by its id, in words for these settings. */
+export const midgameVote = (id: MidgameVoteId, s: MidgameVoteSettings): PregameVote => (id === "restart" ? restartVote(s) : timeVote(s));
+
+/**
+ * The vote held after the `cut`th cut (1: the first) in these settings, if any: a Crowd 50 v 50 with its votes on (`augments`) and
+ * CROWD_MIDGAME; none in a raid, Classic or with the `?augments=0` test switch.
+ */
+export function midgameVoteAfter(s: MidgameVoteSettings, cut: number): MidgameVoteId | null {
+  const m = s.crowdMidgame;
+  if (!m || s.mode !== "crowd" || !s.crowdTeams || !s.augments || !s.crowdCuts?.length) return null;
+  return cut === m.restartAfterCut ? "restart" : cut === m.timeAfterCut ? "time" : null;
+}
+
 /**
  * The votes a vote message is one of (NetVote: its place `index` and, from the server since the rework, its `id`): the list whose
  * vote at that place has that id, so an app and a lobby made before or after the rework agree on what's held; with no id (an older
  * server, solo before C2), these settings' votes (pregameVotes). The vote itself is `heldVotes(v, s)[v.index]`.
  */
-export function heldVotes(v: { index: number; id?: string }, s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">>): readonly PregameVote[] {
+export function heldVotes(v: { index: number; id?: string }, s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">> & Partial<MidgameVoteSettings>): readonly PregameVote[] {
+  // (A vote during the game: the one vote, in words for these settings.)
+  if (isMidgameVote(v.id)) return [midgameVote(v.id, { moveClockSeconds: DEFAULT_MOVE_CLOCK, ...s })];
   for (const list of [CROWD_VOTES, PREGAME_VOTES]) if (v.id !== undefined && list[v.index]?.id === v.id) return list;
   return pregameVotes(s);
 }

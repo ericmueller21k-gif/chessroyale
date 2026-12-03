@@ -558,7 +558,7 @@ export function finalName(s: Pick<Settings, "finalFormat"> & Partial<Pick<Settin
   return s.finalFormat === "boss" ? "Boss final" : s.finalFormat === "duel" ? "Duel" : "Team final";
 }
 
-type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>;
+type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>;
 
 /** "4 v 4": a stage's size a side. */
 export const versus = (n: number) => `${n} v ${n}`;
