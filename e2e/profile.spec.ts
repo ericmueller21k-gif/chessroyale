@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { ITEM_DEFS, rankView } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
+import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
@@ -513,6 +514,39 @@ test.describe("your account not loading (Nov 20)", () => {
     await reloaded;
     await expect(notice).toHaveCount(1, { timeout: 5_000 });
   });
+});
+
+/**
+ * The coin pop-up's heads-up stands in the middle of the window and nothing under it scrolls (layout audit item 11, Dec 2;
+ * docs/decisions/2026-12-02-coin-headsup-centered.md): on the small phone, and on the upright tablet zoomed as the phone's layout is.
+ */
+test("the coin heads-up: centered in the window, the shop under it locked, scaled up on the upright tablet", { tag: "@phone-only" }, async ({ browser }) => {
+  for (const v of [VIEWPORTS.smallPhone, VIEWPORTS.tablet]) {
+    const page = await (await viewportContext(browser, v)).newPage();
+    await named(page, "Heads Up");
+    await page.goto("/shop");
+    await page.locator(".shop-coins-buy").click();
+    const box = page.locator(".coin-heads-up");
+    await expect(box).toBeVisible();
+    await box.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const b = (await box.boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - v.width / 2), v.id).toBeLessThan(2);
+    expect(Math.abs(b.y + b.height / 2 - v.height / 2), v.id).toBeLessThan(2);
+    // (The shop is taller than the window at both sizes; a swipe over the box doesn't move it.)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), v.id).toBe(true);
+    const y = await page.evaluate(() => scrollY);
+    await page.mouse.move(b.x + b.width / 2, b.y + 20);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY), v.id).toBe(y);
+    // (The tablet: the card zoomed past its phone width, the coin card about 75% of the window, never edge to edge.)
+    if (v === VIEWPORTS.tablet) {
+      expect(b.width).toBeGreaterThan(500);
+      const pop = (await page.locator(".coins-pop").boundingBox())!;
+      expect(pop.width / v.width).toBeLessThan(0.8);
+    }
+    await page.context().close();
+  }
 });
 
 /**
