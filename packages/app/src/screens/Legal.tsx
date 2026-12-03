@@ -77,7 +77,9 @@ function DraftList() {
         </li>
         <li>
           <strong>How long fair-play records are kept:</strong> as each item below says; a ban's record, with its hashed email or
-          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30).
+          Google id, as long as the ban stands, even after the account is deleted, so it can't be dodged (decided Nov 30). An account
+          deleted while in review or pooled keeps its hashed identities and browser identifiers until a person decides it, or{" "}
+          {FAIRPLAY.deletedKeepDays} days at most (decided Dec 2).
         </li>
       </ol>
     </>
@@ -243,8 +245,8 @@ export function Privacy() {
             Each online match's moves and how they compare with strong play, a fair-play score, and the same for your boss battles.
             For ranked 1 v 1, how your moves compare with the way players at your level usually play, and your hidden rating over
             your recent games. How many times you switched away from the game while it was your move. Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
-            your browser, with the accounts that played online with it. If you're banned, a fingerprint of your email or Google id, so
-            a new account made with it is banned too.
+            your browser, with the accounts that played online with it. If you're banned, or while we look into your account, a
+            fingerprint of your email or Google id, so a new account made with it can't be used to get around our decision.
           </p>
         }
         why="to keep matches, boss battles and the Battle Tower fair. A report or a flag never bans anyone by itself, and borderline cases go to a person."
@@ -396,8 +398,10 @@ export function Privacy() {
           the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
-          <strong>If fair play has acted on your account</strong> (it's banned or under review), its record, the fingerprint of your
-          email or Google id and the browser identifiers stay, so a new account can't get around it.
+          <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
+          email or Google id and the browser identifiers stay, so a new account can't get around it. If it's banned, they stay as long
+          as the ban does. If we were still looking into it, the fingerprint and the browser identifiers are deleted when we decide, or{" "}
+          {FAIRPLAY.deletedKeepDays} days after you deleted your account if that comes first.
         </li>
         <li>
           <strong>If we close your account,</strong> we keep its data for {PAYMENTS.closed.keepDays} days in case it's reopened, and

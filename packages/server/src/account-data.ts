@@ -21,7 +21,8 @@
  *     can't buy again: PAYMENTS.closed.barYears years;
  *   - fair play's file on an account that's banned, in review or in the engine pool: the case, its log, the hashed email and Google
  *     id (fairplay_identities) and the device markers, under the deleted account's random id, so deleting never gets
- *     around fair play (a new account with the same identity is banned again, or goes back to review or the pool). Everything
+ *     around fair play (a new account with the same identity is banned again, or goes back to review or the pool). In review or
+ *     pooled, the identities and device markers only for FAIRPLAY.deletedKeepDays days (fairplay.ts purgeEvidence). Everything
  *     else of fair play goes (judged moves, match summaries, appeals, reports).
  * It all happens in one batch (one transaction), so it's never half done. After it, a lobby's results, a reward and
  * fair play's recording find no account and write nothing; a few other actions in flight at that very moment (a
@@ -357,7 +358,8 @@ export const ACCOUNT_STORES: AccountStore[] = [
           stmt("UPDATE anticheat_events SET opp = NULL WHERE opp = ?", u.id),
         ];
       // Banned, in review or pooled: the file outlives the account, with its identities as they are now (each in its own row;
-      // a ban's are already there), so a new account made with one is caught (banCheck).
+      // a ban's are already there), so a new account made with one is caught (banCheck). In review or pooled, its identities and device
+      // markers go FAIRPLAY.deletedKeepDays after this, or when a person decides it (fairplay.ts purgeEvidence, setCase); a ban's stay.
       return [
         ...gone,
         ...identities.map(([kind, hash]) => stmt("INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) VALUES (?, ?, ?, ?)", kind, hash, u.id, now)),

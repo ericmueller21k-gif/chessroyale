@@ -5680,6 +5680,22 @@ export const FAIRPLAY = {
     release: { games: 10, minCounted: 12, read: 60 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
+    /**
+     * Nobody sits pooled forever (Fable 2, Dec 2): a pooled player with no lock after this many days goes to the top of the review page's
+     * open list ("pooled N days, no lock") and the morning digest counts them, for a person to decide. Never an automatic release. 14: about
+     * twice the median honest release (30 pool games, 6 days: reports/anticheat-pool.md), so a person sees the ones the releases missed
+     * while they still play.
+     */
+    personAfterDays: 14,
+    /**
+     * A pooled player's new account (Fable 1.4, server fairplay.ts linkPooled; the #1169 review's S1): an account made after the pooling
+     * is linked through a device only when the pooled account played from it within `deviceRecentDays` before its pooling, or after (a
+     * school or library computer it used once long ago links nobody), and only on a device `deviceAccounts` accounts or fewer have played
+     * from (the pooled one and the new one count: a shared family laptop or a club's is left alone, and a busy machine costs one bounded
+     * read). 30 days: a cheater's own device is in use around the pooling. 3: the pooled account and two new ones; a deliberate evader
+     * escapes the device link with a private window anyway, so the cap costs little.
+     */
+    link: { deviceRecentDays: 30, deviceAccounts: 3 },
     // (The pool's ranked 1 v 1 matchmaking has no setting: a pooled ticket meets another pooled one or a resident in range, at once, as
     // anyone meets a resident (server queue.ts poolMayMeet; the #1139 delta review's D3: any wait was slower than ranked's 0 s median).)
   },
@@ -5753,6 +5769,14 @@ export const FAIRPLAY = {
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
   evidenceDaysUnflagged: 3,
+  /**
+   * An account deleted while in review or pooled (server account-data.ts): its hashed sign-in identities and device markers are kept this
+   * many days after the deletion, so a new account made to get around the decision is caught, then deleted (server fairplay.ts
+   * purgeEvidence). A ban's stay as long as the ban stands. 90: an evader comes back within days, and the pool already treats a return
+   * within `anticheat.againDays` (90) as a repeat; an honest player who left starts fresh after it. Its device links end sooner
+   * (`anticheat.personAfterDays` after the deletion: server fairplay.ts LINK_LIVE).
+   */
+  deletedKeepDays: 90,
   /** Entering review holds the player's online results from this many days back (the matches that put them there). */
   holdBackDays: 7,
   /**
