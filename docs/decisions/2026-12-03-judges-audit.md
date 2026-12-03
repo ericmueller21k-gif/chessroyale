@@ -12,7 +12,11 @@ rule 2 (devices first), and rule 3 sends to our servers "a check that must be be
 - **One answer alone** (its partner late or gone) goes to the engine server, and the late answer can still settle it first by matching. I
   picked this over "unvouched" because a lone answer settled 18% of honest jobs (`reports/many-judges.md`): unvouching each would make most
   matches pay as solo. With no engine server the answer stands and the match is unvouched, as engine.md promised. The after-the-fact spot
-  check (`spotCheckShare`) is gone: every lone answer is now checked before it's used.
+  check (`spotCheckShare`) is gone: every lone answer is now checked before it's used. The grace went from 150 ms to `graceMs` 1 s (or
+  twice the first's time): at 150 ms the sim sent 46 lone checks a match that the late partner then beat, at 1 s none.
+- **The sim** (`many-judges.ts`, honest devices, one seed, now a public match): 105 jobs all settled by two devices, 22 audits and 20
+  re-checks (42 searches; the host way 30), lock to reveal median 774 ms and 95th 3.8 s (before: 287 ms and 3.3 s, the first answer used
+  alone after 150 ms).
 - **Strikes reach the account**: each goes on the fair-play record with the match's results (`recordJudgeStrikes`: a watch case by
   "judges", a person looks; never more).
 - **Pairs and speed**: last round's partners aren't drawn together again while anyone else can judge, and the draw uses the lobby's own

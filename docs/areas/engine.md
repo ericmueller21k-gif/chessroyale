@@ -45,10 +45,12 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `stockfishRefuses` lets through must be searched with the server answering on (`engine-container.test.ts`). It
   runs when `engine/`, `uci.ts` or the check change, or by hand, in about a minute.
 - **Who scores, online: many judges.** Each board's scoring job (position, picks, bots; no names) goes to **two
-  devices** drawn by the lobby, weighted by the speed each reported on joining (capped at `JUDGES.maxNps` 3M and at
-  `medianCap` 3 times the lobby's median, weight squared: `speedWeight` 2), the second (and a refill or referee) from
-  the first's class (computer with computer) when that class has `pairClassMin` 3 other accounts left, else from
-  anyone; never two of one account (2026-11-10-judge-pairing.md). A device sends the engine's raw output;
+  devices** drawn by the lobby, weighted by the speed the lobby measured from each device's own answers (`measuredNps`: `jobNodes` over
+  the median of its last `speedSamples` 7 answer times; `defaultNps` until it has answered; never the speed it reports, Dec 3),
+  capped at `JUDGES.maxNps` 3M and at `medianCap` 3 times the lobby's median, weight squared: `speedWeight` 2, the second (and a refill
+  or referee) from the first's class (computer with computer) when that class has `pairClassMin` 3 other accounts left, else from
+  anyone; never two of one account, and never last round's partner while anyone else can judge (`JudgesRecord.partners`, drawJudges'
+  `apart`; 2026-11-10-judge-pairing.md, 2026-12-03-judges-audit.md). A device sends the engine's raw output;
   the lobby works out the board with the same code (`judge.ts`: `runJudgeJob`, `judgedBoard`). Two honest answers are
   identical (`JUDGES.tolerance` 0). The boss's reply to each move (what the Last Stand shows, and for Big Boy whether it
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
@@ -57,8 +59,15 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or two judges' dispute
-  had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
-  spot-checked, not cross-checked. Knocked-out players'
+  had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
+  grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
+  goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
+  it first by matching. With no engine server (or no answer) it's used alone and the match is unvouched. **The audit** (Dec 3, issue 2): in
+  a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three) also goes to the engine
+  server (`audit:`, on its own row of the day's searches, `ENGINE_SERVER.auditDailySearches` 1000 and at most a third of the day), the
+  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (50) or more off it are a failed audit, a strike on
+  both. **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
+  by "judges" on the fair-play record (`recordJudgeStrikes`; [fairplay.md](fairplay.md)). Knocked-out players'
   devices keep judging while their page is open.
 - **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
   run the judge's own job on each of its positions after the book and opening theory (no bots: the top 8 at `engineNodes` and the pick; chess
@@ -73,7 +82,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   team turn on a phone). [crowd.md](crowd.md), "The bots".
 - **Squads' bots** get their engine's top moves from players' devices the same way (never two of one party, but a
   party's second device checks a job when no outside device is free: agreement counts as one answer; nothing is
-  shared between lobbies for now, `TOP_CACHE`; the page's one speed check,
+  shared between lobbies; the page's one speed check,
   `engineSpeed()`, then `botWork` jobs on the engine pool; [squads.md](squads.md), "The server" and "The screens").
 - **Close calls are re-checked deeper** before a cut (`recheckCloseCalls()` in `runner.ts`: `recheckLoss`,
   `recheckMax`, `recheckNodes` 700k), only for groups with a human pick, in one search with the best move (the anchor),
@@ -84,7 +93,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   answer in time, the host re-checks on its own device. Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
-  with `ENGINE_OFF`: no re-checks, verdicts or spot checks (the devices re-check close calls themselves, and the host isn't told
+  with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
   `serverRecheck`), and none of the Hidden Boss's searches or wake-ups (phase 1 and 2: his quick move, the result unvouched). A
   resident's hello never wakes it. A real person's seat keeps it on while they're in the match, connected or away (a locked phone);
   it goes off only once they leave the match (a resign, or away past `LEAVING.awayMs`). The host is a real person's device whenever one
@@ -112,7 +121,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - **Deep checks on players' computers** (`JUDGES.deepOnDevices`) are built and ship **off**: the browsers' lite network
   is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first. A device whose re-check
   leaves out only the picks above the first line (an older app's pattern) is never blamed, which a device could copy
-  to dodge blame: revisit before turning this on.
+  to dodge blame: revisit before turning this on. Follow-up (the online audit, Dec 3): it's about 25 references in `lobby.ts` for a
+  switch that's off, and its `capable()` still reads a device's reported speed; finish it (measured speed, the audit) or take it out.
 - **Bosses' strength.** `bossMoveFrom` in `runner.ts` plays at a UCI_Elo set from the lobby's ratings (`bossElo`:
   weighted toward the best players, `bossEloOffset`, `bossEloRange`; the raid's tiers `BOSS_TIERS`, `bossFixedElo`;
   each boss's `offset` in `BOSS_ROSTER`; solo's difficulty `BOSS_DIFFICULTY`). Below `bossStumbleBelow` it may slip

@@ -216,6 +216,13 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     the live line's and the town's polls add about one read a minute per signed-in player per instance their polls land on (10k
     players on 2 instances each: about 330 reads a second). Not measured yet: **`ops` load-tests with the gate on before launch**
     (the review of #687, minor 5), and raises `banCheckMs` (a ban counting within 2 minutes costs nothing) if it shows.
+  - **Each socket's limits** (Dec 3, the online audit's issue 4; `SOCKET_LIMITS`, `socket-limits.ts`): every room that reads players'
+    messages (Lobby, SquadsLobby, SquadsParty, DuelGame) runs each message through `socketAllows` first: at most `maxChars` (128,000)
+    and a token bucket of `burst` 60, then `perSecond` 20, the excess dropped unread (`<room>.socketDropped`), and a socket with
+    `closeAfter` 100 drops within `windowMs` 10 s closed with 1008 (`<room>.socketClosed`). The Lobby stores nothing for a message that
+    changed nothing (as `DuelGame.change`; `activeAt` left out of the comparison), and a hello wakes the engine container only once its
+    seat is taken (past the guest and ban checks). A lobby core held across a wait that isn't storage is never stored (`lobby.staleCore`,
+    a server error `Lobby.staleCore`): [2026-12-03-stale-core.md](../decisions/2026-12-03-stale-core.md).
   - **Rate limits:** per address, per account and (PLAY, new lobbies; friends' actions) per account again
     (`CAPACITY.rateLimits`, `limits.ts`), counted in each Worker instance's memory; past a limit, a friendly 429 with when to try again.
     The account is a key only for a cookie shaped like a session token (43 characters, as `randomToken` makes them; the
@@ -231,7 +238,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   keyed; a failure retries each minute for up to 24 h (fair play, XP and rewards stop holding a result up `strictMinutes`, 30, after
   its first failure) and shows on the ops page as a server error (`Lobby.saveResults`; `Lobby.resultsLost` if it gave up).
 - **Costs and guards:** engine server re-checks capped by `ENGINE_DAILY_SEARCHES` (3000 a day, D1 `engine_usage`; solo at most
-  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
+  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' audits at most `auditDailySearches` 1000, never more than a third
+  of the day, on the row `<day>:audit`, about 30 cents a day at most ([engine.md](engine.md), "many judges"); the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
   answered), bounded by the fights, about 1.5 cents a long fight: [engine.md](engine.md));
   fair play's deep re-checks by `FAIRPLAY.deep.dailySearches` (D1 `fairplay_budget`) on their own instance; the
   deep re-check's cron runs every 15 minutes (`triggers.crons`). Suggested budget alert: $20/month. The engine server
@@ -602,8 +610,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 
 ## Settings
 
-`CAPACITY` (queue, overload, presence, rate limits), `OPS` (error capture, the endpoint's caps and limits, bounded
-writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
+`CAPACITY` (queue, overload, presence, rate limits), `SOCKET_LIMITS` (each socket's size and rate), `OPS` (error capture, the
+endpoint's caps and limits, bounded writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
 `MATCH_FILL_SECONDS`, `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`, `OPS_STATS`, `LOAD_TEST` (staging only), `SQUADS_TEST`
 (local and e2e only: anyone may use Squads' test controls), `TEST_SWITCHES` (local, e2e and staging only: anyone may
 use the test switches), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (public, in `wrangler.jsonc`: the health view's Access

@@ -3711,10 +3711,12 @@ export const JUDGES: JudgeConfig = {
    * After the first judge answers, how long the lobby waits for the second (ms), at least, or this fraction of the
    * time the first took, whichever is longer. Then the first answer goes to the engine server, and the late answer can
    * still settle it first by matching it (one device's word never stands on its own: the outside review of Dec 3, issue 3);
-   * with no engine server it's used alone and the match pays as a solo game (`unvouched`).
+   * with no engine server it's used alone and the match pays as a solo game (`unvouched`). 1 s and 2 (were 150 ms and 0.25, when
+   * the first answer stood alone): the late answer, a phone's beside a computer's, usually comes within it, so the engine server is
+   * asked only for a partner really late or gone (the sim, honest devices: 46 lone checks a match at 150 ms, the round no faster).
    */
-  graceMs: 150,
-  graceFactor: 0.25,
+  graceMs: 1_000,
+  graceFactor: 2,
   /**
    * Choosing judges: weight = (nodes per second) ^ speedWeight, so a faster device judges more often. The speed is the lobby's own
    * measure of the device's time on its jobs (`speedSamples`, `jobNodes`), never the device's word (the outside review of Dec 3:
