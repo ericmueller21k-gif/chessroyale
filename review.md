@@ -39,7 +39,7 @@ match still pays in full. The fix is one line. M1 of the first review is closed 
 ## Musts
 
 **M1. Staying silent bypasses the fail-closed audit while the checks are spent or the server rests.**
-`useAlone` (`lobby.ts:4264`) no longer marks anything. `accept(…, "single")` audits only agreed and two-of-three jobs (`lobby.ts:4223`), so
+`useAlone` (`lobby.ts:4264`) no longer marks anything. `accept(…, "single")` audits only agreed and two-of-three jobs (`lobby.ts:4221`), so
 a job settled on one answer is never audited and never fails closed. The scenario: the day's checks are spent (by a busy day, or by the
 same pair forcing lone checks while the server is up), or the server is resting after a failure. Account A answers with a quiet lie on
 its own pick, and account B never answers. The first lone check is refused, and after that none is asked (`checksSpent`). B's 15 s pass,
