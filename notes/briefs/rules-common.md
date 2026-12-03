@@ -33,8 +33,8 @@
    🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
    https://claude.ai/code/session_01EKH5j59nMnRVnekEcuZbim
-- Commits end with your own `Co-Authored-By` line for the model you are and
-  `Claude-Session: https://claude.ai/code/session_01EKH5j59nMnRVnekEcuZbim`.
+- Commits end only with your own session's `Claude-Session:` line: no `Co-Authored-By` naming a model (CLAUDE.md, Nov 13), even
+  when your session's attribution note suggests one.
 - **Sprites always on screen (Eric, Nov 4):** any figure you place or move must be fully on screen at rest and at the end of each
   move, on phone and computer. Overlapping the board or a menu is fine; cut off by the page edge never is. Check it in your stills.
 
