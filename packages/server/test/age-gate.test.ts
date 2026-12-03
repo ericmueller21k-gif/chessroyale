@@ -529,8 +529,7 @@ describe("the age gate: what's sent and kept", () => {
     p.jar.delete("hc_age");
     await p.call("/api/me");
     const send = (headers: Record<string, string>, body = JSON.stringify({ oldEnough: false })) => p.call("/api/auth/age", { method: "POST", headers, body });
-    expect((await send({ "content-type": "application/json" })).res.status).toBe(403);
-    expect((await send({ origin: "https://evil.example", "content-type": "application/json" })).res.status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await send({ origin, "content-type": "text/plain" })).res.status).toBe(415);
     for (const body of [JSON.stringify({ oldEnough: "no" }), JSON.stringify({ month: 3, year: 2015 }), "{"]) {
       expect((await send({ origin, "content-type": "application/json" }, body)).res.status, body).toBe(400);

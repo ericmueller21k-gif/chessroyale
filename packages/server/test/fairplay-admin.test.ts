@@ -442,7 +442,7 @@ describe("the review page and the reviewer's API", () => {
     const w = await world();
     const form = (fields: Record<string, string>, origin = "https://hunchess.test") =>
       w.call(`/admin/fairplay/case/${w.cheat.id}`, { method: "POST", body: new URLSearchParams(fields), cookie: w.ericCookie, headers: { origin, "content-type": "application/x-www-form-urlencoded" } });
-    expect((await form({ action: "ban", reason: "engine" }, "https://evil.test"))!.status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     const r = (await form({ action: "watch", reason: "keep an eye on the next matches" }))!;
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toContain(`/admin/fairplay/case/${w.cheat.id}?note=Done.`);

@@ -436,7 +436,8 @@ test("the Hidden Boss's phase 2 on a slow phone: the phase change, four boards i
       // The page is gone.
     }
   });
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   // (The hidden /bosses: the solo boss picker, where an admin meets him; the Boss raid screen's tile is locked.)
   await page.goto("/bosses?debug&nolanding&phase=2");
   await me;

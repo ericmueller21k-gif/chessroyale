@@ -26,7 +26,9 @@ async function world(env: Record<string, string> = {}) {
   const { sql, d1 } = memoryDb();
   at(T0);
   const call = async (path: string, cookie: string, body?: unknown) => {
-    const req = new Request(`https://hunchess.com${path}`, body === undefined ? { headers: { cookie } } : { method: "POST", body: JSON.stringify(body), headers: { cookie } });
+    // (The app's load settles with a POST to /api/me since Dec 3: never a GET, which a link from any site sends with the cookie.)
+    const load = body === undefined && /^\/api\/me\?(.*&)?settle=1/.test(path);
+    const req = new Request(`https://hunchess.com${path}`, body === undefined ? { method: load ? "POST" : "GET", headers: { cookie } } : { method: "POST", body: JSON.stringify(body), headers: { cookie } });
     const res = (await handleAccountApi(req, { DB: d1, ...env } as never, fetch, () => {}))!;
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
@@ -44,7 +46,7 @@ async function world(env: Record<string, string> = {}) {
     call("/api/results", p.cookie, { mode: "boss", placement: 1, players: 1, teamWon: true, moves: 25, won: true, game, ...body });
   const rows = (id: string) =>
     sql.all<Record<string, unknown>>("SELECT mode, online, placement, players, team, team_won, boss_id, boss_elo, abandoned, played_at, play_ms, moves, xp_none, solo_game FROM results WHERE user_id = ? ORDER BY id", id);
-  return { sql, call, player, start, real, result, rows };
+  return { sql, d1, call, player, start, real, result, rows };
 }
 
 const losses = (sql: Sql, id: string) => sql.all<{ solo_game: string }>("SELECT solo_game FROM results WHERE user_id = ? AND abandoned = 1", id);
@@ -122,6 +124,9 @@ describe("a solo game left after SOLO_ABANDON.minMoves", () => {
     await w.real(ann, g);
     // (Mid-game reads, another tab holding the game: nothing.)
     expect((await w.call("/api/me", ann.cookie)).body).toMatchObject({ stats: { all: { matches: 0 } } });
+    // (A GET that asks to settle, the link from any site that the cookie rides along with: a read, nothing settled. Dec 3, the accounts audit.)
+    const link = await handleAccountApi(new Request("https://hunchess.com/api/me?settle=1", { headers: { cookie: ann.cookie } }), { DB: w.d1 } as never, fetch, () => {});
+    expect(((await link!.json()) as { stats: unknown }).stats).toMatchObject({ all: { matches: 0 } });
     const me = await w.call("/api/me?settle=1", ann.cookie);
     expect(me.body).toMatchObject({ stats: { all: { matches: 1 }, boss: { matches: 1 } }, recent: [{ mode: "boss", online: false, teamWon: false }] });
     expect(await w.sql.first("SELECT COUNT(*) AS n FROM solo_games WHERE user_id = ?", ann.id)).toEqual({ n: 0 });

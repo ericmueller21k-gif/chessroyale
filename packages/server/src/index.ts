@@ -208,6 +208,12 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const ranged = RANGED_ASSETS[url.pathname];
   if (ranged) return rangedAsset(request, rawEnv.ASSETS, ranged);
   if (!url.pathname.startsWith("/api/") && !admin) return rawEnv.ASSETS.fetch(request);
+  // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
+  // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
+  // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
+  // service token through Access), so it carries no player's cookie unasked, and goes on to its route's own checks.
+  // docs/decisions/2026-12-03-one-origin-check.md.
+  if (crossOrigin(request, url)) return json({ message: "Not from here." }, 403);
   // Load-test counters (OPS_STATS set, and the matching key): see ops.ts.
   if (url.pathname === "/api/ops/stats" && rawEnv.OPS_STATS && request.headers.get("x-ops-key") === rawEnv.OPS_STATS) {
     return json(opsStats(url.searchParams.get("reset") === "1"));
@@ -258,6 +264,13 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   if (gate && !res.headers.has(BAN_HEADER) && !res.headers.getSetCookie().some((c) => c.startsWith(`${BAN_COOKIE}=`))) out.headers.append("set-cookie", UNMARK);
   return out;
 }
+
+/** A request that changes something (not a GET or HEAD) sent by a page on another site: its Origin is there and isn't this site's. */
+export const crossOrigin = (request: Request, url: URL): boolean => {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  const origin = request.headers.get("origin");
+  return origin !== null && origin !== url.origin;
+};
 
 async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUntil): Promise<Response> {
   // POST /api/e2e/sql: the e2e tests' writes to the local database, on its one writer (e2e-sql.ts; the e2e's local server only).
@@ -316,8 +329,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const out = await serverScoreAt(env, body.fen, moves, Math.max(400_000, Math.round(SERVER_RECHECK_NODES / boards)), "solo");
       return out ? json({ moves: out }) : json({ message: "Engine server unavailable" }, 503);
     }
-    // GET /api/engine/ping: wakes the engine server (a solo game is starting). The same account rules as above.
-    if (url.pathname === "/api/engine/ping") {
+    // POST /api/engine/ping: wakes the engine server (a solo game is starting). The same account rules as above. (A POST since Dec 3: it
+    // spends one of the account's daily calls, and a GET is what a link from any site sends with your cookie. The accounts audit.)
+    if (url.pathname === "/api/engine/ping" && request.method === "POST") {
       const refused = await engineCaller(request, env, waitUntil);
       return refused ?? json({ ok: await warmEngine(env) });
     }

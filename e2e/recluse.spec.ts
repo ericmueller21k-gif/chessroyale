@@ -60,7 +60,8 @@ async function meetHim(page: Page, query = "laststand=0&clock=60") {
   if (!/(^|&)form=/.test(query)) query = `${query}&form=adult`;
   await asAdmin(page);
   // (The menu lists him once your profile says you're an admin: wait for it.)
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   // (The hidden /bosses: the solo boss picker, where an admin meets him; the Boss raid screen's tile is locked.)
   await page.goto(`/bosses?debug&${query}`);
   await me;

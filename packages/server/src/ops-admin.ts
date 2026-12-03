@@ -89,7 +89,7 @@ async function alertsView(env: AlertEnv, sql: Sql): Promise<AlertsView> {
  * wrote, and {disagree}: the accounts the daily check still finds (none, unless a balance changed outside the ledger meanwhile).
  */
 async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> {
-  if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
+  if (!env.DB || request.method !== "POST") return notFound();
   const sql = d1Sql(env.DB);
   const now = Date.now();
   await ensureSchema(sql, env.DB);
@@ -106,7 +106,7 @@ async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> 
  * not. The Payments tab (PR 10) has the same as a button on each purchase.
  */
 async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
-  if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
+  if (!env.DB || request.method !== "POST") return notFound();
   const sql = d1Sql(env.DB);
   const now = Date.now();
   await ensureSchema(sql, env.DB);

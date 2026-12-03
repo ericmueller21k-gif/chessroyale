@@ -400,7 +400,7 @@ describe("Download and Erase for a closed or banned account (the Payments tab an
     const eve = await closed(w.sql, "eve@example.com", now - DAY);
     const pat = await signedIn(w.sql, "pat@example.com", now);
     expect((await w.post(eve.id, { action: "erase" }, await w.cookie(pat)))!.status).toBe(404);
-    expect((await w.post(eve.id, { action: "erase" }, w.ericCookie, "https://evil.test"))!.status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await w.post(eve.id, { action: "download" }, await w.cookie(pat)))!.status).toBe(404);
     expect(await exists(w.sql, eve.id)).toBe(true);
     expect(await logRows(w.sql, "download")).toEqual([]);

@@ -717,7 +717,6 @@ export async function handleAdmin(
 
   // The page (admins only). Posts come from this page only (the session cookie is SameSite=Lax; the origin is checked too).
   if (request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return new Response("Bad origin", { status: 403 });
     const form = await request.formData();
     const m = url.pathname.match(/^\/admin\/fairplay\/case\/([A-Za-z0-9_-]{1,64})$/);
     if (!m) return notFound();

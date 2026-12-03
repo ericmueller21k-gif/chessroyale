@@ -34,7 +34,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   refuses", Oct 15): one would end the container's Stockfish, and every lobby's re-checks with it. Every search the
   Worker sends the container goes through `containerScore` (`packages/server/src/engine.ts`: `serverScoreAt`'s and
   fair play's), which checks first: not sent, "no answer", one log line. `/api/engine/score` answers 400 for one,
-  before the day's budget; fair play's deep re-check passes one over. `/api/engine/score` and `/api/engine/ping` answer only an
+  before the day's budget; fair play's deep re-check passes one over. `/api/engine/score` and `/api/engine/ping` (both POSTs; the ping since Dec 3, as it spends a call) answer only an
   account (signed in where sign-in is set up; 401), `ENGINE_SERVER.perAccountDaily` (200) calls a UTC day each (D1 `engine_calls`,
   `engine-calls.ts`; then 429), and solo's searches stop at `ENGINE_SERVER.soloDailySearches` (1000), never over `soloShare` (a third)
   of the day's 3000 (the row `<day>:solo`), so matches keep the rest (Nov 10, the outside review's finding 4). Every refusal: the

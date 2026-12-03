@@ -148,7 +148,7 @@ async function serverScoreAt(fen: string, moves: readonly string[], boards: numb
 /** Wakes the engine server as a game starts (so the first re-check doesn't wait for it to boot); its refusal holds for the game. */
 export function warmEngineServer() {
   serverDown = false;
-  void fetch("/api/engine/ping")
+  void fetch("/api/engine/ping", { method: "POST" })
     .then((res) => void (refusal(res.status) && (serverDown = true)))
     .catch(() => undefined);
 }

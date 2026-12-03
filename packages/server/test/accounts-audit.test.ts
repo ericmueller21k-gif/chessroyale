@@ -336,3 +336,64 @@ describe("issue 5: a malformed cookie", () => {
     expect(sessionOf(res)).toBeTruthy();
   });
 });
+
+describe("one Origin check for every request that changes something (Dec 3)", () => {
+  // Every route that kept its own copy of the check, and some that had none (they leaned on SameSite=Lax alone), the API's and the admin
+  // pages'. index.ts refuses another site's before any route runs, so no database is needed to see it.
+  const ROUTES: [string, string][] = [
+    ["POST", "/api/auth/age"],
+    ["POST", "/api/auth/email/start"],
+    ["POST", "/api/auth/email/verify"],
+    ["POST", "/api/auth/logout"],
+    ["POST", "/api/auth/logout/everywhere"],
+    ["PATCH", "/api/me"],
+    ["POST", "/api/me"],
+    ["POST", "/api/me/delete"],
+    ["POST", "/api/results"],
+    ["POST", "/api/shop/buy"],
+    ["POST", "/api/locker/open"],
+    ["POST", "/api/buy/heads-up"],
+    ["POST", "/api/buy/fake"],
+    ["POST", "/api/buy/band"],
+    ["POST", "/api/buy/tap"],
+    ["POST", "/api/buy/refund"],
+    ["POST", "/api/friends/request"],
+    ["POST", "/api/play"],
+    ["POST", "/api/engine/ping"],
+    ["POST", "/api/admin/test-accounts"],
+    ["DELETE", "/api/admin/test-accounts"],
+    ["POST", "/api/admin/residents"],
+    ["POST", "/api/admin/friend-bots"],
+    ["POST", "/api/admin/payments/refund"],
+    ["POST", "/admin/fairplay/case/someone"],
+    ["POST", "/admin/payments/account/someone"],
+    ["POST", "/admin/ops/backfill"],
+  ];
+  const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
+  const { d1 } = memoryDb();
+  const send = (method: string, path: string, origin: string | null) =>
+    worker.fetch(new Request(`https://hunchess.com${path}`, { method, headers: { "content-type": "application/json", "cf-connecting-ip": "10.8.0.1", ...(origin ? { origin } : {}) }, body: "{}" }), { DB: d1 } as never, ctx);
+
+  it("another site's (and a page with no origin of its own, \"null\"): refused, 403, before the route runs", async () => {
+    for (const [method, path] of ROUTES) {
+      for (const origin of ["https://evil.example", "https://www.hunchess.com", "null"]) {
+        const res = await send(method, path, origin);
+        expect([res.status, await res.json()], `${method} ${path} from ${origin}`).toEqual([403, { message: "Not from here." }]);
+      }
+    }
+  });
+
+  it("this site's own, and a request with no Origin (no browser sends a change without one: a script's), go on to the route", async () => {
+    // (Some routes then fail for want of this test's bindings, a lobby's say: logged, and not this check's business.)
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const [method, path] of ROUTES) {
+      for (const origin of ["https://hunchess.com", null]) expect((await send(method, path, origin)).status, `${method} ${path} from ${origin}`).not.toBe(403);
+    }
+  });
+
+  it("a GET is never refused by it (a GET changes nothing): the engine ping is a POST now, and a GET of it is no ping", async () => {
+    const res = await worker.fetch(new Request("https://hunchess.com/api/engine/ping", { headers: { origin: "https://evil.example", "cf-connecting-ip": "10.8.0.2" } }), { DB: d1 } as never, ctx);
+    expect(res.status).not.toBe(403);
+    expect(((await res.json().catch(() => ({}))) as { ok?: unknown }).ok).toBeUndefined();
+  });
+});

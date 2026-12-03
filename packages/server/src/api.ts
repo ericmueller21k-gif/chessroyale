@@ -474,8 +474,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return new Response(JSON.stringify(await profile(sql, user, admins, leaves)), { status: 200, headers });
   };
 
-  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker.
-  if (path === "/api/me" && request.method === "GET") {
+  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker. POST /api/me: the same, from
+  // the app's load, which may also settle a solo game left (`settle=1`, below): a write, so never on a GET, which a link from any site
+  // can send with your cookie (Dec 3, the accounts audit; a POST from another site is refused in index.ts).
+  if (path === "/api/me" && (request.method === "GET" || request.method === "POST")) {
     // (A guest where sign-in is set up: whether this device or guest played today's 50 v 50, Dec 2. A read that fails: not played; PLAY's
     // lobby still decides.)
     const guestAnswer = async (u: User) =>
@@ -491,7 +493,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const unsent = soloGameKey(url.searchParams.get("unsent"));
       const resume = soloGameKey(url.searchParams.get("resume"));
       const stale = soloStaleBefore(now);
-      const which = { ...(url.searchParams.get("settle") === "1" ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
+      const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
+      const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
@@ -517,7 +520,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // once within AGE_GATE.answerMinutes. Too young: for AGE_GATE.tooYoungDays this device can't sign in, a later answer
   // doesn't change that, and its guest goes back to the default name and icon. From this site's own page, as JSON.
   if (path === "/api/auth/age" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
@@ -530,7 +532,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // the code shows whose email it is, unless that account has answered). From this site's own page, as JSON (as the age question:
   // the review of #687, minor 2). ----
   if (path === "/api/auth/email/start" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
     // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
@@ -564,7 +565,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const key = codeKey(env);
     if (!key) return json({ message: "Email sign-in isn't set up yet." }, 503);
@@ -736,7 +736,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (online now, its global chat lines). The app then starts afresh as a new guest.
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
@@ -794,7 +793,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
   if (path === "/api/buy/heads-up" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     await buyHeadsUpOff(sql, current.id);
     return json({ ok: true });
   }
@@ -805,7 +803,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // refusal, 409 with its line.
   if (path === "/api/buy/fake" && request.method === "POST") {
     if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     const b = (await request.json().catch(() => ({}))) as { pack?: unknown };
     const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
@@ -814,7 +811,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
   if (path === "/api/buy/band" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
@@ -824,14 +820,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/buy/tap: a greyed Buy tapped while held (counted for the admins' Payments tab, at most once a minute), from this site's own
   // page. Answers {counted}.
   if (path === "/api/buy/tap" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     return json({ counted: await heldTap(sql, current.id, now) });
   }
   // ---- Refunds and item returns (Dec 2, payments PR 9; purchases.ts; docs/decisions/2026-12-02-refunds.md). From this site's own page,
   // as JSON, signed in (a guest has no purchases; where sign-in is set up the guest limits refused it above). Refunds work while
   // PAUSE_PAYMENTS is on and while the account is held (the hold stops buying only). ----
   if ((path === "/api/buy/refund" || path === "/api/buy/refund/comment" || path === "/api/buy/return" || path === "/api/buy/notice") && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!isSignedIn(current)) return json({ message: REFUND_LINES.guest }, 403);
     const b = (await request.json().catch(() => ({}))) as { order?: unknown; comment?: unknown; item?: unknown };

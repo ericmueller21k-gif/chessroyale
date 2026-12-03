@@ -129,7 +129,6 @@ async function asker(request: Request, env: FriendBotsEnv, sql: Sql, now: number
   if (!user) return null;
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) return { id: user.id, who: "e2e" };
   if (!isAdmin(env, user)) return null;
-  if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return null;
   return { id: user.id, who: `admin:${user.email!.toLowerCase()}` };
 }
 

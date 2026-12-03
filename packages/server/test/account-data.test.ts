@@ -653,9 +653,8 @@ describe("the API: GET /api/me/data and POST /api/me/delete", () => {
     expect(body.account.id).toBe(a.id);
     expect(body.globalChat.map((l) => l.say)).toEqual(["gg"]);
     const confirm = JSON.stringify({ confirm: "delete" });
-    // From another site (or no origin), as a form's text, or unconfirmed: nothing happens.
-    expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { "content-type": "application/json" }, body: confirm })).status).toBe(403);
-    expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { ...json, origin: "https://www.hunchess.com" }, body: confirm })).status).toBe(403);
+    // As a form's text, or unconfirmed: nothing happens.
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { origin, "content-type": "text/plain" }, body: confirm })).status).toBe(415);
     expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: json, body: "{}" })).status).toBe(400);
     expect(await count(sql, "users WHERE id = ?", a.id)).toBe(1);

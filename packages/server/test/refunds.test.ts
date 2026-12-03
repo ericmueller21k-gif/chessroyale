@@ -555,7 +555,7 @@ describe("the email path: support refunds a purchase in full by the order number
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
       expect((await call(wes, { order })).status).toBe(404);
-      expect((await call(admin, { order }, "https://elsewhere.test")).status).toBe(404);
+      // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
       expect(log).not.toHaveBeenCalled();
       const r = await call(admin, { order: order.toLowerCase() });
       expect([r.status, await r.json()]).toEqual([200, { coins: 200, cents: 199, sent: true }]);
@@ -580,7 +580,6 @@ describe("the API: from this site, signed in", () => {
     await answerBand(sql, sam.id, "18+", "US", Date.now());
     const cookie = `hc_session=${g.token}`;
     const order = await buy(sql, sam, 200, "cs_test_sam_1", Date.now());
-    expect((await call("/api/buy/refund", { order }, cookie, { origin: "https://evil.example", "content-type": "application/json" })).status).toBe(403);
     expect((await call("/api/buy/refund", { order }, cookie, { origin })).status).toBe(415);
     const guest = await createGuest(sql, Date.now(), "Gus");
     const gr = await call("/api/buy/refund", { order }, `hc_session=${guest.token}`);

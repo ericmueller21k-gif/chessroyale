@@ -43,7 +43,7 @@ describe("the heads-up: shown until its box is ticked", () => {
     const headsUp = async (cookie: string) => ((await (await call(env, "/api/buy", { cookie, country: "US" })).json()) as { headsUp: boolean }).headsUp;
     expect(await headsUp(ann.cookie)).toBe(true);
     expect(await headsUp(ann.cookie)).toBe(true);
-    expect((await call(env, "/api/buy/heads-up", { method: "POST", cookie: ann.cookie, headers: { origin: "https://evil.example" } })).status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect(await headsUp(ann.cookie)).toBe(true);
     expect((await call(env, "/api/buy/heads-up", { method: "POST", cookie: ann.cookie, headers: { origin } })).status).toBe(200);
     expect(await headsUp(ann.cookie)).toBe(false);
@@ -75,7 +75,6 @@ describe("the stand-in checkout and the Purchases page", () => {
     expect((await fake({ DB: d1 }, p200.id)).status).toBe(404);
     const env = { DB: d1, TEST_SWITCHES: "1" };
     // From this site's own page only.
-    expect((await call(env, "/api/buy/fake", { method: "POST", cookie: ann.cookie, country: "US", headers: { origin: "https://evil.example" }, body: "{}" })).status).toBe(403);
     // The rule first: the band question unanswered, the country, a hold.
     const r0 = await fake(env, p200.id);
     expect([r0.status, await r0.json()]).toEqual([409, { message: BUY_LINES.band }]);

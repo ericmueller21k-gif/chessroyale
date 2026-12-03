@@ -70,7 +70,6 @@ async function caller(request: Request, env: TestAccountsEnv, sql: Sql, now: num
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) return "e2e";
   const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
   if (!isAdmin(env, user)) return null;
-  if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return null;
   return `admin:${user!.email!.toLowerCase()}`;
 }
 

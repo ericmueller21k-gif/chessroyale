@@ -574,7 +574,6 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
   const acct = url.pathname.match(/^\/admin\/payments\/account\/([A-Za-z0-9_-]{1,64})$/);
   if (request.method === "POST") {
     // From this page only (the session cookie is SameSite=Lax; the origin is checked too, as fair play's forms are).
-    if (request.headers.get("origin") !== url.origin) return new Response("Bad origin", { status: 403 });
     if (!acct) return notFound();
     const id = acct[1]!;
     const form = await request.formData();

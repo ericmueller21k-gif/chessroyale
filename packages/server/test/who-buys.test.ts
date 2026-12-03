@@ -529,7 +529,7 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect(await get("FR")).toMatchObject({ line: BUY_LINES.country });
 
     const band = (body: unknown, headers: Record<string, string> = asJson, country = "US") => call(env, "/api/buy/band", { method: "POST", cookie, country, headers, body: JSON.stringify(body) });
-    expect((await band({ band: "18+" }, { origin: "https://evil.example", "content-type": "application/json" })).status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await band({ band: "18+" }, { origin })).status).toBe(415);
     // Not a band: 400 (bad input), not 409 (review n3).
     for (const bad of [{ band: "18" }, {}, "18+"]) {
@@ -556,8 +556,7 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect(await get("US")).toMatchObject({ line: BUY_LINES.held, held: true });
     const tap = async () => (await (await call(env, "/api/buy/tap", { method: "POST", cookie, headers: { origin } })).json()) as { counted: boolean };
     // (From this site's own page only, as the band's answer: review n5.)
-    expect((await call(env, "/api/buy/tap", { method: "POST", cookie, headers: { origin: "https://evil.example" } })).status).toBe(403);
-    expect((await call(env, "/api/buy/tap", { method: "POST", cookie })).status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect(await tap()).toEqual({ counted: true });
     expect(await tap()).toEqual({ counted: false });
     expect(await sql.first("SELECT held_taps FROM users WHERE id = ?", ann.id)).toEqual({ held_taps: 1 });

@@ -253,14 +253,14 @@ const ACTION_RETRY_MS = 800;
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
  * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again.
  */
-async function profileFrom(path: string): Promise<Profile> {
+async function profileFrom(path: string, method: "GET" | "POST" = "GET"): Promise<Profile> {
   try {
-    return await api<Profile>(path, inTime());
+    return await api<Profile>(path, { ...inTime(), method });
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status !== undefined && status < 500) throw e;
     await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
-    return api<Profile>(path, inTime());
+    return api<Profile>(path, { ...inTime(), method });
   }
 }
 /** A load request given up after FRONT_DOOR.accountTimeoutMs (an error with no status: "offline"), so no screen waits on it for good. */
@@ -323,7 +323,8 @@ export async function loadAccount(name?: string): Promise<void> {
   followOtherTabs();
   const kept = loadKeptSolo();
   if (kept && !keptStale(kept)) q.set("resume", kept.game);
-  const me = profileFrom(meUrl(q));
+  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
+  const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
   me.catch(() => undefined);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());

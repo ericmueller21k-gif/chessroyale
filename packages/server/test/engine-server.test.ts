@@ -69,7 +69,7 @@ async function score(env: Partial<Env>, body: unknown, cookie?: string) {
   return worker.fetch(request, env as Env, ctx);
 }
 async function ping(env: Partial<Env>, cookie?: string) {
-  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
+  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { method: "POST", headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
 }
 
 /** D1 with accounts: a guest's session cookie and a signed-in account's. */
