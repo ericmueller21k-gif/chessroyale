@@ -24,11 +24,11 @@ part is made in code, with the same notes, timing and length and each part at th
 from a buzz shaped into an "ooh" and an "aah". Listen at 0:03 for the voice alone, at 0:51 and 1:49 for the voice with the choir and
 strings, at 2:11 for the flute and oboe, and at 2:23 for the violin.
 
-13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [ours, your pick with the two fixes](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-e.mp3) · [ours, as you heard it](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-d.mp3) · [her voice only](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-voice-only.mp3)
+13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [ours, clean flute (f)](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-f.mp3) · [ours, the last try (e)](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-e.mp3)
 
-    The fixes: the static from 2:11 is gone (it was the made flute's breath), and that quiet stretch is now as loud as it is in the
-    game's file. Her voice alone at the start is doubled, with a little more of the echo. [The quiet stretch drawn, now, before and
-    after](https://github.com/ericmueller21k-gif/chessroyale/blob/stills/own-sounds-all/own-sounds-all/stranger/bridge-2m08-2m26.png).
+    In f no made instrument has any breath or air noise left: the flute, oboe and violin are clean tones. The strings' top is also
+    matched to the borrowed ones', because the echo was spreading it into a faint haze. From 2:11 to 2:23 the background between
+    the notes is now as quiet as in the game's file, or quieter. [The quiet stretch drawn: now, e and f](https://github.com/ericmueller21k-gif/chessroyale/blob/stills/own-sounds-all/own-sounds-all/stranger/bridge-now-e-f.png).
 
 ## The women's voices in the current theme, alone
 
