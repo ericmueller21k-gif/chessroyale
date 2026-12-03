@@ -260,18 +260,19 @@ const MAIL = "gmail|googlemail|hotmail|outlook|yahoo|ymail|icloud|aol|proton|pro
 /** An email address, a mail service's name ("my gmail"), or one spelled out ("at yahoo", "@ gmail"). */
 const EMAIL_RE = new RegExp(`[\\w.+-]+\\s*@\\s*[\\w-]+[.。｡][a-z]{2,}|\\b(?:gmail|googlemail|hotmail|icloud|protonmail|ymail)\\b|(?:\\bat|@)\\s*(?:${MAIL})\\b`);
 /**
- * A handle given with a colon or an equals sign after an app's name or short name ("ig: joey_2011", "snap=joey"). The apps' names
+ * A handle given with a colon or an equals sign after an app's name or short name ("ig: joey_2011", "snap=joey"; not "phone:" or
+ * "email:", which people write about other things: the number and the address are caught themselves). The apps' names
  * and "my snap", "add me on" and the like are in the list (text-filter-list.ts, contact).
  */
 const HANDLE_RE =
-  /(?:^|[^a-z0-9])(?:snap|snapchat|sc|ig|insta|instagram|dc|discord|tiktok|tt|fb|facebook|twitter|steam|psn|xbox|kik|tg|telegram|whatsapp|wa|yt|youtube|twitch|roblox|email|phone|tel)\s*[:=]/;
+  /(?:^|[^a-z0-9])(?:snap|snapchat|sc|ig|insta|instagram|dc|discord|tiktok|tt|fb|facebook|twitter|steam|psn|xbox|kik|tg|telegram|whatsapp|wa|yt|youtube|twitch|roblox)\s*[:=]/;
 /** Digits written as words ("five five five one two three four"): counted with the digits for a phone number. */
 const NUMBER_WORDS = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g;
 /**
  * An age with "f" or "years old" after it ("13f", "14 yo", "12 years old"): a child saying how old they are, or someone asking a
- * child to. Ages 8 to 19 (a time control, "15m", and chess squares, "f8", aren't read).
+ * child to. Ages 8 to 19, as a word of their own (a time control, "15m", a chess square, "f8", and a color, "#b2ac9f", aren't read).
  */
-const AGE_RE = /(?<!\p{Nd})(?:[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
+const AGE_RE = /(?<![\p{L}\p{Nd}#])(?:[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
 
 /** What a refused chat message hears: anything on the list but contact details… */
 export const CHAT_NOT_ALLOWED = "That message isn't allowed.";
