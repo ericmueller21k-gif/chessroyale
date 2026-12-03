@@ -110,7 +110,7 @@ would need a new keyed run before bullet gets numbers of its own.
 
 Nothing committed or uploaded holds a name, a game id, a time or a label, and since the review no exact climb, rating or game number of
 a clean player our check reviews or watches. The runs went from the throwaway branch `claude/anticheat-scale-batch` (to delete); every
-runner sealed its output under the run's key, whose private half stays in the local cache. The plan names a side only by where its game
+runner sealed its output under the run's key, whose private half was in the local cache on the scale helper's box, which is gone. The plan names a side only by where its game
 sits in the month's public file. Batch runs: 46937263133 (scan), 46950580208, 46985045097, 47005027918 (judging); about 280
 runner-hours over 14 hours.
 
@@ -125,6 +125,27 @@ runner-hours over 14 hours.
 data) to check the new code end to end: the 99th fits, rule 4's count, the timing table, `readRecs` picking one complete split, and
 `READ_BARS=8/11` refused. Before the review: server `fairplay-duel-detection` and `fairplay-duel` (57); every set read on today's code,
 10,255 player sets, none incomplete.
+
+### Delta review fixes (Dec 3, `44386b03`)
+
+The delta review (`review/anticheat-real-scale-delta`) asked for text fixes and a few lines of `scale.ts`; no bar or setting moved.
+- **M1.** Rule 4 is closed unread, and the report, the note, the settings comment and the area page say so: the run's private key went
+  with the scale helper's box, so the count can't be made from this run, and bullet (1+1 and 2+1) keeps blitz's numbers until a new run
+  measures bullet. The note and the report's "The run's own limits" list what stays unread for good: rule 4's count and each timing
+  part's own count, the 2+1 timing read, the 1+1 held-out half's timing scores, which of 85,012 and the band counts is miscopied, and
+  whether `tables` gives 0.76 and 0.91 from this run's data. 1+1's fit-half numbers are labeled as this run's alone, never to be applied.
+- **M2 (text).** The note's last privacy sentence says the first wording still sits on #1198's closed PR and on branches the director is
+  deleting, and that Eric has asked for GitHub to purge #1198's commits. Update it once that's done.
+- **M3.** The improvers' highest rise reads "over 1,000"; `tables` still prints the exact figure.
+- **S1.** The report and the note name #1198 (closed) for the 1+1 numbers, and both "Timing score" rows say they were read with them
+  and that main never used them.
+- **Nits.** The "about 0.1 per 1,000" clause is gone. `READ_BARS` refuses empty or non-positive fields (`8/11/`, `0/11/14`). `READ_PART`
+  needs whole numbers with 0 ≤ i < n, and `readRecs` takes a split only with exactly the indices 0 to n−1. The docstring names the
+  parts `read-<tag>.p<i>of<n>.json`.
+- **Checked.** `npm run typecheck` passes. `tables` on made-up records only: a whole read, a four-way split, a stale incomplete split
+  beside a whole one, a split missing p0 with a stray p3of3 and one with a stray p5of3 (both refused), `READ_BARS` with `8/11/`,
+  `0/11/14`, `a/11/12` and `8/11` refused and `7/10/12`, `7.5/10/12` and `5/6/7` read, and `READ_PART` with `4/4`, `1.5/4`, `-1/4`,
+  `x` and `0/0` refused.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
