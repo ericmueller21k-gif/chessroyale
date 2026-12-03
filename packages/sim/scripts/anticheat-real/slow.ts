@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DEFAULT_SETTINGS, FAIRPLAY, RANKED_1V1, glickoUpdate, mulberry32 } from "@chessroyale/core";
-import { duelAnchor, duelGameAnchored, duelLevel, duelMixture, duelRatios, duelResults, duelReviewRatios, duelReviewTop, duelSkip, duelSlowTotal, type DuelGameInput, type DuelMove, type DuelRatio, type DuelSettings } from "@chessroyale/anticheat";
+import { duelAnchor, duelGameAnchored, duelLevel, duelMixture, duelRatios, duelReviewRatios, duelReviewTop, duelSkip, type DuelGameInput, type DuelMove, type DuelRatio, type DuelSettings } from "@chessroyale/anticheat";
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
@@ -374,8 +374,30 @@ interface Variant {
   /** The results' share of the moves' evidence (0: results aren't read). */
   share: number;
 }
-const settingsOf = (v: Variant): DuelSettings => ({ ...D, slow: { games: v.games, days: 9999, step: v.step, results: v.share > 0 ? { gains: GAINS, share: v.share } : null } }) as DuelSettings;
+const settingsOf = (v: Variant): DuelSettings => ({ ...D, slow: { games: v.games, days: 9999, step: v.step } }) as DuelSettings;
 const GAINS = [100, 200, 300, 400] as const;
+const elo = (me: number, opp: number) => 1 / (1 + 10 ** ((opp - me) / 400));
+/**
+ * Results as evidence, as measured here (Fable's "results as evidence"; not in the shipped rule: reports/anticheat-slow.md): how much
+ * likelier some games' results are from someone playing one of GAINS points above their rating than from the player their rating says
+ * (Elo's chances from the two ratings before each game; a draw half a win and half a loss), the most over the gains, never below 0.
+ */
+function resultsEvidence(games: readonly Pick<DuelGameInput, "score" | "rating" | "opp">[]): number {
+  let best = 0;
+  for (const gain of GAINS) {
+    let t = 0;
+    for (const g of games) {
+      if (g.score === null || g.rating === null || g.opp === null) continue;
+      const e = elo(g.rating, g.opp);
+      const e2 = elo(g.rating + gain, g.opp);
+      t += g.score * Math.log(e2 / e) + (1 - g.score) * Math.log((1 - e2) / (1 - e));
+    }
+    best = Math.max(best, t);
+  }
+  return best;
+}
+/** A variant's total over the newest k games: the moves' evidence, plus the results' up to their share of the moves', less the allowance past the window. */
+const totalOf = (moves: number, results: number, k: number, v: Variant): number => (k <= D.windowGames ? moves : moves + Math.min(results, v.share * moves) - v.step * (k - D.windowGames));
 const OFF: Variant = { name: "today (no slow total)", games: D.windowGames, step: 0, share: 0 };
 
 /**
@@ -402,7 +424,7 @@ function lean(inputs: DuelGameInput[], maxGames: number): Lean {
     for (let k = 1; k <= Math.min(t + 1, maxGames); k++) {
       newest.push(rev[t + 1 - k]!);
       if (k <= D.windowGames) continue;
-      m.set(k, { moves: duelMixture(newest.flat()).evidence, results: duelResults(inputs.slice(t + 1 - k, t + 1), settingsOf({ ...OFF, share: 1 })) });
+      m.set(k, { moves: duelMixture(newest.flat()).evidence, results: resultsEvidence(inputs.slice(t + 1 - k, t + 1)) });
     }
     ev.push(m);
     solid.push(rev.slice(Math.max(0, t + 1 - D.windowGames), t + 1).filter((rs) => rs.length >= D.minCounted).length);
@@ -411,15 +433,14 @@ function lean(inputs: DuelGameInput[], maxGames: number): Lean {
 }
 /** The first game (0-based) at review under a variant, from the lean read (null: never). */
 function firstReview(l: Lean, v: Variant): number | null {
-  const d = settingsOf(v);
   for (let t = 0; t < l.base.length; t++) {
     if (l.base[t] === "review") return t;
     if (l.solid[t]! < D.minGames) continue;
-    for (const [k, e] of l.ev[t]!) if (k <= v.games && duelSlowTotal(e.moves, e.results, k, d) >= D.levels.review) return t;
+    for (const [k, e] of l.ev[t]!) if (k <= v.games && totalOf(e.moves, e.results, k, v) >= D.levels.review) return t;
   }
   return null;
 }
-/** The same from duelLevel itself (slow: the proof of the lean read). */
+/** The same from duelLevel itself (slow: the proof of the lean read; the shipped rule reads no results, so only for a variant without them). */
 function firstReviewFull(inputs: DuelGameInput[], v: Variant): number | null {
   const d = settingsOf(v);
   for (let t = 0; t < inputs.length; t++) if (duelLevel(inputs.slice(0, t + 1), inputs[t]!.rating, inputs[t]!.at + 1000, d).level === "review") return t;
@@ -471,7 +492,8 @@ function withResults(inputs: DuelGameInput[], gain: number, seed: number): DuelG
     const opp = r.rating + (g.opp - g.rating);
     const e = 1 / (1 + 10 ** ((opp - strength) / 400));
     const score = rnd() < e ? 1 : 0;
-    const out = { ...g, rating: r.rating, opp, score };
+    // (The game stays read from the record it was priced at, `record`: only the results and the ratings they're read against change.)
+    const out = { ...g, rating: r.rating, opp, score, record: { r: g.rating, rd: g.rd ?? R.minRd } };
     r = { rating: glickoUpdate(r, { rating: opp, rd: R.minRd }, score).rating, rd: R.minRd };
     return out;
   });
@@ -603,7 +625,7 @@ function read(dir: string): void {
   }
   say();
   // ---- The proof of the lean read: duelLevel itself on a sample, for the variants asked ----
-  const proof = process.env.SLOW_PROVE ? vs.filter((v) => v !== OFF) : [];
+  const proof = process.env.SLOW_PROVE ? vs.filter((v) => v !== OFF && !v.share) : [];
   for (const v of proof) {
     const sample = [...honest.flatMap((h) => h.list)].filter((_, i) => i % 3 === 0);
     const bad = sample.filter((c) => firstReviewFull(c, v) !== firstReview(L1(c), v)).length;

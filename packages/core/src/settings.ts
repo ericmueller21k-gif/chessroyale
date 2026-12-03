@@ -5979,13 +5979,16 @@ export const FAIRPLAY = {
     minGames: 3,
     minCounted: 8,
     /**
-     * The slow total (Fable's 1.1, Dec 2; anticheat duelSlowTotal): the run over the games goes on past the window, to the newest `games`
-     * of the last `days` since the case's last decision, so engine help on a third of the moves adds up. Past `windowGames` the run's
-     * evidence allows an honest player `step` a game, and counts the results' evidence (anticheat duelResults: how much likelier their
-     * results are from someone playing one of `results.gains` points above their rating), at most `results.share` of the moves' evidence
-     * (results corroborate, never flag alone; null: results aren't read). `games` at `windowGames` or under: no slow total.
+     * The slow total (Fable's 1.1, Dec 2; anticheat duelSlowTotal; docs/decisions/2026-12-02-anticheat-slow-total.md): the run over the
+     * games goes on past the window, to the newest `games` of the last `days` since the case's last decision, so engine help on a third of
+     * the moves adds up. Past `windowGames` the run's evidence allows an honest player `step` a game. Set on real games
+     * (reports/anticheat-slow.md), by a rule written before the numbers were read: 320 clean real players (at random, improvers, steep
+     * improvers, new accounts) had no one reviewed that today's rules don't review, and the engine on 30% of moves planted on real
+     * positions is reviewed within 30 games 62% of the time, from 43% (40%: 91% from 84%; 20%: 8% from 3%). A step of 0.15 over 30 games
+     * reviewed one honest improver in 40; 0.5 gives back most of the catch. Results as evidence were measured and left out: they added a
+     * reviewed honest improver wherever they added catch. `games` at `windowGames` or under: no slow total.
      */
-    slow: { games: 10, days: 90, step: 0, results: null } as { games: number; days: number; step: number; results: { gains: readonly number[]; share: number } | null },
+    slow: { games: 30, days: 90, step: 0.3 } as { games: number; days: number; step: number },
     /**
      * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
      * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch

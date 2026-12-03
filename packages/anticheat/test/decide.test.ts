@@ -155,8 +155,15 @@ describe("a pooled player's pool games", () => {
     expect(r).toMatchObject({ action: "none", lock: null, clean: null });
   });
 
-  it("an engine user who switches it off once pooled gets out after the clean games, as an honest player does (a second pooling then goes to a person)", () => {
+  it("engine games played in the pool still lock once clean ones follow: the slow total reads back past the newest ten (Eric: \"stuck there forever ... even if they turn it off\")", () => {
+    // (In play the lock reads each pool game as it's checked, so two such games lock at once. Read late, here, they still do. Before the
+    // slow total the lock read the newest ten only, and ten clean games after them were a release.)
     const games = [engineGame(1), engineGame(2), ...clean(s.release.games, 10)];
-    expect(poolRead(games, 1500, NOW, pooled).action).toBe("release");
+    expect(poolRead(games, 1500, NOW, pooled).action).toBe("lock");
+    const before = { ...d, slow: { ...d.slow, games: d.windowGames } } as typeof d;
+    expect(poolRead(games, 1500, NOW, pooled, 0, s, before).action).toBe("release");
+    // (An engine user who switches it off as they're pooled, their pool games all a person's, gets out as an honest player does; a
+    // second pooling then goes to a person.)
+    expect(poolRead(clean(s.release.games, 10), 1500, NOW, pooled).action).toBe("release");
   });
 });

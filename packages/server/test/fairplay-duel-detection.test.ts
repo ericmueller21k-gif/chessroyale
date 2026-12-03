@@ -520,13 +520,12 @@ describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newes
 
   it("engine help on a move every other game: never pooled over the newest ten alone, pooled once the older games add up; the case says why", async () => {
     const dose = (k: number) => (k % 2 ? 0 : 1);
-    // (No slow total: the newest ten games never reach a review, however many are played.)
+    // (No slow total, as before Dec 2: the newest ten games never reach a review, however many are played.)
     {
       using _ = slowTotal({ games: FAIRPLAY.duel.windowGames });
       const s = await setup();
       expect((await play(s, 30, dose)).includes("pool")).toBe(false);
     }
-    using _ = slowTotal({ games: 30, days: 90, step: 0.25, results: null });
     const s = await setup();
     const status = await play(s, 30, dose);
     expect(status.at(-1)).toBe("pool");

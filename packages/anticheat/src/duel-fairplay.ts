@@ -755,10 +755,10 @@ export interface DuelVerdict {
     runGames: number;
     /**
      * The slow total (Fable's 1.1), when the strongest run goes past the window (the review's run, else the watch's): the games it
-     * covers, the older games read, the moves' evidence over them, the results' evidence counted, what the run allows and the total
+     * covers, the older games read, the moves' evidence over them, what the run allows and the total
      * (duelSlowTotal: `reviewEvidence` or `evidence` is then this). Null: the strongest run is within the window.
      */
-    slow: { games: number; older: number; moves: number; results: number; allowed: number; total: number } | null;
+    slow: { games: number; older: number; moves: number; allowed: number; total: number } | null;
     /** The engine share that run reads (over every move, and at the critical moments), and its critical moments. */
     p: number;
     pCrit: number;
@@ -836,57 +836,30 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 const RANK: Record<DuelLevel, number> = { none: 0, watch: 1, review: 2 };
 
 /**
- * Results as evidence (Fable's 1.1 and 3, Dec 2: "the marked players any check separates are those whose results stood out"): how much
- * likelier some games' results are from someone playing `gain` rating points above their rating than from the player their rating
- * says (Elo's chances from the two hidden ratings before each game; a draw half a win and half a loss), the most over `results.gains`,
- * never below 0. Games with no result or rating aren't read. An improver and a new account have this too, so it never counts alone
- * (duelSlowTotal caps it by the moves' evidence).
+ * The slow total's evidence over the newest `k` games (Fable's 1.1, Dec 2): the moves' mixture evidence, less what the run allows an
+ * honest player past the window (`slow.step` a game past `windowGames`: real clean players' evidence over a longer run stays low, and
+ * the allowance is the margin for the few it doesn't). Within the window it is the moves' evidence alone, as before. Results aren't
+ * read: on real players they cost an honest improver wherever they added catch (reports/anticheat-slow.md); they stay a fact.
  */
-export function duelResults(games: readonly Pick<DuelGameInput, "score" | "rating" | "opp">[], d: DuelSettings = FAIRPLAY.duel): number {
-  const R = d.slow.results;
-  if (!R) return 0;
-  let best = 0;
-  for (const gain of R.gains) {
-    let t = 0;
-    for (const g of games) {
-      if (g.score === null || g.rating === null || g.opp === null) continue;
-      const e = elo(g.rating, g.opp);
-      const e2 = elo(g.rating + gain, g.opp);
-      t += g.score * Math.log(e2 / e) + (1 - g.score) * Math.log((1 - e2) / (1 - e));
-    }
-    best = Math.max(best, t);
-  }
-  return round2(best);
-}
-
-/**
- * The slow total's evidence over the newest `k` games (Fable's 1.1, Dec 2): the moves' mixture evidence, plus their results' (at most
- * `slow.results.share` of the moves': results corroborate moves, never flag alone), less what the run allows an honest player past the
- * window (`slow.step` a game past `windowGames`: an honest player's evidence adds up slowly too). Within the window it is the moves'
- * evidence alone, as before.
- */
-export function duelSlowTotal(moves: number, results: number, k: number, d: DuelSettings = FAIRPLAY.duel): number {
-  if (k <= d.windowGames) return moves;
-  const R = d.slow.results;
-  return round2(moves + (R ? Math.min(results, R.share * moves) : 0) - d.slow.step * (k - d.windowGames));
+export function duelSlowTotal(moves: number, k: number, d: DuelSettings = FAIRPLAY.duel): number {
+  return k <= d.windowGames ? moves : round2(moves - d.slow.step * (k - d.windowGames));
 }
 
 /** A run's read: its mixture, and how many of the newest games it covers; `total`: the evidence its bar reads (duelSlowTotal). */
-type RunRead = DuelMixture & { games: number; total: number; results: number };
+type RunRead = DuelMixture & { games: number; total: number };
 
 /**
  * The strongest run of the newest games (the newest `minRun` or more), every move (`games`, a watch's) and a review's moves (`review`, the
  * same games as a review reads them: duelReviewRatios), each its own strongest. Past the window (`tail`: the older games of the slow
- * total, newest first, with `results` the results' evidence over the newest k games) the run goes on to `slow.games`, its evidence
- * read as duelSlowTotal reads it.
+ * total, newest first) the run goes on to `slow.games`, its evidence read as duelSlowTotal reads it.
  */
 function strongestRun(
   games: readonly DuelRatio[][],
   review: readonly DuelRatio[][],
   d: DuelSettings,
-  tail: { all: readonly DuelRatio[][]; review: readonly DuelRatio[][]; results: (k: number) => number } | null = null,
+  tail: { all: readonly DuelRatio[][]; review: readonly DuelRatio[][] } | null = null,
 ): { all: RunRead; review: RunRead; games: number } {
-  const none: RunRead = { ...duelMixture([]), games: 0, total: 0, results: 0 };
+  const none: RunRead = { ...duelMixture([]), games: 0, total: 0 };
   let all = none;
   let rev = none;
   const n = games.length;
@@ -895,13 +868,12 @@ function strongestRun(
   for (let k = Math.max(1, Math.min(d.minRun, n)); k <= every.length; k++) {
     // (Up to the window's size only the window's games are read, as before; the slow total is the run past it.)
     if (k > n && k <= d.windowGames) continue;
-    const res = k > d.windowGames && tail ? tail.results(k) : 0;
     const a = duelMixture(every.slice(0, k).flat());
-    const at = duelSlowTotal(a.evidence, res, k, d);
-    if (!all.games || at > all.total) all = { ...a, games: k, total: at, results: res };
+    const at = duelSlowTotal(a.evidence, k, d);
+    if (!all.games || at > all.total) all = { ...a, games: k, total: at };
     const r = duelMixture(everyRev.slice(0, k).flat());
-    const rt = duelSlowTotal(r.evidence, res, k, d);
-    if (!rev.games || rt > rev.total) rev = { ...r, games: k, total: rt, results: res };
+    const rt = duelSlowTotal(r.evidence, k, d);
+    if (!rev.games || rt > rev.total) rev = { ...r, games: k, total: rt };
   }
   return { all, review: rev, games: all.games };
 }
@@ -927,9 +899,8 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   const solidReview = revIn.filter((rs) => rs.length >= d.minCounted).length;
   // The strongest run of the newest games: an account that starts copying an engine is read from when it started (as CUSUM finds a change).
   // (The slow total, Fable's 1.1: the same run going on past the window, over the older games within Maia's range as a watch and a review
-  // read them, with the results of the newest k games.)
+  // read them.)
   const tail = older.map(readOf);
-  const every = [...recent, ...older];
   const run = strongestRun(
     inRange,
     revIn,
@@ -938,7 +909,6 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
       ? {
           all: tail.map((g) => duelRatios(g, d).filter((r) => !r.above)),
           review: tail.map((g) => (duelGameAnchored(g, d) ? duelReviewRatios(g, d) : duelRatios(g, d)).filter((r) => !r.above)),
-          results: (k) => duelResults(every.slice(0, k), d),
         }
       : null,
   );
@@ -1094,7 +1064,7 @@ function strongestReason(
  *   - **Over the games:** the strongest run of the newest games (`minRun` or more) within Maia's range: a watch from `levels.watch`, a
  *     review from `levels.review` over the games as a review reads them (an anchored game at the top of their rating: duelReviewRatios,
  *     Fable's point 5). Never with fewer than `minGames` solid games. Past the window the run goes on over the older games given, to
- *     `slow.games` of the last `slow.days` (the slow total, Fable's 1.1: duelSlowTotal, with their results as evidence).
+ *     `slow.games` of the last `slow.days` (the slow total, Fable's 1.1: duelSlowTotal).
  *   - **The fast path** (`fast`): one game with `fast.one` evidence or more over `fast.minCounted` counted moves, or the newest two in a
  *     row with `fast.two` (an anchored game at its anchored level: a watch; at the top of their rating: a review).
  *   - **Past Maia's range** (`above`, V2): every run of their games there in a row against its own bar (`above.review`, `above.deep` when
@@ -1197,7 +1167,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     evidence: inR.run.all.total,
     reviewEvidence: inR.run.review.total,
     runGames: inR.run.games,
-    slow: slowRun && { games: slowRun.games, older: older.length, moves: slowRun.evidence, results: round2(d.slow.results ? Math.min(slowRun.results, d.slow.results.share * slowRun.evidence) : 0), allowed: round2(d.slow.step * (slowRun.games - d.windowGames)), total: slowRun.total },
+    slow: slowRun && { games: slowRun.games, older: older.length, moves: slowRun.evidence, allowed: round2(d.slow.step * (slowRun.games - d.windowGames)), total: slowRun.total },
     p: inR.run.all.p,
     pCrit: inR.run.all.pCrit,
     crit: inR.run.all.crit,
@@ -1237,7 +1207,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     `1 v 1: ${recent.length} games (${inR.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${inR.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
     ...(signals.slow
       ? [
-          `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}) the moves read ${signals.slow.moves}${signals.slow.results ? `, their results ${signals.slow.results} more (far above their rating: at most ${d.slow.results!.share} times the moves' evidence, never alone)` : ""}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,
+          `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}) the moves read ${signals.slow.moves}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,
         ]
       : []),
     ...(inR.fastCross && inR.fast
