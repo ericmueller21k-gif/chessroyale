@@ -201,6 +201,40 @@ describe("alerts to Discord", () => {
     expect(await check(morning + DAY)).toEqual(["digest"]);
   });
 
+  it("the Weekly Cup: a clock that failed its step twice pages once; an event waiting for sign-off is noted once, and in each digest while it waits", async () => {
+    const { check, posts, sql } = await setup();
+    // (The clock's line, event-do.ts: a step failed twice in a row.)
+    await sql.run("INSERT INTO event_log (at, event_id, by, action, detail) VALUES (?, 'wc-2026-11-07', 'clock', 'step failed twice', 'Error: D1_ERROR @everyone')", NOW - MIN);
+    expect(await check(NOW)).toEqual(["page:events"]);
+    expect(posts[0]!.content).toContain("**PAGE: the Weekly Cup's clock is failing** (wc-2026-11-07)");
+    expect(posts[0]!.content.split("```")[0]).not.toContain("D1_ERROR");
+    expect(await check(NOW + 15 * MIN)).toEqual([]);
+    // (A board whose game hasn't answered by its check, event-do.ts askGame: a page of its own, once.)
+    await sql.run("INSERT INTO event_log (at, event_id, by, action, detail) VALUES (?, 'wc-2026-11-07', 'clock', 'board not answering', 'Round 2, board 7')", NOW + 16 * MIN);
+    expect(await check(NOW + 20 * MIN)).toEqual(["page:events"]);
+    expect(posts[1]!.content).toContain("**PAGE: a Weekly Cup board isn't answering** (wc-2026-11-07): its game hasn't reported, so its round waits.");
+    expect(posts[1]!.content).not.toContain("clock is failing");
+    expect(posts[1]!.content).toContain("Round 2, board 7");
+    expect(await check(NOW + 25 * MIN)).toEqual([]);
+    posts.splice(1, 1);
+    // An event over with its prizes checked: one note, no ping.
+    await sql.run("INSERT INTO events (id, kind, starts_at, status, ended_at, updated_at) VALUES ('wc-2026-11-07', 'weekly', ?, 'checking', ?, ?)", NOW - DAY, NOW - 20 * HOUR, NOW);
+    await sql.run("INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES ('wc-2026-11-07', 'u1', 1, 24000, 1, 'checked'), ('wc-2026-11-07', 'u2', 2, 12000, 0, 'held')");
+    expect(await check(NOW + 30 * MIN)).toEqual([]);
+    await sql.run("UPDATE event_payouts SET status = 'checked'");
+    expect(await check(NOW + 45 * MIN)).toEqual(["signoff:wc-2026-11-07"]);
+    expect(posts[1]!.allowed_mentions).toEqual({ parse: [] });
+    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. Nothing is paid until a person signs it off.");
+    expect(await check(NOW + 60 * MIN)).toEqual([]);
+    const morning = Date.UTC(2026, 10, 10, 14, 5);
+    expect(await check(morning)).toEqual(["digest"]);
+    expect(posts[2]!.content).toContain("**Weekly Cup:** waiting for sign-off: wc-2026-11-07");
+    // Signed off: nothing more.
+    await sql.run("UPDATE events SET status = 'done'");
+    expect(await check(morning + DAY)).toEqual(["digest"]);
+    expect(posts[3]!.content).not.toContain("Weekly Cup");
+  });
+
   it("the digest says how many closed accounts' scheduled erase failed and is still waiting (the review of #1154, S2); nothing while none is", async () => {
     const { check, posts, sql } = await setup();
     const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central

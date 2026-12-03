@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, type CupList, type CupSummary } from "@chessroyale/core";
 import { loadAccount } from "../src/account.ts";
-import { EVENTS_QUIET_KEY, currentEvent, markPopSeen, nextAsk, popDue, yourLiveGame } from "../src/events.ts";
+import { EVENTS_QUIET_KEY, clockTime, currentEvent, markPopSeen, nextAsk, popDue, pullNow, roundStartLine, yourLiveGame } from "../src/events.ts";
 
 /**
  * The Weekly Cup's pop-up (Eric, Dec 3; docs/areas/events.md): it opens by itself once per event's week, on a signed-in account's
@@ -129,5 +129,32 @@ describe("your game: what pulls you in", () => {
     const a = week("wc-2026-12-05", NOW - 60_000, { status: "running", round: 1, rounds: 7 });
     expect(yourLiveGame(list([a], { you: { [a.id]: { ...entry, game: { ...game, over: true } } } }))).toBeNull();
     expect(yourLiveGame(list([a]))).toBeNull();
+  });
+});
+
+describe("pulled into your Cup game (the audit's issue 2)", () => {
+  const g = { code: "CUP1", round: 2, board: 3, color: "w" as const, opponent: { uid: "o", name: "Opp" }, over: false };
+  it("pulls you in from anywhere but another game being played; never twice; never out of a ranked or bot game still on", () => {
+    expect(pullNow(g, new Set(), false, null)).toBe(true);
+    expect(pullNow(g, new Set(["CUP1"]), false, null)).toBe(false);
+    expect(pullNow({ ...g, over: true }, new Set(), false, null)).toBe(false);
+    expect(pullNow(g, new Set(), true, null)).toBe(false);
+    // (Already in it.)
+    expect(pullNow(g, new Set(), false, { code: "CUP1", phase: "play" })).toBe(false);
+    // (A ranked game being played, at any phase before its end: never ended by the pull. A bot game too.)
+    for (const phase of ["waiting", "versus", "vote", "overlay", "play"]) expect(pullNow(g, new Set(), false, { code: "RANKED", phase })).toBe(false);
+    expect(pullNow(g, new Set(), false, { code: null, phase: "play" })).toBe(false);
+    // (Over: its end screen gives way.)
+    expect(pullNow(g, new Set(), false, { code: "RANKED", phase: "over" })).toBe(true);
+  });
+});
+
+describe("a round's start shown in advance (the audit's issue 4)", () => {
+  it("says when the round being played starts until it has, then nothing", () => {
+    const at = Date.UTC(2026, 11, 5, 19, 47);
+    expect(roundStartLine({ round: 3, roundStartsAt: at }, at - 90_000)).toBe(`Round 3 starts at ${clockTime(at)}.`);
+    expect(clockTime(at)).toMatch(/^\d{1,2}:47 (AM|PM)$/);
+    expect(roundStartLine({ round: 3, roundStartsAt: at }, at)).toBeNull();
+    expect(roundStartLine({ round: 0, roundStartsAt: null }, at)).toBeNull();
   });
 });

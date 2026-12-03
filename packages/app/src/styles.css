@@ -31517,3 +31517,37 @@ html:has(.coins-scrim) {
   color: var(--fd-text);
   border: 1px solid var(--fd-line);
 }
+
+/*
+ * Streamer mode's join code (JoinCode.tsx, Dec 3): the code and its dots in one cell, the unseen one keeping the width,
+ * so a tap that shows or hides it moves nothing. A plain button otherwise: the text keeps its place's own look.
+ */
+.jc {
+  display: inline-grid;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+  -webkit-tap-highlight-color: transparent;
+}
+.jc > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jc .jc-dots,
+.jc.jc-hidden .jc-text {
+  visibility: hidden;
+}
+.jc.jc-hidden .jc-dots {
+  visibility: visible;
+}
