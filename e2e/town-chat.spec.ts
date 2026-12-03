@@ -1635,8 +1635,8 @@ test("the privacy page and the terms say what the town square's chat is: filtere
   await expect(privacy).toContainText("Messages and names the filter refuses aren't kept.");
   await expect(privacy).toContainText("town square messages aren't stored.");
   await expect(privacy).not.toContainText("60 seconds");
-  await expect(privacy).toContainText("If someone reports a message, the report keeps its words and when it was said, for a moderator to read.");
-  await expect(privacy).toContainText("A report you made of a town square message is in it without the message's words, which are the other player's.");
+  await expect(privacy).toContainText("If someone reports your chat, the report keeps your recent messages and when you sent them, for a moderator to read.");
+  await expect(privacy).toContainText("A chat report you made is in it without the other player's words.");
   await page.goto("/terms");
   await expect(page.locator("body")).toContainText("No slurs, hate, swearing, links or contact details in any chat.");
 });
