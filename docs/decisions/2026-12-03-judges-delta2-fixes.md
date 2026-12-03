@@ -44,7 +44,8 @@ judge, then the match ended so owed audits fail closed; 2 seeds, 80 rounds) give
 Before, one blip marked 6 of 6, 9.5 of 10, 14.5 of 30, 13 of 60 and 11 of 40 (the sim's rest spans about 30 of its short jobs; a real one
 about 10). In a lobby of about 6 phones, pairs that meet again inside the rest are out until their audits are made, and the host scores a
 few rounds, so the match is unvouched. That costs those players what the blip cost them before (all were marked); only a player without a
-judging device loses more. (With the sim's longer rest, both 10-phone matches were unvouched too.)
+judging device loses more. (With the sim's longer rest, both 10-phone matches were unvouched too.) An engine server down for a whole
+match rests again and again, so its audits stay owed and fail closed at the end: about what a spent day costs.
 
 **For Eric's budget call (a day whose checks are spent):** about three quarters of a 30-phone lobby's players, two fifths of a 60-phone
 lobby's, and all of a small lobby's are paid as a solo game and unranked. Nothing in the code fixes this cheaply. The fix is a bigger slice
