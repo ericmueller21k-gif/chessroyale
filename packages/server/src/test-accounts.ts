@@ -17,9 +17,9 @@
  * accounts.ts, 1 v 1's top places in ranked-schema.ts), and its reports never put anyone in review (fairplay.ts, reviewIfReported).
  * Only a test account is ever signed in to here: an address on a real account is refused.
  */
-import { cleanName, createSession, d1Sql, ensureSchema, getUser, userFromToken, type Sql, type User } from "./accounts.ts";
+import { cleanName, createSession, d1Sql, ensureSchema, getUser, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
-import { isAdmin, type AdminEnv } from "./admin.ts";
+import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { deleteAccount } from "./account-data.ts";
@@ -68,8 +68,10 @@ async function caller(request: Request, env: TestAccountsEnv, sql: Sql, now: num
   const client = env.TEST_ACCOUNTS_CLIENT_ID?.trim();
   if (client && (await access(request, { ...env, OPS_ACCESS_CLIENT_ID: client }))) return "access";
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) return "e2e";
-  const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  if (!isAdmin(env, user)) return null;
+  // (An admin's session from the last ADMIN.sessionHours only: admin.ts adminSession, Dec 3. An older one: as anyone else's.)
+  const session = await adminSession(sql, env, request, now);
+  if (!session || "stale" in session) return null;
+  const user = session.user;
   return `admin:${user!.email!.toLowerCase()}`;
 }
 

@@ -9,10 +9,10 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
-import { DELETED_NAME, d1Sql, ensureSchema, userFromToken, type Sql, type User } from "./accounts.ts";
+import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
@@ -49,6 +49,25 @@ export function isAdmin(env: AdminEnv, user: Pick<User, "email"> | null): boolea
   const list = text(env.ADMIN_EMAILS).split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean);
   return list.includes(user.email.toLowerCase());
 }
+
+/**
+ * The admin behind a request to the admin pages or an admin API (Dec 3, the accounts audit): an admin (ADMIN_EMAILS) whose session was made
+ * by a sign-in in the last ADMIN.sessionHours. `stale`: an admin's older session (the page asks them to sign in again: STALE_ADMIN); null:
+ * anyone else (the routes answer as they do to a player).
+ */
+export async function adminSession(sql: Sql, env: AdminEnv, request: Request, now: number): Promise<{ user: User } | { stale: true } | null> {
+  const token = readCookie(request, SESSION_COOKIE);
+  const user = await userFromToken(sql, token, now);
+  if (!token || !user || !isAdmin(env, user)) return null;
+  const s = await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token));
+  return s && now - s.created_at <= ADMIN.sessionHours * 3_600_000 ? { user } : { stale: true };
+}
+export const STALE_ADMIN = `The admin pages need a sign-in from the last ${ADMIN.sessionHours} hours. Sign out, sign in again, then come back.`;
+/** The answer to an admin whose session is too old for the admin pages: a page for a page, JSON for anything else. */
+export const staleAdmin = (request: Request): Response =>
+  request.method === "GET" && !new URL(request.url).pathname.startsWith("/api/")
+    ? adminPage("Sign in again", `<h1>Sign in again</h1><p>${esc(STALE_ADMIN)}</p><p><a href="/settings">Settings</a></p>`)
+    : new Response(JSON.stringify({ message: STALE_ADMIN }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 /**
  * Whether this person may use the test switches: playtest shortcuts that would make easy wins (a lobby's `?rounds=`,
@@ -683,8 +702,11 @@ export async function handleAdmin(
   await ensureSchema(sql, env.DB);
   const now = Date.now();
   const reviewer = api && tokenOk(env, request);
-  const user = reviewer ? null : await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  const admin = isAdmin(env, user);
+  // (An admin's session from the last ADMIN.sessionHours only: adminSession, Dec 3.)
+  const session = reviewer ? null : await adminSession(sql, env, request, now);
+  if (session && "stale" in session) return staleAdmin(request);
+  const user = session?.user ?? null;
+  const admin = !!user;
   if (!reviewer && !admin) return notFound();
   const by = reviewer ? "reviewer" : `admin:${user!.email!.toLowerCase()}`;
   // Old evidence goes on the way (at most every 10 minutes).
@@ -845,10 +867,13 @@ const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
  * An admin page (fair play's, payments', ops'): server-rendered, light and dark, never framed or indexed. `tab`: the page's tab in the bar
  * on top (fair play's and payments'; the ops page has none). A form with `data-confirm` asks first (the browser's own confirm).
  */
-export const adminPage = (title: string, body: string, tab?: keyof typeof ADMIN_TABS) =>
-  new Response(
+export const adminPage = (title: string, body: string, tab?: keyof typeof ADMIN_TABS) => {
+  // (Its Content-Security-Policy, Dec 3, the accounts audit: only this page's own style and script run (a new nonce each page), nothing
+  // loads from anywhere, forms post only here, and no page may frame it. A field a player wrote that slipped past `esc` still can't run.)
+  const nonce = randomToken(16);
+  return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(title)} · HunChess</title><style>
+<title>${esc(title)} · HunChess</title><style nonce="${nonce}">
 :root{color-scheme:light dark;--bg:#fafaf7;--fg:#1d1d1b;--muted:#6b6b66;--line:#ddd9cf;--card:#fff;--gold:#b8860b;--bad:#b3261e;--ok:#1e7b34}
 @media (prefers-color-scheme:dark){:root{--bg:#141412;--fg:#ecebe6;--muted:#a3a29b;--line:#34332e;--card:#1d1d1a;--gold:#e0b44c;--bad:#f2867d;--ok:#7fd18f}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:16px}
@@ -862,9 +887,13 @@ button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1p
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
 button:disabled{opacity:.45;cursor:default}
-</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script>document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
-    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" } },
+</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": adminCsp(nonce) } },
   );
+};
+/** The admin pages' Content-Security-Policy, with the page's nonce. */
+export const adminCsp = (nonce: string) =>
+  `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 /**
  * The engine pool's list (its tab): who, since when and why, their numbers, the evidence and how they do in the pool, each with Release;

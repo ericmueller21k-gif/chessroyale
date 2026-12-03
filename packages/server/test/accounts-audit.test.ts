@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
 import { cachedUserId } from "../src/presence.ts";
-import { CAPACITY } from "@chessroyale/core";
+import { ADMIN, CAPACITY } from "@chessroyale/core";
+import { STALE_ADMIN, adminPage } from "../src/admin.ts";
+import { handlePaymentsAdmin } from "../src/payments-admin.ts";
 import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
 import { GUEST, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
+import { wranglerConfig } from "./wrangler-config.ts";
 
 // (The Worker itself, for the routes in front of the account API: its containers stubbed, as the other Worker tests do.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
@@ -49,15 +51,6 @@ async function setUp(envExtra: Record<string, unknown> = {}) {
     ) as Promise<Response>;
   return { db, sql, env, sent, call, turnstile };
 }
-
-/** wrangler.jsonc as the Worker is deployed with it (its comments are whole lines). */
-export const wranglerConfig = () =>
-  JSON.parse(
-    readFileSync(new URL("../../../wrangler.jsonc", import.meta.url), "utf8")
-      .split("\n")
-      .filter((l) => !/^\s*\/\//.test(l))
-      .join("\n"),
-  ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const sessionOf = (res: Response) => /hc_session=([^;]+)/.exec(res.headers.getSetCookie().find((c) => c.startsWith("hc_session=")) ?? "")?.[1] ?? null;
 
@@ -427,5 +420,43 @@ describe("\"Signed out on every device\": the session cache", () => {
     expect(await cachedUserId(s.sql, third, Date.now())).toBe(me.id);
     expect((await s.call("/api/auth/logout/everywhere", { method: "POST", cookie: `hc_session=${fresh}` })).status).toBe(200);
     expect(await cachedUserId(s.sql, third, Date.now())).toBeNull();
+  });
+});
+
+describe("admin hardening (Dec 3)", () => {
+  it("every admin page carries a Content-Security-Policy: only its own style and script run, by a new nonce each page", async () => {
+    const a = adminPage("A", "<p>x</p>");
+    const b = adminPage("B", "<p>y</p>");
+    const csp = a.headers.get("content-security-policy")!;
+    const nonce = /'nonce-([^']+)'/.exec(csp)![1]!;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).not.toContain("unsafe-inline");
+    const html = await a.text();
+    expect(html.match(/<(script|style)\b[^>]*>/g)).toEqual([`<style nonce="${nonce}">`, `<script nonce="${nonce}">`]);
+    expect(b.headers.get("content-security-policy")).not.toContain(nonce);
+  });
+
+  it(`an admin's session counts for the admin pages only ${ADMIN.sessionHours} hours after its sign-in; then they sign in again`, async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const env = { DB: d1, ADMIN_EMAILS: "boss@example.com" };
+    await sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('boss', 'Boss', 'boss@example.com', 1, 1)");
+    await sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('pat', 'Pat', 'pat@example.com', 1, 1)");
+    const page = (token: string) => handlePaymentsAdmin(new Request("https://hunchess.com/admin/payments", { headers: { cookie: `hc_session=${token}` } }), env as never);
+    const fresh = await createSession(sql, "boss", Date.now());
+    expect((await page(fresh))!.status).toBe(200);
+    expect(await (await page(fresh))!.text()).not.toContain(STALE_ADMIN.slice(0, 20));
+    // The same admin, signed in a day ago (the game's own session lasts a year): asked to sign in again, nothing shown.
+    const old = await createSession(sql, "boss", Date.now() - (ADMIN.sessionHours * 3_600_000 + 60_000));
+    const stale = (await page(old))!;
+    expect(stale.status).toBe(200);
+    expect(await stale.text()).toContain("Sign in again");
+    const post = await handlePaymentsAdmin(new Request("https://hunchess.com/admin/payments/account/pat", { method: "POST", headers: { cookie: `hc_session=${old}` }, body: new URLSearchParams({ action: "erase" }) }), env as never);
+    expect([post!.status, ((await post!.json()) as { message: string }).message]).toEqual([401, STALE_ADMIN]);
+    expect(await userFromToken(sql, old, Date.now()), "the session still plays").not.toBeNull();
+    // A player: not found, as ever.
+    expect((await page(await createSession(sql, "pat", Date.now())))!.status).toBe(404);
   });
 });

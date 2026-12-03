@@ -19,10 +19,9 @@
  */
 import { PAYMENTS, heldAt } from "@chessroyale/core";
 import { accountDownload, deleteAccount, type EraseBy } from "./account-data.ts";
-import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, userFromToken, type Sql, type Stmt, type User } from "./accounts.ts";
+import { DELETED_ID, DELETED_NAME, cleanEmail, d1Sql, ensureSchema, getUser, identityHashes, type Sql, type Stmt, type User } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
-import { SESSION_COOKIE, readCookie } from "./api.ts";
-import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
+import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cond, newId } from "./ledger.ts";
 import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 
@@ -568,9 +567,12 @@ export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send:
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = Date.now();
-  const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  if (!isAdmin(env, user)) return notFound();
-  const by = `admin:${user!.email!.toLowerCase()}`;
+  // (An admin's session from the last ADMIN.sessionHours only: admin.ts adminSession, Dec 3.)
+  const session = await adminSession(sql, env, request, now);
+  if (!session) return notFound();
+  if ("stale" in session) return staleAdmin(request);
+  const user = session.user;
+  const by = `admin:${user.email!.toLowerCase()}`;
   const acct = url.pathname.match(/^\/admin\/payments\/account\/([A-Za-z0-9_-]{1,64})$/);
   if (request.method === "POST") {
     // From this page only (the session cookie is SameSite=Lax; the origin is checked too, as fair play's forms are).

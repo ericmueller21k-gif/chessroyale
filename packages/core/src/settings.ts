@@ -4774,6 +4774,25 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * The admin pages (fair play's, payments', ops') and the admin APIs (Dec 3, the accounts audit): an admin's session counts as an admin's
+ * there only for `sessionHours` after its sign-in (server admin.ts adminSession); after that the pages ask them to sign in again. The game's
+ * own admin touches (the test switches, the boss's test trigger) keep the ordinary session.
+ */
+export const ADMIN = {
+  sessionHours: 12,
+} as const;
+
+/**
+ * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
+ * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
+ * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
+ * comment to remember.
+ */
+export const LAUNCH = {
+  launched: false,
+} as const;
+
+/**
  * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md). A code works
  * `codeMinutes` and `triesPerCode` tries. While one is live, a new request for the address emails that same code again (never a new
  * one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the hour's last

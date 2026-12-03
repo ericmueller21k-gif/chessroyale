@@ -31,9 +31,9 @@
  */
 
 import { CRATES, RANKED_1V1, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
-import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, userFromToken, type Sql, type User } from "./accounts.ts";
+import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
-import { isAdmin, type AdminEnv } from "./admin.ts";
+import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie, sessionCookie } from "./api.ts";
 import { banAnswer } from "./ban-gate.ts";
 import { caseOf } from "./fairplay.ts";
@@ -225,8 +225,10 @@ async function caller(request: Request, env: ResidentsEnv, sql: Sql, now: number
     if (await access(request, { ...env, OPS_ACCESS_CLIENT_ID: client })) return who;
   }
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) return "e2e";
-  const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  if (!isAdmin(env, user)) return null;
+  // (An admin's session from the last ADMIN.sessionHours only: admin.ts adminSession, Dec 3. An older one: as anyone else's.)
+  const session = await adminSession(sql, env, request, now);
+  if (!session || "stale" in session) return null;
+  const user = session.user;
   return `admin:${user!.email!.toLowerCase()}`;
 }
 

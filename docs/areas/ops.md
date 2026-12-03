@@ -293,6 +293,11 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
+- **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
+  Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
+  counts there only `ADMIN.sessionHours` (12) after its sign-in (`adminSession`; older: "Sign in again", 401 for the APIs). `LAUNCH.launched`
+  (settings.ts) turns on `server/test/launch-flags.test.ts`, which fails while wrangler.jsonc still lets a test token in. Keeping Access on
+  `/admin/*` after launch: DEPLOY.md.
 - **The session cache** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-session-cache-minute.md)): a Worker instance trusts a
   session it read for `CAPACITY.presence.sessionCacheMs` (a minute; 10 until Dec 3), so a heartbeat reads D1 about once a minute per
   player per instance; a sign-out reaches the other instances within it.

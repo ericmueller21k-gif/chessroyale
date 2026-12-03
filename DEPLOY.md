@@ -127,6 +127,24 @@ either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothin
 (Optional, any time: a Worker secret `SIGNIN_KEY`, a long random string, makes the key sign-in codes are hashed with its own instead of
 the email key `RESEND_API_KEY`. Setting or changing it ends the codes out at that moment; nothing else changes.)
 
+## The admin pages behind Cloudflare Access after launch (Eric's; free)
+
+Today Cloudflare Access (Zero Trust) guards the whole site. At launch, when it comes off the rest of the site, keep it on the admin pages
+(the accounts audit, Dec 3; docs/decisions/2026-12-03-admin-hardening.md), so an admin page needs Access's sign-in as well as an admin's
+own session (`ADMIN_EMAILS`, signed in within the last 12 hours). Zero Trust's Free plan covers up to 50 users; nothing to buy.
+
+1. Zero Trust dashboard → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess admin`. Session
+   duration: **12 hours**. Public hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two
+   for `www.hunchess.com`.
+2. **Policies** → **Add a policy**: name `Admins`, action **Allow**, include **Emails**: the same addresses as `ADMIN_EMAILS`. Add a
+   second policy: name `Scripts`, action **Service Auth**, include **Service Token**: the ops scripts' token (and, while they still
+   run, the residents' token). Save.
+3. Keep (or make) the health path's own application (ROADMAP.md, "Launch readiness": `hunchess.com/api/admin/health`, service-token
+   policy) and give its **Application Audience (AUD) tag** to a session for `ACCESS_AUD` in `wrangler.jsonc`.
+4. Only then take Access off the rest of the site. Check: a private window on `hunchess.com/admin/ops` shows Access's sign-in;
+   `hunchess.com` itself doesn't. Before launch, flip `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test
+   token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).
+
 ## Kill switches and the maintenance banner
 
 To rest one part of the game for a while (a bug in Squads, a boss misbehaving, the shop), or to show everyone a short
