@@ -93,8 +93,24 @@ test("the opening allowance on the reveal: a sound move off the engine's line is
   // The narrowest phone we support (320 px).
   const page = await (await browser.newContext({ ...devices["iPhone SE"], browserName: undefined } as any)).newPage();
   await page.goto("/?debug&pace=quick&mode=crowd&format=team&rounds=2&clock=40&augments=0");
+  // (A player's first 50 v 50: the coach's lines in the status box, Dec 3.)
+  await page.evaluate(() => localStorage.setItem("hunchess.crowdCoached", "0"));
   await soloFromHome(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  // A first 50 v 50 coaches in the status box that says "Waiting…" (Dec 3, the first-hour review): your first pick says how to pick.
+  // Each of the three lines fits the box's one line at 320 px.
+  const coach = page.locator(".slot-coach");
+  await expect(coach).toHaveText("Tap a piece, then a square. Your team's picks decide.");
+  for (const words of ["Tap a piece, then a square. Your team's picks decide.", "You score more the closer you get to the best move.", "The lowest 16 on each side are cut after move 14."]) {
+    const fit = await coach.evaluate((el, w) => {
+      const was = el.textContent;
+      el.textContent = w;
+      const over = el.scrollWidth - el.clientWidth;
+      el.textContent = was;
+      return over;
+    }, words);
+    expect(fit, words).toBeLessThanOrEqual(0);
+  }
   // A move in the engine's top 8 that gives away a little (0.5 to 6 points): under the allowance, so it counts 0.
   const { fen, top } = await engineTop(page);
   const best = (top[0] as any).expected as number;
@@ -316,6 +332,15 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   expect(await phase(page)).toBe("results");
   for (const k of ["play", "watching", "reveal", "poll", "stageBreak"]) expect(seen.has(k)).toBe(true);
   await expect(page.locator(".team-result")).toBeVisible();
+  // The headline (Dec 3, the first-hour review): out at a cut, "Out at move N" over your place; in at the end, your team's result. A gold
+  // Play again between your row and the table of everyone, the only one on the page (Home stays at the foot).
+  const out = await page.evaluate(() => ((window as any).match.standings().find((s: any) => s.isYou)?.outAtMove ?? null) as number | null);
+  await expect(page.getByTestId("es-title")).toHaveText(out === null ? /^(Victory!|Defeat|A draw)$/ : `Out at move ${out}`);
+  if (out !== null) await expect(page.getByTestId("es-line")).toHaveText(/^\d+(st|nd|rd|th) of 100$/);
+  await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(1);
+  const [yourRow, again, chart] = await Promise.all([".pod-you", ".pod-again", ".pod-chart"].map(async (sel) => (await page.locator(sel).boundingBox())!));
+  expect(again!.y).toBeGreaterThanOrEqual(yourRow!.y + yourRow!.height);
+  expect(again!.y + again!.height).toBeLessThanOrEqual(chart!.y);
   // Everyone placed 1-100.
   const places = await page.evaluate(() => (window as any).match.runner.state.players.map((p: any) => p.placement).sort((a: number, b: number) => a - b));
   expect(places).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
