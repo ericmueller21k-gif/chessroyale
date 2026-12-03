@@ -4,7 +4,7 @@ import { BOSS_CLOCK, BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP } from "@ch
 import { hangOnTimeline, stallTimeline } from "@chessroyale/chess";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../packages/app/src/characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../packages/app/src/characters/dash-lie.ts";
-import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -21,7 +21,7 @@ import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 async function watch(page: Page) {
   await page.evaluate(() => {
     const w = window as any;
-    w.__dash = { kinds: [] as string[], banners: [] as string[], secs: [] as string[], fly: [] as string[], tally: [] as string[], board: [] as string[], clock: [] as string[], caster: 0, hidden: 0, over: [] as string[] };
+    w.__dash = { kinds: [] as string[], banners: [] as string[], secs: [] as string[], fly: [] as string[], flyOut: [] as string[], flyEnd: "", tally: [] as string[], board: [] as string[], clock: [] as string[], caster: 0, hidden: 0, over: [] as string[] };
     const box = (el: Element | null) => {
       if (!el) return "";
       const r = el.getBoundingClientRect();
@@ -34,6 +34,12 @@ async function watch(page: Page) {
       for (const b of document.querySelectorAll(".fight-banner")) add(r.banners, (b.textContent ?? "").replace(/\s+/g, " ").trim());
       add(r.secs, (document.querySelector(".dash-count") as HTMLElement | null)?.dataset.secs);
       add(r.fly, document.querySelector(".dash-fly")?.textContent);
+      // (The time he took stays inside the window all the way, and ends in his clock: Tick's, in the boss bar. Eric, Dec 2.)
+      const fl = document.querySelector(".dash-fly")?.getBoundingClientRect();
+      if (fl && fl.width) {
+        if (fl.left < 0 || fl.top < 0 || fl.right > innerWidth || fl.bottom > innerHeight) add(r.flyOut, `${Math.round(fl.left)},${Math.round(fl.top)},${Math.round(fl.right)},${Math.round(fl.bottom)}`);
+        r.flyEnd = `${fl.left + fl.width / 2},${fl.top + fl.height / 2}`;
+      }
       add(r.tally, box(document.querySelector(".tk-tally")));
       add(r.board, box(document.querySelector(".board-wrap")));
       // (Your clock's right edge and top: its numbers are right aligned, so its width follows "10:00" or "0:03".)
@@ -59,7 +65,7 @@ async function watch(page: Page) {
     requestAnimationFrame(look);
   });
 }
-type Seen = { kinds: string[]; banners: string[]; secs: string[]; fly: string[]; tally: string[]; board: string[]; clock: string[]; caster: number; hidden: number; over: string[] };
+type Seen = { kinds: string[]; banners: string[]; secs: string[]; fly: string[]; flyOut: string[]; flyEnd: string; tally: string[]; board: string[]; clock: string[]; caster: number; hidden: number; over: string[] };
 const seen = (page: Page) => page.evaluate(() => (window as any).__dash as Seen);
 const dash = (page: Page) => page.evaluate(() => (window as any).match.boss.powers.dash);
 
@@ -76,7 +82,7 @@ test.describe("Dash", () => {
     await expect(tiles.getByRole("radio", { name: "Dash", exact: true })).toBeVisible();
   });
 
-  test("Clock Slap takes time off your bank and flies it to him; Time Scramble: 5 s a move (its first use) counted down over the board; out of time, a move is played for you, never a loss; nothing moves", { tag: "@phone-only" }, async ({ page }) => {
+  test("Clock Slap takes time off your bank and flies it across the board into his clock; Time Scramble: 5 s a move (its first use) counted down over the board; out of time, a move is played for you, never a loss; nothing moves", { tag: "@phone-only" }, async ({ page }) => {
     test.setTimeout(240_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -101,6 +107,12 @@ test.describe("Dash", () => {
     let s = await seen(page);
     expect(s.kinds).toContain("slap");
     expect(s.fly).toContain(`−${BOSS_POWERS.slapBankSeconds}s`);
+    // It flew from your clock across the board into his clock (Tick's) and never left the window.
+    expect(s.flyOut, "the flying time outside the window").toEqual([]);
+    const tick = (await page.locator(".tk-tally .tk-tick").boundingBox())!;
+    const [ex, ey] = s.flyEnd.split(",").map(Number);
+    expect(Math.abs(ex! - (tick.x + tick.width / 2)), "it lands in his clock").toBeLessThan(6);
+    expect(Math.abs(ey! - (tick.y + tick.height / 2)), "it lands in his clock").toBeLessThan(6);
     await expect(page.locator(".tk-tally .tk-text")).toHaveText(`−0:${String(BOSS_POWERS.slapBankSeconds).padStart(2, "0")}`);
     const bank1 = await page.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.bankMs ?? null);
     if (bank0 !== null && bank1 !== null) expect(bank1).toBeLessThanOrEqual(bank0 + BOSS_CLOCK.incrementSeconds * 1000 - BOSS_POWERS.slapBankSeconds * 1000);
@@ -160,6 +172,52 @@ test.describe("Dash", () => {
     expect(count!.x + count!.width).toBeLessThanOrEqual(board!.x + board!.width + 1);
     expect(board!.x).toBeGreaterThanOrEqual(0);
     expect(board!.x + board!.width).toBeLessThanOrEqual(320);
+  });
+
+  test("his words and the God King's stand by their heads (Eric, Dec 2): above where there's room, never over a head, on the screen", async ({ page }) => {
+    test.setTimeout(120_000);
+    // (A phone and Eric's wide computer: on the phone Dash speaks in his bar and the God King beside himself; on the computer both above.)
+    const phone = test.info().project.name === "phone";
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 2048, height: 1152 });
+    await asAdmin(page);
+    await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&mode=raid");
+    await openBossRaid(page);
+    await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+    await yourMove(page, { settle: 1500 });
+    for (const [hook, sel, fig] of [
+      ["sayBoss", phone ? ".bc-bar-bubble" : ".place-side .bc-bubble", ".boss-char .boss-char-sprite"],
+      ["sayKing", ".gk-bubble", ".gk-unit .gk-canvas"],
+    ] as const) {
+      const r = await page.evaluate(
+        async ([hook, sel, fig]) => {
+          (globalThis as any)[hook]("Bro, I already know my move. No cap.");
+          // (Typed out, placed, and held a few frames.)
+          await new Promise((res) => setTimeout(res, 2200));
+          const b = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getBoundingClientRect().width > 0)!.getBoundingClientRect();
+          const cv = [...document.querySelectorAll<HTMLCanvasElement>(fig)].find((e) => e.getBoundingClientRect().width > 0)!;
+          // His head as drawn: the top 30% of his drawn pixels (mirrored or not, the box is symmetric enough to take its columns' span).
+          const c = cv.getBoundingClientRect();
+          const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
+          let [x0, y0, x1, y1] = [cv.width, cv.height, -1, -1];
+          for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]! > 40) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+          const k = c.width / cv.width;
+          const yH = y0 + Math.round((y1 - y0) * 0.3);
+          const head = { left: c.left + x0 * k, right: c.left + (x1 + 1) * k, top: c.top + y0 * k, bottom: c.top + yH * k };
+          let [hx0, hx1] = [cv.width, -1];
+          for (let y = y0; y < yH; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]! > 40) [hx0, hx1] = [Math.min(hx0, x), Math.max(hx1, x)];
+          const mirrored = new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
+          [head.left, head.right] = mirrored ? [c.right - (hx1 + 1) * k, c.right - hx0 * k] : [c.left + hx0 * k, c.left + (hx1 + 1) * k];
+          const over = b.left < head.right && b.right > head.left && b.top < head.bottom && b.bottom > head.top;
+          const on = b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+          return { over, on, above: b.bottom <= head.top, box: [b.left, b.top, b.right, b.bottom].map(Math.round), head: [head.left, head.top, head.right, head.bottom].map(Math.round) };
+        },
+        [hook, sel, fig] as const,
+      );
+      expect(r.over, `${hook}: the bubble over his head ${JSON.stringify(r)}`).toBe(false);
+      expect(r.on, `${hook}: the bubble on the screen ${JSON.stringify(r)}`).toBe(true);
+      // (On the computer there's room above both: their words go there.)
+      if (!phone) expect(r.above, `${hook}: above his head ${JSON.stringify(r)}`).toBe(true);
+    }
   });
 });
 
@@ -845,7 +903,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await expect(page.locator(`${BOARD_SEL.square}.move-dest`).first()).toBeAttached();
     await expect(lie).toBeVisible();
     await expect(lie).toHaveAttribute("data-beat", "tap");
-    expect(await lie.boundingBox()).toEqual(before2);
+    expectSameBoxes(await lie.boundingBox(), before2);
     const to = legal2.find((m) => m.from === pick!.sq)!.to;
     const toBox = await page.evaluate(([b, sqName]) => {
       const sq = b.height / 8;

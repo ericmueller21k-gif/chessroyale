@@ -44,20 +44,46 @@ table is the second run. The shipped rules are the theory-skipped run:
 - The previous rerun's section (real games' length at the old bars) is in this file's history (`git log -p reports/anticheat-pool.md`,
   8edb6407); main's full report at the shipped bars is c6d8992e.
 
+### With the slow total (Dec 3, Fable's 1.1; batch run 47044812375)
+
+The 1 v 1 level's run now goes on past the newest ten games (`FAIRPLAY.duel.slow`: 30 games, 0.3 allowed a game;
+`reports/anticheat-slow.md`). The two shipped-rule runs were rerun with it, same seeds and players; **everything below this section
+is still the run without it** (46944142496), the pair's "before". The lock reads the newest ten pool games, as before.
+
+| | Without (46944142496) | With the slow total |
+| --- | --- | --- |
+| Shipped rules (theory skipped): honest players pooled per 1,000 | 27.4 | 31.8 |
+| released (median pool games, days) / sent to a person / locked | 212 (30, 7) / 7 / 0 | 220 (31, 7) / 3 / 0 |
+| Without the theory skip: honest players pooled per 1,000 (prepared players aside) | 28.1 | 33.4 (30.7 to 36.3) |
+| steady settled / steady new | 25.2 / 24.8 | 28.5 / 26.7 |
+| improving 300 in 60 / steeply, 500 in 50 / returning 400 stronger | 33.8 / 36.2 / 58.3 | 44.7 / 47.6 / 79.3 |
+| prepared players pooled per 1,000 / locked at 2 times | 921.9 / 118 of 525 | 954.3 / 129 of 525 |
+| Honest players locked at 2 times the bars | 0 of 15,888 | 0 of 15,888 |
+| Engine on 30% / 40% of moves pooled | 0% / 21% | 5.6% / 57% |
+| Engine every move, settled: pooled / locked | 98% / 69% | 100% / 70% |
+| Pooled engine users still cheating there who were locked | 78% | 77% |
+
+With the lock reading the slow total's longer run too (batch run 47025261042, not shipped) it locked 306 of 525 prepared players
+without the theory skip and no honest player; it was put back to the newest ten for that.
+
 ### The fix round's run (the #1157 review's S4; batch run 46944142496)
 
 Rerun on this branch after the review's fixes, same seeds, with a **steep improver** added: 500 points over 50 games, 525 of them (the
 1 v 1 sim's costliest honest kind since a review reads an anchored game at the top of their rating; the improvers above climb 300 in
 60). Everything below is this run. The table above is the earlier runs, kept for the comparison.
 
-- **Steep improvers pooled: 36.2 per 1,000** (19 of 525; 95% range 23.3 to 55.8), against 33.8 for the improvers at 300 in 60 and 25.2
-  for steady settled players. None was locked and none pooled twice. Six were released within the 21 days (a median 29 pool games);
-  13 were still pooled at the end. They scored 73% in the pool.
+- **Steep improvers pooled within the 21 days: 36.2 per 1,000** (19 of 525; 95% range 23.3 to 55.8). **A 21-day floor, not the
+  kind's rate** (the #1157 delta review's S2): the median steep improver plays about 42 games here, and the 1 v 1 sim reviews the
+  same kind 16 per 1,000 within 10 games and 590 within 100, once the rating trails the climb. Six of the 19 were released within the
+  21 days (a median 29 pool games); 13 were still pooled at the end; none was pooled twice. They scored 73% in the pool. None of the
+  19 was locked, which on its own bounds little: the lock's evidence is the whole population's, below.
 - **What a release costs them:** their rating and rank go back to the pooling, so the climb of those 29 pool games is undone; they are
   then read further below their strength, and a second pooling within 90 days goes to a person. None was pooled twice here in 21 days.
 - **The shipped rules (theory skipped) in this run:** honest players pooled 27.4 per 1,000 (28.4 in the run above), none locked, 7 sent
   to a person on a second pooling, 212 released after a median 30 pool games (7 days).
-- **The lock:** 0 of 15,888 honest players at 2 times the bars and at 1.5 times; 8 at the bars themselves.
+- **The lock:** 0 of 15,888 honest players at 2 times the bars and at 1.5 times; 8 at the bars themselves. A pooled steep climber
+  keeps improving in the pool while the top stays at the pooled record, so they can stay pooled past the 21 days this run sees; a
+  run long enough for the kind to reach 100 games (about 60 days) is still to do.
 - The server now anchors a pool game against the record when pooled, as this sim always did (S2), so these lock numbers are the
   server's rule.
 

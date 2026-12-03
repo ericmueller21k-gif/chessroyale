@@ -417,6 +417,19 @@ export interface Settings {
   crowdMoveLimit?: number;
   /** At the move limit: the side at this expected score or more wins (crowdLimitVerdict); neither: a draw. */
   crowdLimitWin?: number;
+  /**
+   * With `crowdCuts`: the two votes during the game (CROWD_MIDGAME: "Play on or start over?" after the first cut, "How much time
+   * from here?" after the cut to 4 a side; midgameVoteAfter in votes.ts). Unset (raids, Classic, the `?augments=0` test switch): none.
+   */
+  crowdMidgame?: CrowdMidgame;
+  /**
+   * Set by a restart (the vote "Play on or start over?"): stage `stage` counts its plies from the new game's move `move` (its dealt
+   * opening's moves a side: 0, or Random opening's 4) instead of the last cut's, so the cuts stay at their move numbers on the new
+   * game's board (crowdStageRounds).
+   */
+  crowdStageFrom?: { stage: number; move: number };
+  /** The time vote's Extra time won: each player still in has their extra 30 s (PlayerState.extraTimes; CROWD_MIDGAME). */
+  crowdExtraTime?: boolean;
   /** Opening moves per side played on each board before the first round (0-10, a lobby setting). Boards where Black starts get one ply more. */
   openingMoves: number;
   /**
@@ -888,7 +901,7 @@ export const openingPlies = (s: Pick<Settings, "openingMoves">) => 2 * Math.max(
  * first one, then `roundsPerStage`.
  */
 export const roundsInStage = (
-  s: Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>,
+  s: Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>,
   stage: number,
 ) =>
   s.crowdCuts?.length && s.stageRounds?.length !== 0
@@ -904,9 +917,11 @@ export const roundsInStage = (
  * start: from move 1, or the move after a Random opening's `openingMoves`, to Black's move `after` of the stage's cut; after
  * the last cut, the 1 v 1 to the move limit (`crowdMoveLimit`; none: it plays to the end). At least one ply.
  */
-export function crowdStageRounds(s: Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>, stage: number): number {
+export function crowdStageRounds(s: Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>, stage: number): number {
   const cuts = s.crowdCuts ?? [];
-  const from = stage <= 0 || !cuts.length ? (s.openingMoves ?? 0) : cuts[Math.min(stage, cuts.length) - 1]!.after;
+  // (After a restart, its stage counts from the new game's first move: crowdStageFrom.)
+  const from =
+    s.crowdStageFrom?.stage === stage ? s.crowdStageFrom.move : stage <= 0 || !cuts.length ? (s.openingMoves ?? 0) : cuts[Math.min(stage, cuts.length) - 1]!.after;
   const to = stage < cuts.length ? cuts[stage]!.after : (s.crowdMoveLimit ?? Infinity);
   return Math.max(1, 2 * (to - from));
 }
@@ -974,19 +989,51 @@ export interface CrowdBotSpread {
  * get the lowest score given to a player on your team that round; but if you miss more than 3 moves in the game you are
  * removed for being AFK, so people don't cleverly abuse AFK if they don't know a move and it's nearing the end";
  * docs/decisions/2026-11-04-crowd-votes-afk.md). A player who picks nothing in a turn:
- * - gets a pick made for them, one of the engine's `defaultFromTop` best moves at random (shown to them, never counted
- *   in the team's tally: it would sway or dilute the vote). Nobody on the team picked: the team plays one of those
- *   moves at random (in team turns; a final's mover and a boss battle as before: the engine's best, or the boss's rule);
+ * - gets a pick made for them, the timeout move (TIMEOUT_MOVE; was one of the engine's top 5 at random until Dec 2), shown
+ *   to them, never counted in the team's tally (it would sway or dilute the vote). Nobody on the team picked: the team plays
+ *   the timeout move, as every mode does;
  * - scores the lowest round score of anyone in the group who picked (never better than the worst real pick; nobody
  *   picked: CrowdScoring.missCaps as before);
  * - with more than `allowed` misses in the game (the 4th), is removed for being away: today's "left the match"
  *   (LeftHow "afk": a loss, out in the last place still open, a bot in the seat where one takes it). Bots never miss.
  */
 export interface CrowdMisses {
-  defaultFromTop: number;
   allowed: number;
 }
-export const CROWD_MISSES: CrowdMisses = { defaultFromTop: 5, allowed: 3 };
+export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
+
+/**
+ * The move played when your time runs out, in every mode that plays one (Eric, Dec 2: "a move that ... doesn't lose you the
+ * game, but it shouldn't be like a top engine move", the same everywhere, and "it's better to just do nothing" was the bug;
+ * docs/decisions/2026-12-02-timeout-move.md and 2026-12-03-timeout-move-floor.md, measured in reports/timeout-move.md). The picker
+ * is `timeoutMove` (packages/chess/src/timeout-move.ts), used for Dash's flag, 50 v 50's miss (the pick made for you, and the
+ * team's move when nobody on it picked), any other turn nobody picked (a raid, a final's mover, a boss battle, Classic), and
+ * Squads' missed moves, picks and votes. Each site keeps its own seeded draw.
+ * A move is **safe** when, by the exchange check, it leaves nothing to be taken (`materialPawns` or more; when every move loses
+ * material, as against a fork, no more than the least any loses; passing up a capture doesn't count) and allows no mate in one.
+ * With the judge's numbers, a move **keeps the game** when it's safe, its expected score is no more than `keepMargin` points
+ * under the best's or `level`, whichever is lower, and it loses at most `maxDrop` points against the best unless the best takes
+ * material it passes up (a piece the other side hung may be left, the cost of not moving; a recapture you need is made; a won
+ * game isn't thrown back to level).
+ * - Of the moves below the judge's top `skipTop` that keep the game, one at random that loses `minLoss` to `lossCap` points
+ *   against its best (a real cost whenever the judge's top moves hold one: 6 or more 20% of the time, a 900 player's own move
+ *   20%, never the blunders a player makes); none, the one nearest that band; none, the weakest top move that keeps the game;
+ *   none, the best.
+ * - Without them (Squads decides a half without an engine): the recapture on the square the other side's last move landed on,
+ *   if one nets `materialPawns` or more and is safe; else one at random of the safe moves allowed; none, the move the
+ *   exchange check rates best.
+ * **The limit** (Eric, Dec 3: "we have some allowance for it, but it can't be abused"; docs/decisions/2026-12-03-timeout-limit.md):
+ * the first `safeAllowed` timeouts in a game get the move above; every one after that gets a legal move at random, with no
+ * safety check (`timeoutRandom`). Counted per player for a pick made for a miss (50 v 50, Squads' Relay and Pairs), and per
+ * team for a turn nobody on it picked (50 v 50's team turn, Squads' final vote, Dash's flag on a time bank). Past
+ * CROWD_MISSES.allowed, a person is removed for being away (50 v 50 as before; Dash's flag on a time bank: the battle's
+ * flags). A raid's turn nobody picked (many people on a move timer), Classic and the old endings' final keep the move above.
+ */
+export const TIMEOUT_MOVE = { skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30, safeAllowed: 2 };
+export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;
+
+/** The `n`th timeout in a game (this one counted, from 1) gets a random move: past TIMEOUT_MOVE.safeAllowed. */
+export const timeoutRandom = (n: number, s: Pick<TimeoutMoveSettings, "safeAllowed"> = TIMEOUT_MOVE): boolean => n > s.safeAllowed;
 
 export const CROWD_BOTS: CrowdBotSpread = {
   // (Eric, Nov 2, on the first tune: the plurality was the engine's best 39% of turns and the played move a top-3 line
@@ -1010,7 +1057,7 @@ export const CROWD_STAGE_ROUNDS: readonly number[] = [20, 10, 8, 8, 6, 6, 6, 4];
 /**
  * The 50 v 50 rework's pick modes (Settings.crowdPick; Eric, Nov 16; notes/designs/crowd-rework.md, rule 1; measured in
  * reports/crowd-rework.md). Only the team's real picks count, never a miss's pick made for it (CROWD_MISSES); nobody on the
- * team picked: one of the engine's top `CROWD_MISSES.defaultFromTop` (the runner, as before).
+ * team picked: the timeout move (TIMEOUT_MOVE; the runner).
  * - **strong** (nobody votes: this): the team's `strongTop` most-picked moves (a tie for the last place goes to the
  *   better-scored); the judge's best of them is played, or, when others are within `strongClose` expected score of it (0.03:
  *   about 30 centipawns), one of those close ones and it, drawn at equal odds;
@@ -1050,6 +1097,46 @@ export function crowdCutKnockouts(cuts: readonly CrowdCut[], lobbySize = CROWD_L
   return cuts.map((c, i) => 2 * Math.max(0, (i ? cuts[i - 1]!.keep : lobbySize / 2) - c.keep));
 }
 
+/** The two votes during a 50 v 50 (CROWD_MIDGAME). */
+export interface CrowdMidgame {
+  /** Seconds to vote (the pre-game votes have `voteSeconds`); the winner's banner then shows `voteResultSeconds`. */
+  voteSeconds: number;
+  /** "Play on or start over?" follows this cut (1: the first, after move 14, 34 a side), "How much time from here?" this one (6: 4 a side). */
+  restartAfterCut: number;
+  timeAfterCut: number;
+  /** Extra time: how many each player still in gets, and how long each is (seconds). Both may be spent on one move. */
+  extraTimes: number;
+  extraSeconds: number;
+  /** Double time: the move's limit, the seconds added each move and every bank, times this. */
+  doubleBy: number;
+  /**
+   * The restart cards' "about N min longer": a move of both sides takes about 2 x (`thinkShare` of the move's limit + `revealSeconds`)
+   * (an estimate: the 50 v 50 sim, reports/crowd-midgame.md).
+   */
+  thinkShare: number;
+  revealSeconds: number;
+}
+
+/**
+ * Crowd 50 v 50's two votes during the game (Eric, Dec 3; docs/decisions/2026-12-03-crowd-midgame-votes.md, design
+ * docs/ideas/crowd-midgame-votes.md). After the first cut, "Play on or start over?": Continue, Random opening (a new balanced
+ * opening; New shuffle in a Freestyle game) or Restart (this game's own start). A restart keeps the cuts at their move numbers on
+ * the new game's board (crowdStageFrom), so it adds the moves to the first cut again; scores, streaks and power-ups stay, the banks
+ * refill. After the cut to 4 a side, "How much time from here?": Same time, Double time (every clock doubled) or Extra time (two
+ * extra 30 s each, starting by themselves when a move's time runs out with no pick). The people still in vote, both sides together;
+ * bots don't; nobody votes: the left option. Votes are words and data in votes.ts (midgameVote).
+ */
+export const CROWD_MIDGAME: CrowdMidgame = {
+  voteSeconds: 10,
+  restartAfterCut: 1,
+  timeAfterCut: 6,
+  extraTimes: 2,
+  extraSeconds: 30,
+  doubleBy: 2,
+  thinkShare: 0.75,
+  revealSeconds: 4.5,
+};
+
 /**
  * The 50 v 50 rework in core (Eric, Nov 16: "the 50v50 rework. We're doing away with the hidden boss on that for now";
  * notes/designs/crowd-rework.md; docs/decisions/2026-11-16-crowd-rework-core.md). On in CROWD_SETTINGS since step C2 (the
@@ -1062,6 +1149,7 @@ export function crowdCutKnockouts(cuts: readonly CrowdCut[], lobbySize = CROWD_L
 export const CROWD_REWORK: Partial<Settings> = {
   crowdPick: "strong",
   crowdCuts: CROWD_CUTS,
+  crowdMidgame: CROWD_MIDGAME,
   knockoutsPerStage: crowdCutKnockouts(CROWD_CUTS),
   crowdCarry: 0.5,
   crowdMoveLimit: 60,
@@ -2240,12 +2328,6 @@ export const BOSS_POWERS = {
    */
   scrambleMoves: 3,
   scrambleSeconds: [5, 3] as readonly number[],
-  /**
-   * Out of time against Dash is never a loss (the brief): nobody picked in time, so a move is played for you at random from the
-   * judge's top `flagTop` moves (0: from every legal move). The sim's call: any legal move at random hung a piece too often and
-   * decided the battle (reports/dash-sim.md).
-   */
-  flagTop: 4,
   /**
    * Dash never thinks (Eric's design: "his moves come instantly"): the least he waits before his move shows (ms), where every
    * other boss waits 1200 (bossThinkMs). A queen taken still waits for QUEEN SLAIN!.
@@ -6056,6 +6138,18 @@ export const FAIRPLAY = {
     minGames: 3,
     minCounted: 8,
     /**
+     * The slow total (Fable's 1.1, Dec 2; anticheat duelSlowTotal; docs/decisions/2026-12-02-anticheat-slow-total.md): the run over the
+     * games goes on past the window, to the newest `games` of the last `days` since the case's last decision, so engine help on a third of
+     * the moves adds up. Past `windowGames` the run's evidence allows an honest player `step` a game. Set on real games
+     * (reports/anticheat-slow.md), by a rule written before the numbers were read: 320 clean real players (at random, improvers, steep
+     * improvers, new accounts) had no one reviewed that today's rules don't review, and the engine on 30% of moves planted on real
+     * positions is reviewed within 30 games 62% of the time, from 43% (40%: 91% from 84%; 20%: 8% from 3%). A step of 0.15 over 30 games
+     * reviewed one honest improver in 40; 0.5 gives back most of the catch. Results as evidence were measured and left out: they added a
+     * reviewed honest improver wherever they added catch. The lock doesn't read it (anticheat duelLockSettings: the newest ten pool
+     * games, as before). `games` at `windowGames` or under: no slow total.
+     */
+    slow: { games: 30, days: 90, step: 0.3 } as { games: number; days: number; step: number },
+    /**
      * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
      * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch
      * that sooner and flag more honest players (reports/fairplay-duel.md).
@@ -7252,4 +7346,77 @@ export const LOCKER_ART = {
   idleWaitMs: 1000,
   /** No warm-up on a device that says it has this little memory (GB, `navigator.deviceMemory`) or less, or asks to save data. */
   warmMinMemoryGb: 2,
+} as const;
+
+/**
+ * The Weekly Cup (Eric, Dec 3: "a weekly scheduled tournament, same way chess.com does where it's just a certain number of rounds, fast
+ * games ... Signup is free, top 8 paid out in coins, first is a lot, like $200 worth, plus an additional secret tournament winner crate
+ * (limit one per account)"; his answers the same day: docs/ideas/weekly-tournament.md, docs/areas/events.md). Every number the event,
+ * its screens, its server and its payouts use. Core's weekly-cup.ts does the math (the schedule, Swiss pairing, standings, prizes).
+ */
+export const WEEKLY_CUP = {
+  /** Its name on every screen. */
+  name: "Weekly Cup",
+  /**
+   * When (Eric: Saturdays, 2:00 PM New York time, following New York's daylight saving; every screen shows it in the player's own time).
+   * `weekday`: 0 Sunday … 6 Saturday; `hour`, `minute` in `zone`.
+   */
+  schedule: { weekday: 6, hour: 14, minute: 0, zone: "America/New_York" },
+  /** The time control (one of RANKED_1V1.controls: Blitz 3+2). No vote. */
+  control: "blitz",
+  /** Rounds (Swiss), and more for a big field so one player can still come out on top: 8 rounds from 129 checked in, 9 from 257. */
+  rounds: 7,
+  moreRoundsFrom: [129, 257],
+  /** Sign-up opens this long after last week's event starts (hours: about when it ends) and closes as the event starts; check-in is
+   *  the last `checkInMinutes` before the start. Late join until round `lateJoinThrough` is paired (its missed rounds count 0). */
+  signUpOpensAfterHours: 6,
+  checkInMinutes: 15,
+  lateJoinThrough: 3,
+  /** Each side must move within this long of its first turn, or it loses the game (a forfeit). Draw offers from this move on. */
+  firstMoveSeconds: 30,
+  drawFromMove: 30,
+  /** The next round is paired this long after the last game of a round ends (ms). A game not reported this long after it began is asked
+   *  for its result (ms). */
+  breakMs: 60_000,
+  gameCheckMs: 20 * 60_000,
+  /** At least this many checked in, or the week is called off; at most this many registered. */
+  minEntrants: 8,
+  maxEntrants: 512,
+  /** Who may enter: an account this old (days) with this many rated 1 v 1 games; not two accounts that played from one device within
+   *  `deviceDays`; only from these countries (`request.cf.country`; unknown: not allowed). */
+  minAccountDays: 7,
+  minRatedGames: 10,
+  deviceDays: 30,
+  countries: ["US", "CA"] as readonly string[],
+  /** The prize table (coins), 1st to 8th (1st also wins the secret chest): "$200 worth" for 1st is four $49.99 packs of 6,000. */
+  prizes: [24_000, 12_000, 6_000, 4_000, 3_000, 2_000, 1_500, 1_000] as readonly number[],
+  /** Paid places scale with turnout (Eric's OK, Dec 3): one for every `paidPer` checked in, up to the table's length; 1st always full. */
+  paidPer: 4,
+  /** Fair play before payout: the games of the top `checkTop` go to the deep check (tier 0); a prize waits at most `holdHours` before it
+   *  goes to a person; 1st always goes to a person. */
+  checkTop: 12,
+  holdHours: 72,
+  /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
+   *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
+  chestCrate: "weekly-chest",
+  /** How many events the pop-up lists coming up, past events shown in Past winners, and how often the app asks while it runs (ms). */
+  upcoming: 2,
+  pastShown: 10,
+  pollLiveMs: 4000,
+  pollIdleMs: 60_000,
+} as const;
+
+/** The Weekly Cup's lines a player reads (docs/rules/writing.md). */
+export const WEEKLY_CUP_TEXT = {
+  guest: "Make a free account to enter.",
+  region: "The Weekly Cup is open to players in the US and Canada for now.",
+  young: (days: number) => `Your account can enter once it's ${days} days old.`,
+  games: (have: number, need: number) => `Play ${need} ranked 1 v 1 games to enter (${have} of ${need}).`,
+  device: "Another account on this device is already in this event.",
+  full: "This event is full.",
+  closed: "Sign-up for this event has closed.",
+  notOpen: "Sign-up opens when last week's event ends.",
+  paused: "Events are resting for a bit. Back soon.",
+  calledOff: "Not enough players checked in this week. See you next Saturday.",
+  cancelled: "This week's Weekly Cup is cancelled.",
 } as const;

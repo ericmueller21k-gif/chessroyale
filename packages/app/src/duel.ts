@@ -94,6 +94,8 @@ export interface DuelSnapshot {
   loading?: boolean;
   /** A game with a town bot (casual: no rank, no coins, nothing recorded); its result goes back to the town. */
   town?: boolean;
+  /** A Weekly Cup game (docs/areas/events.md): its event, round and board (null or missing: a ranked or bot game). */
+  event?: { id: string; name: string; round: number; rounds: number | null; board: number } | null;
 }
 
 /** A side's time left at `now` (only the side to move's runs, and only once the clocks run). */
@@ -421,6 +423,7 @@ export class NetDuel implements DuelSession {
       connected: v?.connected ?? { w: false, b: false },
       end: v?.end ?? null,
       ...(v?.left ? { left: v.left } : {}),
+      ...(v?.event ? { event: v.event } : {}),
       outcome: this.outcome,
       gone: this.gone,
     };

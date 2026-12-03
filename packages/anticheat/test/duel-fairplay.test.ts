@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
-import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSlowTotal, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove, type DuelSettings } from "../src/index.ts";
 
 /**
  * Ranked 1 v 1's fair play (Eric, Dec 1; FAIRPLAY.duel; docs/decisions/2026-12-01-duel-detection.md and -v2.md): each game's checked moves
@@ -647,6 +647,73 @@ describe("the fast path: one game, or two in a row (Eric, Dec 1: \"flagged in ab
     expect(duelLevel([g(0)], 1500, NOW).level).toBe("none");
     expect(duelLevel([g(0), g(1)], 1500, NOW)).toMatchObject({ level: "review", signals: { fast: { games: 2 } } });
   });
+});
+
+describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on past the window", () => {
+  // (Without it: the run stops at the window, as before Dec 2.)
+  const off = { ...d, slow: { ...d.slow, games: d.windowGames } } as DuelSettings;
+  /** `n` games an hour apart, the newest last: `make(k)` is game k. */
+  const career = (n: number, make: (k: number) => DuelGameInput) => Array.from({ length: n }, (_, k) => ({ ...make(k), id: `C${k}`, at: NOW - (n - k) * HOUR }));
+  /** The engine's move where a person almost never finds it once every other game, a person's moves the rest: too little for ten games' bars. */
+  const part = (k: number) => (k % 2 ? humanGame(k) : mixGame(k, 1));
+
+  it("the total: within the window the moves' evidence alone; past it, less the allowance for each game past the window", () => {
+    expect(d.slow.games).toBeGreaterThan(d.windowGames);
+    expect(duelSlowTotal(9, d.windowGames)).toBe(9);
+    expect(duelSlowTotal(9, d.minRun)).toBe(9);
+    expect(duelSlowTotal(9, d.windowGames + 4)).toBeCloseTo(9 - 4 * d.slow.step, 5);
+    expect(duelSlowTotal(0, d.slow.games)).toBeCloseTo(-(d.slow.games - d.windowGames) * d.slow.step, 5);
+  });
+
+  it("engine help on a move every other game adds up past the window: not a review over the newest ten, a review over the slow total's games (fails without it)", () => {
+    const games = career(d.slow.games, part);
+    const before = duelLevel(games, 1500, NOW, off);
+    expect(before.level).not.toBe("review");
+    expect(before.signals.slow).toBeNull();
+    const v = duelLevel(games, 1500, NOW);
+    expect(v.level).toBe("review");
+    expect(v.signals.slow!.games).toBeGreaterThan(d.windowGames);
+    expect(v.signals.reviewEvidence).toBeGreaterThanOrEqual(d.levels.review);
+    // (The total is the moves' evidence less what the run allows; the reason says so.)
+    expect(v.signals.slow!.total).toBe(v.signals.reviewEvidence);
+    expect(v.signals.reviewEvidence).toBeCloseTo(v.signals.slow!.moves - v.signals.slow!.allowed, 1);
+    expect(v.signals.slow!.allowed).toBeCloseTo(d.slow.step * (v.signals.slow!.games - d.windowGames), 5);
+    expect(v.signals.strongest).toMatchObject({ by: "games", bar: d.levels.review });
+    expect(v.reasons.join(" ")).toMatch(/the slow total: over their newest \d+ games \(\d+ past the newest 10\) the moves read [\d.]+, less [\d.]+ allowed/);
+    // (The same games as ten: nothing. It needs the older games.)
+    expect(duelLevel(games.slice(-d.windowGames), 1500, NOW).level).toBe(before.level);
+  });
+
+  it("a person's games stay at none however many, whatever their results: thirty wins in a row against stronger players", () => {
+    const games = career(d.slow.games, (k) => humanGame(k, 24, { score: 1, rating: 1500, opp: 1700 }));
+    const v = duelLevel(games, 1500, NOW);
+    expect(v.level).toBe("none");
+    expect(v.signals.reviewEvidence).toBeLessThan(d.levels.watch);
+    expect(v.signals.z).toBeGreaterThan(3);
+  });
+
+  it("an honest player's small surplus doesn't add up: evidence that is under the watch over ten games stays under a review over thirty", () => {
+    // (About a third of the engine user's dose above: one such move every sixth game.)
+    const games = career(d.slow.games, (k) => (k % 6 ? humanGame(k) : mixGame(k, 1)));
+    expect(duelLevel(games, 1500, NOW).level).not.toBe("review");
+  });
+
+  it("only the newest `slow.games` of the last `slow.days` are read, and up to the window's size only the window's games, as before", () => {
+    const old = career(d.slow.games, part).map((g) => ({ ...g, at: g.at - (d.slow.days + 1) * 24 * HOUR }));
+    const fresh = career(10, (k) => humanGame(k));
+    // (Older than `slow.days`: not read.)
+    expect(duelLevel([...old, ...fresh], 1500, NOW).level).toBe("none");
+    // (More than `slow.games`: the oldest aren't read, so the engine's games before them never count.)
+    const long = [...career(20, (k) => engineGame(k)).map((g) => ({ ...g, at: g.at - 60 * HOUR })), ...career(d.slow.games, (k) => humanGame(k))];
+    expect(duelLevel(long, 1500, NOW).level).toBe("none");
+    // (Games past the window never join a run of the window's size or under: two fresh games don't borrow eight older ones.)
+    const engines = career(8, (k) => engineGame(k)).map((g) => ({ ...g, at: g.at - (d.windowDays + 1) * 24 * HOUR }));
+    const two = career(2, (k) => humanGame(k));
+    const v = duelLevel([...engines, ...two], 1500, NOW);
+    expect(v.signals.games).toBe(2);
+    expect(v.level).toBe(duelLevel(two, 1500, NOW, off).level);
+  });
+
 });
 
 describe("the deep check's order", () => {

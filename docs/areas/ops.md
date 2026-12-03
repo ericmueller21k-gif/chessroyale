@@ -320,6 +320,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   [payments.md](payments.md)), `PAUSE_SIGNIN` (Dec 3, the accounts audit: every way to sign in; no code is emailed or checked and Google's
   start and return go back with "Signing in is paused for a moment. You can keep playing as a guest."; everyone signed in stays signed in:
   [accounts.md](accounts.md)),
+  `PAUSE_EVENTS` (Dec 3: the Weekly Cup; sign-up and its pop-up stop with "Events are resting for a bit. Back soon.", an event due to
+  start is cancelled with that line, and one already running plays on: [events.md](events.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).
   `PAUSE_RESIDENTS` (Nov 25; `residents.ts`): the server's own, never in `/api/status`: a resident's session gets 503 "Residents are paused." on
   every `/api/*` route, every room (Lobby, DuelGame, SquadsLobby, SquadsParty) refuses its hello and closes its socket on its next message.
@@ -517,7 +519,9 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
 - **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), once a day at `OPS.ledgerCheck.hourUtc` the item ledger's check (`ledgerCheck`: each account whose
-  balances and ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. The ledger's one-off backfill:
+  balances and ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. Beside them, the Weekly Cup's part
+  (`eventsCron`, Dec 3; [events.md](events.md)): this week's and next week's events made if missing, the clock (`EventRoom`, binding
+  `EVENTS`, migration tag `v8`) woken for an event in its last 30 minutes or running, and held prizes moved on (`advancePayouts`). The ledger's one-off backfill:
   an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time; not run yet, shelved Nov 7).
 - The privacy policy (`/privacy`, `screens/Legal.tsx`) says the same in plain words.
 

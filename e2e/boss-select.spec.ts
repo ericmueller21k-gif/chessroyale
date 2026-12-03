@@ -818,7 +818,7 @@ test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by
 test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two invite circles are there, named, and nothing moves", async ({ page }) => {
   await named(page, "Party");
   await page.goto("/");
-  await expect(page.getByRole("main").locator(".rd-card").filter({ hasText: /^Boss BattleAny boss, up to 3$/ })).toBeVisible();
+  await expect(page.getByRole("main").locator(".rd-card").filter({ hasText: /^Boss Battle$/ })).toBeVisible();
   await openSoloBoss(page);
   const level = page.locator(".bs-level");
   const easier = page.getByRole("button", { name: "Easier" });

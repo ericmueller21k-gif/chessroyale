@@ -137,7 +137,7 @@ export async function closePool(sql: Sql, userId: string, now: number, how: "rel
              SELECT ?2, 'undone', ?1, g.id, CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END, CASE WHEN g.white_id = ?1 THEN g.white_points ELSE g.black_points END,
                json_object('result', g.result, 'color', CASE WHEN g.white_id = ?1 THEN 'w' ELSE 'b' END)
              FROM ranked_1v1_games g JOIN anticheat_pool p ON p.user_id = ?1
-             WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.ended_at > MAX(p.since, COALESCE(p.snap_at, p.since)) ORDER BY g.ended_at`,
+             WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL AND g.ended_at > MAX(p.since, COALESCE(p.snap_at, p.since)) ORDER BY g.ended_at`,
             userId,
             now,
           ),

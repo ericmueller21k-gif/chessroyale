@@ -163,6 +163,8 @@ message, without a code change: each is a Worker variable (docs/areas/ops.md, "K
    - `PAUSE_FRIENDS`: friends and invites.
    - `PAUSE_SIGNIN`: every way to sign in (no code is emailed or checked, Google's sign-in doesn't start or finish); everyone already
      signed in stays signed in, and guests play on. For a flood of code emails or a sign-in bug.
+   - `PAUSE_EVENTS`: the Weekly Cup (sign-up and its pop-up stop; a week due to start is cancelled with "Events are resting for a bit.
+     Back soon."; one already running plays on). Prizes already held keep moving on.
    - `PAUSE_REWARDS`: XP, the daily reward and level rewards (games play on; the result's XP box says "Rewards are paused for
      a moment."; levels reached meanwhile are paid at the next game after it).
    - `PAUSE_LEAVE_PENALTIES`: ranked's leave rules (dodges and leaves: no rank points taken, nothing marked, and no lockout or

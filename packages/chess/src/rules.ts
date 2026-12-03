@@ -12,7 +12,7 @@ import { applyMove960, gameEnd960, isChess960Fen, legalMoves960, replay960, toSa
  */
 
 /** The position for chess.js: a Chess960 one without its castling rights (chess.js can't read them); a normal one as it is. */
-const plainFen = (fen: string) => (isChess960Fen(fen) ? fen.split(" ").map((f, i) => (i === 2 ? "-" : f)).join(" ") : fen);
+export const plainFen = (fen: string) => (isChess960Fen(fen) ? fen.split(" ").map((f, i) => (i === 2 ? "-" : f)).join(" ") : fen);
 
 export function legalMoves(fen: string): string[] {
   if (isChess960Fen(fen)) return legalMoves960(fen);

@@ -4,7 +4,7 @@ import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
-import { BOARD_SEL, asAdmin, bossAloneFromHome, settled, submitMove, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, bossAloneFromHome, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * A boss beside the board on a computer stands by its bottom-left corner: a small gap off it where his room allows, and over its edge
@@ -194,12 +194,12 @@ test("Hollow's darkness on a computer: he casts where he stands, by the board's 
     for (const f of dark) {
       expect(f.caster, `${w}: no figure at the board's corner`).toBeNull();
       expect(f.shown, `${w}: his figure where he stands shows`).toBe(true);
-      expect(f.fig, `${w}: his figure stays where it stands`).toEqual(rest);
-      // (His words, while up, open over him: their right edge his box's, their bottom over it; or, where that would put them under the
-      // computer's side menu, moved just clear of it (speech.tsx, Nov 11: nothing hidden under the menu).)
+      expectSameBoxes(f.fig, rest, `${w}: his figure stays where it stands`);
+      // (His words, while up, stand over his head (speech-place.ts, Eric, Dec 2), across his box so they're with him, and clear of the
+      // computer's side menu (Nov 11: nothing hidden under the menu).)
       if (f.words) {
-        if (f.menu && f.words[0] <= f.menu[2] + 1 && f.words[2] > f.box[2]) expect(f.words[0], `${w}: his words just clear of the menu`).toBeGreaterThanOrEqual(f.menu[2] - 1);
-        else expect(f.words[2], `${w}: his words with him`).toBe(f.box[2]);
+        if (f.menu) expect(f.words[0], `${w}: his words clear of the menu`).toBeGreaterThanOrEqual(f.menu[2] - 1);
+        expect(f.words[0] < f.box[2] && f.words[2] > f.box[0], `${w}: his words with him`).toBe(true);
         expect(f.words[3], `${w}: over him`).toBeLessThanOrEqual(f.box[1]);
       }
     }
@@ -289,7 +289,7 @@ test("Eric's rule (Nov 15): a boss's words beside the board keep their size and 
     expect(new Set(seen.map((f) => f.screen)).size, `${w}: the line outlived its screen`).toBeGreaterThan(1);
     const first = seen[0]!;
     for (const f of seen) {
-      expect(f.box, `${w}: the box at its first frame and on screen ${f.screen}`).toEqual(first.box);
+      expectSameBoxes(f.box, first.box, `${w}: the box at its first frame and on screen ${f.screen}`);
       expect(f.box[0], `${w}: right of the menu (${f.menu})`).toBeGreaterThanOrEqual(f.menu);
       expect(f.box[1], `${w}: under the window's top`).toBeGreaterThanOrEqual(0);
       expect(f.box[2], `${w}: inside the window's right`).toBeLessThanOrEqual(f.win);

@@ -15,6 +15,7 @@
  * - **Never name the Hidden Boss.**
  */
 import {
+  WEEKLY_CUP,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -34,6 +35,7 @@ import {
   CROWD_SETTINGS,
   CROWD_VOTES,
   DEFAULT_SETTINGS,
+  TIMEOUT_MOVE,
   ITEM_COLORS,
   GUEST,
   LEAVES,
@@ -98,6 +100,8 @@ export interface HandbookSources {
   payments: typeof PAYMENTS;
   /** A crate key's price in coins (SHOP.prices.key). */
   keyPrice: number;
+  /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
+  timeout: { safeAllowed: number };
 }
 
 export const HANDBOOK_DEFAULTS: HandbookSources = {
@@ -108,6 +112,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   ranked: RANKED_1V1,
   leaves: LEAVES,
   squads: SQUADS,
+  timeout: TIMEOUT_MOVE,
   roster: BOSS_ROSTER,
   bossClock: BOSS_CLOCK,
   bossParty: BOSS_PARTY,
@@ -215,6 +220,14 @@ function crowd(src: HandbookSources): HandbookSection {
   const C = src.crowd;
   const team = C.lobbySize / 2;
   const vote = (id: string) => src.crowdVotes.find((v) => v.id === id);
+  // (The two votes during the game: CROWD_MIDGAME, and the cut the time vote follows.)
+  const mid = C.crowdMidgame;
+  const timeKeep = mid ? C.crowdCuts?.[mid.timeAfterCut - 1]?.keep : undefined;
+  const midLines = mid
+    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. Starting over makes the game longer, and everyone keeps their score.
+- **When ${num(timeKeep ?? 4)} are left on each side, you vote on the time:** keep it the same, double it, or give each player ${num(mid.extraTimes)} extra ${num(mid.extraSeconds)}-second periods, which start by themselves when their time runs out.
+`
+    : "";
   return {
     id: "crowd",
     title: "50 v 50 · Crowd chess",
@@ -224,9 +237,10 @@ function crowd(src: HandbookSources): HandbookSection {
 Three votes come before move 1:
 ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteWords(vote(id))} No vote means ${voteDefault(vote(id))}.`).join("\n")}
 
-- **The closer your pick is to the best move, the more you score.** Not picking counts as a miss.
+- **The closer your pick is to the best move, the more you score.** Not picking counts as a miss, and a miss scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed for being away, and it counts as a loss.` : ""}
+- **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move, so it always pays to pick.
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
-- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
+${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
 `,
   };
@@ -246,6 +260,42 @@ function squads(src: HandbookSources): HandbookSection {
 - **Round 2 is Pairs, on ${n(Q.boards.pairs, "board")}.** You and a partner both pick, and a coin decides whose move is played. To play a move for sure, both pick it and spend one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
+- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
+`,
+  };
+}
+
+/**
+ * The Weekly Cup (Dec 3; docs/areas/events.md): when, the format, who may enter, the prizes and the secret chest, fair play before payouts,
+ * and its official rules (`#weekly-cup-rules`, linked from the event's page: docs/decisions/2026-12-03-weekly-cup-legal.md). Every number
+ * from WEEKLY_CUP.
+ */
+function weeklyCup(): HandbookSection {
+  const C = WEEKLY_CUP;
+  const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
+  const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
+  return {
+    id: "weekly-cup",
+    title: C.name,
+    body: `
+**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.** The Events card on home shows it in your own time.
+
+- **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
+- **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
+- **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
+- **Your games earn XP and coins as usual,** and they don't change your rank.
+- **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
+- **Prizes are paid once the top games are checked for fair play,** usually within a day. A player found cheating is disqualified and the places move up.
+- **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
+
+### Weekly Cup rules {#weekly-cup-rules}
+This section is the ${C.name}'s official rules. Along with everything above:
+- **HunChess LLC runs the ${C.name}.**
+- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
+- **Prizes are paid within ${n(C.holdHours, "hour")} of the end** once the fair-play checks are done. A prize a person needs to look at can take longer.
+- **Coins and items have no cash value** and can't be exchanged for money.
+- **We may cancel or move a week's event,** and we say so on the Events card before it starts.
+- **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
 }
@@ -439,7 +489,7 @@ function refunds(src: HandbookSources): HandbookSection {
 
 /** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
 }
 
 /**

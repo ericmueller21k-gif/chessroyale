@@ -133,17 +133,38 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   out, ties go through"), "Why was I cut?" (the elimination breakdown: "level with the last player through" only at the
   last cut, with why). `stageBreakSeconds` 10.
 - **The AFK rule (50 v 50; Eric, Nov 4; `CROWD_MISSES`, docs/decisions/2026-11-04-crowd-votes-afk.md).** A miss gets a
-  pick made for it, one of the engine's top `defaultFromTop` (5) at random by the position and the player (`hashPick`:
+  pick made for it, the timeout move (below) drawn by the position and the player (`hashPick`:
   nothing drawn from the match's random source), kept in `defaultMove` with `move` still null, so it never counts in the
-  tally, the draw, the average or the sure share; nobody on the team picked, the team plays one of those at random (team
-  turns only; a final's mover and a boss battle as before). It scores the lowest round score of anyone in the group who
-  picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a move was picked for you (1 of
-  3)" (`missLine` in `game.ts`; "Missed: picked for you (1 of 3)" under 380 px; the finals' "missed (2 of 3)"; `missNo` on
-  the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
+  tally, the draw, the average or the sure share; nobody on the team picked, the team plays the timeout move (drawn from the
+  match's random source, as before).
+- **The timeout limit (Eric, Dec 3: "we have some allowance for it, but it can't be abused"; `TIMEOUT_MOVE.safeAllowed` 2,
+  `timeoutRandom`; docs/decisions/2026-12-03-timeout-limit.md).** The first `safeAllowed` timeouts in a game get the timeout
+  move; every one after that gets a legal move at random (`timeoutMove`'s `random`: no safety check, by the site's same single
+  draw). A miss's pick goes by your own `missNo`; a team turn nobody picked by the team's count (`MatchState.timeouts`, by side;
+  `BoardRound.timeoutNo`, set in `finishRound`, kept in the snapshot). Dash's flag on a time bank counts the same way (the
+  crowd's side) and past `CROWD_MISSES.allowed` removes everyone still in (`awayOut`: the battle lost; solo's `removeAway` gives
+  Boss alone the boss's win and a tower floor its leave). Not counted: a raid's crowd on a move timer, a final's mover (the old
+  endings), Classic (frozen), a turn where someone called the King who didn't come.
+- **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md,
+  2026-12-03-timeout-move-floor.md).** Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's
+  mover, a boss battle, Classic; Dash's flag; Squads too), as does 50 v 50's pick made for a miss. Of the moves below the judge's
+  top `skipTop` that are safe (they leave nothing to be taken and allow no mate in one) and keep the game (no more than
+  `keepMargin` points under the best or `level`, whichever is lower, and at most `maxDrop` under the best unless the best takes
+  material: a hung piece may be left, a needed recapture is made, a won game isn't thrown back to level), one at random that
+  loses `minLoss` to `lossCap` points (a real cost whenever the judge's top moves hold one, never a blunder); none, the one
+  nearest that band; none, the weakest top move that keeps the game. One move scored alone (the lobby's no-judge fallback
+  when nobody picked) counts as none: a safe move at random. Chess960 (a freestyle start) is read by our own rules. Never a Last Stand on
+  it. A turn where someone called the God King, who didn't come, plays it too, but isn't a boss's flag. Measured in
+  reports/timeout-move.md. It scores the lowest round score of anyone in the group who
+  picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a safe move was picked (1 of
+  3)", from the 3rd "a random move" (`missLine` in `game.ts`; "Missed: a safe pick (1 of 3)" under 380 px; the finals' "missed
+  (2 of 3)"; `missNo` on the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
   (`MatchRunner.awayOut`, `RoundReport.away`): online `LobbyCore.leaveMatch(h, "afk")`, solo `SoloMatch.removeAway`, as
   resigning (a loss, out in the last place still open, a bot in the seat where one takes it); the results read "Removed for
   being away" and "You missed 4 moves. Out in Nth place of 100."; home's note if you come back. Bots never miss. Test switch
   `?afk=0` (solo, a lobby you create, a test pool's PLAY): misses as before, for tests that idle on purpose.
+- **Two votes during the game** (Eric, Dec 3; [2026-12-03-crowd-midgame-votes.md](../decisions/2026-12-03-crowd-midgame-votes.md); `CROWD_MIDGAME`, `midgameVote` in votes.ts, `MatchRunner.applyMidgame`): after the 1st cut "Play on or start over?" (Continue, Random opening or New shuffle, Restart), after the 6th "How much time from here?" (Same, Double, Extra time). The pre-game vote's own empty board in the game's board's place (Eric: "a fake board overlay"), the game's pieces dropping back in after; only the people still in vote (bots don't; none: no vote). A restart is a new board generation, its stage counted from its start (`crowdStageFrom`), banks refilled; Double time doubles cap, increment and banks; Extra time is 2 x 30 s each (`extraTimeAt`, both on one move; the lobby's `extraStarted` and `extraTime` message, solo's `timeUp`; the clock amber with dots). Only a player of the turn who's still in and here starts one; the turn ends once everyone here has picked or is past their time and extras (`pastExtraTime` in `roundDone`). Online the votes come as their own message, `midVote`, so an app from before them ignores them ([2026-12-03-midgame-votes-review-fixes.md](../decisions/2026-12-03-midgame-votes-review-fixes.md)); someone cut watches, the cards greyed. Report: reports/crowd-midgame.md.
+  Tests: unit `core/test/crowd-midgame.test.ts`, `chess/test/crowd-midgame.test.ts`, `server/test/crowd-midgame.test.ts`, `app/test/crowd-midgame-net.test.ts`; e2e `crowd-play.spec.ts` ("the 50 v 50's votes during the game").
 - **Pre-game votes (50 v 50, `augments`).** Before move 1 everyone votes by dragging their pawn into one of three zones
   on an empty board (or tapping a zone, which puts your pawn there, Eric, Nov 2; one shared piece, `VoteZoneHits`, in every pawn vote since Nov 25; or tapping a card; the zone takes the tap, never the board
   under it). The options are words only: their emoji (on the cards, the zones and the winner's banner) were deleted (Eric, Nov 2; Squads'

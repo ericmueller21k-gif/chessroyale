@@ -6,6 +6,8 @@ import {
   bossFinalOption,
   clampToZone,
   rosterWithout,
+  isMidgameVote,
+  CROWD_MIDGAME,
   voteHomeSpots,
   voteZoneAt,
   voteZoneBox,
@@ -24,7 +26,7 @@ import { Board } from "../components/Board.tsx";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
-import type { GameView, VoteView } from "../game.ts";
+import { versus, type GameView, type VoteView } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { underBoardView } from "../prefs.ts";
 import { play } from "../sound.ts";
@@ -112,6 +114,8 @@ export interface VotePlayer {
   isBot: boolean;
   team?: "w" | "b" | null;
   look?: ItemLook;
+  /** Cut (a 50 v 50): not in a vote during the game. */
+  out?: boolean;
 }
 
 /** What the vote board needs from a match: Crowd's (GameView) or Squads' (its lobby, as screens/Squads.tsx adapts it). */
@@ -120,7 +124,7 @@ export interface VoteHost {
   isYou(id: string): boolean;
   castVote(option: number): void;
   /** (A Crowd match's settings say which votes it holds: pregameVotes, through heldVotes; Squads passes its own `def`.) */
-  settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts">>;
+  settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts" | "crowdMidgame" | "moveClockSeconds" | "openingMoves" | "crowdStart">>;
   evaluate?: GameView["evaluate"];
 }
 
@@ -146,7 +150,7 @@ function FirstVoteHint({ open, done }: { open: boolean; done: boolean }) {
 /** A Crowd match's votes, the one held among them (heldVotes: by the message's id, else its settings' pregameVotes). */
 function crowdVotes(vote: VoteView, match: VoteHost): readonly PregameVote[] {
   const s = match.settings;
-  return heldVotes(vote, { mode: s.mode ?? "crowd", crowdTeams: s.crowdTeams ?? true, augments: s.augments ?? true, crowdCuts: s.crowdCuts });
+  return heldVotes(vote, { ...s, mode: s.mode ?? "crowd", crowdTeams: s.crowdTeams ?? true, augments: s.augments ?? true, crowdCuts: s.crowdCuts });
 }
 
 export function VoteScreen({
@@ -209,14 +213,25 @@ export function VoteScreen({
   const dropping = !counting && last && now >= nextAt - DROP_MS;
   // (The pieces that drop in: the game's own start, Freestyle's shuffled back rows when the start vote chose it.)
   const start = vote.start ?? START_FEN;
+  // A vote during a 50 v 50 (CROWD_MIDGAME): the pre-game vote's own empty board over the game's, in its place (Eric, Dec 3: "just make
+  // a fake board overlay on top of the real board, then remove it after voting"); the players still in vote. Counted, the pawns fade
+  // and the game's pieces drop back in, as after the pre-game votes: the same position, or after a restart the new game's start.
+  const mid = isMidgameVote(vote.id) && !!vote.fen;
+  const restarted = mid && !!vote.patch?.crowdStageFrom;
+  // (Its stage as the top bar names it, by the cut it follows: "34 v 34", "4 v 4".)
+  const midgame = match.settings.crowdMidgame ?? CROWD_MIDGAME;
+  const midKeep = match.settings.crowdCuts?.[(vote.id === "restart" ? midgame.restartAfterCut : midgame.timeAfterCut) - 1]?.keep;
+  const midStage = midKeep ? versus(midKeep) : "";
+  const after = mid && !restarted ? vote.fen! : start;
+  const boardFen = dropping ? after : EMPTY_FEN;
   // A vote after the first: each pawn pops up on its side as it opens, one after another (VOTE_RESET; yours first). None without
   // animations. (The pawns stay in their zones until then; after the last vote they fade where they stand.)
   const popFrom = animate && vote.index > 0 ? vote.startsAt : null;
   // The game's screen makes its board bigger when the space under it is folded (that space's own setting): so does this.
   const [towerClosed] = useState(() => !underBoardView().open);
 
-  // Everyone in the match, their look, and their starting spot (seeded by id: the same in both votes).
-  const players = useMemo(() => match.standings(), [vote.key]);
+  // Everyone in the match (during the game, everyone still in), their look, and their starting spot (seeded by id: the same in every vote).
+  const players = useMemo(() => match.standings().filter((p) => !mid || !p.out), [vote.key]);
   const me = players.find((p) => p.isYou) ?? null;
   const spots = useMemo(() => voteHomeSpots(players.map((p) => ({ id: p.id, side: p.team === "b" ? "b" : "w" }))), [players]);
   const looks = useMemo(() => new Map(players.map((p) => [p.id, pawnLook(p)])), [players]);
@@ -233,7 +248,8 @@ export function VoteScreen({
   // (but those who join the winner as they land).
   const landed = (v: VoteView["votes"][number]) => !animate || (!counting && !v.joined) || match.isYou(v.playerId) || v.at + GLIDE_MS <= now;
   const counts = def.options.map((_, i) => visible.filter((v) => v.option === i && landed(v)).length);
-  const canAct = open && (!mine || !!vote.changeAllowed);
+  // (A vote during the game is the players still in: someone cut watches, the cards greyed. The review of #1186, S1.)
+  const canAct = open && !(mid && !me) && (!mine || !!vote.changeAllowed);
 
   // Where each voter lands in their zone: the next free spot on their side's half, in the order the votes arrive.
   const landing = useRef<{ key: string; spot: Map<string, { option: number; k: number }>; next: Map<string, number> }>({ key: "", spot: new Map(), next: new Map() });
@@ -332,7 +348,7 @@ export function VoteScreen({
   const overZone = dragAt ? voteZoneAt(dragAt) : null;
   const overOption = overZone === null ? null : zoneOf(overZone);
 
-  const nextLabel = next ? next(vote.index + 1) : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
+  const nextLabel = next ? next(vote.index + 1) : mid ? (restarted ? "A new game begins" : "The game goes on") : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
   const nextIn = vote.nextAt ? Math.max(0, Math.ceil((vote.nextAt - now) / 1000)) : null;
   const hint = winner
     ? joined.length && now < Math.max(walkedAt, vote.until) + CROWD_LINE_MS
@@ -342,13 +358,17 @@ export function VoteScreen({
       : `${nextLabel}${nextIn ? ` in ${nextIn}…` : "…"}`
     : !open
       ? "Counting the votes…"
-      : mine
+      : mid && !me
+        ? "The players still in are voting."
+        : mine
         ? vote.changeAllowed
           ? "Vote in. Drag to change it."
           : "Vote in. Watch the crowd decide."
         : selected
           ? "Now tap a zone."
-          : "Drag your pawn or tap a card.";
+          : vote.id === "restart"
+            ? "Your score stays the same whatever wins."
+            : "Drag your pawn or tap a card.";
 
   return (
     <div class={`screen game vote-screen${towerClosed ? " tower-closed" : ""}${frame ? " cf-vote" : ""}`}>
@@ -356,9 +376,7 @@ export function VoteScreen({
           bar), so the board stays exactly where it is when the game begins. */}
       <div class="hud-row vote-hud">
         <div class="hud vote-title">
-          <span class="vote-step">
-            Vote {vote.index + 1} of {vote.count}
-          </span>
+          <span class="vote-step">{mid ? midStage : `Vote ${vote.index + 1} of ${vote.count}`}</span>
           <h1>{def.title}</h1>
         </div>
         {extra}
@@ -369,8 +387,8 @@ export function VoteScreen({
           {hint}
         </div>
         <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
-          {evalBar && <EvalBar fen={start} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
-          <Board fen={dropping ? start : EMPTY_FEN} orientation={orientation} animate={false}>
+          {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
+          <Board fen={boardFen} orientation={orientation} animate={false}>
             {counting && <TimerBar startsAt={vote.startsAt} deadline={vote.until} total={Math.max(1, vote.until - vote.startsAt)} quiet={!chime} />}
             <div
               ref={layer}

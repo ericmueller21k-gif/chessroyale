@@ -266,7 +266,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // Dash, a lanky, cocky cheetah in a backwards orange cap and a teal and orange track jacket, with a chess clock (Eric's design
   // and art approved Nov 1; his name Nov 3, not "Blitz", the time control): Clock Slap, each capture of his steals time from
   // your clock; and Time Scramble, after the usual warning, your next five moves get three seconds each. Out of time against him
-  // is never a loss: a random legal move is played for you (bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
+  // is never a loss: the timeout move is played for you (TIMEOUT_MOVE; bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
   // reports/dash-sim.md). Admins first: BOSS_ADMIN_FIRST in settings.ts (the test links `?boss=dash`, `&power=clockslap`,
   // `&power=scramble`).
   { id: "dash", name: "Dash", icon: "🐆", kit: "Dash", offset: -250, powers: { passive: "clockslap", ultimate: "scramble" } },
@@ -1338,14 +1338,16 @@ export interface WorkshopState {
  * - `slap`: his last Clock Slap (after crowd move `at`, his capture): `ms` taken from your clock (`bank`: from the battle's
  *   time bank, Boss alone and a Boss Battle party; else off your next move's clock, a raid's move timer).
  * - `slaps`: his slaps this battle; `stolen`: the ms they took in all.
- * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the random legal move played for you.
+ * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the timeout move played for you (TIMEOUT_MOVE); `no`,
+ *   on a time bank, its count toward the timeout limit (from 1: past TIMEOUT_MOVE.safeAllowed a random move, past
+ *   CROWD_MISSES.allowed the battle is lost for being away).
  * - `flags`: how many this battle.
  */
 export interface DashState {
   slap?: { at: number; ms: number; bank: boolean } | null;
   slaps: number;
   stolen: number;
-  flag?: { at: number; move: string } | null;
+  flag?: { at: number; move: string; no?: number } | null;
   flags: number;
   /** His Scramble Rush (once a battle; Eric, Nov 6), once it has come. */
   rush?: DashRush | null;
@@ -2048,7 +2050,10 @@ export interface PowerEvent {
   /** Dash's Clock Slap: the ms it took from your clock (`bank`: from the time bank, else off your next move's clock). */
   ms?: number;
   bank?: boolean;
-  /** Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you. The Stranger's finisher: his held move. */
+  /**
+   * Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you, and
+   * on a time bank (`count`) its count toward the timeout limit (from 1). The Stranger's finisher: his held move.
+   */
   count?: number;
   seconds?: number;
   move?: string;

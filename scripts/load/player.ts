@@ -248,6 +248,8 @@ export class FakePlayer {
       case "results":
         this.m.count("matchesFinishedSeen");
         return this.finish("results");
+      // (A 50 v 50's vote during the game: its own message, the same fields.)
+      case "midVote":
       case "vote": {
         if (this.state === "queue") this.set("match");
         const v = m.vote;

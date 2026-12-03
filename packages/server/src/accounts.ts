@@ -49,6 +49,7 @@ import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
@@ -241,6 +242,8 @@ const SCHEMA = [
   ...TOWER_SCHEMA,
   // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
   ...FAIRPLAY_BOSSES_SCHEMA,
+  // The Weekly Cup (Dec 3): each week's event, who's in, its games, its payouts and the winners' chests (event-schema.ts).
+  ...EVENT_SCHEMA,
 ];
 
 /**
@@ -339,6 +342,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "users", column: "age_ok_at", type: "INTEGER" },
   // Ranked 1 v 1's columns added after its table first shipped (to a test server).
   ...RANKED_COLUMNS,
+  // The Weekly Cup's (Dec 3): an event game's event in ranked_1v1_games.
+  ...EVENT_COLUMNS,
   // The mode ranks' (Nov 30, 2026): the rank points each 50 v 50 result moved.
   ...MODE_RANKS_COLUMNS,
   // The chat's opt-in (Nov 7, 2026: typed chat, off by default): 1 once the player turned chat on (after its one-time notice); NULL off.

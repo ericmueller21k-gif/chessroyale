@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { CROWD_SETTINGS } from "@chessroyale/core";
-import { engineTop, expectCoordsInSquares, soloFromHome, submitMove, test } from "./helpers.ts";
+import { engineTop, expectCoordsInSquares, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** Crowd's specs, part two (split from crowd.spec.ts on Nov 10, unchanged): the coordinates, the old options, and the board, scoreboard
  * and match screen that never move. */
@@ -108,7 +108,7 @@ test("the board never moves or resizes during a turn (Crowd and Classic)", async
     expect(seen!.short.text).toBe("Slav Defense");
     expect(seen!.long.text).toBe(LONGEST_OPENING);
     expect(seen!.short.height).toBeGreaterThan(0);
-    expect(seen!.long.height).toBe(seen!.short.height);
+    expectSameBoxes(seen!.long.height, seen!.short.height);
     expect(seen!.short.rect).toBe(at);
     expect(seen!.long.rect).toBe(at);
   }
@@ -323,4 +323,49 @@ test("the scoreboard box is built once: the same element and header, the same bo
   expect(b.boxes, where).toHaveLength(1);
   // Never the three rows of a scoreboard that hasn't measured its box yet (on a 390 × 750 phone it shows about nine).
   expect(b.fewest, where).toBeGreaterThan(3);
+});
+
+test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Play on or start over?' on the pre-game vote's own empty board over the game's, and Restart starts the game over; after the cut to 4 a side 'How much time from here?', and Extra time runs by itself on your move, shown on the clock", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  // (A cut every move, ?rounds=1; people rank first, so you're still in at the 6th cut; misses as before, ?afk=0.)
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=6&weakbots=1&afk=0");
+  await soloFromHome(page);
+  await expect(page.getByRole("heading", { name: "Play on or start over?" })).toBeVisible({ timeout: 180_000 });
+  // The pre-game vote's empty board over the game's (Eric: "a fake board overlay on top of the real board"); a pawn for each player
+  // still in and nobody else (ties at a line go through: with a cut every move, the first cuts few). Its stage as the top bar names it.
+  const alive = await page.evaluate(() => (window as any).match.runner.alive().length);
+  await expect(page.locator(".vote-step")).toHaveText("34 v 34");
+  await expect(page.locator(".vote-board-row .hb-board piece")).toHaveCount(0);
+  await expect(page.locator(".vote-pawn")).toHaveCount(alive);
+  await expect(page.locator(".vote-hint")).toHaveText("Your score stays the same whatever wins.");
+  const cards = page.getByRole("radiogroup", { name: "Play on or start over?" }).getByRole("radio");
+  // (The middle one is "New shuffle" when the pre-game vote made the game Freestyle.)
+  await expect(cards.locator("strong")).toHaveText(["Continue", /^(Random opening|New shuffle)$/, "Restart"]);
+  await expect(cards.nth(2)).toContainText(/Start over from the beginning, about \d+ min longer/);
+  const before = await page.evaluate(() => (window as any).match.runner.boards.get(0).generation);
+  await cards.nth(2).click();
+  // Counted (only your vote counts; the bots don't vote): a new game on a new board, its stage counted from its own start.
+  await expect(page.locator(".vote-banner strong")).toHaveText("Restart", { timeout: 20_000 });
+  const after = await page.evaluate(() => ({ gen: (window as any).match.runner.boards.get(0).generation, from: (window as any).match.settings.crowdStageFrom }));
+  expect(after.gen).toBe(before + 1);
+  expect(after.from).toMatchObject({ stage: 1 });
+  // The game's pieces drop back in and the game goes on.
+  await expect(page.locator(".vote-screen")).toHaveCount(0, { timeout: 20_000 });
+
+  await expect(page.getByRole("heading", { name: "How much time from here?" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator(".vote-step")).toHaveText("4 v 4");
+  const time = page.getByRole("radiogroup", { name: "How much time from here?" }).getByRole("radio");
+  await expect(time.locator("strong")).toHaveText(["Same time", "Double time", "Extra time"]);
+  await time.nth(2).click();
+  await expect(page.locator(".vote-banner strong")).toHaveText("Extra time", { timeout: 20_000 });
+  // Your move: two dots on the clock; past its 6 s, your first extra 30 s starts by itself (the clock amber, the status line says so).
+  await expect(page.locator(".board-clock .bc-extra")).toHaveText("●●", { timeout: 60_000 });
+  await expect(page.locator(".board-clock.extra")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator(".waiting-banner.extra-time")).toHaveText("You're on extra time. Pick before it runs out.");
+  await expect(page.locator(".board-clock .bc-extra")).toHaveText("●●");
+  expect(await page.locator(".board-clock .bc-extra i").textContent()).toBe("●");
+  // A pick in it counts; one extra spent.
+  const { fen, top } = await engineTop(page);
+  await submitMove(page, top[0]!.move, fen);
+  await expect.poll(() => page.evaluate(() => (window as any).match.runner.extraTimesLeft("you")), { timeout: 20_000 }).toBe(1);
 });
