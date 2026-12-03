@@ -1,0 +1,246 @@
+/**
+ * The boss kit's parity test's two paths (boss-kit-parity.test.ts), in their own file so a script can replay them too
+ * (boss-steps-trace.ts: the battles before and after a change to the runner's steps).
+ */
+import { BATTLE_TOWER, BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
+import {
+  KIT_TURN_STEPS,
+  MatchRunner,
+  allowedSearch,
+  answerStep,
+  beamLines,
+  bossGuardFrom,
+  bossMoveFrom,
+  jobEscapes,
+  jobOffers,
+  judgeCandidates,
+  legalMoves,
+  pigTurn,
+  repliesFrom,
+  slamAhead,
+  hoopsAnswer,
+  creaseAnswer,
+  stormAnswer,
+  applyMove,
+  dodgeTimeline,
+  SAW_SWAP_TEST_CHECK,
+  pieceAt,
+  type BoardScore,
+  type EngineLike,
+  type ServerMessage,
+} from "@chessroyale/chess";
+import { KIT_OPENING, crowdPick, fakeEngine, hash, kitBosses, quickSearches } from "../../chess/test/boss-kit-lib.ts";
+import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
+
+
+/**
+ * The shared boss test kit, solo against online (Oct 18; docs/decisions/2026-10-18-boss-test-kit.md): for every boss in
+ * the roster, hidden ones included, one seeded battle through the lobby (the server's rules, a host answering every
+ * request as the app's host does, net.ts's handlers on the same stand-in engine) and the same battle through solo's
+ * path (a copy of the lobby's runner as the battle starts, driven as solo drives it: the runner's own steps on this
+ * device's engine). The crowd plays the same move from the same position on both. Both must reach the same positions,
+ * the same power events and the same result: host and server agreeing ("host and server disagreeing", Oct 18).
+ */
+
+export type Msg = ServerMessage;
+export const MAX_MOVES = 14;
+/**
+ * The hippo gardener's seeds waiting at every watering (the ?seeds= test switch; other bosses never read it): his count
+ * runs on the server's clock online and on none in this solo copy, so it's set, and both paths roll the same seeds.
+ */
+export const KIT_SEEDS_WAITING = 10;
+/**
+ * The circus tiger's balloons go on fully blown (the ?stage=4 test switch; other bosses never read it): they blow up on
+ * the server's clock online and on none in this solo copy, so both paths land or pop the same balloons on the same turns.
+ */
+export const KIT_BALLOON_STAGE = 4;
+export const library = [KIT_OPENING];
+
+/** The crowd's move, from the position alone: the same on both paths. */
+export const pickFor = (fen: string, allowed: readonly string[]) => crowdPick(fen, allowed, mulberry32(Math.floor(hash(fen) * 2 ** 32)));
+
+/** The app's host (net.ts): its score of a board (hostScore), on the stand-in engine. No bots, no re-check. */
+export async function hostScore(engine: EngineLike, s: Settings, job: Extract<Msg, { t: "scoreRequest" }>["jobs"][number]): Promise<BoardScore> {
+  const all = await engine.topMoves(job.fen, s.botCandidateMoves);
+  const limits = { ...(job.barred ? { barred: job.barred } : {}), ...(job.allowed ? { allowed: job.allowed } : {}) };
+  const humanMoves = Object.values(job.humanPicks).filter((mv): mv is string => !!mv);
+  const open = (await allowedSearch(engine, { ...limits, fen: job.fen, picks: humanMoves }, all)) ?? [];
+  const top = judgeCandidates(limits, all, open);
+  const offers = jobOffers({ fen: job.fen, race: job.race, ...limits }).filter((mv) => !top.some((t) => t.move === mv));
+  const offered = offers.length ? await engine.scoreMoves(job.fen, offers) : [];
+  const expectedAfter: Record<string, number> = Object.fromEntries(top.map((mv) => [mv.move, mv.expected]));
+  for (const mv of [...open, ...offered]) expectedAfter[mv.move] = mv.expected;
+  const escapes = jobEscapes({ fen: job.fen, burn: job.burn, race: job.race, allowed: job.allowed, barred: job.barred });
+  const missing = [...new Set([...Object.values(job.humanPicks), ...escapes])].filter((mv): mv is string => !!mv && expectedAfter[mv] === undefined);
+  const extra = [...open, ...offered, ...(missing.length ? await engine.scoreMoves(job.fen, missing) : [])];
+  for (const x of extra) expectedAfter[x.move] = x.expected;
+  const { replies, mates } = repliesFrom([top, extra]);
+  return { boardId: job.boardId, bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter, botPicks: {}, botThinkMs: {}, botPowerUps: [], replies, mates };
+}
+
+/**
+ * The app's host (net.ts): its answer to a boss request, on the stand-in engine: a step of his battle with his sheet's own answer, as
+ * net.ts answers it (answerStep), and his own move as net.ts plays it.
+ */
+export async function hostBoss(engine: EngineLike, s: Settings, m: Extract<Msg, { t: "bossRequest" }>): Promise<Extract<Parameters<LobbyCore["message"]>[1], { t: "bossMove" }>> {
+  const engines = [engine];
+  const reply = (move: string, extra: { drag?: string; showdown?: string } = {}) => ({ t: "bossMove" as const, key: m.key, move, ...extra });
+  if (m.step) return reply(await answerStep(m.step, engines, m.fen));
+  const kind = m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo";
+  const ahead = m.land?.length ? slamAhead(m.land) : null;
+  const look = m.race ? { race: m.race, looks: BOSS_POWERS.carrotLooks, nodes: BOSS_POWERS.carrotNodes } : null;
+  const ordinary = () => bossMoveFrom(engine, m.fen, m.elo, m.nodes, kind, Math.random, s.kingStrikeLoss, bossGuardFrom(s), m.allowed ?? null, undefined, ahead, look, false, m.lock ?? null);
+  if (m.seed !== undefined) {
+    // (Wrangler's turn, Chub & Chirp's Long legs too: the seed's object as net.ts sends it, legs and all.)
+    const answer = await pigTurn(engines, m.fen, { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) }, ordinary);
+    return reply(answer.move, { ...(answer.drag !== undefined ? { drag: answer.drag } : {}), ...(answer.showdown !== undefined ? { showdown: answer.showdown } : {}) });
+  }
+  const move = await ordinary();
+  // (Moo's Moonbeam after his move: the crowd's top moves after it go with the move.)
+  const beam = m.beam ? await beamLines(engine, m.fen, move, m.beam) : null;
+  // (The circus tiger's hoops and balloon due after his move: the cast's blocks and where it lands go with the move.)
+  const end = m.balloon || m.hoops ? await hoopsAnswer(engines, applyMove(m.fen, move), m.hoops ?? null, m.balloon ?? null) : null;
+  // (Folio's Crease wanted with its move: the line after it goes with the move.)
+  const crease = m.crease ? await creaseAnswer(engines, applyMove(m.fen, move), m.crease) : "";
+  // (The Stranger's storm, a turn of it after his move: its pick goes with the move.)
+  const storm = m.storm ? await stormAnswer(engines, applyMove(m.fen, move), m.storm) : "";
+  return { ...reply(move), ...(beam ? { beam } : {}), ...(end?.land ? { balloon: end.land.square } : {}), ...(end?.answer ? { hoops: end.answer } : {}), ...(crease ? { crease } : {}), ...(storm ? { storm } : {}) };
+}
+
+/** What a battle showed: each crowd turn's position and allowed moves, every power event, the result. */
+export interface Trace {
+  turns: string[];
+  events: Set<string>;
+  result: string | null;
+}
+export const turnKey = (fen: string, allowed: readonly string[] | null | undefined) => `${fen} | ${allowed ? [...allowed].sort().join(",") : "any"}`;
+export const eventKey = (e: object) => JSON.stringify(e, Object.keys(e).sort());
+
+/**
+ * The battle online: two people (the host, p1, answers every request), each crowd turn the same pick from both. `see`: shown each boss
+ * request before the host answers it, with the lobby's runner as it stands and the boss of the last view sent (net.ts's `this.boss`).
+ */
+export async function online(bossId: string, test: string, patch: Partial<Settings> = {}, pick = pickFor, see?: (m: Extract<Msg, { t: "bossRequest" }>, runner: MatchRunner, focus: string | undefined) => Promise<void>): Promise<{ trace: Trace; start: MatchRunner }> {
+  let now = 1_000_000;
+  const inbox = new Map<string, Msg[]>();
+  const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId, bossPowerTest: test, bossUnfinished: true, bossHidden: true, bossMaxMoves: MAX_MOVES, bossSeedTest: KIT_SEEDS_WAITING, bossStageTest: KIT_BALLOON_STAGE, ...patch } as Settings;
+  const core = new LobbyCore(newLobbyRecord("KITPA", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
+  // (Rated 3000: the boss a step above, past the strength where he slips, so his move is the same on both paths. The last `true`: its
+  // app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of ["P1", "P2"].entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 3000, undefined, undefined, null, null, false, {}, false, false, true);
+  core.message("p1", { t: "start" });
+  const runner = (core as unknown as { runner: MatchRunner }).runner;
+  const start = MatchRunner.restore(structuredClone(runner.snapshot()), { settings: runner.settings, rng: mulberry32(99), engines: [fakeEngine()], library });
+  const engine = fakeEngine();
+  const trace: Trace = { turns: [], events: new Set(), result: null };
+  const picked = new Set<string>();
+  let focus: string | undefined;
+  for (let i = 0; i < 4000 && trace.result === null; i++) {
+    const msgs = inbox.get("p1") ?? [];
+    inbox.set("p1", []);
+    inbox.set("p2", []);
+    let acted = false;
+    for (const m of msgs) {
+      if ((m.t === "boss" || m.t === "round") && m.boss?.id) focus = m.boss.id;
+      if (m.t === "boss") for (const e of m.boss.powers?.events ?? []) trace.events.add(eventKey(e));
+      // (Chandy's Dodge: both vote the safe square (the lobby's own state: the view hides it) once the round's vote is open.)
+      const dodge = m.t === "boss" ? m.dodge : undefined;
+      const full = runner.boss?.powers?.chandy?.dodge;
+      if (dodge && full && full.results.length === dodge.round && dodge.round < full.rounds.length) {
+        now = Math.max(now, dodge.at + dodgeTimeline().rounds[dodge.round]!.voteAt);
+        for (const id of ["p1", "p2"]) core.message(id, { t: "dodgeVote", key: dodge.key, round: dodge.round, square: full.rounds[dodge.round]!.safe });
+      }
+      if (m.t === "results") trace.result = m.bossResult ?? "none";
+      if (m.t === "scoreRequest") {
+        const boards = await Promise.all(m.jobs.map((j) => hostScore(engine, runner.settings, j)));
+        core.message("p1", { t: "scores", key: m.key, boards });
+        acted = true;
+      }
+      if (m.t === "bossRequest") {
+        await see?.(m, runner, focus);
+        core.message("p1", await hostBoss(engine, runner.settings, m));
+        acted = true;
+      }
+      if (m.t === "round" && m.board && m.boss && !picked.has(m.key)) {
+        picked.add(m.key);
+        for (const e of m.boss.powers?.events ?? []) trace.events.add(eventKey(e));
+        const allowed = m.boss.powers?.allowed ?? null;
+        trace.turns.push(turnKey(m.board.fen, allowed));
+        const move = pick(m.board.fen, allowed ?? legalMoves(m.board.fen));
+        for (const id of ["p1", "p2"]) core.message(id, { t: "pick", key: m.key, move });
+        acted = true;
+      }
+    }
+    if (acted || trace.result !== null) continue;
+    const next = core.nextAlarm;
+    if (next === null) break;
+    now = Math.max(now + 1, next);
+    core.alarm();
+  }
+  return { trace, start };
+}
+
+/** The same battle as solo plays it: the lobby's runner as the battle started, its own steps, this device's engine. */
+export async function solo(start: MatchRunner, pick = pickFor): Promise<Trace> {
+  const r = start;
+  const engines = [fakeEngine()];
+  const trace: Trace = { turns: [], events: new Set(), result: null };
+  const seen = () => {
+    for (const e of r.bossView()?.powers?.events ?? []) trace.events.add(eventKey(e));
+  };
+  for (let i = 0; i < 400 && !r.isOver(); i++) {
+    seen();
+    if (r.stageComplete()) {
+      trace.result = r.finishBossBattle();
+      break;
+    }
+    // (Every step (BossRules.steps): at the start of his turn, one after another, then his move if they left it his; as the crowd's
+    // turn begins, one at a time. On this device's engine, a timed one with nobody at the screen (the Dodge: everyone votes the safe
+    // square; the Rush: nobody's placements; Lights out: nothing found), as online.)
+    if (r.bossToMove()) {
+      for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) {
+        await r.playStep(engines, "hisTurn");
+        seen();
+      }
+      // (A moment with his move known, before it shows, as solo shows it: Chandy's first lock.)
+      if (r.bossToMove()) await r.playBoss(engines[0], async () => seen());
+      continue;
+    }
+    if (r.nextStep()) {
+      await r.playStep(engines);
+      continue;
+    }
+    r.deal();
+    const fen = r.boards.get(r.state.boards[0]!)!.fen;
+    const allowed = r.crowdAllowed();
+    trace.turns.push(turnKey(fen, allowed));
+    const move = pick(fen, allowed ?? legalMoves(fen));
+    await r.score(new Map(r.alive().map((p) => [p.id, { move, thinkMs: 1000 }])));
+    if (r.bossKillDue()) r.bossKill();
+  }
+  return trace;
+}
+
+
+/** More sides by hand (the default list stays as it is): `KIT_PARITY_SIDES=moo+dash,alfil+tiger npx vitest run packages/server/test/boss-kit-parity.test.ts`. */
+const EXTRA_SIDES = (process.env.KIT_PARITY_SIDES ?? "").split(",").filter(Boolean).map((x) => x.split("+"));
+
+/** The move cap of the several-bosses battles (the one-boss ones: MAX_MOVES). */
+export const PARITY_SIDE_CAP = 16;
+
+/**
+ * The sides the several-bosses parity battles play: each boss once (the first half each with one from the second), then two threes;
+ * never a pair BATTLE_TOWER.apart keeps apart; Timber first wherever he is (his scraps run on the server's clock online).
+ */
+export function paritySides(): string[][] {
+  const ids = kitBosses().map((d) => d.id).filter((id) => id !== "recluse");
+  const half = Math.ceil(ids.length / 2);
+  return [
+    ...ids.slice(0, half).map((id, i) => [id, ids[(half + i) % ids.length]!]),
+    [ids[1]!, ids[5]!, ids[9]!],
+    [ids[12]!, ids[2]!, ids[16 % ids.length]!],
+    ...EXTRA_SIDES,
+  ]
+    .filter((xs) => new Set(xs).size === xs.length && !BATTLE_TOWER.apart.some(([a, b]) => xs.includes(a) && xs.includes(b)))
+    .map((xs) => (xs.includes("timber") ? ["timber", ...xs.filter((x) => x !== "timber")] : xs));
+}

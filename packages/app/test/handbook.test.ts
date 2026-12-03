@@ -1,0 +1,302 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { BOSS_ROSTER, BUY_LINES, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
+import { clockLabel } from "@chessroyale/chess/squads";
+import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
+import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
+import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
+import { powersLine } from "../src/power-words.ts";
+import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
+import { Contact, Privacy, SALES_KEEP_YEARS, Terms } from "../src/screens/Legal.tsx";
+
+/**
+ * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): Chess first first, then the live modes, bosses, fair
+ * play, crates and XP, then the privacy policy and the terms; short, what a player needs and never how we do it; every number from the
+ * settings; the old FAQ and legal addresses land on their sections.
+ */
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+const page = handbookPage();
+const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.blocks);
+
+describe("the Handbook's contents", () => {
+  it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+  });
+
+  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {
+    const t = text("chess-first");
+    expect(words(t)).toBeGreaterThanOrEqual(150);
+    expect(words(t)).toBeLessThanOrEqual(350);
+    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't come back with a new account"]) expect(t).toContain(claim);
+    // (Eric, Dec 1: never which signals, nor where the checks run.)
+    expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
+    // (Eric, Dec 1: "world class" can't be claimed.)
+    expect(t.toLowerCase()).not.toContain("world class");
+  });
+
+  it("is short: a third of the FAQ's words or less (19,739 on Dec 1), legal sections apart", () => {
+    expect(words(handbookPlainText())).toBeLessThan(19_739 / 3);
+  });
+
+  it("every link inside it jumps to an anchor that exists, and every anchor is unique", () => {
+    const anchors = handbookAnchors(page);
+    expect(new Set(anchors).size).toBe(anchors.length);
+    for (const s of page.sections) for (const href of linksOf(s.blocks).filter((h) => h.startsWith("#"))) expect(anchors, `${s.id}: ${href}`).toContain(href.slice(1));
+  });
+
+  it("reads short and plain (Eric, Dec 1): no em dashes, no \"isn't X: it's Y\", no point over 60 words", () => {
+    for (const s of page.sections) {
+      const t = plainText(s.blocks);
+      expect(t, s.id).not.toMatch(/—|isn't an? [^.]*: it's/);
+      for (const b of s.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), `${s.id}: ${inlineText(it)}`).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it("a point can have sub-points (an indented \"- \"), kept under it", () => {
+    const [b] = parse("- **One.**\n  - a\n  - b\n- Two.");
+    expect(b!.kind === "list" && b!.items.map(inlineText)).toEqual(["One.", "Two."]);
+    expect(b!.kind === "list" && b!.subs?.[0]?.map(inlineText)).toEqual(["a", "b"]);
+    expect(plainText(parse("- One.\n  - a"))).toBe("- One.\n  - a");
+  });
+
+  it("leaves no markup or merge markers in the words", () => {
+    for (const s of handbookSections()) {
+      expect(s.body).not.toMatch(/^(<<<<<<<|=======|>>>>>>>)/m);
+      const t = plainText(parse(s.body));
+      expect(t, s.id).not.toMatch(/\*\*|\]\(|undefined|NaN/);
+    }
+  });
+});
+
+describe("the Handbook says what, never how (Eric, Dec 1)", () => {
+  const own = page.sections.map((s) => plainText(s.blocks)).join("\n");
+  it("nothing that isn't live for players: no Mercenary, no Auto chess, no Classic's 8 boards", () => {
+    expect(own).not.toMatch(/Mercenary|Auto chess|8 boards|admin/i);
+  });
+
+  it("no engine internals: no engine names (but the credits), depths, thresholds or which device checks a move", () => {
+    expect(own).not.toMatch(/Maia|Stockfish|centipawn|depth|nodes|temperature|threshold|handover|judge/i);
+    // (A device is named only as cheating: another device's help. Crates are opened by our server.)
+    expect(own.match(/[^.]*\bdevices?\b[^.]*\./gi)?.map((x) => x.trim())).toEqual(["- Help from an engine, another device or another person is cheating."]);
+    expect(text("crates")).toContain("Our server opens every crate.");
+  });
+
+  it("never names the Hidden Boss", () => {
+    expect(own).toContain("A hidden boss waits somewhere in town.");
+    expect(own).not.toMatch(/Hidden Boss|Recluse/);
+  });
+});
+
+describe("the Handbook's numbers come from the settings", () => {
+  it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
+    const t = text("ranked");
+    for (const z of ["bullet", "blitz", "rapid"] as const) expect(t).toContain(controlLabel(zoneControl(z, RANKED_1V1)));
+    expect(t).toContain(`a dodge: ${LEAVES.dodgeRp[0]} RP, then ${LEAVES.dodgeRp.at(-1)} RP`);
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, dodgeRp: [7, 9], leaveRp: 12 } });
+    const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
+    expect(o).toContain("a dodge: 7 RP, then 9 RP");
+    expect(o).toContain("costs 12 RP on top of the loss");
+  });
+
+  it("50 v 50's three votes in the game's own words, with their defaults", () => {
+    const t = text("crowd");
+    for (const v of CROWD_VOTES) {
+      expect(t).toContain(v.title);
+      for (const o of v.options) expect(t).toContain(o.label);
+      expect(t).toContain(`No vote means ${v.options[v.defaultOption]!.label}.`);
+    }
+  });
+
+  it("Squads' clocks and tokens", () => {
+    const t = text("squads");
+    for (const c of SQUADS.clocks) expect(t).toContain(clockLabel(c));
+    expect(t).toContain(`${SQUADS.tokens.perMatch} same-move tokens`);
+  });
+
+  it("the Weekly Cup's official rules (the legal call; review S4): who runs it, the tiebreaks in order, payment in 72 hours, no cash value, cancel or move, public results; the event's page links to them", () => {
+    expect(handbookAnchors(page)).toContain("weekly-cup-rules");
+    const t = text("weekly-cup");
+    for (const claim of [
+      "HunChess LLC runs the Weekly Cup",
+      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
+      `within ${WEEKLY_CUP.holdHours} hours of the end`,
+      "no cash value",
+      "We may cancel or move a week's event",
+      "show publicly on the event's standings and in Past winners",
+    ])
+      expect(t).toContain(claim);
+    const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
+    const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
+    expect(ui).toContain("Read the full Weekly Cup rules");
+    expect(app).toContain('onRules={() => nav.handbook("weekly-cup-rules")}');
+  });
+
+  it("every boss a player can meet, with the boss menu's words for its powers; none for admins first", () => {
+    const t = text("bosses");
+    for (const b of BOSS_ROSTER.filter(isPlayable)) expect(t).toContain(`${b.name}: ${powersLine(b)}.`);
+    for (const b of BOSS_ROSTER.filter((x) => adminFirst(x))) expect(t).not.toContain(`${b.name}:`);
+  });
+
+  it("every crate's odds (the terms promise them here)", () => {
+    const crates = page.sections.find((s) => s.id === "crates")!;
+    const tables = crates.blocks.filter((b) => b.kind === "table");
+    expect(tables.map((b) => (b.kind === "table" ? inlineText(b.head[0]!) : ""))).toEqual(["Box", "Color", "Purity"]);
+    expect(text("crates")).toContain("The Mythic Crate is all Transcendent spins");
+  });
+});
+
+/** A legal section's words as a player reads them: its JSX walked (components called), blocks spaced, whitespace folded. */
+const textOf = (v: unknown): string => {
+  if (v == null || typeof v === "boolean") return "";
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (Array.isArray(v)) return v.map(textOf).join("");
+  const node = v as { type: unknown; props: { children?: unknown } };
+  if (typeof node.type === "function") return textOf((node.type as (p: unknown) => unknown)(node.props));
+  const kids = textOf(node.props?.children);
+  return /^(p|li|h3|h4|ul|ol|div|aside)$/.test(String(node.type)) ? ` ${kids} ` : kids;
+};
+const legal = (c: () => unknown) => textOf(c()).replace(/\s+/g, " ");
+
+describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part, the privacy policy's and Contact", () => {
+  const P = PAYMENTS;
+  it("Coins and prices: every pack as the coin screen sells it, a key's price, and \"not on sale yet\" only while PAYMENTS.live is off", () => {
+    const t = text("prices");
+    const table = page.sections.find((s) => s.id === "prices")!.blocks.find((b) => b.kind === "table");
+    expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
+    expect(t).toContain(`A crate key costs ${SHOP.prices.key} coins, about ${dollars(SHOP.prices.key)}.`);
+    expect(t).toContain(COIN_WORDS.headsUp);
+    expect(t).toContain("Prices are in US dollars, before tax.");
+    expect(P.live).toBe(false);
+    expect(t).toContain("Coin packs aren't on sale yet.");
+    const open = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, live: true } });
+    expect(plainText(open.sections.find((s) => s.id === "prices")!.blocks)).not.toContain("on sale yet");
+  });
+
+  it("the refund policy: the days, the item returns, the pause and its line, the email path, each from the settings", () => {
+    const t = text("refunds");
+    expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
+    expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
+    expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
+    expect(P.hold.after).toBe(3);
+    expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
+    expect(t).toContain(`email ${SUPPORT_EMAIL} with your order number`);
+    // (Eric's words: opened items stay "as a thanks".)
+    expect(t).toContain("stays yours as a thanks for trying HunChess");
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, payments: { ...P, refundDays: 30, itemReturns: 1, hold: { ...P.hold, after: 2, days: 60 } } });
+    const o = plainText(other.sections.find((s) => s.id === "refunds")!.blocks);
+    expect(o).toContain("for 30 days after you buy them");
+    expect(o).toContain("return up to 1 item you bought");
+    expect(o).toContain("After a 2nd refund or chargeback on an account, buying coins and refunds in Purchases are paused for 60 days, and each one after that starts the 60 days again.");
+  });
+
+  it("the terms' Buying coins: who may buy, the monthly limit, the band asked again, chargebacks never contested, closing and the keep, every number from PAYMENTS", () => {
+    const t = legal(Terms);
+    const B = P.buyers;
+    expect(t).toContain(`To buy coins, you must be signed in, ${B.minAge} or older, and in the United States or Canada.`);
+    expect(t).toContain(`If you're ${B.minAge} or ${B.adultAge - 1}, you can spend up to ${dollars(B.minorCapCents)} before tax in each calendar month.`);
+    expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
+    expect(t).toContain("We never contest a chargeback.");
+    expect(t).toContain("A second closes the account.");
+    expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
+    expect(t).toContain("it doesn't count against you");
+    expect(t).toContain(`A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
+    expect(t).not.toContain("never bought with real money");
+    // The numbers are read, never typed: change the settings and the words follow.
+    const was = { b: { ...B }, keep: P.closed.keepDays };
+    const m = P as unknown as { buyers: Record<string, unknown>; closed: { keepDays: number } };
+    try {
+      Object.assign(m.buyers, { minAge: 17, adultAge: 19, minorCapCents: 2550, askAgainMonths: 4, countries: ["US"] });
+      m.closed.keepDays = 45;
+      const c = legal(Terms);
+      expect(c).toContain("you must be signed in, 17 or older, and in the United States.");
+      expect(c).toContain("If you're 17 or 18, you can spend up to $25.50 before tax");
+      expect(c).toContain("every 4 months until you're 19.");
+      expect(c).toContain("We keep its data for 45 days");
+      expect(legal(Privacy)).toContain("under 17, 17 or 18, or 19 or older");
+    } finally {
+      Object.assign(m.buyers, was.b);
+      m.closed.keepDays = was.keep;
+    }
+  });
+
+  it("the privacy policy's Purchases: what's kept, why and how long, the kept sales records, and Stripe", () => {
+    const t = legal(Privacy);
+    expect(t).toContain("Purchases If you buy coins: each purchase");
+    expect(t).toContain("never your card number");
+    expect(t).toContain(`never your birth date`);
+    expect(t).toContain(`stay as sales records for ${SALES_KEEP_YEARS} years, under one shared "deleted" account, with only the day and without your note`);
+    expect(t).toContain(`everything is kept for ${P.closed.keepDays} days in case it was a mistake`);
+    // (A closed account's email can't buy again, Dec 2: the hash, how long, and why.)
+    expect(t).toContain(`From the closing until ${P.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id.`);
+    expect(t).toContain("we use it only to stop a new account made with either from buying coins after those chargebacks.");
+    expect(t).toContain("Stripe takes payments for coins on its own page");
+  });
+
+  it("Contact: the one address, what to include, never a card number or a sign-in code; email only, with no postal address or phone (Eric, Dec 2)", () => {
+    const t = legal(Contact);
+    expect(t).toContain(`Email ${SUPPORT_EMAIL} about anything`);
+    expect(t).toContain("give its order number");
+    expect(t).toContain("Never send your card number or a sign-in code.");
+    expect(t).toContain("HunChess is run by HunChess LLC.");
+    expect(t).not.toMatch(/postal address|phone|\[/);
+  });
+});
+
+describe("the credits (in the terms)", () => {
+  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and no AI-generated music or sounds", () => {
+    const blocks = parse(CREDITS);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(4);
+    // (Eric, Dec 1: "none of the music, in fact none of the sounds in the game, were generated with AI... it's too important to leave out.")
+    expect(CREDITS).toContain("**Music and chess sounds:** all original, made for HunChess.");
+    expect(CREDITS).toContain("No AI music generators, and nothing copied from anyone else's music.");
+    expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
+    // Every other credit's notice is in that file.
+    const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
+    for (const x of ["FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)
+    for (const x of ["Burnett", "/licenses/pieces.txt"]) {
+      expect(file, x).not.toContain(x);
+      expect(CREDITS, x).not.toContain(x);
+    }
+  });
+});
+
+describe("the full internal handbook stays internal (Eric, Dec 1: \"not forward exposed at all\")", () => {
+  it("nothing in the app's code imports it", () => {
+    const src = fileURLToPath(new URL("../src/", import.meta.url));
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx)$/.test(f));
+    expect(files.length).toBeGreaterThan(50);
+    for (const f of files) expect(readFileSync(join(src, f), "utf8"), f).not.toMatch(/internal\/faq-content|\.\.\/internal\//);
+  });
+});
+
+describe("the Handbook's addresses (handbook/route.ts)", () => {
+  const has = (id: string) => handbookAnchors(page).includes(id);
+  it("opens from /handbook, the old /faq, /privacy, /terms, /copyright, /refunds, /prices and /contact; nothing else", () => {
+    for (const p of ["/handbook", "/faq", "/privacy", "/terms", "/copyright", "/faq/", "/refunds", "/prices", "/contact", "/refunds/"]) expect(handbookPathOf(p), p).toBe(true);
+    for (const p of ["/", "/settings", "/faqs", "/handbook/x", "/refund", "/contact/x"]) expect(handbookPathOf(p), p).toBe(false);
+  });
+
+  it("/privacy, /terms, /refunds, /prices and /contact open their sections, /copyright the terms' copyright line", () => {
+    for (const p of PAGE_PATHS) {
+      expect(handbookTarget(`/${p}`, "", has)).toBe(p);
+      expect(has(p), p).toBe(true);
+    }
+  });
+
+  it("an old FAQ deep link lands on the section that took it over; one it can't place opens at the top", () => {
+    expect(handbookTarget("/faq", "#faq-last-stand", has)).toBe("god-king");
+    expect(handbookTarget("/faq", "#faq-modes", has)).toBe("ranked");
+    expect(handbookTarget("/faq", "#faq-boss-alfil", has)).toBe("boss-list");
+    expect(handbookTarget("/faq", "#faq-crates", has)).toBe("crates");
+    expect(handbookTarget("/faq", "#faq-credits", has)).toBe("credits");
+    expect(handbookTarget("/faq", "#faq-nothing-here", has)).toBeNull();
+    expect(handbookTarget("/handbook", "#hb-xp", has)).toBe("xp");
+    expect(handbookTarget("/handbook", "", has)).toBeNull();
+    // Every old id it maps lands somewhere real.
+    for (const [old, now] of Object.entries(OLD_FAQ_IDS)) expect(has(now), `${old} → ${now}`).toBe(true);
+  });
+});
