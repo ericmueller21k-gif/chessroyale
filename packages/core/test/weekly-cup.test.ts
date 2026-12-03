@@ -10,6 +10,7 @@ import {
   paidPlaces,
   pairRound,
   prizesFor,
+  roundStartAt,
   roundsFor,
   signUpOpensAt,
   startBefore,
@@ -92,6 +93,21 @@ function play(n: number, rounds: number, seed = 1) {
   }
   return { players, games, byes };
 }
+
+describe("a round's start (the audit's issue 4)", () => {
+  it("the first whole minute at least WEEKLY_CUP.roundStartSeconds after the pairing", () => {
+    const m = Date.UTC(2026, 11, 5, 19, 40);
+    expect(roundStartAt(m)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 1)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 30_000)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 30_001)).toBe(m + 3 * 60_000);
+    for (let t = m; t < m + 120_000; t += 7_001) {
+      expect(roundStartAt(t) % 60_000).toBe(0);
+      expect(roundStartAt(t) - t).toBeGreaterThanOrEqual(WEEKLY_CUP.roundStartSeconds * 1000);
+      expect(roundStartAt(t) - t).toBeLessThan(WEEKLY_CUP.roundStartSeconds * 1000 + 60_000);
+    }
+  });
+});
 
 describe("Swiss pairing (the Dutch system, simplified)", () => {
   it("round 1: the top half meets the bottom half (1 v 5 … 4 v 8), White alternating by board", () => {
@@ -182,6 +198,57 @@ describe("Swiss pairing (the Dutch system, simplified)", () => {
     const ps = fresh(4).map((p) => ({ ...p, met: fresh(4).map((q) => q.id).filter((id) => id !== p.id), colors: ["w", "b", "w"] as SwissColor[] }));
     expect(pairRound(ps, 2)).toEqual({ pairs: [], bye: null });
   });
+  it("the review's probe: a full field of 511 with a tenth leaving each round pairs every round well inside a second (a round's search is bounded, the audit's issue 3)", { timeout: 120_000 }, () => {
+    // (Before Dec 3 one of these four events took over a minute to pair its round 7, 261 left, inside one Durable Object alarm.)
+    let slowest = 0;
+    for (const seed of [7919, 2 * 7919, 3 * 7919, 4 * 7919]) {
+      const rng = mulberry32(seed);
+      const ps = Array.from({ length: 511 }, (_, i) => ({ id: `p${String(i).padStart(3, "0")}`, seed: 2400 - i * 2, points: 0, met: [] as string[], colors: [] as SwissColor[], hadBye: false, out: false }));
+      const rounds = roundsFor(511);
+      for (let r = 1; r <= rounds; r++) {
+        const live = ps.filter((p) => !p.out);
+        const t = performance.now();
+        const { pairs, bye } = pairRound(live, rounds - r + 1);
+        slowest = Math.max(slowest, performance.now() - t);
+        // (Everyone left is paired or has the bye: a big field always has a pairing.)
+        expect(pairs.length * 2 + (bye ? 1 : 0)).toBe(live.length);
+        const by = new Map(ps.map((p) => [p.id, p]));
+        for (const { white, black } of pairs) {
+          const w = by.get(white)!;
+          const b = by.get(black)!;
+          expect(w.met).not.toContain(black);
+          w.met.push(black);
+          b.met.push(white);
+          w.colors.push("w");
+          b.colors.push("b");
+          const x = rng();
+          if (x < 0.1) (w.points += 0.5), (b.points += 0.5);
+          else if ((x < 0.75) === w.seed > b.seed) w.points += 1;
+          else b.points += 1;
+        }
+        if (bye) {
+          by.get(bye)!.points += 1;
+          by.get(bye)!.hadBye = true;
+        }
+        for (const p of ps) if (!p.out && rng() < 0.1) p.out = true;
+      }
+    }
+    // (About 0.2 s at most on a dev machine; a CI runner may be a few times slower. The Durable Object's alarm has 30 s.)
+    expect(slowest).toBeLessThan(2000);
+  });
+  it("past the search's budget, the fallback pairs the round: no rematch, everyone paired, the bye to the lowest-ranked without one", () => {
+    const rng = mulberry32(42);
+    const ps: SwissPlayer[] = Array.from({ length: 41 }, (_, i) => ({ id: `p${String(i).padStart(2, "0")}`, seed: 2000 - i, points: Math.floor(rng() * 4), met: [], colors: [], hadBye: i === 40 }));
+    // (Each has met two others already.)
+    for (let i = 0; i < 41; i++) for (const j of [(i + 1) % 41, (i + 2) % 41]) if (!ps[i]!.met.includes(ps[j]!.id)) (ps[i]!.met as string[]).push(ps[j]!.id), (ps[j]!.met as string[]).push(ps[i]!.id);
+    const { pairs, bye } = pairRound(ps, 1, 0);
+    expect(pairs).toHaveLength(20);
+    for (const { white, black } of pairs) expect(ps.find((p) => p.id === white)!.met).not.toContain(black);
+    // (p40 had a bye: the next lowest-ranked sits out.)
+    const ranked = [...ps].sort((a, b) => b.points - a.points || b.seed - a.seed);
+    expect(bye).toBe(ranked.filter((p) => !p.hadBye).at(-1)!.id);
+    expect(new Set(pairs.flatMap((p) => [p.white, p.black, ...(bye ? [bye] : [])])).size).toBe(41);
+  });
   it("colors give way before a second bye (review N3)", () => {
     // (p1 had the bye and has met p2. p3 sitting out pairs p1 with p2, a rematch; p2 sitting out pairs p1 with p3, who both must have
     // Black; p1 sitting out again would keep the colors. A color given way beats a second bye.)
@@ -195,6 +262,10 @@ describe("Swiss pairing (the Dutch system, simplified)", () => {
 });
 
 describe("standings, tiebreaks and prizes", () => {
+  it("players sharing a place are listed by id, never by seed (the hidden rating: the audit's promises)", () => {
+    const rows = swissStandings([{ id: "a", seed: 1000, byes: [] }, { id: "b", seed: 2000, byes: [] }], [], 0);
+    expect(rows.map((r) => [r.id, r.place, r.tied])).toEqual([["a", 1, 2], ["b", 1, 2]]);
+  });
   const entrants = ["a", "b", "c", "d"].map((id, i) => ({ id, seed: 2000 - i, byes: [] as number[] }));
   const g = (round: number, white: string, black: string, result: SwissGame["result"], forfeit?: boolean): SwissGame => ({ round, white, black, result, ...(forfeit ? { forfeit } : {}) });
 

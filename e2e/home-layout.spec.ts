@@ -249,7 +249,7 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
     // The frame stays: the side menu (on Play) and the live panel, with the lobby between them.
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Main menu", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(panel.getByRole("status")).toContainText("played today", { timeout: 20_000 });
+    await expect(panel.getByRole("status")).toContainText(/played today|any time/, { timeout: 20_000 });
     const m = (await menu.boundingBox())!;
     const pn = (await panel.boundingBox())!;
     const seats = (await page.locator(".fd-seats").boundingBox())!;

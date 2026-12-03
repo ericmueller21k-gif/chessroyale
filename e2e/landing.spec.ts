@@ -132,6 +132,11 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   // FAQ answers open.
   await page.getByText("Why do I need an account to play online?").click();
   await expect(page.getByText(/ban sticks/i)).toBeVisible();
+  // The FAQ says what's true (first hour review, Dec 3): what a guest plays, that coins can be bought, the emails we send.
+  await expect(page.locator(".faq")).toContainText("the first 3 bosses and one 50 v 50 a day");
+  await expect(page.locator(".faq")).toContainText("buy them");
+  await expect(page.locator(".faq")).toContainText("only if you tick their box");
+  await expect(page.locator(".faq")).not.toContainText(/never bought|newsletters|the whole game/);
   // Legal pages: the Handbook's privacy policy (Dec 1).
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();

@@ -60,6 +60,22 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
 let questsSeenDefault = true;
 
 /**
+ * A new player's first games (packages/app/src/first-games.ts, GAMES_KEY; Dec 3): home's pop-ups wait for a first finished game, and the
+ * bots of a bots-only 50 v 50 vote Strong and Normal in the first few. Every context starts with this device's count past them, so tests
+ * see home and the votes as before. A test of a new player sets `test.use({ newPlayer: true })`.
+ */
+async function markPastFirstGames(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("hunchess.gamesFinished")) localStorage.setItem("hunchess.gamesFinished", "99");
+    } catch {
+      /* no storage: a new player's first games */
+    }
+  });
+}
+let newPlayerDefault = false;
+
+/**
  * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
  * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
  * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
@@ -159,7 +175,7 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void }>({
+export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -171,11 +187,14 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
     { auto: true },
   ],
   questsSeen: [true, { option: true }],
+  newPlayer: [false, { option: true }],
   questsSeenForTest: [
-    async ({ questsSeen }, use) => {
+    async ({ questsSeen, newPlayer }, use) => {
       questsSeenDefault = questsSeen;
+      newPlayerDefault = newPlayer;
       await use();
       questsSeenDefault = true;
+      newPlayerDefault = false;
     },
     { auto: true },
   ],
@@ -189,8 +208,9 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
   ],
   // (After both defaults are set: the context is made by the first fixture that asks for it, with the defaults then in force.)
   seenQuests: [
-    async ({ context, questsSeen, questsSeenForTest: _ }, use) => {
+    async ({ context, questsSeen, newPlayer, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
+      if (!newPlayer) await markPastFirstGames(context);
       await quietEvents(context);
       await use();
     },
@@ -204,6 +224,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         const ctx = await real(options);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
+        if (!newPlayerDefault) await markPastFirstGames(ctx);
         await quietEvents(ctx);
         return ctx;
       }) as typeof browser.newContext;

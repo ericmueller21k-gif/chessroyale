@@ -3,6 +3,7 @@ import { WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
 import { refreshProfile, welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
+import { popupFree, takePopup } from "../first-games.ts";
 import { HunchessCrateArt } from "./Items.tsx";
 import { InventoryLayer } from "./PageLayer.tsx";
 
@@ -18,7 +19,7 @@ import { InventoryLayer } from "./PageLayer.tsx";
  * (level 5); the second keeps "You earned a Welcome Crate!". Beside OK, **Go to inventory** closes it for good too and opens your
  * inventory's Crates tab as a layer over this screen (`InventoryLayer`, as the reward card's), whose Back returns here.
  */
-export function WelcomeNotice({ refresh = false, held = false }: { refresh?: boolean; held?: boolean }) {
+export function WelcomeNotice({ refresh = false, held = false, home = false }: { refresh?: boolean; held?: boolean; home?: boolean }) {
   const profile = useAccount().profile;
   const welcome = profile?.locker?.welcome;
   useEffect(() => {
@@ -28,7 +29,8 @@ export function WelcomeNotice({ refresh = false, held = false }: { refresh?: boo
     return () => timers.forEach(clearTimeout);
   }, [refresh]);
   // (`held`: home's walkthrough is open over it. It waits, unseen and with no Escape of its own, until that closes; review of #1012, S4.)
-  const due = welcome?.notice === true && welcome.status !== "locked" && !held;
+  // (`home`: one of home's pop-ups, so it waits for a first finished game and for a visit no other pop-up has taken: first-games.ts.)
+  const due = welcome?.notice === true && welcome.status !== "locked" && !held && (!home || popupFree("welcome"));
   // (The first crate's notice while the second is still to earn; both earned: the second's words.)
   const first = welcome?.next === WELCOME_GIFT.milestones[1];
   const title = first ? WELCOME_TEXT.waiting : WELCOME_TEXT.earned;
@@ -43,6 +45,7 @@ export function WelcomeNotice({ refresh = false, held = false }: { refresh?: boo
   // (A layout effect, as the token box's: an Escape the moment it shows closes it.)
   useLayoutEffect(() => {
     if (!due) return;
+    if (home) takePopup("welcome");
     ok.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", key);

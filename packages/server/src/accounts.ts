@@ -47,7 +47,7 @@ import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
-import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
+import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -1429,6 +1429,11 @@ export interface PublicProfile {
   ratingHistory: number[];
   /** Boss tiers (their strengths) beaten in online raids (a solo win is the browser's word). */
   bossesBeaten: number[];
+  /**
+   * The best Battle Tower floor won, solo or party (tower_best; Dec 3, docs/decisions/2026-12-03-boss-marks.md). Null: none won, banned,
+   * or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
+   */
+  towerBest: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1571,6 +1576,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .map((r) => r.rating!)
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
+    towerBest: banned ? null : ((await sql.first<{ floor: number | null }>(`SELECT MAX(floor) AS floor FROM tower_best WHERE user_id = ? AND ${NOT_BOSS_FLAGGED("user_id")}`, u.id))?.floor || null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,
       online: !!r.online,

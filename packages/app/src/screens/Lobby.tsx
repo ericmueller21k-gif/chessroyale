@@ -4,6 +4,7 @@ import { QueueScreen } from "./Queue.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { LobbyChat } from "../components/LobbyChat.tsx";
 import { InviteFriends } from "../components/Friends.tsx";
+import { JoinCode } from "../components/JoinCode.tsx";
 
 /** The lobby whose invite link home's Get friend code copied (its code), for the note under the code. */
 let copiedFor: string | null = null;
@@ -37,10 +38,14 @@ export function LobbyScreen({ match, onLeave, onLetBotsFill }: { match: NetMatch
   };
   return (
     <div class="screen lobby">
-      <h1>Lobby {match.code}</h1>
+      <h1>
+        Lobby <JoinCode code={match.code} />
+      </h1>
       <div class="invite">
         <div class="muted small">Invite friends with the link or the code</div>
-        <div class="invite-code">{match.code}</div>
+        <div class="invite-code">
+          <JoinCode code={match.code} />
+        </div>
         {copied && (
           <div class="muted small" role="status">
             Invite link copied: paste it to your friends
