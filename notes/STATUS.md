@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:31: #1194 delta2 FIX FIRST (review/online-audit-fixes-delta2 eb1d10a: M1 a marked pair keeps judging unchecked while the
+  checks are off; S1 a blip/spent day still marks many; S2 a dispute with no verdict unvouches all). Round 4 helper
+  session_01JuCWRs2Uk9mvb7BhJCeG5S (brief online-fixes-round4.md). #1195 still waits for #1194 (it relies on #1194's socket limits).
+  Running xhigh: round 4 + #1200 delta (session_01JuCWRvrbH4JnqeaewbYDKy). Fable squads audit running (session_01JuCWRroin6Kx26L53E8Qfc).
 - Dec 3 ~14:25: ERIC asked for more Fable audits to use the day's usage: round 2, ten queued one at a time
   (notes/briefs/fable-audits-dec3b.md: squads, events, bosses, ops, chat, app; then design: first-hour, economy, retention, flows).
 - Dec 3 ~14:10: ERIC decided the money review's issue 1: option 2 for device-word boss games (Boss alone, town-house challenge, Solo raid):
