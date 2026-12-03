@@ -4355,59 +4355,6 @@ button.history-label {
 .landing {
   gap: 18px;
 }
-.landing-head {
-  display: grid;
-  gap: 6px;
-}
-.landing-head .logo {
-  margin: 0;
-}
-.landing-tag {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.landing-tag strong {
-  color: var(--text);
-}
-/* The two panes of a computer's layout: on a phone, no boxes of their own (the screen's column holds their parts, as before). */
-.landing-stage,
-.landing-side {
-  display: contents;
-}
-/* The demo reel (Eric, Nov 11: "Make it much bigger"): on a phone, the screen's whole width, edge to edge (the frame reaches out
-   over the screen's side padding; at most 480 px wide on a tablet); its box keeps its size while it loads (aspect-ratio). */
-.demo-frame {
-  margin: 0 calc(-1 * (var(--gutter) + env(safe-area-inset-right))) 0 calc(-1 * (var(--gutter) + env(safe-area-inset-left)));
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.demo-video {
-  display: block;
-  width: min(100%, 480px);
-  aspect-ratio: 390 / 700;
-  object-fit: cover;
-  object-position: top;
-  background: var(--surface);
-}
-.landing-actions {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
-   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
-@media (max-width: 899px) {
-  .demo-frame {
-    order: 1;
-  }
-  .landing .faq,
-  .landing-foot {
-    order: 2;
-  }
-}
 .landing-signin h2 {
   font-size: 18px;
 }
@@ -4474,30 +4421,6 @@ button.history-label {
   background: var(--surface);
   border: 1px solid var(--line);
   font-weight: 600;
-}
-.faq {
-  display: grid;
-  gap: 6px;
-}
-.faq h2 {
-  margin: 8px 0 4px;
-  font-size: 18px;
-}
-.faq details {
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 0 14px;
-}
-.faq summary {
-  cursor: pointer;
-  padding: 13px 0;
-  font-weight: 700;
-  list-style-position: outside;
-}
-.faq details p {
-  margin: 0 0 14px;
-  line-height: 1.5;
-  color: var(--muted);
 }
 .landing-foot {
   text-align: center;
@@ -4595,100 +4518,6 @@ button.history-label {
   content: " · ";
   display: inline-block;
   white-space: pre;
-}
-@media (min-width: 900px) {
-  /* (900 to 1023 px: the portrait reel beside the sign-in, the title above and the questions below, across both.) */
-  .screen.landing {
-    width: min(100vw, 980px);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-content: start;
-    gap: 18px 40px;
-  }
-  .landing-head,
-  .faq,
-  .landing-foot {
-    grid-column: 1 / -1;
-  }
-  .landing-actions {
-    align-self: center;
-  }
-  .landing-head {
-    text-align: left;
-  }
-  /* A computer: about two thirds of the window's height (never smaller than before, 574 px, and leaving room for the title above). */
-  .demo-frame {
-    margin: 0;
-  }
-  .demo-video {
-    width: auto;
-    height: clamp(574px, 65vh, calc(100vh - 160px));
-    border-radius: 22px;
-    border: 6px solid var(--surface-2);
-    box-shadow: var(--shadow);
-  }
-  .faq {
-    max-width: 720px;
-  }
-}
-/* A computer (Eric, Nov 11: "Move the whole screen to the left, fill it up mostly … the questions can just be a scrollable thing
-   underneath the sign-in … the right side is scrollable, but the left, the large part where the video plays, is not"): the page fills
-   the window and never scrolls. Left, the title and the 16:9 reel, as big as fits and centered; right, a 380 px column with the
-   sign-in on top and the questions under it, the one part that scrolls. */
-@media (min-width: 1024px) {
-  .screen.landing {
-    width: 100vw;
-    height: var(--app-h);
-    min-height: 0;
-    overflow: hidden;
-    padding: 24px 28px;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: minmax(0, 1fr);
-    gap: 28px;
-  }
-  .landing-stage,
-  .landing-side {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-height: 0;
-    min-width: 0;
-  }
-  .landing-head {
-    text-align: center;
-    justify-items: center;
-  }
-  /* The reel's pane is the box it fits in (container-type: size), less a line for the caption under it. */
-  .demo-frame {
-    flex: 1 1 0;
-    min-height: 0;
-    container-type: size;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .demo-video.wide {
-    width: min(100cqw, calc((100cqh - 24px) * 16 / 9));
-    height: auto;
-    aspect-ratio: 16 / 9;
-    border-radius: 16px;
-  }
-  .landing-side {
-    gap: 18px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 6px;
-  }
-  .landing-actions {
-    align-self: stretch;
-  }
-  .faq {
-    max-width: none;
-  }
-  .landing-foot {
-    margin-top: auto;
-  }
 }
 /* Narrow phones: the email box gets its own line, and so does the birth month (each row's second part from 196 px, wider than
    "Email me a code", so the email's row and the question's wrap at the same width: Sign in and Sign up stay the same height). */
@@ -31516,4 +31345,411 @@ html:has(.coins-scrim) {
   background: var(--fd-bg);
   color: var(--fd-text);
   border: 1px solid var(--fd-line);
+}
+
+/* ---- The landing page (Eric, Dec 3: "the first page people see": the wordmark and the ways in, the mode carousel, Chess first, HunChess
+   AntiCheat and Rank Protection; screens/Landing.tsx). The front door's look: its ground and panels, gold, Archivo and Archivo Black, with a
+   color for each promise. A phone: one column that scrolls (the head, the carousel, the sign-in box, Chess first, AntiCheat, Rank Protection,
+   the links; `order`, the side's wrappers display: contents). A computer: everything in the window, no page scroll (below). ---- */
+.lp {
+  --lp-gold: var(--fd-gold-text);
+  --lp-blue: #60a5fa;
+  --lp-violet: #b197fc;
+  --lp-green: var(--fd-green);
+  --lp-ink: var(--fd-bg);
+  gap: 16px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font-family: Archivo, system-ui, sans-serif;
+}
+:root[data-theme="light"] .lp {
+  --lp-blue: #2563eb;
+  --lp-violet: #7c3aed;
+  --lp-ink: #ffffff;
+}
+body:has(.lp) {
+  background: var(--fd-bg);
+}
+.lp :where(button, input, select) {
+  font-family: inherit;
+}
+.lp-side,
+.lp-promises {
+  display: contents;
+}
+.lp-head {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.lp-logo {
+  margin: 6px 0 0;
+  font-size: inherit;
+  line-height: 1;
+}
+.lp-logo .fd-logo {
+  font-size: 42px;
+  letter-spacing: -1px;
+}
+.lp-tag {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+/* The ways in: Play now (a guest) and Sign in (to the sign-in box), the same size side by side. */
+.lp-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+.lp-btn {
+  min-height: 58px;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  border-radius: 14px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 18px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.lp-btn small {
+  font-family: Archivo, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.lp-btn-gold {
+  border: 0;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  box-shadow: 0 4px 0 #b8892a;
+}
+.lp-btn-line {
+  border: 2px solid var(--fd-line);
+  background: var(--fd-panel);
+  color: var(--fd-text);
+}
+.lp-btn[aria-disabled] {
+  opacity: 0.45;
+}
+.lp-stage {
+  order: 1;
+}
+/* The carousel: a square slide box (its size from the first frame), the dots, the blurb's box (the tallest blurb's height). */
+.lp-carousel {
+  display: grid;
+  gap: 2px;
+}
+.lp-slides {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lp-track {
+  display: flex;
+  height: 100%;
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lp-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+}
+.lp-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.lp-chip {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 22, 27, 0.84);
+  color: #fff;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 14px;
+}
+.lp-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 22, 27, 0.78);
+  color: #fff;
+  cursor: pointer;
+}
+.lp-dots {
+  display: flex;
+  justify-content: center;
+}
+.lp-dot {
+  width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lp-dot span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--fd-dim);
+  transition: width 220ms ease, background-color 220ms ease;
+}
+.lp-dot[aria-selected="true"] span {
+  width: 28px;
+  background: var(--fd-gold);
+}
+.lp-blurbs {
+  display: grid;
+}
+.lp-blurb {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--fd-sub);
+}
+.lp-blurb.on {
+  visibility: visible;
+}
+.lp-blurb strong {
+  color: var(--fd-text);
+}
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-track,
+  .lp-dot span {
+    transition: none;
+  }
+}
+/* The cards: a panel, a band of the section's color on top, a header with its badge. */
+.lp-card {
+  --accent: var(--lp-gold);
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--fd-line);
+  border-top: 4px solid var(--accent);
+  background: var(--fd-panel);
+}
+.lp-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+}
+.lp-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--lp-ink);
+  font-size: 22px;
+  line-height: 1;
+}
+.lp-emblem {
+  flex: none;
+  margin: -8px -4px -8px -6px;
+}
+.lp-lead {
+  margin: 0 0 10px;
+  line-height: 1.45;
+  color: var(--fd-sub);
+}
+.lp-card ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+.lp-card li {
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: var(--fd-sub);
+}
+.lp-card li::marker {
+  color: var(--accent);
+}
+.lp-card li strong,
+.lp-lead strong {
+  color: var(--fd-text);
+}
+.lp .landing-signin {
+  --accent: var(--lp-green);
+  order: 2;
+  gap: 8px;
+}
+.lp .landing-note {
+  margin: 2px 0 0;
+}
+.lp-chess {
+  --accent: var(--lp-gold);
+  order: 3;
+}
+.lp-anticheat {
+  --accent: var(--lp-blue);
+  order: 4;
+}
+.lp-rank {
+  --accent: var(--lp-violet);
+  order: 5;
+}
+.lp-foot {
+  order: 6;
+}
+.lp-foot a {
+  color: inherit;
+}
+/* A computer, 1024 px and up: the page fills the window and never scrolls. Left, the head over the carousel, as big as fits; right, one
+   column (the sign-in box, then the promises) that scrolls on its own. */
+@media (min-width: 1024px) {
+  .screen.landing.lp {
+    width: 100vw;
+    height: var(--app-h);
+    min-height: 0;
+    overflow: hidden;
+    padding: 22px 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head side"
+      "stage side"
+      "stage foot";
+    gap: 14px 28px;
+  }
+  .lp-head {
+    grid-area: head;
+  }
+  .lp-logo .fd-logo {
+    font-size: 46px;
+  }
+  .lp-tag {
+    max-width: none;
+  }
+  .lp-ways {
+    width: min(100%, 520px);
+  }
+  .lp-stage {
+    grid-area: stage;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  /* The square as big as the pane allows, less the dots and the blurb (about 130 px). */
+  .lp-carousel {
+    width: min(100cqw, 100cqh - 130px);
+  }
+  .lp-side {
+    grid-area: side;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+  }
+  .lp-side > * {
+    flex: none;
+  }
+  .lp-foot {
+    grid-area: foot;
+    align-self: end;
+  }
+}
+/* A wide computer (1360 px and up, as 1440 × 900): three columns, nothing scrolls. The head and the carousel; the sign-in box, Rank Protection
+   and the links; Chess first and AntiCheat. */
+@media (min-width: 1360px) {
+  .screen.landing.lp {
+    grid-template-columns: minmax(0, 1fr) 340px 460px;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "head  signin prom"
+      "stage signin prom"
+      "stage rank   prom"
+      "stage foot   prom";
+  }
+  .lp-side {
+    display: contents;
+  }
+  .lp .landing-signin {
+    grid-area: signin;
+    align-self: start;
+  }
+  .lp-rank {
+    grid-area: rank;
+  }
+  .lp-promises {
+    grid-area: prom;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .lp-promises {
+    gap: 12px;
+  }
+  .lp-promises .lp-card {
+    padding: 12px 16px 14px;
+  }
+  .lp-promises .lp-card h2 {
+    margin-bottom: 6px;
+  }
+  .lp-promises .lp-lead {
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+  .lp-card li {
+    font-size: 14px;
+    line-height: 1.38;
+  }
+  .lp-card ul {
+    gap: 5px;
+  }
 }

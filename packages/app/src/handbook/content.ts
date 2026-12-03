@@ -14,6 +14,7 @@
  *   admins first, ranks not shown yet).
  * - **Never name the Hidden Boss.**
  */
+import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import {
   WEEKLY_CUP,
   BOSS_CLOCK,
@@ -48,7 +49,6 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   SQUADS,
-  RANK_PROTECTION_TEXT,
   SUPPORT_EMAIL,
   TIERS,
   XP,
@@ -161,28 +161,20 @@ export interface HandbookSection {
 
 /** Chess first (Eric, Dec 1): our commitment, the Handbook's first page and where the wordmark's "Chess first ⓘ" opens. */
 function chessFirst(): HandbookSection {
+  const C = CHESS_FIRST;
+  const point = (p: PledgePoint) => `- **${p.lead}** ${p.text}`;
   return {
     id: "chess-first",
     title: "Chess first",
     body: `
-Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
+${C.intro}
 
-- **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
-- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.
-- **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
-- **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
-- **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
-- **Fair play is protected in layers.**
-  - Our servers check every online move, so an illegal move can never stand.
-  - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
-  - A real person reviews the case before anyone is banned.
-  - A banned player can't come back with a new account.
-  - Every ban can be appealed.
-- **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
-  - ${RANK_PROTECTION_TEXT.cheaters}
-  - ${RANK_PROTECTION_TEXT.newPairs}.
-  - ${RANK_PROTECTION_TEXT.newLosses.charAt(0).toUpperCase()}${RANK_PROTECTION_TEXT.newLosses.slice(1)}.
-- **Nothing is pay-to-win.** Everything you can earn or buy is cosmetic.
+${C.points.map(point).join("\n")}
+- **${C.fairPlay.lead}**
+${C.fairPlay.points.map((p) => `  - ${p}`).join("\n")}
+- **${C.rankProtection.lead}** ${C.rankProtection.text}
+${C.rankProtection.points.map((p) => `  - ${p}`).join("\n")}
+${point(C.last)}
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
