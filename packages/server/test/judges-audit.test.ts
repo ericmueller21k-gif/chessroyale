@@ -854,4 +854,26 @@ describe("the delta review 3 of #1194: the engine container's 8 moves, a refused
     expect(Object.keys(rec.unaudited ?? {}).sort()).toEqual([...pair].sort());
     for (const id of pair) expect(unauditedFor(rec, id)).toMatch(/owed audit \(2 tries\)/);
   }, 60_000);
+
+  it("M1: an owed audit asked and never answered (lost: a minute with no word) is a try too: asked again, then failed closed", async () => {
+    const L = ringMatch({ k: 4, bystanders: 1, judges: { auditShare: 1 } });
+    await L.judgeNext();
+    const stuck = L.serverAsks[0]!.id.replace(/^audit:/, "owed:");
+    const pair = Object.values(L.core.record.judges!.tasks!)[0]!.judges;
+    L.serve("none");
+    let asked = 0;
+    const start = L.now;
+    while (L.now - start < 15 * 60_000 && L.core.record.judges?.owed?.[stuck.slice(5)]) {
+      await L.playOn(2_000);
+      // (Its request is lost on the way: never answered. Everything else is answered honestly.)
+      asked += L.serverAsks.filter((q) => q.id === stuck).length;
+      L.serverAsks.splice(0, L.serverAsks.length, ...L.serverAsks.filter((q) => q.id !== stuck));
+      L.serve();
+    }
+    expect(asked).toBe(JUDGES.owedTries);
+    expect(L.core.record.judges!.owed?.[stuck.slice(5)]).toBeUndefined();
+    for (const id of pair) expect(unauditedFor(L.core.record, id)).toMatch(/owed audit \(2 tries\)/);
+    // (No rest for a lost request: it's not an answer.)
+    expect(L.core.record.judges!.restUntil ?? 0).toBeLessThanOrEqual(L.now);
+  }, 60_000);
 });

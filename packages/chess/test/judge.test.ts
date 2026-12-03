@@ -124,6 +124,13 @@ describe("judge jobs", () => {
     const liar = judgedBoard(j, lie)!;
     const moves = verdictMoves(j, [report, lie], [honest, liar]);
     for (const m of [...j.picks, ...honest.botPicks]) expect(moves).toContain(m);
+    // (An honest report: every move it lists. One padded with every legal move: nothing more; the job decides the size, never a report.
+    // The delta review 3 of #1194, M1.)
+    const listed = [...new Set([...report.top, ...report.extra].map((m) => m.move))].sort();
+    expect(verdictMoves(j, [report], [honest])).toEqual(listed);
+    const padded = { ...report, extra: [...report.extra, ...legalMoves(j.fen).filter((m) => !listed.includes(m)).map((move) => ({ move, expected: 0.4 }))] };
+    expect(padded.extra.length + padded.top.length).toBe(legalMoves(j.fen).length);
+    expect(verdictMoves(j, [padded], [judgedBoard(j, padded)!])).toEqual(listed);
     const deep = await engine.scoreMovesAt!(j.fen, moves, 2_000_000);
     const verdict = verdictBoard(j, deep, honest)!;
     expect(verdict.expectedAfter.g2g4).toBeCloseTo(deep.find((m) => m.move === "g2g4")!.expected, 9);

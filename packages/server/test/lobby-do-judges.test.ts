@@ -123,11 +123,11 @@ async function audited(counting: "spent" | "broken" | "healthy") {
   expect(rec().auto).toBeTruthy();
   const answered = new Set<string>();
   /**
-   * Plays on (both pick, the alarms run, each judge answers its jobs honestly) until the lobby has asked for an audit. `outside`: each
-   * picks a different one of the position's two worst moves, both outside the judges' top 8, so the audit names more than 8 moves.
+   * Plays on (both pick, the alarms run, each judge answers its jobs honestly) until the lobby has asked for an audit (or `done`). `outside`:
+   * each picks a different one of the position's two worst moves, both outside the judges' top 8, so a job they picked in names more than 8.
    */
-  const untilAnAudit = async (outside = false) => {
-    for (let i = 0; i < 400 && !(rec().judges?.stats.serverAudit || rec().judges?.stats.auditMissed); i++) {
+  const untilAnAudit = async (outside = false, done = () => !!(rec().judges?.stats.serverAudit || rec().judges?.stats.auditMissed)) => {
+    for (let i = 0; i < 400 && !done(); i++) {
       for (const [n, ws] of devices.entries()) {
         const round = [...ws.sent].reverse().find((m) => m.t === "round") as { key: string; board?: { fen: string } } | undefined;
         if (!(rec().phase === "play" && round?.board && rec().round?.key === round.key)) continue;
@@ -192,12 +192,13 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
   it("an audit over the container's 8 moves goes in groups it takes, every group with the anchor, and is made: no rest, nobody marked (the delta review 3 of #1194, M1)", async () => {
     (JUDGES as { auditShare: number }).auditShare = 1;
     const L = await audited("healthy");
-    await L.untilAnAudit(true);
+    // (Until an audit needs more than one search: one of a turn the two people picked in. The lobby seeds itself, so which turn varies.)
+    await L.untilAnAudit(true, () => searched.n > (L.rec().judges?.stats.serverAudit ?? 0) || !!L.rec().judges?.stats.auditMissed);
     for (let i = 0; i < 20 && L.rec().phase === "scoring"; i++) await L.tick();
     const j = L.rec().judges!;
-    expect(j.stats.serverAudit).toBe(1);
-    // (Every search the container got fits its rule; the audit itself needed more than one.)
-    expect(searched.sizes.length).toBeGreaterThan(1);
+    expect(j.stats.serverAudit).toBeGreaterThan(0);
+    // (Every search the container got fits its rule; an audit needed more than one.)
+    expect(searched.n).toBeGreaterThan(j.stats.serverAudit);
     expect(Math.max(...searched.sizes)).toBeLessThanOrEqual(ENGINE_SERVER.movesMax);
     expect(j.stats).toMatchObject({ auditMissed: 0, auditFailed: 0, serverFailed: 0, strikes: 0 });
     expect(j.restUntil).toBeUndefined();
