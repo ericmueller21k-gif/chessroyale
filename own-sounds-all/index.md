@@ -24,12 +24,11 @@ part is made in code, with the same notes, timing and length and each part at th
 from a buzz shaped into an "ooh" and an "aah". Listen at 0:03 for the voice alone, at 0:51 and 1:49 for the voice with the choir and
 strings, at 2:11 for the flute and oboe, and at 2:23 for the violin.
 
-13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [her voice only](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-voice-only.mp3) · [her voice and every instrument ours](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-d.mp3)
+13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [ours, your pick with the two fixes](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-e.mp3) · [ours, as you heard it](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-d.mp3) · [her voice only](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-voice-only.mp3)
 
-    "Her voice only" is the theme exactly as the game has it, with only the two borrowed voices replaced by your girlfriend's singing,
-    tuned and layered: her "ooh" opening toward "aah" as the single voice, and six copies of her "aah" as the choir. Everything else is
-    the same as today. "Her voice and every instrument ours" also has our own strings, flute, oboe, violin and bell in place of the
-    borrowed ones, so the whole song is ours. All three are at the same loudness.
+    The fixes: the static from 2:11 is gone (it was the made flute's breath), and that quiet stretch is now as loud as it is in the
+    game's file. Her voice alone at the start is doubled, with a little more of the echo. [The quiet stretch drawn, now, before and
+    after](https://github.com/ericmueller21k-gif/chessroyale/blob/stills/own-sounds-all/own-sounds-all/stranger/bridge-2m08-2m26.png).
 
 ## The women's voices in the current theme, alone
 
