@@ -44,6 +44,28 @@ table is the second run. The shipped rules are the theory-skipped run:
 - The previous rerun's section (real games' length at the old bars) is in this file's history (`git log -p reports/anticheat-pool.md`,
   8edb6407); main's full report at the shipped bars is c6d8992e.
 
+### With the slow total (Dec 3, Fable's 1.1; batch run 47044812375)
+
+The 1 v 1 level's run now goes on past the newest ten games (`FAIRPLAY.duel.slow`: 30 games, 0.3 allowed a game;
+`reports/anticheat-slow.md`). The two shipped-rule runs were rerun with it, same seeds and players; **everything below this section
+is still the run without it** (46944142496), the pair's "before". The lock reads the newest ten pool games, as before.
+
+| | Without (46944142496) | With the slow total |
+| --- | --- | --- |
+| Shipped rules (theory skipped): honest players pooled per 1,000 | 27.4 | 31.8 |
+| released (median pool games, days) / sent to a person / locked | 212 (30, 7) / 7 / 0 | 220 (31, 7) / 3 / 0 |
+| Without the theory skip: honest players pooled per 1,000 (prepared players aside) | 28.1 | 33.4 (30.7 to 36.3) |
+| steady settled / steady new | 25.2 / 24.8 | 28.5 / 26.7 |
+| improving 300 in 60 / steeply, 500 in 50 / returning 400 stronger | 33.8 / 36.2 / 58.3 | 44.7 / 47.6 / 79.3 |
+| prepared players pooled per 1,000 / locked at 2 times | 921.9 / 118 of 525 | 954.3 / 129 of 525 |
+| Honest players locked at 2 times the bars | 0 of 15,888 | 0 of 15,888 |
+| Engine on 30% / 40% of moves pooled | 0% / 21% | 5.6% / 57% |
+| Engine every move, settled: pooled / locked | 98% / 69% | 100% / 70% |
+| Pooled engine users still cheating there who were locked | 78% | 77% |
+
+With the lock reading the slow total's longer run too (batch run 47025261042, not shipped) it locked 306 of 525 prepared players
+without the theory skip and no honest player; it was put back to the newest ten for that.
+
 ### The fix round's run (the #1157 review's S4; batch run 46944142496)
 
 Rerun on this branch after the review's fixes, same seeds, with a **steep improver** added: 500 points over 50 games, 525 of them (the

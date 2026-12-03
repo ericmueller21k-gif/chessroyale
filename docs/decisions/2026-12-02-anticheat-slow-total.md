@@ -65,11 +65,16 @@ on 214 of 214 careers.
   Results stay a fact on the case page. A larger improver sample could reopen it.
 - **The trade, said plainly.** Real clean players paid nothing in 320. Players with engine-checked preparation pay: four engine
   moves past theory in every game are reviewed 838 per 1,000 instead of 706 (the open item on engine preparation). The sims' honest
-  people, who read more like an engine than real players do, pay too. SIMS
-- **The lock reads the longer run too** (2 times the review bar; the allowance stays). So engine games played in the pool still
-  lock after clean ones follow, where ten clean games used to release (Eric, Dec 2: "stuck there forever ... even if they turn it
-  off"). In play the lock already reads each pool game as it's checked; this only matters for games read late. One existing test
-  changed for it (anticheat `decide.test.ts`).
+  people, who read more like an engine than real players do, pay too (paired runs on the same draws): the 1 v 1 sim's held-out
+  steady people are reviewed 87.3 per 1,000 within 30 games, from 67.0 (improving 1300 to 1800 in 50 games 775 from 590; returning
+  491 from 354), and the pool sim's honest players are pooled 31.8 per 1,000 in 21 days, from 27.4, none locked. In return the sim's
+  engine users on 30% of moves at 1500 are reviewed 48% within 30 games, from 32% (40%: 99% from 93%), and 57% of those on 40% of
+  moves are pooled within 21 days, from 21%. On real players the first number is 0 of 320 added; the sims are the upper bound.
+- **The slow total pools; it doesn't lock** (a call made after the pool sim). The lock was first left to read the longer run at 2
+  times the bars. The pool sim (batch run 47025261042) then locked 306 of 525 engine-prepared players where the theory skip isn't
+  assumed, from 118, for 3 points more of the engine users who carry on the same there (72% from 69%). Prepared players are the open
+  item's honest kind, and a lock means a person reviews them for a ban. So `duelLockSettings` leaves the slow total out and the lock
+  reads the newest ten pool games, as before (rerun 47044812375: prepared locked 129 of 525, honest 0 of 15,888).
 - **A watch** comes from the longer run too (the total at the watch's 10). A watch only sends their new games to the deep check
   first. On the real players: one more at watch among the 320 (the improver whose run adds up); at random 0 of 160 before and after.
 - **Calls made here.** `days` 90: a player with three ranked games a week has their newest 30 read. Up to the window's size only

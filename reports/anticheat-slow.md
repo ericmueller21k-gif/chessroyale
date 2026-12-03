@@ -24,7 +24,7 @@ commit 94906003). Script: `packages/sim/scripts/anticheat-real/slow.ts` (how to 
   theory in every game is reviewed 706 per 1,000 today and 838 with the slow total (eight moves: 994 either way). That is the open
   item on engine preparation, and a longer run reads more of it.
 - **The slow total pools; it doesn't lock.** The lock still reads the newest ten pool games at 2 times the bars. With the lock on
-  the longer run the pool sim locked 306 of 525 engine-prepared players, from 118, for 3 points more of the engine users.
+  the longer run the pool sim locked 306 of 525 engine-prepared players, from 118, for 3 points more of the engine users who carry on the same there.
 
 ## The data
 
@@ -161,7 +161,49 @@ the deep check first and holds nothing.
 
 ## The sims at these settings
 
-SIMS
+Both sims ran on GitHub's runners with the slow total and, on the same draws, without it (`DUEL_SLOW='{"games":10}'`). Their honest
+people are Stockfish at a reduced skill, which the first real-games report found reads more like an engine than any real player, so
+their honest numbers are an upper bound for real players. On real players the slow total added no review among 320.
+
+**The 1 v 1 sim** (`reports/fairplay-duel.md`; 400 a kind, batch runs 47044858859 without, which reproduced the committed report
+byte for byte, and 47045214388 with):
+
+| | Without | With the slow total |
+| --- | --- | --- |
+| Held-out steady people reviewed per 1,000 within 30 games (4,000 people) | 67.0 | **87.3** (78.9 to 96.4) |
+| Held-out improving 1300 → 1800 in 50 games / 1500 → 1800 in 100, within 100 games | 590.0 / 453.8 | 775.0 / 590.0 |
+| Held-out returning (1800 on an account at 1400) | 353.8 | 491.3 |
+| Held-out with engine-checked preparation at 1500 / 2100 | 980.0 / 907.5 | 998.8 / 981.3 |
+| Stress (Maia's likeliest move every time), per 1,000 | 6.7 | 7.7 |
+| People drawn from Maia, per 1,000 | 0.3 | 0.3 |
+| Engine on 30% of moves at 1200 / 1500 / 1800 / 2100, reviewed within 30 games | 42% / 32% / 16% / 6.5% | **65% / 48% / 26% / 11%** |
+| Engine on 40% of moves at 1500 / 2100 | 93% / 54% | 99% / 76% |
+| Engine on 20% of moves at 1500 | 2.8% | 3.0% |
+| Slow climber (engine on 20% → 40% of moves), reviewed within 100 games | 76% | 94% |
+| The engine's 2nd or 3rd choice every move | 67% | 72% |
+
+**The pool sim** (`reports/anticheat-pool.md`; 6,000 players, 21 days, 3 seeds; batch run 46944142496 without, 47044812375 with):
+
+| | Without | With the slow total |
+| --- | --- | --- |
+| Shipped rules (theory skipped): honest players pooled per 1,000 | 27.4 | **31.8** |
+| released (median pool games, days) / sent to a person on a second pooling / locked | 212 (30, 7) / 7 / 0 | 220 (31, 7) / 3 / 0 |
+| By kind, pooled per 1,000: steady settled / new account | 25.2 / 24.8 | 28.5 / 26.7 |
+| improving 300 in 60 / steeply, 500 in 50 / returning 400 stronger | 33.8 / 36.2 / 58.3 | 44.7 / 47.6 / 79.3 |
+| Honest players locked at 2 times the bars | 0 of 15,888 | 0 of 15,888 |
+| Prepared players locked, theory skipped / not skipped | 0 / 118 of 525 | 0 / 129 of 525 |
+| Engine on 30% / 40% of moves: pooled within 21 days | 0% / 21% | 5.6% / **57%** |
+| Pooled engine users still cheating there who were locked | 78% | 77% |
+
+- **The trade in the sims' numbers:** about 20 more steady sim people in 1,000 reviewed within 30 games (67 → 87), and 4.4 more in
+  1,000 pooled over 21 days of play (27.4 → 31.8); the sim's improvers and returning players pay most (590 → 775; 354 → 491).
+  Nobody honest is locked. In return the sim's engine users on 30% of moves are reviewed 48% of the time within 30 games at 1500,
+  from 32%, and on 40% of moves 57% are pooled within 21 days, from 21%.
+- **The lock was tried on the longer run and put back** (batch run 47025261042): reading the slow total's games at 2 times the bars
+  locked 306 of 525 prepared players where the theory skip isn't assumed, from 118, and 3 points more of the engine users who carry on
+  the same in the pool (72% from 69%). So the slow total pools and the lock still reads the newest ten pool games.
+- The pool sim's engine users on 30% of moves copy another engine than the judge's and play about 40 games in the 21 days; few are
+  pooled in that time (5.6%). The planted read above gives another engine at 30% of moves 26% within 30 games.
 
 ## What this can't tell
 

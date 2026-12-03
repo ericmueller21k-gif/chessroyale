@@ -32,7 +32,7 @@ export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d
     second: { ...d.second, review: d.second.review * times },
     above: { ...d.above, review: { ...d.above.review, start: d.above.review.start * times }, deep: { ...d.above.deep, start: d.above.deep.start * times } },
     // (The lock reads the window only, as before the slow total: the pool sim with the lock on the longer run locked 306 of 525
-    // engine-prepared players, from 118, for 3 points more of the engine users. The slow total pools; it doesn't lock. Dec 3.)
+    // engine-prepared players, from 118, for 3 points more of those who carry on the same there. The slow total pools; it doesn't lock. Dec 3.)
     slow: { ...d.slow, games: d.windowGames },
   } as DuelSettings;
 }

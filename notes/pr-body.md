@@ -9,8 +9,8 @@ ever added up the newest 10 games. Now the run over the games goes on past the w
 since the case's last decision, each game past the newest ten allowing **0.3** of evidence, against the same bars
 (`FAIRPLAY.duel.slow`; anticheat `duelSlowTotal`). It is the existing route, longer, not a new one. Up to ten games nothing changed.
 
-- anticheat: `strongestRun` reads the older games; `signals.slow` and a reason line say what it read. The lock (2 times the review
-  bar) reads the same longer run.
+- anticheat: `strongestRun` reads the older games; `signals.slow` and a reason line say what it read. The lock doesn't read it
+  (`duelLockSettings`): the newest ten pool games at 2 times the bars, as before.
 - server: `duelInputs` reads the slow total's games for every relevel (60 rows at most, 20 before); the case page reads the same
   ones, so its level is detection's.
 - sims: both read the older games; `DUEL_SLOW='{"games":10}'` is the paired "before".
@@ -53,7 +53,29 @@ improver in 40 at every setting that keeps the catch. Left out; a fact on the ca
 
 ### The sims, paired (the same draws with and without the slow total)
 
-SIMS
+Both on GitHub's runners. The sims' honest people read more like an engine than real players do, so their honest numbers are an
+upper bound; on real players the slow total added no review among 320.
+
+| | Without | With |
+| --- | --- | --- |
+| 1 v 1 sim: held-out steady people reviewed per 1,000 within 30 games | 67.0 | **87.3** |
+| held-out improving 1300 → 1800 in 50 / returning, within 100 games | 590 / 354 | 775 / 491 |
+| people drawn from Maia / stress, per 1,000 | 0.3 / 6.7 | 0.3 / 7.7 |
+| engine on 30% of moves at 1200 / 1500 / 1800 / 2100, within 30 games | 42 / 32 / 16 / 6.5% | **65 / 48 / 26 / 11%** |
+| engine on 40% of moves at 1500 / 2100 | 93 / 54% | 99 / 76% |
+| slow climber (20% → 40% of moves), within 100 games | 76% | 94% |
+| Pool sim, shipped rules: honest pooled per 1,000 in 21 days | 27.4 | **31.8** |
+| honest locked at 2 times the bars | 0 of 15,888 | 0 of 15,888 |
+| prepared players locked, theory skipped / not | 0 / 118 of 525 | 0 / 129 of 525 |
+| engine on 30% / 40% of moves pooled within 21 days | 0% / 21% | 5.6% / 57% |
+
+Runs: 1 v 1 sim 47044858859 (without: it reproduced the committed report byte for byte) and 47045214388 (with); pool sim
+46944142496 (without, #1157's) and 47044812375 (with, the two shipped-rule runs; the pool report's body is still the run without, its
+new top section says so).
+
+**The lock stays on the newest ten pool games.** It first read the longer run too; the pool sim (47025261042) then locked 306 of 525
+engine-prepared players without the theory skip, from 118, for 3 points more of the engine users who carry on the same there. So `duelLockSettings` leaves the
+slow total out: it pools, it doesn't lock.
 
 ### #1157's follow-up: real improvers cut by climb (the review's S4)
 
@@ -64,12 +86,10 @@ highest run 5.4 against 14), and 0 of 40 who climbed 150 to 350 (highest run 8.6
 
 ### Checks changed (old → new)
 
-- anticheat `decide.test.ts`, "an engine user who switches it off once pooled gets out after the clean games": two engine pool games
-  followed by ten clean ones were a **release**; they are now a **lock** (the lock reads back past the newest ten; Eric, Dec 2:
-  "stuck there forever ... even if they turn it off"). The test now asserts the lock, the release without the slow total, and that
-  an engine user whose pool games are all clean is still released.
-- No other check changed or removed. New: the slow total's tests in anticheat `duel-fairplay.test.ts` (6), `decide.test.ts` and
-  server `fairplay-duel-detection.test.ts` (1).
+- anticheat `decide.test.ts`, "the lock's bars": `duelLockSettings(1)` equalled today's settings; it now equals them with the slow
+  total left out (`slow.games` at the window), since the lock doesn't read it.
+- No other check changed or removed. New: the slow total's tests in anticheat `duel-fairplay.test.ts` (5), `decide.test.ts` (the
+  lock reads the newest ten pool games only) and server `fairplay-duel-detection.test.ts` (1).
 
 ### Also in this branch
 
