@@ -58,8 +58,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   device. Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
   prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
-  board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or two judges' dispute
-  had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
+  board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or, in a friends' lobby or one
+  with no engine server set up, two judges' dispute had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
   it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
@@ -72,13 +72,21 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (50) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
   `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **A job the server can't check fails
-  closed for its judges** (S3; the delta review's M1 and S1): an audit it can't make, for the pair, and, where audits are due, an answer
-  used alone, for every device given the job (the silent partner too). Those players are `unaudited` (`LobbyRecord.unaudited`, by
-  player, `unauditedFor`): their own results pay as a solo game's and aren't ranked, with their fair-play evidence kept, and the results
-  tell them "Our server couldn't check your part of this match, so it pays you as a solo game."; everyone else's result stands. **No
-  answer** (in time, or an error, or D1 failing to count it; not a budget refusal) rests the engine server for the judges `serverRestMs`
-  (5 minutes), as if there were none, so a hung container costs one wait (14 s), not one a round; a dispute with no third device still
-  asks it for a verdict during the rest. A refused check ends the match's checks. Counters: `judges.auditRefused`, and
+  closed for its judges** (S3; the delta review's M1 and S1): an audit refused for the day's budget, for the pair; where audits are due,
+  an answer used alone, for every device given the job (the silent partner too), and a dispute with no verdict, for its two judges and
+  its third device (its delta review 2, S2; a friends' lobby is unvouched as before). Those players are `unaudited`
+  (`LobbyRecord.unaudited`, by player, `unauditedFor`): their own results pay as a solo game's and aren't ranked, with their fair-play
+  evidence kept, and the results tell them "Our server couldn't check your part of this match, so it pays you as a solo game.";
+  everyone else's result stands. **No answer** (in time, or an error, or D1 failing to count it; not a budget refusal) rests the engine
+  server for the judges `serverRestMs` (5 minutes), as if there were none, so a hung container costs one wait (14 s), not one a round.
+  An audit drawn during the rest, or the one that got no answer, is **owed** (`JudgesRecord.owed`, its delta review 2, S1): made after
+  the rest (`owed:`, one at a time, on the audits' row) for blame only, as the job's numbers have scored; only one still unmade at the
+  match's end fails closed. So a blip the server recovers from marks nobody. A dispute with no third device still asks the server for a
+  verdict during the rest, which costs one wait (14 s) a dispute: a device disagreeing every round in a 2-device lobby adds about 14 s a
+  round until its 2 strikes bench it (its delta review 2, N4). A refused check ends the match's checks. **Two jobs unchecked at once**
+  (failed closed, or owed) and an account's device gets no more jobs (`uncheckedJobs` 2, `JudgesRecord.unchecked`; an owed audit made
+  takes one off): a pair once unchecked used to keep judging, its numbers scoring every later job while the checks were off (its delta
+  review 2, M1). With fewer than two devices left the host scores and the match is unvouched. Counters: `judges.auditRefused`, and
   `lobby.unaudited` (each such player, as their result is queued). **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
   by "judges" on the fair-play record (`recordJudgeStrikes`; [fairplay.md](fairplay.md)). Knocked-out players'
   devices keep judging while their page is open.
@@ -315,8 +323,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   cases in `stockfish-refuses-cases.ts`; never a real game's position, Chess960 too; never sent), `judge.test.ts`, `boss-guard.test.ts`, `top-cache.test.ts`, `bots.test.ts`,
   `packages/server/test/judges.test.ts`, `engine-server.test.ts` (a refused position never reaches the container, from
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
-- The audits and lone checks: `judges-audit.test.ts` (its harness for k devices: `judges-ring.ts`), `lobby-do-judges.test.ts` (through
-  the Durable Object: a spent budget is a refusal, a D1 error a rest, audits due once the server is set up), `match-end-save.test.ts` and
+- The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
+  for counting draws and marks, never a lie's points or timing), `lobby-do-judges.test.ts` (through the Durable Object: a spent budget is
+  a refusal, a D1 error a rest and its audit owed, audits due once the server is set up), `match-end-save.test.ts` and
   `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). Audits a match by lobby size and rule:
   `npx tsx packages/sim/scripts/judge-audits.ts [seeds]` (about a minute a seed).
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a

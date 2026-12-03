@@ -1,15 +1,17 @@
 # The judges after #1194's delta review (Dec 3, 2026)
 
 - **S1 (the director's call: the review's first option):** a job the engine server couldn't check fails closed for its judges only
-  (`LobbyRecord.unaudited` by player, `unauditedFor`). Their results pay as a solo game and aren't ranked. Everyone else's stand, so an honest
-  blip costs two players instead of 100, and draining the day's checks gains colluders nothing. During a rest, a dispute with no third
+  (`LobbyRecord.unaudited` by player, `unauditedFor`). Their results pay as a solo game and aren't ranked. Everyone else's stand, and
+  draining the day's checks gains colluders nothing. (Corrected by the delta review 2: a blip marked every pair audited in the next 5
+  minutes, about a third of a big lobby and all of a small one, not two players; a spent day about a third of a big lobby and all of a
+  small one. Since round 4 a rest's audits are owed and made after it: `2026-12-03-judges-delta2-fixes.md`.) During a rest, a dispute with no third
   device still asks the server for a verdict. Per-player scoping was small (pay, the rank write, `rankedFor`, the results message).
 - **M1:** where audits are due, an answer used alone fails closed like a missed audit. The helper's call: it fails closed for every device
   given the job (`tried`), the silent partner too, because the lie can favor the silent account's pick. With no engine server set up,
   nothing changes.
 - **S2, measured and not taken:** counting each account's second agreed job would audit nearly every round of a big public 50 v 50, and
-  every audited round waits 2 to 4 s on the one engine server. So the pair rule stays. A ring of 5 keeps about 3 to 5 unaudited jobs a
-  match. The follow-up that closes rings at no audit cost is the review's other option, a test of each pair's signed bias on its own picks
+  every audited round waits 2 to 4 s on the one engine server. So the pair rule stays. A ring of 5 keeps about 3 to 5.3 unaudited jobs a
+  match (5.3 among 25 phones). The follow-up that closes rings at no audit cost is the review's other option, a test of each pair's signed bias on its own picks
   (the `engine` or `fairplay` delegate). Ranks are off for 50 v 50, so this exposes placement and coins only. One run,
   `npx tsx packages/sim/scripts/judge-audits.ts 3` (the real lobby, honest devices, 3 seeds each), audits per 80 agreed jobs, with the
   ring's unaudited jobs in brackets:
