@@ -251,12 +251,14 @@ export function LandingScreen({
         <ModeCarousel />
       </div>
       <div class="lp-side">
-        <section class="lp-card signin landing-signin">
-          {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
-              an account", no sign-in.) */}
-          <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} steady />
+        <div class="lp-signin">
+          <section class="lp-card signin landing-signin">
+            {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
+                an account", no sign-in.) */}
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} steady />
+          </section>
           <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
-        </section>
+        </div>
         <RankProtectionSection />
         <div class="lp-promises">
           <ChessFirstSection />

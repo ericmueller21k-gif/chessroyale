@@ -4396,19 +4396,6 @@ button.history-label {
   height: 18px;
   margin: 1px 0 0;
 }
-.or-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.or-line::before,
-.or-line::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--line);
-}
 .landing-note {
   margin: -4px 0 0;
   text-align: center;
@@ -31357,7 +31344,7 @@ html:has(.coins-scrim) {
   --lp-violet: #b197fc;
   --lp-green: var(--fd-green);
   --lp-ink: var(--fd-bg);
-  gap: 16px;
+  gap: 14px;
   background: var(--fd-bg);
   color: var(--fd-text);
   font-family: Archivo, system-ui, sans-serif;
@@ -31380,7 +31367,7 @@ body:has(.lp) {
 .lp-head {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 6px;
   text-align: center;
 }
 .lp-logo {
@@ -31389,7 +31376,7 @@ body:has(.lp) {
   line-height: 1;
 }
 .lp-logo .fd-logo {
-  font-size: 42px;
+  font-size: 40px;
   letter-spacing: -1px;
 }
 .lp-tag {
@@ -31405,10 +31392,9 @@ body:has(.lp) {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   width: 100%;
-  margin-top: 4px;
 }
 .lp-btn {
-  min-height: 58px;
+  min-height: 54px;
   display: grid;
   place-content: center;
   gap: 2px;
@@ -31616,13 +31602,18 @@ body:has(.lp) {
 .lp-lead strong {
   color: var(--fd-text);
 }
+/* The sign-in box and the guest line under it, one item of the page's layout. */
+.lp-signin {
+  order: 2;
+  display: grid;
+  gap: 8px;
+}
 .lp .landing-signin {
   --accent: var(--lp-green);
-  order: 2;
   gap: 8px;
 }
 .lp .landing-note {
-  margin: 2px 0 0;
+  margin: 0;
 }
 .lp-chess {
   --accent: var(--lp-gold);
@@ -31716,7 +31707,7 @@ body:has(.lp) {
   .lp-side {
     display: contents;
   }
-  .lp .landing-signin {
+  .lp-signin {
     grid-area: signin;
     align-self: start;
   }

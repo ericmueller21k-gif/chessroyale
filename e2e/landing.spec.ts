@@ -9,14 +9,14 @@ import { LANDING_SLIDES } from "../packages/app/src/landing-slides.ts";
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
 
 /**
- * The sign-in box's size and where the guest note at its foot sits (from the box's top, so a tap that scrolls the page doesn't count),
+ * The sign-in box's size and where the guest line under it sits (from the box's top, so a tap that scrolls the page doesn't count),
  * read a few painted frames apart once they hold still.
  */
 async function boxes(page: Page) {
   const read = () =>
     page.evaluate(() => {
       const box = document.querySelector(".landing-signin")!.getBoundingClientRect();
-      const guest = document.querySelector(".landing-signin .landing-note")!.getBoundingClientRect();
+      const guest = document.querySelector(".lp-signin > .landing-note")!.getBoundingClientRect();
       const r = Math.round;
       return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)] });
     });
@@ -397,7 +397,9 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
     await expect(page.getByRole("checkbox")).toHaveCount(2);
     expect(await boxes(page), `${size.width}: by email`).toEqual(before);
     // Its Continue, the boxes and the switch are the ones on top (the room kept for it is never in the way).
+    // (Each scrolled into view first: on a phone the box is under the carousel since Dec 3.)
     for (const b of [page.getByRole("button", { name: "Continue" }), page.getByRole("checkbox").last(), page.getByRole("button", { name: "Sign up", exact: true })]) {
+      await b.scrollIntoViewIfNeeded();
       const r = (await b.boundingBox())!;
       expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("button, label")?.textContent, [r.x + r.width / 2, r.y + r.height / 2]), `${size.width}`).toBe(await b.evaluate((e) => e.closest("button, label")!.textContent));
     }
