@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { cupId, startOnOrAfter } from "@chessroyale/core";
 import { asSignedIn, localSql, test } from "./helpers.ts";
 
 /**
@@ -176,6 +177,9 @@ test("home's bottom row: Boss Battle, Auto chess and Events side by side, the sa
 test("the pop-up opens by itself on a signed-in account's first home visit of the week, and Sign up opens the event's page", async ({ page }) => {
   await page.goto("/?nolanding");
   await asSignedIn(page, "cuppop");
+  // (This week's and next week's events are the cron's to make, never a read's (the audit's issue 7): made here as the cron would.)
+  for (const start of [startOnOrAfter(Date.now() - 12 * 3_600_000), startOnOrAfter(startOnOrAfter(Date.now() - 12 * 3_600_000) + 1)])
+    await localSql(page, `INSERT OR IGNORE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${cupId(start)}', 'weekly', ${start}, 'scheduled', ${Date.now()})`);
   // (Every test's browser has the pop-up's switch off, e2e/helpers.ts quietEvents: this one turns it back on, for its reloads too.)
   await page.evaluate(() => {
     localStorage.setItem("hunchess.events.test", "1");

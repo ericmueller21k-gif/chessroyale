@@ -3,7 +3,7 @@ import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundsFor } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
-import { applyResult, entriesOf, eventRow, finishEvent, gamesOf, openGames, pairable, planRound, playersOf, startRound, type EventRow, type GameReport } from "./events.ts";
+import { STEP_FAILED, applyResult, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, startRound, type EventRow, type GameReport } from "./events.ts";
 import { isPaused } from "./kill-switches.ts";
 import { serverError } from "./problems.ts";
 import { countCall } from "./ops.ts";
@@ -20,6 +20,8 @@ export class EventRoom extends DurableObject<Env> {
   /** A step is running (in memory: a wake after an eviction runs one again); `again`: a wake came while it ran, so another follows. */
   private stepping = false;
   private again = false;
+  /** Steps failed in a row (in memory: an eviction starts counting again). The second writes a line the alerts post (alerts.ts). */
+  private fails = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -67,10 +69,13 @@ export class EventRoom extends DurableObject<Env> {
       const sql = d1Sql(this.env.DB);
       await ensureSchema(sql, this.env.DB);
       const next = await eventStep(this.env, sql, this.id, Date.now());
+      this.fails = 0;
       if (next !== null) await this.ctx.storage.setAlarm(next);
       else await this.ctx.storage.deleteAlarm();
     } catch (e) {
       serverError(this.env, { kind: "EventRoom.step", route: "EventRoom.step", code: this.id }, e, (p) => this.ctx.waitUntil(p));
+      // (Twice in a row: a line in the event's log, which the next alerts check posts: players may be stuck between rounds.)
+      if (++this.fails === 2) await logEvent(d1Sql(this.env.DB), this.id, "clock", STEP_FAILED, String(e).slice(0, 300), Date.now()).catch(() => undefined);
       await this.ctx.storage.setAlarm(Date.now() + 30_000);
     } finally {
       this.stepping = false;
@@ -175,12 +180,13 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
 
 /**
  * A game that's late reporting (its object reports as it ends; this is the fallback): its end as its object has it. A game whose object
- * has closed with nothing reported, hours on, is written as a double forfeit so the event isn't held up forever.
+ * has closed with nothing reported, or that answers only with an error (a stuck object, the Weekly Cup audit's issue 6), is written as a
+ * double forfeit 2 hours on, so the event isn't held up forever; a person can set the board's result sooner (/admin/events).
  */
 async function askGame(env: Env, sql: Sql, ev: EventRow, code: string, round: number, board: number, startedAt: number, now: number): Promise<void> {
   const end = await env.DUELS.get(env.DUELS.idFromName(code))
     .eventEnd(ev.id, round, board)
-    .catch(() => undefined);
+    .catch(() => null);
   if (end === "playing") return;
   if (end) {
     await applyResult(sql, ev.id, end);

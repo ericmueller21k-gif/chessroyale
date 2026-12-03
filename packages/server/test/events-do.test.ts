@@ -27,7 +27,11 @@ function fakeEnv() {
           made.push({ code, event: opts.event });
           return true;
         },
-        eventEnd: async () => ends.get(c) ?? "playing",
+        eventEnd: async () => {
+          const v = ends.get(c);
+          if (v instanceof Error) throw v;
+          return v ?? "playing";
+        },
       }),
     },
   } as unknown as Env;
@@ -141,5 +145,16 @@ describe("the Weekly Cup's clock", () => {
     ends.set(g.code, { round: 1, board: g.event.board, code: g.code, result: "1-0", reason: "resign", gameId: "x", endedAt: START + 5000, seen: { w: true, b: true } });
     await eventStep(env, sql, ID, START + WEEKLY_CUP.gameCheckMs + 1);
     expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)?.result).toBe("1-0");
+  });
+  it("a stuck game object that only errors: the board is a double forfeit 2 hours on, as one that answers nothing (the audit's issue 6)", async () => {
+    const sql = await setup(8);
+    const { env, made, ends } = fakeEnv();
+    await eventStep(env, sql, ID, START);
+    const g = made[0]!;
+    ends.set(g.code, new Error("Durable Object reset"));
+    await eventStep(env, sql, ID, START + WEEKLY_CUP.gameCheckMs + 1);
+    expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)?.result).toBeNull();
+    await eventStep(env, sql, ID, START + 2 * 3_600_000);
+    expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)).toMatchObject({ result: "0-0", forfeit: 1, reason: "no_show" });
   });
 });
