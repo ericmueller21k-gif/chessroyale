@@ -5960,7 +5960,9 @@ export const FAIRPLAY = {
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
      * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
-     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet's since Dec 3: 301 clean players of Lichess's 1+1 (the
+     * scale run's fit half, their first 10 games), as its decision note set beforehand (docs/decisions/2026-12-02-anticheat-real-scale.md,
+     * rule 4); it was blitz's for want of bullet data.
      */
     timing: {
       calm: { bullet: 10, blitz: 20, rapid: 40 },
@@ -5978,7 +5980,7 @@ export const FAIRPLAY = {
        */
       watch: null as number | null,
       clean: {
-        bullet: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
+        bullet: { mean: [0.204, 5.035, -0.151, 0.514, 0.362, 0.66, 0.937], sd: [0.119, 4.253, 0.125, 0.138, 0.103, 0.251, 0.152] },
         blitz: { mean: [0.222, 4.701, -0.168, 0.585, 0.271, 0.54, 1.197], sd: [0.108, 4.078, 0.11, 0.137, 0.111, 0.248, 0.24] },
         rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
