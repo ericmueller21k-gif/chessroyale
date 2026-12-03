@@ -204,11 +204,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
-- **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take
-  such a name, and a lobby or Squads seat asked for with one is "Player N". A moderator can reset a name and icon from
-  the player's page on fair play's review page. A lobby seat takes its account's name as the player joins.
-  **"HunChess" in a name is staff's only** (Eric, Nov 27; `isReservedName`, read as the filter reads names): a non-admin's
-  profile change to it is refused, a new guest under it is "Player", a non-admin's lobby seat under it is "Player N". Admins keep it.
+- **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
+  [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
+  seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,
+  and the reset holds (`users.name_held`, Dec 3): the player can't change either until a moderator lets them. A lobby seat takes its
+  account's name as the player joins.
+  **"HunChess" and staff's words in a name are staff's only** (Eric, Nov 27 and Dec 3; `isReservedName`, read as the filter reads
+  names: Moderator, Admin, Mod, Staff, Support, System): a non-admin's profile change to one is refused, a new guest under one is
+  "Player", a non-admin's lobby seat under one is "Player N". Admins keep them.
 - **Download my data and Delete account** (Settings → ACCOUNT, for guests too;
   [docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md](../decisions/2026-10-15-delete-my-account-and-download-my-data.md)):
   - **The download:** GET `/api/me/data` answers a JSON file of everything kept about the account (every store's rows,
