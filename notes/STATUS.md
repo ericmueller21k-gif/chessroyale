@@ -1,4 +1,9 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:58: check-in. Main 0a076cac green. #1200 text fixes done (44386b03) + director's note fix c53d623c (no purge asked; private
+  at v1); CI watcher bwodcv54c; merge on green (text + script checks, matches the review; no third review). ERIC asked why 50v50/Squads
+  ranks aren't live: PRs 1-4 built (recorded, off); PR 5 screens never queued (director's miss). Mockups started:
+  session_01JuCWRuuxf5TBn4koL1vxqt (high) -> notes/mockups/mode-ranks-pr5/. Going live waits on #1194, the squads fixes, the 50v50
+  lockout and an engine+fairplay look. Running Opus: #1194 r4, solo-pay design, Cup fixes (xhigh x3), mockups (high); Fable bosses.
 - Dec 3 14:55: Fable events audit DONE (review/fable-events): worst = 7 accounts that never play get paid 2nd-8th with nobody asked
   (one person with 8 accounts ~36k coins/week); the Cup pull throws away a ranked game; big odd fields can freeze pairing; locked phones
   forfeit. Brief events-audit-fixes.md (xhigh, queued). Fable bosses audit started: session_01JuCWRt9TxV7tCQPyqDDWp5 -> review/fable-bosses.
