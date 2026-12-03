@@ -27,12 +27,11 @@
 - `/api/me` adds `streak` (one read; the round-trip test is still at 5 or fewer), public profiles `bestStreak`, a result's rewards `streak` (its days). Day counts reuse one set: 0.04 ms a year.
 
 ## Tests
-- New: `server/test/streak.test.ts` (10: the weekly prizes; once; two at once; the forgiven miss; delete and rejoin; `/api/me`; and, for #1204, 14 device-only days paying no key or pick,
-  then room games paying them 2 a game, a device morning and a room evening on day 7, `prizesFrom`), `core/test/streak.test.ts` (8), and an e2e check in `e2e/home-layout.spec.ts`
-  ("the day streak": one box in 5 states, the line, the note), phone and computer.
+- New: `server/test/streak.test.ts` (10, 4 for #1204: 14 device-only days pay no key or pick; room games then pay them 2 a game; day 7's device morning and room evening;
+  `prizesFrom`), `core/test/streak.test.ts` (8), and an e2e check in `e2e/home-layout.spec.ts` ("the day streak": one box in 5 states, the line, the note).
 - Changed checks (none guards a rule in eric.md):
-  - `home-layout.spec.ts` "your tag sits above your pawn's head": short card ≤ 189 → ≤ 300 (computer ≤ 460), with no pawn check where the pawn steps aside.
-  - "phone: home fits … from 360×640": pawn ≥ 48 → pawn ≥ 48 on cards of 200 px or more.
+  - `home-layout.spec.ts` "your tag sits above your pawn's head": short card ≤ 189 → ≤ 300 (computer ≤ 460), no pawn check where the pawn steps aside; "phone: home
+    fits … from 360×640": pawn ≥ 48 → pawn ≥ 48 on cards of 200 px or more.
   - `home-ranked.spec.ts` "test rank and level": parts neither page shows (the pawn under 200 px) are skipped.
   - `core/test/xp.test.ts` rewardLines: + `streak: null`; the streak's `{ day }` → `{ days: [] }`, plus the waiting line, the days-that-waited line and readRewards checks.
 - Local: typecheck; core, server and app unit tests (6,092 passed); `home-layout` and `home-ranked` on phone (29 passed).
