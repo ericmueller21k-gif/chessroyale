@@ -20,7 +20,7 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, duelControl, ratingForLoss } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
 import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
@@ -90,7 +90,8 @@ interface Stored {
   dht?: Prices;
   /**
    * A pooled player's 1 v 1 record when pooled ([rating, deviation]), the one this pool game's level was set from: the anchor's test and
-   * the review level read it, not the live rating (the #1157 review's S2; the pool sim's read). Missing: the game's own rating.
+   * the review level read it, not the live rating (the #1157 review's S2; the pool sim's read). Pooled before any ranked 1 v 1 game:
+   * the settled record whose top is the pool's level (the delta review's S1). Missing: not a pool game, read from its own rating.
    */
   R?: [number, number];
   src?: DuelSource;
@@ -757,6 +758,10 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
     // review's S2, the director's call): against the live rating, every pool game after a win there read as anchored, and the lock rested
     // on the second pricing alone.)
     if (pool?.snap) s.R = [pool.snap.rating, pool.snap.rd];
+    // (Pooled before their first ranked 1 v 1 game, by the crowd or a person: no record to keep, so the settled record whose top is
+    // the pool's level stands in. Their pool games are then never anchored by the live rating either, and both reads take the pool's
+    // level. The #1157 delta review's S1: they could climb in the pool past the level and be read at the top of that climb.)
+    else if (pool) s.R = [a.level - FAIRPLAY.duel.human.anchor.rdTimes * RANKED_1V1.rating.minRd, RANKED_1V1.rating.minRd];
     else delete s.R;
     // (Anchored below the top of their rating: priced there too, where a review reads it, as everyone else's games are read. Fable's point
     // 5, Dec 2: before, a review didn't read an anchored game at all.)
@@ -1323,10 +1328,11 @@ export interface DuelRead {
    * The human-move check of this read: the level read against, moves priced and left out, the engine share it reads, critical moments and
    * moves a person almost never finds, mistakes made against those a person makes; the clock (median think time, ms) at critical moments
    * and at the rest; page switches while moving. `review`: an anchored game's review level (the top of their rating), whether that's past
-   * Maia's range, and the engine share and moves priced there: everything else here, each move's "a person plays it" too, is read at the
-   * game's own level, the watch's (the #1157 review's N3).
+   * Maia's range, and the engine share and moves priced there (`pooled`: a pool game's, the top of their record when pooled, not of
+   * the rating the page shows): everything else here, each move's "a person plays it" too, is read at the game's own level, the watch's
+   * (the #1157 review's N3).
    */
-  human: { level: number; priced: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number; review?: { level: number; above: boolean; p: number; priced: number } } | null;
+  human: { level: number; priced: number; p: number; crit: number; finds: number; mistakes: number; expected: number; critMs: number | null; restMs: number | null; away: number; review?: { level: number; above: boolean; p: number; priced: number; pooled?: true } } | null;
 }
 
 /** One kept 1 v 1 game as the case page shows it. */
@@ -1386,7 +1392,7 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
             critMs: med(counted.filter((m) => reads.get(m.ply)?.crit).map((m) => m.thinkMs)),
             restMs: med(counted.filter((m) => !reads.get(m.ply)?.crit).map((m) => m.thinkMs)),
             away: sig.away,
-            ...(top && rev ? { review: { level: top.level, above: top.above, p: rev.p, priced: rev.moves } } : {}),
+            ...(top && rev ? { review: { level: top.level, above: top.above, p: rev.p, priced: rev.moves, ...(input?.record ? { pooled: true as const } : {}) } } : {}),
           }
         : null,
   };
