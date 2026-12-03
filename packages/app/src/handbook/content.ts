@@ -346,6 +346,7 @@ function fairPlay(src: HandbookSources): HandbookSection {
 - **An account under review is held off the rankings.** A person decides the close calls, and you can appeal a ban at ${SUPPORT_EMAIL}.
 - **To report a player, tap their name.** A report alone never bans anyone.
 - **Chat is off until you turn it on.** Slurs, swearing, links and contact details are blocked.
+- **If you stream, turn on Do Not Disturb (Streamer mode) in Settings.** Invites and friend requests stop reaching you, and the code of your lobby or party shows as dots until you tap it.
 - **To leave a match, resign from the gear.** Online, a bot takes your seat and it counts as a loss. If you come back within ${n(Math.round(src.leaving.awayMs / 60_000), "minute")}, your seat is still yours.
 `,
   };

@@ -70,7 +70,7 @@ test("two players: a request accepted, online in each other's list, the invites 
   // Ann turns on Do Not Disturb (Streamer mode), first in Settings → Friends (Dec 3). It hides her lobby's code below.
   await ann.page.goto("/settings?nolanding");
   const dnd = ann.page.getByRole("switch", { name: /^Do Not Disturb \(Streamer mode\)/ });
-  await expect(ann.page.locator(".fd-section .fd-label + .fd-toggle")).toContainText("Do Not Disturb (Streamer mode)");
+  await expect(ann.page.locator(".fd-section", { has: ann.page.locator(".fd-label", { hasText: /^FRIENDS$/ }) }).locator(".fd-label + .fd-toggle")).toContainText("Do Not Disturb (Streamer mode)");
   await dnd.click();
   await expect(dnd).toBeChecked();
 
