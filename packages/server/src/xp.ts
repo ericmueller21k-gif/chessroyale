@@ -318,8 +318,8 @@ export async function xpOf(sql: Sql, userId: string): Promise<number> {
 const SOLO = "solo";
 
 /**
- * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins, as ranked's
- * coins before them), their XP now, their ledger id (null: none yet), for the solo cap, the solo time XP already paid this XP
+ * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins; since Dec 3 a
+ * player in review is rated like anyone, so this is the only thing review still holds back), their XP now, their ledger id (null: none yet), for the solo cap, the solo time XP already paid this XP
  * day, and (Nov 26) the coin boost's minutes left and whether this game's boost op is in already (`game`: its key): one read. Null: no
  * such account (deleted).
  */

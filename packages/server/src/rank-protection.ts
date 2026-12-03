@@ -80,7 +80,7 @@ export function listOwed(cheater: string, now: number): Stmt[] {
              CASE WHEN white_id = ?1 THEN result = '1-0' ELSE result = '0-1' END AS lost, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.g' ELSE '$.w.g' END) AS g,
              json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.r' ELSE '$.w.r' END) AS mr, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.r' ELSE '$.b.r' END) AS cr,
              json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.rd' ELSE '$.b.rd' END) AS crd
-           FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id AND event IS NULL
+           FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id AND event IS NULL AND unrated IS NULL
          ) o
          WHERE (o.pts < 0 OR (o.pts IS NULL AND o.lost AND o.g < ?4)) AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}
        ) WHERE points > 0`,
