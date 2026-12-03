@@ -80,7 +80,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `main.tsx`, `board/OwnBoard.tsx`, `account.ts`, and since Nov 2 `game.ts`, `prefs.ts`, `test-switches.ts`,
     `screens/Hud.tsx` and `components/EvalBar.tsx`, and every `packages/core/src` module but `index.ts` (since Nov 10 without a list, new ones included:
     `TRACED_BY_DEFAULT` in `ci-select.mjs`; `docs/decisions/2026-11-10-trace-core-by-default.md`) and
-    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts` and `ranked.ts`, are followed
+    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts`, `ranked.ts` and (Dec 3: every name goes
+    through them) `text-filter.ts` and `text-filter-list.ts`, are followed
     through the code instead of running everything (a change that reaches the server's `index.ts` still runs it all). The
     plan reads the module before and after (`traceModule`, plain text, no parser: about a second): the top-level
     declarations the diff changes (a settings object, a helper, a function or class; comments and types don't run),

@@ -264,7 +264,7 @@ test("?rank= shows that rank on an admin's own screens, and does nothing for a p
   await expect(p.locator(".dv-profile")).toHaveCount(0);
 
   // An admin: Gold 3 on home, on the stage and on their profile; then Transcendent, the loop.
-  const a = await player(browser, "Ada Admin", null, { asPlayer: true, admin: () => true, path: "/?nolanding&rank=gold-3" });
+  const a = await player(browser, "Ada Tiers", null, { asPlayer: true, admin: () => true, path: "/?nolanding&rank=gold-3" });
   await a.getByRole("radio", { name: /1 v 1/ }).click();
   await expect(a.locator(".fd-rank1v1")).toHaveText("Your rank: Gold III – 45");
   await expectEmblem(a, ".fd-rank-words", "gold-d3", 48);
