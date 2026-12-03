@@ -26,6 +26,7 @@ import { ItemArt } from "../components/Items.tsx";
 import { account, api } from "../account.ts";
 import {
   chipState,
+  clockTime,
   countParts,
   currentEvent,
   eventAction,
@@ -33,8 +34,10 @@ import {
   fetchPast,
   localStart,
   longLeft,
+  minutesToNextRound,
   ordinal,
   refreshEvents,
+  roundStartLine,
   scoreText,
   seenPrizes,
   serverNow,
@@ -447,7 +450,7 @@ export function EventsPopup({
             </ol>
             <span class="ev-top-line">
               With fewer players, fewer places are paid. Prizes are paid once
-              the top games are checked for fair play.
+              we've checked the results for fair play.
             </span>
           </section>
         </div>
@@ -658,11 +661,13 @@ function rules(ev: CupSummary): string[] {
   const c = WEEKLY_CUP;
   return [
     `${ev.rounds ?? c.rounds} rounds of Blitz, 3 minutes each with 2 seconds added every move.${ev.rounds ? "" : " A big field plays a round or two more."} Each round pairs you with someone on the same score, and never the same person twice.`,
-    "A win is 1 point and a draw is ½. Players on the same points are split by how strong their opponents' scores were.",
+    `A win is 1 point and a draw is ½, and you can offer a draw from move ${c.drawFromMove}. Players on the same points are split by how strong their opponents' scores were.`,
     `Check in during the ${c.checkInMinutes} minutes before it starts, or you won't be paired in round 1. You can still join until round ${c.lateJoinThrough} begins.`,
+    `Each round starts at the time shown here, about ${minutesToNextRound()} minutes after the last game of the round before ends.`,
     `If you don't move in your first ${c.firstMoveSeconds} seconds or don't show up, you lose that game and sit out until you tap I'm back.`,
     "Your games earn XP and coins as usual. They don't change your rank.",
-    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. Prizes are paid once the top games are checked for fair play, usually within a day.`,
+    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. To win a prize you must finish at least one game played over the board and score more than 0 points. Prizes are paid once we've checked the results for fair play.`,
+    `It's called off if fewer than ${c.minEntrants} players check in, and it ends early when no pairing without a rematch is left.`,
     "Entry is free, and each person plays on one account.",
   ];
 }
@@ -720,13 +725,14 @@ function waitLine(
   const on = games.some((g) => g.black && g.result === null);
   const mins = Math.max(1, Math.round(WEEKLY_CUP.breakMs / 60_000));
   const soon = mins === 1 ? "in a minute" : `in ${mins} minutes`;
+  const next = minutesToNextRound();
   if (on)
     return last
       ? "Your game is over. The results come when the last game ends."
-      : "Your game is over. The next round starts when the last game ends.";
+      : `Your game is over. Round ${ev.round + 1} starts about ${next} minutes after the last game of this round ends.`;
   return last
     ? `Every game is over. The results come ${soon}.`
-    : `Every game is over. Round ${ev.round + 1} starts ${soon}.`;
+    : `Every game is over. Round ${ev.round + 1} starts in about ${next} minutes.`;
 }
 
 /**
@@ -861,8 +867,7 @@ export function EventPage({
         </p>
       )}
       <p class="ev-note">
-        Prizes are paid once the top games are checked for fair play, usually
-        within a day.
+        Prizes are paid once we've checked the results for fair play.
       </p>
     </section>
   ) : calledOff ? (
@@ -881,8 +886,8 @@ export function EventPage({
           Round {ev.round} of {ev.rounds ?? WEEKLY_CUP.rounds}
         </strong>
         <span class="ev-round-sub">
-          {page.games.filter((g) => g.black && g.result === null).length} games
-          still on
+          {roundStartLine(ev, now) ??
+            `${page.games.filter((g) => g.black && g.result === null).length} games still on`}
         </span>
       </div>
       {you?.registered && !you.withdrawn && you.checkedIn ? (
@@ -902,8 +907,9 @@ export function EventPage({
                 Play your game
               </button>
               <span class="ev-yours-sub">
-                If you don't move in your first {WEEKLY_CUP.firstMoveSeconds}{" "}
-                seconds, you lose this game.
+                {ev.roundStartsAt !== null && now < ev.roundStartsAt
+                  ? `Your game starts at ${clockTime(ev.roundStartsAt)}. If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose it.`
+                  : `If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose this game.`}
               </span>
             </>
           ) : you.paused ? (

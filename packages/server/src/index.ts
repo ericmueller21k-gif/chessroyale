@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
+import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -8,6 +8,7 @@ import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
 import { handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
+import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
@@ -620,17 +621,22 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
         // taken out of line by a lockout and held by the delayed queue. A read that fails changes nothing.
         const check = isPaused(env, "leave-penalties") ? null : await leavesRecheck(request, env, waitUntil).catch(() => null);
+        // (The Weekly Cup read again too: a search begun before check-in or a round is dropped as a lockout's is, so a ranked game never
+        // runs into a Cup round. The review's S2. A read that fails changes nothing.)
+        const uid = check?.uid ?? may.uid;
+        const cup = uid ? await inCupPlay(d1Sql(env.DB), uid, Date.now()).catch(() => false) : false;
         // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
         const recheck = check
-          ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
+          ? { uid: check.uid, drop: !!check.leaves.lockedUntil || cup, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
           : may.uid
-            ? { uid: may.uid, drop: false, notBefore: null, pool: may.pooled }
+            ? { uid: may.uid, drop: cup, notBefore: null, pool: may.pooled }
             : undefined;
         const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
         if (check?.leaves.lockedUntil && !("code" in answer)) {
           countCall("ranked.locked");
           return json({ message: lockedLine(check.leaves.lock), lockedUntil: check.leaves.lockedUntil, lock: check.leaves.lock }, 403);
         }
+        if (cup && !("code" in answer)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
         return json(answer);
       }
       const me = await accountOf(request, env, waitUntil);
@@ -645,6 +651,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         countCall("ranked.locked");
         return json({ message: lockedLine(leaves.lock), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
       }
+      // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
+      if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
       const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
