@@ -233,8 +233,11 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
 
   it("the lines: \"+1 Winter Crate\", \"+2 Winter Crates · +1 crate key\", \"Choose your boss crate\"", () => {
     const r = { crate: "winter-1", daily: 1, crates: 2, keys: 1, bossPicks: 1, levels: [10] };
-    expect(rewardLines(r, "Winter Crate · Series 1")).toEqual({ daily: "+1 Winter Crate", level: "+2 Winter Crates · +1 crate key", pick: "Choose your boss crate", quests: [], drops: [] });
-    expect(rewardLines({ ...r, daily: 0, crates: 4, keys: 2, bossPicks: 2 }, "Winter Crate · Series 1")).toEqual({ daily: null, level: "+4 Winter Crates · +2 crate keys", pick: "Choose your 2 boss crates", quests: [], drops: [] });
+    expect(rewardLines(r, "Winter Crate · Series 1")).toEqual({ daily: "+1 Winter Crate", level: "+2 Winter Crates · +1 crate key", pick: "Choose your boss crate", quests: [], drops: [], streak: null });
+    expect(rewardLines({ ...r, daily: 0, crates: 4, keys: 2, bossPicks: 2 }, "Winter Crate · Series 1")).toEqual({ daily: null, level: "+4 Winter Crates · +2 crate keys", pick: "Choose your 2 boss crates", quests: [], drops: [], streak: null });
+    // (The day streak's prize, Dec 3: its own line; day 7's boss crate joins the pick line.)
+    expect(rewardLines({ ...r, crates: 0, keys: 0, bossPicks: 0, streak: { day: 3, keys: 1, bossPicks: 0 } }, "Winter Crate").streak).toBe("Day 3 of your streak: +1 crate key");
+    expect(rewardLines({ ...r, crates: 0, keys: 0, bossPicks: 0, streak: { day: 7, keys: 0, bossPicks: 1 } }, "Winter Crate")).toMatchObject({ pick: "Choose your boss crate", streak: "Day 7 of your streak: +1 boss crate" });
     expect(crateCount(1, "Beta Crate · Series 001")).toBe("1 Beta Crate");
     expect([1, 2, 3, 11, 20, 22].map(everyLevel)).toEqual(["every level", "every other level", "every 3rd level", "every 11th level", "every 20th level", "every 22nd level"]);
   });
@@ -243,6 +246,8 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
     const r = { crate: "winter-1", daily: 1, crates: 0, keys: 0, bossPicks: 0, levels: [] };
     expect(readRewards(JSON.stringify(r))).toEqual(r);
     expect(readRewards("{nope")).toBeUndefined();
+    expect(readRewards(JSON.stringify({ ...r, streak: { day: 10, keys: 1, bossPicks: 0 } }))?.streak).toEqual({ day: 10, keys: 1, bossPicks: 0 });
+    expect(readRewards(JSON.stringify({ ...r, streak: { day: 0, keys: 1 } }))).not.toHaveProperty("streak");
     expect(readRewards(null)).toBeUndefined();
     expect(readRewards(JSON.stringify({ ...r, daily: 0 }))).toBeUndefined();
     expect(readRewards({ daily: -3, crates: 2.5, keys: 1, levels: ["x", 3] })).toEqual({ crate: XP.rewardCrate, daily: 0, crates: 0, keys: 1, bossPicks: 0, levels: [3] });
