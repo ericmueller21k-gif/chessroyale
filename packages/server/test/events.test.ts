@@ -1157,11 +1157,44 @@ describe("the review of #1202: never pay a struck player, pay what the person sa
     expect((await disqualify(busy, ID, ps[1]!.id, "fairplay:detection", START + 3_800_000, "banned by fair play")).ok).toBe(true);
     expect(reworks).toBe(1);
     expect(await sql.first("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, ps[1]!.id)).toEqual({ status: "void" });
-    // (A payment leaves the version alone: rework never counts one as a miss.)
-    const before = (await eventRow(sql, ID))!.version;
+    expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM event_log WHERE event_id = ? AND action = 'rework'", ID))!.n).toBe(1);
+    // (A payment leaves the version alone, so it never makes a rework read again: the versions after each payment, until the sign-off's own.)
     await advancePayouts(sql, START + 3_900_000, readDeep);
-    expect((await signOff(sql, ID, "admin:e@x", START + 4_000_000, await cardNow(sql))).ok).toBe(true);
-    expect((await eventRow(sql, ID))!.version).not.toBe(before);
+    const before = (await eventRow(sql, ID))!.version;
+    const versions: (string | null)[] = [];
+    const paying: Sql = {
+      ...sql,
+      batch: async (s) => {
+        await sql.batch(s);
+        if (s.some((q) => /INSERT INTO ledger/.test(q.sql))) versions.push((await eventRow(sql, ID))!.version);
+      },
+    } as Sql;
+    expect((await signOff(paying, ID, "admin:e@x", START + 4_000_000, await cardNow(sql))).ok).toBe(true);
+    expect(versions.length).toBe(4);
+    expect(versions.every((v) => v === before)).toBe(true);
+  });
+
+  it("F3: a payment landing between rework's read and its writes: still paid as it was, its place following its player", async () => {
+    const { sql, ps } = await played(16, 4);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    const second = (await entriesOf(sql, ID)).find((e) => e.place === 2)!.user_id;
+    // (1st is disqualified; after rework has read, 2nd's prize is paid, as a sign-off running at the same time would: no version bump.)
+    let paid = false;
+    const racing: Sql = {
+      ...sql,
+      batch: async (s) => {
+        if (!paid && s.some((q) => /'rework'/.test(q.sql))) {
+          paid = true;
+          await sql.run("UPDATE event_payouts SET status = 'paid', paid_coins = coins, paid_at = ? WHERE event_id = ? AND user_id = ?", START + 3_800_000, ID, second);
+        }
+        return sql.batch(s);
+      },
+    } as Sql;
+    expect((await disqualify(racing, ID, ps[0]!.id, "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    expect(paid).toBe(true);
+    const now = (await entriesOf(sql, ID)).find((e) => e.user_id === second)!.place;
+    expect(now).not.toBe(2);
+    expect(await sql.first("SELECT place, coins, status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, second)).toEqual({ place: now, coins: 12_000, status: "paid" });
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM event_log WHERE event_id = ? AND action = 'rework'", ID))!.n).toBe(1);
   });
 
