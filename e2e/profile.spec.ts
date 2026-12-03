@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { ITEM_DEFS, rankView } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
+import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
@@ -226,7 +227,8 @@ test("in a match: a bot's name opens a bot's card, yours opens your profile", { 
   await board.locator(".tower-row:not(.you) .player-name").first().click();
   await expect(page.locator(".fd-overlay")).toContainText("Bots fill the empty seats in a match");
   await page.locator(".fd-overlay").getByRole("button", { name: "Back", exact: true }).click();
-  await board.getByRole("button", { name: "Your profile", exact: true }).click();
+  // Your row shows twice in a pinned table (pinned over row 1 and in its place, Dec 3): tap the pinned one.
+  await board.getByRole("button", { name: "Your profile", exact: true }).first().click();
   await expect(page.locator(".fd-overlay").getByRole("heading", { name: "Solo" })).toBeVisible();
   await expect(page.locator(".fd-overlay").getByRole("button", { name: "Edit name & icon" })).toBeVisible();
 });
@@ -243,7 +245,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   const previews = page.locator(".locker-preview .locker-avatar");
   // (One pawn in the preview since Nov 7, in your default color; it was two, white and black.)
   await expect(previews).toHaveCount(1);
-  const boxes = () => page.locator(".locker-preview, .locker-preview .locker-avatar, .locker-tabs").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON())].map((v) => Math.round(Number(v) * 10) / 10)));
+  const boxes = () => page.locator(".locker-preview, .locker-preview .locker-avatar, .locker-tabs").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON())]));
   const before = await boxes();
   await expect(page.locator(".locker-preview .avatar.riding")).toHaveCount(0);
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
@@ -255,11 +257,11 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   const riding = page.locator('.locker-preview .avatar.riding[data-ride="riding-chirp"]');
   await expect(riding).toHaveCount(1);
   // The pawn rides it inside the same box: nothing moved or grew (Eric's "nothing shifts").
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
   for (const r of await riding.all()) {
     const a = (await r.boundingBox())!;
     const box = (await r.locator("xpath=..").boundingBox())!;
-    expect([a.x, a.y, a.width, a.height]).toEqual([box.x, box.y, box.width, box.height]);
+    expectSameBoxes([a.x, a.y, a.width, a.height], [box.x, box.y, box.width, box.height]);
   }
   // Its idle plays: the drawing changes over a couple of seconds.
   const pic = () => riding.first().innerHTML();
@@ -276,7 +278,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   await page.getByRole("button", { name: /^Riding Chirp, Cobalt/ }).click();
   await expect(page.locator(".locker-preview .avatar.riding")).toHaveCount(0);
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
 });
 
 test("a shiny ride's shine stays inside its own shapes (Eric, Nov 15: the pogo's slid across the preview as a rectangle): every shine's clip is its own region's, and no two clips on the page share an id with different shapes", async ({ page }) => {
@@ -320,7 +322,7 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   await expect(page.locator(".fd-hero-name")).toHaveText("Rider");
   // (The boxes the pawn is in: the card, the pawn, its box, and your ring; whatever it wears, they are these.)
   const boxes = () =>
-    page.locator(".fd-hero, .fd-hero .fd-pawn-hero, .fd-hero .fd-pawn-box, .fd-ring, .fd-ring .fd-pawn-box, .fd-play-col").evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10)));
+    page.locator(".fd-hero, .fd-hero .fd-pawn-hero, .fd-hero .fd-pawn-box, .fd-ring, .fd-ring .fd-pawn-box, .fd-play-col").evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON())));
   await expect(page.locator(".fd-hero .avatar")).toHaveCount(1);
   await expect(page.locator(".avatar.riding")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
@@ -333,12 +335,12 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   if (await page.locator(".fd-side .fd-menu-icon:visible").count()) await expect(page.locator(".fd-side .fd-menu-icon:visible .avatar.riding")).toHaveCount(1);
   else await expect(page.locator(".fd-top .avatar")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes(), "nothing grew or moved when the pawn mounted").toEqual(before);
+  expectSameBoxes(await boxes(), before, "nothing grew or moved when the pawn mounted");
   // The ride fills the pawn's own box and its idle plays.
   const riding = page.locator(".fd-hero .avatar.riding");
   const a = (await riding.boundingBox())!;
   const box = (await riding.locator("xpath=..").boundingBox())!;
-  expect([a.x, a.y, a.width, a.height]).toEqual([box.x, box.y, box.width, box.height]);
+  expectSameBoxes([a.x, a.y, a.width, a.height], [box.x, box.y, box.width, box.height]);
   const pic = () => riding.innerHTML();
   const first = await pic();
   await expect.poll(pic, { timeout: 5_000 }).not.toBe(first);
@@ -349,14 +351,14 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   await expect(page.locator('.fd-hero .avatar.riding[data-scale="1"]')).toHaveCount(1);
   await expect(page.locator(':is(.fd-ring, .fd-side .fd-menu-icon):visible .avatar.riding[data-scale="1"]')).toHaveCount((await page.locator(".fd-side .fd-menu-icon:visible").count()) ? 1 : 0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes(), "nothing grew or moved at a bigger ride").toEqual(before);
+  expectSameBoxes(await boxes(), before, "nothing grew or moved at a bigger ride");
   // Off again: the pawn alone, in the same boxes.
   await wearItem(page, "ride", null);
   await page.reload();
   await expect(page.locator(".fd-hero .avatar")).toHaveCount(1);
   await expect(page.locator(".avatar.riding")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
 });
 
 /** Holds a ride's drawing's chunk (Nov 1, rides lazy: each its own, `/assets/<ride>-<hash>.js`) until the answer is called. */
@@ -388,7 +390,7 @@ test.describe("rides lazy", () => {
     const boxes = (sel: string) =>
       page.locator(sel).evaluateAll((els) =>
         els.map((e) => {
-          const r = (b: DOMRect) => [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+          const r = (b: DOMRect) => [b.x, b.y, b.width, b.height];
           const pawn = e.querySelector(".ride-pawn");
           return [...r(e.getBoundingClientRect()), ...(pawn ? r(pawn.getBoundingClientRect()).slice(0, 3) : [])];
         }),
@@ -417,7 +419,7 @@ test.describe("rides lazy", () => {
     open();
     await expect(page.locator('.fd-hero .avatar.riding[data-drawn="1"]')).toHaveCount(1);
     await expect(page.locator(':is(.fd-ring, .fd-side .fd-menu-icon):visible .avatar.riding[data-drawn="1"]')).toHaveCount(ringRides);
-    expect(await boxes(home), "home: nothing moved when the ride came").toEqual(homeBefore);
+    expectSameBoxes(await boxes(home), homeBefore, "home: nothing moved when the ride came");
     // Your profile's pawn, the same.
     open = await holdDrawing(page, "riding-chirp");
     await page.reload();
@@ -430,19 +432,19 @@ test.describe("rides lazy", () => {
     const cardBefore = await settled(`.fd-card .fd-pawn-box, ${card}`);
     open();
     await expect(page.locator(`${card}[data-drawn="1"]`)).toHaveCount(1);
-    expect(await boxes(`.fd-card .fd-pawn-box, ${card}`), "your profile: nothing moved").toEqual(cardBefore);
+    expectSameBoxes(await boxes(`.fd-card .fd-pawn-box, ${card}`), cardBefore, "your profile: nothing moved");
     // The locker's Ride tab: Moon's Ride's tile (its drawing not loaded on this page yet).
     open = await holdDrawing(page, "moon-ride");
     await page.getByRole("button", { name: "Open locker" }).click();
     await page.getByRole("tab", { name: "Ride", exact: true }).click();
     const tile = page.getByRole("button", { name: /^Moon's Ride, / });
     await expect(tile.locator('.item-art[data-drawn="0"]')).toHaveCount(1);
-    const tileBoxes = () => tile.locator("xpath=.").evaluateAll((els) => els.map((e) => [e, e.querySelector(".item-art")!, e.querySelector(".ride-pawn")!].map((x) => Object.values(x.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10))));
+    const tileBoxes = () => tile.locator("xpath=.").evaluateAll((els) => els.map((e) => [e, e.querySelector(".item-art")!, e.querySelector(".ride-pawn")!].map((x) => Object.values(x.getBoundingClientRect().toJSON()))));
     await settled(".locker-grid");
     const tileBefore = await tileBoxes();
     open();
     await expect(tile.locator('.item-art[data-drawn="1"]')).toHaveCount(1);
-    expect(await tileBoxes(), "the locker's tile: nothing moved").toEqual(tileBefore);
+    expectSameBoxes(await tileBoxes(), tileBefore, "the locker's tile: nothing moved");
   });
 });
 
@@ -512,6 +514,39 @@ test.describe("your account not loading (Nov 20)", () => {
     await reloaded;
     await expect(notice).toHaveCount(1, { timeout: 5_000 });
   });
+});
+
+/**
+ * The coin pop-up's heads-up stands in the middle of the window and nothing under it scrolls (layout audit item 11, Dec 2;
+ * docs/decisions/2026-12-02-coin-headsup-centered.md): on the small phone, and on the upright tablet zoomed as the phone's layout is.
+ */
+test("the coin heads-up: centered in the window, the shop under it locked, scaled up on the upright tablet", { tag: "@phone-only" }, async ({ browser }) => {
+  for (const v of [VIEWPORTS.smallPhone, VIEWPORTS.tablet]) {
+    const page = await (await viewportContext(browser, v)).newPage();
+    await named(page, "Heads Up");
+    await page.goto("/shop");
+    await page.locator(".shop-coins-buy").click();
+    const box = page.locator(".coin-heads-up");
+    await expect(box).toBeVisible();
+    await box.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const b = (await box.boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - v.width / 2), v.id).toBeLessThan(2);
+    expect(Math.abs(b.y + b.height / 2 - v.height / 2), v.id).toBeLessThan(2);
+    // (The shop is taller than the window at both sizes; a swipe over the box doesn't move it.)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), v.id).toBe(true);
+    const y = await page.evaluate(() => scrollY);
+    await page.mouse.move(b.x + b.width / 2, b.y + 20);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY), v.id).toBe(y);
+    // (The tablet: the card zoomed past its phone width, the coin card about 75% of the window, never edge to edge.)
+    if (v === VIEWPORTS.tablet) {
+      expect(b.width).toBeGreaterThan(500);
+      const pop = (await page.locator(".coins-pop").boundingBox())!;
+      expect(pop.width / v.width).toBeLessThan(0.8);
+    }
+    await page.context().close();
+  }
 });
 
 /**
@@ -644,7 +679,7 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
   // (Greyed, never removed: the packs keep their box.)
-  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  expectSameBoxes((await page.locator(".coins-packs").boundingBox())?.height, box?.height);
   // (aria-disabled, so Playwright won't tap it unforced; a finger can, and the tap shows why.)
   await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
   await expect(page.locator(".coins-lead")).toHaveText(leftLine);
@@ -676,7 +711,7 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
   // (Best value from the packs on sale: the server dropped 6,000, so it's the 2,300.)
   await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-2300");
-  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  expectSameBoxes((await page.locator(".coins-packs").boundingBox())?.height, box?.height);
   await firstPack.locator(".coins-buy").click();
   await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
   await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
@@ -792,7 +827,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   await submit.click();
   await expect(done.locator(".coin-dialog-msg")).toHaveText("Thanks! We read every one.");
   await expect(submit).toBeDisabled();
-  expect((await done.boundingBox())?.height).toBe(doneBox?.height);
+  expectSameBoxes((await done.boundingBox())?.height, doneBox?.height);
   await done.getByRole("button", { name: "Close" }).click();
   await expect(done).toHaveCount(0);
 
@@ -802,7 +837,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   await expect(refund).toHaveAttribute("aria-disabled", "true");
   await expect(row.locator(".purchase-refund-line")).toHaveText("This purchase has been refunded.");
   await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
-  expect((await row.boundingBox())?.height).toBe(rowBox?.height);
+  expectSameBoxes((await row.boundingBox())?.height, rowBox?.height);
   await oneHeight();
   // A greyed Refund's tap opens nothing.
   await refund.click({ force: true });

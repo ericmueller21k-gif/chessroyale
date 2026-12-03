@@ -15,6 +15,7 @@ import { Avatar } from "./Items.tsx";
 import { pawnLook } from "../looks.ts";
 import type { Priority } from "../speech.tsx";
 import { play, type SoundName } from "../sound.ts";
+import { media } from "../media";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -54,7 +55,7 @@ export interface Moment {
   prize?: string[];
   /** The hippo gardener's watering: what came up where, in the order it plays. */
   growth?: WaterGrowth[];
-  /** Dash's clock fit: how many smacks. */
+  /** Dash's clock fit: how many smacks; his flag on a time bank: its count toward the timeout limit (from 1). */
   count?: number;
   /** Don Dough's dough or gold piece: its kind (p, n, b, r, q). */
   shape?: string;
@@ -107,7 +108,7 @@ export interface MomentUi {
    * line under its name). Left out: the dock keeps the turn's own line (the boss's move). Never the power's name: the
    * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice").
    */
-  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed">) => string | null;
+  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count">) => string | null;
   /** When what it puts on a square appears there (ms, wall clock); undefined: it puts nothing on that square. */
   appearAt?: (m: Moment, square: string, orientation: "white" | "black") => number | undefined;
   /** It plays on a screen of its own (the funhouse, his extra move, the Big Bounce) when this says so. */
@@ -235,7 +236,7 @@ export function InPlace({ runKey, anims, since }: { runKey: string; anims: reado
 }
 
 /** Whether the screen is a computer's (the boss stands by the board's bottom-left corner, not in a phone's bar). One query, read as it's drawn. */
-const computer = typeof matchMedia === "function" ? matchMedia(COMPUTER_LAYOUT) : null;
+const computer = typeof matchMedia === "function" ? matchMedia(media(COMPUTER_LAYOUT)) : null;
 export const onComputer = () => !!computer?.matches;
 
 /**

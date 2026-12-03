@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, pickMove, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, expectSameBoxes, named, pickMove, test, watchFor } from "./helpers.ts";
 
 /**
  * Move replay in Squads (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md), on the real server (wrangler dev,
@@ -189,7 +189,7 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
         const b = el.getBoundingClientRect();
         if (!b.width || !b.height) continue;
         const text = el.querySelector<HTMLElement>(".rp-tag-text")!;
-        out.push({ text: text.textContent ?? "", w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10, fs: parseFloat(getComputedStyle(text).fontSize) });
+        out.push({ text: text.textContent ?? "", w: b.width, h: b.height, fs: parseFloat(getComputedStyle(text).fontSize) });
       }
     }, 40);
     setTimeout(() => clearInterval(t), 120_000);
@@ -223,8 +223,7 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
   expect(seenTags.length).toBeGreaterThan(0);
   const texts = new Set(seenTags.map((t) => t.text));
   expect([...texts].every((t) => ["Christopher…", "Bo"].includes(t))).toBe(true);
-  expect(new Set(seenTags.map((t) => t.w)).size).toBe(1);
-  expect(new Set(seenTags.map((t) => t.h)).size).toBe(1);
+  for (const t of seenTags) expectSameBoxes([t.w, t.h], [seenTags[0]!.w, seenTags[0]!.h]);
   if (texts.has("Christopher…") && texts.has("Bo")) {
     const fs = (x: string) => seenTags.find((t) => t.text === x)!.fs;
     expect(fs("Christopher…")).toBeLessThan(fs("Bo"));

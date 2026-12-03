@@ -1,5 +1,5 @@
 import { devices, expect } from "@playwright/test";
-import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test } from "./helpers.ts";
+import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -176,7 +176,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
     });
   const first = await foot();
   // Side by side, Spectate on the left, both whole on the screen.
-  expect(first.spectate.y).toBe(first.leave.y);
+  expectSameBoxes(first.spectate.y, first.leave.y);
   expect(first.spectate.x + first.spectate.w).toBeLessThanOrEqual(first.leave.x);
   expect(first.leave.x + first.leave.w).toBeLessThanOrEqual(page.viewportSize()!.width);
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
@@ -203,7 +203,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   for (const k of ["spectate", "leave", "still"] as const) for (const d of ["x", "y", "w", "h"] as const) expect(Math.abs(later[k][d] - first[k][d]), `${k}.${d}`).toBeLessThanOrEqual(1);
 });
 
-test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you (1 of 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
+test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   const stills = process.env.CROWD_AFK_STILLS;
@@ -254,7 +254,7 @@ test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you
   await expect.poll(async () => (await misses()).length, { timeout: 10_000 }).toBe(3);
   const seen = await misses();
   expect(seen.map((x) => x.n)).toEqual([1, 2, 3]);
-  expect(seen.map((x) => x.line)).toEqual(["Missed: a move was picked for you (1 of 3)", "Missed: picked for you (2 of 3)", "Missed: a move was picked for you (3 of 3)"]);
+  expect(seen.map((x) => x.line)).toEqual(["Missed: a safe move was picked (1 of 3)", "Missed: a safe pick (2 of 3)", "Missed: a random move was picked (3 of 3)"]);
   for (const x of seen) {
     // Whole on its one line.
     expect(x.clip, `${x.width} px: ${x.line}`).toBeLessThanOrEqual(0);
@@ -358,6 +358,29 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.podLeft, at).toBeGreaterThanOrEqual(0);
     expect(pod.podRight, at).toBeLessThanOrEqual(w);
   }
+  // "Your game, move by move" (Eric, Dec 2: on a 2000 px window the 640 px panel let the end screen's boards show cut off either side of
+  // it): the panel covers the whole window, its column in the middle; every point of the window is the panel's.
+  for (const [w, h] of [[2000, 1100], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByRole("button", { name: /^(Your game, move by move|Why you went out)$/ }).click();
+    const panel = page.getByRole("dialog", { name: "Your game, move by move" });
+    await expect(panel).toBeVisible();
+    const leaks = await page.evaluate(() => {
+      const out: string[] = [];
+      for (let i = 0; i <= 10; i++)
+        for (let j = 0; j <= 10; j++) {
+          const x = Math.min(innerWidth - 1, (innerWidth * i) / 10);
+          const y = Math.min(innerHeight - 1, (innerHeight * j) / 10);
+          const el = document.elementFromPoint(x, y);
+          if (!el?.closest(".breakdown")) out.push(`${Math.round(x)},${Math.round(y)}: ${el?.tagName}.${el?.className}`);
+        }
+      return out.slice(0, 5);
+    });
+    expect(leaks, `${w} px: nothing of the end screen beside the panel`).toEqual([]);
+    const col = await panel.locator(".breakdown-head").boundingBox();
+    expect(col!.width, `${w} px: the panel's column`).toBeLessThanOrEqual(608.5);
+    await panel.getByRole("button", { name: "Close" }).click();
+  }
 });
 
 test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows wait gray, the reveal fills them in place, nothing moves", async ({ page }) => {
@@ -384,7 +407,7 @@ test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows w
   // The cap's rows, as many as before, filled top down, the rest skeleton; the box, the board and the scoreboard where they were.
   expect(after.rows).toHaveLength(before.rows.length);
   expect(after.rows.join(" ")).toMatch(/^f\S+( f\S+)*( s\S+)*$/);
-  expect([after.box, after.board, after.under]).toEqual([before.box, before.board, before.under]);
+  expectSameBoxes([after.box, after.board, after.under], [before.box, before.board, before.under]);
   // The rows at the same places, and the power-up row on top through the reveal (a phone's; a computer's too since its frame, Nov 26).
   expect(after.rows.map((r) => r.slice(1))).toEqual(before.rows.map((r) => r.slice(1)));
   expect(after.nav, computer ? "a computer: the power-ups row atop the column" : "a phone").toBe(before.nav);

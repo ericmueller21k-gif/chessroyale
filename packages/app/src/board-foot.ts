@@ -35,7 +35,9 @@ export function measureBoardFoot(arena: HTMLElement) {
   const table = side?.querySelector<HTMLElement>(":scope > .tower, :scope > .sq-standings > .sq-standings-rows");
   if (side && table) {
     const pad = parseFloat(getComputedStyle(side).paddingTop) || 0;
-    put("--side-pad", `${Math.max(0, Math.round(pad + b.top - table.getBoundingClientRect().top))}px`);
+    // (The table's top as laid out, not as scrolled: a raid's column scrolls, and its scrolled top here made every render pad the column
+    // by as much as the player had scrolled it, the list jumping back with each update. Eric, Dec 2; the 50 v 50's rows scroll in the table.)
+    put("--side-pad", `${Math.max(0, Math.round(pad + b.top - (table.getBoundingClientRect().top + side.scrollTop)))}px`);
   }
   // (A boss raid in the shared frame (Nov 26, the director: "the boss must never cover the scoreboard"): the boss stands over the
   // scoreboard's edge on the board's foot, so the scoreboard ends over his room: his frame, and room for his words (BOSS_WORDS) over his

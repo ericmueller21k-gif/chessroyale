@@ -223,6 +223,27 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
  * The board's parts, as selectors (board/OwnBoard.tsx: docs/areas/board.md). Tests use these, so a change to the
  * board's elements is one change here.
  */
+/** True when `a` and `b` match, numbers within 0.05 px (`toBeCloseTo(v, 1)`), everything else exactly. */
+function sameBoxes(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && typeof b === "number") return a === b || Math.abs(a - b) < 0.05;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameBoxes(v, b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const ka = Object.keys(a).filter((k) => (a as any)[k] !== undefined), kb = Object.keys(b).filter((k) => (b as any)[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => sameBoxes((a as any)[k], (b as any)[k]));
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * The one way a spec compares layout boxes (x, y, width, height, their differences, or arrays and objects of them) for "the same":
+ * to 0.1 px (each number within 0.05, as `toBeCloseTo(v, 1)`), the rest of the value exactly. Fractional layouts (a centered column,
+ * `zoom`) make boxes fractional, and exact `toBe`/`toEqual` then fails by float noise with nothing moved (341.1 vs 341.09999999999997,
+ * Dec 2-3). On a miss it fails as `toEqual`, with the whole diff. (One number in an `expect.poll`: `toBeCloseTo(v, 1)`, the same.)
+ */
+export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
+  if (!sameBoxes(actual, expected)) expect(actual as unknown, message).toEqual(expected);
+}
+
 export const BOARD_SEL = {
   /** The board element, with its `orientation-white` / `orientation-black` class. */
   wrap: ".hb",
@@ -995,7 +1016,7 @@ export const NAME_BAR_PX = 34;
 export const boardTarget = (s: RealScreen) => s.height - 2 * NAME_BAR_PX - 40;
 
 /** A window on a real screen: its size and device scale, a computer's mouse. */
-export const realScreenContext = (browser: import("@playwright/test").Browser, s: RealScreen) =>
+export const realScreenContext = (browser: import("@playwright/test").Browser, s: { width: number; height: number; scale: number }) =>
   browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: false, hasTouch: false });
 
 /**
@@ -1056,7 +1077,9 @@ export async function endGaps(page: Page, root: string) {
     const gaps = items.slice(1).map((e, i) => ({ between: `${name(items[i]!)} → ${name(e)}`, px: e.getBoundingClientRect().top - items[i]!.getBoundingClientRect().bottom }));
     const spread = [top, ...top.querySelectorAll(".es-rewards")].map((e) => getComputedStyle(e).justifyContent).filter((j) => /space-|stretch/.test(j));
     const grow = items.filter((e) => Number(getComputedStyle(e).flexGrow) > 0 && !e.classList.contains("results-review")).map(name);
-    return { token: parseFloat(getComputedStyle(top).rowGap) * (parseFloat(getComputedStyle(top).zoom) || 1), gaps, spread, grow };
+    // (The zoom it's drawn at, its parents' included (`currentCSSZoom`): the 1 v 1's panel is zoomed on a tall window, Dec 2.)
+    const zoom = (top as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? (parseFloat(getComputedStyle(top).zoom) || 1);
+    return { token: parseFloat(getComputedStyle(top).rowGap) * zoom, gaps, spread, grow };
   }, root);
 }
 

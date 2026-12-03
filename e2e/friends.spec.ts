@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { named, pickMode, test } from "./helpers.ts";
+import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
@@ -166,8 +166,8 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
   const hit = results.getByRole("button", { name: `Bo Findme ${tag}, Level 1` });
   await expect(hit).toBeVisible();
   await expect(results.locator(".fp-player")).toHaveCount(1);
-  expect(await results.boundingBox()).toEqual(resultsBox);
-  expect(await lobby.boundingBox()).toEqual(lobbyBox);
+  expectSameBoxes(await results.boundingBox(), resultsBox);
+  expectSameBoxes(await lobby.boundingBox(), lobbyBox);
   await shot(page, "page-search");
 
   // His profile: Add Friend sends the request (Cancel Request then); Back is the friends page, the search as it was.

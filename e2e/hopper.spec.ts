@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpers.ts";
+import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor, expectSameBoxes } from "./helpers.ts";
 import { chooseMove, engineMove, goesOn, phase, play, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -336,7 +336,7 @@ test("their tile and stage, their figure by the board and the dock's count: whol
   await yourMove(page);
   const char = page.locator(phone ? ".boss-char.place-bar" : ".boss-char.place-side");
   await expect(char).toBeVisible();
-  if (phone) expect((await char.boundingBox())!.width).toBe(58);
+  if (phone) expectSameBoxes((await char.boundingBox())!.width, 58);
   const sprite = (await char.locator("canvas").boundingBox())!;
   const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
   const vw = page.viewportSize()!.width;
@@ -429,7 +429,7 @@ test("Chub & Chirp's Turf (?power=turf): his prints and your crowned pawns under
   expect(t.x).toBeGreaterThanOrEqual(0);
   expect(t.x + t.width).toBeLessThanOrEqual(vp.width);
   expect(t.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
-  expect(await page.locator(".boss-bar").boundingBox()).toEqual(bar);
+  expectSameBoxes(await page.locator(".boss-bar").boundingBox(), bar);
   // The count and the pills inside the bar.
   for (const el of [count, page.locator(".boss-bar .hp-holds")]) {
     const b = (await el.boundingBox())!;

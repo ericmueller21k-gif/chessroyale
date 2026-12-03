@@ -643,8 +643,8 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
         {endCol}
       </div>
     );
-  // A phone: one column, tight (Nov 25): the result, the rewards, Play again and Home stacked, the chat with its message area, then
-  // the move by move, clear of Safari's bar.
+  // A phone and an upright tablet: one column, tight (Nov 25): the result, the rewards, Play again and Home stacked, then the move by move,
+  // then the chat with its message area, clear of Safari's bar (the review before the chat: Eric, Dec 2, the layout sweep's Q4).
   return (
     <div class="screen results mm-screen boss-results es-screen dv-end">
       <div class="results-top">
@@ -654,11 +654,11 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
         {head}
         {rewards}
         {tail}
-        {chat}
       </div>
       <div class="results-review">
         <GameSteps moves={snap.moves} orientation={orientation} />
       </div>
+      {chat}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test, bossAloneFromHome, endGaps, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Eric, Nov 7: a boss battle's result screen has no trophy or skull above its title, its title in the God King's pixel type,
@@ -39,7 +39,7 @@ async function watchDuo(page: Page) {
         const jolt = document.querySelector(".results-duo .rd-pawn");
         w.__duo.push({
           // (The row's place in the page: nothing above it changes size as the XP comes, Nov 28.)
-          top: Math.round((duo.getBoundingClientRect().top + scrollY) * 10) / 10,
+          top: duo.getBoundingClientRect().top + scrollY,
           stage: duo.getAttribute("data-attack") ?? "none",
           frame: attack?.getAttribute("data-frame") ?? null,
           figureHidden: !!fig && getComputedStyle(fig).visibility === "hidden",
@@ -126,7 +126,7 @@ test("a boss battle's victory and defeat screens: the title in the pixel type, n
   expect(on.every((x) => x.figureHidden), "his usual figure hidden while he attacks").toBe(true);
   expect(on.some((x) => x.shift > 3), "your pawn jolts back").toBe(true);
   expect(s.at(-1)!.stage).toBe("done");
-  for (const x of s) expect(x.top, "the row where it first showed (nothing over it changes size)").toBe(s[0]!.top);
+  for (const x of s) expectSameBoxes(x.top, s[0]!.top, "the row where it first showed (nothing over it changes size)");
   for (const x of s) {
     if (x.stage !== "on" && x.gap !== null) expect(x.gap, `16 px between the boss and your pawn (${x.stage})`).toBeGreaterThanOrEqual(16);
     if (x.stage === "on" && x.past !== null) expect(x.past, `his attack never passes your pawn (${x.frame})`).toBeLessThanOrEqual(0);
@@ -150,7 +150,7 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
   // A win: no attack (his defeat as before), and the two 16 px apart throughout.
   const s = await duoSamples(page);
   expect(s.some((x) => x.stage === "on"), "no attack on a win").toBe(false);
-  for (const x of s) expect(x.top, "the row where it first showed (nothing over it changes size)").toBe(s[0]!.top);
+  for (const x of s) expectSameBoxes(x.top, s[0]!.top, "the row where it first showed (nothing over it changes size)");
   for (const x of s) if (x.gap !== null) expect(x.gap, "16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
   // The small phone, 360 × 740 (Dec 2, the layout audit's item 4: the row was 352 px in a 332 px column and the page scrolled 6 px
   // sideways): the row inside its column, nothing sideways, and Smudgy still 16 px from your pawn.
@@ -165,6 +165,19 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
     expect(small, "360 × 740: the row in its column, no sideways scroll").toEqual({ sideways: 0, past: 0 });
     const gap = (await duoSamples(page)).at(-1)!.gap!;
     expect(gap, "360 × 740: 16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+    // An upright tablet, 1024 × 1366 (this touch screen turned tablet-sized; Dec 2, Eric: "why aren't you doing it based on the available
+    // height"): one column, nothing scrolls, and the move by move's board as big as the room under the result lets it be: the window's
+    // width less the gutters, or down to the window's bottom with its lines (the text under it ends at the screen's padding).
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.waitForTimeout(400);
+    const t = await page.evaluate(() => {
+      const board = document.querySelector(".results-review .bm-board-wrap")!.getBoundingClientRect();
+      const text = document.querySelector(".results-review .bm-text")!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight - innerHeight, w: board.width, wide: innerWidth - 28 - board.width, low: innerHeight - text.bottom };
+    });
+    expect(t.scroll, "1024 × 1366: nothing scrolls").toBeLessThanOrEqual(0);
+    expect(Math.min(t.wide, t.low - 14), `1024 × 1366: the board (${t.w} px) fills the width or the height`).toBeLessThanOrEqual(2);
+    expect(t.w, "1024 × 1366: the board bigger than the phone's column (380)").toBeGreaterThan(450);
   }
 });
 

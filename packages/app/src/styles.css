@@ -407,6 +407,39 @@ p {
   --board-size: var(--board-width, 100%);
 }
 
+/* An upright tablet (a touch screen taller than wide, 700 px wide and up; Eric, Dec 2: "the same as mobile"): the phone's layout at the
+   window's full width, so the board and everything under it grow with the screen (media.ts; docs/decisions/2026-12-02-tablet-portrait.md). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  :root {
+    --col: 100vw;
+    /* The phone's pages, scaled up (Eric, Dec 2: "the same as mobile", just bigger; "fill up a good chunk of the screen ... not edge to
+       edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
+       phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
+       1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
+    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+  }
+  /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
+     legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
+     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     keeps its phone width (560 px, zoomed), the page the window's height. */
+  .fd-center,
+  .screen.landing,
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    zoom: var(--tz);
+    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+  }
+  /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
+  .screen.landing {
+    --col: min(calc(100vw / var(--tz)), 560px);
+    margin-inline: auto;
+  }
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    --col: calc(100vw / var(--tz));
+    /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
+    --es-col: 520px;
+  }
+}
+
 /* On a phone, size the main board so the controls below it stay on screen. */
 .board-area {
   justify-items: center;
@@ -1348,6 +1381,35 @@ p {
   position: relative;
   transition: height 0.5s ease;
 }
+/* (Your row pinned over row 1, the rows scrolling under it inside the table: RaceTower `pin`, a 50 v 50's scoreboard. Eric, Dec 2: "it
+   should show your name above number 1, pinned there at the top"; the list "should only scroll how you want it to scroll". Each row
+   keeps its height; nothing scrolls the list but the player: no scroll anchoring.) */
+.tower-pinned {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tower-pinned > .tower-head {
+  flex: none;
+}
+.tower-row.tower-pin {
+  position: relative;
+  flex: none;
+  transform: none;
+  transition: none;
+  /* (A list row's own box in the same 30 px slot: each row keeps its height.) */
+  margin: 1px 0;
+  height: calc(var(--row) - 2px);
+  box-shadow: inset 0 -2px 0 #2a2f38;
+}
+.tower-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
 /* (docs/decisions/2026-10-15-scoreboard-and-final-panel-layout.md. Opaque, the tower's own color under each row's tint: a row sliding past another covers it rather than printing
    over it. A row that moves far fades in at its place instead: RaceTower's .jump.) */
 .tower-row {
@@ -1685,6 +1747,12 @@ p {
     border-radius: 16px;
   }
 }
+/* (A 50 v 50's list, your row pinned: the sheet holds it, its rows scroll inside. RaceTower `pin`.) */
+.tower-sheet:has(> .tower-pinned) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .tower-sheet-head {
   display: flex;
   justify-content: space-between;
@@ -1726,6 +1794,12 @@ p {
     max-height: var(--app-h);
     overflow: auto;
     padding: 14px 0 14px 14px;
+  }
+  /* (A pinned table scrolls its own rows: the column holds it and never scrolls. RaceTower `pin`.) */
+  .tower-side:has(> .tower-pinned) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .arena .screen {
     width: min(calc(var(--win-w) - 380px), 1000px);
@@ -4277,6 +4351,17 @@ button.history-label {
   display: grid;
   gap: 12px;
   align-content: start;
+}
+/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
+   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
+@media (max-width: 899px) {
+  .demo-frame {
+    order: 1;
+  }
+  .landing .faq,
+  .landing-foot {
+    order: 2;
+  }
 }
 .landing-signin h2 {
   font-size: 18px;
@@ -7603,18 +7688,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 
 /* ---- Elimination breakdown ---- */
+/* (The whole window, its content a 640 px column in the middle: Eric, Dec 2, on a 2000 px window the 640 px panel let the end screen's
+   boards show cut off either side of it. The side padding keeps the column; the background covers everything behind.) */
 .breakdown {
   position: fixed;
   inset: 0;
   z-index: 60;
   overflow-y: auto;
-  padding: 16px;
+  padding: 16px max(16px, calc(50% - 304px));
   background: var(--bg);
   display: grid;
   align-content: start;
   gap: 10px;
-  max-width: 640px;
-  margin: 0 auto;
 }
 .breakdown-head {
   display: flex;
@@ -7705,8 +7790,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 6px;
   padding: 8px 0 4px;
 }
+/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+   sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
-  width: min(260px, 72vw);
+  width: min(100%, calc(var(--app-h, 100vh) - 150px));
   aspect-ratio: 1;
 }
 .bm-board p {
@@ -9349,6 +9436,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .locker-tabs {
   flex-wrap: wrap;
 }
+/* (The tabs share the row equally, so their side padding only counts toward their least width: 4 px keeps the six on one row at 360 px,
+   where 10 px wrapped "Ride" alone onto a second row. The layout sweep, Dec 2.) */
+.locker-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
+}
 /* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
    wider screen; never a lone stretched tab. Without it, the layout above, as before. */
 .locker-tabs.with-outfit {
@@ -10491,6 +10584,13 @@ body:has(.fd-root) {
 .fd-center {
   width: min(100%, 560px);
   margin: 0 auto;
+}
+/* An upright tablet: the front door's pages (home, the shop, the profile, …) keep the phone's widest column, 560 px in the middle; only a
+   game's screens take the window's full width there (media.ts). A screen in the column is as wide as the column, as on a phone. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .fd-center {
+    --col: min(100vw, 560px);
+  }
 }
 .fd-splash {
   display: grid;
@@ -13625,6 +13725,13 @@ a.fd-row-link {
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
    the text ellipsed if it is too long, so the board under it never moves. */
+/* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
+   column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .breakdown.inline {
+    width: min(calc(100vw - 32px), 380px);
+  }
+}
 .breakdown.inline .bm-step {
   height: 36px;
   width: 100%;
@@ -13685,10 +13792,11 @@ a.fd-row-link {
   /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
      it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
      no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
-     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. */
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. The app's height (--app-h), not the
+     window's: a bar over the page (the queue's, a maintenance banner) takes its share (the layout sweep, Dec 2). */
   .breakdown.inline {
     --bm-room: 200px;
-    width: min(100%, calc(100vh - var(--bm-room)));
+    width: min(100%, calc(var(--app-h) - var(--bm-room)));
   }
   .breakdown.inline:has(> .brilliant-line) {
     --bm-room: 234px;
@@ -19967,6 +20075,13 @@ button.sq-tiny {
   width: min(100%, calc(var(--app-h) - 392px));
   min-width: 240px;
 }
+/* An upright tablet (the phone's layout at its full width): the tiny boards keep the phone's largest size (as at the 560 px column), so the
+   strip over the board is a phone's height and the board under it the rest (media.ts). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .sq-boards {
+    --col: 560px;
+  }
+}
 .sq-clockline {
   display: inline-flex;
   align-items: center;
@@ -22984,6 +23099,8 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
+    zoom: var(--dv-z, 1);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -23001,7 +23118,9 @@ button.sq-tiny {
      took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
      earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.6px, calc((var(--app-h) - 285px) / 525), 1px);
+    /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
+       scaled, so it sits as the laptop's does.) */
+    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;
@@ -30746,6 +30865,10 @@ piece.bd-smashed {
   padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
   background: rgba(4, 5, 14, 0.62);
 }
+/* (While it's open, the page under it doesn't scroll: layout audit item 11, Dec 2. Its own card still scrolls on a short screen.) */
+html:has(.coins-scrim) {
+  overflow: hidden;
+}
 .coins-pop {
   display: flex;
   flex-direction: column;
@@ -31061,6 +31184,16 @@ piece.bd-smashed {
   }
   .coins-foot {
     margin-top: 14px;
+  }
+}
+/* The upright tablet (Eric, Dec 2: the phone's layout scaled up, about 75% of the width, never edge to edge): the phone's card zoomed by
+   --tz, as the front door's pages are, with the moments over it (the heads-up, the band question, the checkout) zoomed with it. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .coins-scrim {
+    zoom: var(--tz);
+  }
+  .coins-pop {
+    max-width: 560px;
   }
 }
 .coin-dialog-back {

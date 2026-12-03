@@ -359,6 +359,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await shot(page, "aim-west");
   // The rest of the beat: Don's "Relax", they lower, his challenge line; then the walk-out (you're walked out of the door last).
   await expect.poll(async () => (await zebra(page))?.beat, { message: "the beat plays through", timeout: 20_000 }).toBe("done");
+  // (His theme downloading from his Challenge (Eric, Nov 29), so it's ready by his splash: until Dec 2 only the splash fetched it.)
+  await expect.poll(() => [...themeGets].sort(), { message: "his theme fetched as you challenge him" }).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
   await expect.poll(async () => (await zebra(page))?.out?.kept.length ?? -1, { message: "the walk-out starts" }).toBeGreaterThanOrEqual(0);
   // (The stills, and for the GIF a frame every 250 ms, until the room changes.)
   for (let k = 0; SHOTS && k < 40; k++) {

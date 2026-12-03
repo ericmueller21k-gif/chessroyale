@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, pickMode, test } from "./helpers.ts";
+import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Home (Eric's screenshots): one shadow under your pawn on a phone (the snowman's own ground shadow is hidden there), the
@@ -65,7 +65,7 @@ test("Chess Town's button under day, dusk and night: the clock picks one as the 
       const b = document.querySelector<HTMLElement>(".fd-town")!;
       const box = (sel: string) => {
         const r = document.querySelector(sel)!.getBoundingClientRect();
-        return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+        return [r.x, r.y, r.width, r.height];
       };
       const label = getComputedStyle(b.querySelector(".fd-town-label")!);
       // The picture as painted (the canvas's own pixels): how bright it is on average, and how many pixels are painted.
@@ -123,7 +123,7 @@ test("Chess Town's button under day, dusk and night: the clock picks one as the 
   expect(seen.day!.picture).toBeGreaterThan(seen.dusk!.picture);
   expect(seen.night!.picture).toBeLessThan(seen.dusk!.picture * 0.6);
   for (const sky of ["day", "night"] as const)
-    for (const k of ["town", "play", "cards", "label"] as const) expect(seen[sky]![k], `${sky}: ${k} as at dusk`).toEqual(seen.dusk![k]);
+    for (const k of ["town", "play", "cards", "label"] as const) expectSameBoxes(seen[sky]![k], seen.dusk![k], `${sky}: ${k} as at dusk`);
   expect(seen.night!.label.startsWith("rgb(255, 255, 255)|"), "the name stays white with its outline").toBe(true);
   // ?sky= wins over the clock, in either direction; ?night=1 is night.
   expect((await load("?town=B&sky=night")).sky).toBe("night");
@@ -138,7 +138,7 @@ test("Chess Town's button under day, dusk and night: the clock picks one as the 
   await page.waitForTimeout(1200);
   const after = await look();
   expect(after.sky, "still the dusk it opened with").toBe("dusk");
-  expect(after.town).toEqual(seen.dusk!.town);
+  expectSameBoxes(after.town, seen.dusk!.town);
   expect((await load("?town=B")).sky, "a new load at 19:01").toBe("night");
 });
 

@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves, pieceAt } from "@chessroyale/chess";
-import { BOARD_SEL, named, test, pickMode } from "./helpers.ts";
+import { BOARD_SEL, named, test, pickMode, expectSameBoxes } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 const team = (p: Page) => p.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.team as "w" | "b");
@@ -168,7 +168,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   const split = phone.locator(".under-board.ub-tab .qchat-tab");
   await expect(split).toBeVisible();
   await expect(phone.locator(".under-board .mini-tower")).toHaveCount(0);
-  expect(await rect(phone, ".under-board.ub-tab")).toEqual(boxBefore);
+  expectSameBoxes(await rect(phone, ".under-board.ub-tab"), boxBefore);
   expect(overlaps((await rect(phone, ".qchat-tab"))!, (await rect(phone, `.board-area ${BOARD_SEL.squares}`))!)).toBe(false);
   // (Nov 1, Eric: no rows of buttons under the feed; "T" opens the phrases, the emoji button the emoji.) Exactly the lines
   // picked in the profile, in that order; the emoji picked.
@@ -283,7 +283,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   const first = await tapMove(phone);
   await expect.poll(picked).toEqual([first]);
   // The board never moved or resized for chat: as the move was made (the turn may be over by now: see tapMove).
-  expect(await phone.evaluate(() => (window as any).__boardAtPick[0])).toEqual(boardBefore);
+  expectSameBoxes(await phone.evaluate(() => (window as any).__boardAtPick[0]), boardBefore);
 
   // The scoreboard (chat hidden, "‹ Back"): a new line shows nowhere over or above the board (Eric, Nov 4: the
   // new-message bubble went; chat stays in its box), watched from before it's sent; a move made meanwhile still lands.
@@ -316,7 +316,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   // (Measured on the phone's turn, as the checks above are: between turns the Crowd's next phase draws its own screen, with
   // no board to measure. Main run 1197, Nov 10.)
   await untilMyTurn(phone, desk);
-  expect(await rect(phone, `.board-area ${BOARD_SEL.squares}`)).toEqual(boardBefore);
+  expectSameBoxes(await rect(phone, `.board-area ${BOARD_SEL.squares}`), boardBefore);
 });
 
 test("a name's menu and the chat options stay open when the round moves on (each phase draws its own screen)", async ({ browser }) => {

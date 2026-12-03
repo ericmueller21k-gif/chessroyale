@@ -65,9 +65,9 @@
  *
  * Dash (id dash): his Clock Slap and Time Scramble take the player's time, so the sim keeps a player's clock (Boss Battle's
  * bank of 10 + 10, his slaps taking from it) and a time model (`pickSec`, `rushSec`: RaidPatch): a move the player's drawn
- * time runs past is nobody's pick, and his rules play a random legal move for the crowd. Each row logs his slaps and the time
- * they took, the scrambles and the scrambled moves, the moves the player ran out of time on (of them, scrambled) and the
- * player's lowest bank.
+ * time runs past is nobody's pick, and his rules play the timeout move for the crowd. Each row logs his slaps and the time
+ * they took, the scrambles and the scrambled moves, the moves the player ran out of time on (of them, scrambled), each scrambled
+ * move's loss in points against the judge's best (`scrambleLoss`) and the player's lowest bank.
  *
  * Don Dough (id zebra): each row logs his dough (every drop: after which crowd move, the kind, the square; every rise: after
  * which crowd move, at the end of whose move, the kind; every squash, and the ones the crowd's squash rule played), the material
@@ -302,7 +302,7 @@ interface RaidPatch {
    * Dash (id dash): the player's time model on Boss Battle's clock (the bank of 10 + 10, his slaps taking from it). A move's
    * thinking time is drawn from a log-normal with its median `pickSec` (10 s) and spread 0.6; a scrambled move's from one with its
    * median `rushSec` (2.2 s: a phone player taps a move in about two seconds when they must) and spread 0.35. When it's longer than
-   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, a random legal move.
+   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, the timeout move.
    */
   rushSec?: number;
   /**
@@ -341,6 +341,12 @@ interface RaidPatch {
    * doesn't blunder. With a `tier` that makes him its match, games run deep, as Eric's did (Chandy, Nov 24, run H).
    */
   best?: boolean;
+  /**
+   * Dash (id dash), whether doing nothing beats playing (Eric, Dec 2; reports/timeout-move.md): "flag", every scrambled move runs
+   * out of time, so each is the timeout move (TIMEOUT_MOVE: his flag); "play", every scrambled move is played in time (the bot's own
+   * pick). Left out: the time model decides. The other moves keep the time model. With `alone` (Boss alone: one bot).
+   */
+  scrambled?: "flag" | "play";
 }
 
 /** His best capture of the piece on `sq` (`fen`: him to move), by the exchange check (pawns), or null: none. */
@@ -604,7 +610,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         const v = timeRng();
         return median * Math.exp(spread * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v));
       };
-      const dash = { pickSec, rushSec: patch.rushSec ?? 2.2, bankMs: BOSS_CLOCK.bankSeconds * 1000, minBankMs: BOSS_CLOCK.bankSeconds * 1000, slaps: 0, stolenMs: 0, scrambles: 0, scrambled: 0, flags: 0, scrambleFlags: 0, slapSeen: -1 };
+      const dash = { pickSec, rushSec: patch.rushSec ?? 2.2, bankMs: BOSS_CLOCK.bankSeconds * 1000, minBankMs: BOSS_CLOCK.bankSeconds * 1000, slaps: 0, stolenMs: 0, scrambles: 0, scrambled: 0, flags: 0, scrambleFlags: 0, scrambleLoss: [] as number[], slapSeen: -1 };
       // (Chandy: each lock (after which crowd move, its square), each upgrade (after which crowd move), the moves his meter fired,
       // each queen lock aimed (or the turn it waited) and its shot, and each Dodge's rounds.)
       // (Nov 24, run H: the hunt. `hunt`: each of his ordinary moves with a hunting lock up: the locks, his legal captures of them and
@@ -1047,8 +1053,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           const think = (scrambled ? lognormal(dash.rushSec, 0.35) : lognormal(pickSec, 0.6)) * 1000;
           dash.bankMs = Math.max(0, dash.bankMs + BOSS_CLOCK.incrementSeconds * 1000 - Math.min(think, allowed));
           dash.minBankMs = Math.min(dash.minBankMs, dash.bankMs);
-          if (think > allowed) {
-            // (Out of time: nobody picked; his rules play a random legal move for the crowd.)
+          if (scrambled && patch.scrambled ? patch.scrambled === "flag" : think > allowed) {
+            // (Out of time: nobody picked; his rules play the timeout move for the crowd, his flag.)
             dash.flags++;
             if (scrambled) dash.scrambleFlags++;
             const id = runner.state.boards[0]!;
@@ -1056,8 +1062,13 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             const top = await runner.topMovesFor(runner.boards.get(id)!.fen);
             const evaluation = { bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter: Object.fromEntries(top.map((m) => [m.move, m.expected])) };
             const round = runner.resolveBoard(id, ids, Object.fromEntries(ids.map((x) => [x, null])), evaluation);
+            if (scrambled) dash.scrambleLoss.push(round.scored.find((m) => m.move === round.result.playedMove)?.loss ?? 0);
             runner.finishRound([round], Object.fromEntries(ids.map((x) => [x, allowed])));
-          } else await runner.score(new Map());
+          } else {
+            // (A scrambled move played in time: its loss against the judge's best, against the timeout move's when it runs out.)
+            const b = (await runner.score(new Map())).boards[0];
+            if (scrambled && b) dash.scrambleLoss.push(b.scored.find((m) => m.move === b.result.playedMove)?.loss ?? 0);
+          }
         } else {
           // (Hollow, a player in the dark: wrong tries before the pick; a forced move played for them; the blackout ends it.)
           if (patch.darkMiss && bossId === "hollow" && (await hollowDark())) continue;

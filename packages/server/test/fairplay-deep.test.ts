@@ -3,7 +3,7 @@ import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { caseOf, decide, recordFairPlay, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { banCheck, caseOf, decide, isLinked, recordFairPlay, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { RECOUNT_BEFORE, deepCheckRun, deepResult, offPeak, recountDeep, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -228,6 +228,25 @@ describe("the deep re-check", () => {
     const late = await player(sql, "Late");
     await recordFairPlay(sql, late.id, { lobby: "CCCCC", mode: "crowd", moves: engineMatch(12) }, QUIET + 2 * 86_400_000 - HOUR);
     expect((await deepCheckRun(sql, search, QUIET + 2 * 86_400_000, { perRun: 100 })).searches).toBe(0);
+  });
+
+  it("an account linked to a pooled one (Fable 1.4): its matches at peak hours too, and in full, as a review's", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const device = "dev-shared-0123456789";
+    const pat = await player(sql, "Pat");
+    await banCheck(sql, pat, device, BUSY - 4 * HOUR);
+    await setCase(sql, pat.id, "pool", "detection", "level ban: one match", BUSY - 3 * HOUR, null, "crowd");
+    const g = await createGuest(sql, BUSY - 2 * HOUR, "Alt");
+    const alt = await signInWithIdentity(sql, g.user, "email", "alt@example.com", {}, BUSY - 2 * HOUR);
+    await banCheck(sql, alt, device, BUSY - 2 * HOUR);
+    expect(await isLinked(sql, alt.id)).toBe(true);
+    // (A quiet match: none, its every move a mistake; queued all the same, and read now rather than off-peak.)
+    const quiet = engineMatch(12).map((m) => ({ ...m, move: "a1b1", loss: 12 }));
+    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAA", mode: "crowd", moves: quiet }, BUSY - HOUR)).toMatchObject({ acted: "none" });
+    const { search } = fakeSearch();
+    expect(await deepCheckRun(sql, search, BUSY, { perRun: 100 })).toEqual({ searches: 12, matches: 1 });
+    expect(await sql.first("SELECT deep_done FROM fairplay_matches WHERE user_id = ?", alt.id)).toEqual({ deep_done: 1 });
   });
 
   it("outside a review, a match checked as far as a ban could need leaves the queue undone; a review queues it again (the review of #610, m4)", async () => {
