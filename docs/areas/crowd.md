@@ -75,10 +75,11 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   (`finalLosses`), `matchLoss` (`countedLossSum`) and final placements; **raw** losses stay for the board's draw,
   brilliance, ratings and fair play (`lossesByStage`), and a miss costs as before. Bots unchanged. The reveal says it
   in one line of plain words, one number at most (`allowanceNote` in `game.ts`; a phone's 50 v 50 reveal shortens it to
-  `allowanceShort`: "8 forgiven", "no allowance"): "1.2 forgiven · opening", "8 of 9.6
-  forgiven · opening", "no allowance · gave up material", "no allowance · missed a capture" (Crowd under the poll,
+  `allowanceShort`: "8 not counted", "counted in full"): "1.2 not counted · opening", "8 of 9.6
+  not counted · opening", "counted in full · gave up material", "counted in full · missed a capture" (Crowd under the poll,
   Classic under the round score, a boss battle as the dock's second line, shortened under 380 px: "8 of 9.6
-  forgiven", "no allowance"); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
+  not counted", "counted in full"; plain words since Dec 3, the first-hour review: "forgiven", "no allowance" and "not capped" before,
+  `ALLOWANCE_WORDS`); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
 - **50 v 50's scoring** (Eric, Oct 23; docs/decisions/2026-10-24-crowd-scoring.md; `CROWD_SCORING` in settings.ts, as
   `crowdScoring` in `CROWD_SETTINGS`, off in Classic; raids have their own, below; measured with Maia players in
   `reports/crowd-scoring.md`).
@@ -98,7 +99,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
   motion). A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
-  streak bonus" under your score, and "not capped · gave up a piece" after the allowance.
+  streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;
   `RAID_SCORING` in settings.ts, `RAID_SETTINGS.crowdScoring`; measured with Maia raids in `reports/raid-scoring.md`):

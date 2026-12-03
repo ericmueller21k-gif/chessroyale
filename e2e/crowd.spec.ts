@@ -87,7 +87,7 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
   }
 });
 
-test("the opening allowance on the reveal: a sound move off the engine's line is forgiven, said in one line at 320 px", async ({ browser }) => {
+test("the opening allowance on the reveal: a sound move off the engine's line isn't counted, said in plain words (Dec 3) in one line at 320 px", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   // The narrowest phone we support (320 px).
@@ -104,9 +104,10 @@ test("the opening allowance on the reveal: a sound move off the engine's line is
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [50] }).toBe("reveal");
   // Hold the reveal (solo moves on by a timer).
   await page.evaluate(() => clearTimeout((window as any).match.timer));
-  // (Nov 1: the reveal's one line; the allowance is a short number there: "8 forgiven".)
+  // (Nov 1: the reveal's one line; the allowance is a short number there: "8 not counted", plain words since Dec 3 (was "8 forgiven").)
   const line = page.locator(".poll-result .result-text");
-  await expect(line).toContainText(/ · \d+(\.\d)? forgiven$/);
+  await expect(line).toContainText(/ · \d+(\.\d)? not counted$/);
+  await expect(line).not.toContainText(/forgiven|allowance|capped/);
   const oneLine = () =>
     line.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -118,9 +119,9 @@ test("the opening allowance on the reveal: a sound move off the engine's line is
   // The widest notes a move can get (refused the allowance for material; partly forgiven on a loss of nearly 100): still
   // one line, on screen.
   const notes = [
-    [{ loss: 100, material: "missed" }, "no allowance"],
-    [{ loss: 100, material: "gave" }, "no allowance"],
-    [{ loss: 99.9, counted: 91.9 }, "8 forgiven"],
+    [{ loss: 100, material: "missed" }, "counted in full"],
+    [{ loss: 100, material: "gave" }, "counted in full"],
+    [{ loss: 99.9, counted: 91.9 }, "8 not counted"],
   ] as const;
   for (const [patch, words] of notes) {
     await page.evaluate((patch) => {
