@@ -151,11 +151,13 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
   `GET /api/xp` answers it. Ranked's own coins and Squads' placement coins are gone ([ranked.md](ranked.md), [squads.md](squads.md)).
 - **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; merged, erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
-- **The day streak** (Dec 3; `core/streak.ts`, `server/rewards.ts` `streakOp`, `STREAK` in settings; [decision](../decisions/2026-12-03-day-streak.md)): the XP days in a row
+- **The day streak** (Dec 3; `core/streak.ts`, `server/rewards.ts` `payStreak`, `STREAK` in settings; [decision](../decisions/2026-12-03-day-streak.md)): the XP days in a row
   with a `daily:` op, one miss in any 7 forgiven, two in a row end it; no table of its own. Day 3 of each week pays a crate key, day 7 a boss crate pick
-  (`streak:<day>:<ledger id>`, reason "streak"), in the daily reward's batch and guarded on that attempt's daily row, so never twice. `/api/me` sends
-  `streak` (today's and the longest; one read beside the others), the public profile `bestStreak`; the result's rewards `streak` (its day, key, pick).
-  Tests: `server/test/streak.test.ts`, `core/test/streak.test.ts`.
+  (`streak:<day>:<ledger id>`, reason "streak", one op a day), right after the game that paid that day's daily reward, so never twice. `/api/me` sends
+  `streak` (today's and the longest; one read beside the others), the public profile `bestStreak`; the result's rewards `streak` (its days, key, pick).
+  A day a game on one device's word paid (SOLO_PAY) counts, but its prize waits like its levels: games that earn coins pay those owed, oldest
+  first, `SOLO_PAY.waitingPerGame` a game (`payStreak`; the device card's `streak.wait`, via `streakWaiting`); only days from `STREAK.prizesFrom`
+  owe one ([decision](../decisions/2026-12-03-streak-prizes-wait.md)). Tests: `server/test/streak.test.ts`, `core/test/streak.test.ts`.
 - **The daily reward and level rewards** (Nov 9, phase 2; `server/rewards.ts`, decisions `2026-11-09-xp-phase2-*.md`): the XP day's first
   counted game with `XP.dailyMinMoves` (15) of your own moves (solo: also 3 minutes of the server's time) pays +200 XP ("Daily reward
   +200" in the box) and a Winter Crate, once a day (`daily:<day>:<ledger id>`), and a game pays at most one: its guard looks for a

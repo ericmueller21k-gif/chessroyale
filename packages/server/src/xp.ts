@@ -6,7 +6,7 @@ import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./le
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyDays, dailyOp, gameRewards, payLevels, payStreak, streakOp, streakWaiting, waitingLevels } from "./rewards.ts";
+import { dailyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -27,8 +27,8 @@ import { dailyDays, dailyOp, gameRewards, payLevels, payStreak, streakOp, streak
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
  * once per level; every 2nd level pays since Nov 20; those it reached and SOLO_PAY.waitingPerGame owed from before), except for a game whose
  * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no coins, and its levels and its day's streak prize stay owed for the next
- * games that earn coins). The day streak's prize (rewards.ts streakOp, Dec 3) goes in with the daily reward, and those owed after it
- * (payStreak). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
+ * games that earn coins). Then the day streak's prizes (rewards.ts payStreak, Dec 3): the day's whose daily reward it paid, and those owed.
+ * Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).
  * (Only types come from accounts.ts: it imports this file's helpers while it loads.)
  */
@@ -453,15 +453,6 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const coinsTried = coins0.none ? [] : coinOps(me, plan, coins0, coinDay, { won: g.win > 0 });
   const nonces = new Map<Op, string>();
   for (const op of [time, win, ...(daily ? [daily] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
-  // (The day streak's prize, Dec 3: beside the daily reward, guarded to go in only if this attempt's daily does. A failure to read the
-  // days leaves it owed, never costs the game's XP or the daily reward: payStreak pays it at a game that earns coins. A game on one
-  // device's word (SOLO_PAY.levelsWait) pays none: its day counts, and its prize waits as its levels do.)
-  const levelsWait = !!game.soloPay && SOLO_PAY.levelsWait;
-  if (daily && nonces.has(daily) && !levelsWait) {
-    const days = await dailyDays(sql, me.account).catch((e: unknown) => (console.error("streak days", e), null));
-    const prize = days ? streakOp(me, days, game.key, game.now, daily, nonces.get(daily)!) : null;
-    if (prize) nonces.set(prize, newId());
-  }
   // (Quests, phase 3: this game's progress and any quest it completes, in the same batch, after the win op: a win quest moves only if
   // the win's XP went in. A failure to read them costs the quests, never the game's XP.)
   const quests = game.quest
@@ -515,6 +506,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   // (A game whose pay rests on one device's word (SOLO_PAY.levelsWait, Dec 3) pays none: they stay owed, and the levels it reached that
   // owe something are told (`wait`), read as they stand, so a replay after a later game paid them tells none. Any other pays those it
   // reached and SOLO_PAY.waitingPerGame of those owed from before it: the review of #1204, S2.)
+  const levelsWait = !!game.soloPay && SOLO_PAY.levelsWait;
   const xpBefore = Math.max(0, (after?.xp ?? 0) - gained);
   let wait: Awaited<ReturnType<typeof waitingLevels>>;
   try {
@@ -523,8 +515,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   } catch (e) {
     console.error(levelsWait ? "waitingLevels" : "payLevels", e);
   }
-  // (The day streak's prizes follow the levels (Dec 3): a game on one device's word tells its day's prize as waiting; any other pays
-  // SOLO_PAY.waitingPerGame of those owed. Their own try: a failure leaves them owed.)
+  // (The day streak's prizes follow the levels (Dec 3): a game on one device's word tells its day's prize as waiting; any other pays its
+  // own day's and SOLO_PAY.waitingPerGame of those owed. Their own try: a failure leaves them owed, never costs the game's XP or daily.)
   let streakWait: Awaited<ReturnType<typeof streakWaiting>>;
   try {
     if (levelsWait) streakWait = await streakWaiting(sql, me, game.key);

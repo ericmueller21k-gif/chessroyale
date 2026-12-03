@@ -5495,7 +5495,7 @@ export const XP = {
  * in a row always end it.
  *   - `week`: the strip's days (1 to 7, then the next week's 1 to 7: day 8 is week 2's day 1).
  *   - `prizes`: what a day of the week pays besides the daily reward, every week: a crate key on day 3, a boss crate to choose on day 7.
- *     Paid by the server in the same batch as the daily reward and only with it, once a day (op `streak:<XP day>:<ledger id>`). A day
+ *     Paid by the server right after the game that paid that day's daily reward, once a day (op `streak:<XP day>:<ledger id>`). A day
  *     whose daily reward a game on one device's word paid (SOLO_PAY) still counts, but its prize waits as that game's levels do
  *     (SOLO_PAY.levelsWait): the games that earn coins pay those owed, oldest first, SOLO_PAY.waitingPerGame a game (server rewards.ts
  *     payStreak; docs/decisions/2026-12-03-streak-prizes-wait.md).

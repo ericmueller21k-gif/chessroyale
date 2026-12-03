@@ -13,7 +13,7 @@ vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRech
 
 /**
  * The day streak's prizes (Dec 3; Eric's pick "A": a crate key on day 3 and a boss crate to choose on day 7, every week; server
- * rewards.ts streakOp, xp.ts grantXp): paid by the server only, with the daily reward and only with it, once a day per account, never
+ * rewards.ts payStreak, xp.ts grantXp): paid by the server only, by the game that paid the daily reward, once a day per account, never
  * again on a replay, a second game, two games at once or a retry on another day; an account deleted and made again starts at day 1.
  */
 const T0 = Date.UTC(2026, 10, 9, 12, 0);

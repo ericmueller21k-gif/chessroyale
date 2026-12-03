@@ -23,12 +23,11 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
  *   - **The boss crate pick** (op `pick:<ledger id>:<request>`): one pick spent, the chosen live boss's crate into your boss crates
  *     (unopened, opened as any boss crate: no tokens, no key).
  *   - **The day streak's prize** (Dec 3; op `streak:<XP day>:<ledger id>`, reason "streak"; STREAK in settings.ts): a crate key on day
- *     3 of each week of the streak, a boss crate to choose on day 7. In the same batch as the daily reward, and only if that batch's
- *     attempt put the daily reward in (its guard: the daily op's row with this attempt's nonce), so it's paid once a day, never on a
- *     replay, a second game or a retry on another day. A day whose daily reward a game on one device's word paid (SOLO_PAY.levelsWait)
- *     still counts, but its prize waits, as its levels do: the games that earn coins pay those owed, oldest first, SOLO_PAY.waitingPerGame
- *     a game (payStreak), and the op is still its day's, so each pays once. The streak is read from the ledger's daily ops, this account's
- *     only: a deleted account's ledger id goes with it, so an account made again starts at day 1.
+ *     3 of each week of the streak, a boss crate to choose on day 7. Paid right after the game that paid that day's daily reward
+ *     (payStreak), one op a day, so never twice: not on a replay, a second game, two rooms at once or a retry on another day. A day whose
+ *     daily reward a game on one device's word paid (SOLO_PAY.levelsWait) still counts, but its prize waits, as its levels do: the games
+ *     that earn coins pay those owed, oldest first, SOLO_PAY.waitingPerGame a game. The streak is read from the ledger's daily ops, this
+ *     account's only: a deleted account's ledger id goes with it, so an account made again starts at day 1.
  *   - **Old crates** (the wallet's `crates`, Squads' placements' before Nov 9): turned into crates of XP.rewardCrate as the locker is
  *     read (`seriesFromWallet`), so every crate you hold has a series.
  */
@@ -100,29 +99,15 @@ function prizeLegs(me: LedgerAccount, p: { keys: number; bossPicks: number }, ga
 }
 
 /**
- * The streak's prize op for a game that would pay today's daily reward (`daily`, its op, put in by the attempt `nonce`): the day the
- * streak reaches with today (from the days paid before today: `days`), and that day's prize. Null: that day pays nothing more. Its guard
- * makes it go in only beside the daily reward this very attempt writes (a replay's or a second game's daily is refused, and so is this).
+ * Which day of the streak the XP day `at` (its start) is when it pays the daily reward, from the XP days that paid it (with `at` or
+ * without: only those before it count). A set of day starts, built once, for many days.
  */
-export function streakOp(me: LedgerAccount, days: readonly number[], game: string, now: number, daily: Op, nonce: string): Op | null {
-  const today = xpDayStart(now);
-  const legs = prizeLegs(me, streakPrize(streakDayAt(days, today)), game);
-  if (!legs.length) return null;
-  return {
-    id: streakOpId(today, me.account),
-    reason: "streak",
-    now,
-    when: cond("EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0 AND nonce = ?)", daily.id, nonce),
-    legs,
-  };
+export function streakDayAt(days: readonly number[] | ReadonlySet<number>, at: number): number {
+  const s = dayStreak(days, at);
+  return s.today ? s.days : s.days + 1;
 }
 
-/** Which day of the streak the XP day `at` (its start) is when it pays the daily reward, from the XP days that paid it before. */
-export const streakDayAt = (days: readonly number[], at: number): number =>
-  dayStreak(
-    days.filter((d) => d < at),
-    at,
-  ).days + 1;
+const DAY = 86_400_000;
 
 /** A streak prize owed: the XP day (its start) that earned it, its day of the streak, and what it pays. */
 export interface StreakOwed {
@@ -135,14 +120,17 @@ export interface StreakOwed {
 /**
  * The streak prizes owed, oldest first (SOLO_PAY.levelsWait, Dec 3): every XP day since the prizes began (STREAK.prizesFrom) that paid
  * the daily reward, whose day of the streak pays a prize, with no prize op of its own (`paid`: those days). A day a game that earns coins
- * paid has its prize already (streakOp, in the daily's batch); one only a game on a device's word paid left it owed. Pure.
+ * paid has its prize already (payStreak, right after it); one only a game on a device's word paid left it owed. Pure.
  */
 export function streakOwed(daily: readonly number[], paid: ReadonlySet<number>): StreakOwed[] {
-  const days = [...new Set(daily)].sort((a, b) => a - b);
+  const set = new Set(daily);
   const owed: StreakOwed[] = [];
-  for (const at of days) {
+  // (A day after one played is its next day of the streak: only a day after a gap walks back.)
+  let prev = { at: Number.NaN, day: 0 };
+  for (const at of [...set].sort((a, b) => a - b)) {
+    const day = at - DAY === prev.at ? prev.day + 1 : streakDayAt(set, at);
+    prev = { at, day };
     if (at < STREAK.prizesFrom || paid.has(at)) continue;
-    const day = streakDayAt(days, at);
     const p = streakPrize(day);
     if (p.keys || p.bossPicks) owed.push({ at, day, ...p });
   }
@@ -171,18 +159,26 @@ async function streakLedger(sql: Sql, account: string): Promise<{ daily: Map<num
 const ownDay = (daily: ReadonlyMap<number, string>, game: string) => [...daily].find(([, source]) => source === game)?.[0];
 
 /**
- * Pays the streak prizes that waited (SOLO_PAY.levelsWait, Dec 3), at a game that earns coins: the oldest owed (streakOwed), at most
- * SOLO_PAY.waitingPerGame a game, less those this game paid already (a replay pays nothing more). Each is its day's op
- * (`streak:<XP day>:<ledger id>`), so a race or a retry pays it once, and its legs name this game, so its result answers it. One read;
- * a batch only when one is owed.
+ * Pays the day streak's prizes (Dec 3) after a game that earns coins: its own day's (the day whose daily reward it paid), and up to
+ * SOLO_PAY.waitingPerGame of those that waited (a day only a game on a device's word paid: SOLO_PAY.levelsWait; streakOwed), oldest
+ * first, less those this game paid already. Each is its day's op (`streak:<XP day>:<ledger id>`, guarded on that day's daily reward), so
+ * a replay, a second game, two rooms at once or a retry on another day pay it once, and its legs name the game paying it, so that game's
+ * result answers it. One read, and a batch only when one is owed. A failure leaves them owed: the next game that earns coins pays them.
  */
 export async function payStreak(sql: Sql, me: LedgerAccount, game: string, now: number): Promise<void> {
   const { daily, prizes } = await streakLedger(sql, me.account);
   const own = ownDay(daily, game);
+  const days = [...daily.keys()];
+  const pay: StreakOwed[] = [];
+  // (Its own day's: today's, or a day since the prizes began for a game granted again later.)
+  if (own !== undefined && !prizes.has(own) && (own === xpDayStart(now) || own >= STREAK.prizesFrom)) {
+    const day = streakDayAt(days, own);
+    const p = streakPrize(day);
+    if (p.keys || p.bossPicks) pay.push({ at: own, day, ...p });
+  }
   const limit = SOLO_PAY.waitingPerGame - [...prizes].filter(([at, source]) => source === game && at !== own).length;
-  if (limit <= 0) return;
-  const owed = streakOwed([...daily.keys()], new Set(prizes.keys())).slice(0, limit);
-  const ops: Op[] = owed.map((o) => ({
+  if (limit > 0) pay.push(...streakOwed(days, new Set(prizes.keys())).filter((o) => o.at !== own).slice(0, limit));
+  const ops: Op[] = pay.map((o) => ({
     id: streakOpId(o.at, me.account),
     reason: "streak",
     now,

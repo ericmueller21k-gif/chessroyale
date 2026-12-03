@@ -23,9 +23,12 @@ export interface Streak {
 
 const DAY = 86_400_000;
 
-/** The streak at `now`, from the XP days (their start, xpDayStart) that paid the daily reward, in any order. */
-export function dayStreak(paidDays: readonly number[], now: number): Streak {
-  const paid = new Set(paidDays.map((d) => xpDayStart(d)));
+/**
+ * The streak at `now`, from the XP days that paid the daily reward, in any order: times in them (a list), or their starts (xpDayStart)
+ * as a set, which a caller asking about many days builds once. Only days up to `now` are read.
+ */
+export function dayStreak(paidDays: readonly number[] | ReadonlySet<number>, now: number): Streak {
+  const paid: ReadonlySet<number> = paidDays instanceof Set ? paidDays : new Set((paidDays as readonly number[]).map((d) => xpDayStart(d)));
   const today = xpDayStart(now);
   const todayPaid = paid.has(today);
   let days = 0;
@@ -59,10 +62,15 @@ export function dayStreak(paidDays: readonly number[], now: number): Streak {
 
 /** The longest streak in these XP days (by the same rule as dayStreak: one miss in any STREAK.week days forgiven), up to `now`. */
 export function bestStreak(paidDays: readonly number[], now: number): number {
-  const days = [...new Set(paidDays.map((d) => xpDayStart(d)))].filter((d) => d <= now).sort((a, b) => a - b);
+  const set = new Set(paidDays.map((d) => xpDayStart(d)));
   let best = 0;
-  // (Each paid day as the streak's last: its count is dayStreak's on that day. One pass a day, each walking back: a few hundred days at most.)
-  for (const d of days) best = Math.max(best, dayStreak(days, d).days);
+  // (Each paid day as the streak's last: its count is dayStreak's on that day, one more than the day before's when that was played, so
+  // only a day after a gap walks back.)
+  let prev = { at: Number.NaN, days: 0 };
+  for (const d of [...set].filter((x) => x <= now).sort((a, b) => a - b)) {
+    prev = { at: d, days: d - DAY === prev.at ? prev.days + 1 : dayStreak(set, d).days };
+    best = Math.max(best, prev.days);
+  }
   return best;
 }
 
