@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -482,8 +482,8 @@ test("Babur's pump on a phone at 390 × 844 and 428 × 777: 68 × 72 at the room
     const bar = (await page.locator(".boss-bar").boundingBox())!;
     const room = (await page.locator(".boss-prop").boundingBox())!;
     const status = (await page.locator(".boss-next").boundingBox())!;
-    expect(pump.width, `${w} wide: the pump's width`).toBe(68);
-    expect(pump.height, `${w} wide: the pump's height`).toBe(72);
+    expectSameBoxes(pump.width, 68, `${w} wide: the pump's width`);
+    expectSameBoxes(pump.height, 72, `${w} wide: the pump's height`);
     expect(pump.y + pump.height, `${w} wide: inside the bar`).toBeLessThanOrEqual(bar.y + bar.height + 1);
     expect(pump.y, `${w} wide: inside the bar, top`).toBeGreaterThanOrEqual(bar.y);
     expect(room.x + room.width - (pump.x + pump.width), `${w} wide: at the room's right end`).toBeLessThan(6);

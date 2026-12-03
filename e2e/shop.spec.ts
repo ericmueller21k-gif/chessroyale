@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, presentItems, shopPrice } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady } from "./helpers.ts";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -1653,7 +1653,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect(got.getByRole("button")).toHaveText(["Open now", "Later"]);
   for (const b of await got.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // (Over the card, which keeps its size and place under it.)
-  expect((await crate.boundingBox())!).toEqual(before);
+  expectSameBoxes((await crate.boundingBox())!, before);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-got-${test.info().project.name}.png` });
   // Later: the pop-up closes, the card stays open; the crate is in the inventory, unopened.
   await got.getByRole("button", { name: "Later" }).click();
@@ -1687,7 +1687,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect.poll(() => page.evaluate(() => (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? 0)).toBeGreaterThan(frames.at(-1)!.room!);
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("You have 5 Boingo tokens and 0 crate keys.");
-  expect((await crate.boundingBox())!).toEqual(before);
+  expectSameBoxes((await crate.boundingBox())!, before);
 
   // 3. Buying again still works after Open now; Escape is Later (the card stays).
   await byTokens.click();
@@ -2151,7 +2151,7 @@ test("a locker tap shows its pick before the save answers, with \"Updating your 
   await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
   await expect(worn).toHaveCount(1);
   await expect(line).toHaveText("Updating your look…");
-  expect(await line.boundingBox()).toEqual(place);
+  expectSameBoxes(await line.boundingBox(), place);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/locker-updating-${test.info().project.name}.png` });
   release();
   await expect(line).toHaveText("");
@@ -2184,7 +2184,7 @@ test("a locker tap shows its pick before the save answers, with \"Updating your 
   await expect(line).toHaveText("Not saved: your last look is back.");
   await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
   await expect(worn).toHaveCount(1);
-  expect(await line.boundingBox()).toEqual(place);
+  expectSameBoxes(await line.boundingBox(), place);
 });
 
 /**

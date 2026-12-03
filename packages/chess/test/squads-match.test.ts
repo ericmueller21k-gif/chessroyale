@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SQUADS, mulberry32, type SquadsSettings } from "@chessroyale/core";
-import { START_FEN, gameEnd, inCheck, legalMoves, type Opening } from "../src/index.ts";
+import { SQUADS, TIMEOUT_MOVE, mulberry32, timeoutRandom, type SquadsSettings } from "@chessroyale/core";
+import { START_FEN, gameEnd, inCheck, legalMoves, timeoutChoices, type Opening } from "../src/index.ts";
 import {
   NO_INPUTS,
   allowsMateInOne,
@@ -336,6 +336,70 @@ describe("Squads team clock: draining", () => {
     expect(a.timeouts).toEqual([]);
     expect(a.match.banks[0]).toBe(BANK - (CEILING - DELAY));
     expect(halfDuties({ ...m, capMs: 60_000 }).duties[0]!.deadlineMs).toBe(60_000);
+  });
+
+  it("a missed move is the timeout move (TIMEOUT_MOVE; Eric, Dec 2: safe, never a strong one; a random legal move until then): here the only move that doesn't allow mate in one", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const out = resolveHalf(relay(Array(4).fill(MERCY), { seed }), NO_INPUTS);
+      expect(ofKind(out.events, "relay").map((e) => [e.missed, e.move])).toEqual(Array(4).fill([true, "a3c2"]));
+    }
+  });
+
+  it("the timeout limit (Eric, Dec 3): your first two misses in a match get the safe move, every one after a legal move at random; Relay and Pairs; counted in the match, seeded", () => {
+    const run = (format: "relay" | "pairs", seed: number) => {
+      let m = format === "relay" ? relay(undefined, { seed }) : pairs(undefined, { seed });
+      const counts: Record<string, number> = {};
+      let random = 0;
+      for (let h = 0; h < 10 && !m.result; h++) {
+        const before = m;
+        const out = resolveHalf(m, NO_INPUTS);
+        for (const e of out.events) {
+          if (e.kind !== "relay" && e.kind !== "pair") continue;
+          const b = before.boards[e.board]!;
+          const safe = timeoutChoices(b.fen, legalMoves(b.fen), [], TIMEOUT_MOVE, { lastTo: b.moves.at(-1)?.slice(2, 4) ?? null });
+          const slots = e.kind === "relay" ? [{ player: e.player, move: e.move, any: !!e.anyMove }] : e.players.map((player, i) => ({ player, move: e.picks[i]!, any: !!e.anyMove?.[i] }));
+          for (const x of slots) {
+            counts[x.player] = (counts[x.player] ?? 0) + 1;
+            expect(x.any, `${x.player}'s miss ${counts[x.player]}`).toBe(timeoutRandom(counts[x.player]!));
+            if (!x.any) expect(safe).toContain(x.move);
+            else {
+              expect(legalMoves(b.fen)).toContain(x.move);
+              random++;
+            }
+          }
+        }
+        m = out.match;
+      }
+      expect(m.misses).toEqual(counts);
+      return { m, random };
+    };
+    for (const format of ["relay", "pairs"] as const) {
+      let random = 0;
+      for (const seed of [1, 2, 3]) {
+        const a = run(format, seed);
+        random += a.random;
+        expect(run(format, seed).m).toEqual(a.m);
+      }
+      expect(random, format).toBeGreaterThan(0);
+    }
+  });
+
+  it("a missed move takes back a piece the other side just took (the timeout move's recapture, by the board's last move)", () => {
+    // (4...Bxf3: White must take back on f3, by the queen or the g-pawn, or be a piece down.)
+    const fen = "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5";
+    const played = new Set<string>();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const m = relay(Array(4).fill(fen), { seed });
+      const out = resolveHalf({ ...m, boards: m.boards.map((b) => ({ ...b, moves: ["g4f3"] })) }, NO_INPUTS);
+      for (const e of ofKind(out.events, "relay")) {
+        expect(e.missed).toBe(true);
+        expect(["d1f3", "g2f3"]).toContain(e.move);
+        played.add(e.move);
+      }
+      // (Without the last move the board can't tell, and a safe move at random may leave the piece.)
+      for (const e of ofKind(resolveHalf(m, NO_INPUTS).events, "relay")) played.add(e.move);
+    }
+    expect([...played].some((mv) => mv !== "d1f3" && mv !== "g2f3")).toBe(true);
   });
 
   it("an increment (a setting) is credited for each move made in time, not for a miss", () => {

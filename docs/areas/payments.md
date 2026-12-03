@@ -8,7 +8,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 - **The coin pop-up** (PR 7, Dec 2, made a pop-up the same day: [2026-12-02-coin-screen.md](../decisions/2026-12-02-coin-screen.md),
   [2026-12-02-coin-shop-popup.md](../decisions/2026-12-02-coin-shop-popup.md); `screens/Coins.tsx` `CoinsPopup`, the app's `payments.ts`):
   the shop's coin count opens it over the shop, most of the screen, in the crate room's blue (light mode too), a layer (`PageLayer`): its ✕,
-  Escape, a tap outside and the back gesture close it. A heads-up comes first at every visit until its "Don't show this again" is ticked
+  Escape, a tap outside and the back gesture close it. While it's open the page under it doesn't scroll (`html:has(.coins-scrim)`), and on
+  the upright tablet the whole pop-up, its moments with it, is the phone's card zoomed by `--tz` (Dec 2,
+  [2026-12-02-coin-headsup-centered.md](../decisions/2026-12-02-coin-headsup-centered.md)). A heads-up comes first at every visit until its "Don't show this again" is ticked
   (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then your coins, one Play to earn line, the line box, the
   packs as cards (each "or about N games of play"; **Best value** on the pack with the most coins per dollar among those on sale and a
   "+N%" chip against the pack giving the fewest, both computed: `bestValue`, `morePercent`; no "Most popular" until real sales give it a

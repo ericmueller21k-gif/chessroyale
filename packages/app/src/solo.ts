@@ -710,15 +710,20 @@ export class SoloMatch implements GameView {
   }
 
   /**
-   * Crowd 50 v 50: removed for being away (more misses in the game than CrowdMisses allows): as resigning, the match
-   * stops here, a loss, out in the last place still open; the results say why ("Removed for being away").
+   * Removed for being away (the runner's awayOut): Crowd 50 v 50, more misses in the game than CrowdMisses allows; a battle
+   * against Dash on a time bank, more of his flags than that (the timeout limit, Eric, Dec 3). As resigning, the match stops
+   * here, a loss, out in the last place still open (Boss alone: the boss won; a tower floor: left, as a resign); the results say
+   * why ("Removed for being away").
    */
   private removeAway() {
+    if (this.tower && this.runner?.boss) this.tower.done("left", this.runner.boss.crowdMoves);
+    const boss = !!this.runner.boss;
+    const alone = this.alone;
     this.halt();
     resetKingSpeech();
     bossVoice.reset();
     const placement = this.runner.retire(HUMAN);
-    this.phase = { kind: "results", placement, winner: "", youWon: false, left: { how: "afk", misses: this.you.misses ?? 0 } };
+    this.phase = { kind: "results", placement, winner: "", youWon: false, left: { how: "afk", misses: this.you.misses ?? 0 }, ...(boss && alone ? { bossResult: "boss" as const } : {}) };
     this.emit();
   }
 

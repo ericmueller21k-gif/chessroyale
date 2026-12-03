@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { VOTE_RESET } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, soloFromHome, test } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const centre = async (p: Page, sel: string, nth = 0) => {
@@ -29,7 +29,7 @@ async function expectLeftToRight(p: Page) {
 }
 const boardBox = async (p: Page) => {
   const r = (await p.locator(".board-wrap").first().boundingBox())!;
-  return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+  return [r.x, r.y, r.width, r.height];
 };
 
 /** A real finger on a phone (CDP touch events, as the phone sends them), or a mouse on a computer. */
@@ -238,7 +238,7 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
   expect(startPieces).toBeGreaterThanOrEqual(24);
   await expect(page.locator(BOARD_SEL.piece)).toHaveCount(startPieces);
   await expect(page.locator(".vote-pawn")).toHaveCount(0);
-  expect(await boardBox(page)).toEqual(voteBoard);
+  expectSameBoxes(await boardBox(page), voteBoard);
   // The clock is the voted time control's cap: Bullet 10 s, Blitz 15 s, Rapid 20 s.
   const clock = await page.evaluate(() => (window as any).match.runner.moveClock());
   expect([10, 15, 20]).toContain(clock);

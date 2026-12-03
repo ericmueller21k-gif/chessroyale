@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { fusionOptions } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, pickMove, test, bossAloneFromHome, watchFor } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, pickMove, test, bossAloneFromHome, watchFor, expectSameBoxes } from "./helpers.ts";
 import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./boss-battle.ts";
 
 /**
@@ -362,7 +362,7 @@ test("Alfil's tile and stage, and his figure by the board: whole on a phone (320
   await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
   const char = page.locator(phone ? ".boss-char.place-bar" : ".boss-char.place-side");
   await expect(char).toBeVisible();
-  if (phone) expect((await char.boundingBox())!.width).toBe(58);
+  if (phone) expectSameBoxes((await char.boundingBox())!.width, 58);
   const sprite = (await char.locator("canvas").boundingBox())!;
   const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
   const vw = page.viewportSize()!.width;
