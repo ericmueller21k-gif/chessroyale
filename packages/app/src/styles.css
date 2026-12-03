@@ -6994,8 +6994,8 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 
 /*
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the special offer's dark-and-gold banner, then
- * the cards (2 a row on a phone, the page scrolls; 4 a row on a computer), each with its price pill; the beta discount's red ribbon
- * on every one, the limited items' gold clock in the corner. The banner and the gold are the same in light and dark (the offer's own
+ * the cards (2 a row on a phone, the page scrolls; 4 a row on a computer), each with its price pill; a discount's red ribbon
+ * on every one while SHOP.discount is on, a limited item's gold clock in the corner (neither since Dec 3). The banner and the gold are the same in light and dark (the offer's own
  * look); the cards are the page's surface.
  */
 .shop-line {
@@ -7262,6 +7262,24 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .shop-pop p {
   margin: 0;
   font-weight: 600;
+}
+/*
+ * The Crate Key's buy (Dec 3): its words change in place (ask, short, bought, refused), so they sit in a two-line box, centered, and its
+ * two buttons keep their width as their labels change: the pop-up never changes size.
+ */
+.shop-pop-key p {
+  display: grid;
+  place-items: center;
+  min-height: 2.8em;
+  line-height: 1.4;
+}
+.shop-pop-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.shop-pop-buttons .btn {
+  min-width: 118px;
 }
 .boss-crate-art {
   position: relative;

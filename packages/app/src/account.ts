@@ -759,6 +759,22 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
   return { won: r.won === true, ...(r.won === true && r.crate ? { crate: r.crate } : {}), boss: r.boss, ...(r.again ? { again: true } : {}) };
 }
 
+/**
+ * Buys one crate key for coins (Dec 3, the Shop's Crate Key card; server accounts.ts buyKey), once (postOnce: a retry after a failure on
+ * the way sends the same request id, and the server buys it once). Your coins and keys come back with it. Throws the server's line: short
+ * of coins (status 402, "You need 100 coins. You have 40.", and your coins are read again so the count matches it), the shop resting, or
+ * "That didn't go through. Try again.".
+ */
+export async function buyCrateKey(): Promise<void> {
+  try {
+    const r = await postOnce<{ shop: ShopState; locker: Locker }>("/api/shop/key", {});
+    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
+  } catch (e) {
+    if ((e as { status?: number }).status === 402) void refreshProfile().catch(() => undefined);
+    throw e;
+  }
+}
+
 /** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
 
