@@ -3,20 +3,32 @@ import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
 import { accountOf, countryOf, isSignedIn, type WaitUntil } from "./api.ts";
 import { ADMIN_TABS, adminPage, adminSession, esc, isAdmin, staleAdmin, when } from "./admin.ts";
 import {
+  ADMIN_RESULTS,
   checkIn,
   comeBack,
-  decidePrize,
-  ensureEvents,
+  currentEvents,
+  disqualify,
+  entriesOf,
   eventRow,
   eventsList,
+  gamesOf,
   logEvent,
   openChest,
+  openGames,
   pagePublic,
   pastEvents,
   pointsOf,
+  prizeChangeRefusal,
   register,
   refusalFor,
+  removePlayer,
   seenPrizes,
+  setBoardResult,
+  cardOf,
+  signOff,
+  signOffFacts,
+  signUpAtFor,
+  undoDisqualify,
   unregister,
   withdraw,
   youIn,
@@ -47,6 +59,8 @@ const PAGE_KEEP = { live: 3_000, idle: 20_000 };
 const pages = new Map<string, { at: number; v: Awaited<ReturnType<typeof pagePublic>> }>();
 let featuredKept: { at: number; v: CupFeatured | null } | null = null;
 let pastKept: { at: number; v: Awaited<ReturnType<typeof pastEvents>> } | null = null;
+/** The list's events with their counts (events.ts currentEvents), kept as a page's public part is: every entrant asks every few seconds. */
+let listKept: { at: number; v: Awaited<ReturnType<typeof currentEvents>> } | null = null;
 
 /** The request's country; a test server (TEST_SWITCHES) with none counts as the US (a local run has no Cloudflare country). */
 const countryFor = (request: Request, env: Env) => countryOf(request) ?? (env.TEST_SWITCHES === "1" ? "US" : null);
@@ -72,7 +86,9 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   const paused = isPaused(env, "events");
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/api/events" && request.method === "GET") {
-    const list = await eventsList(sql, me, countryFor(request, env), now, paused);
+    const keep = listKept?.v.some((e) => e.status === "running") ? PAGE_KEEP.live : PAGE_KEEP.idle;
+    if (!listKept || now - listKept.at >= keep) listKept = { at: now, v: await currentEvents(sql, now) };
+    const list = await eventsList(sql, me, countryFor(request, env), now, paused, listKept.v);
     return json({ ...list, events: list.events.map(counted) });
   }
   if (path === "/api/events/past" && request.method === "GET") {
@@ -96,6 +112,7 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   const wake = path.match(/^\/api\/events\/(wc-\d{4}-\d{2}-\d{2})\/wake$/);
   if (wake && request.method === "POST" && env.TEST_SWITCHES === "1") {
     pages.delete(wake[1]!);
+    listKept = null;
     if (env.EVENTS) await env.EVENTS.get(env.EVENTS.idFromName(wake[1]!)).wake(wake[1]!);
     return json({ ok: true });
   }
@@ -106,6 +123,7 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   if (!m[2] || request.method !== "POST") return json({ message: "Not found" }, 404);
   if (!me) return json({ message: WEEKLY_CUP_TEXT.guest }, 401);
   pages.delete(id);
+  listKept = null;
   switch (m[2]) {
     case "register": {
       if (paused) return json({ ok: false, message: WEEKLY_CUP_TEXT.paused }, 503);
@@ -127,7 +145,6 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
 /** The event's page: its public part (kept a few seconds), you in it and why you can't sign up. */
 async function page(sql: Sql, id: string, me: User | null, country: string | null, now: number, paused: boolean): Promise<CupPage | { message: string }> {
   if (cupStart(id) === null) return { message: "No such event." };
-  await ensureEvents(sql, now);
   const ev = await eventRow(sql, id);
   if (!ev) return { message: "No such event." };
   const kept = pages.get(id);
@@ -186,20 +203,27 @@ async function wakeEvent(env: Env, id: string) {
 }
 
 /**
- * /admin/events (admins only): this week's and next week's events with their controls (cancel with a line players read, move the start,
- * one event's prize table, pause or resume pairing, end early with no prizes), every prize held or waiting for a person (Pay, Hold,
- * Disqualify) and the last five weeks' paid ones (Disqualify), each linking to the player's fair-play case. Every action that changed
- * something is logged (event_log).
+ * /admin/events (admins only; the Weekly Cup audit's first change, look then pay):
+ *   - **Waiting for sign-off:** each finished event with what the person deciding needs (the field's size, games played against forfeits
+ *     and their lengths, and each prize's player: age, rated games, fair play, reports, their games, devices shared with other entrants),
+ *     Disqualify on each prize and Undo on each disqualified player, and Sign off and pay all (greyed while fair play's checks run). Nothing
+ *     is paid before it.
+ *   - **This week and next:** each event's controls (cancel with a line players read, move the start, one event's prize table, pause or
+ *     resume pairing, end early with no prizes); while one runs, set a board's result, remove a player, disqualify, undo.
+ *   - **Signed off:** the last five weeks' paid prizes, each with Disqualify (the prizes are final: places move up for the record), and
+ *     the disqualified with Undo.
+ * Every action that changed something is logged (event_log); a refused one says why at the top of the page.
  */
 async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: User, now: number): Promise<Response> {
   const by = `admin:${me.email}`;
-  const m = url.pathname.match(/^\/admin\/events\/(wc-\d{4}-\d{2}-\d{2})\/(cancel|move|prizes|pause|resume|end|pay|hold|disqualify)$/);
+  const m = url.pathname.match(/^\/admin\/events\/(wc-\d{4}-\d{2}-\d{2})\/(cancel|move|prizes|pause|resume|end|signoff|disqualify|undo|result|remove)$/);
   if (m && request.method === "POST") {
     const id = m[1]!;
     const form = await request.formData().catch(() => new FormData());
     const f = (k: string) => String(form.get(k) ?? "").trim();
     const ev = await eventRow(sql, id);
     if (!ev) return new Response("No such event", { status: 404 });
+    let said: string | undefined;
     switch (m[2]) {
       case "cancel":
         // (Logged only when it changed the event: one that finished first stays as it is.)
@@ -220,9 +244,11 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
           .split(/[\s,]+/)
           .filter(Boolean)
           .map(Number);
-        const ok = list.length >= 1 && list.length <= 16 && list.every((x) => Number.isInteger(x) && x > 0);
-        await sql.run("UPDATE events SET prizes = ?, updated_at = ? WHERE id = ? AND status = 'scheduled'", ok ? JSON.stringify(list) : null, now, id);
-        await logEvent(sql, id, by, "prizes", ok ? list.join(",") : "settings", now);
+        const table = list.length ? list : null;
+        said = prizeChangeRefusal(ev, table, now) ?? undefined;
+        if (said) break;
+        if (await sql.first("UPDATE events SET prizes = ?, updated_at = ? WHERE id = ? AND status = 'scheduled' RETURNING id", table ? JSON.stringify(table) : null, now, id))
+          await logEvent(sql, id, by, "prizes", table ? table.join(",") : "settings", now);
         break;
       }
       case "pause":
@@ -235,56 +261,140 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         if (await sql.first("UPDATE events SET status = 'cancelled', note = ?, updated_at = ? WHERE id = ? AND status = 'running' RETURNING id", f("note").slice(0, 200) || WEEKLY_CUP_TEXT.cancelled, now, id))
           await logEvent(sql, id, by, "end early", f("note"), now);
         break;
-      default:
-        await decidePrize(sql, id, f("user"), m[2] as "pay" | "hold" | "disqualify", by, now, f("note"));
+      case "signoff":
+        // (The prizes on the card the person read: paid only if they're still the ones waiting. The review's S1.)
+        said = (await signOff(sql, id, by, now, f("prizes"))).message;
+        break;
+      case "disqualify":
+        said = (await disqualify(sql, id, f("user"), by, now, f("note"))).message;
+        break;
+      case "undo":
+        said = (await undoDisqualify(sql, id, f("user"), by, now)).message;
+        break;
+      case "result": {
+        const [round, board] = f("board").split(":").map(Number);
+        said = (await setBoardResult(sql, id, round ?? 0, board ?? 0, f("result"), by, now)).message;
+        await wakeEvent(env, id);
+        break;
+      }
+      case "remove":
+        said = (await removePlayer(sql, id, f("user"), by, now, f("note"))).message;
+        await wakeEvent(env, id);
+        break;
     }
     pages.delete(id);
-    return Response.redirect(new URL("/admin/events", url).toString(), 303);
+    listKept = null;
+    const back = new URL("/admin/events", url);
+    if (said) back.searchParams.set("said", said.slice(0, 200));
+    return Response.redirect(back.toString(), 303);
   }
   if (url.pathname !== "/admin/events" || request.method !== "GET") return new Response("Not found", { status: 404 });
-  await ensureEvents(sql, now);
-  const events = await sql.all<EventRow>("SELECT * FROM events WHERE starts_at >= ? ORDER BY starts_at LIMIT 4", now - 8 * 86_400_000);
-  const prizes = await sql.all<PayoutRow & { name: string | null; starts_at: number }>(
-    `SELECT p.*, e.name, v.starts_at FROM event_payouts p JOIN events v ON v.id = p.event_id LEFT JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id
-     WHERE p.status IN ('held', 'person') ORDER BY v.starts_at DESC, p.place`,
-  );
-  // (Prizes paid in the last few weeks: a cheat found after the payout is disqualified from here; places and prizes are worked out again.)
-  const paidRows = await sql.all<PayoutRow & { name: string | null }>(
-    `SELECT p.*, e.name FROM event_payouts p JOIN events v ON v.id = p.event_id LEFT JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id
-     WHERE p.status = 'paid' AND v.starts_at >= ? ORDER BY v.starts_at DESC, p.place`,
-    now - 35 * 86_400_000,
-  );
-  const coinsCell = (p: PayoutRow) => `${p.coins.toLocaleString("en-US")}${p.paid_coins && p.paid_coins < p.coins ? ` (${p.paid_coins.toLocaleString("en-US")} paid)` : ""}`;
   const ny = (t: number) => new Intl.DateTimeFormat("en-US", { timeZone: WEEKLY_CUP.schedule.zone, dateStyle: "medium", timeStyle: "short" }).format(t);
-  const evRows = events
-    .map(
-      (e) => `<div class="card"><b>${esc(e.id)}</b> · <span class="pill">${esc(e.status)}</span>${e.paused ? ' <span class="pill review">pairing paused</span>' : ""} · starts ${esc(ny(e.starts_at))} New York (${esc(when(e.starts_at))} UTC)
-  · round ${e.round}/${e.rounds ?? "?"}${e.note ? ` · <span class="muted">${esc(e.note)}</span>` : ""}
-  <form class="row" method="post" action="/admin/events/${e.id}/cancel" data-confirm="Cancel ${esc(e.id)}? Players see the line."><input type="text" name="note" placeholder="Line players read (Cancelled this week…)"><button class="ban">Cancel</button></form>
-  <form class="row" method="post" action="/admin/events/${e.id}/move"><input type="text" name="at" placeholder="New start, UTC: 2026-12-05T19:00"><button>Move</button></form>
-  <form class="row" method="post" action="/admin/events/${e.id}/prizes"><input type="text" name="prizes" placeholder="Prize table for this event (blank: the settings'): ${esc(WEEKLY_CUP.prizes.join(", "))}" value="${esc(e.prizes ? (JSON.parse(e.prizes) as number[]).join(", ") : "")}"><button>Set prizes</button></form>
-  <form class="row" method="post" action="/admin/events/${e.id}/${e.paused ? "resume" : "pause"}"><button>${e.paused ? "Resume pairing" : "Pause pairing"}</button></form>
-  <form class="row" method="post" action="/admin/events/${e.id}/end" data-confirm="End ${esc(e.id)} now with no prizes?"><input type="text" name="note" placeholder="Line players read"><button class="ban">End early (no prizes)</button></form></div>`,
+  const coins = (n: number) => n.toLocaleString("en-US");
+  const player = (uid: string, name: string) => `<a href="/admin/fairplay/case/${esc(uid)}">${esc(name)}</a>`;
+  const userForm = (id: string, action: string, uid: string, label: string, cls: string, confirm: string, note = true) =>
+    `<form class="row" method="post" action="/admin/events/${esc(id)}/${action}" data-confirm="${esc(confirm)}"><input type="hidden" name="user" value="${esc(uid)}">${note ? '<input type="text" name="note" placeholder="Why">' : ""}<button class="${cls}">${label}</button></form>`;
+  const struckList = (id: string, struck: { userId: string; name: string }[]) =>
+    struck.length ? `<p><b>Disqualified:</b></p>${struck.map((s) => `<div class="row">${player(s.userId, s.name)} ${userForm(id, "undo", s.userId, "Undo disqualification", "", `Undo ${s.name}'s disqualification? Places and prizes are worked out again.`, false)}</div>`).join("")}` : "";
+
+  // Waiting for sign-off: every finished event not signed off yet.
+  const checking = await sql.all<EventRow>("SELECT * FROM events WHERE status = 'checking' ORDER BY starts_at");
+  const signOffCards = (
+    await Promise.all(
+      checking.map(async (ev) => {
+        const f = await signOffFacts(sql, ev, now);
+        const total = f.prizes.reduce((a, x) => a + x.p.coins, 0);
+        // (What Sign off pays: the checked prizes, as this card shows them.)
+        const toPay = f.prizes.filter((x) => x.p.status === "checked").map((x) => x.p);
+        const rows = f.prizes
+          .map((x) => {
+            const flags = [
+              x.p.status === "held" ? "checks running" : (x.p.why ?? "checked"),
+              x.fairPlay ? `fair play: ${x.fairPlay}` : "",
+              x.linked ? "linked to a pooled account" : "",
+              x.reported ? `reported ${x.reported}× in this event` : "",
+            ].filter(Boolean);
+            const gamesCell = x.games.map((g) => `R${g.round} ${g.result} ${esc(g.opponent)}${g.plies !== null ? ` (${g.plies})` : g.reason ? ` (${esc(g.reason)})` : ""}`).join("<br>");
+            const sharedCell = [x.sharedPaid.length ? `<b>paid: ${x.sharedPaid.map(esc).join(", ")}</b>` : "", x.sharedField ? `${x.sharedField} other entrant${x.sharedField === 1 ? "" : "s"}` : ""].filter(Boolean).join("<br>") || "none";
+            return `<tr><td>${x.p.place}</td><td>${player(x.p.user_id, x.name)}</td><td>${coins(x.p.coins)}</td><td>${x.p.chest ? "yes" : ""}</td><td class="wrap">${esc(flags.join("; "))}</td>
+  <td>${x.ageDays ?? "?"} days, ${x.rated} rated</td><td class="wrap">${gamesCell}</td><td class="wrap">${sharedCell}</td>
+  <td>${userForm(ev.id, "disqualify", x.p.user_id, "Disqualify", "ban", `Disqualify ${x.name}? Places and prizes are worked out again.`)}</td></tr>`;
+          })
+          .join("");
+        const g = f.games;
+        return `<div class="card"><b>${esc(ev.id)}</b> · ended ${esc(ev.ended_at ? ny(ev.ended_at) : "")} New York · <span class="pill">${f.prizes.length} prizes, ${coins(total)} coins</span>
+  <p>Field: ${f.field.registered} registered, ${f.field.checkedIn} checked in, ${f.field.played} played at least one game over the board, ${f.field.withdrew} withdrew, ${f.field.struck} disqualified; ${f.field.paid} paid places.</p>
+  <p>Games: ${g.boards} boards, ${g.played} played over the board, ${g.forfeits} forfeits (${g.doubleForfeits} with neither player there), ${g.noAnswer ? `${g.noAnswer} lost by both because the game never answered, ` : ""}${g.admin} set by a person; ${g.byes} byes.${g.plies ? ` Played games' length: shortest ${g.plies.shortest} plies, median ${g.plies.median}, ${g.plies.under20} under 20.` : ""}</p>
+  ${f.prizes.length ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Checks</th><th>Account</th><th>Games (plies)</th><th>Shared devices</th><th></th></tr>${rows}</table></div>` : '<p class="muted">No prizes: no player in a paid place finished a played game with more than 0 points.</p>'}
+  ${struckList(ev.id, f.struck)}
+  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${toPay.length} prizes (${coins(toPay.reduce((a, p) => a + p.coins, 0))} coins) now?"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready ? "" : " disabled"}>Sign off and pay all</button>${f.ready ? "" : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
+      }),
     )
-    .join("");
-  const prizeRows = prizes.length
-    ? `<div class="scroll"><table><tr><th>Event</th><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Status</th><th>Why</th><th></th></tr>${prizes
-        .map(
-          (p) => `<tr><td>${esc(p.event_id)}</td><td>${p.place}</td><td><a href="/admin/fairplay/case/${esc(p.user_id)}">${esc(p.name ?? p.user_id)}</a></td><td>${coinsCell(p)}</td><td>${p.chest ? "yes" : ""}</td><td>${esc(p.status)}</td><td class="wrap">${esc(p.why ?? "Fair play's checks running")}</td>
-  <td><form class="row" method="post" action="/admin/events/${esc(p.event_id)}/pay"><input type="hidden" name="user" value="${esc(p.user_id)}"><button class="clear">Pay</button></form>
-  <form class="row" method="post" action="/admin/events/${esc(p.event_id)}/hold"><input type="hidden" name="user" value="${esc(p.user_id)}"><input type="text" name="note" placeholder="Why"><button>Hold</button></form>
-  <form class="row" method="post" action="/admin/events/${esc(p.event_id)}/disqualify" data-confirm="Disqualify this player? Places and prizes are worked out again."><input type="hidden" name="user" value="${esc(p.user_id)}"><input type="text" name="note" placeholder="Why"><button class="ban">Disqualify</button></form></td></tr>`,
-        )
-        .join("")}</table></div>`
-    : '<p class="muted">No prizes waiting.</p>';
-  const paidTable = paidRows.length
-    ? `<div class="scroll"><table><tr><th>Event</th><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th></th></tr>${paidRows
-        .map(
-          (p) => `<tr><td>${esc(p.event_id)}</td><td>${p.place}</td><td><a href="/admin/fairplay/case/${esc(p.user_id)}">${esc(p.name ?? p.user_id)}</a></td><td>${coinsCell(p)}</td><td>${p.chest ? "yes" : ""}</td>
-  <td><form class="row" method="post" action="/admin/events/${esc(p.event_id)}/disqualify" data-confirm="Disqualify this player? Places and prizes are worked out again; what they were paid stays with them for now."><input type="hidden" name="user" value="${esc(p.user_id)}"><input type="text" name="note" placeholder="Why"><button class="ban">Disqualify</button></form></td></tr>`,
-        )
-        .join("")}</table></div>`
-    : '<p class="muted">No prizes paid in the last five weeks.</p>';
+  ).join("");
+
+  // This week and next (and a running one's own controls).
+  const events = await sql.all<EventRow>("SELECT * FROM events WHERE starts_at >= ? AND status IN ('scheduled', 'running', 'cancelled', 'called_off') ORDER BY starts_at LIMIT 4", now - 8 * 86_400_000);
+  const evRows = (
+    await Promise.all(
+      events.map(async (e) => {
+        let live = "";
+        if (e.status === "running") {
+          const [entries, games] = await Promise.all([entriesOf(sql, e.id), gamesOf(sql, e.id)]);
+          const name = (uid: string | null) => esc(entries.find((x) => x.user_id === uid)?.name ?? "Player");
+          const open = openGames(games, e.round);
+          const inIt = entries.filter((x) => x.checked_in_at !== null && x.withdrawn_at === null && !x.struck);
+          const options = (list: EntryRow[]) => list.map((x) => `<option value="${esc(x.user_id)}">${esc(x.name)}</option>`).join("");
+          live = `
+  <form class="row" method="post" action="/admin/events/${e.id}/result" data-confirm="Set this board's result? It counts as decided without a game."><select name="board">${open.map((g) => `<option value="${g.round}:${g.board}">Round ${g.round} board ${g.board}: ${name(g.white_id)} v ${name(g.black_id)}</option>`).join("")}</select><select name="result">${ADMIN_RESULTS.map((r) => `<option>${r}</option>`).join("")}</select><button${open.length ? "" : " disabled"}>Set result</button></form>
+  <form class="row" method="post" action="/admin/events/${e.id}/remove" data-confirm="Remove this player? Their game now is lost by forfeit and every round left counts 0."><select name="user">${options(inIt)}</select><input type="text" name="note" placeholder="Why"><button class="ban">Remove player</button></form>
+  <form class="row" method="post" action="/admin/events/${e.id}/disqualify" data-confirm="Disqualify this player? Their games count as forfeit wins for their opponents."><select name="user">${options(inIt)}</select><input type="text" name="note" placeholder="Why"><button class="ban">Disqualify</button></form>
+  ${struckList(e.id, entries.filter((x) => x.struck).map((x) => ({ userId: x.user_id, name: x.name })))}`;
+        }
+        const locked = e.status === "scheduled" && now >= signUpAtFor(e);
+        return `<div class="card"><b>${esc(e.id)}</b> · <span class="pill">${esc(e.status)}</span>${e.paused ? ' <span class="pill review">pairing paused</span>' : ""} · starts ${esc(ny(e.starts_at))} New York (${esc(when(e.starts_at))} UTC)
+  · round ${e.round}/${e.rounds ?? "?"}${e.note ? ` · <span class="muted">${esc(e.note)}</span>` : ""}
+  <form class="row" method="post" action="/admin/events/${e.id}/cancel" data-confirm="Cancel ${esc(e.id)}? Players see the line, and no prizes are paid."><input type="text" name="note" placeholder="Line players read (Cancelled this week…)"><button class="ban">Cancel</button></form>
+  <form class="row" method="post" action="/admin/events/${e.id}/move"><input type="text" name="at" placeholder="New start, UTC: 2026-12-05T19:00"><button>Move</button></form>
+  <form class="row" method="post" action="/admin/events/${e.id}/prizes"><input type="text" name="prizes" placeholder="Prize table for this event (blank: the settings'): ${esc(WEEKLY_CUP.prizes.join(", "))}" value="${esc(e.prizes ? (JSON.parse(e.prizes) as number[]).join(", ") : "")}"><button>Set prizes</button>${locked ? ' <span class="muted">Sign-up is open: the table can only go up.</span>' : ""}</form>
+  <form class="row" method="post" action="/admin/events/${e.id}/${e.paused ? "resume" : "pause"}"><button>${e.paused ? "Resume pairing" : "Pause pairing"}</button></form>
+  <form class="row" method="post" action="/admin/events/${e.id}/end" data-confirm="End ${esc(e.id)} now with no prizes?"><input type="text" name="note" placeholder="Line players read"><button class="ban">End early (no prizes)</button></form>${live}</div>`;
+      }),
+    )
+  ).join("");
+
+  // Signed off in the last five weeks: the paid prizes (Disqualify) and the disqualified (Undo).
+  const done = await sql.all<EventRow>("SELECT * FROM events WHERE status = 'done' AND starts_at >= ? ORDER BY starts_at DESC", now - 35 * 86_400_000);
+  const doneCards = (
+    await Promise.all(
+      done.map(async (ev) => {
+        const [paidRows, struck] = await Promise.all([
+          sql.all<PayoutRow & { name: string | null }>(
+            "SELECT p.*, e.name FROM event_payouts p LEFT JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id WHERE p.event_id = ? AND p.status = 'paid' ORDER BY p.place",
+            ev.id,
+          ),
+          sql.all<{ user_id: string; name: string }>("SELECT user_id, name FROM event_entries WHERE event_id = ? AND struck = 1", ev.id),
+        ]);
+        const rows = paidRows
+          .map(
+            (p) => `<tr><td>${p.place}</td><td>${player(p.user_id, p.name ?? p.user_id)}</td><td>${coins(p.coins)}</td><td>${p.chest ? "yes" : ""}</td><td>${esc(when(p.paid_at))}</td>
+  <td>${userForm(ev.id, "disqualify", p.user_id, "Disqualify", "ban", "Disqualify this player? The prizes are final: the places move up for the record, nobody is paid more, and the coins stay with them for now.")}</td></tr>`,
+          )
+          .join("");
+        return `<div class="card"><b>${esc(ev.id)}</b> · <span class="pill">signed off</span>
+  ${rows ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Paid (UTC)</th><th></th></tr>${rows}</table></div>` : '<p class="muted">No prizes paid.</p>'}
+  ${struckList(ev.id, struck.map((s) => ({ userId: s.user_id, name: s.name })))}</div>`;
+      }),
+    )
+  ).join("");
+
+  const said = url.searchParams.get("said");
   void ADMIN_TABS;
-  return adminPage("Events", `<h1>Events</h1><p class="muted">The Weekly Cup (docs/areas/events.md). Times are shown in New York time and UTC.</p>${evRows}<h2>Prizes waiting</h2>${prizeRows}<h2>Prizes paid</h2>${paidTable}`, "events");
+  return adminPage(
+    "Events",
+    `<h1>Events</h1><p class="muted">The Weekly Cup (docs/areas/events.md). Nothing is paid until a person signs an event off. Times are shown in New York time and UTC.</p>${said ? `<p class="card"><b>${esc(said)}</b></p>` : ""}
+<h2>Waiting for sign-off</h2>${signOffCards || '<p class="muted">No event is waiting.</p>'}
+<h2>This week and next</h2>${evRows}
+<h2>Signed off</h2>${doneCards || '<p class="muted">No events signed off in the last five weeks.</p>'}`,
+    "events",
+  );
 }

@@ -51,6 +51,17 @@ export function yourLiveGame(l: CupList | null = list): CupYourGame | null {
   return null;
 }
 
+/**
+ * Whether the app pulls you into your Cup game now (App.tsx): a game not over and not pulled before, unless you're in a crowd match or
+ * Squads (`busy`), already in it, or in another 1 v 1 game still being played (a ranked game or a bot's: the Weekly Cup audit's issue 2,
+ * a Cup game never ends another game). `onScreen`: the 1 v 1 game on screen now, if any.
+ */
+export function pullNow(g: CupYourGame | null, pulled: ReadonlySet<string>, busy: boolean, onScreen: { code: string | null; phase: string } | null): boolean {
+  if (!g || g.over || pulled.has(g.code) || busy) return false;
+  if (onScreen && (onScreen.code === g.code || onScreen.phase !== "over")) return false;
+  return true;
+}
+
 /** You in the current event (null: not signed up). */
 export function youNow(l: CupList | null = list): CupYou | null {
   const e = currentEvent(l);
@@ -271,6 +282,22 @@ export function localStart(at: number): string {
   }).format(at);
   return `${day} · ${time}`;
 }
+
+/** A time of day in the player's own clock: "2:47 PM". */
+export function clockTime(at: number): string {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+/**
+ * The line that says when a round starts (the Weekly Cup audit's issue 4: its clocks start on a whole minute shown in advance), while it's
+ * still to come; null once it has started.
+ */
+export function roundStartLine(ev: Pick<CupSummary, "round" | "roundStartsAt">, now = serverNow()): string | null {
+  return ev.roundStartsAt !== null && now < ev.roundStartsAt ? `Round ${ev.round} starts at ${clockTime(ev.roundStartsAt)}.` : null;
+}
+
+/** About how long from the last game of a round to the next round's start (minutes): the break, then the wait to a whole minute. */
+export const minutesToNextRound = () => Math.max(1, Math.round((WEEKLY_CUP.breakMs + WEEKLY_CUP.roundStartSeconds * 1000 + 30_000) / 60_000));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The card's short countdown: "2d 14h", "14h 05m", "42:15". */
