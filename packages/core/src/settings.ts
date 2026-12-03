@@ -4714,7 +4714,7 @@ export const QUICK_CHAT = {
    * matches don't use it (their bots keep the moments above).
    */
   botChatterChance: 0.35,
-  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "e-thumbs", "e-fire", "e-clap", "e-laugh", "e-wow"] as readonly string[],
+  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "px-happypawn", "px-brilliant", "px-trophy", "px-crown", "px-blunder"] as readonly string[],
   /** The queue's lobby chat on a phone: the feed shows at least this many whole lines (more when there's room). */
   lobbyFeedLines: 2,
   /**
@@ -4725,7 +4725,8 @@ export const QUICK_CHAT = {
   maxEmoji: 8,
   /** Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. */
   defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "trust-crowd", "defend-king", "go-mate", "gg", "thanks"] as readonly string[],
-  defaultEmoji: ["e-thumbs", "e-clap", "e-laugh", "e-wow", "e-grimace", "e-fire", "e-skull", "e-party"] as readonly string[],
+  /** Our pixel emoji (core/chat.ts PIXEL_EMOJI, since Dec 3: no system emoji in chat). */
+  defaultEmoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-blunder", "px-clock"] as readonly string[],
   /**
    * The lines a finished game's chat offers (ranked 1 v 1's end page, Nov 25: Eric, "do you think this chat box makes any sense?", its
    * mid-game lines, "Good luck!" and "Defend the king!", after the game). The free pack's sporting lines; your emoji picks stay.

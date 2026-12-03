@@ -3,7 +3,7 @@ import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } 
 import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
 import { chatBlockNow, chatBlockText } from "../chat-mod.ts";
 import { chatOn, onChatOn, setChatOn } from "../chat-on.ts";
-import { ChatText, EmojiPicker } from "../chat-emoji.tsx";
+import { ChatText, sayLabel, EmojiPicker } from "../chat-emoji.tsx";
 import { globalChat, lineText, type GlobalLine } from "../global-chat.ts";
 import { openProfile } from "../profile-nav.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
@@ -48,7 +48,9 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
           {stamp(line.at)}
         </time>
       </div>
-      <div class="gline-text">{line.text ? <ChatText text={line.text} /> : text}</div>
+      <div class="gline-text">
+        <ChatText text={line.text || text} />
+      </div>
     </div>
   );
 }
@@ -76,8 +78,8 @@ function QuickChips({ busy, onSay }: { busy: boolean; onSay: (id: string) => voi
       <div class={`gchat-chips${tab === "emoji" ? " emoji" : ""}`} role="tabpanel">
         {chips.length === 0 && <span class="gchat-none">Nothing here yet. Pick lines and emoji in your profile, under Quick chat and emoji.</span>}
         {chips.map((s) => (
-          <button key={s.id} type="button" class={`gchip${s.kind === "emoji" ? " emoji" : ""}`} disabled={busy} aria-label={s.kind === "emoji" ? `Send ${s.text}${s.name ? ` (${s.name})` : ""}` : undefined} onClick={() => onSay(s.id)}>
-            {s.text}
+          <button key={s.id} type="button" class={`gchip${s.kind === "emoji" ? " emoji" : ""}`} disabled={busy} aria-label={s.kind === "emoji" ? `Send ${sayLabel(s)}` : undefined} onClick={() => onSay(s.id)}>
+            <ChatText text={s.text} />
           </button>
         ))}
       </div>

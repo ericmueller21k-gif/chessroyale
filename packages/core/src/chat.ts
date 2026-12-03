@@ -48,7 +48,27 @@ export interface ChatPack {
   /** For the shop card. */
   blurb: string;
   lines: readonly ChatLineDef[];
+  /**
+   * No longer in chat (Dec 3, Eric: "we've replaced all the emojis with our own"): the Unicode emoji packs. Their lines don't resolve
+   * (a match drops them, the picks lose them) and nobody uses the pack; it stays here for the shop's records.
+   */
+  retired?: boolean;
 }
+
+/**
+ * Our pixel emoji (app `chat-emoji.tsx` draws them; the same names typed as `:name:`). Quick chat's emoji are these since Dec 3: each line's
+ * text is its `:name:` code, drawn wherever the line shows. docs/decisions/2026-12-03-guest-chat-view.md.
+ */
+export const PIXEL_EMOJI: readonly { name: string; label: string }[] = [
+  { name: "happypawn", label: "happy pawn" },
+  { name: "crown", label: "crown" },
+  { name: "knight", label: "knight" },
+  { name: "rook", label: "rook" },
+  { name: "trophy", label: "trophy" },
+  { name: "brilliant", label: "brilliant" },
+  { name: "blunder", label: "blunder" },
+  { name: "clock", label: "clock" },
+];
 
 export const CHAT_PACKS: readonly ChatPack[] = [
   {
@@ -77,10 +97,18 @@ export const CHAT_PACKS: readonly ChatPack[] = [
     ],
   },
   {
+    id: "emoji-pixel",
+    name: "Emoji",
+    kind: "emoji",
+    free: true,
+    blurb: "Our eight pixel emoji.",
+    lines: PIXEL_EMOJI.map((e) => ({ id: `px-${e.name}`, text: `:${e.name}:`, name: e.label })),
+  },
+  {
     id: "emoji-basics",
     name: "Basics",
     kind: "emoji",
-    free: true,
+    retired: true,
     blurb: "Eight quick reactions.",
     lines: [
       { id: "e-thumbs", text: "👍", name: "thumbs up" },
@@ -131,6 +159,7 @@ export const CHAT_PACKS: readonly ChatPack[] = [
   },
   {
     id: "emoji-chess",
+    retired: true,
     name: "Chess emoji",
     kind: "emoji",
     blurb: "The pieces themselves.",
@@ -145,6 +174,7 @@ export const CHAT_PACKS: readonly ChatPack[] = [
   },
   {
     id: "emoji-winter",
+    retired: true,
     name: "Winter emoji",
     kind: "emoji",
     blurb: "Snow, trees and cookies.",
@@ -159,6 +189,7 @@ export const CHAT_PACKS: readonly ChatPack[] = [
   },
   {
     id: "emoji-royal",
+    retired: true,
     name: "Royal emoji",
     kind: "emoji",
     blurb: "Fit for a court.",
@@ -215,7 +246,7 @@ export const HOME_CHAT_PACK: ChatPack = {
 };
 
 const SAYS = new Map<string, ChatSay>(
-  [...CHAT_PACKS, HOME_CHAT_PACK].flatMap((p) => p.lines.map((l) => [l.id, { ...l, pack: p.id, kind: p.kind === "emoji" ? "emoji" : "phrase" } as ChatSay] as const)),
+  [...CHAT_PACKS.filter((p) => !p.retired), HOME_CHAT_PACK].flatMap((p) => p.lines.map((l) => [l.id, { ...l, pack: p.id, kind: p.kind === "emoji" ? "emoji" : "phrase" } as ChatSay] as const)),
 );
 
 /** A line by its id (undefined for anything not on the list: the server drops it). */
@@ -229,21 +260,21 @@ export const chatPackItem = (packId: string) => `chat-${packId}`;
 /** The packs someone can use: the free ones, and those whose shop item they own. */
 export function ownedChatPacks(owned: readonly string[] | null | undefined): string[] {
   const have = new Set(owned ?? []);
-  return CHAT_PACKS.filter((p) => p.free || have.has(chatPackItem(p.id))).map((p) => p.id);
+  return CHAT_PACKS.filter((p) => !p.retired && (p.free || have.has(chatPackItem(p.id)))).map((p) => p.id);
 }
 
 /** Chat packs the shop stops offering while GOD_KING_SHOP is off (Eric, Nov 8). Nothing is deleted: owners keep them. */
 const SHOP_HIDDEN_PACKS: readonly string[] = ["godking"];
 
 /** The shop offers this chat pack (its Chat packs tab, which CHAT_PACKS_SHOP shows). */
-export const shopOffersPack = (id: string): boolean => CHAT_PACKS_SHOP && (GOD_KING_SHOP || !SHOP_HIDDEN_PACKS.includes(id));
+export const shopOffersPack = (id: string): boolean => CHAT_PACKS_SHOP && !chatPack(id)?.retired && (GOD_KING_SHOP || !SHOP_HIDDEN_PACKS.includes(id));
 
 /**
  * The quick-chat picker shows a pack. With the Chat packs tab on: the shop offers it, or you own it already (`ownedPacks` are
  * pack ids). With it off (Nov 8): only the free default lines; owned packs still send, they're just not offered for picking.
  */
 export const packOffered = (id: string, ownedPacks: readonly string[]): boolean =>
-  CHAT_PACKS_SHOP ? shopOffersPack(id) || ownedPacks.includes(id) : !!CHAT_PACKS.find((p) => p.id === id)?.free;
+  CHAT_PACKS_SHOP ? shopOffersPack(id) || ownedPacks.includes(id) : !!CHAT_PACKS.find((p) => p.id === id && !p.retired)?.free;
 
 /** Whoever owns `owned` (shop item ids) may send this line. */
 export function canSay(id: unknown, owned: readonly string[] | null | undefined): boolean {
@@ -326,7 +357,10 @@ export function chatPicksOf(stored: StoredChatPicks | null | undefined, packIds:
   const def = defaultChatPicks(q);
   const one = (kind: ChatPickKind) => {
     const s = stored?.[kind];
-    return Array.isArray(s) ? cleanChatPickList(s, kind, packIds, q) : def[kind];
+    if (!Array.isArray(s)) return def[kind];
+    const clean = cleanChatPickList(s, kind, packIds, q);
+    // (Picks of lines that have since gone, the Unicode emoji of before Dec 3: the defaults, never an empty row nobody chose.)
+    return clean.length || !s.length ? clean : def[kind];
   };
   return { lines: one("lines"), emoji: one("emoji") };
 }
@@ -530,7 +564,7 @@ export const HOME_BOT_LINES: readonly string[] = [
   "l-raid", "l-raid", "l-crowd", "l-crowd", "l-queue", "l-one-more",
   "l-won", "l-boss", "l-out", "l-close", "l-wild", "l-tough",
   "l-gg-all", "gg", "well-played", "l-thanks", "l-brb", "l-bye", "l-see-you", "good-luck",
-  "e-thumbs", "e-laugh", "e-fire", "e-party",
+  "px-happypawn", "px-brilliant", "px-trophy", "px-crown",
 ];
 
 /**

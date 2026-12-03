@@ -15245,6 +15245,11 @@ button.fd-seat {
   background: var(--accent);
   color: #1a1406;
 }
+/* (Greyed while you can't send: a guest, or chat's opt-in off. Dec 3.) */
+.qto button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 /* A phone's split is narrow: 133 px at 320 wide, 168 at 390, where the switch at its full size needs 171 with the header's
    two buttons. So in the split the switch leads (no title), tighter, a little taller, and the buttons beside it 28 px: it
    read "TEAM | AI" at 360. */
@@ -28163,6 +28168,15 @@ body.mo-on .mm-scrim {
 }
 .qtype-field::placeholder {
   color: var(--qc-muted);
+}
+/* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
+.qtype-field.qtype-lock {
+  overflow: hidden;
+  color: var(--qc-muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .qtype-emo,
 .qtype-quick,

@@ -186,6 +186,18 @@ export class MatchChat {
     return this.readsTyped() && !!account().profile?.user.signedIn;
   }
 
+  /**
+   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat"): null when
+   * they can. "quick": a device answered too young (or typed chat off everywhere) keeps the preset lines; "off": chat's opt-in is off (a
+   * tap on the field turns it on); "guest": signed out, reads only. Everyone but "quick" sees the same field, greyed with why.
+   */
+  typeLock(): "quick" | "off" | "guest" | null {
+    if (!CHAT_TYPED || tooYoung()) return "quick";
+    if (!chatOn()) return "off";
+    if (!account().profile?.user.signedIn) return "guest";
+    return null;
+  }
+
   /** When a typed message can go again (local time). */
   typedReadyAt(): number {
     return Math.max(this.typedAt + GLOBAL_CHAT.gapMs, this.blockedUntil);
