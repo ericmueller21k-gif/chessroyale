@@ -79,7 +79,8 @@ slow total out: it pools, it doesn't lock.
 
 ### #1157's follow-up: real improvers cut by climb (the review's S4)
 
-#1157 merged before the judging batch finished, so its last number lands here (`reports/anticheat-real.md`, "Steep improvers at the
+`claude/anticheat-anchor-followup` (the delta review's S1, S2's wording, the nits and this number) is merged into this branch:
+merge that one first, or this one carries it. #1157 merged before the judging batch finished, so its last number lands there and here (`reports/anticheat-real.md`, "Steep improvers at the
 top of their rating"; the decision `2026-12-02-anticheat-anchored-review.md`): **0 of 60** clean real players who climbed 350 or more
 within 50 games (median 568) are reviewed with an anchored game read at the top of their rating (95% range 0 to 60 per 1,000; their
 highest run 5.4 against 14), and 0 of 40 who climbed 150 to 350 (highest run 8.6).
