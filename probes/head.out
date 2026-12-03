@@ -1,0 +1,23 @@
+P5: honest pair: {"best":"a2a4","bestExp":0.665,"near":2,"gap":1.09,"top":["a2a4","a2a3","g1f3"],"loss":29.19}
+P5: padded pair (phantom g1h3 at 1.00, audit passed: auditFailed 0, strikes 0): {"best":"g1h3","bestExp":1,"near":3,"gap":0,"top":["g1h3","a2a4","a2a3"],"loss":29.19}
+   × delta review 4 of #1194: a ring's phantom reaches fair play's record through a passed audit > P5: the bystander's fair-play move reads the engine server's best, not the pair's phantom 177ms
+P1: phantom g1h3 (truth 0.37, the liar's 0.99) is NOT in the verdict's 10 moves
+judge strike: JUDGE p1 (P1) 1/2: 32.5 points off the engine server's verdict on 0-0-4/0
+P1: strikes liar 0, honest partner 1 (32.5 points off the engine server's verdict on 0-0-4/0); the board's phantom 0.99
+P2: the spot check's 8 moves do NOT carry the phantom g1h3
+judge strike: JUDGE p1 (P1) 1/2: late answer's dispute on 0-0-4/0: 32.5 points off the engine server
+P2: strikes liar 0, honest late partner 1 (late answer's dispute on 0-0-4/0: 32.5 points off the engine server)
+P3: audit of 10 moves does NOT carry the phantom g1h3 (truth 0.37); the scored board has it at 1.00; auditFailed 0
+P4: boards carry 11 moves, verdictMoves names 10; missing ["g1h3"]
+   × delta review 4 of #1194: a padded move the request no longer carries > P1: a dispute with no third device: the liar (honest top, one inflated move only in `extra`) is struck, never its honest partner 144ms
+   × delta review 4 of #1194: a padded move the request no longer carries > P2: a late answer's spot check (no third device): the lone judge's inflated move doesn't get its honest late partner struck 55ms
+   × delta review 4 of #1194: a padded move the request no longer carries > P3: a ring's audit: an inflated move both list only in `extra` is scored by the engine server, not taken from the pair 37ms
+   × delta review 4 of #1194: a padded move the request no longer carries > P4 (unit): verdictMoves names every move either board will carry into the verdict (verdictBoard fills the rest from the template) 30ms
+T1: searches [[0,2.6],[2.6,5.2],[5.2,7.8],[7.8,10.4],[10.4,13],[13,15.6]]; owed null, the round's audit null (its 12 s ran out: the lobby rests 5 minutes and owes it), asked at 1 s
+T2: null, null; searches end at [2.5999999046325684,5.200000047683716,7.799999952316284,10.400000095367432,13,15.599999904632568]
+   × delta review 4 of #1194: the judges' groups against the container's queue > T1: an owed audit of 3 groups (sent as the round locks, at full nodes: N3) and that round's 3-group audit asked 1 s later: the round's audit is answered 23ms
+   × delta review 4 of #1194: the judges' groups against the container's queue > T2: two lobbies' 3-group verdicts at once on the one container: both answered within 12 s 16ms
+P6: verdict of 16 moves in groups [6,6,6]; strikes {"p1":0,"p2":0}; done verdict
+   × delta review 4 of #1194: an unpunished dispute that costs the container three searches > P6: honest numbers on a different top 8 (the best kept first): the verdict needs 3 groups and nobody is struck 76ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed (8)

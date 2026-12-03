@@ -1,0 +1,13 @@
+P5: honest pair: {"best":"a2a4","bestExp":0.665,"near":2,"gap":1.09,"top":["a2a4","a2a3","g1f3"],"loss":29.19}
+P5: padded pair (phantom g1h3 at 1.00, audit passed: auditFailed 0, strikes 0): {"best":"a2a4","bestExp":0.665,"near":2,"gap":1.09,"top":["a2a4","a2a3","g1f3"],"loss":29.19}
+ ✓ packages/server/test/probe-delta4-fair.test.ts (1 test) 139ms
+P1: phantom g1h3 (truth 0.37, the liar's 0.99) is in the verdict's 11 moves
+judge strike: JUDGE p2 (P2) 1/2: 32.5 points off the engine server's verdict on 0-0-4/0
+P1: strikes liar 1, honest partner 0 (); the board's phantom 0.37
+P2: the spot check's 11 moves carry the phantom g1h3
+judge strike: JUDGE p2 (P2) 1/2: late answer's dispute on 0-0-4/0: 32.5 points off the engine server
+P2: strikes liar 1, honest late partner 0 ()
+P3: audit of 11 moves carries the phantom g1h3 (truth 0.37); the scored board has it at 0.37; auditFailed 0
+P4: boards carry 11 moves, verdictMoves names 11; missing []
+ ✓ packages/server/test/probe-delta4.test.ts (4 tests) 235ms
+      Tests  5 passed (5)
