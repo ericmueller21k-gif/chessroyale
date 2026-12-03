@@ -1,0 +1,35 @@
+100 pawns in the town: 0.015 ms of hub CPU a beat (without RPC, JSON and the chat's part), 20 beats/s -> 0% of the hub's one core; answer 21.2 KB a beat -> 0.4 MB/s out; shown 99 of 99 others (the same first 100 for everyone)
+1000 pawns in the town: 0.014 ms of hub CPU a beat (without RPC, JSON and the chat's part), 200 beats/s -> 0% of the hub's one core; answer 21.4 KB a beat -> 4.4 MB/s out; shown 100 of 999 others (the same first 100 for everyone)
+5000 pawns in the town: 0.064 ms of hub CPU a beat (without RPC, JSON and the chat's part), 1000 beats/s -> 6% of the hub's one core; answer 21.4 KB a beat -> 21.9 MB/s out; shown 100 of 4999 others (the same first 100 for everyone)
+6,000 pawns beat: 5000 held (HOLD_MAX); the rest are in nobody's town and are told nothing
+1000 online, 300 lobbies reporting: counts() 0.093 ms; at 33 arrive calls/s (2 isolates a player) -> 0% of the hub's core, before RPC and JSON
+10000 online, 3000 lobbies reporting: counts() 0.950 ms; at 333 arrive calls/s (2 isolates a player) -> 32% of the hub's core, before RPC and JSON
+10000 online, 6000 lobbies reporting: counts() 0.996 ms; at 333 arrive calls/s (2 isolates a player) -> 33% of the hub's core, before RPC and JSON
+schema run on an empty database: 4 round trips, 235 statements (233 DDL/writes), one transaction of 232 or so
+schema run on a current database (every new isolate and every Durable Object's first D1 use): 1 round trip(s), 1 statement(s)
+first visit's GET /api/me (createGuest + profile), not counting the ban gate and schema read: 29 round trips, 29 statements, 2 writes
+a returning player's GET /api/me (profile): 26 round trips, 26 statements, 0 writes
+one player's result of a public 50 v 50 (writeResult, no fair-play moves, rewards on): 24 round trips, 60 statements, 41 writes
+  so a 100-person match's end: about 2400 sequential round trips, 4100 write statements (perWake 20: 480 per wake)
+  at 10,000 people in 50 v 50 (100 matches ending per ~15 min): about 667 statements/s, 456 writes/s on the one database, results alone
+database: 300000 users, 3000000 results (0.34 GB)
+plan: gamesPlayed, solo part (live hub, every 5 min): FULL SCAN: SCAN results
+plan: gamesPlayed, online part: FULL SCAN: SCAN results
+plan: publicProfile: total rated players: FULL SCAN: SCAN users
+plan: publicProfile: players above: SEARCH users USING INDEX users_rating (rating>?); LIST SUBQUERY 1; SEARCH fairplay_cases USING INDEX fairplay_cases_status (status=?); CREATE BLOOM FILTER
+plan: the heartbeat's session read (presence.ts): SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token_hash=?); SEARCH u USING INDEX sqlite_autoindex_users_1 (id=?)
+plan: the ban gate's read: SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token_hash=?); SEARCH c USING INDEX sqlite_autoindex_fairplay_cases_1 (user_id=?) LEFT-JOIN
+plan: the hub's restart seed: SEARCH users USING INDEX users_seen (last_seen>?)
+time: gamesPlayed (awaited inside LiveHub.counts every 5 minutes): 229 ms (answer 2750)
+time: typicalWait: 0 ms
+time: publicProfile of a rated player (GET /api/profile/ID): 94 ms
+time: profile of a returning player with their share of results (GET /api/me): 1 ms
+time: profile of a player with 5,000 results (GET /api/me reads them all, no LIMIT): 12 ms
+a result of a 100-person 50 v 50, fair play's part aside (each player's first 5 games of a day): 2.18 KB of database, kept for good
+  D1 work a result, averaged over those games: 18.9 calls, 41.1 statements, 25.0 writes without fair play's part; 32.6 calls, 51.8 statements, 28.0 writes with it
+  1000 people in 50 v 50 (a match about 15 minutes): 58 statements/s and 31 writes/s on the one database, for results alone
+  10000 people in 50 v 50 (a match about 15 minutes): 576 statements/s and 311 writes/s on the one database, for results alone
+  rows a result: ledger 4.35, quest_progress 1.40, results 1.00, quest_games 1.00, quests 0.60, wallets 0.20, welcome_crates 0.20, ledger_accounts 0.20, series_crates 0.20, ranked_modes 0.20, quest_days 0.20, sqlite_sequence 0.00
+a result's judged picks in fairplay_matches.moves (40 picks): 9.8 KB, kept 3 days unflagged, 30 flagged, then nulled (the pages are reused, the file never shrinks)
+  1000 people in 50 v 50 six hours a day: 24,000 results a day -> 0.05 GB a day kept for good, plus a standing 0.73 GB of 3-day picks: D1's 10 GB in about 173 days
+  10000 people in 50 v 50 six hours a day: 240,000 results a day -> 0.54 GB a day kept for good, plus a standing 7.25 GB of 3-day picks: D1's 10 GB in about 5 days
