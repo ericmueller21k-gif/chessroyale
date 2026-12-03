@@ -9,3 +9,7 @@ plays every boss's battle through the check to keep it so). Classic keeps the de
 spot-check of the boss's moves:** his brain runs on the device with its own randomness and deliberate slips, so only a loose band could
 never refuse an honest win, and anyone who can make plausible boss moves can run the app's own boss; it would buy little for engine calls
 on every win. A made-up but legal game still pays like a real one; the real limits are the daily caps, and fair play's boss results guard.
+**Changed the same day by the review of #1192** ([2026-12-03-solo-check-tied.md](2026-12-03-solo-check-tied.md)): turns count only where
+a board holds their position, a base never counts as a move, a board's game ends where the runner ends it, Classic never pays a win, and
+a solo token waits for the server's 5 minutes again. This check stops records that aren't games of chess; a made-up legal game still
+pays, and that stays open before PR 12 (payments.md, Open items).
