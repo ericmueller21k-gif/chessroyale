@@ -28,7 +28,8 @@
  * those groups (a quicker grid). DUEL_DIAG=1 prints each kind's one-game
  * evidence by quantile. DUEL_FIT=1 prints the engine user's fitted chances (`duel.cheat`) only. DUEL_NODEEP=1 leaves the deep check out
  * (the devices' numbers only: the floor). DUEL_NOTOP=1 leaves an anchored game unpriced at the top of their rating, so a review never
- * reads it (before Fable's point 5, Dec 2: the paired "before"). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
+ * reads it (before Fable's point 5, Dec 2: the paired "before"). DUEL_SLOW='{"games":10}' sets the slow total's settings (that one:
+ * none, the paired "before" of Fable's 1.1). DUEL_UNSCORED=1 leaves Maia's moves the judge didn't score unscored. DUEL_DIAG2=<ply> prints,
  * past Maia's range, each kind's evidence a game counted from that ply. DUEL_SEEDS sets the draws, pooled (1201,1202: the #1127 review's
  * S3, two draws of the people for every number; DUEL_SEED one). On GitHub's runners (Eric, Dec 2: long runs never on one box): SHARD=i/N
  * plays every N-th career (each seeded by its draw, pool and place) and writes its scorings to DUEL_SHARD_OUT; DUEL_MERGE=<dir> joins the
@@ -73,6 +74,8 @@ const seedCareer = (seed: number, shape: Shape, idx: number) => {
 const rand = randUint(rng);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 const D = FAIRPLAY.duel;
+// (DUEL_SLOW='{"games":10}' reads with another slow total, here none: the paired "before" of Fable's 1.1. The pool sim reads the same settings.)
+if (process.env.DUEL_SLOW) Object.assign(D.slow as object, JSON.parse(process.env.DUEL_SLOW) as object);
 
 // ---------------- The bank, with Maia's chances at every level ----------------
 
@@ -605,7 +608,8 @@ function levels(c: Career, d: DuelSettings, deepOn = !NO_DEEP): Scored {
       out.push(top);
       continue;
     }
-    const from = Math.max(0, n + 1 - d.windowGames);
+    // (The window's games, and the slow total's older ones: Fable's 1.1.)
+    const from = Math.max(0, n + 1 - Math.max(d.windowGames, d.slow.games));
     const v = duelLevel(games.slice(from, n + 1).map((_, j) => withDeep(from + j)), c.ratings[n]!, n * HOUR + 1, d);
     if (v.level === "review") {
       flagAt = n;

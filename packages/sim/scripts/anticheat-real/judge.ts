@@ -112,6 +112,9 @@ export interface Side {
   above: boolean;
   /** The deviation the level was read with (a new account's narrows game by game). */
   rd: number;
+  /** An anchored side's review level (the top of their rating) and whether that's past Maia's range (the scale run; #1157's rules). */
+  top?: number;
+  topAbove?: boolean;
   moves: string[];
   /** Each ply's think time (ms, from the clocks: the clock before, less after, plus the increment) and clock left before it (s). */
   think: number[];
@@ -131,6 +134,8 @@ export interface Judged {
   scores?: [string, number][];
   /** Maia at the level: [near the best, good, the move played], and her 20 likeliest moves there. */
   human?: [number, number, number];
+  /** An anchored side's prices at the top of their rating (the review's level since #1157's Fable point 5): the scale run. */
+  humanTop?: [number, number, number];
   maia?: [string, number][];
   /** A mistake's move: Maia's chance of it at MISTAKE_LEVELS (her 20 likeliest; past them, the rest shared out): the `mistakes` pass. */
   lv?: number[];
@@ -396,6 +401,7 @@ export async function judgeSide(
   side: Pick<Side, "side" | "level" | "moves">,
   engine: UciEngine,
   maiaReady: () => Promise<HumanUciEngine>,
+  opts: { top?: number; keepMaia?: boolean } = {},
 ): Promise<Judged[]> {
   const parity = side.side === "w" ? 0 : 1;
   const fens = duelPositions(side.moves);
@@ -467,9 +473,16 @@ export async function judgeSide(
       })),
   };
   const prices = await priceSide(once, ask, engine);
+  // (An anchored side priced again at the top of their rating, as the residents' program does since #1157: the review's level.)
+  const top =
+    typeof opts.top === "number" && opts.top !== side.level
+      ? await priceSide(once, { ...ask, level: opts.top }, engine)
+      : null;
   for (const j of out) {
     if (!j.m) continue;
     j.human = prices[String(j.ply)];
+    if (top) j.humanTop = top[String(j.ply)];
+    if (opts.keepMaia === false) continue;
     const a = await once.candidates(fens[j.ply]!, side.level, null, {
       temperature: 0,
       topP: 1,
