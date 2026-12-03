@@ -534,7 +534,7 @@ function read(dir: string): void {
   // (The anchored review as #1157 reads it, and the evidence an honest player's newest k games hold: where a longer run's bar can sit.)
   say("## Honest players' evidence over their newest k games (the moves a review reads; the highest any time in their games)");
   say();
-  say("| Players | k = 10 (today's run): median, 90th, 99th, highest | k = 20 | k = 30 | k = 40 | Results' evidence at k = 30: median, 90th, highest |");
+  say("| Players | k = 11: median, 90th, 99th, highest | k = 20 | k = 30 | k = 40 (players read that long) | Results' evidence at k = 30: median, 90th, highest |");
   say("| --- | --- | --- | --- | --- | --- |");
   for (const h of honest) {
     const cell = (k: number) => {
@@ -543,7 +543,7 @@ function read(dir: string): void {
     };
     const at11 = h.list.map((c) => Math.max(0, ...L1(c).ev.map((m) => m.get(D.windowGames + 1)?.moves ?? 0)));
     const res = h.list.map((c) => Math.max(0, ...L1(c).ev.map((m) => m.get(30)?.results ?? 0)));
-    say(`| ${h.name} (${h.list.length}) | ${quantile(at11, 0.5).toFixed(1)}, ${quantile(at11, 0.9).toFixed(1)}, ${quantile(at11, 0.99).toFixed(1)}, ${Math.max(0, ...at11).toFixed(1)} (k = 11) | ${cell(20)} | ${cell(30)} | ${cell(40)} | ${quantile(res, 0.5).toFixed(1)}, ${quantile(res, 0.9).toFixed(1)}, ${Math.max(0, ...res).toFixed(1)} |`);
+    say(`| ${h.name} (${h.list.length}) | ${quantile(at11, 0.5).toFixed(1)}, ${quantile(at11, 0.9).toFixed(1)}, ${quantile(at11, 0.99).toFixed(1)}, ${Math.max(0, ...at11).toFixed(1)} | ${cell(20)} | ${cell(30)} | ${cell(40)} | ${quantile(res, 0.5).toFixed(1)}, ${quantile(res, 0.9).toFixed(1)}, ${Math.max(0, ...res).toFixed(1)} |`);
   }
   say();
   say("## Honest players reviewed per 1,000 (95% range), within all their games read");
