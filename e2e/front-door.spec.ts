@@ -13,7 +13,7 @@ test("home: the live line comes from the server, the RANKED row changes the line
   else await expect(page.getByRole("button", { name: "View profile", exact: true })).toBeVisible();
   await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
   // The live line: the games played today (Eric, Nov 28: the online count hidden, LIVE_LINE.showOnline; the server still counts you).
-  const line = page.getByRole("status").filter({ hasText: "played today" });
+  const line = page.getByRole("status").filter({ hasText: /played today|any time/ });
   await expect(line).toBeVisible({ timeout: 20_000 });
   const before = await live(page);
   expect(before.online).toBeGreaterThanOrEqual(1);
@@ -31,9 +31,27 @@ test("home: the live line comes from the server, the RANKED row changes the line
   await other.close();
   // The line itself (Eric, Nov 28): online and the games played in the last 24 hours, the server's count ("matches running" and the
   // queue left it), thousands with a comma; the same words read aloud.
+  // Below LIVE_LINE.minGames (50) the count gives way to a line that's true, in the same box (Dec 3, the first-hour review).
   expect(typeof (await live(page)).gamesToday).toBe("number");
-  await expect(line).toHaveText(/^\d{1,3}(,\d{3})* games? played today$/);
-  await expect(line).toHaveAttribute("aria-label", /^\d{1,3}(,\d{3})* games? played today$/);
+  const words = /^(\d{1,3}(,\d{3})* games played today|You can start a game any time)$/;
+  await expect(line).toHaveText(words);
+  await expect(line).toHaveAttribute("aria-label", words);
+  const counted = async (n: number, text: string) => {
+    const fake = async (r: import("@playwright/test").Route) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), gamesToday: n } });
+    };
+    await page.route("**/api/live*", fake);
+    await page.reload();
+    await expect(line).toHaveText(text, { timeout: 20_000 });
+    const box = (await line.boundingBox())!;
+    await page.unroute("**/api/live*", fake);
+    return box;
+  };
+  const few = await counted(3, "You can start a game any time");
+  const many = await counted(1234, "1,234 games played today");
+  expect(Math.abs(few.height - many.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(few.y - many.y)).toBeLessThanOrEqual(1);
   // The line above PLAY (it was under it until Oct 28) follows the RANKED row's pick (50 v 50 · 1 v 1 · Squads; Eric, Oct 16). Squads: PLAY is its
   // solo queue or a party, picked in the panel in the Matchmaking row's place.
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio")).toHaveText([/^50 v 50/, /^1 v 1/, /^Squads/]);
@@ -76,7 +94,8 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   // (SQUADS, Nov 5: Quick board jump, always there, after the board's choices.)
   // (CHAT, Nov 7: the chat's opt-in, before Quick chat.)
   // (THE APP, Nov 20, Eric: "in the settings ... somewhere near the top": installing the app, first.)
-  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP"]);
+  // (EMAIL, Dec 2: shown to a guest too, greyed, once the page knows who's there; "nothing hidden". The first look could come before that.)
+  await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL"]);
   // Gone (Eric, Oct 15): practice mode and the eval bar for players, the pre-game votes' and Classic's opening moves'
   // switches, the sound lab (its choice is the Reveal sound picker).
   await expect(page.getByRole("switch", { name: /Practice mode|Eval bar|Pre-game votes/ })).toHaveCount(0);
@@ -97,7 +116,7 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   // shown, switched off and not tappable).
   await asAdmin(page);
   await page.reload();
-  // (EMAIL, Dec 2: the two email choices, for anyone with an account, before Testing.)
+  // (EMAIL, Dec 2: the two email choices, before Testing.)
   await expect.poll(labels).toEqual(["THE APP", "THEME", "SOUND", "BOARD", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TESTING"]);
   const practice = page.getByRole("switch", { name: /Practice mode/ });
   await expect(practice).not.toBeChecked();
@@ -184,7 +203,7 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
     return;
   }
   await expect(menu).toBeVisible();
-  await expect(panel.getByRole("status")).toContainText("played today", { timeout: 20_000 });
+  await expect(panel.getByRole("status")).toContainText(/played today|any time/, { timeout: 20_000 });
   // The menu goes where the home screen's buttons go.
   await menu.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -206,6 +225,6 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
   const play = (await page.getByRole("button", { name: "PLAY", exact: true }).boundingBox())!;
   expect(play.x).toBeGreaterThan(hero.x + hero.width - 1);
   // The column's live line under FRIENDS (its "Playing now" list went, Nov 7): online and the games played today (Eric, Nov 28).
-  await expect(panel.locator(".rc-online")).toHaveText(/^\d{1,3}(,\d{3})* games? played today$/);
+  await expect(panel.locator(".rc-online")).toHaveText(/^(\d{1,3}(,\d{3})* games played today|You can start a game any time)$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

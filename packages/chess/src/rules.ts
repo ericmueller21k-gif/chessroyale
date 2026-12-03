@@ -14,9 +14,41 @@ import { applyMove960, gameEnd960, isChess960Fen, legalMoves960, replay960, toSa
 /** The position for chess.js: a Chess960 one without its castling rights (chess.js can't read them); a normal one as it is. */
 export const plainFen = (fen: string) => (isChess960Fen(fen) ? fen.split(" ").map((f, i) => (i === 2 ? "-" : f)).join(" ") : fen);
 
+/*
+ * Legal moves, fast. chess.js's public `moves({ verbose: true })` builds each move's SAN and two FENs, and the SAN
+ * generates every legal move again, so a position costs about a millisecond, and the server works out each ranked 1 v 1
+ * game's positions several times as it takes a device's numbers (Dec 3: most of a settle's time). chess.js's own Move
+ * class calls its internal generator (`_moves`, `_makeMove`, `_undoMove`), and so does `legalMoves`, with the public
+ * API as the fallback. The same moves in the same order: rules.test.ts holds them to the public API on random
+ * positions, so a chess.js update that changed its internals fails loudly.
+ */
+export interface InternalMove {
+  from: number;
+  to: number;
+  promotion?: string;
+}
+export interface Internals {
+  _moves(o: { legal: boolean }): InternalMove[];
+  _makeMove(m: InternalMove): void;
+  _undoMove(): unknown;
+}
+export const internals = (c: Chess): Internals | null => {
+  const x = c as unknown as Partial<Internals>;
+  return typeof x._moves === "function" && typeof x._makeMove === "function" && typeof x._undoMove === "function" ? (x as Internals) : null;
+};
+/** A 0x88 square index (chess.js's) as a square name. */
+const square = (i: number) => "abcdefgh"[i & 15]! + String(8 - (i >> 4));
+export const uciOf = (m: InternalMove) => square(m.from) + square(m.to) + (m.promotion ?? "");
+
+/** A chess.js game's legal moves (UCI), in chess.js's order. */
+export function movesOf(chess: Chess): string[] {
+  const x = internals(chess);
+  return x ? x._moves({ legal: true }).map(uciOf) : chess.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
+}
+
 export function legalMoves(fen: string): string[] {
   if (isChess960Fen(fen)) return legalMoves960(fen);
-  return new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
+  return movesOf(new Chess(fen));
 }
 
 export function applyMove(fen: string, uci: string): string {

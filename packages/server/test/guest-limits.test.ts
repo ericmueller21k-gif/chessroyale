@@ -245,6 +245,7 @@ describe("the shop, the town and the Battle Tower: a guest is refused, an accoun
     ["/api/shop/equip", GUEST_LINES.shop],
     ["/api/shop/boss-crate", GUEST_LINES.shop],
     ["/api/shop/claw", GUEST_LINES.shop],
+    ["/api/shop/key", GUEST_LINES.shop],
     ["/api/locker/open", GUEST_LINES.shop],
     ["/api/locker/equip", GUEST_LINES.shop],
     ["/api/locker/pick", GUEST_LINES.shop],

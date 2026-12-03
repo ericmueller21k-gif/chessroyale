@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
 import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
-import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove, expectSameBoxes } from "./helpers.ts";
+import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, showSoloCoins, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * XP and levels on the end screen (Eric, Nov 9: "after a game, it shows your meter bar and then it shows it like moving. I don't want it
@@ -104,8 +104,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
   await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
-  // Its coins (PLAY_COINS, Nov 25), paid with its XP by the server: 12 counted minutes' 22 play coins; a solo win pays no bonus.
-  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(22);
+  // Its coins: none, a game on your device (SOLO_PAY, Eric's option 2, Dec 3; until then 12 counted minutes' 22 play coins), and the strip
+  // says why.
+  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(0);
+  await expect(page.getByTestId("es-coin-strip").getByTestId("es-cs-why")).toHaveText("Games on your device don't earn coins.");
   // (Never the minutes, Eric, Nov 9: "we dont want players to know they could just stall to get more XP"; the total counts them.)
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win +50");
   await expect(page.locator(".es-earned-xp .es-parts")).not.toContainText("min");
@@ -243,16 +245,18 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const page = await ctx.newPage();
     await sampleCoins(page);
     await page.addInitScript(() => ((window as any).__soundLog = []));
-    // (A won Boss alone game counted as 12 minutes: 22 play coins; a solo win pays no bonus.)
+    // (A won Boss alone game counted as 12 minutes, shown as paying 22 play coins: since Dec 3 a game on your device pays none, so the
+    // grant's coins are put in its answer for the strip's own checks: showSoloCoins.)
+    await showSoloCoins(page, 22);
     await page.goto("/?debug&pace=quick&win=1&boss=gingerbread&xpgame=12&quests=squad-up,fifty-fifty,regular");
     await bossAloneFromHome(page);
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
     await submitMove(page, "h5f7");
     await expect(rewards(page)).toHaveAttribute("data-es", "done", { timeout: 120_000 });
     const strip = page.getByTestId("es-coin-strip");
-    // The grant's number: the account's coins (the server's), the strip's total, its parts (never the minutes) and the day.
+    // The grant's number: the strip's total, its parts (never the minutes) and the day. (The account's coins: the server's, none.)
     const paid = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins);
-    expect(paid, s.at).toBe(22);
+    expect(paid, s.at).toBe(0);
     await expect(strip).toHaveAttribute("data-total", "22");
     await expect(strip).toHaveAttribute("aria-label", "+22 coins");
     await expect(strip).toHaveAttribute("data-cs", "done");
@@ -533,7 +537,8 @@ function pageLog(page: Page) {
   return log;
 }
 /**
- * Home → Boss Battle → START, and the battle's first turn. Failing within 30 s, never at the test's timeout, naming what the screen
+ * Home → Boss Battle → START, and the battle's first turn: from Boss Battle itself when it's on screen (a battle reloaded comes back on
+ * the page it was started from, its address /boss: front-steps.ts, Dec 3). Failing within 30 s, never at the test's timeout, naming what the screen
  * shows (the director, Nov 22: main's run waited 5 minutes on a START that never came, the page back on home): the address, the
  * headings, any card or dialog on screen, the match's phase, and the page's loads and errors so far.
  */
@@ -549,8 +554,10 @@ async function bossAloneNow(page: Page, log: ReturnType<typeof pageLog>) {
     throw new Error(`${what}: ${JSON.stringify({ ...(await screen()), loads: log.loads, errors: log.errors.slice(-5) })}`);
   };
   const ok = (l: import("@playwright/test").Locator) => l.waitFor({ timeout: 30_000 }).then(() => true, () => false);
-  if (!(await ok(page.getByRole("main").getByRole("button", { name: /^Boss Battle/ })))) await fail("Home's Boss Battle never came");
-  await openSoloBoss(page);
+  const home = page.getByRole("main").getByRole("button", { name: /^Boss Battle/ });
+  const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
+  if (!(await ok(home.or(boss).first()))) await fail("Home's Boss Battle never came");
+  if (!(await boss.isVisible())) await openSoloBoss(page);
   const start = page.getByRole("main").getByRole("button", { name: "START" });
   if (!(await ok(start))) await fail("Boss Battle's START never came");
   await start.click();
@@ -671,11 +678,12 @@ test.describe(() => {
     let refused = 0;
     await page.route(/\/assets\/openings-[^/]*\.js$/, (r) => (loads === 1 ? (refused++, r.fulfill({ status: 500, body: "" })) : r.continue()));
     await page.goto("/?debug&pace=quick&mate=1&boss=gingerbread");
-    const reloaded = page.waitForEvent("framenavigated", { predicate: (f) => f === page.mainFrame(), timeout: 30_000 });
+    // (The new page's load, not a framenavigated: that fires for a pushState too, and opening Boss Battle pushes its address, /boss,
+    // since Dec 3. The old page's START, tapped as it unloads, goes nowhere: #1216's run 47190686658.)
+    const reloaded = page.waitForEvent("load", { timeout: 30_000 });
     await openSoloBoss(page);
-    // (The new page, not the old one's last frame: START tapped as it unloads goes nowhere.)
     await reloaded;
-    await page.waitForLoadState("load");
+    expect(new URL(page.url()).pathname, "the reload on Boss Battle's own address").toBe("/boss");
     await expect(page.getByRole("heading", { name: "Boss Battle", exact: true }), "back on Boss Battle, not home").toBeVisible();
     await page.getByRole("main").getByRole("button", { name: "START" }).click({ timeout: 20_000 });
     await expect(page.locator(".results h1")).toHaveText("Defeat", { timeout: 120_000 });

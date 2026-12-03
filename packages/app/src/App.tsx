@@ -20,10 +20,12 @@ import { QuestsLayer } from "./components/QuestsOverlay.tsx";
 import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { closeProfile, openProfile, profileBack, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
+import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
+import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote } from "./ranked.ts";
@@ -43,7 +45,7 @@ import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
 import { EventPage, PastPage } from "./events/EventsUI.tsx";
-import { currentEvent, useEvents, yourLiveGame } from "./events.ts";
+import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -463,23 +465,31 @@ export function App() {
   const savedResult = useRef<AnyMatch | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The page this step carried before a reload (front-steps.ts): a profile's name, a shop's tab, where the Handbook came from.
+  const [stepView] = useState(viewOfStep);
   // A profile from the address: /profile is yours, /profile/ID someone's.
   useState(() => {
     const m = location.pathname.match(/^\/profile(?:\/([A-Za-z0-9_-]{1,64}))?\/?$/);
-    if (m) openProfile(m[1] ? { uid: m[1], name: "" } : { you: true, name: "" });
+    if (m) openProfile(stepView?.page === "profile" ? stepView.target : m[1] ? { uid: m[1], name: "" } : { you: true, name: "" });
   });
   const profileOpen = useProfileTarget();
-  const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat">(() => (location.pathname === "/shop" ? "shop" : false));
+  const [showShop, setShowShop] = useState<false | "shop" | "locker" | "chat" | "crates">(() =>
+    location.pathname === "/shop" ? (stepView?.page === "shop" && stepView.tab) || "shop" : false,
+  );
   const [showSettings, setShowSettings] = useState(() => location.pathname === "/settings");
   /**
    * The HunChess Handbook (Eric, Dec 1: it replaced the FAQ and the legal pages), and where its Back goes: Settings, home (the
    * wordmark's "Chess first ⓘ", the side menu) or, opened by its address (/handbook, /faq, /privacy, /terms, /copyright, /refunds, /prices, /contact), the page before.
    */
-  const [handbook, setHandbook] = useState<null | "home" | "settings" | "link">(() => (handbookPathOf(location.pathname) ? "link" : null));
+  const [handbook, setHandbook] = useState<null | "home" | "settings" | "link">(() =>
+    handbookPathOf(location.pathname) ? (stepView?.page === "handbook" ? stepView.from : "link") : null,
+  );
+  /** The section the Handbook opens at: its address's (front-steps.ts writes it as the page opens; the screen reads it). */
+  const handbookSection = useRef<string | undefined>(undefined);
   /** Opens the Handbook, at a section if one's named (its address says which: the screen reads it). */
   const openHandbook = (from: "home" | "settings", section?: string) => {
+    handbookSection.current = section;
     setHandbook(from);
-    history.replaceState(null, "", section ? `/handbook#hb-${section}` : "/handbook");
   };
   /** Your friends list (/friends: screens/Friends.tsx). */
   const [showFriends, setShowFriends] = useState(() => location.pathname === "/friends");
@@ -497,7 +507,8 @@ export function App() {
    */
   const [homeIntent, setHomeIntent] = useState<{ kind: "boss" | "friends" | "quests"; n: number } | null>(() => (location.pathname === "/bosses" ? { kind: "boss", n: 0 } : null));
   /** The Boss raid screen (the Solo Boss Mode card on home, the side menu's Solo Boss Mode, ?mode=raid). */
-  const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || !!bossPartyLinkCode || takePlace("raid") === true);
+  // (/boss: Boss Battle's own address since Dec 3, so a reload stays on it.)
+  const [raidOpen, setRaidOpen] = useState(() => raidInUrl() || location.pathname === "/boss" || !!bossPartyLinkCode || takePlace("raid") === true);
   /** That screen is the full one (?mode=raid, the test link: every raid choice), not the Solo Boss Mode form (Eric, Oct 26). */
   const [raidFull, setRaidFull] = useState(raidInUrl);
   /**
@@ -647,6 +658,13 @@ export function App() {
       if (testParams().has("xp") && Number.isInteger(xp)) void setTestXp(xp).catch(() => undefined);
     });
   }, []);
+  // (A game reached its result: counted once, for a new player's first games. first-games.ts, Dec 3.)
+  const countedResult = useRef<unknown>(null);
+  useEffect(() => {
+    if (!match || match.phase.kind !== "results" || countedResult.current === match) return;
+    countedResult.current = match;
+    noteGameFinished();
+  });
   // A solo match's result goes on your profile (online results are saved by the server).
   useEffect(() => {
     if (!(isSolo(match)) || match.phase.kind !== "results" || savedResult.current === match) return;
@@ -795,12 +813,19 @@ export function App() {
     duelAwayRef.current = v;
     setDuelAwayState(v);
   };
+  /**
+   * A bot game while the 1 v 1 search goes on (Dec 3, the first-hour review: the stage's "Play a bot while you wait"): the search keeps
+   * running (no bar over the game: it would push the board down as it came); a game found ends the bot game (nothing of a bot game is
+   * recorded) with the found sound. The bot game's Play again is another, the search still going; its Home goes home with the search on.
+   */
+  const botWaitRef = useRef(false);
   /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
-    }
+    } else if (botWaitRef.current) searchFoundAlert();
+    botWaitRef.current = false;
     setDuelAway(false);
     const d = new NetDuel(code.toUpperCase());
     setDuel((old) => {
@@ -813,6 +838,7 @@ export function App() {
   };
   /** Out of the 1 v 1 queue or game: home. */
   const leaveDuel = () => {
+    botWaitRef.current = false;
     duelTown.current = null;
     setTownSearch(null);
     duelQueue?.cancel();
@@ -899,6 +925,27 @@ export function App() {
       return new BotDuel(rating);
     });
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
+  };
+  /** "Play a bot while you wait" (the search stage, Dec 3): the bot game, the search still running. */
+  const botWhileWaiting = () => {
+    const q = duelQueue;
+    if (!q || q.state.kind !== "searching") return botDuel();
+    const rating = q.botRating ?? account().profile?.rating ?? 1500;
+    botWaitRef.current = true;
+    setDuelAway(false);
+    setDuel((old) => {
+      old?.dispose();
+      return new BotDuel(rating);
+    });
+  };
+  /** A bot game over a search still running (botWhileWaiting). */
+  const botOverSearch = duel instanceof BotDuel && botWaitRef.current && duelQueue?.state.kind === "searching";
+  /** Out of that bot game home, the search going on (its Home). */
+  const botHomeSearching = () => {
+    botWaitRef.current = false;
+    duel?.dispose();
+    setDuel(null);
+    duelGoAway();
   };
   setRanked1v1Starter(() => startDuel());
 
@@ -1026,12 +1073,10 @@ export function App() {
   const openEvent = (id: string | null) => {
     goHome();
     setEventView({ id });
-    history.replaceState(null, "", `/events${id ? `/${id}` : ""}${location.search}`);
   };
   const openEventsPast = () => {
     goHome();
     setEventView({ past: true });
-    history.replaceState(null, "", `/events/past${location.search}`);
   };
   /** Your game in it: the 1 v 1 screen, whose end page's Back to the event comes back here. */
   const playEventGame = (code: string, _id: string) => {
@@ -1050,19 +1095,71 @@ export function App() {
   };
   /**
    * Your game is ready (Eric's design: it pulls you in wherever you are in the app, as a found 1 v 1 does): once per game, with the found
-   * sound and buzz, unless you're in another match or already in this game.
+   * sound and buzz, unless you're in another match or already in this game. Never out of another 1 v 1 game still being played, a ranked
+   * one or a bot's (the Weekly Cup audit's issue 2: the server refuses a ranked search while you play in the Cup, so this is the rare game
+   * begun before); asked again at each of the list's polls, so it pulls you in once that game is over. A ranked search still going is
+   * cancelled as it pulls you in, so a game it finds never replaces your Cup game.
    */
   const pulled = useRef(new Set<string>());
   const yourCupGame = yourLiveGame(eventsList);
   useEffect(() => {
     const g = yourCupGame;
-    if (!g || g.over || pulled.current.has(g.code)) return;
-    if (match || squads || (duel && duel.snapshot().code === g.code)) return;
+    if (!g || !pullNow(g, pulled.current, !!(match || squads), duel ? duel.snapshot() : null)) return;
     pulled.current.add(g.code);
+    duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
     joinDuel(g.code);
-  }, [yourCupGame?.code, yourCupGame?.over]);
+  }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
+
+  // ---------------- The front door's pages in the history (Dec 3; front-steps.ts) ----------------
+
+  /** The front-door page on screen now, as its step carries it (the order the pages draw in, below). */
+  const frontView = (): FrontView =>
+    handbook
+      ? { page: "handbook", from: handbook, ...(handbookSection.current ? { section: handbookSection.current } : {}) }
+      : showSettings
+      ? { page: "settings" }
+      : profileOpen
+      ? { page: "profile", target: profileOpen }
+      : eventView
+      ? { page: "events", event: eventView }
+      : showLadder
+      ? { page: "ladder" }
+      : showFriends
+      ? { page: "friends" }
+      : showShop
+      ? { page: "shop", ...(showShop !== "shop" ? { tab: showShop } : {}) }
+      : raidOpen
+      ? { page: "boss", ...(raidFull ? { full: true } : {}) }
+      : { page: "home" };
+  /** This draw is the front door's (no match, game, queue's stage or town over it): a back step shows a page. Set as it draws. */
+  const frontDoor = useRef(false);
+  frontDoor.current = false;
+  /** Shows a step's page (the back gesture, a page's Back): that page alone, as it was. */
+  const showView = (v: FrontView) => {
+    const t = profileTarget();
+    if (v.page === "profile") {
+      if (!t || viewId({ page: "profile", target: t }) !== viewId(v)) openProfile(v.target);
+    } else if (t) {
+      // (Its Back's way: the ladder under it comes back at the same row.)
+      profileBack();
+    }
+    handbookSection.current = v.page === "handbook" ? v.section : undefined;
+    setHandbook(v.page === "handbook" ? v.from : null);
+    setShowSettings(v.page === "settings");
+    setEventView(v.page === "events" ? v.event : null);
+    setShowLadder(v.page === "ladder");
+    setShowFriends(v.page === "friends");
+    setShowShop(v.page === "shop" ? (v.tab ?? "shop") : false);
+    setRaidOpen(v.page === "boss");
+    setRaidFull(v.page === "boss" && !!v.full);
+    setHomeIntent(null);
+  };
+  const showViewRef = useRef(showView);
+  showViewRef.current = showView;
+  // (After the first draw, a page on a step with no page is one a game or a screen left: it takes its own address. front-steps.ts.)
+  useEffect(appDrawn, []);
 
   // ---------------- A town bot's game (docs/areas/town-square.md, "Playing a bot") ----------------
 
@@ -1150,6 +1247,7 @@ export function App() {
   backFromWatchRef.current = backFromWatch;
   useEffect(() => {
     const onPop = () => {
+      stepTaken();
       // (A page layer's own step (PageLayer.tsx: the inventory, the town's pages on a computer): back closes it, and nothing under it moves.)
       if (layerTakesPop()) return;
       if (townSkip.current) return void (townSkip.current = false);
@@ -1164,9 +1262,15 @@ export function App() {
         setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home(), stay: () => void history.pushState(TOWN_STEP, "", location.href) });
         return;
       }
-      // (The town's own step's leftover, the town since left some other way (the side menu, a game): its address goes, nothing else.)
-      if (!townGame.current && location.pathname === "/town" && !townLive.current.show) return void history.replaceState(null, "", "/");
-      backToTownRef.current(true);
+      // (A table's game in the town: back to the table.)
+      if (townGame.current) return backToTownRef.current(true);
+      // (The town's own step's leftover, the town since left some other way (the side menu, a game): its address goes, and at the front
+      // door home shows.)
+      const leftover = location.pathname === "/town";
+      if (leftover) history.replaceState(null, "", "/");
+      // At the front door (Dec 3): the step's page (front-steps.ts), or the one its address opens. In a match, a queue or a game, nothing
+      // moves (as before: no page shows over a game).
+      if (frontDoor.current) showViewRef.current(leftover ? { page: "home" } : (viewOfStep() ?? viewOfAddress(location.pathname)));
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -2153,8 +2257,7 @@ export function App() {
     setShowFriends(false);
     setShowLadder(false);
     setEventView(null);
-    // (From /friends or /ladder, the page's query and hash stay: a test switch or tour link, as the pop-up kept them before, Nov 11.)
-    if (location.pathname !== "/") history.replaceState(null, "", location.pathname === "/friends" || location.pathname === "/ladder" ? `/${location.search}${location.hash}` : "/");
+    // (The address follows the page as it draws: front-steps.ts, syncStep.)
   };
   const nav: FrontNav = {
     home: () => {
@@ -2204,7 +2307,6 @@ export function App() {
     friendsList: () => {
       goHome();
       setShowFriends(true);
-      history.replaceState(null, "", `/friends${location.search}${location.hash}`);
     },
     // (The Handbook: Eric, Dec 1, "on the left menus that are always persistent there".)
     handbook: (section?: string) => {
@@ -2215,7 +2317,6 @@ export function App() {
     ladder: () => {
       goHome();
       setShowLadder(true);
-      history.replaceState(null, "", `/ladder${location.search}${location.hash}`);
     },
     // (The Weekly Cup: the live or next event's page; a computer's side menu has it under Ladder.)
     events: () => openEvent(null),
@@ -2474,11 +2575,13 @@ export function App() {
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
           onCancel={leaveDuel}
-          onBot={botDuel}
+          onBot={botWhileWaiting}
           onAway={duelGoAway}
-          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : leaveDuel}
+          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : botOverSearch ? botHomeSearching : leaveDuel}
           onAgain={
-            duel?.snapshot().event
+            botOverSearch
+              ? botWhileWaiting
+              : duel?.snapshot().event
               ? () => {
                   // (A Weekly Cup game's Back to the event: its page.)
                   const id = duel!.snapshot().event!.id;
@@ -2728,18 +2831,25 @@ export function App() {
       </>
     );
   }
+  // The front door: its page's step in the history, before the page mounts (front-steps.ts). Every return above is a game, a queue's
+  // stage, the town or a screen of its own; none adds a step.
+  if (!match) {
+    frontDoor.current = true;
+    syncStep(frontView());
+  }
   if (!match && handbook) {
     const from = handbook;
     return (
       <FrontFrame page="handbook" nav={nav}>
         <HandbookScreen
-          backLabel={from === "settings" ? "Back to Settings" : "Back"}
-          onBack={() => {
-            if (from === "link") return leaveLink(() => setHandbook(null));
-            setHandbook(null);
-            if (from === "settings") setShowSettings(true);
-            history.replaceState(null, "", from === "settings" ? "/settings" : "/");
-          }}
+          backLabel={from === "settings" || viewUnder()?.page === "settings" ? "Back to Settings" : "Back"}
+          onBack={() =>
+            pageBack(() => {
+              if (from === "link") return leaveLink(() => setHandbook(null));
+              setHandbook(null);
+              if (from === "settings") setShowSettings(true);
+            })
+          }
         />
       </FrontFrame>
     );
@@ -2748,10 +2858,7 @@ export function App() {
     return (
       <FrontFrame page="settings" nav={nav}>
         <SettingsScreen
-          onBack={() => {
-            setShowSettings(false);
-            if (location.pathname === "/settings") history.replaceState(null, "", "/");
-          }}
+          onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
             setShowSettings(false);
@@ -2795,9 +2902,9 @@ export function App() {
     return (
       <FrontFrame page="events" nav={nav}>
         {"past" in eventView ? (
-          <PastPage onBack={nav.home} onOpen={(pid) => openEvent(pid)} />
+          <PastPage onBack={() => pageBack(nav.home)} onOpen={(pid) => openEvent(pid)} />
         ) : id ? (
-          <EventPage key={id} id={id} onBack={nav.home} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
+          <EventPage key={id} id={id} onBack={() => pageBack(nav.home)} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
         ) : (
           <div class="fd-page ld ev-page" />
         )}
@@ -2808,10 +2915,7 @@ export function App() {
     return (
       <FrontFrame page="ladder" nav={nav}>
         <LadderScreen
-          onBack={() => {
-            setShowLadder(false);
-            if (location.pathname === "/ladder") history.replaceState(null, "", `/${location.search}${location.hash}`);
-          }}
+          onBack={() => pageBack(() => setShowLadder(false))}
           onSignIn={() => chooseGuest(false)}
         />
       </FrontFrame>
@@ -2821,14 +2925,10 @@ export function App() {
     return (
       <FrontFrame page="friends" nav={nav}>
         <FriendsScreen
-          onBack={() => {
-            setShowFriends(false);
-            if (location.pathname === "/friends") history.replaceState(null, "", `/${location.search}${location.hash}`);
-          }}
+          onBack={() => pageBack(() => setShowFriends(false))}
           onSettings={() => {
             setShowFriends(false);
             setShowSettings(true);
-            history.replaceState(null, "", `/settings${location.search}`);
           }}
           onPrivateLobby={nav.friends}
           onSignIn={() => chooseGuest(false)}
@@ -2840,12 +2940,9 @@ export function App() {
     return (
       <FrontFrame page="shop" nav={nav}>
       <ShopScreen
-        initial={showShop === "locker" || showShop === "chat" ? showShop : undefined}
+        initial={showShop === "shop" ? undefined : showShop}
         onHandbook={nav.handbook}
-        onBack={() => {
-          setShowShop(false);
-          if (location.pathname === "/shop") history.replaceState(null, "", "/");
-        }}
+        onBack={() => pageBack(() => setShowShop(false))}
       />
       </FrontFrame>
     );
@@ -2898,14 +2995,13 @@ export function App() {
         bossParty={{ client: bossParty, error: bossPartyError, onInvite: makeBossParty, onLeave: leaveBossParty }}
         onChessTown={nav.chessTown}
         onRaid={(open) => {
-          setRaidOpen(open);
-          setRaidFull(false);
-          // (?mode=raid opened it: closed, the address is home's.)
-          if (!open && raidInUrl()) {
-            const q = new URLSearchParams(location.search);
-            q.delete("mode");
-            history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
-          }
+          // (Its Back: the step before. Its address, /boss (?mode=raid for the full one), follows it: front-steps.ts.)
+          const go = () => {
+            setRaidOpen(open);
+            setRaidFull(false);
+          };
+          if (open) go();
+          else pageBack(go);
         }}
         onRanked1v1={startRanked1v1}
         onAutoChess={() => {
@@ -2948,7 +3044,7 @@ export function App() {
         onInventory={() => guestTap() || setShowShop("locker")}
         onSettings={() => setShowSettings(true)}
         onChessFirst={() => openHandbook("home", "chess-first")}
-        onShop={() => guestTap() || setShowShop("shop")}
+        onShop={(tab) => guestTap() || setShowShop(tab ?? "shop")}
         onLadder={nav.ladder}
         onEvent={(id: string) => openEvent(id)}
         onEventsPast={openEventsPast}
@@ -3237,23 +3333,12 @@ function ProfilePage({
   onShop: () => void;
   onFriends: () => void;
 }) {
-  // (The page under the profile keeps its address after the profile's own Back: /ladder, /friends; anything else is home's. Captured as
-  // the profile first opens, before the effect below replaces it; a profile reached from another profile keeps it. The delta review of
-  // #935, D1: a reload after Back landed on home while the ladder showed.)
-  const [under] = useState(() => (/^\/(ladder|friends)$/.test(location.pathname) ? location.pathname : "/"));
-  useEffect(() => {
-    // (Yours is /profile; anyone's public profile, yours as others see it included, is /profile/ID.)
-    const path = target.you && !target.public ? "/profile" : target.uid ? `/profile/${target.uid}` : null;
-    // (The query stays: test switches and links, back to the friends page's search too, Nov 11.)
-    if (path && location.pathname !== path) history.replaceState(null, "", `${path}${location.search}`);
-  }, [target]);
+  // (Its address: yours is /profile, anyone's public profile (yours as others see it included) /profile/ID, the query kept. Its Back: the
+  // step before (the ladder, Friends, Settings: the page it was opened from), else home. front-steps.ts, Dec 3.)
   return (
     <PlayerProfileScreen
       target={target}
-      onBack={() => {
-        profileBack();
-        if (location.pathname.startsWith("/profile")) history.replaceState(null, "", `${under}${location.search}`);
-      }}
+      onBack={() => pageBack(profileBack)}
       onLocker={onLocker}
       onSettings={onSettings}
       onShop={onShop}

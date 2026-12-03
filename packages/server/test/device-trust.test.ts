@@ -8,7 +8,7 @@ import { legalMoves, type BoardScore, type ScoreJob, type ServerMessage } from "
 import { SQUADS_PROTOCOL, squadsLegalMoves, squadsVotes } from "@chessroyale/chess/squads";
 import { LobbyCore, OTHER_ACCOUNT, atTheDoor, hostBoardOk, newLobbyRecord } from "../src/lobby.ts";
 import { drawJudges, judgeWeight } from "../src/judges.ts";
-import { SQUADS_OTHER_ACCOUNT, clearTopCache } from "../src/squads-lobby.ts";
+import { SQUADS_OTHER_ACCOUNT } from "../src/squads-lobby.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { library, setup } from "./lobby-fixture.ts";
 import { squadsLobby } from "./squads-fixture.ts";
@@ -277,8 +277,6 @@ describe("message fields", () => {
 });
 
 describe("Squads: seats and the shared answers", () => {
-  beforeEach(() => clearTopCache());
-  afterEach(() => clearTopCache());
 
   it("one account, 32 connects: one seat; its token from another account is refused", () => {
     const L = squadsLobby();

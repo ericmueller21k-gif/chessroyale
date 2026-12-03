@@ -6,7 +6,7 @@ import { test } from "./helpers.ts";
  * The first-time walkthrough over the home screen (13 slides: PLAY, the three RANKED modes, the rest of the home spots, the
  * Handbook, Play anywhere, then the crates slide last). Each slide lights every visible element with its `data-tour` id: a
  * computer has some of them twice (its side menu and the home screen's button), so those light two. Only the last slide has
- * OK and "Don't show me this again"; taps never go past it. `?tour=1` opens it from the first slide whatever the flag says.
+ * OK and "Don't show me this again" (ticked from the start, Dec 3); Skip and OK close it for good; taps never go past it. `?tour=1` opens it from the first slide whatever the flag says.
  * With TOUR_STILLS_DIR=<dir> it saves the stills (phone and computer) to that folder.
  */
 
@@ -186,22 +186,24 @@ test("the last slide only: taps and spam taps never finish it; OK does, and tick
   await expect(dialogOf(page)).toHaveCount(0);
 });
 
-test("unticked, OK closes it for now: it shows again next visit", async ({ page }, testInfo) => {
+test("the box starts ticked, so OK closes it for good (Dec 3); unticked, OK closes it for now: it shows again next visit", async ({ page }, testInfo) => {
   await page.goto("/");
   await toLastSlide(page, testInfo);
-  await expect(box(page)).not.toBeChecked();
+  await expect(box(page)).toBeChecked();
+  await box(page).uncheck();
   await ok(page).click();
   await expect(dialogOf(page)).toHaveCount(0);
   await page.reload();
   await expect(dialogOf(page)).toBeVisible();
 });
 
-test("Skip on an earlier slide closes it for now: it shows again next visit", async ({ page }) => {
+test("Skip on an earlier slide closes it for good (Dec 3, the first-hour review): it doesn't show again next visit", async ({ page }) => {
   await page.goto("/");
   await dialogOf(page).getByRole("button", { name: "Skip" }).click();
   await expect(dialogOf(page)).toHaveCount(0);
   await page.reload();
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(dialogOf(page)).toHaveCount(0);
 });
 
 test("?tour=1 opens it from the first slide after it was dismissed for good, and doesn't change the flag", async ({ page }, testInfo) => {
@@ -219,7 +221,7 @@ test("?tour=1 opens it from the first slide after it was dismissed for good, and
   await page.goto("/");
   await expect(dialogOf(page)).toHaveCount(0);
 
-  // Unticked, through to the end: it closes, and the flag is still set (the next plain visit shows nothing).
+  // Through to the end: it closes, and the flag is still set (the next plain visit shows nothing).
   await page.goto("/?tour=1");
   await toLastSlide(page, testInfo);
   await ok(page).click();

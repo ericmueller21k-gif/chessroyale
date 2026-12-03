@@ -21,10 +21,12 @@
  * FAIRPLAY.evidenceDaysUnflagged days, so a report made after a match still finds its games; for FAIRPLAY.evidenceDays
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
-import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
+import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
+import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
@@ -43,7 +45,7 @@ const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.goog
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
  * person's ("admin:…") still is.
  */
-const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat"]);
+const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat", "judges"]);
 
 /** Whether this account is a resident (users.resident; residents.ts). */
 export async function isResident(sql: Sql, userId: string): Promise<boolean> {
@@ -146,6 +148,10 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     else await sql.run(insert.sql, ...insert.params);
   }
   await logCase(sql, userId, status, by, reason, now);
+  // (Banned: disqualified from any Weekly Cup they're in that's running or not yet signed off, the places worked out again: events.ts.
+  // Logged and left there if it fails: the ban itself stands.)
+  if (status === "banned" && before?.status !== "banned")
+    await disqualifyBanned(sql, userId, by, now).catch((e) => console.error(`fair play: the Weekly Cup's disqualification for ${userId} failed: ${String(e)}`));
   // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool, with the detection that pooled them (a second
   // pooling within againDays of a release: a person decides); closed as it leaves, any way but a ban undoing the pool's 1 v 1 rating
   // changes. (A ban: Rank Protection lists what they took from the games themselves, rank-protection.ts.)
@@ -606,11 +612,11 @@ export async function decide(
     // (A resident's, residents.ts: no automatic source opens or moves one.)
     if (user.resident === 1) return { ok: false, status: 409, message: "a resident's case is for a person" };
     if ((await latestAppeal(sql, userId))?.status === "open") return { ok: false, status: 409, message: "this player has an open appeal: a person decides" };
-    // (A reported town chat line is for a moderator to read: the reviewer never clears a case with one newer than a
-    // person's last decision on it; its own decisions, a "review" say, don't count.)
+    // (A reported town chat line, or a chat report's lines, is for a moderator to read: the reviewer never clears a case with one newer
+    // than a person's last decision on it; its own decisions, a "review" say, don't count.)
     if (status === "cleared") {
       const person = (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM fairplay_log WHERE user_id = ? AND by LIKE 'admin:%'", userId))?.at ?? 0;
-      if (await sql.first("SELECT id FROM reports WHERE target = ? AND reason = ? AND at > ?", userId, FAIRPLAY.reports.chatReason, person))
+      if (await sql.first("SELECT id FROM reports WHERE target = ? AND reason IN (?, ?) AND at > ?", userId, FAIRPLAY.reports.chatReason, FAIRPLAY.reports.typedReason, person))
         return { ok: false, status: 409, message: "a reported chat line is for a person to read" };
     }
   }
@@ -678,6 +684,18 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
   return true;
 }
 
+/**
+ * A judge's strikes in an online match (lobby.ts: a failed audit, its answer alone far off the engine server's, a dispute it lost, a report
+ * that doesn't hold together), on the account's fair-play record: a watch case by "judges" (raiseCase), so a person looks and its matches
+ * are kept as evidence; never more than a watch (the outside review of Dec 3, issue 3: a strike was a log line that reset each match).
+ * Once per match (`match`: the lobby's code and start, in the reason), so a retry of the match's results writes no second note.
+ */
+export async function recordJudgeStrikes(sql: Sql, userId: string, match: string, why: readonly string[], now: number): Promise<void> {
+  const reason = `judge strikes in match ${match}: ${why.join("; ")}`.slice(0, 500);
+  if (await sql.first<{ x: number }>("SELECT 1 AS x FROM fairplay_log WHERE user_id = ? AND by = 'judges' AND reason = ?", userId, reason)) return;
+  await raiseCase(sql, userId, "watch", "judges", reason, now);
+}
+
 export type ReportOutcome = { ok: true; already?: boolean } | { ok: false; message: string };
 
 /** A line of the town square's chat a report carries: what was said and when, as the server's room held it. */
@@ -694,13 +712,25 @@ export const LINE_GONE = "That message has gone from the chat. You can still rep
  * person to read. One per reporter, player and match (`match`: the lobby code when made in a match); outside a match
  * one per player a day; FAIRPLAY.reports.perDay a day per reporter. A report of a line in the town's chat (`line`, read
  * from the room by the caller: the reporter never supplies the words) is one per line, and keeps the line's text and
- * time with the report for the moderator, as long as the report is kept.
+ * time with the report for the moderator. A chat report (FAIRPLAY.reports.typedReason, the profile sheet's) keeps the reported
+ * player's typed lines the server held (`held`, read once the report is sure to be kept: chat-report.ts heldLines; none is an empty
+ * list), and is counted apart from the other reasons, so a report for cheating doesn't use up the one for chat; the same one again
+ * adds the lines held then. A report's words are deleted CHAT_MOD.keepDecisionsDays after it (chat-mod.ts pruneChatMod).
  *
  * Reports never ban anyone. Every report opens a watch case (the player's matches are then kept as evidence), and
  * cheating reports from enough different signed-in accounts within a week put the player in review (fewer for a new
  * account). A guest's report is stored and read, but doesn't count toward a review.
  */
-export async function reportPlayer(sql: Sql, reporter: User, target: unknown, reason: unknown, match: unknown, now: number, line?: ReportedLine | null): Promise<ReportOutcome> {
+export async function reportPlayer(
+  sql: Sql,
+  reporter: User,
+  target: unknown,
+  reason: unknown,
+  match: unknown,
+  now: number,
+  line?: ReportedLine | null,
+  held?: (() => Promise<HeldReport>) | null,
+): Promise<ReportOutcome> {
   const about = typeof target === "string" && target !== reporter.id ? await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE id = ?", target) : null;
   if (typeof target !== "string" || !about) return { ok: false, message: "No such player." };
   // (A resident's report never counts (residents.ts): nothing stored, nothing raised. The program never sends one; this is the lock.)
@@ -714,17 +744,39 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
   if (!why) return { ok: false, message: "Pick a reason." };
   if (chat && !line) return { ok: false, message: LINE_GONE };
   const code = !chat && typeof match === "string" && /^[A-Z2-9]{5}$/.test(match) ? match : null;
-  // (One report per line; otherwise one per player and match, or per player a day outside a match.)
+  const typed = why === FAIRPLAY.reports.typedReason;
+  // (One report per line; otherwise one per player and match, or per player a day outside a match: a chat report and the rest each.)
+  const kind = typed ? "reason = ?" : "reason != ?";
+  type Dup = { id: number; lines: string | null };
   const dup = chat
-    ? await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND line_at = ?", reporter.id, target, line!.at)
+    ? await sql.first<Dup>("SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND line_at = ?", reporter.id, target, line!.at)
     : code
-      ? await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND match = ?", reporter.id, target, code)
-      : await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ?", reporter.id, target, now - DAY);
-  if (dup) return { ok: true, already: true };
+      ? await sql.first<Dup>(`SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND match = ? AND ${kind}`, reporter.id, target, code, FAIRPLAY.reports.typedReason)
+      : await sql.first<Dup>(`SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ? AND ${kind}`, reporter.id, target, now - DAY, FAIRPLAY.reports.typedReason);
+  // (A chat report's lines are read from the rooms only for a report that will be kept, or a second one that adds the newer lines; a
+  // read that fails names every room it would have read: chat-report.ts.)
+  const read = async (): Promise<HeldReport> =>
+    (await held?.().catch(() => null)) ?? { lines: [], unread: ["global", "town", ...(code ? (["match"] as const) : [])] };
+  if (dup) {
+    // (A chat report again (the review of #1220, N3): the lines held now join that report's, so newer ones are kept too. A repeat isn't
+    // counted against perDay, so the rooms are read at most once a rereadMs (the delta review, Must 1): the report is first claimed by
+    // writing the new readAt over the exact row read, and only the request whose claim stuck reads, so a burst of repeats makes one read.)
+    const kept = typed && dup.lines !== null ? parseHeld(dup.lines) : null;
+    if (kept && now - (kept.readAt ?? -Infinity) >= FAIRPLAY.reports.rereadMs) {
+      const claim = storedHeld({ ...kept, readAt: now });
+      // (The claim's own answer says whether it stuck: a burst sharing one `now` (a Worker's clock holds still between I/O) would all read
+      // the row back as theirs. The last write lands only over the claim, so a read slower than rereadMs can't overwrite a newer
+      // winner's lines: the second delta review of #1220, Should 1 and Nit 1.)
+      if (await sql.first("UPDATE reports SET lines = ? WHERE id = ? AND lines = ? RETURNING id", claim, dup.id, dup.lines))
+        await sql.run("UPDATE reports SET lines = ? WHERE id = ? AND lines = ?", storedHeld({ ...mergeHeld(kept, await read()), readAt: now }), dup.id, claim);
+    }
+    return { ok: true, already: true };
+  }
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
   if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: "That's a lot of reports today. Try again tomorrow." };
+  const lines = typed ? await read() : null;
   await sql.run(
-    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     reporter.id,
     target,
     why,
@@ -732,6 +784,7 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
     code,
     chat ? line!.text : null,
     chat ? line!.at : null,
+    lines ? storedHeld({ ...lines, readAt: now }) : null,
   );
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };
@@ -741,9 +794,21 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
 }
 
 /**
- * Puts a player in review when enough different signed-in accounts reported them for cheating this week. Test accounts
- * (test-accounts.ts) never count: an admin's script can't put a real player in review (the PR #622 review, finding 2). Nor do
- * residents (residents.ts).
+ * SQL: the account `who` shared a match with `target` (Dec 3, the ranked audit's issue 1): a 1 v 1 game (ranked or a Weekly Cup's), or an
+ * online match of any other mode (both have a result with its lobby code within RANK_PROTECTION.crowdMatchMs of each other, as Rank
+ * Protection finds a match's players).
+ */
+const SHARED_MATCH = (who: string, target: string) =>
+  `(EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE (g.white_id = ${who} AND g.black_id = ${target}) OR (g.black_id = ${who} AND g.white_id = ${target}))
+    OR EXISTS (SELECT 1 FROM results a JOIN results b ON b.user_id = ${target} AND b.online = 1 AND b.lobby = a.lobby AND b.played_at BETWEEN a.played_at - ${RANK_PROTECTION.crowdMatchMs} AND a.played_at + ${RANK_PROTECTION.crowdMatchMs}
+      WHERE a.user_id = ${who} AND a.online = 1 AND a.lobby IS NOT NULL))`;
+
+/**
+ * Puts a player in review when enough different signed-in accounts that shared a match with them reported them for cheating this week
+ * (Dec 3: a report from someone who never played them is kept for a person to read and opens a watch, but doesn't count toward a review;
+ * two throwaway accounts could freeze anyone's rank). A new account (fewer than `newAccountMatches` online matches and 1 v 1 games: a
+ * 1 v 1-only player isn't new forever) needs fewer. Test accounts (test-accounts.ts) never count: an admin's script can't put a real
+ * player in review (the PR #622 review, finding 2). Nor do residents (residents.ts).
  */
 async function reviewIfReported(sql: Sql, target: string, now: number): Promise<void> {
   const r = FAIRPLAY.reports;
@@ -753,12 +818,19 @@ async function reviewIfReported(sql: Sql, target: string, now: number): Promise<
   const reporters = (
     await sql.all<{ email: string | null; google_sub: string | null }>(
       `SELECT DISTINCT u.id, u.email, u.google_sub FROM reports p JOIN users u ON u.id = p.reporter
-       WHERE p.target = ? AND p.reason = 'Cheating' AND p.at > ? AND u.test IS NOT 1 AND u.resident IS NOT 1`,
+       WHERE p.target = ?1 AND p.reason = 'Cheating' AND p.at > ?2 AND u.test IS NOT 1 AND u.resident IS NOT 1 AND ${SHARED_MATCH("u.id", "?1")}`,
       target,
       since,
     )
   ).filter(signedIn).length;
-  const matches = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM results WHERE user_id = ? AND online = 1", target))?.n ?? 0;
+  const matches =
+    (
+      await sql.first<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM results WHERE user_id = ?1 AND online = 1) + (SELECT COUNT(*) FROM ranked_1v1_games WHERE white_id = ?1)
+           + (SELECT COUNT(*) FROM ranked_1v1_games WHERE black_id = ?1) AS n`,
+        target,
+      )
+    )?.n ?? 0;
   const needed = matches < r.newAccountMatches ? r.newAccountReporters : r.reviewReporters;
   if (reporters >= needed) await raiseCase(sql, target, "review", "reports", `${reporters} players reported cheating within ${r.reviewDays} days`, now);
 }

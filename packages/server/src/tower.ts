@@ -1,6 +1,7 @@
 import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
+import { bossMarks } from "./boss-marks.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 
 /**
@@ -702,7 +703,7 @@ const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/f
 /**
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
  * limits and ban gate before it, index.ts). Null: not one of them.
- *   GET /api/tower → TowerState
+ *   GET /api/tower → TowerState and `beaten` (the bosses beaten: boss-marks.ts)
  *   POST /api/tower/run {kind?: "solo", confirm?: true} → {run} | 409 {message, confirm, run} (a party's climb: its START, never here)
  *   (floor/start, floor/finish and stop take `kind: "party"`: your party copy, played on alone; Nov 20.)
  *   POST /api/tower/floor/start {device?} → {fight (with the starting device's id), floor, bosses, settings, under?, resting?, run} | 404 | 409 {message, confirm} (a run that
@@ -720,7 +721,8 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   // anyone's (core towerPool's `unfinished`).)
   const pool = towerPool(env.off, undefined, { unfinished: env.testSwitches, admin: !!env.admin });
   const answer = (a: TowerAnswer) => json(a.body, a.status);
-  if (path === "/api/tower") return request.method === "GET" ? json(await towerState(sql, userId, pool)) : null;
+  // (With the bosses beaten, for the boss tiles' marks: boss-marks.ts, Dec 3.)
+  if (path === "/api/tower") return request.method === "GET" ? json({ ...(await towerState(sql, userId, pool)), beaten: await bossMarks(sql, userId) }) : null;
   if (request.method !== "POST") return null;
   if (path === ADMIN_FLOOR) {
     if (!env.admin) return json({ message: "Not found" }, 404);

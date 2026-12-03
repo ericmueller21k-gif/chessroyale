@@ -26,7 +26,8 @@ export interface ModeStats {
 export type { RankedSummary };
 
 export interface Profile {
-  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor };
+  /** `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. */
+  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true };
   /** The shop: coins, items owned and what's equipped (missing from an older server). */
   shop?: ShopState;
   /** Crate items you own, what you wear, and your crates and keys. */
@@ -202,15 +203,27 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
+  // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
+  const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
   // (`redirect: "manual"`: our API never redirects a script's request, so a redirect is the site's gate, read as such: followed, its
   // login page on another origin failed like being offline, and nothing knew why. site-gate.ts.)
-  const res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, signal, headers: { "content-type": "application/json", ...init?.headers } });
+  } catch (e) {
+    throw gaveUp(e, signal);
+  }
   if (gateAnswered(res)) {
     noteSiteSignedOut();
     throw Object.assign(new Error("You're signed out of the site."), { status: 0, gate: true });
   }
   noteSiteReached();
-  const read = (await res.json().catch(() => null)) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
+  const read = (await res.json().catch((e: unknown) => {
+    // (The answer's body stopped coming in time: no answer, as above.)
+    if (signal?.aborted) throw gaveUp(e, signal);
+    return null;
+  })) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
   if (!res.ok) {
     const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
@@ -230,6 +243,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return read;
 }
 
+/** The line a request given up for time shows (no status: read as "offline", failureOf). */
+export const NO_ANSWER = "HunChess didn't answer. Check your connection and try again.";
+/** A request that failed on the way: its own error, or, given up for time, NO_ANSWER's (never the browser's "signal timed out"). */
+function gaveUp(e: unknown, signal: AbortSignal | undefined): unknown {
+  return signal?.aborted && (e as { name?: string })?.name === "TimeoutError" ? new Error(NO_ANSWER) : e;
+}
+
 /** One action's id (a boss crate's buy, an open, an admin's grant): the server applies an action once per id (server/ledger.ts). */
 export function newRequestId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -239,10 +259,11 @@ export function newRequestId(): string {
 /**
  * One action, POSTed with its own request id and asked a second time after a moment, with the same id, when the first try fails on
  * the way (no answer, or the server's own error): the server applies it once and answers the retry with what the first try did. A
- * refusal (a 4xx) or a resting switch (503) isn't asked again.
+ * refusal (a 4xx) or a resting switch (503) isn't asked again. `request`: the caller's own id (the key buy's, kept across a lost
+ * answer so the next tap asks about the same buy); a new one by default.
  */
-async function postOnce<T>(path: string, body: object): Promise<T> {
-  const init = { method: "POST", body: JSON.stringify({ ...body, request: newRequestId() }) };
+async function postOnce<T>(path: string, body: object, request = newRequestId()): Promise<T> {
+  const init = { method: "POST", body: JSON.stringify({ ...body, request }) };
   try {
     return await api<T>(path, init);
   } catch (e) {
@@ -331,15 +352,28 @@ export async function loadAccount(name?: string): Promise<void> {
   // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
   const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
   me.catch(() => undefined);
+  // The splash waits FRONT_DOOR.splashWaitMs for this load, then shows home as offline (`failed`, with Try again where the account shows),
+  // while the load goes on to its own limit and fills the account in if it answers (Dec 3, the app audit: a silent connection held the
+  // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
+  const load = ++loads;
+  const splash = setTimeout(() => {
+    if (load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
+    loadStep("last");
+  }, FRONT_DOOR.splashWaitMs);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
     const young = storedYoung || config.age === "under";
-    set({ config, age: young ? "under" : (config.age ?? null) });
+    const age = young ? "under" : (config.age ?? null);
+    // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
+    const gaveUpOnIt = load === loads && state.failed === "offline" && state.config?.accounts === false;
+    if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void (set({ failed: null }), loadStep("last"));
+    if (!config.accounts) return void (set({ config, age, failed: null }), loadStep("last"));
     loadStep("account");
     const { soloOpen, ...profile } = await me;
-    set({ profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    // (`config` again: the splash's give-up may have put the offline one in its place.)
+    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
     loadStep("last");
     if (unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
@@ -350,9 +384,13 @@ export async function loadAccount(name?: string): Promise<void> {
     // the profile).
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
+  } finally {
+    clearTimeout(splash);
   }
 }
 let lastName: string | undefined;
+/** Account loads started (loadAccount): the splash's give-up is only its own load's. */
+let loads = 0;
 
 /**
  * The kept solo battle as the load found it (step 2): this account's, not stale and still open on the server (`soloOpen`): offered on its
@@ -758,6 +796,44 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { won: r.won === true, ...(r.won === true && r.crate ? { crate: r.crate } : {}), boss: r.boss, ...(r.again ? { again: true } : {}) };
 }
+
+/**
+ * A key buy whose answer never came (the delta review of #1218, D1): its request id, kept here rather than in the pop-up, so the next buy
+ * asks about the same one after a close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the
+ * server answers, bought or refused. The op is `key:<ledger id>:<request>`, so a kept id can't touch another account after a sign-out.
+ */
+let keyAsked: string | undefined;
+
+/**
+ * Buys one crate key for coins (Dec 3, the Shop's Crate Key card; server accounts.ts buyKey), once per request id (postOnce: a retry after
+ * a failure on the way sends the same id, and the server buys it once). The id is `keyAsked`: a buy whose answer never came is asked
+ * about again by the next buy, wherever it's tapped (PR #1218's reviews, M1 and D1). Your coins and keys come back with it. Throws the
+ * server's line: short of coins (status 402, "You need 100 coins. You have 40.", and your coins are read again so the count matches
+ * it), the shop resting, or "That didn't go through. Try again.". An answer that never came (no answer, the site's gate, the server's own
+ * error, or an answer cut off on the way; it may have bought the key) throws with `lost` and reads your coins again; its line is
+ * KEY_LOST_LINE, in place of the browser's or a bare error's words, except the gate's and the resting shop's own (the review's N1).
+ */
+export async function buyCrateKey(): Promise<void> {
+  const request = (keyAsked ??= newRequestId());
+  try {
+    const r = await postOnce<{ shop: ShopState; locker: Locker }>("/api/shop/key", {}, request);
+    keyAsked = undefined;
+    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    // (Only a refusal from our server, a 4xx, says the key wasn't bought: nothing is recorded under its id, so the next buy is a new id.
+    // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
+    // once. Keep it that way: a new id there gains nothing.)
+    const lost = status === undefined || status < 400 || status >= 500;
+    if (!lost) keyAsked = undefined;
+    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (!lost) throw e;
+    const own = status === 0 || status === 503;
+    throw Object.assign(own ? (e as Error) : new Error(KEY_LOST_LINE), { lost: true, ...(status !== undefined ? { status } : {}) });
+  }
+}
+/** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
+export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";
 
 /** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
@@ -1311,6 +1387,8 @@ export interface PublicProfile {
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
   bossesBeaten: number[];
+  /** Their best Battle Tower floor won, solo or party (Dec 3); null: none (or hidden for fair play); missing from an older server. */
+  towerBest?: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1332,11 +1410,15 @@ export interface PublicProfile {
 
 /**
  * Reports a player (a profile's Report button; `match`: the lobby's code when it's made during a match; `line`: the
- * number of their line in the town square's chat, whose words the server reads from its room). Answers with what to
- * tell the reporter ("Thanks, we'll look into it.", or that they already reported them).
+ * number of their line in the town square's chat, whose words the server reads from its room; `townroom`, `chatroom`: a test's
+ * own town and global chat, where the test switches count). Answers with what to tell the reporter ("Thanks, we'll look into
+ * it.", or that they already reported them). A chat report's words are never sent: the server reads them from its rooms.
  */
-export async function reportPlayer(target: string, reason: string, match?: string, line?: number, townroom?: string): Promise<string> {
-  const r = await api<{ message?: string }>("/api/report", { method: "POST", body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}) }) });
+export async function reportPlayer(target: string, reason: string, match?: string, line?: number, townroom?: string, chatroom?: string): Promise<string> {
+  const r = await api<{ message?: string }>("/api/report", {
+    method: "POST",
+    body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}), ...(chatroom ? { chatroom } : {}) }),
+  });
   return r.message ?? "Thanks, we'll look into it.";
 }
 

@@ -134,6 +134,29 @@ test.describe("the day's first home visit", () => {
   });
 });
 
+test.describe("a new player's first visits (Dec 3, the first-hour review)", () => {
+  test.use({ questsSeen: false, newPlayer: true });
+
+  test("no pop-up opens by itself before a first finished game; after it, one a home visit (the Welcome Crate's notice or the quests)", async ({ page }) => {
+    await page.goto("/");
+    await asSignedIn(page);
+    const welcome = page.locator(".welcome-notice");
+    const got = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
+    await page.reload();
+    await got;
+    await page.waitForTimeout(1_500);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(welcome).toHaveCount(0);
+    // (A finished game: this device's count, as a result sets it. Both are due now; one opens and the other waits for a later visit.)
+    await page.evaluate(() => localStorage.setItem("hunchess.gamesFinished", "1"));
+    await page.reload();
+    const either = dialog(page).or(welcome);
+    await expect(either.first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1_500);
+    await expect(either).toHaveCount(1);
+  });
+});
+
 test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign in for quests\"", async ({ page }) => {
   await page.route("**/api/auth/config", async (route) => {
     const res = await route.fetch();

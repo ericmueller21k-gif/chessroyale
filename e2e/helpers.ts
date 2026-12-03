@@ -22,15 +22,25 @@ export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state")
  */
 const TUTORIAL_SEEN_KEY = "hunchess.tutorial.dismissed";
 
+/**
+ * A first 50 v 50's coach lines (packages/app/src/crowd-coach.ts, COACHED_KEY; Dec 3) take the status box's "Waiting…" in a player's first
+ * matches; contexts that skip the walkthrough start past them too. A test of the coach sets the key to "0" in its page.
+ */
+const CROWD_COACHED_KEY = "hunchess.crowdCoached";
+
 /** Sets the walkthrough's "don't show again" flag in every page the context opens, once (a reload keeps what the page saved). */
 async function markSeen(context: import("@playwright/test").BrowserContext) {
-  await context.addInitScript((k: string) => {
-    try {
-      if (!localStorage.getItem(k)) localStorage.setItem(k, "1");
-    } catch {
-      /* no storage: the walkthrough would show over the screen */
-    }
-  }, TUTORIAL_SEEN_KEY);
+  await context.addInitScript(
+    ([k, coached]: string[]) => {
+      try {
+        if (!localStorage.getItem(k!)) localStorage.setItem(k!, "1");
+        if (localStorage.getItem(coached!) === null) localStorage.setItem(coached!, "99");
+      } catch {
+        /* no storage: the walkthrough would show over the screen */
+      }
+    },
+    [TUTORIAL_SEEN_KEY, CROWD_COACHED_KEY],
+  );
 }
 
 /** Whether contexts made now start with the walkthrough seen (set per test from the `tutorialSeen` option, below). */
@@ -58,6 +68,22 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
   );
 }
 let questsSeenDefault = true;
+
+/**
+ * A new player's first games (packages/app/src/first-games.ts, GAMES_KEY; Dec 3): home's pop-ups wait for a first finished game, and the
+ * bots of a bots-only 50 v 50 vote Strong and Normal in the first few. Every context starts with this device's count past them, so tests
+ * see home and the votes as before. A test of a new player sets `test.use({ newPlayer: true })`.
+ */
+async function markPastFirstGames(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("hunchess.gamesFinished")) localStorage.setItem("hunchess.gamesFinished", "99");
+    } catch {
+      /* no storage: a new player's first games */
+    }
+  });
+}
+let newPlayerDefault = false;
 
 /**
  * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
@@ -159,7 +185,7 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void }>({
+export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -171,11 +197,14 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
     { auto: true },
   ],
   questsSeen: [true, { option: true }],
+  newPlayer: [false, { option: true }],
   questsSeenForTest: [
-    async ({ questsSeen }, use) => {
+    async ({ questsSeen, newPlayer }, use) => {
       questsSeenDefault = questsSeen;
+      newPlayerDefault = newPlayer;
       await use();
       questsSeenDefault = true;
+      newPlayerDefault = false;
     },
     { auto: true },
   ],
@@ -189,8 +218,9 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
   ],
   // (After both defaults are set: the context is made by the first fixture that asks for it, with the defaults then in force.)
   seenQuests: [
-    async ({ context, questsSeen, questsSeenForTest: _ }, use) => {
+    async ({ context, questsSeen, newPlayer, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
+      if (!newPlayer) await markPastFirstGames(context);
       await quietEvents(context);
       await use();
     },
@@ -204,6 +234,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         const ctx = await real(options);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
+        if (!newPlayerDefault) await markPastFirstGames(ctx);
         await quietEvents(ctx);
         return ctx;
       }) as typeof browser.newContext;
@@ -697,9 +728,11 @@ export async function asSignedIn(page: Page, label = "player", opts: { welcomeNo
  * answer comes (App.tsx renders the town ahead of the account's splash), so a test can get here first: `page.request` would
  * then go without the session cookie and make a second guest, and the page's own answer, landing after, would put its cookie
  * back. The email went on the other guest and the reload was a guest's (main 356dc03, town-chat.spec.ts "two signed-in
- * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks.
+ * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks. A spec reads a
+ * page's account id with this, never a `/api/me` of its own right after a `goto`: fairplay.spec.ts's did, and on #1204's CI run the
+ * app's answer landed last, so the judge took the test's games as another account's and answered "Not found" (Dec 3).
  */
-async function pageAccountId(page: Page): Promise<string> {
+export async function pageAccountId(page: Page): Promise<string> {
   // (A page that hasn't opened the app yet has no request of its own in flight: its /api/me here makes its account.)
   if (page.url() !== "about:blank")
     await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { message: "the page's own account (its session cookie)", timeout: 20_000 }).toBe(true);
@@ -765,6 +798,43 @@ export async function giveCrates(page: Page, crate: string, n: number, keys = n)
     `INSERT INTO series_crates (user_id, crate, n) VALUES ('${user}', '${crate}', ${n}) ON CONFLICT (user_id, crate) DO UPDATE SET n = n + excluded.n; ` +
       `INSERT INTO wallets (user_id, crate_keys) VALUES ('${user}', ${keys}) ON CONFLICT (user_id) DO UPDATE SET crate_keys = crate_keys + excluded.crate_keys`,
   );
+}
+
+/**
+ * Sets this page's account's coins straight in the local database (Dec 3: the Crate Key's buy), as `giveCrates` gives crates. No ledger
+ * rows (the local database's ledger check isn't run in tests). Reload for the app to see them.
+ */
+export async function setCoins(page: Page, coins: number) {
+  const user = await pageAccountId(page);
+  await localSql(page, `INSERT INTO wallets (user_id, coins) VALUES ('${user}', ${Math.round(coins)}) ON CONFLICT (user_id) DO UPDATE SET coins = excluded.coins`);
+}
+
+/**
+ * Gives this page's account a daily crate in its ledger from before (Dec 3), so its next daily reward isn't its first and has no first
+ * daily key (XP.firstDailyKeys): an account whose daily rewards began before Dec 3. Only the ledger's row: no crate to hold.
+ */
+export async function hadDailyBefore(page: Page) {
+  const user = await pageAccountId(page);
+  await localSql(
+    page,
+    `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
+      `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
+      `SELECT 'daily:0:' || account, 0, account, 'series_crate', 'winter-1', 1, 'daily', 'e2e:before', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
+  );
+}
+
+/**
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays no coins since Dec 3 (SOLO_PAY,
+ * Eric's option 2): the server's real answer to the result, with `play` play coins put in its grant for the screen to show. The
+ * account's coins stay the server's (none).
+ */
+export async function showSoloCoins(page: Page, play: number) {
+  await page.route("**/api/results", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { xp?: { coins?: unknown } | null };
+    if (body.xp) body.xp.coins = { play, bonus: 0, parts: [], step: null, today: { play, bonus: 0 } };
+    await route.fulfill({ response: res, json: body });
+  });
 }
 
 /**

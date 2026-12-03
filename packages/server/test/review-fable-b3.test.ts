@@ -9,6 +9,7 @@ import { BOSS_CHECK, BOSS_POWERS, CROWD_KNOCKOUTS, DEFAULT_SETTINGS, HIDDEN_ROOM
 import { legalMoves, runJudgeJob, type BoardScore, type EngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
+import { serveAll } from "./engine-fake.ts";
 
 // (The stand-in judge here scores every quiet move 1.0 for its mover, so the danger line (BOSS_POWERS.dangerAt, Nov 26) would read
 // every crowd move as a battle won and bring the boss's ultimate at once: these are the boss check's turns, without it.)
@@ -102,7 +103,7 @@ function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?
   };
   /** The engine server answers what it was asked (the moves' worth to the mover). */
   const serve = () => {
-    for (const req of asks.splice(0)) core.serverScored(req.id, req.moves.map((move) => ({ move, expected: worth(req.fen, move) }) as MoveScore));
+    serveAll(core, asks, worth);
   };
   return { core, last, take, advance, serve, asks, now: () => now };
 }
@@ -349,7 +350,7 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
       answer(L, key, reqs, (id) => (id === "p1" ? { move: maia, by: "maia" } : { move: sf }));
       // The engine server: Stockfish's move 0.90; Maia's just within the gap (four in five of its honest moves), then just past it.
       const gap = turn < 2 ? BOSS_CHECK.maiaGap - 0.01 : BOSS_CHECK.maiaGap + 0.01;
-      for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === maia ? 0.9 - gap : 0.9 })));
+      serveAll(L.core, L.asks, (_, move) => (move === maia ? 0.9 - gap : 0.9));
       expect(played(L)).toBe(turn < 2 ? maia : sf);
       L.advance(1000);
     }
@@ -367,7 +368,7 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     const sf = honestMove(r.fen, allowed);
     const maia = allowed.find((m) => m !== sf)!;
     answer(L, key, reqs, (id) => (id === "p2" ? { move: maia, by: "maia" } : { move: sf }));
-    for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === maia ? 0.7 : 0.9 })));
+    serveAll(L.core, L.asks, (_, move) => (move === maia ? 0.7 : 0.9));
     expect(played(L)).toBe(maia);
     expect(L.core.record.judges!.devices.p1!.strikes + L.core.record.judges!.devices.p2!.strikes).toBe(0);
   });
@@ -381,7 +382,7 @@ describe("review of PR #611 (BOSS_CHECK), turned around", () => {
     const sf = honestMove(r.fen, allowed);
     const thrown = allowed.find((m) => m !== sf)!;
     answer(L, key, reqs, (id) => (id === "p1" ? { move: thrown, by: "maia" } : { move: sf }));
-    for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === thrown ? 0.9 - BOSS_CHECK.throwLoss - 0.01 : 0.9 })));
+    serveAll(L.core, L.asks, (_, move) => (move === thrown ? 0.9 - BOSS_CHECK.throwLoss - 0.01 : 0.9));
     expect(played(L)).toBe(sf);
     expect(L.core.record.judges!.devices.p1!.strikes).toBe(1);
     expect(L.core.record.judges!.devices.p2!.strikes).toBe(0);

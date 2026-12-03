@@ -19,6 +19,7 @@ import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, t
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
+import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
@@ -590,8 +591,21 @@ export interface CaseDetail {
   /** (joinedAt null: the account was deleted and its fair-play file kept.) */
   player: { id: string; name: string; joinedAt: number | null; signedIn: boolean; email: string | null; onlineMatches: number };
   case: Case | null;
-  /** `line`: a report of a line in the town's chat carries what was said and when (town-chat-api.ts). */
-  reports: { at: number; reason: string; match: string | null; line?: { text: string; at: number }; reporter: { id: string; name: string; signedIn: boolean } }[];
+  /**
+   * `line`: a report of a line in the town's chat carries what was said and when (town-chat-api.ts). `lines`: a chat report's typed
+   * lines the server held (chat-report.ts; empty: none held), and `unread` the rooms it couldn't read then. `wordsGone`: a chat report
+   * whose words were deleted, CHAT_MOD.keepDecisionsDays after it (chat-mod.ts pruneChatMod).
+   */
+  reports: {
+    at: number;
+    reason: string;
+    match: string | null;
+    line?: { text: string; at: number };
+    lines?: HeldLine[];
+    unread?: Where[];
+    wordsGone?: true;
+    reporter: { id: string; name: string; signedIn: boolean };
+  }[];
   matches: { lobby: string | null; mode: string; playedAt: number; counted: number; perf: number | null; score: number; level: string; summary: FairSummary; moves: EvidenceMove[] | null; keepUntil: number | null }[];
   log: { at: number; action: string; by: string; reason: string | null }[];
   appeals: Appeal[];
@@ -621,8 +635,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   if (!found && !kept) return null;
   const u = found ?? { id: userId, name: DELETED_NAME, created_at: null, email: null, google_sub: null };
   const online = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM results WHERE user_id = ? AND online = 1", userId))?.n ?? 0;
-  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; id: string; name: string; email: string | null; google_sub: string | null }>(
-    `SELECT r.at, r.reason, r.match, r.line, r.line_at, u.id, u.name, u.email, u.google_sub FROM reports r JOIN users u ON u.id = r.reporter
+  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; lines: string | null; id: string; name: string; email: string | null; google_sub: string | null }>(
+    `SELECT r.at, r.reason, r.match, r.line, r.line_at, r.lines, u.id, u.name, u.email, u.google_sub FROM reports r JOIN users u ON u.id = r.reporter
      WHERE r.target = ? ORDER BY r.at DESC LIMIT 100`,
     userId,
   );
@@ -659,6 +673,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
       reason: r.reason,
       match: r.match,
       ...(opts.lines && r.line !== null && r.line_at !== null ? { line: { text: r.line, at: r.line_at } } : {}),
+      ...(opts.lines ? heldOf(r) : {}),
       reporter: { id: r.id, name: r.name, signedIn: !!(r.email || r.google_sub) },
     })),
     matches: matches.map((m) => ({
@@ -750,7 +765,7 @@ export async function handleAdmin(
     const action = String(form.get("action") ?? "");
     let note: string;
     if (action.startsWith("chat:")) {
-      // Chat moderation (chat-mod.ts): chat:warn, chat:ban:<days|forever>, chat:lift, chat:reset.
+      // Chat moderation (chat-mod.ts): chat:warn, chat:ban:<days|forever>, chat:lift, chat:reset, chat:release.
       const [, chat, days] = action.split(":");
       const r = await decideChat(sql, m[1]!, { action: chat, days, reason: form.get("chat_reason"), note: form.get("chat_note") }, by, now);
       note = r.ok ? "Done." : r.message;
@@ -760,6 +775,20 @@ export async function handleAdmin(
           .dropChatLines(m[1]!)
           .catch((e: unknown) => console.error(`name and icon reset, but the global chat kept their lines (${String(e)})`));
       }
+    } else if (action === "line:remove") {
+      // A reported line of the global chat taken out (chat-report.ts): only this player's (the review of #1220, S2), it leaves the chat
+      // and every reader's app drops it. Logged as a chat decision (who took which line down), which also answers the report.
+      const n = Number(form.get("n"));
+      const r = Number.isSafeInteger(n) && n > 0 && env.LIVE ? await liveHub(env as Required<Pick<AdminEnv, "LIVE">>).chatRemove(n, m[1]!).catch(() => null) : "gone";
+      if (r === "removed") await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by, reason) VALUES (?, ?, 'remove', ?, ?)", m[1]!, now, by, `line ${n} of the global chat`);
+      note =
+        r === "removed"
+          ? "Line removed from the global chat."
+          : r === "other"
+            ? "That line isn't this player's, so it stays."
+            : r === null
+              ? "The global chat didn't answer. Try again."
+              : "That line has already gone from the global chat.";
     } else if (action === "boss:clear") {
       // The boss results guard's flag (fairplay-bosses.ts), a person's to clear: battles until now were weighed.
       const r = await clearBossFlag(sql, m[1]!, by, form.get("boss_reason"), now);
@@ -891,7 +920,7 @@ form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text]
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.45;cursor:default}form.inline{display:inline}form.inline button{min-height:28px;padding:2px 10px}
 </style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": adminCsp(nonce) } },
   );
@@ -1021,23 +1050,31 @@ ${cases.length ? cases
 ${log.map((l) => `<tr><td>${when(l.at)}</td><td><a href="/admin/fairplay/case/${esc(l.user_id)}">${esc(l.name ?? DELETED_NAME)}</a></td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td></tr>`).join("")}</table></div>`;
 }
 
-const CHAT_ACTIONS: Record<string, string> = { warn: "warning", ban: "chat ban", lift: "chat ban lifted", reset: "name and icon reset", merged: "a guest's decisions merged in" };
+const CHAT_ACTIONS: Record<string, string> = {
+  warn: "warning",
+  ban: "chat ban",
+  lift: "chat ban lifted",
+  reset: "name and icon reset (held)",
+  release: "name and icon released",
+  merged: "a guest's decisions merged in",
+  remove: "a global chat line removed",
+};
 const chatState = (b: ChatBlock | null) => (b ? `<b class="banned">chat ban</b> ${b.until ? `until ${when(b.until)}` : "with no end"}` : '<span class="cleared">open</span>');
 
 /** A player's chat (chat moderation, chat-mod.ts): any ban in force, the decisions, and the form to decide. */
-function chatSection(id: string, chat: { block: ChatBlock | null; log: ChatLogRow[] }): string {
+function chatSection(id: string, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }): string {
   const bans = [...CHAT_MOD.banDays.map((n) => [String(n), `Chat ban ${n} ${n === 1 ? "day" : "days"}`]), ["forever", "Chat ban, no end"]]
     .map(([v, label]) => `<button class="ban" name="action" value="chat:ban:${v}">${label}</button>`)
     .join("");
   const decision = (l: ChatLogRow) =>
     `${esc(CHAT_ACTIONS[l.action] ?? l.action)}${l.action === "ban" ? (l.until ? ` until ${when(l.until)}` : " (no end)") : ""}${l.action === "ban" && l.ended_at ? ` <span class="muted">(ended ${when(l.ended_at)})</span>` : ""}`;
   return `<h2>Chat</h2>
-<div class="card">Chat: ${chatState(chat.block)} · <a href="/profile/${esc(id)}">Their profile (name and icon)</a></div>
+<div class="card">Chat: ${chatState(chat.block)} · Name and icon: ${chat.nameHeld ? `<b class="banned">held</b> since ${when(chat.nameHeld)} (they can't change them)` : '<span class="cleared">theirs to change</span>'} · <a href="/profile/${esc(id)}">Their profile (name and icon)</a></div>
 <form class="row" method="post">
 <input type="text" name="chat_reason" placeholder="Reason (for the log)" maxlength="500">
 <input type="text" name="chat_note" placeholder="Note to the player (optional)" maxlength="500">
-<button name="action" value="chat:warn">Warn</button>${bans}<button name="action" value="chat:lift">Lift the chat ban</button><button name="action" value="chat:reset">Reset name and icon</button></form>
-<p class="muted">Every chat decision needs a reason. A chat ban only stops sending: they still read chat and play. A warning or a chat ban shows the player your note once, on their home screen.</p>
+<button name="action" value="chat:warn">Warn</button>${bans}<button name="action" value="chat:lift">Lift the chat ban</button><button name="action" value="chat:reset">Reset name and icon</button><button name="action" value="chat:release"${chat.nameHeld ? "" : " disabled"}>Let them change name and icon</button></form>
+<p class="muted">Every chat decision needs a reason. A chat ban only stops sending: they still read chat and play. A warning or a chat ban shows the player your note once, on their home screen. A reset holds the name and icon: the player can't change them until you let them.</p>
 <p class="muted">A reset or a chat ban doesn't close the report's watch case: click Clear (under Decide) for that.</p>
 ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decision</th><th>By</th><th>Reason</th><th>Note to the player</th></tr>${chat.log
     .map((l) => `<tr><td>${when(l.at)}</td><td>${decision(l)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td><td class="wrap">${esc(l.note)}</td></tr>`)
@@ -1048,7 +1085,7 @@ ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decisi
 const DUEL_TAB = "1v1";
 /** A bar past Maia's range as text: "17 over one game, 2.5 more for each game after". */
 const aboveBar = (b: { start: number; step: number }) => `${b.start} over one game and ${b.step} more for each game after`;
-const DUEL_ABOUT = `Every ranked 1 v 1 game is checked. Both players' devices score its moves after the opening once it ends, and a player's moves come from the other player's device, checked against their own. Any move the two didn't agree on (one never sent its numbers, they differ, or they ran different builds), and every move in a game against a resident, is scored by our residents' program on the same build. Where a device's numbers differ from ours on the same build, ours stand, and the game shows it with each device's app version${FAIRPLAY.duel.disputeWatch === null ? "; it's never scored, since an honest phone can differ in ways the build doesn't name" : `; in games against ${FAIRPLAY.duel.disputeWatch} different opponents it puts a player at watch`}. Then the human-move check: our residents' program prices every move with Maia-3, a model of how people at each level play, at the level the player was going in (the lower of their rating now and ${FAIRPLAY.duel.human.anchor.games} games ago plus ${FAIRPLAY.duel.human.anchor.growth}, both read generously; after a person's decision on their case, at least the top of their rating then, unless they've dropped below it since). Where the judge's top ${FAIRPLAY.duel.human.fullTop} moves were all sound, our program scores Maia's other likely moves itself before pricing. Evidence is how much likelier their moves are from someone using an engine on part of their moves than from that person (the engine share it reads is "p"; critical moments, where a person at that level usually goes wrong, have their own share). The evidence alone decides. Over their newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days), the strongest run of ${FAIRPLAY.duel.minRun} or more: a watch from ${FAIRPLAY.duel.levels.watch}, a review from ${FAIRPLAY.duel.levels.review} (their rank held).${FAIRPLAY.duel.slow.games > FAIRPLAY.duel.windowGames ? ` The slow total: that run goes on past the newest ${FAIRPLAY.duel.windowGames}, to their newest ${FAIRPLAY.duel.slow.games} games of the last ${FAIRPLAY.duel.slow.days} days, so engine help on a few moves a game adds up; each game past the newest ${FAIRPLAY.duel.windowGames} allows ${FAIRPLAY.duel.slow.step} of evidence.` : ""} A game read below their rating because of where they were ${FAIRPLAY.duel.human.anchor.games} games before (anchored, as an honest improver's often is) counts toward a watch at that level; a review reads it at the top of their rating, as everyone else's games are read (our program prices it there too). One game can be enough: evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row. A player whose rating with two settled deviations is past the top of Maia's range (${FAIRPLAY.duel.human.levelMax}; from about ${FAIRPLAY.duel.human.levelMax - FAIRPLAY.duel.human.anchor.rdTimes * RANKED_1V1.rating.minRd}) is measured against a weaker person than they are, so those games count only toward their own bars, every run of them in a row: a review from ${aboveBar(FAIRPLAY.duel.above.review)} on the devices' numbers, or ${aboveBar(FAIRPLAY.duel.above.deep)} when the deep check read each of them; a watch from ${aboveBar(FAIRPLAY.duel.above.watch)}. The deep check (the full network on our residents' host) reads reported games and the new games of a player at watch or review. Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the higher level stands. The 2nd/3rd check reads the same moves within Maia's range against someone who plays the engine's 2nd or 3rd choice, which the main check reads as a strong person: a watch from ${FAIRPLAY.duel.second.watch}, a review from ${FAIRPLAY.duel.second.review} (an anchored game toward its watch at its anchored level, toward its review at the top of their rating). Hard finds (moves near the engine's best past move ${Math.round(FAIRPLAY.duel.finds.from / 2)} where a person at their level rarely finds one, against how many such a person finds: z) and timing (how their think time follows the position's difficulty, against clean players' at their speed: a score) are ${FAIRPLAY.duel.finds.watch === null && FAIRPLAY.duel.timing.watch === null ? "shown for you to weigh and never flag" : "shown, and flag a watch past their bars"}. The list puts reviews first, then each level's strongest reason furthest past its bar. Strength against their rating, results, the climb, mistakes against those a person at their level makes, think time at critical moments and page switches are shown for you to weigh and never scored. Never a ban: a person decides.`;
+const DUEL_ABOUT = `Every ranked 1 v 1 game is checked. Both players' devices score its moves after the opening once it ends, and a player's moves come from the other player's device, checked against their own. Any move the two didn't agree on (one never sent its numbers, they differ, or they ran different builds), and every move in a game against a resident, is scored by our residents' program on the same build. Where a device's numbers differ from ours on the same build, ours stand, and the game shows it with each device's app version${FAIRPLAY.duel.disputeWatch === null ? "; it's never scored, since an honest phone can differ in ways the build doesn't name" : `; in games against ${FAIRPLAY.duel.disputeWatch} different opponents it puts a player at watch`}. Then the human-move check: our residents' program prices every move with Maia-3, a model of how people at each level play, at the level the player was going in (the lower of their rating now and ${FAIRPLAY.duel.human.anchor.games} games ago plus ${FAIRPLAY.duel.human.anchor.growth}, both read generously; after a person's decision on their case, at least the top of their rating then, unless they've dropped below it since). Where the judge's top ${FAIRPLAY.duel.human.fullTop} moves were all sound, our program scores Maia's other likely moves itself before pricing. Evidence is how much likelier their moves are from someone using an engine on part of their moves than from that person (the engine share it reads is "p"; critical moments, where a person at that level usually goes wrong, have their own share). The evidence alone decides. Over their newest ${FAIRPLAY.duel.windowGames} checked games (${FAIRPLAY.duel.windowDays} days), the strongest run of ${FAIRPLAY.duel.minRun} or more: a watch from ${FAIRPLAY.duel.levels.watch}, a review from ${FAIRPLAY.duel.levels.review} (off the ladder while it lasts; their games still count).${FAIRPLAY.duel.slow.games > FAIRPLAY.duel.windowGames ? ` The slow total: that run goes on past the newest ${FAIRPLAY.duel.windowGames}, to their newest ${FAIRPLAY.duel.slow.games} games of the last ${FAIRPLAY.duel.slow.days} days, so engine help on a few moves a game adds up; each game past the newest ${FAIRPLAY.duel.windowGames} allows ${FAIRPLAY.duel.slow.step} of evidence.` : ""} A game read below their rating because of where they were ${FAIRPLAY.duel.human.anchor.games} games before (anchored, as an honest improver's often is) counts toward a watch at that level; a review reads it at the top of their rating, as everyone else's games are read (our program prices it there too). One game can be enough: evidence ${FAIRPLAY.duel.fast.one} or more over ${FAIRPLAY.duel.fast.minCounted}+ counted moves in one game, or ${FAIRPLAY.duel.fast.two} over two in a row. A player whose rating with two settled deviations is past the top of Maia's range (${FAIRPLAY.duel.human.levelMax}; from about ${FAIRPLAY.duel.human.levelMax - FAIRPLAY.duel.human.anchor.rdTimes * RANKED_1V1.rating.minRd}) is measured against a weaker person than they are, so those games count only toward their own bars, every run of them in a row: a review from ${aboveBar(FAIRPLAY.duel.above.review)} on the devices' numbers, or ${aboveBar(FAIRPLAY.duel.above.deep)} when the deep check read each of them; a watch from ${aboveBar(FAIRPLAY.duel.above.watch)}. The deep check (the full network on our residents' host) reads reported games and the new games of a player at watch or review. Within Maia's range its numbers replace the devices' for the games it read; past the range a game it read is read both ways and the higher level stands. The 2nd/3rd check reads the same moves within Maia's range against someone who plays the engine's 2nd or 3rd choice, which the main check reads as a strong person: a watch from ${FAIRPLAY.duel.second.watch}, a review from ${FAIRPLAY.duel.second.review} (an anchored game toward its watch at its anchored level, toward its review at the top of their rating). Hard finds (moves near the engine's best past move ${Math.round(FAIRPLAY.duel.finds.from / 2)} where a person at their level rarely finds one, against how many such a person finds: z) and timing (how their think time follows the position's difficulty, against clean players' at their speed: a score) are ${FAIRPLAY.duel.finds.watch === null && FAIRPLAY.duel.timing.watch === null ? "shown for you to weigh and never flag" : "shown, and flag a watch past their bars"}. The list puts reviews first, then each level's strongest reason furthest past its bar. Strength against their rating, results, the climb, mistakes against those a person at their level makes, think time at critical moments and page switches are shown for you to weigh and never scored. Never a ban: a person decides.`;
 
 /** A 1 v 1 level's numbers in one line. */
 function duelNumbers(sg: DuelVerdict["signals"] | null): string {
@@ -1125,6 +1162,33 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   return `<div class="card">${head}<br>${by}${counts}${lies}${wait}${duelReadHtml("The judge's numbers", c)}${g.deep ? duelReadHtml("The deep check (the full network on our residents' host)", g.deep) : ""}</div>`;
 }
 
+/** A chat report's words for the review page: its lines and the rooms it couldn't read (chat-report.ts), or that they were deleted. */
+function heldOf(r: { reason: string; line: string | null; lines: string | null }): Pick<CaseDetail["reports"][number], "lines" | "unread" | "wordsGone"> {
+  const held = parseHeld(r.lines);
+  if (held) return { lines: held.lines, ...(held.unread ? { unread: held.unread } : {}) };
+  const chat = r.reason === FAIRPLAY.reports.typedReason || r.reason === FAIRPLAY.reports.chatReason;
+  return chat && r.line === null ? { wordsGone: true } : {};
+}
+
+/**
+ * A chat report's lines (chat-report.ts), oldest first, each with when and where it was said; a line of the global chat has Remove
+ * (it leaves the chat for everyone: live-hub.ts chatRemove). None held, a room the server couldn't read then, or words deleted: says so.
+ */
+function heldLinesHtml(r: CaseDetail["reports"][number]): string {
+  if (r.wordsGone) return `<div class="muted">Its words were deleted ${CHAT_MOD.keepDecisionsDays} days after the report.</div>`;
+  if (!r.lines) return "";
+  const room = (w: Where) => (w === "global" ? "the global chat" : w === "town" ? "the town square" : `match ${esc(r.match ?? "")}`);
+  const unread = r.unread?.length ? `the server couldn't read ${r.unread.map(room).join(" or ")} when the report was made, so lines from there may be missing` : "";
+  const remove = (l: HeldLine) =>
+    l.where === "global" && typeof l.n === "number"
+      ? ` <form class="inline" method="post" data-confirm="Remove this line from the global chat for everyone?"><input type="hidden" name="n" value="${l.n}"><button name="action" value="line:remove">Remove</button></form>`
+      : "";
+  if (!r.lines.length)
+    return `<div class="muted">No typed lines held: ${unread || `the server had none of theirs from the last ${FAIRPLAY.reports.typedWindowMs / 60_000} minutes`}.</div>`;
+  const lines = r.lines.map((l) => `<div>“${esc(l.text)}” <span class="muted">(said ${when(l.at)} in ${room(l.where)})</span>${remove(l)}</div>`).join("");
+  return `${lines}${unread ? `<div class="muted">Also, ${unread}.</div>` : ""}`;
+}
+
 /** Rank Protection's line on a case (rank-protection.ts): the points their ban gave back, and any still waiting (the next run pays them). */
 function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   if (!p.matches && !p.waiting) return "";
@@ -1132,7 +1196,7 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
+function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   const decision = `<form class="row" method="post">
@@ -1173,7 +1237,7 @@ ${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports
-    .map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
+    .map((r) => `<tr><td>${when(r.at)}</td><td${r.line || r.lines || r.wordsGone ? ' class="wrap"' : ""}>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}${heldLinesHtml(r)}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
     .join("")}</table></div>` : '<p class="muted">None.</p>'}
 <h2>Matches (${d.matches.length})</h2>${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
 <h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}

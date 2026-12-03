@@ -189,6 +189,7 @@ function serviceWorker(): Plugin {
         .replace("__TOWN_FILES__", JSON.stringify(townFiles))
         .replace("__TOWN_FILE_PATH__", String(TOWN_FILE_PATH))
         .replace("__KEEP_VERSIONS__", String(APP_CACHE.keepVersions))
+        .replace("__PAGE_WAIT_MS__", String(APP_CACHE.pageWaitMs))
         .replace("__MAIA__", `brc-maia-${maia.digest("hex").slice(0, 12)}`)
         .replace("__FILES__", JSON.stringify(files));
       writeFileSync(join(outDir, "sw.js"), sw);

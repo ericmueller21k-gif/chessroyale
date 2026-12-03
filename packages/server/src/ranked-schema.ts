@@ -127,6 +127,10 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // Page switches (Dec 1, fair play's case page only, never scored): each mover's own count of times their page was switched away from
   // during their move, by ply, comma-separated (null when there were none, and for games from before).
   { table: "ranked_1v1_games", column: "away", type: "TEXT" },
+  // The same two accounts past RANKED_1V1.pair's daily games (Dec 3; ranked.ts recordDuel): 1, an unranked game kept for fair play, which
+  // moved nothing of either rank (null otherwise). Rank Protection, the pool's undo, the profile's recent games and the pair's own count
+  // leave it out.
+  { table: "ranked_1v1_games", column: "unrated", type: "INTEGER" },
 ];
 
 /**
@@ -135,7 +139,10 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
  * (test-accounts.ts) and closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md).
  * Read from their own few rows (fairplay_cases' status, users_test, users_closed), never a scan. The season ladder (ladder.ts) and
  * the top tiers' place (topPlace) both leave out exactly these, so a place on the ladder and the tier it gives always agree. A left-out
- * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). (Residents count: real-looking players by design.)
+ * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). Residents (programs on accounts, residents.ts) are on
+ * the ladder and count toward the top tiers' places like anyone (Dec 3, #1195's delta review M1: a resident missing from a board that
+ * covers its rank told fair play's silent pool to a pooled player). The Handbook and the terms say the queue includes computer practice
+ * players we run, which appear on the ladder. The cost: a program can hold a person's place (docs/decisions/2026-12-03-residents-on-ladder.md).
  */
 // (Never a NULL in it: a TEXT primary key may hold one in SQLite, and one NULL would make every `NOT IN` unknown, the ladder empty.)
 export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE closed_at IS NOT NULL AND id IS NOT NULL)`;
@@ -214,7 +221,7 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     sql.all<{ ended_at: number; white_id: string; black_id: string; result: string; white_points: number | null; black_points: number | null; name: string | null; email: string | null }>(
       `SELECT g.ended_at, g.white_id, g.black_id, g.result, g.white_points, g.black_points, u.name, u.email FROM ranked_1v1_games g
        LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
-       WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
+       WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL AND g.unrated IS NULL ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
       userId,
       RECENT_GAMES,
     ),

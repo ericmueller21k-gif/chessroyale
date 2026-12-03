@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { START_FEN } from "@chessroyale/chess";
 import { halfDuties, squadsLegalMoves, type SquadsEvent } from "@chessroyale/chess/squads";
-import { clearTopCache, parseTestFen, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
+import { parseTestFen, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 /**
@@ -17,8 +17,6 @@ const VOTES_MS = (FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000) +
 const introMs = (start: number, mode: "classic" | "mercenary") => (start > 0 && mode === "mercenary" ? Math.max(SQUADS_LOBBY.bracketIntroSeconds, SQUADS_LOBBY.testShopSeconds) : SQUADS_LOBBY.bracketIntroSeconds) * 1000;
 const mineIn = (lm: LiveMatch, id: string) => lm.m.sides.some((x) => x.seats.includes(id));
 const ofKind = <K extends SquadsEvent["kind"]>(events: readonly SquadsEvent[], kind: K) => events.filter((e): e is Extract<SquadsEvent, { kind: K }> => e.kind === kind);
-
-beforeEach(() => clearTopCache());
 
 const TEST_BANK = 5;
 

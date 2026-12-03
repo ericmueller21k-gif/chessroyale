@@ -561,8 +561,10 @@ describe("town chat: the API", () => {
     // It opens a watch case, as reports do; the same line again is "already".
     expect(await sql.first("SELECT status FROM fairplay_cases WHERE user_id = ?", troll.user.id)).toEqual({ status: "watch" });
     expect(await (await report({ target: troll.user.id, reason, line: sent.line.n })).json()).toMatchObject({ ok: true, already: true });
-    // The profile sheet's reasons are unchanged, and a profile report the same day still goes (it's not a line's).
-    expect(FAIRPLAY.reports.reasons).toEqual(["Cheating", "Offensive name or icon", "Something else"]);
+    // The profile sheet's reasons (its chat reason since Dec 3: chat-report.test.ts), and a profile report the same day still goes (it's
+    // not a line's).
+    expect(FAIRPLAY.reports.reasons).toEqual(["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"]);
+    expect(FAIRPLAY.reports.reasons).not.toContain(reason);
     expect(await (await report({ target: troll.user.id, reason: "Offensive name or icon" })).json()).toMatchObject({ ok: true });
     expect(await (await report({ target: troll.user.id, reason: "Offensive name or icon" })).json()).toMatchObject({ ok: true, already: true });
     // A moderator sees what was said, and when, on fair play's page.

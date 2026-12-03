@@ -227,6 +227,31 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await expect.poll(phase, { message: "the team's turn against the man", timeout: 120_000 }).toBe("play");
   await page.waitForTimeout(1500);
   await still(page, "man");
+  // His words as his idle loop draws him a pixel lower (Dec 3: frames 6, 7, 16 and 17 of its 24 put them on the left teammate's head on a
+  // computer, and their pop-in dipped into it, main's red 1 run in 6): a line said in each of those beats (`sayKing`), popping in under the
+  // watch above, and at rest clear of your teammates and their checks down to its pop-in's step the watch sees (2 px lower, at 2/3 of
+  // its opacity; the watch's 1 px for a box's fractions). (On a computer they used to sit 4 px into the checks.)
+  for (const [at, line] of [[640, "I sense a tremendous power within this foe."], [1640, "This is no ordinary boss. Trust your own moves."]] as const) {
+    await page.evaluate(
+      ([at, line]) =>
+        new Promise<void>((done) => {
+          const beat = () => (Date.now() % 2400 >= at && Date.now() % 2400 <= at + 20 ? ((window as any).sayKing(line), done()) : setTimeout(beat, 1));
+          beat();
+        }),
+      [at, line] as const,
+    );
+    await page.waitForTimeout(1000);
+    const words = await page.evaluate(() => {
+      const e = document.querySelector<HTMLElement>(".boss-dock.dk-party .gk-bubble")!;
+      const b = e.getBoundingClientRect();
+      const over = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")]
+        .map((m) => m.getBoundingClientRect())
+        .filter((m) => b.left < m.right - 1 && b.right > m.left + 1 && b.top < m.bottom - 1 && b.bottom + 2 > m.top + 1)
+        .map((m) => [m.top, m.bottom].map(Math.round).join(".."));
+      return { at: `${[b.top, b.bottom].map(Math.round).join("..")} (${e.dataset.tail ? `placed, its tail ${e.dataset.tail}` : "its CSS place"})`, over };
+    });
+    expect(words.over, `"${line}" said ${at} ms into his idle loop: his words at ${words.at}`).toEqual([]);
+  }
   // A computer's chat under the Moves panel shows its chips in whole rows, the rest a scroll down (Nov 14's visual check: the third row
   // cut in half at 1280 x 800): each chip wholly in the chat's box or wholly under it.
   if (test.info().project.name === "desktop") {

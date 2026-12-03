@@ -224,14 +224,21 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
     expect(r.core().end).toBeNull();
     expect(r.record.conduct ?? {}).toEqual({});
   });
-  it("the queue's Cancel the moment it was paired (never connected to it): called off, and nobody's dodge (nothing to record)", () => {
+  it("the queue's Cancel the moment it was paired (never connected, never told the code): called off, and nobody's dodge (nothing to record)", () => {
     const r = room();
     r.come("w");
-    r.core().delivered("b");
     r.core().cancelled("b");
     expect(r.core().end).toMatchObject({ result: "aborted", reason: "abort", by: "b" });
     expect(r.record.conduct).toEqual({});
     expect(r.core().takeFinished()).toBeNull();
+  });
+  it("the queue's Cancel after the code was delivered, never connected: their dodge, as a no-show is (Dec 3, the ranked audit's issue 2)", () => {
+    const r = room();
+    r.come("w");
+    r.core().delivered("b");
+    r.core().cancelled("b");
+    expect(r.record.conduct).toEqual({ b: "dodge" });
+    expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { b: "dodge" } });
   });
   it("the queue's Cancel from a player who saw the game is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
     // Waiting: Black connected (and left again) before White came: Black's dodge.
@@ -565,14 +572,36 @@ describe("1 v 1's room: quick chat", () => {
     r.send("w", { t: "chat", say: "good-luck" });
     expect(r.last("b", "chat")?.line.from).toBe("w");
   });
+
+  it("a chat report's lines (Dec 3, chat-report.ts): the other player's typed lines, for one of the two players only", () => {
+    const r = started();
+    pack(r);
+    r.core().chatTyping("w", { may: true, young: false });
+    r.send("w", { t: "chat", say: "", text: "you will lose" });
+    r.set(r.now() + 6_000);
+    r.send("w", { t: "chat", say: "good-luck" });
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
+    // Not the reporter's own, nobody else's report, nothing before `since`.
+    expect(r.core().typedLinesFor("ub", "uw", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "someone", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "ub", r.now())).toEqual([]);
+    // Held apart from the chat's log (the review of #1220, S1): the other player's chatter pushes it out of the log, not out of the hold.
+    r.core().chatTyping("b", { may: true, young: false });
+    for (let i = 0; i <= QUICK_CHAT.logSize; i++) {
+      r.set(r.now() + 6_000);
+      r.send("b", { t: "chat", say: "", text: `chatter ${i}` });
+    }
+    expect(r.core().r.chat.lines.some((l) => l.text === "you will lose")).toBe(false);
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
+  });
 });
 
 describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", () => {
-  function cupRoom() {
+  function cupRoom(startsAt?: number) {
     let now = T0;
     const conn: Record<Color, boolean> = { w: false, b: false };
     const io: DuelIO = { now: () => now, send: () => undefined, connected: (c) => conn[c] };
-    const record = newDuelRecord("CUPAB", now, { w: player("uw", "Wendy"), b: player("ub", "Bo") }, { event: { id: "wc-2026-12-05", round: 2, rounds: 7, board: 3 } });
+    const record = newDuelRecord("CUPAB", now, { w: player("uw", "Wendy"), b: player("ub", "Bo") }, { event: { id: "wc-2026-12-05", round: 2, rounds: 7, board: 3, ...(startsAt ? { startsAt } : {}) } });
     const core = () => new DuelCore(record, io);
     core().startEvent();
     return { record, core, at: (t: number) => ((now = t), core().alarm()), conn };
@@ -595,5 +624,18 @@ describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", ()
     expect(r.record.conduct).toEqual({});
     const f = r.core().takeFinished();
     expect(f).toMatchObject({ result: "0-1", event: { id: "wc-2026-12-05", round: 2, board: 3 }, seen: { w: false, b: false } });
+  });
+  it("its round's start shown in advance: the versus moment until then, the room's alarm at it, the first move due 30 s on (the audit's issue 4)", () => {
+    const start = T0 + 120_000;
+    const r = cupRoom(start);
+    expect(r.core().phase(T0 + 1000)).toBe("versus");
+    expect(r.core().view().voteAt).toBe(start);
+    expect(r.core().nextAlarm).toBe(start);
+    r.at(start - 1);
+    expect(r.core().phase()).toBe("versus");
+    r.at(start + OVERLAY + 29_000);
+    expect(r.core().end).toBeNull();
+    r.at(start + OVERLAY + 30_000);
+    expect(r.core().end).toMatchObject({ result: "0-1", reason: "no_first_move", by: "w" });
   });
 });

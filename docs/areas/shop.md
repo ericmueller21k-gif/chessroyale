@@ -24,7 +24,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   settings.ts, core's `play-coins.ts`, server `play-coins.ts` via `xp.ts grantXp`; the storage and guards: [accounts.md](accounts.md),
   "Play coins"). 1.8 a counted minute (at most 54 a game) until 300 an XP day; a bonus past that for a win 15, a ranked draw 5, a
   50 v 50 team's top 3 +10, Squads 1st 40, 2nd 25, 3rd-4th 15, 5th-8th 5, paid by the day's steps (full, half, a quarter, none past
-  550 earned): 600 a day at most. Solo: the minutes XP paid under its solo cap, no bonus. Ranked's and Squads' own coins are gone (Squads'
+  550 earned): 600 a day at most. Solo: none since Dec 3 (`SOLO_PAY`, Eric's option 2: a game on your device, a Boss Battle party, a
+  boss raid on your own; the strip says why; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)); an online
+  game that rested on one device's word otherwise: the minutes XP paid under its solo cap, no bonus. Ranked's and Squads' own coins are gone (Squads'
   crates stay). **The coin strip** (Nov 25, PR 3; [2026-11-25-coin-strip.md](../decisions/2026-11-25-coin-strip.md);
   `components/CoinStrip.tsx`, timings `END_SCREEN.coins`, the view core's `coinStripView`): every end screen with an XP box shows the
   game's coins in one place, right under the XP bar, its width and height from the first paint. After the XP fill, coins drop into a
@@ -42,9 +44,16 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `applySpend` (purchases.ts), which takes earned coins and then the oldest bought coins in the same batch, guarded on what it read and
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (none yet: Stripe is PR 8) are a balance of their own in the ledger, beside the wallet's coins.
+- **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
+  the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
+  You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
+  (accounts.ts, `POST /api/shop/key`): core's `keyPrice()` (never `SHOP_FREE`), `applySpend`, op `key:<ledger id>:<request>`; short is a 402.
+  `buyCrateKey` keeps one request id until the server answers (`keyAsked` in account.ts, not the pop-up): after a lost answer it says "We
+  couldn't reach the server. Tap Buy to try again.", reads the coins again, and the next buy, from this pop-up or a reopened one, is the same
+  buy (`test/key-buy.test.ts`, shop.spec "the Shop tab's page"; #1218's reviews, M1 and D1). A refusal (4xx) makes the next buy a new id.
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
-  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, refunds' and chargebacks' take-backs, erases).
+  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).
   A guest's merge shows on both sides. A farm shows there within a day.
 - **The daily ledger check** (`ledgerCheck`, the 15-minute cron at 09:00 UTC, [ops.md](ops.md)): each account whose balances and ledger
   disagree, in full in the Workers logs (`"ops":"ledger"`: user, ledger id, each asset's difference), one error on /admin/ops and, since Nov 28,
@@ -61,15 +70,15 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen".
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
-  `screens/Shop.tsx`). **Look only: no purchase is wired**; a price tapped shows the pop-up "Buying opens soon." (Stripe and coin
-  purchases come next; who may buy coins is decided on the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "Everything in the shop is 50% off during beta." (from `SHOP.discount`). Then the **special
+  `screens/Shop.tsx`). Every price but the Crate Key's (above) shows the pop-up "Buying opens soon." (who may buy coins is decided on
+  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crate keys with coins now. The rest of the shop opens soon." Then the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
   Then the **cards** (2 a row on a phone, the page scrolls; on a computer 5 a row where their room is 540 px or more, a step smaller, else 4: Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
   Gift Crate (`WinterCrateArt`), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
-  (`SHOP.discount`, 0.5; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
+  (`SHOP.discount`, 0 since Dec 3: no struck price never charged; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
   and the bundle, the full price struck through beside the discounted one; at 0 no ribbons and no strike. **Limited items**
-  (`SHOP.limited`: Gift, Beta): a gold clock in the card's top-left corner; its tap opens "Limited: a rotating shop item. It leaves the
+  (`SHOP.limited`, none since Dec 3: nothing rotates yet): a gold clock in the card's top-left corner; its tap opens "Limited: a rotating shop item. It leaves the
   shop when its time is up." (OK, Escape or a tap outside close either pop-up; nothing moves). Prices: `SHOP.prices` (full, in coins; Nov 18, the payments design's table 8: key 100, HunChess 50, Gift and Beta 75, boss crate 200, bundle 400; [2026-11-18-coin-prices.md](../decisions/2026-11-18-coin-prices.md)). The coin is
   `Coin` (components/Coin.tsx: a king's head on a boss-token-style gold coin, Nov 17), in the top bar, price pills and Buy buttons. **The Mythic Crate** (`MythicCrateArt`: purple and black, gold crown, the HunChess crate's glint tinted lilac;
   each of the bundle's crates `SHOP.bundleMythicChance` likely, with purchases) rolls since Nov 27: see "The Mythic Crate" below.
@@ -92,7 +101,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   opens, for everyone (admins too), only with one of that crate held (`series_crates`, by series; ledger kind `series_crate`) and one crate
   key, in one ledger op ("You need a Winter Crate and a crate key to open it."). Crates come from the daily reward, every other level (1 and a key, `XP.levelCrates`: 2 until Nov 18; every level until Nov 20),
   some quests (a win quest's crate; the weekly's crate and key: [accounts.md](accounts.md), "Quests") and Squads' placements, all of the newest series (`XP.rewardCrate`); a crate held before (the wallet's old `crates`) became a Winter
-  Crate as the locker was read. The Crates tab shows each series crate's count and a padlock while it can't open; its Open is greyed
+  Crate as the locker was read. A new account's first daily crate comes with a key (Dec 3, `XP.firstDailyKeys`, op `dailykey:<ledger id>`). The Crates tab shows each series crate's count and a padlock while it can't open; its Open is greyed
   without both. `?fischer=1` / `?shiny=1` only where `TEST_SWITCHES` is "1". Every 20th level's boss crate (every 10th until Nov 20) is picked in the Crates tab's
   "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)).
 - **The bonus crate** (Eric, Nov 24: "like League of Legends does this ... 25% of the time ... every crate possible that exists, even ones
@@ -185,8 +194,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   tokens, or 1 token and 1 crate key) and what you have. Since round 2 (below) buying is real.
 - **Boss tokens, crate keys and buying a boss crate** (Nov 2, round 2; [2026-11-02-boss-tokens.md](../decisions/2026-11-02-boss-tokens.md);
   `BOSS_TOKENS` in core's settings, the rules in `core/boss-tokens.ts`, the server's side in `server/boss-tokens.ts`):
-  - **Earning** (Eric's rules): a boss battle (a Boss raid online, a Boss Battle party, a Solo raid, Boss alone; not the Crowd's boss
-    final), won or lost, **counts once it reaches 10 of your moves or 5 minutes**. Per account, over a **rolling 24 hours**: the first
+  - **Earning** (Eric's rules): a boss battle (a Boss raid online, a Battle Tower party floor, the Hidden Boss's room; not the Crowd's
+    boss final), won or lost, **counts once it reaches 10 of your moves or 5 minutes**. **Since Dec 3 none drops in a battle whose pay
+    rests on one device's word** (`SOLO_PAY.tokensPerDay` 0, Eric's option 2: a Solo raid, Boss alone, a boss in his home, a Boss Battle
+    party, a boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)): the solo finish
+    still counts (the town chat's line) and answers no token; the room skips `countBossBattle` for `soloPayRoom`. Per account, over a **rolling 24 hours**: the first
     counted battle with no token in the window always drops one; after that 25% a battle, up to 3 in the window. Which boss's token:
     one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not Timber while he's admins first, not one resting),
     each as likely. Where sign-in is set up, only signed-in accounts earn them (a guest's things move to the account it signs in to, so
@@ -199,7 +211,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     replacing it; each of the two asked once more a second later when it fails on the way or on the server: `askTwice`, account.ts), `POST /api/boss/solo/finish {battle, log}` from its result screen (taken off in one statement, so it's finished once): since
     Dec 3 it counts only when the server's replay takes the game (`log`, chess's `checkSoloLog`:
     [2026-12-03-solo-check.md](../decisions/2026-12-03-solo-check.md)) and 5 minutes passed between the two by the server's clock; its
-    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). The drop itself is one
+    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)); since Dec 3 it drops nothing (above). The drop itself is one
     transaction: the drop row goes in only while the window (counted in the same statement) has room, and the token with it.
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
@@ -424,8 +436,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   key; old crates to Winter; the boss crate pick); e2e `e2e/xp-rewards.spec.ts` (the Crates tab after a level-up, in the inventory layer over the end screen since Nov 22, an open, the padlock,
   the pick, +100 keys). The test helper `stockCrates` (server) and `giveCrates` (e2e) give crates and keys.
 - Unit (Nov 6): `packages/server/test/welcome.test.ts` (the Welcome Crate: 5 not 4, abandoned games, races, the backfill, opening once, never tradeable, no purity, old lockers), `packages/app/test/hunchess-rides.test.ts` (every ride's colorway draws).
-- The Shop page (Nov 9): unit `packages/core/test/shop.test.ts` (the discount's rounding and ribbon); e2e `e2e/shop.spec.ts`, "the Shop
-  tab's page" (the banner, the cards, ribbons and struck prices from `SHOP`, the clock's pop-up, "Buying opens soon", nothing moves; 2 a
+- The Shop page (Nov 9): unit `packages/core/test/shop.test.ts` (the discount, the key's price); `shop-buy.test.ts` (the key's buy); e2e `e2e/shop.spec.ts`, "the Shop
+  tab's page" (the banner, the cards at full price with no ribbon or clock, "Buying opens soon", the key bought or refused short, nothing moves; 2 a
   row on a phone, 4 on a computer; `SHOP_PAGE_SHOTS=<dir>` its stills) and "the shop page's width" (its Shop case is back).
 - e2e: `e2e/welcome-crate.spec.ts` (the Welcome Crate end to end, Nov 6); `e2e/shop.spec.ts` (round 2: an admin's grants and both buys, the counts following; a counted Boss alone battle's token box,
   its start pushed back in the local database by `backdateSoloBattle`), `e2e/icon-editor.spec.ts`, `crate-banner.spec.ts`, `profile.spec.ts` (an admin's locker too; rides: the locker's Ride tab, the preview

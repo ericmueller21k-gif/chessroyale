@@ -17,6 +17,8 @@
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import {
   WEEKLY_CUP,
+  LADDER,
+  SOLO_PAY,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -28,9 +30,8 @@ import {
   BUY_LINES,
   PAYMENTS,
   dollars,
-  SHOP,
   CLAW,
-  shopPrice,
+  keyPrice,
   bonusOddsLine,
   fischerOdds,
   itemDef,
@@ -80,6 +81,8 @@ export interface HandbookSources {
   crowdVotes: readonly PregameVote[];
   crowdPartyMax: number;
   ranked: typeof RANKED_1V1;
+  /** The season shown (LADDER.season: none is stored yet, Dec 3). */
+  season: number;
   leaves: typeof LEAVES;
   squads: SquadsSettings;
   roster: readonly BossDef[];
@@ -102,7 +105,7 @@ export interface HandbookSources {
   leaving: { awayMs: number };
   /** Buying coins: the packs, who may buy, refunds and the pause (PAYMENTS). */
   payments: typeof PAYMENTS;
-  /** A crate key's price in coins as the shop's card charges it (shopPrice: SHOP.prices.key less the beta's discount; Dec 3, the money review). */
+  /** A crate key's price in coins as the shop's card shows it and the server charges it (core's keyPrice; Dec 3, the Crate Key sells for coins). */
   keyPrice: number;
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
@@ -114,6 +117,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   crowdVotes: CROWD_VOTES,
   crowdPartyMax: CROWD_PARTY_MAX,
   ranked: RANKED_1V1,
+  season: LADDER.season,
   leaves: LEAVES,
   squads: SQUADS,
   timeout: TIMEOUT_MOVE,
@@ -134,7 +138,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   quests: QUESTS,
   leaving: LEAVING,
   payments: PAYMENTS,
-  keyPrice: shopPrice(SHOP.prices.key),
+  keyPrice: keyPrice(),
 };
 
 // ---------------- Numbers as words ----------------
@@ -208,13 +212,16 @@ function ranked(src: HandbookSources): HandbookSection {
     id: "ranked",
     title: "1 v 1 · Ranked chess",
     body: `
-**1 v 1 is normal chess against one person, for rank.** You're matched with someone near your strength.
+**1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.
 
 - **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
 - **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.
+- **This is Season ${src.season}.** It has no end date yet, and your rank stays where it is while you're away.
 
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
+- **Rank you can win from one person is limited.** Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked, and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP.
+- **New accounts move your rank less.** Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose. Games against such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day, counting what you lose to them.
 - **Leaving early costs rank points.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout of up to ${lockoutWords(Math.max(...locks))}. Quitting in the first moves costs ${n(L.leaveRp, "RP", "RP")} on top of the loss.
 - **If your connection drops,** reopen the app to get back in.
 `,
@@ -280,6 +287,8 @@ function weeklyCup(): HandbookSection {
   const C = WEEKLY_CUP;
   const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
   const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
+  // (The break, then the wait to a whole minute at least roundStartSeconds on: about 3 minutes.)
+  const nextRoundMinutes = Math.max(1, Math.round((C.breakMs + C.roundStartSeconds * 1000 + 30_000) / 60_000));
   return {
     id: "weekly-cup",
     title: C.name,
@@ -288,19 +297,26 @@ function weeklyCup(): HandbookSection {
 
 - **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
 - **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
+- **Each round starts at a set time,** about ${n(nextRoundMinutes, "minute")} after the last game of the round before ends. The event's page shows it.
 - **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
+- **You can offer a draw from move ${num(C.drawFromMove)}.** A game can still end in a draw sooner by repetition, stalemate or too little material to mate.
 - **Your games earn XP and coins as usual,** and they don't change your rank.
 - **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
-- **Prizes are paid once the top games are checked for fair play,** usually within a day. A player found cheating is disqualified and the places move up.
+- **Prizes are paid once we've checked the results for fair play.** A player found cheating is disqualified and the places move up.
 - **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
 
 ### Weekly Cup rules {#weekly-cup-rules}
 This section is the ${C.name}'s official rules. Along with everything above:
 - **HunChess LLC runs the ${C.name}.**
+- **At least ${n(C.minEntrants, "player")} must check in,** or that week's event is called off.
+- **An event ends early when no pairing without a rematch is left.** The rounds played are its rounds, and its prizes are paid as usual.
 - **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
-- **Prizes are paid within ${n(C.holdHours, "hour")} of the end** once the fair-play checks are done. A prize a person needs to look at can take longer.
+- **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
+- **The prizes never go down once sign-up opens.**
+- **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
+- **A player found cheating is disqualified,** and the places move up. Until the prizes are paid they follow the new places; once paid, they stay as they were paid.
 - **Coins and items have no cash value** and can't be exchanged for money.
-- **We may cancel or move a week's event,** and we say so on the Events card before it starts.
+- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a cancelled event pays no prizes.
 - **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
@@ -392,10 +408,10 @@ function crates(src: HandbookSources): HandbookSection {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn. Crates, keys and items cost coins, and only coins can be bought with real money (see [Coins and prices](#prices)).
+**Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
 
-- **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
-- **Boss battles can give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells keys for coins.
+- **Boss battles that earn coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
 
@@ -431,10 +447,12 @@ function xp(src: HandbookSources): HandbookSection {
     body: `
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, including XP.
-- **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.
+- **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
-- **Games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Games against bots, boss battles you fight alone and Battle Tower floors you climb alone earn XP and your daily crate, but no coins or boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins.
+- **A level you reach in one of these games** gives its rewards in a later game that earns coins. Each game that earns coins gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };
@@ -461,7 +479,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **Crate keys and crates go on sale for coins soon.** A key will cost ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}. Coin packs are the only thing sold for real money.
+- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates aren't sold for coins yet. Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,
@@ -485,7 +503,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. Crate keys can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.

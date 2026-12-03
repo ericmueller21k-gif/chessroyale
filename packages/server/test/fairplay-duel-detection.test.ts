@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
@@ -10,6 +10,13 @@ import { acceptJudging, checkDuelGames, duelDigestLine, eventDeepCheck, duelFlag
 import { lockPool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (These tests play dozens of games between the same two accounts within minutes, to test fair play's reading of them. The same pair's
+// daily limit (RANKED_1V1.pair, Dec 3) would leave most of them unranked, which isn't what they test: lifted for this file, then put back.)
+const pairLimit = RANKED_1V1.pair as { gamesPerDay: number; pointsPerDay: number };
+const pairWas = { ...pairLimit };
+beforeAll(() => Object.assign(pairLimit, { gamesPerDay: Infinity, pointsPerDay: Infinity }));
+afterAll(() => Object.assign(pairLimit, pairWas));
 
 /**
  * Ranked 1 v 1's automatic checks (fairplay-duel.ts; Eric, Dec 1; simplified the same day): both players' devices score a finished game,
@@ -91,7 +98,7 @@ async function setup() {
   const play = async (moves: string[], endedAt: number, players = { w: ann.id, b: bob.id }, result: FinishedDuel["result"] = "1-0") => {
     // (Its code, the id's first 5 letters, as a report names it.)
     const id = `G${"ABCDEFGHJKLMNPQRSTUVWXYZ"[n++ % 24]}AAA-${endedAt}`;
-    await recordDuel(sql, { id, players, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 3000), startedAt: endedAt - 5 * MIN, endedAt } satisfies FinishedDuel, async () => false);
+    await recordDuel(sql, { id, players, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 3000), startedAt: endedAt - 5 * MIN, endedAt } satisfies FinishedDuel);
     return id;
   };
   return { sql, d1, ann, bob, play };
@@ -463,7 +470,7 @@ describe("a flag from the games, for a person", () => {
     // (Rapid, 10+5: White thinks 60 s a move for 10 moves, then 6 s, so the bank falls a second a move from 50 s; Black 3 s a move.)
     const times = moves.map((_, p) => (p % 2 ? 3000 : p / 2 < 10 ? 60_000 : 6_000));
     const id = "GRAPIDAAA-1";
-    await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 }, async () => false);
+    await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 });
     const r = reports(moves, { w: human, b: human });
     await post(s.sql, s.ann, id, r, T0 + MIN);
     await post(s.sql, s.bob, id, r, T0 + MIN);

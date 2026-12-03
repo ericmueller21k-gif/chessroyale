@@ -224,6 +224,7 @@ export interface WorkJob {
   referee?: string;
   refereeAt?: number;
   top?: MoveScore[];
+  /** How its answer was settled. ("cached": a record stored before Dec 3 only; nothing shares answers between lobbies.) */
   how?: "agreed" | "one" | "server" | "referee" | "cached" | "fallback";
   /** Waiting for a device with room (every one holds its most unanswered jobs): given out as one answers. */
   queued?: true;
@@ -611,14 +612,6 @@ export function testLobbyOptions(q: URLSearchParams, now: number): { fillAt: num
   };
 }
 
-/**
- * Top moves shared by the lobbies here. Empty for now: devices' answers are used for their own job only, and the engine
- * server's verdict only scores the moves devices sent, so it isn't the server's own choice either. It fills again once
- * the server picks its own top moves (ROADMAP; 2026-11-10-device-trust.md, review fixes).
- */
-const TOP_CACHE = new Map<string, MoveScore[]>();
-/** For tests: forget the shared cache. */
-export const clearTopCache = () => TOP_CACHE.clear();
 
 /** Bot work going out, by device. */
 type Jobs = Map<string, { id: string; fen: string; n: number; nodes: number }[]>;
@@ -1800,11 +1793,6 @@ export class SquadsCore {
       judge[index] = { ...base, devices: [], top: own.top, how: own.how };
       return;
     }
-    const cached = TOP_CACHE.get(use.fen);
-    if (cached) {
-      judge[index] = { ...base, devices: [], top: cached, how: "cached" };
-      return;
-    }
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[use.side].seats));
     const queued = !devices.length && Object.keys(this.r.devices).some((d) => this.deviceUp(d));
     judge[index] = { ...base, devices, ...(queued ? { queued: true as const } : {}) };
@@ -1828,11 +1816,6 @@ export class SquadsCore {
     const jobs = (lm.brilliant ??= {});
     if (own?.top && own.how && own.how !== "fallback" && own.fen === cand.fen) {
       jobs[n] = { ...base, devices: [], top: own.top, how: own.how };
-      return;
-    }
-    const cached = TOP_CACHE.get(cand.fen);
-    if (cached) {
-      jobs[n] = { ...base, devices: [], top: cached, how: "cached" };
       return;
     }
     if (!cand.finders.some((p) => !this.botPlays(p))) return;
@@ -2530,11 +2513,6 @@ export class SquadsCore {
     const fen = lm.m.boards[board]!.fen;
     const id = `${lm.key}/${half.seq}/${board}`;
     const now = this.io.now();
-    const cached = TOP_CACHE.get(fen);
-    if (cached) {
-      half.work[board] = { id, fen, devices: [], sentAt: now, answers: {}, top: cached, how: "cached" };
-      return;
-    }
     // (Never fair play's work: it goes to idle devices only, so a bot waiting on it could wait past its move.)
     const twin = this.liveJobs().find(({ job, judge }) => !judge && !job.fair && job.fen === fen && !job.how && !job.follows && job.id !== id);
     if (twin) {
@@ -2662,11 +2640,10 @@ export class SquadsCore {
     const cfg = SQUADS_LOBBY.botWork;
     if (job.follows) {
       // The twin's answer (remembered once settled, so a twin from a half that has ended still counts).
-      const cached = TOP_CACHE.get(job.fen);
       const twin = this.jobById(job.follows)?.job;
-      if (!cached && twin && !twin.how) return false;
-      job.how = cached ? "cached" : twin?.top ? twin.how! : "fallback";
-      if (cached ?? twin?.top) job.top = cached ?? twin!.top;
+      if (twin && !twin.how) return false;
+      job.how = twin?.top ? twin.how! : "fallback";
+      if (twin?.top) job.top = twin.top;
       // (The twin's answer stood on one party's word: this match's bots rest on it too.)
       if (job.how === "one" && twin) this.noteAlone(lm, twin);
       this.touch(lm);

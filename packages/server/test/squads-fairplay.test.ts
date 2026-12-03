@@ -8,7 +8,7 @@ import { handleAdmin } from "../src/admin.ts";
 import { caseOf } from "../src/fairplay.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { fairBoards, fairMoveOf, positionAfter, type FairBoard } from "../src/squads-fair.ts";
-import { clearTopCache, type FairAsk, type LiveMatch, type SquadsReward } from "../src/squads-lobby.ts";
+import { type FairAsk, type LiveMatch, type SquadsReward } from "../src/squads-lobby.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -22,8 +22,6 @@ const { heldUntil, writeReward, writeRewardQueue } = await import("../src/squads
  * blocks that took moves away, a teammate's pick first, the test controls), never on their own party's devices alone, and written with
  * their result, where the existing crowd-mode score reads it and the review page shows it.
  */
-
-beforeEach(() => clearTopCache());
 
 type Lobby = ReturnType<typeof squadsLobby>;
 const mineIn = (lm: LiveMatch, id: string) => lm.m.sides.some((x) => x.seats.includes(id));

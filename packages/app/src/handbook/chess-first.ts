@@ -27,7 +27,7 @@ export const CHESS_FIRST = {
     { lead: "1 v 1 is just chess.", text: "You play on a real clock for a real rating, with no power-ups, bosses or boosts." },
     {
       lead: "Team modes are real chess too.",
-      text: "Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.",
+      text: "Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.",
     },
     { lead: "Bosses are fun and balanced on purpose.", text: "Boss battles are where we play with the rules, and we tune every power so good chess still wins." },
     {
@@ -54,7 +54,7 @@ export const CHESS_FIRST = {
       "It reads your games together, so getting help only now and then still adds up.",
       "In 1 v 1 it also watches for an engine's second and third choices, so a player who avoids the engine's top move still stands out.",
       "A real person reviews the case before anyone is banned.",
-      "A banned player can't come back with a new account.",
+      "A ban covers the player's email or Google account too, so a new account made with it can't play.",
       "Every ban can be appealed.",
     ],
   },
@@ -62,9 +62,9 @@ export const CHESS_FIRST = {
   rankProtection: {
     anchor: "rank-protection",
     title: "Rank Protection",
-    // (Each true of the code, Dec 3: points come back in 1 v 1 and 50 v 50 once a person bans, Squads not yet (rank-protection.ts); new
+    // (Each true of the code, Dec 3: points come back once a person bans (rank-protection.ts), and 1 v 1 is the only mode players are ranked in yet (Dec 3); new
     // accounts meet each other first and cost a proven player less in 1 v 1 only (RANKED_1V1.newAccounts, core pairUp and lossToNew).)
-    bullets: ["In 1 v 1 and 50 v 50, points lost to a cheater come back.", "In 1 v 1, new accounts are matched with each other first.", "Losing to a new account in 1 v 1 costs a proven player less."],
+    bullets: ["In 1 v 1, rank points lost to a cheater come back.", "In 1 v 1, new accounts are matched with each other first.", "Losing to a new account in 1 v 1 costs a proven player less."],
     lead: RANK_PROTECTION_TEXT.promise,
     points: [RANK_PROTECTION_TEXT.cheaters, `${RANK_PROTECTION_TEXT.newPairs}.`, `${cap(RANK_PROTECTION_TEXT.newLosses)}.`],
   },

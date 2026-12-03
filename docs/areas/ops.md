@@ -42,7 +42,11 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   build on the server (a dropped connection) just fails, for its caller to try again (Nov 25,
   [decision](../decisions/2026-11-25-stale-reload-only-for-a-deploy.md); it had thrown the Boss Battle screen back to home). A second
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
-  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). A new worker
+  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
+  only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
+  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
+  `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
   its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
   ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). The API never goes through the worker (Dec 2): as it installs,
@@ -76,7 +80,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `main.tsx`, `board/OwnBoard.tsx`, `account.ts`, and since Nov 2 `game.ts`, `prefs.ts`, `test-switches.ts`,
     `screens/Hud.tsx` and `components/EvalBar.tsx`, and every `packages/core/src` module but `index.ts` (since Nov 10 without a list, new ones included:
     `TRACED_BY_DEFAULT` in `ci-select.mjs`; `docs/decisions/2026-11-10-trace-core-by-default.md`) and
-    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts` and `ranked.ts`, are followed
+    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts`, `ranked.ts` and (Dec 3: every name goes
+    through them) `text-filter.ts` and `text-filter-list.ts`, are followed
     through the code instead of running everything (a change that reaches the server's `index.ts` still runs it all). The
     plan reads the module before and after (`traceModule`, plain text, no parser: about a second): the top-level
     declarations the diff changes (a settings object, a helper, a function or class; comments and types don't run),
@@ -216,6 +221,13 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     the live line's and the town's polls add about one read a minute per signed-in player per instance their polls land on (10k
     players on 2 instances each: about 330 reads a second). Not measured yet: **`ops` load-tests with the gate on before launch**
     (the review of #687, minor 5), and raises `banCheckMs` (a ban counting within 2 minutes costs nothing) if it shows.
+  - **Each socket's limits** (Dec 3, the online audit's issue 4; `SOCKET_LIMITS`, `socket-limits.ts`): every room that reads players'
+    messages (Lobby, SquadsLobby, SquadsParty, DuelGame) runs each message through `socketAllows` first: at most `maxChars` (128,000)
+    and a token bucket of `burst` 60, then `perSecond` 20, the excess dropped unread (`<room>.socketDropped`), and a socket with
+    `closeAfter` 100 drops within `windowMs` 10 s closed with 1008 (`<room>.socketClosed`). The Lobby stores nothing for a message that
+    changed nothing (as `DuelGame.change`; `activeAt` left out of the comparison), and a hello wakes the engine container only once its
+    seat is taken (past the guest and ban checks). A lobby core held across a wait that isn't storage is never stored (`lobby.staleCore`,
+    a server error `Lobby.staleCore`): [2026-12-03-stale-core.md](../decisions/2026-12-03-stale-core.md).
   - **Rate limits:** per address, per account and (PLAY, new lobbies; friends' actions) per account again
     (`CAPACITY.rateLimits`, `limits.ts`), counted in each Worker instance's memory; past a limit, a friendly 429 with when to try again.
     The account is a key only for a cookie shaped like a session token (43 characters, as `randomToken` makes them; the
@@ -231,7 +243,12 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   keyed; a failure retries each minute for up to 24 h (fair play, XP and rewards stop holding a result up `strictMinutes`, 30, after
   its first failure) and shows on the ops page as a server error (`Lobby.saveResults`; `Lobby.resultsLost` if it gave up).
 - **Costs and guards:** engine server re-checks capped by `ENGINE_DAILY_SEARCHES` (3000 a day, D1 `engine_usage`; solo at most
-  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
+  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' checks (audits and lone checks) a third of the day on their own
+  row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed for its pair (one owed from a rest, too): `judges.auditRefused`,
+  `lobby.unaudited` on the ops page, one a player; a judges' request the container won't search, which fails closed with no rest:
+  `judges.rejected`, none expected now that requests over its 8 moves go in groups). A judges' request counts once and costs at most 1.5
+  searches of the container; one `engine-1` answers about four plain searches, or two split requests, in any 12 s for every lobby
+  ([engine.md](engine.md), "The container is one queue"). The Hidden Boss's moves never capped (phase 2's, and phase 1's no device
   answered), bounded by the fights, about 1.5 cents a long fight: [engine.md](engine.md));
   fair play's deep re-checks by `FAIRPLAY.deep.dailySearches` (D1 `fairplay_budget`) on their own instance; the
   deep re-check's cron runs every 15 minutes (`triggers.crons`). Suggested budget alert: $20/month. The engine server
@@ -594,8 +611,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
   plain line each (no control, format, invisible or line-breaking characters, Unicode's tag characters included:
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
-- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart. "Still happening" at most hourly, "recovered" after two checks under. State: D1 `meta` "alerts" (D1's own page in memory).
-- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
+- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
+- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Each Weekly Cup event still waiting for its sign-off. While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
   change or a minute on, at most every `CAPACITY.presence.lobbyReportMs`) as `squads:CODE` (its codes come from the
   same letters as Crowd's: a bare code could be a Crowd lobby's) and is forgotten as it closes. It counts for the
@@ -626,8 +643,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 
 ## Settings
 
-`CAPACITY` (queue, overload, presence, rate limits), `OPS` (error capture, the endpoint's caps and limits, bounded
-writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
+`CAPACITY` (queue, overload, presence, rate limits), `SOCKET_LIMITS` (each socket's size and rate), `OPS` (error capture, the
+endpoint's caps and limits, bounded writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
 `MATCH_FILL_SECONDS`, `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`, `OPS_STATS`, `LOAD_TEST` (staging only), `SQUADS_TEST`
 (local and e2e only: anyone may use Squads' test controls), `TEST_SWITCHES` (local, e2e and staging only: anyone may
 use the test switches), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (public, in `wrangler.jsonc`: the health view's Access

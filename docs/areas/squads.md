@@ -285,7 +285,8 @@ gives a match its own block banks (`MatchSetup.blockBanks`: 0 in Classic) withou
 - No engine in the game's rules, but a token's refund, which takes the judge's numbers as data. Bots may use the bot
   engine; only the sim judges picks.
 - Every random draw goes through `squadsRng` with its own name; never share a stream between decisions.
-- `squadsLegalMoves` uses chess.js internals for speed; the guard test in `squads-match.test.ts` must keep passing.
+- `squadsLegalMoves` keeps each position's moves, read from chess.js's internals for speed as `legalMoves` reads them (rules.ts);
+  the guard test in `rules.test.ts` must keep passing.
 - Every number in `SQUADS`, never in the rules.
 
 ## The server (phase 2)
@@ -304,8 +305,8 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   second connect takes over that seat; a seat token from another account is refused (`SQUADS_OTHER_ACCOUNT`).
 - **Bot work's trust** (Nov 10): a job never goes to two devices of one party, except a second party device as a
   checker when no outside device is free (agreement counts as one answer, `"one"`; disagreement goes to the server).
-  No answer is shared between lobbies for now (`TOP_CACHE` stays empty until the server picks its own top moves, ROADMAP);
-  every answer serves its own job.
+  No answer is shared between lobbies: every answer serves its own job (the never-written `TOP_CACHE` was taken out on Dec 3, the
+  online audit; sharing comes back only once the server picks its own top moves, ROADMAP).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
   4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every

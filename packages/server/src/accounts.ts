@@ -39,16 +39,18 @@ import {
   SIGN_IN,
   LONG_ALPHABET,
   cleanCode,
+  keyPrice,
+  shortOfCoins,
   type XpGrant,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
+import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, opKeys, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
-import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
+import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -60,11 +62,11 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
-import { isBlockedText, isReservedName } from "./text-filter.ts";
+import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
 import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
@@ -194,6 +196,8 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,
   // Errors (the app's and the server's), one row per kind of error per hour, and the feedback sheet's reports: bugs,
@@ -286,9 +290,14 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // A report made during a match: that match's lobby code (one report per reporter, player and match).
   { table: "reports", column: "match", type: "TEXT" },
   // A report of a line in the town square's chat (Oct 28, 2026): the line's text and when it was said, from the server's
-  // room (never from the reporter), so a moderator sees what was said. Kept as the report is.
+  // room (never from the reporter), so a moderator sees what was said. Deleted CHAT_MOD.keepDecisionsDays after the report
+  // (chat-mod.ts pruneChatMod); the report stays.
   { table: "reports", column: "line", type: "TEXT" },
   { table: "reports", column: "line_at", type: "INTEGER" },
+  // A chat report (Dec 3, FAIRPLAY.reports.typedReason; chat-report.ts): the reported player's typed lines the server held, JSON
+  // HeldReport {lines: [{text, at, where, n?}] ([]: none held), unread?, readAt?}, from the rooms' memory (never from the reporter).
+  // Deleted (NULL) CHAT_MOD.keepDecisionsDays after the report (chat-mod.ts pruneChatMod); NULL for any other reason.
+  { table: "reports", column: "lines", type: "TEXT" },
   // Fair play's deep re-check (fairplay-deep.ts): 1 while a match waits for it, and 1 once its counted moves have all
   // been searched again.
   { table: "fairplay_matches", column: "deep_queued", type: "INTEGER" },
@@ -364,6 +373,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
   { table: "users", column: "email_updates", type: "INTEGER" },
   { table: "users", column: "email_offers", type: "INTEGER" },
+  // A moderator's reset of the name and icon holds (Dec 3, 2026; chat-mod.ts): when it was made, and the player can't change either
+  // until a moderator lets them (NULL: free to). docs/decisions/2026-12-03-chat-names-list.md.
+  { table: "users", column: "name_held", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -580,11 +592,27 @@ export function isPixelIcon(icon: unknown): icon is string {
   return signature && ihdr && u32(16) === PIXEL_ICON_SIZE && u32(20) === PIXEL_ICON_SIZE;
 }
 
-/** A display name: trimmed, 1-16 visible characters, no control characters, nothing the name filter refuses (text-filter.ts). */
-export function cleanName(name: unknown): string | null {
-  if (typeof name !== "string") return null;
-  const n = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
-  return n.length && !isBlockedText(n) ? n : null;
+/**
+ * A display name as it's kept (control characters out, any other space as a plain one, trimmed, at most 16 characters, never half of an
+ * emoji), or why it can't be one (text-filter.ts nameRefusal: the list, a character that doesn't show or turns the line around, staff's
+ * words for anyone but `staff`).
+ */
+export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
+  const typed = typeof name === "string" ? name : "";
+  // (Cut at 16 by cut16: an emoji sequence cut after a joiner keeps its first emoji.)
+  const spaced = typed
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")
+    .replace(/\p{Zs}/gu, " ")
+    .trim();
+  const n = cut16(spaced);
+  const why = nameRefusal(n, staff);
+  return why ? { message: why } : { name: n };
+}
+
+/** A display name as it's kept, or null when it can't be one (checkName). `staff`: an admin, who may use staff's words. */
+export function cleanName(name: unknown, staff = false): string | null {
+  const c = checkName(name, staff);
+  return "name" in c ? c.name : null;
 }
 
 /** A normalized email address, or null if it doesn't look like one. */
@@ -620,6 +648,8 @@ export interface User {
   pawn_color?: string | null;
   /** 1 for a resident (users.resident; residents.ts), read with the session and by getUser; NULL or absent for anyone else. */
   resident?: number | null;
+  /** When a moderator reset the name and icon and held them (users.name_held; chat-mod.ts), read with the session and by getUser. */
+  name_held?: number | null;
 }
 
 // ---------------- Users and sessions ----------------
@@ -627,9 +657,8 @@ export interface User {
 /** A new guest account and a session for it. */
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
-  // (A guest is never staff: "HunChess" in its name is refused, Eric Nov 27: isReservedName.)
-  const named = cleanName(name);
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, named && !isReservedName(named) ? named : "Player", now, now);
+  // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
+  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
   const token = await createSession(sql, id, now);
   return { user: (await getUser(sql, id))!, token };
 }
@@ -658,7 +687,7 @@ export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
 }
 
 export const getUser = (sql: Sql, id: string) =>
-  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", id);
+  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
 /** The user a session token belongs to (null if unknown or expired). */
 /**
@@ -671,7 +700,7 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
   const s = await sql.first<User & { expires_at: number }>(
     // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
     // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
+    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
   );
   if (!s || s.expires_at < now) return null;
@@ -693,15 +722,19 @@ export async function touchSession(sql: Sql, token: string | null | undefined, n
   if (s && s.expires_at >= now) await touchUser(sql, s.user_id, now);
 }
 
-export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }): Promise<User> {
-  const name = patch.name === undefined ? null : cleanName(patch.name);
-  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ?", name, userId);
+/**
+ * Changes a profile's name, default pawn color and icon. `staff`: an admin, who may use staff's words in a name. A name or icon a
+ * moderator reset and holds (users.name_held) doesn't change: the route tells the player (api.ts).
+ */
+export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }, staff = false): Promise<User> {
+  const name = patch.name === undefined ? null : cleanName(patch.name, staff);
+  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ? AND name_held IS NULL", name, userId);
   // The default pawn color: only "white" or "black" (the route refuses anything else before this).
   const pawn = cleanPawnColor(patch.pawn);
   if (pawn) await sql.run("UPDATE users SET pawn_color = ? WHERE id = ?", pawn, userId);
   // A drawn icon (the icon builder), or one of the old emoji icons.
   if (isPixelIcon(patch.icon) || (typeof patch.icon === "string" && (ICONS as readonly string[]).includes(patch.icon))) {
-    await sql.run("UPDATE users SET icon = ? WHERE id = ?", patch.icon, userId);
+    await sql.run("UPDATE users SET icon = ? WHERE id = ? AND name_held IS NULL", patch.icon, userId);
   }
   return (await getUser(sql, userId))!;
 }
@@ -823,7 +856,7 @@ async function signInTo(
   answered: boolean,
 ): Promise<User | null> {
   const col = kind === "google" ? "google_sub" : "email";
-  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at FROM users WHERE ${col} = ?`, value);
+  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users WHERE ${col} = ?`, value);
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
@@ -865,6 +898,8 @@ async function signInTo(
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
+      // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
+      if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
     }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
     return owner;
@@ -1270,7 +1305,7 @@ export interface ModeStats {
 }
 
 export interface Profile {
-  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor };
+  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor; nameHeld?: true };
   shop: ShopState;
   locker: LockerState;
   stats: { all: ModeStats; classic: ModeStats; crowd: ModeStats; boss: ModeStats };
@@ -1341,7 +1376,17 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   });
   const chatOn = chatOnRow?.chat_on === 1;
   return {
-    user: { id: user.id, name: user.name, icon: user.icon, signedIn: !!(user.email || user.google_sub), email: user.email, google: !!user.google_sub, pawn: pawnColorOf(user.pawn_color) },
+    user: {
+      id: user.id,
+      name: user.name,
+      icon: user.icon,
+      signedIn: !!(user.email || user.google_sub),
+      email: user.email,
+      google: !!user.google_sub,
+      pawn: pawnColorOf(user.pawn_color),
+      // (A moderator's reset holds the name and icon: the edit sheet shows why it's greyed.)
+      ...(user.name_held ? { nameHeld: true } : {}),
+    },
     shop,
     locker,
     stats: { all: stats(rows), classic: stats(rows.filter((r) => r.mode === "classic")), crowd: stats(rows.filter((r) => r.mode === "crowd")), boss: stats(rows.filter((r) => r.mode === "boss")) },
@@ -1434,6 +1479,11 @@ export interface PublicProfile {
   ratingHistory: number[];
   /** Boss tiers (their strengths) beaten in online raids (a solo win is the browser's word). */
   bossesBeaten: number[];
+  /**
+   * The best Battle Tower floor won, solo or party (tower_best; Dec 3, docs/decisions/2026-12-03-boss-marks.md). Null: none won, banned,
+   * or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
+   */
+  towerBest: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1576,6 +1626,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .map((r) => r.rating!)
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
+    towerBest: banned ? null : ((await sql.first<{ floor: number | null }>(`SELECT MAX(floor) AS floor FROM tower_best WHERE user_id = ? AND ${NOT_BOSS_FLAGGED("user_id")}`, u.id))?.floor || null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,
       online: !!r.online,
@@ -1659,6 +1710,9 @@ export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unk
   return shopState(sql, userId, admin);
 }
 
+/** A coin spend that didn't go through (a change meanwhile, twice; no request id): nothing was charged. */
+export const SPEND_RETRY = "That didn't go through. Try again.";
+
 /**
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
@@ -1690,7 +1744,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
-    return { ok: false, message: done === "refused" ? "That didn't go through. Try again." : "Not enough coins." };
+    return { ok: false, message: done === "refused" ? SPEND_RETRY : "Not enough coins." };
   // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
   if (item.slot === "chat" && item.look.pack) {
     const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
@@ -1698,6 +1752,36 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
     if (added.length) await storeChatPicks(sql, userId, kind, picks[kind]);
   }
   return { ok: true, shop: await shopState(sql, userId, admin) };
+}
+
+/**
+ * Buys one crate key for coins (Dec 3, the economy review's first change; docs/decisions/2026-12-03-keys-for-coins.md): the Shop's
+ * Crate Key card. Its price is core's keyPrice (SHOP.prices.key; SHOP_FREE never makes it free). One ledger op, one transaction (D1's
+ * batch: all of it or none), as buyItem's: the key goes into the wallet and the coins come off, earned first (applySpend: planned from a
+ * fresh read, guarded on it, planned again once if something changed meanwhile), so it's paid exactly when the key is given and the
+ * coins never go below zero. Its key is the app's request id for the tap (`key:<ledger id>:<request>`): a retry buys nothing more and
+ * answers the first buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused.
+ * No request id (not our app): refused, nothing charged. `short`: refused for want of coins ("You need 100 coins. You have 40.").
+ */
+export async function buyKey(
+  sql: Sql,
+  userId: string,
+  request: string | null,
+  now: number,
+  admin = false,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState } | { ok: false; short?: true; message: string }> {
+  const me = request ? await ledgerAccount(sql, userId) : null;
+  if (!request || !me) return { ok: false, message: SPEND_RETRY };
+  const op = keyFor(opKeys.request("key", request), me);
+  const bought = async () => ({ ok: true as const, shop: await shopState(sql, userId, admin), locker: await lockerState(sql, userId, admin) });
+  // (A retry of a buy made already: answered as it is, never planned again, so a retry after the last coins went is no refusal.)
+  if (await firstLeg(sql, op)) return bought();
+  const price = keyPrice();
+  const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: "key", now, when: spend.when, legs: [leg.keys(userId, 1), ...spend.legs] }));
+  // (Not applied by this attempt: another attempt of the same request may have, meanwhile.)
+  if (done === "applied" || done === "replay" || (await firstLeg(sql, op))) return bought();
+  if (done === "short") return { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) };
+  return { ok: false, message: SPEND_RETRY };
 }
 
 /** Equips an item you own in its slot. `admin`: as shopState's, so an admin may wear any God King effect. */

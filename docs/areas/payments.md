@@ -148,16 +148,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
-  number from `PAYMENTS` and the key's price as the shop's card charges it, `shopPrice(SHOP.prices.key)` since Dec 3, said as the price it
-  will have, since keys and crates aren't sold for coins yet; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
+  number from `PAYMENTS`; the key's price is core's `keyPrice()`, as the Shop's card charges it since Dec 3; "Coin packs aren't on sale
+  yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
   the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
   chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
   data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
   them (`handbook/route.ts`, `PAGE_PATHS`). A change to who may buy, refunds, the hold, closing or what purchases store changes these
   words in the same PR.
 - **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
-  USD, before tax); everything else is earned or bought with coins (keys and crates aren't sold for coins yet: the Handbook and the
-  terms say so, the review of #1192, S5). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
+  USD, before tax); everything else is earned or bought with coins (since Dec 3 only crate keys sell for coins: [shop.md](shop.md), "The
+  Crate Key for coins"). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
 - **Two ledgers underneath, in the one ledger.** Each purchase's `remaining` is a balance of asset kind `purchase` beside the wallet's
   coins ([shop.md](shop.md), [accounts.md](accounts.md), "The ledger"): the daily check, the backfill, a guest's merge and deleting
@@ -232,7 +232,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Refund is greyed (PR 9; support's email path still refunds); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
   `held_taps`, at most one a minute an account (`tapGapMs`, in each Worker instance's memory as the API's limits), never when not held
   (nor closed, nor a guest's row: its statement checks all three); answers {counted}.
-- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` today), then the oldest purchase's
+- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` and, since Dec 3, the Crate Key's `buyKey`), then the oldest purchase's
   `remaining`, then the next (core's `spendPlan`), all in the spend's own op (`spendLegs`: coins −price, purchase −take per draw). Its
   guard: drawing on no purchase, the coins are there and earned covers the price; drawing on purchases, the coins and earned are both
   as read (so bought is too) and each purchase drawn on holds what was read. A change meanwhile (a grant, a spend, a refund, a
@@ -289,7 +289,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | A closed account seen as a deleted one: the profile (`publicProfile`), friends (`friendsState`, `friendsOnline`, `target`, `searchSql`), the ladders (`LEFT_OUT`), 1 v 1 games (`rankedSummary`, `rankedDownload`) | `accounts.ts`, `friends.ts`, `ranked-schema.ts`, `ranked.ts` |
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |
 | The delete confirmation's refundable offer | `packages/app/src/components/AccountData.tsx` |
-| The coin shop's spend | `packages/server/src/accounts.ts` (`buyItem`) |
+| The coin shop's spend: catalog items (`buyItem`) and the Crate Key (`buyKey`, `POST /api/shop/key`, Dec 3) | `packages/server/src/accounts.ts` |
 | The download's store and deleting | `packages/server/src/account-data.ts` (store `purchases`; the ledger's store keeps the purchase rows) |
 
 ## Settings
@@ -393,7 +393,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
-  through the spend).
+  through the spend; the Crate Key's buy since Dec 3).
 
 ## Rules for this area
 
@@ -416,20 +416,20 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 
 ## Open items
 
-- **Before PR 12 opens sales: solo play paid on a made-up game (the money review's issue 1, still open).** Since Dec 3 a solo result and
-  a solo boss finish pay only on a record the server replays, and a solo boss token waits for 5 minutes of the server's clock
+- **Closed Dec 3: solo play paid on a made-up game (the money review's issue 1).** Since Dec 3 a solo result and a solo boss finish pay
+  only on a record the server replays, and a solo boss token waits for 5 minutes of the server's clock
   ([2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md),
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md),
-  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). **The check stops a record that isn't shaped like a
-  game:** no record, an illegal move, one position sent over and over, a board put back by a power's change, a base that changes
-  nothing, a move after the board's game ended by the rules (a Chess960 game's too), or a move limit a base's move number claims. **Any
-  record that passes can be sent again**, whether a chess program made it up (the tests' own `solo-games.ts` makes one) or it was
-  recorded from a real game, so no stricter check can close this. Classic's check stays as it is until Classic's rework: its record is
-  any list of positions with a legal move in each and none three times, and its minutes pay on it. The day's solo caps are the only
-  limit, about 216 coins, 1,900 XP, 3 crates, 2 keys and 3 boss tokens a day for a script. What closes it
-  is Eric's call: the server plays the bosses' moves (solo boss battles run on the server, as online ones do), or solo pays no coins,
-  crates, keys or tokens past a small cap. Either closes every one of these records, and either must land before coins can be bought,
-  since bought coins and farmed ones buy the same things.
+  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)), but any record that passes can be sent again, whether
+  a chess program made it up (the tests' own `solo-games.ts` makes one) or it was recorded from a real game. Eric chose option 2 the same
+  day: **a game whose pay rests on one device's word pays no coins or boss tokens, and its level rewards wait** for the next game that
+  earns coins (`SOLO_PAY`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
+  "The daily reward and level rewards"). That covers every result the device reports, a Boss Battle party's room and a boss raid on
+  your own. What's left a script can farm on a device a day: XP under the solo caps (about 1,650 to 1,900), the daily reward's crate (a new account's first with its key), the
+  quests (Boss Hunter's crate when dealt, the weekly's crate and key once a week) and levels that pay only as room games are played,
+  2 a game beside the game's own (about 1.65 a device day at the solo caps, so a room game per 1.2 device days cashes them all). The money review's probe 1 is now a passing test (`server/test/rewards.test.ts`). Next (the design
+  `notes/design-solo-pay-server-bosses.md` on `claude/director-notes`, PRs 2 to 7): the Battle Tower and the Hidden Boss played on our
+  server, which then pay by online rules with prizes.
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, type MercItem, voteResultMs } from "@chessroyale/core";
 import { MERC_ITEMS, NO_ITEMS, blockTargets, catchUpCoins, checkBlock, dutyDeadline, halfDuties, itemPrice, piecesOf, squadsLegalMoves, squadsVotes, type BrilliantCandidate, type NetWallet, type SquadsEvent } from "@chessroyale/chess/squads";
-import { SquadsCore, clearTopCache, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
+import { SquadsCore, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
 import { library } from "./squads-fixture.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -18,8 +18,6 @@ const mineIn = (lm: LiveMatch, id: string) => lm.m.sides.some((x) => x.seats.inc
 const ofKind = <K extends SquadsEvent["kind"]>(events: readonly SquadsEvent[], kind: K) => events.filter((e): e is Extract<SquadsEvent, { kind: K }> => e.kind === kind);
 /** What a squad has spent: every item it has bought this tournament at the price it was then. */
 const spentOf = (w: Pick<NetWallet, "bought">) => MERC_ITEMS.reduce((t, it) => t + Array.from({ length: w.bought[it] }, (_, i) => itemPrice(it, i)).reduce((a, b) => a + b, 0), 0);
-
-beforeEach(() => clearTopCache());
 
 describe("squads modes on the server: the Mode vote", () => {
   it("a test lobby holds the Mode vote first, its bots sitting it out: its opener's vote decides (Coming soon refused)", () => {

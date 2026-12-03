@@ -22,6 +22,7 @@ import { BossDock, Dots } from "../components/BossDock.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
+import { coachLine } from "../crowd-coach.ts";
 import { DarkCost, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
 import { DarkForced, HOLLOW_BULB_LINES, HollowBlackout, hollowTaunt } from "../components/Hollow.tsx";
@@ -501,7 +502,8 @@ export function PlayScreen({
                 You're on extra time. Pick before it runs out.
               </div>
             )}
-            {fifty && !hint && !onExtra && <SlotIdle />}
+            {/* (A player's first 50 v 50s: a coach's line in its place, crowd-coach.ts, Dec 3.) */}
+            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} />}
           </>
         )}
         </div>

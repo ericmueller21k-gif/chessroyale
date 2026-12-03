@@ -21,6 +21,8 @@
       "packages/server/src/locker.ts",
       "packages/server/src/boss-tokens.ts",
       "packages/server/src/ranked.ts",
+      "packages/server/src/text-filter.ts",
+      "packages/server/src/text-filter-list.ts",
       "e2e/helpers.ts",
       "e2e/boss-battle.ts",
       "e2e/viewports.ts",
@@ -81,6 +83,7 @@
     "packages/server/src/api.ts",
     "packages/server/src/lobby.ts",
     "packages/server/src/lobby-do.ts",
+    "packages/server/src/socket-limits.ts",
     "packages/server/src/lobby-options.ts",
     "packages/server/src/accounts.ts",
     "packages/server/src/account-data.ts",
@@ -93,6 +96,8 @@
     "packages/server/src/locker.ts",
     "packages/server/src/boss-tokens.ts",
     "packages/server/src/ranked.ts",
+    "packages/server/src/text-filter.ts",
+    "packages/server/src/text-filter-list.ts",
     "packages/server/src/mode-ranks.ts",
     "packages/server/src/ledger.ts",
     "packages/app/index.html",
@@ -192,8 +197,8 @@
       "specs": ["e2e/xp.spec.ts", "e2e/boss-smoke.spec.ts", "e2e/battle-tower.spec.ts"]
     },
     "The Battle Tower's saving (Nov 19, PR 9): the server's climbs and bests, its routes (/api/tower), the sign-in merge, the download and deleting": {
-      "paths": ["packages/server/src/tower.ts"],
-      "specs": ["e2e/account-delete.spec.ts", "e2e/battle-tower.spec.ts", "e2e/tower-party.spec.ts"]
+      "paths": ["packages/server/src/tower.ts", "packages/server/src/boss-marks.ts"],
+      "specs": ["e2e/account-delete.spec.ts", "e2e/battle-tower.spec.ts", "e2e/tower-party.spec.ts", "e2e/boss-select.spec.ts"]
     },
     "The Battle Tower's solo play (Nov 19, PR 10; PR 11b: no screen in the flow, Tower.tsx kept unused): a floor's battle (the split bar, the run's strip, the stacked figures), its result, the floor kept on the device and rejoined; the town's tower (its clerk's card, the elevator, the floor room's walk-in)": {
       "paths": ["packages/app/src/tower.ts", "packages/app/src/tower.css", "packages/app/src/screens/Tower.tsx", "packages/app/src/screens/TowerBar.tsx", "packages/app/src/screens/TowerResult.tsx", "packages/app/src/town/TowerDesk.tsx", "packages/app/src/components/TowerHearts.tsx", "packages/app/src/town/shops/tower-*.ts", "packages/app/src/town/houses/tower.ts"],
@@ -316,6 +321,8 @@
     "the Boss raid screen (the select)": {
       "paths": [
         "packages/app/src/components/BossSelect.tsx",
+        "packages/app/src/components/BossMark.tsx",
+        "packages/app/src/unlocks.ts",
         "packages/app/src/components/BossStage.tsx",
         "packages/app/src/components/BossDifficulty.tsx",
         "packages/app/src/characters/boss-select.ts",
@@ -617,6 +624,7 @@
       "paths": [
         "packages/app/src/screens/Crowd.tsx",
         "packages/app/src/components/Podium.tsx",
+        "packages/app/src/crowd-coach.ts",
         "packages/app/src/screens/Vote.tsx",
         "packages/app/src/screens/Reveal.tsx",
         "packages/app/src/components/CrowdGhosts.tsx",
@@ -666,10 +674,15 @@
       "paths": ["packages/app/src/screens/Ladder.tsx", "packages/app/src/ladder.ts", "packages/app/src/ladder.css", "packages/server/src/ladder.ts"],
       "specs": ["e2e/home-ranked.spec.ts"]
     },
+    "the front door's pages in the history (Dec 3): each page's step, Back and the back gesture": {
+      "paths": ["packages/app/src/front-steps.ts"],
+      "specs": ["e2e/home-layout.spec.ts", "e2e/handbook.spec.ts", "e2e/home-card.spec.ts", "e2e/profile.spec.ts", "e2e/public-profile.spec.ts", "e2e/friends.spec.ts", "e2e/events.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts"]
+    },
     "home and the front door": {
       "paths": [
         "packages/app/src/App.tsx",
         "packages/app/src/screens/Home.tsx",
+        "packages/app/src/first-games.ts",
         "packages/app/src/components/BotLevelBox.tsx",
         "packages/app/src/components/Walkthrough.tsx",
         "packages/app/src/tutorial.ts",
@@ -938,9 +951,9 @@
         "packages/app/src/components/ChatNotice.tsx",
         "packages/app/src/components/GlobalChat.tsx", "packages/app/src/components/ChatSheet.tsx", "packages/app/src/components/ChatOptIn.tsx", "packages/app/src/chat-emoji.tsx", "packages/app/src/chat-on.ts",
         "packages/server/src/chat-mod.ts",
+        "packages/server/src/chat-report.ts",
         "packages/server/src/global-chat.ts",
         "packages/server/src/global-chat-api.ts",
-        "packages/server/src/text-filter.ts",
         "packages/server/src/town-chat.ts",
         "packages/server/src/typed-chat.ts",
         "packages/server/src/town-chat-api.ts"
@@ -996,7 +1009,7 @@
         "packages/server/src/duel-do.ts",
         "packages/server/src/duel-room.ts"
       ],
-      "specs": ["e2e/board-tools.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

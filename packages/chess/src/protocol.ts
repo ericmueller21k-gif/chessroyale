@@ -691,8 +691,9 @@ export type ClientMessage =
   /**
    * `seeded`: this app plays a boss request's `draw` (BOSS_CHECK): only such devices check the boss's moves or have theirs compared.
    * `steps`: it answers a boss request's `step` (NetBossStep): only such devices are asked one (a tab left open across a deploy isn't).
+   * `firstGames`: the player is in their first games (FIRST_HOUR.steadyBotGames): a 50 v 50 of only such people has its bots vote Strong and Normal.
    */
-  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true; steps?: true }
+  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true; steps?: true; firstGames?: true }
   | { t: "start" }
   /** A Boss Battle party's AFK kick: `playerId` hasn't picked a minute after the turn's first pick (the lobby's partyKickable). */
   | { t: "kick"; playerId: string }
@@ -1246,6 +1247,8 @@ export type ServerMessage = { now: number } & (
       ranked?: boolean;
       /** Something in it stood on one device's word alone (LobbyRecord.unvouched): it pays as a solo game, and the results say so. */
       unvouched?: true;
+      /** A job this player judged that the engine server couldn't check (LobbyRecord.unaudited): theirs pays as a solo game, and the results say why. */
+      unaudited?: true;
       /** You played in a 50 v 50 party of 2 or more friends: yours isn't ranked (CROWD_PARTY.ranked), and the results say why. */
       partied?: true;
       /** The Hidden Boss's phase 2 decided it: how many of its boards were won (all of them beat him). */

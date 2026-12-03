@@ -124,7 +124,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   change never counted as a move. Classic has no boards: no position may come three times among its turns, and it never pays a win (the
   review of #1192: [2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md); its delta review:
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md)). **Still open:** the check stops a record that isn't
-  shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again (payments.md, Open items). A test server's `?xpgame` game keeps the device's move count. Fair play's
+  shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again; so since Dec 3 a solo result
+  pays no coins and its levels wait (`SOLO_PAY`, below). A test server's `?xpgame` game keeps the device's move count. Fair play's
   boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent. A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
 - **Play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the rules in core's `play-coins.ts`
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s
@@ -139,7 +140,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (ranked: 3 tries at once, then the room's retry from its kept ranks; Squads and 50 v 50: held up to `MATCH_SAVE.strictMinutes`). A
   game the code before Nov 25 paid coins for (`ranked:<duel id>:<color>`, a Squads reward's coins leg) pays none again. XP's eligibility, plus none while fair play holds the
   player (review or banned: `held`). Solo (and an online game on one device's word, a Squads squad on its own party's devices' word
-  too): the minutes XP paid under its solo cap, no minimum, no bonus. The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
+  too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays none** (Dec 3,
+  Eric's option 2; `SOLO_PAY` in settings.ts, `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)):
+  every result `POST /api/results` takes (`device`: Solo, a Solo raid, Boss alone, a boss in his home, a tower floor played alone), a
+  Boss Battle party's room (`party`) and a boss raid whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the
+  room's kind, never to `unvouched` in general). Its coins answer `none` with that kind (the strip: "Games on your device don't earn
+  coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins."), so no boost minutes go either;
+  XP, the daily reward and quests as before. `SOLO_PAY.coinsPerDay` and `tokensPerDay` are 0 and only 0 is built (`satisfies 0` fails
+  the typecheck on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
   `GET /api/xp` answers it. Ranked's own coins and Squads' placement coins are gone ([ranked.md](ranked.md), [squads.md](squads.md)).
 - **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; merged, erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
@@ -149,7 +157,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   daily reward naming the game, so a grant tried again on the next XP day (a ranked room's retry, a Squads reward written again) pays
   none and answers the one it paid (Nov 25, the delta review's N1). Every other level reached (2, 4, 6, …; `XP.levelRewardEvery`, since Nov 20's levels of 500) pays a Winter Crate and a crate key
   (`XP.levelCrates`, 2 until Nov 18), every 20th (`XP.bossCrateEvery`, 10 before Nov 20) also a boss crate to pick (`wallets.boss_picks`),
-  once per level (`lvl:<n>:<ledger id>`), every paying level owed at the next counted game (at most 20 a game). The ledger's older
+  once per level (`lvl:<n>:<ledger id>`): a counted game pays the paying levels it reached and `SOLO_PAY.waitingPerGame` (2) owed from
+  before it, lowest first, less what it paid already (a replay pays nothing more; the review of #1204, S2, Dec 3; at most 20 a game).
+  **Levels wait** after a game whose pay rests on one device's word (`SOLO_PAY.levelsWait`, Dec 3): its grant doesn't call `payLevels`, so
+  they stay owed for the games that earn coins, and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read
+  as they stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns coins."
+  (core's `waitLine`), or "within your next N games" when more wait than a game pays (`wait.games`). The ledger's older
   `level:<n>` ops are levels of 1,000: counted as today's by reward, the nth crate and key and the nth pick (`paidLevels`), so none is
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
   (`results.xp_rewards`) and shown on a card once the end screen's sequence ends (`components/RewardBox.tsx`; on the end screen only the crates and keys: the bar shows the level and the rows the quests, Nov 20). Since Nov 22 the card is centered in the crate screens' blue window and pops in as a crate's reveal, the crate and key big with their counts, and waits for you: **OK** (Escape, a tap outside) and **Go to inventory**, which opens your inventory (the shop screen's own Crates, Locker and Shop tabs, `components/InventoryLayer.tsx`) as a layer over the screen you're on: nothing under it unmounts (a Battle Tower run, a party), its Back, Escape or the phone's back gesture return you there, and if that screen moves on, the layer goes with it ([2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)). `PAUSE_REWARDS` grants
@@ -180,7 +193,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Residents** (Nov 25; `residents.ts`, [the decision](../decisions/2026-11-25-residents-server.md)): `/api/admin/residents` (an admin, the e2e's
   key, or Access with `RESIDENTS_CLIENT_ID`'s token, or `TEST_ACCOUNTS_CLIENT_ID`'s until PR 3): POST `{name, look?}` makes `<slug>@resident.hunchess`
   (`users.resident` = 1; new: its look and 0-3 common items, op `resident-seed:<ledger id>`) and signs the program in (its live cookie kept, else a
-  new session ending its others); GET reports; POST `/beat` keeps the heartbeat in `meta`. Unlike test accounts they count on rankings and in search.
+  new session ending its others); GET reports; POST `/beat` keeps the heartbeat in `meta`. Unlike test accounts they count in search; since Dec 3 they're off the 1 v 1 ladder and its top tiers' counts. Their
+  1 v 1 games are rated for everyone, and the Handbook and the terms say the queue includes computer practice players we run ([ranked.md](ranked.md), "Rules").
 - **Bans** (from [fairplay.md](fairplay.md), "A ban means you can't sign in"; Eric, Nov 13): a banned account can't sign in at all.
   Each sign-in's finish (the emailed code checked, Google's callback, a test account's script) asks `signInBan` before anything is
   made or switched: refused with the ban line, no session. The Worker's ban gate (`ban-gate.ts`) gives a banned session the ban
@@ -204,11 +218,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
-- **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take
-  such a name, and a lobby or Squads seat asked for with one is "Player N". A moderator can reset a name and icon from
-  the player's page on fair play's review page. A lobby seat takes its account's name as the player joins.
-  **"HunChess" in a name is staff's only** (Eric, Nov 27; `isReservedName`, read as the filter reads names): a non-admin's
-  profile change to it is refused, a new guest under it is "Player", a non-admin's lobby seat under it is "Player N". Admins keep it.
+- **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
+  [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
+  seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,
+  and the reset holds (`users.name_held`, Dec 3): the player can't change either until a moderator lets them. A lobby seat takes its
+  account's name as the player joins. A held guest signing in to an account holds the account, its name and icon reset (`chatModMoves`).
+  **"HunChess" and staff's words in a name are staff's only** (Eric, Nov 27 and Dec 3; `isReservedName`, read as the filter reads
+  names: Moderator, Admin, Mod, Staff, Support, System): a non-admin's profile change to one is refused, a new guest under one is
+  "Player", a non-admin's lobby seat under one is "Player N". Admins keep them.
 - **Download my data and Delete account** (Settings → ACCOUNT, for guests too;
   [docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md](../decisions/2026-10-15-delete-my-account-and-download-my-data.md)):
   - **The download:** GET `/api/me/data` answers a JSON file of everything kept about the account (every store's rows,
@@ -296,7 +313,10 @@ index on `users.name` (`users_name`, any case: a prefix is a range, never a scan
 Who's online, who's in a match and what they're doing (`?doing=`) stay in the live hub's memory (never written).
 
 - **When your account doesn't load** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md); Eric's Profile sat on "Loading…"):
-  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`),
+  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`; the
+  splash waits only `FRONT_DOOR.splashWaitMs`, 4 s, then shows home as offline while the load carries on and fills the account in if it
+  answers; every other `api()` request has `FRONT_DOOR.apiTimeoutMs`, 15 s, unless it passes its own `signal`: Dec 3,
+  [decision](../decisions/2026-12-03-never-wait-forever.md)),
   `"server"` (our error, after the profile's one retry), or `"gate"` (before launch, signed out of the site's Cloudflare Access: every
   `/api/*` answered by a 302 to its login). `api()` asks with `redirect: "manual"`, so the gate's redirect reads as the gate
   (`site-gate.ts`, `gateAnswered`; also a 401/403 naming `Cloudflare-Access`) instead of failing like offline. The app plays on without

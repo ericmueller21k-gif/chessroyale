@@ -6,8 +6,7 @@ import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
 import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
-import { NAME_NOT_ALLOWED, NAME_RESERVED, isBlockedText, isReservedName } from "./text-filter.ts";
-import { chatNoticeSeen } from "./chat-mod.ts";
+import { NAME_HELD, chatNoticeSeen } from "./chat-mod.ts";
 import { pointsBackSeen } from "./rank-protection.ts";
 import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
@@ -26,6 +25,7 @@ import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./g
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
 import { enterOnly } from "./town-chat.ts";
+import { heldLines, matchLinesFrom, type ChatReportEnv } from "./chat-report.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
@@ -33,7 +33,9 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
+  checkName,
   buyItem,
+  buyKey,
   cleanEmail,
   createGuest,
   createSession,
@@ -735,16 +737,21 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me" && request.method === "PATCH") {
     if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: "Guests play under the default name and icon." }, 403);
     const body = (await request.json().catch(() => ({}))) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
-    // (A name with a slur or a hate term in it: text-filter.ts.)
-    if (typeof body.name === "string" && isBlockedText(String(body.name).slice(0, 64))) return json({ message: NAME_NOT_ALLOWED }, 400);
-    // ("HunChess" in a name: staff only, Eric Nov 27.)
-    if (typeof body.name === "string" && isReservedName(String(body.name).slice(0, 64)) && !admins(current)) return json({ message: NAME_RESERVED }, 400);
+    // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
+    if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
+    // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
+    // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
+    const staff = admins(current);
+    if (typeof body.name === "string") {
+      const c = checkName(body.name.slice(0, 64), staff);
+      if ("message" in c) return json({ message: c.message }, 400);
+    }
     if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: "Pick white or black." }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
     // (The email choices, Dec 2: a signed-in account's, either or both.)
     const e = body.emails;
     if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
-    const updated = await updateProfile(sql, current.id, body);
+    const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
   }
@@ -800,7 +807,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
-  if ((path === "/api/shop/buy" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
+  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
     return pausedResponse("shop");
   // POST /api/shop/claw {boss, request, seed?}: Boingo's claw machine (Nov 6; claw.ts, playClaw): one of the boss's tokens in, and a
   // chance (CLAW.winChance) at its Boss Crate, into your inventory unopened. The server rolls it now, in one transaction with the
@@ -821,6 +828,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await request.json().catch(() => ({}))) as { crate?: unknown; way?: unknown; request?: unknown };
     const r = await buyBossCrate(sql, current.id, b?.crate, b?.way, now, admin, requestId(b?.request));
     return r.ok ? json(r) : json({ message: r.message }, 400);
+  }
+  // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
+  // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
+  if (path === "/api/shop/key" && request.method === "POST") {
+    const b = (await request.json().catch(() => ({}))) as { request?: unknown };
+    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
+    return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
   }
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {
     const { item } = (await request.json().catch(() => ({}))) as { item?: unknown };
@@ -975,13 +989,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/report {target, reason, match?}: a report about a player (a profile's Report button; `match`: the lobby
   // code when made during a match). One per player per match (outside a match, one a day); see fairplay.ts.
   if (path === "/api/report" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown; chatroom?: unknown };
     // A line of the town's chat (`line`: its number): the words are read from the room, never taken from the request; only
-    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke).
+    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke). A chat report
+    // (the profile sheet's typedReason) likewise: for someone who may type, and its lines come from the rooms (chat-report.ts).
     const chatReport = b.reason === FAIRPLAY.reports.chatReason;
-    if (chatReport && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
-    const line = chatReport && env.LIVE ? await reportedLine(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), b.line, b.target, chatRoomOf(b.townroom, (env as AdminEnv).TEST_SWITCHES === "1")) : null;
-    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line);
+    const typedReport = b.reason === FAIRPLAY.reports.typedReason;
+    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
+    const tests = (env as AdminEnv).TEST_SWITCHES === "1";
+    const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
+    const line = chatReport && hub ? await reportedLine(hub, b.line, b.target, chatRoomOf(b.townroom, tests)) : null;
+    const code = typeof b.match === "string" && /^[A-Z2-9]{5}$/.test(b.match) ? b.match : null;
+    const held =
+      typedReport && typeof b.target === "string"
+        ? () => heldLines({ hub, rooms: { global: globalRoomOf(b.chatroom, tests), town: chatRoomOf(b.townroom, tests) }, match: matchLinesFrom(env as AccountEnv & ChatReportEnv) }, b.target as string, current.id, code, now)
+        : null;
+    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line, held);
     if (!r.ok) return json({ message: r.message }, 400);
     const already = typeof b.match === "string" ? "You've already reported this player in this match." : "You've already reported this player today.";
     return json({ ok: true, ...(r.already ? { already: true } : {}), message: r.already ? already : REPORT_THANKS });
@@ -1126,7 +1149,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
   // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
   // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
-  // counts for no Welcome Crate). Answers {ok, xp}.
+  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays no coins and leaves its level rewards owed for the next
+  // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await request.json().catch(() => null)) as
       | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
@@ -1167,6 +1191,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
             unchecked: !checked,
           },
           cap: "solo",
+          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), no coins and its levels wait. A Battle Tower floor too, until its
+          // floors are played in a room: `tower` is the device's word as much as the rest.)
+          soloPay: "device",
           signedInOnly: signInRequired(env),
           now,
           paused: isPaused(env, "rewards", now),

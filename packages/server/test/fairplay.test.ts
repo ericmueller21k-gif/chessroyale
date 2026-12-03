@@ -4,7 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, eligibleForRanked, purgeEvidence, recordFairPlay, reportPlayer, setCase } from "../src/fairplay.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { memoryDb } from "./memory-db.ts";
+import { memoryDb, sharedGame } from "./memory-db.ts";
 
 const DAY = 86_400_000;
 
@@ -75,6 +75,7 @@ describe("reports", () => {
     await played(sql, target.id, FAIRPLAY.reports.newAccountMatches, 1000);
     const [a, b, c] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy")];
     const guest = (await createGuest(sql, 1000, "Guest")).user;
+    for (const p of [a, b, c, guest]) await sharedGame(sql, p.id, target.id);
     const t = 10 * DAY;
     await reportPlayer(sql, a, target.id, "Cheating", "AAAAA", t);
     await reportPlayer(sql, guest, target.id, "Cheating", "AAAAA", t + 1);
@@ -89,14 +90,16 @@ describe("reports", () => {
     // Outside the week, they don't add up.
     const late = await player(sql, "Late");
     await played(sql, late.id, FAIRPLAY.reports.newAccountMatches, 1000);
+    for (const p of [a, b, c]) await sharedGame(sql, p.id, late.id);
     await reportPlayer(sql, a, late.id, "Cheating", "DDDDD", t);
     await reportPlayer(sql, b, late.id, "Cheating", "EEEEE", t + 2 * DAY);
     await reportPlayer(sql, c, late.id, "Cheating", "FFFFF", t + 8 * DAY);
     expect((await caseOf(sql, late.id))?.status).toBe("watch");
 
-    // A new account (fewer than 10 online matches): two are enough.
+    // A new account (fewer than 10 online matches and 1 v 1 games): two are enough.
     const fresh = await player(sql, "Fresh");
-    await played(sql, fresh.id, FAIRPLAY.reports.newAccountMatches - 1, 1000);
+    await played(sql, fresh.id, FAIRPLAY.reports.newAccountMatches - 3, 1000);
+    for (const p of [a, b]) await sharedGame(sql, p.id, fresh.id);
     await reportPlayer(sql, a, fresh.id, "Cheating", "GGGGG", t);
     expect((await caseOf(sql, fresh.id))?.status).toBe("watch");
     await reportPlayer(sql, b, fresh.id, "Cheating", "GGGGG", t + 1);
@@ -108,6 +111,7 @@ describe("reports", () => {
     await ensureSchema(sql);
     const target = await player(sql, "Target");
     const [a, b, c] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy")];
+    for (const p of [a, b, c]) await sharedGame(sql, p.id, target.id);
     await reportPlayer(sql, a, target.id, "Cheating", "AAAAA", 5000);
     await reportPlayer(sql, b, target.id, "Cheating", "AAAAA", 5001);
     expect((await caseOf(sql, target.id))?.status).toBe("review");
@@ -115,6 +119,41 @@ describe("reports", () => {
     await reportPlayer(sql, c, target.id, "Cheating", "BBBBB", 7000);
     expect((await caseOf(sql, target.id))?.status).toBe("watch");
     await reportPlayer(sql, a, target.id, "Cheating", "CCCCC", 8000);
+    expect((await caseOf(sql, target.id))?.status).toBe("review");
+  });
+
+  it("a cheating report counts only from an account that shared a match with the player (Dec 3), and 1 v 1 games make an account established", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const target = await player(sql, "Target");
+    const [a, b, c, d] = [await player(sql, "Ann"), await player(sql, "Bo"), await player(sql, "Cy"), await player(sql, "Di")];
+    // Strangers: kept and a watch, never a review, however many.
+    for (const p of [a, b, c]) expect(await reportPlayer(sql, p, target.id, "Cheating", null, 5000)).toEqual({ ok: true });
+    expect((await caseOf(sql, target.id))?.status).toBe("watch");
+    // A 50 v 50 together (the same lobby, within hours) counts as a shared match, as a 1 v 1 does.
+    await recordResult(sql, a.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, 9000);
+    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "QWERT", ranked: true }, 9500);
+    // The target plays 1 v 1 only: ten games make them established, so two reporters aren't enough.
+    for (let i = 0; i < FAIRPLAY.reports.newAccountMatches; i++) await sharedGame(sql, i === 0 ? b.id : d.id, target.id, 2000 + i);
+    await reportPlayer(sql, a, target.id, "Cheating", "ZXCVB", 10_000);
+    await reportPlayer(sql, b, target.id, "Cheating", "ZXCVB", 10_001);
+    expect((await caseOf(sql, target.id))?.status).toBe("watch");
+    await reportPlayer(sql, d, target.id, "Cheating", "ZXCVB", 10_002);
+    expect((await caseOf(sql, target.id))?.status).toBe("review");
+  });
+
+  it("a 50 v 50 counts as shared whichever result was recorded first (#1195's delta review, nit 1: the range's lower bound)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const target = await player(sql, "Target");
+    const [a, b] = [await player(sql, "Ann"), await player(sql, "Bo")];
+    // A new account needs two reporters: Ann played them 1 v 1; Bo was in their 50 v 50, the target's result recorded before Bo's.
+    await sharedGame(sql, a.id, target.id);
+    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "POIUY", ranked: true }, 9000);
+    await recordResult(sql, b.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "POIUY", ranked: true }, 9500);
+    await reportPlayer(sql, a, target.id, "Cheating", "POIUY", 10_000);
+    expect((await caseOf(sql, target.id))?.status).toBe("watch");
+    await reportPlayer(sql, b, target.id, "Cheating", "POIUY", 10_001);
     expect((await caseOf(sql, target.id))?.status).toBe("review");
   });
 });

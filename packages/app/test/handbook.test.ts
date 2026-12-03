@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -32,7 +32,7 @@ describe("the Handbook's contents", () => {
     expect(words(t)).toBeLessThanOrEqual(410);
     expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
     for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
-    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "can't come back with a new account"]) expect(t).toContain(claim);
+    for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too", "Neither mode is ranked yet"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
     // (Eric, Dec 1: "world class" can't be claimed.)
@@ -92,6 +92,22 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
   });
 });
 
+describe("Rank Protection says what's true (Dec 3, the ranked audit's section 2)", () => {
+  it("points come back from a player later banned for cheating, never a promise about every rating point", () => {
+    const t = text("chess-first");
+    expect(t).toContain("If you lose rank points to a player who is later banned for cheating, you get every point back.");
+    expect(t).not.toContain("we later confirm was cheating");
+  });
+});
+
+describe("1 v 1 says the queue includes our practice players (Dec 3, the review's M1: resident games stay rated; the delta's M1: on the ladder)", () => {
+  it("the Handbook's 1 v 1 section says so, and no longer calls every opponent a person", () => {
+    const t = text("ranked");
+    expect(t).toContain("The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.");
+    expect(t).not.toContain("against one person");
+  });
+});
+
 describe("the Handbook's numbers come from the settings", () => {
   it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
     const t = text("ranked");
@@ -101,6 +117,14 @@ describe("the Handbook's numbers come from the settings", () => {
     const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
     expect(o).toContain("a dodge: 7 RP, then 9 RP");
     expect(o).toContain("costs 12 RP on top of the loss");
+    // (Season 1 as it is today, Dec 3: no seasons are stored, nothing ends or fades yet.)
+    expect(t).toContain(`This is Season ${LADDER.season}. It has no end date yet`);
+    // (The same person's daily limit and new accounts' half, Dec 3: RANKED_1V1.pair, newAccounts.)
+    expect(t).toContain(`Only your first ${RANKED_1V1.pair.gamesPerDay} games a day against the same person are ranked`);
+    expect(t).toContain(`more than ${RANKED_1V1.pair.pointsPerDay} RP`);
+    // (All new accounts together, #1195's review S5: newAccounts.pointsPerDay; a net since its delta review's M2.)
+    expect(t).toContain(`Games against such accounts can earn you at most ${RANKED_1V1.newAccounts.pointsPerDay} RP a day, counting what you lose to them.`);
+    expect(t).toContain(`Once you've played ${RANKED_1V1.newAccounts.games} ranked games, a game against an account with fewer moves your rank half as much`);
   });
 
   it("50 v 50's three votes in the game's own words, with their defaults", () => {
@@ -125,18 +149,28 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).toContain(`${SQUADS.tokens.perMatch} same-move tokens`);
   });
 
-  it("the Weekly Cup's official rules (the legal call; review S4): who runs it, the tiebreaks in order, payment in 72 hours, no cash value, cancel or move, public results; the event's page links to them", () => {
+  it("the Weekly Cup's official rules (the legal call; review S4; the audit's promises, Dec 3): who runs it, the minimum and the early end, the tiebreaks in order, the prize floor, prizes that never go down, payment after the checks and a person's review, disqualification, no cash value, cancel or move (a running one too), public results; the event's page links to them", () => {
     expect(handbookAnchors(page)).toContain("weekly-cup-rules");
     const t = text("weekly-cup");
     for (const claim of [
       "HunChess LLC runs the Weekly Cup",
+      `At least ${WEEKLY_CUP.minEntrants} players must check in`,
+      "An event ends early when no pairing without a rematch is left.",
       "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
-      `within ${WEEKLY_CUP.holdHours} hours of the end`,
+      "To win a prize you must finish at least one game played over the board and score more than 0 points.",
+      "The prizes never go down once sign-up opens.",
+      `Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results. The checks take up to ${WEEKLY_CUP.holdHours} hours.`,
+      "once paid, they stay as they were paid",
       "no cash value",
-      "We may cancel or move a week's event",
+      "We may cancel or move a week's event before it starts",
+      "a cancelled event pays no prizes",
+      `You can offer a draw from move ${WEEKLY_CUP.drawFromMove}. A game can still end in a draw sooner by repetition`,
       "show publicly on the event's standings and in Past winners",
     ])
       expect(t).toContain(claim);
+    // (No time is promised that a person's sign-off can't keep: the old "within 72 hours of the end" and "usually within a day" are gone.)
+    expect(t).not.toContain("hours of the end");
+    expect(t).not.toContain("within a day");
     const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
     const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
     expect(ui).toContain("Read the full Weekly Cup rules");
@@ -147,6 +181,13 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("bosses");
     for (const b of BOSS_ROSTER.filter(isPlayable)) expect(t).toContain(`${b.name}: ${powersLine(b)}.`);
     for (const b of BOSS_ROSTER.filter((x) => adminFirst(x))) expect(t).not.toContain(`${b.name}:`);
+  });
+
+  it("XP's coins (the review of #1204, N4): no line says every game that earns XP earns coins, and a level that waits says how it's paid", () => {
+    const t = text("xp");
+    expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
+    expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
+    expect(t).toContain(`Each game that earns coins gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
   });
 
   it("every crate's odds (the terms promise them here)", () => {
@@ -177,8 +218,9 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
     // (The price the shop's card charges, its discount taken off: the two agree, Dec 3, the money review.)
     expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
-    // (Keys and crates aren't sold yet (the review of #1192, S5): the page says so, with the key's price as the shop's card shows it.)
-    expect(t).toContain(`Crate keys and crates go on sale for coins soon. A key will cost ${shopPrice(SHOP.prices.key)} coins, about ${dollars(shopPrice(SHOP.prices.key))}.`);
+    // (A crate key sells for coins since Dec 3, at the price the Shop's card shows and the server charges; crates aren't sold yet.)
+    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crates aren't sold for coins yet.`);
+    expect(t).not.toContain("go on sale for coins soon");
     expect(t).not.toContain("Everything in the shop is priced in coins");
     expect(t).toContain(COIN_WORDS.headsUp);
     expect(t).toContain("Prices are in US dollars, before tax.");
@@ -192,6 +234,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     const t = text("refunds");
     expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
     expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
+    // (A crate key bought with coins is spent coins, never an item return: the review of #1218, S2.)
+    expect(t).toContain("and get those coins back. Crate keys can't be returned.");
     expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
     expect(P.hold.after).toBe(3);
     expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
@@ -213,8 +257,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
-    // (What's sold for coins today: the review of #1192, S5.)
-    expect(t).toContain("Everything else is earned by playing or bought with coins. Crate keys and crates aren't on sale yet.");
+    // (What's sold for coins today: the review of #1192, S5; the Crate Key since Dec 3.)
+    expect(t).toContain("Everything else is earned by playing or bought with coins. Crate keys are sold for coins in the Shop. Crates aren't on sale yet.");
     expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");

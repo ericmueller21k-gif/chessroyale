@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOP, discountLabel, shopPrice } from "../src/index.ts";
+import { SHOP, SHOP_FREE, discountLabel, keyPrice, shopPrice, shortOfCoins } from "../src/index.ts";
 
 describe("the shop's beta discount (SHOP.discount)", () => {
   it("halves every price at 50% off: 100, 50, 75, 75, 200, 400 become 50, 25, 38, 38, 100, 200", () => {
@@ -21,5 +21,20 @@ describe("the shop's beta discount (SHOP.discount)", () => {
     expect(discountLabel(0.5)).toBe("50% OFF");
     expect(discountLabel(0.25)).toBe("25% OFF");
     expect(discountLabel(0)).toBeNull();
+  });
+});
+
+describe("the crate key's price (Dec 3: the Shop's Crate Key card sells for coins)", () => {
+  it("no beta discount and no clocks: the key costs its full 100 coins, SHOP_FREE or not", () => {
+    expect(SHOP.discount).toBe(0);
+    expect(discountLabel()).toBeNull();
+    expect(SHOP.limited).toEqual([]);
+    expect(SHOP_FREE).toBe(true);
+    expect(keyPrice()).toBe(SHOP.prices.key);
+    expect(keyPrice()).toBe(100);
+  });
+  it("short of coins says what it costs and what you have", () => {
+    expect(shortOfCoins(100, 40)).toBe("You need 100 coins. You have 40.");
+    expect(shortOfCoins(1200, 1050)).toBe("You need 1,200 coins. You have 1,050.");
   });
 });

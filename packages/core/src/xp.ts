@@ -47,6 +47,8 @@ export interface XpRewards {
   crate: string;
   /** The daily reward's crates (0: not today's first counted game of 15 moves). */
   daily: number;
+  /** The daily reward's crate keys (Dec 3: a new account's first daily reward has XP.firstDailyKeys). Absent: none. */
+  dailyKeys?: number;
   /** Crates and keys from levels, and boss crates to pick. */
   crates: number;
   keys: number;
@@ -59,6 +61,24 @@ export interface XpRewards {
   doubled?: number;
   /** Quests this game completed (Nov 9, phase 3): each one's XP (also in the box's "Quest" part), crates and keys. Absent: none. */
   quests?: QuestPaid[];
+  /**
+   * The levels this game reached whose rewards wait (SOLO_PAY.levelsWait, Dec 3: a game whose pay rests on one device's word): paid at
+   * the next game that earns coins (server rewards.ts payLevels), not here. The card says so (rewardLines' `wait`). Absent: none.
+   */
+  wait?: LevelsWaiting;
+}
+
+/** Levels reached whose rewards wait for a later game (XpRewards.wait): which, and what they owe together. */
+export interface LevelsWaiting {
+  levels: number[];
+  crates: number;
+  keys: number;
+  bossPicks: number;
+  /**
+   * How many games that earn coins paying them can take, when more than one (each pays SOLO_PAY.waitingPerGame of the levels owed,
+   * lowest first, and these are the highest: server rewards.ts waitingLevels). Absent: the next one.
+   */
+  games?: number;
 }
 
 /** A game's XP, as the result screen shows it: your XP before and after, the levels, its parts; or why there was none. */
@@ -92,7 +112,27 @@ export function everyLevel(n: number): string {
 }
 
 /** Whether a grant's rewards hold anything. */
-export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards => !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length);
+export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
+  !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length || !!r.wait?.levels.length);
+
+/**
+ * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
+ * that earns coins.", or "… come within your next 3 games that earn coins." when paying them can take more (`games`; the review of
+ * #1204, N1). Null: none wait.
+ */
+export function waitLine(w: LevelsWaiting | undefined): string | null {
+  if (!w?.levels.length) return null;
+  const things = [
+    w.crates ? (w.crates === 1 ? "crate" : `${w.crates} crates`) : "",
+    w.keys ? (w.keys === 1 ? "key" : `${w.keys} keys`) : "",
+    w.bossPicks ? (w.bossPicks === 1 ? "boss crate" : `${w.bossPicks} boss crates`) : "",
+  ].filter(Boolean);
+  if (!things.length) return null;
+  const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
+  const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
+  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn coins` : "with your next game that earns coins";
+  return `The ${list} from leveling up ${one ? "comes" : "come"} ${when}.`;
+}
 
 /** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */
 export function crateCount(n: number, name: string): string {
@@ -113,7 +153,8 @@ export function rewardLines(r: XpRewards, crateName: string): { daily: string | 
   const boost = done.reduce((n, q) => n + (q.boost ?? 0), 0);
   const bonus = done.reduce((n, q) => n + (q.crateBonus ?? 0), 0);
   return {
-    daily: r.daily ? `+${crateCount(r.daily, crateName)}` : null,
+    // (A new account's first daily has its key too, Dec 3: "+1 Winter Crate · +1 crate key".)
+    daily: r.daily ? things(r.daily, r.dailyKeys ?? 0).join(" · ") : null,
     level: level || null,
     pick: r.bossPicks ? (r.bossPicks === 1 ? "Choose your boss crate" : `Choose your ${r.bossPicks} boss crates`) : null,
     // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
@@ -165,6 +206,14 @@ export function readRewards(x: unknown): XpRewards | undefined {
     : [];
   if (quests.length) r.quests = quests;
   if (n("doubled")) r.doubled = n("doubled");
+  if (n("dailyKeys")) r.dailyKeys = n("dailyKeys");
+  // (Levels whose rewards wait, Dec 3: kept only when there are some.)
+  const w = (o.wait ?? null) as Record<string, unknown> | null;
+  const waiting = w && typeof w === "object" && Array.isArray(w.levels) ? w.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [];
+  if (waiting.length) {
+    r.wait = { levels: waiting, crates: whole(w!.crates), keys: whole(w!.keys), bossPicks: whole(w!.bossPicks) };
+    if (whole(w!.games) > 1) r.wait.games = whole(w!.games);
+  }
   return hasRewards(r) ? r : undefined;
 }
 

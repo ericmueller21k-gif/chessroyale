@@ -249,7 +249,7 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
     // The frame stays: the side menu (on Play) and the live panel, with the lobby between them.
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Main menu", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(panel.getByRole("status")).toContainText("played today", { timeout: 20_000 });
+    await expect(panel.getByRole("status")).toContainText(/played today|any time/, { timeout: 20_000 });
     const m = (await menu.boundingBox())!;
     const pn = (await panel.boundingBox())!;
     const seats = (await page.locator(".fd-seats").boundingBox())!;
@@ -696,6 +696,53 @@ test("phone: the top bar's shop and gear open the shop and Settings in one tap (
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+});
+
+test("every page is a step in the history (Dec 3): Profile → Settings, the back gesture is Profile, again home; a reload on Settings stays there and its Back is Profile; a town layer's back gesture closes it, the town stays", async ({ page }) => {
+  await named(page, "Stepper");
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await expect(play).toBeVisible();
+  const path = () => new URL(page.url()).pathname;
+  const settings = page.getByRole("radiogroup", { name: "Theme" });
+  const profile = page.locator(".fd-center").getByRole("button", { name: "Settings", exact: true });
+  // Your profile (/profile), then its gear: Settings (/settings).
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
+  await expect(profile).toBeVisible();
+  expect(path()).toBe("/profile");
+  await profile.click();
+  await expect(settings).toBeVisible();
+  expect(path()).toBe("/settings");
+  // The back gesture: the page before, then home.
+  await page.goBack();
+  await expect(profile).toBeVisible();
+  expect(path()).toBe("/profile");
+  await page.goBack();
+  await expect(play).toBeVisible();
+  expect(path()).toBe("/");
+  // Forward to Settings again, and a reload: still Settings, and its Back is still Profile, whose Back is home.
+  await page.goForward();
+  await page.goForward();
+  await expect(settings).toBeVisible();
+  await page.reload();
+  await expect(settings).toBeVisible();
+  expect(path()).toBe("/settings");
+  await page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(profile).toBeVisible();
+  await page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(play).toBeVisible();
+  expect(path()).toBe("/");
+  // Chess Town's shop over the town (a computer's side menu, a phone's bar): the back gesture closes it, no "Leave Chess Town?".
+  await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await (desktop() ? page.getByRole("navigation", { name: "Menu" }) : page.locator("body")).getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  const layer = page.getByTestId("town-layer");
+  await expect(layer).toBeVisible();
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+  await expect(page.locator("canvas.town-canvas")).toBeVisible();
+  expect(path()).toBe("/town");
 });
 
 test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {

@@ -16,6 +16,8 @@ import { memoryDb, stockCrates } from "./memory-db.ts";
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
+/** A day and a minute: games this far apart are never more than RANKED_1V1.pair.gamesPerDay a day between the same two (Dec 3). */
+const APART = 86_400_000 + MIN;
 
 async function setup() {
   const { sql, db } = memoryDb();
@@ -39,7 +41,6 @@ const game = (w: string, b: string, result: FinishedDuel["result"], patch: Parti
   endedAt: T0 + 6 * MIN,
   ...patch,
 });
-const notHeld = async () => false;
 
 beforeEach(() => forgetTopPlaces());
 
@@ -132,7 +133,7 @@ describe("the top tiers: place among the top ladders (Oct 28, 2026)", () => {
     expect((await duelEntrant(sql, a)).player.rank.label).toBe("Transcendent – 5");
     expect((await duelEntrant(sql, b)).player.rank.label).toBe("Radiant I – 70");
     // Bob beats Ann: he crosses the floor (a place counted with the game in), she may drop under it.
-    const out = await recordDuel(sql, game(b.id, a.id, "1-0"), notHeld);
+    const out = await recordDuel(sql, game(b.id, a.id, "1-0"));
     const bob = out!.w.change!;
     expect(bob.before.label).toBe("Radiant I – 70");
     const bobNow = (await rankedRecordOf(sql, b.id)).record.ladder!;
@@ -149,7 +150,7 @@ describe("the top tiers: place among the top ladders (Oct 28, 2026)", () => {
 describe("recording a ranked game", () => {
   it("both players' records and the game kept; no coins of its own (since Nov 25 they come with its XP: PLAY_COINS)", async () => {
     const { sql, a, b } = await setup();
-    const out = await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    const out = await recordDuel(sql, game(a.id, b.id, "1-0"));
     expect(out!.w.change!.after.label).toBe("Placement 1/5");
     expect(out!.b.change!.after.label).toBe("Placement 1/5");
     expect(out!.w.coins).toBe(0);
@@ -168,32 +169,56 @@ describe("recording a ranked game", () => {
 
   it("five placements, then a rank from the hidden rating; then rank points", async () => {
     const { sql, a, b } = await setup();
-    for (let i = 0; i < 5; i++) await recordDuel(sql, game(a.id, b.id, "1-0", { endedAt: T0 + i * MIN + 6 * MIN }), notHeld);
+    for (let i = 0; i < 5; i++) await recordDuel(sql, game(a.id, b.id, "1-0", { endedAt: T0 + i * APART + 6 * MIN }));
     const { record } = await rankedRecordOf(sql, a.id);
     expect(record.games).toBe(5);
     expect(record.ladder).toBe(placeLadder(record.rating));
     expect(rankView(record).placement).toBeNull();
-    const sixth = await recordDuel(sql, game(a.id, b.id, "0-1"), notHeld);
+    const sixth = await recordDuel(sql, game(a.id, b.id, "0-1", { endedAt: T0 + 5 * APART + 6 * MIN }));
     expect(sixth!.w.change!.points).toBeLessThan(0);
     expect((await rankedRecordOf(sql, a.id)).record.ladder).toBe(record.ladder! + sixth!.w.change!.points!);
   });
 
-  it("a new player's hidden rating starts at their account's rating from other modes", async () => {
+  it("every new player's hidden rating starts at the same seed, whatever their account's rating from other modes (Dec 3)", async () => {
     const { sql, a, b } = await setup();
-    await sql.run("UPDATE users SET rating = 1900 WHERE id = ?", a.id);
-    expect((await rankedRecordOf(sql, a.id)).record.rating).toBe(1900);
+    await sql.run("UPDATE users SET rating = 2400 WHERE id = ?", a.id);
+    expect((await rankedRecordOf(sql, a.id)).record.rating).toBe(RANKED_1V1.rating.start);
     expect((await rankedRecordOf(sql, b.id)).record.rating).toBe(RANKED_1V1.rating.start);
   });
 
   it("recorded once: the same game again changes nothing", async () => {
     const { sql, a, b } = await setup();
     const g = game(a.id, b.id, "1-0");
-    await recordDuel(sql, g, notHeld);
-    // (Each player hears their rank as it stands: the first answer was lost, say.)
-    const again = await recordDuel(sql, g, notHeld);
-    expect(again!.w).toEqual({ change: { before: rankView({ games: 1, ladder: null }), after: rankView({ games: 1, ladder: null }), points: null, placed: false }, coins: 0 });
+    await recordDuel(sql, g);
+    // (Each player hears what the game did, from its row: the first answer was lost, say. A placement game: one of the five, no points.)
+    const again = await recordDuel(sql, g);
+    expect(again!.w).toEqual({ change: { before: rankView({ games: 0, ladder: null }), after: rankView({ games: 1, ladder: null }), points: null, placed: false }, coins: 0 });
     expect((await rankedRecordOf(sql, a.id)).record.games).toBe(1);
     expect(await sql.first("SELECT coins FROM wallets WHERE user_id = ?", a.id)).toBeNull();
+  });
+
+  it("a replayed recording (its answer lost: an eviction, a deploy) names the game's points from its row, so both result screens show the change (the outside review of Dec 3; ranked.md, \"loses nothing\")", async () => {
+    const { sql, a, b } = await setup();
+    // (A day and an hour apart: the same two accounts' games, each in a day of its own, past the pair's daily limit: RANKED_1V1.pair.)
+    const day = (n: number) => T0 + n * (RANKED_1V1.pair.windowHours + 1) * 60 * MIN + 6 * MIN;
+    for (let i = 0; i < RANKED_1V1.placements.games - 1; i++) await recordDuel(sql, game(a.id, b.id, i % 2 ? "0-1" : "1-0", { id: `p${i}`, endedAt: day(i) }));
+    // The game that finishes the placements, then a ranked one: each replayed answers as the first answer did.
+    const at = { placing: day(RANKED_1V1.placements.games - 1), ranked: day(RANKED_1V1.placements.games) };
+    for (const [id, result] of [["placing", "1-0"], ["ranked", "0-1"]] as const) {
+      const g = game(a.id, b.id, result, { id, endedAt: at[id] });
+      const first = await recordDuel(sql, g);
+      const again = await recordDuel(sql, g);
+      expect(again).toEqual(first);
+      if (id === "placing") expect(first!.w.change!.placed).toBe(true);
+    }
+    const ranked = (await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked", endedAt: at.ranked })))!;
+    expect(ranked.w.change!.points).toBeLessThan(0);
+    expect(ranked.b.change!.points).toBeGreaterThan(0);
+    // A game of theirs since: their rank as it stands, no points named.
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "later", endedAt: day(RANKED_1V1.placements.games + 1) }));
+    const late = (await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked", endedAt: at.ranked })))!;
+    expect(late.w.change!.points).toBeNull();
+    expect(late.w.change!.before).toEqual(late.w.change!.after);
   });
 
   it("another game of the same player recorded in between: read again and retried, both counted", async () => {
@@ -206,12 +231,12 @@ describe("recording a ranked game", () => {
       async batch(statements) {
         if (!raced && statements.some((s) => s.sql.includes("INSERT OR IGNORE INTO ranked_1v1_games") && s.params[0] === "first")) {
           raced = true;
-          await recordDuel(sql, game(a.id, c.id, "1-0"), notHeld);
+          await recordDuel(sql, game(a.id, c.id, "1-0"));
         }
         return sql.batch(statements);
       },
     };
-    const out = await recordDuel(racing, game(a.id, b.id, "1-0", { id: "first" }), notHeld);
+    const out = await recordDuel(racing, game(a.id, b.id, "1-0", { id: "first" }));
     expect(raced).toBe(true);
     expect(out!.w.change!.after.label).toBe("Placement 2/5");
     expect((await rankedRecordOf(sql, a.id)).record).toMatchObject({ games: 2, wins: 2 });
@@ -220,29 +245,30 @@ describe("recording a ranked game", () => {
 
   it("an aborted game records nothing", async () => {
     const { sql, a, b } = await setup();
-    expect(await recordDuel(sql, game(a.id, b.id, "aborted"), notHeld)).toBeNull();
+    expect(await recordDuel(sql, game(a.id, b.id, "aborted"))).toBeNull();
     expect(await duelGamesOf(sql, a.id)).toEqual([]);
     expect((await rankedRecordOf(sql, a.id)).stored).toBe(false);
   });
 
-  it("a player fair play holds (in review) keeps their rank as it is and earns nothing; the opponent's game counts", async () => {
+  it("a player in review plays like anyone (Dec 3, the ranked audit's issue 1): both ranks move, and a cleared player keeps the games", async () => {
     const { sql, a, b } = await setup();
+    await settledAt(sql, a.id, 1500);
+    await settledAt(sql, b.id, 1500);
     await setCase(sql, a.id, "review", "reports", "test", T0);
-    const out = await recordDuel(sql, game(a.id, b.id, "1-0"), async (uid) => uid === a.id);
-    expect(out!.w.change).toBeNull();
-    expect(out!.w.coins).toBe(0);
-    expect(await sql.first("SELECT coins FROM wallets WHERE user_id = ?", a.id)).toBeNull();
-    expect(out!.b.coins).toBe(0);
-    expect(out!.b.change!.after.label).toBe("Placement 1/5");
-    expect((await rankedRecordOf(sql, a.id)).stored).toBe(false);
-    expect((await rankedRecordOf(sql, b.id)).record.games).toBe(1);
+    const out = await recordDuel(sql, game(a.id, b.id, "0-1"));
+    expect(out!.w.change!.points).toBeLessThan(0);
+    expect(out!.b.change!.points).toBeGreaterThan(0);
+    expect((await rankedRecordOf(sql, a.id)).record).toMatchObject({ games: 41, ladder: 1500 + out!.w.change!.points! });
+    expect((await rankedRecordOf(sql, b.id)).record).toMatchObject({ games: 41, ladder: 1500 + out!.b.change!.points! });
+    await setCase(sql, a.id, "cleared", "admin:test", "test", T0 + MIN);
+    expect((await rankedRecordOf(sql, a.id)).record.games).toBe(41);
   });
 
   it("ranked's own daily coin count (coin_day, coin_games, until Nov 25) is no longer moved: a row keeps what it had", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0"));
     await sql.run("UPDATE ranked_1v1 SET coin_day = 5, coin_games = 3 WHERE user_id = ?", a.id);
-    await recordDuel(sql, game(a.id, b.id, "0-1", { startedAt: T0 + 10 * MIN, endedAt: T0 + 16 * MIN }), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "0-1", { startedAt: T0 + 10 * MIN, endedAt: T0 + 16 * MIN }));
     expect(await sql.first("SELECT games, coin_day, coin_games FROM ranked_1v1 WHERE user_id = ?", a.id)).toEqual({ games: 2, coin_day: 5, coin_games: 3 });
     expect(await sql.first("SELECT coin_day, coin_games FROM ranked_1v1 WHERE user_id = ?", b.id)).toEqual({ coin_day: null, coin_games: 0 });
   });
@@ -250,7 +276,7 @@ describe("recording a ranked game", () => {
   it("an account deleted during the game: nothing for it; the game kept under 'deleted'", async () => {
     const { sql, a, b } = await setup();
     await deleteAccount(sql, a, T0);
-    await recordDuel(sql, game(a.id, b.id, "0-1"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "0-1"));
     expect((await rankedRecordOf(sql, a.id)).stored).toBe(false);
     expect(await sql.first("SELECT coins FROM wallets WHERE user_id = ?", a.id)).toBeNull();
     expect((await duelGamesOf(sql, b.id))[0]!.white_id).toBe(DELETED_ID);
@@ -268,53 +294,47 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
     await settledAt(sql, a.id, 1270);
     await settledAt(sql, b.id, 1270);
     expect((await rankedSummary(sql, a.id)).peak!.label).toBe("Paragon V – 70");
-    await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0"));
     const up = (await rankedRecordOf(sql, a.id)).record.ladder!;
     expect(up).toBeGreaterThan(1270);
     expect((await sql.first<{ peak: number }>("SELECT peak FROM ranked_1v1 WHERE user_id = ?", a.id))!.peak).toBe(up);
     expect((await rankedSummary(sql, a.id)).peak!.label).toBe(rankView({ games: 41, ladder: up }).label);
     // A loss: the ladder down, the peak where it was; Bo's peak (he lost first) stays at his start.
-    await recordDuel(sql, game(a.id, b.id, "0-1"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "0-1"));
     expect((await rankedRecordOf(sql, a.id)).record.ladder!).toBeLessThan(up);
     expect((await sql.first<{ peak: number }>("SELECT peak FROM ranked_1v1 WHERE user_id = ?", a.id))!.peak).toBe(up);
     expect((await sql.first<{ peak: number }>("SELECT peak FROM ranked_1v1 WHERE user_id = ?", b.id))!.peak).toBe(Math.max(1270, (await rankedRecordOf(sql, b.id)).record.ladder!));
     // In placements: none (the fifth game places the peak at the ladder).
     const c = (await createGuest(sql, T0, "Cy")).user;
-    await recordDuel(sql, game(c.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(c.id, b.id, "1-0"));
     expect((await rankedSummary(sql, c.id)).peak).toBeNull();
-    for (let i = 0; i < 4; i++) await recordDuel(sql, game(c.id, b.id, "1-0"), notHeld);
+    for (let i = 1; i < 5; i++) await recordDuel(sql, game(c.id, b.id, "1-0", { endedAt: T0 + i * APART }));
     const placed = (await rankedRecordOf(sql, c.id)).record.ladder!;
     expect((await rankedSummary(sql, c.id)).peak!.ladder).toBe(placed);
   });
 
-  it("the streak: one more for each win, back to 0 on a loss or a draw (placements count; a held game changes nothing)", async () => {
+  it("the streak: one more for each win, back to 0 on a loss or a draw (placements count)", async () => {
     const { sql, a, b } = await setup();
     const streak = async () => (await rankedSummary(sql, a.id)).streak;
-    for (const [r, want] of [["1-0", 1], ["1-0", 2], ["1-0", 3], ["1/2-1/2", 0], ["1-0", 1], ["0-1", 0], ["1-0", 1]] as const) {
-      await recordDuel(sql, game(a.id, b.id, r), notHeld);
+    for (const [i, [r, want]] of ([["1-0", 1], ["1-0", 2], ["1-0", 3], ["1/2-1/2", 0], ["1-0", 1], ["0-1", 0], ["1-0", 1]] as const).entries()) {
+      await recordDuel(sql, game(a.id, b.id, r, { endedAt: T0 + i * APART }));
       expect(await streak(), r).toBe(want);
     }
-    await recordDuel(sql, game(a.id, b.id, "1-0"), async (uid) => uid === a.id);
-    expect(await streak()).toBe(1);
     expect((await rankedSummary(sql, b.id)).streak).toBe(0);
   });
 
-  it("each game keeps the points it moved for each side: null in placements and for a held side", async () => {
+  it("each game keeps the points it moved for each side: null in placements", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "placing" }), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "placing" }));
     expect(await sql.first("SELECT white_points, black_points FROM ranked_1v1_games WHERE id = 'placing'")).toEqual({ white_points: null, black_points: null });
     await sql.run("DELETE FROM ranked_1v1");
     await settledAt(sql, a.id, 1500);
     await settledAt(sql, b.id, 1500);
-    const out = await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked" }), notHeld);
+    const out = await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked" }));
     const row = await sql.first<{ white_points: number; black_points: number }>("SELECT white_points, black_points FROM ranked_1v1_games WHERE id = 'ranked'");
     expect(row).toEqual({ white_points: out!.w.change!.points, black_points: out!.b.change!.points });
     expect(row!.white_points).toBeLessThan(0);
     expect(row!.black_points).toBeGreaterThan(0);
-    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "held" }), async (uid) => uid === b.id);
-    const held = await sql.first<{ white_points: number | null; black_points: number | null }>("SELECT white_points, black_points FROM ranked_1v1_games WHERE id = 'held'");
-    expect(held!.white_points).toBeGreaterThan(0);
-    expect(held!.black_points).toBeNull();
   });
 
   it("the recent games: the last 5, newest first, from this player's side (the opponent by id, name and look; never the hidden rating)", async () => {
@@ -338,7 +358,7 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
       [a.id, c.id, "1-0"],
     ];
     const outs: Awaited<ReturnType<typeof recordDuel>>[] = [];
-    for (const [i, [w, k, r]] of plays.entries()) outs.push(await recordDuel(sql, game(w, k, r, { id: `r${i}`, endedAt: T0 + (i + 1) * MIN }), notHeld));
+    for (const [i, [w, k, r]] of plays.entries()) outs.push(await recordDuel(sql, game(w, k, r, { id: `r${i}`, endedAt: T0 + (i + 1) * MIN })));
     const s = await rankedSummary(sql, a.id);
     expect(s.recent).toHaveLength(5);
     expect(s.recent.map((g) => g.at)).toEqual([6, 5, 4, 3, 2].map((i) => T0 + i * MIN));
@@ -361,7 +381,7 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
     const { sql, a, b } = await setup();
     await settledAt(sql, a.id, 1500);
     await settledAt(sql, b.id, 1500);
-    await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0"));
     const s = await rankedSummary(sql, a.id);
     expect(Object.keys(s).sort()).toEqual(["draws", "games", "losses", "peak", "rank", "recent", "streak", "wins"]);
     expect(Object.keys(s.recent[0]!).sort()).toEqual(["at", "opponent", "points", "result"]);
@@ -408,11 +428,11 @@ describe("keeping, the profile and the account", () => {
     const d = (await createGuest(sql, T0, "Di")).user;
     const e = (await createGuest(sql, T0, "Ed")).user;
     const f = (await createGuest(sql, T0, "Fay")).user;
-    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old" }), notHeld);
-    await recordDuel(sql, game(c.id, b.id, "1-0", { id: "review" }), notHeld);
-    await recordDuel(sql, game(d.id, b.id, "1-0", { id: "watch" }), notHeld);
-    await recordDuel(sql, game(e.id, b.id, "1-0", { id: "banned" }), notHeld);
-    await recordDuel(sql, game(f.id, b.id, "1-0", { id: "appeal" }), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old" }));
+    await recordDuel(sql, game(c.id, b.id, "1-0", { id: "review" }));
+    await recordDuel(sql, game(d.id, b.id, "1-0", { id: "watch" }));
+    await recordDuel(sql, game(e.id, b.id, "1-0", { id: "banned" }));
+    await recordDuel(sql, game(f.id, b.id, "1-0", { id: "appeal" }));
     await setCase(sql, c.id, "review", "reports", "test", T0);
     await setCase(sql, d.id, "watch", "reports", "test", T0);
     await setCase(sql, e.id, "banned", "admin:x", "test", T0);
@@ -451,10 +471,10 @@ describe("keeping, the profile and the account", () => {
     const DAY = 86_400_000;
     const keep = RANKED_1V1.gamesKeepDays * DAY;
     // Ann's old game with Bob (slim before she deletes), her recent one with Cy (still whole), and Bob's with Cy (nobody deleted).
-    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old", endedAt: T0 + 6 * MIN }), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "old", endedAt: T0 + 6 * MIN }));
     await purgeDuelGames(sql, T0 + 6 * MIN + keep + 1);
-    await recordDuel(sql, game(c.id, a.id, "1-0", { id: "recent", endedAt: T0 + keep + 10 * MIN }), notHeld);
-    await recordDuel(sql, game(b.id, c.id, "0-1", { id: "others", endedAt: T0 + keep + 20 * MIN }), notHeld);
+    await recordDuel(sql, game(c.id, a.id, "1-0", { id: "recent", endedAt: T0 + keep + 10 * MIN }));
+    await recordDuel(sql, game(b.id, c.id, "0-1", { id: "others", endedAt: T0 + keep + 20 * MIN }));
     const row = (id: string) =>
       sql.first<{ white_id: string; black_id: string; white_points: number | null; black_points: number | null; pre: string | null; moves: string }>(
         "SELECT white_id, black_id, white_points, black_points, pre, moves FROM ranked_1v1_games WHERE id = ?",
@@ -487,7 +507,7 @@ describe("keeping, the profile and the account", () => {
   it("the profile (yours and anyone's) shows the rank and the record; a banned player's shows none", async () => {
     const { sql, a, b } = await setup();
     expect((await profile(sql, a)).ranked1v1).toEqual({ rank: rankView(null), games: 0, wins: 0, losses: 0, draws: 0, peak: null, streak: 0, recent: [] });
-    await recordDuel(sql, game(a.id, b.id, "1/2-1/2"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1/2-1/2"));
     expect((await profile(sql, a)).ranked1v1).toMatchObject({ games: 1, draws: 1, rank: { label: "Placement 1/5" } });
     expect((await publicProfile(sql, b.id, T0))!.ranked1v1).toMatchObject({ games: 1, draws: 1 });
     await setCase(sql, b.id, "banned", "admin:x", "test", T0);
@@ -506,9 +526,9 @@ describe("keeping, the profile and the account", () => {
     // Twelve games, Ann White in every third; then one between Bob and Cy, the newest.
     for (let i = 0; i < 12; i++) {
       const [w, bl] = i % 3 === 0 ? [a.id, b.id] : [b.id, a.id];
-      await recordDuel(sql, game(w, bl, "1/2-1/2", { endedAt: T0 + (i + 1) * MIN }), notHeld);
+      await recordDuel(sql, game(w, bl, "1/2-1/2", { endedAt: T0 + (i + 1) * MIN }));
     }
-    await recordDuel(sql, game(b.id, c.id, "1-0", { endedAt: T0 + 20 * MIN }), notHeld);
+    await recordDuel(sql, game(b.id, c.id, "1-0", { endedAt: T0 + 20 * MIN }));
     // The last 10 of them (Bob's: Cy's game and 9), newest first: Ann had White in every third.
     expect((await recentColors(sql, a.id)).join("")).toBe("bbwbbwbbwb");
     expect((await recentColors(sql, b.id)).join("")).toBe("wwwbwwbwwb");
@@ -520,7 +540,7 @@ describe("keeping, the profile and the account", () => {
 
   it("the download has the rank and the games (the opponent by name, not fair play's check); deleting leaves the opponent's games", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0"));
     await sql.run("UPDATE ranked_1v1_games SET checked = '{}'");
     const data = (await accountDownload(sql, a, T0)) as { ranked1v1: { rank: { games: number }; games: Record<string, unknown>[] } };
     expect(data.ranked1v1.rank.games).toBe(1);
@@ -534,7 +554,7 @@ describe("keeping, the profile and the account", () => {
 
   it("a guest signing in: its rank moves to an account without one, and its games with it", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, game(a.id, b.id, "1-0"), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "1-0"));
     const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, T0);
     await signInWithIdentity(sql, a, "email", "owner@example.com", {}, T0);
     expect((await rankedRecordOf(sql, owner.id)).record).toMatchObject({ games: 1, wins: 1 });
@@ -542,7 +562,7 @@ describe("keeping, the profile and the account", () => {
     expect((await duelGamesOf(sql, owner.id))[0]!.white_id).toBe(owner.id);
     // An account with a rank of its own keeps it.
     const guest = (await createGuest(sql, T0, "Dee")).user;
-    await recordDuel(sql, game(guest.id, b.id, "0-1"), notHeld);
+    await recordDuel(sql, game(guest.id, b.id, "0-1"));
     await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0);
     expect((await rankedRecordOf(sql, owner.id)).record).toMatchObject({ games: 1, wins: 1 });
     expect(await sql.first("SELECT user_id FROM ranked_1v1 WHERE user_id = ?", guest.id)).toBeNull();
@@ -559,7 +579,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
-    return (await recordDuel(sql, game(a.id, b.id, "0-1"), notHeld))!.w.change!.points!;
+    return (await recordDuel(sql, game(a.id, b.id, "0-1")))!.w.change!.points!;
   }
   /** A game called off before it started, `who` having dodged it. */
   const dodged = (w: string, b: string, who: "w" | "b", patch: Partial<FinishedDuel> = {}) =>
@@ -570,7 +590,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
     const before = (await rankedRecordOf(sql, a.id)).record;
-    const out = await recordDuel(sql, dodged(a.id, b.id, "w"), notHeld);
+    const out = await recordDuel(sql, dodged(a.id, b.id, "w"));
     expect(out).toEqual({ w: { change: null, coins: 0, conduct: { kind: "dodge", rp: 5 } }, b: { change: null, coins: 0 } });
     expect(await ladderOf(sql, a.id)).toBe(395);
     expect(await ladderOf(sql, b.id)).toBe(400);
@@ -586,10 +606,10 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
     const g = dodged(a.id, b.id, "w");
-    const [one, two] = await Promise.all([recordDuel(sql, g, notHeld), recordDuel(sql, g, notHeld)]);
+    const [one, two] = await Promise.all([recordDuel(sql, g), recordDuel(sql, g)]);
     expect(one!.w.conduct).toEqual({ kind: "dodge", rp: 5 });
     expect(two!.w.conduct).toEqual({ kind: "dodge", rp: 5 });
-    const again = await recordDuel(sql, g, notHeld);
+    const again = await recordDuel(sql, g);
     expect(again!.w.conduct).toEqual({ kind: "dodge", rp: 5 });
     expect(await ladderOf(sql, a.id)).toBe(395);
     expect(await marksOf(sql, a.id)).toHaveLength(1);
@@ -598,13 +618,13 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
   it("dodge levels: −10 from the second, with a lockout that grows; the level drops every 12 hours", async () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
-    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 }), notHeld);
+    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 }));
     expect((await rankedLeaves(sql, a.id, T0 + 1000)).lockedUntil).toBeNull();
-    const second = await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 + MIN }), notHeld);
+    const second = await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 + MIN }));
     expect(second!.w.conduct).toEqual({ kind: "dodge", rp: 10 });
     expect(await ladderOf(sql, a.id)).toBe(385);
     expect(await rankedLeaves(sql, a.id, T0 + 2 * MIN)).toMatchObject({ level: 2, lock: "dodge", lockedUntil: T0 + MIN + 5 * MIN, nextDodge: { rp: 10, lockoutMin: 30 } });
-    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 + 7 * MIN }), notHeld);
+    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: T0 + 7 * MIN }));
     expect((await rankedLeaves(sql, a.id, T0 + 8 * MIN)).lockedUntil).toBe(T0 + 7 * MIN + 30 * MIN);
     // A day later: level 3 − 2 = 1, so the next dodge is level 2 (−10, 5 minutes).
     const day = T0 + 7 * MIN + 24 * 3_600_000;
@@ -613,27 +633,28 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
 
   it("in placements there are no rank points to take: the mark only (and what a dodge would cost says 0)", async () => {
     const { sql, a, b } = await setup();
-    const out = await recordDuel(sql, dodged(a.id, b.id, "w"), notHeld);
+    const out = await recordDuel(sql, dodged(a.id, b.id, "w"));
     expect(out!.w.conduct).toEqual({ kind: "dodge", rp: 0 });
     expect(await sql.first("SELECT user_id FROM ranked_1v1 WHERE user_id = ?", a.id)).toBeNull();
     expect(await marksOf(sql, a.id)).toEqual([{ kind: "dodge", at: T0, games: 0, rp: 0 }]);
     expect((await rankedLeaves(sql, a.id, T0)).nextDodge.rp).toBe(0);
   });
 
-  it("a player fair play holds keeps their rank: the mark, no fee", async () => {
+  it("a player in review pays a dodge like anyone (Dec 3: no hold)", async () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
-    const out = await recordDuel(sql, dodged(a.id, b.id, "w"), async (uid) => uid === a.id);
-    expect(out!.w.conduct).toEqual({ kind: "dodge", rp: 0 });
-    expect(await ladderOf(sql, a.id)).toBe(400);
+    await setCase(sql, a.id, "review", "reports", "test", T0 - MIN);
+    const out = await recordDuel(sql, dodged(a.id, b.id, "w"));
+    expect(out!.w.conduct).toEqual({ kind: "dodge", rp: LEAVES.dodgeRp[0] });
+    expect(await ladderOf(sql, a.id)).toBe(400 - LEAVES.dodgeRp[0]!);
   });
 
   it("the kill switch (penalties off): nothing recorded or charged, for a dodge or a leave", async () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
-    expect(await recordDuel(sql, dodged(a.id, b.id, "w"), notHeld, T0, { penalties: false })).toBeNull();
-    const out = await recordDuel(sql, game(a.id, b.id, "0-1", { conduct: { w: "leave" } }), notHeld, T0 + 6 * MIN, { penalties: false });
+    expect(await recordDuel(sql, dodged(a.id, b.id, "w"), T0, { penalties: false })).toBeNull();
+    const out = await recordDuel(sql, game(a.id, b.id, "0-1", { conduct: { w: "leave" } }), T0 + 6 * MIN, { penalties: false });
     expect(out!.w.conduct).toBeUndefined();
     expect(out!.w.change!.points).toBe(await plainLoss());
     expect(await marksOf(sql, a.id)).toEqual([]);
@@ -644,7 +665,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
     const g = game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], conduct: { w: "leave" } });
-    const out = await recordDuel(sql, g, notHeld);
+    const out = await recordDuel(sql, g);
     // The loss as it would be anyway, then 10 more for leaving.
     const loss = await plainLoss();
     expect(out!.w).toMatchObject({ change: { points: loss - 10 }, conduct: { kind: "leave", rp: 10 } });
@@ -652,7 +673,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     expect(await ladderOf(sql, a.id)).toBe(400 + loss - 10);
     expect(await sql.first("SELECT white_points, black_points FROM ranked_1v1_games WHERE id = ?", g.id)).toEqual({ white_points: loss - 10, black_points: out!.b.change!.points });
     expect(await marksOf(sql, a.id)).toEqual([{ kind: "leave", at: g.endedAt, games: 21, rp: 10 }]);
-    const again = await recordDuel(sql, g, notHeld);
+    const again = await recordDuel(sql, g);
     expect(again!.w.conduct).toEqual({ kind: "leave", rp: 10 });
     expect(await ladderOf(sql, a.id)).toBe(400 + loss - 10);
     expect(await marksOf(sql, a.id)).toHaveLength(1);
@@ -662,30 +683,35 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
+    // (Games 9 hours apart: never more than RANKED_1V1.pair.gamesPerDay a day between the two, so every one is rated.)
+    const GAP = 9 * 60 * MIN;
     let t = T0;
     for (let i = 0; i < 3; i++) {
-      t += 10 * MIN;
-      await recordDuel(sql, game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], startedAt: t - MIN, endedAt: t, conduct: { w: "leave" } }), notHeld);
+      t += GAP;
+      await recordDuel(sql, game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], startedAt: t - MIN, endedAt: t, conduct: { w: "leave" } }));
     }
     expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 3, delaySec: LEAVES.delayed[0]!.waitSec, lockedUntil: null, dodged: null });
     for (let i = 0; i < 18; i++) {
-      t += 10 * MIN;
-      await recordDuel(sql, game(a.id, b.id, "1/2-1/2", { startedAt: t - 6 * MIN, endedAt: t }), notHeld);
+      t += GAP;
+      await recordDuel(sql, game(a.id, b.id, "1/2-1/2", { startedAt: t - 6 * MIN, endedAt: t }));
     }
     expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 2, delaySec: 0 });
     // A dodge: home's note, for LEAVES.noteMinutes or until the next game.
     t += MIN;
-    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: t }), notHeld);
+    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: t }));
     expect((await rankedLeaves(sql, a.id, t + MIN)).dodged).toEqual({ at: t, rp: 5 });
     expect((await rankedLeaves(sql, a.id, t + LEAVES.noteMinutes * MIN)).dodged).toBeNull();
-    await recordDuel(sql, game(a.id, b.id, "1-0", { startedAt: t + MIN, endedAt: t + 2 * MIN }), notHeld);
+    // (Against someone else: Ann and Bo have played their day's rated games.)
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    await onLadder(sql, c.id, 400);
+    await recordDuel(sql, game(a.id, c.id, "1-0", { startedAt: t + MIN, endedAt: t + 2 * MIN }));
     expect((await rankedLeaves(sql, a.id, t + 3 * MIN)).dodged).toBeNull();
   });
 
   it("marks go after LEAVES.keepDays; the download has them, deleting erases them, a guest's go to the account", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "old", endedAt: T0 }), notHeld);
-    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "new", endedAt: T0 + 5 * 86_400_000 }), notHeld);
+    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "old", endedAt: T0 }));
+    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "new", endedAt: T0 + 5 * 86_400_000 }));
     await purgeConduct(sql, T0 + LEAVES.keepDays * 86_400_000);
     expect(await marksOf(sql, a.id)).toHaveLength(2);
     await purgeConduct(sql, T0 + LEAVES.keepDays * 86_400_000 + 1);
@@ -707,7 +733,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     await fourth();
     await onLadder(sql, b.id, 400);
     const g = game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], conduct: { w: "leave" } });
-    const out = await recordDuel(sql, g, notHeld);
+    const out = await recordDuel(sql, g);
     expect(out!.w.change!.placed).toBe(true);
     expect(out!.w.conduct).toEqual({ kind: "leave", rp: 0 });
     expect(await marksOf(sql, a.id)).toEqual([{ kind: "leave", at: g.endedAt, games: 5, rp: 0 }]);
@@ -715,7 +741,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     const plain = await setup();
     await plain.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 200, 4, 2, 2, 0, NULL, ?)", plain.a.id, T0 - 60 * MIN);
     await onLadder(plain.sql, plain.b.id, 400);
-    await recordDuel(plain.sql, game(plain.a.id, plain.b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"] }), notHeld);
+    await recordDuel(plain.sql, game(plain.a.id, plain.b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"] }));
     expect(await ladderOf(sql, a.id)).toBe(await ladderOf(plain.sql, plain.a.id));
     expect(await ladderOf(sql, a.id)).not.toBeNull();
   });
@@ -732,12 +758,12 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
       async batch(statements) {
         if (!raced && statements.some((s) => s.sql.includes("INSERT OR IGNORE INTO ranked_1v1_games") && s.params[0] === "won")) {
           raced = true;
-          await recordDuel(sql, dodged(a.id, c.id, "w", { id: "dodged" }), notHeld);
+          await recordDuel(sql, dodged(a.id, c.id, "w", { id: "dodged" }));
         }
         return sql.batch(statements);
       },
     };
-    const out = await recordDuel(racing, game(a.id, b.id, "1-0", { id: "won" }), notHeld);
+    const out = await recordDuel(racing, game(a.id, b.id, "1-0", { id: "won" }));
     expect(raced).toBe(true);
     expect(await marksOf(sql, a.id)).toEqual([expect.objectContaining({ kind: "dodge", rp: 5 })]);
     // The win's points on top of the ladder after the fee: 395, not 400.
@@ -747,8 +773,8 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
   it("a guest's marks moved to an account with more games: still as many games back (in the window), never newer than now", async () => {
     const { sql, a, b } = await setup();
     // The guest: a leave in its first game, then a dodge.
-    await recordDuel(sql, game(a.id, b.id, "0-1", { id: "left", reason: "resign", moves: ["e2e4", "e7e5"], conduct: { w: "leave" } }), notHeld);
-    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "dodge", endedAt: T0 + 10 * MIN }), notHeld);
+    await recordDuel(sql, game(a.id, b.id, "0-1", { id: "left", reason: "resign", moves: ["e2e4", "e7e5"], conduct: { w: "leave" } }));
+    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "dodge", endedAt: T0 + 10 * MIN }));
     expect(await marksOf(sql, a.id)).toEqual([expect.objectContaining({ kind: "dodge", games: 1 }), expect.objectContaining({ kind: "leave", games: 1 })]);
     // The account: 30 ranked games of its own (it keeps its rank).
     const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, T0);
@@ -760,7 +786,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
 
   it("the profile carries the standing (null with the kill switch on)", async () => {
     const { sql, a, b } = await setup();
-    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: Date.now() - 1000 }), notHeld);
+    await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: Date.now() - 1000 }));
     expect((await profile(sql, a)).leaves).toMatchObject({ marks: 1, level: 1, dodged: { rp: 0 } });
     expect((await profile(sql, a, undefined, { leaves: false })).leaves).toBeNull();
   });

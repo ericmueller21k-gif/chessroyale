@@ -690,6 +690,23 @@ test("the level (Nov 9: real, from their XP): everyone's page reads it, admin or
   await player2.context().close();
 });
 
+test("the best Battle Tower floor (Dec 3): the level's line names it, solo or party, once one is won; whole on one line at 320 px", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Climber");
+  await page.goto("/");
+  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  await page.goto(`/profile/${id}?nolanding`);
+  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
+  await localSql(page, "INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', 12, 1), (?, 'party', 99, 1)", id, id);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.reload();
+  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+ · Battle Tower floor 99$/);
+  const line = await box(page, ".pp-level");
+  expect(line.x).toBeGreaterThanOrEqual(0);
+  expect(line.x + line.width).toBeLessThanOrEqual(320);
+  expect(line.height).toBeLessThan(28);
+  expect(await noSideScroll(page)).toBe(0);
+});
+
 test("nothing shifts while it loads: every part is where it will be, at the size it will be", async ({ page }) => {
   await openDemo(page, demoProfile(), { delay: 6000 });
   await expect(page.locator(".pp.pp-loading")).toBeVisible();
@@ -776,9 +793,9 @@ test("your own page: from your pawn, today's profile with View public profile at
 });
 
 test("an admin's ?rank= shows on their own public page, as on their profile", { tag: "@phone-only" }, async ({ page }) => {
-  await named(page, "Rank Admin");
+  await named(page, "Rank Tester");
   await page.goto("/?rank=gold-3");
-  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Admin");
+  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Tester");
   await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await page.getByRole("button", { name: "View public profile" }).click();
   await expect(page.locator(".pp-tier")).toHaveText("Gold III");

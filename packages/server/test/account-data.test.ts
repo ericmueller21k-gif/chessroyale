@@ -153,7 +153,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   event_games: "event_id round board white_id black_id code game_id result reason forfeit started_at ended_at",
   event_log: "at event_id by action detail",
   event_payouts: "event_id user_id place coins paid_coins chest status why asked_at decided_by decided_at paid_at seen_at",
-  events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at",
+  events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at round_starts_at signed_off_at version",
   equipped_items: "user_id slot item_id",
   fairplay_appeals: "id user_id at text status decided_at decided_by reply",
   fairplay_boss_flags: "user_id status reasons numbers flagged_at updated_at decided_at decided_by decided_why",
@@ -186,10 +186,10 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   quests: "id user_id period kind target assigned_at slot done_at rerolled_day",
   queue_waits: "id mode at players wait_ms",
   ranked_1v1: "user_id rating rd games wins losses draws ladder last_game last_at coin_day coin_games peak streak",
-  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away event",
+  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away unrated event",
   ranked_conduct: "user_id match_id at mode kind games rp nonce",
   ranked_modes: "user_id mode rating rd games wins ladder peak last_at last_match",
-  reports: "id reporter target reason at match line line_at",
+  reports: "id reporter target reason at match line line_at lines",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
     "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
@@ -200,7 +200,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_best: "user_id kind floor at",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers name_held buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };

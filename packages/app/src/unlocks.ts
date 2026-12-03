@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { bossDef, unlockFloor } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, bossDef, unlockFloor, type BossDifficultyId } from "@chessroyale/core";
 import { towerApi } from "./tower.ts";
 import { testParams } from "./test-switches.ts";
 
@@ -18,16 +18,28 @@ export const unlockedNow = (): readonly string[] => known;
 /** A test link's `?wip=1` (a test switch): a boss unlocked by a win is met as an admin meets him (admins first; before his art, with placeholders). */
 export const unlockTest = (): boolean => testParams().get("wip") === "1";
 
+/**
+ * The bosses you've beaten, each with the hardest difficulty you beat him on alone where the server knows it (Dec 3; GET /api/tower's
+ * `beaten`, server boss-marks.ts): the boss tiles' marks. Empty until the server answers (every mark's place shows greyed meanwhile).
+ */
+let beaten: ReadonlyMap<string, BossDifficultyId | null> = new Map();
+const marksKey = (m: ReadonlyMap<string, BossDifficultyId | null>) => [...m].map(([b, d]) => `${b}:${d ?? ""}`).join();
+
 /** Asks the server again (as the picker opens). */
 export function refreshUnlocks(): void {
   void towerApi.state().then((a) => {
     if (!a.ok) return;
     const next = [...(a.body.unlocked ?? [])].sort();
-    if (next.join() === known.join()) return;
+    const marks = new Map((a.body.beaten ?? []).map((m) => [m.boss, m.difficulty] as const));
+    if (next.join() === known.join() && marksKey(marks) === marksKey(beaten)) return;
     known = next;
+    beaten = marks;
     subs.forEach((f) => f());
   });
 }
+
+/** The bosses beaten (with `useUnlocks`, which keeps them fresh while the screen is up). */
+export const beatenNow = (): ReadonlyMap<string, BossDifficultyId | null> => beaten;
 
 /** The bosses unlocked, kept fresh while the screen is up. */
 export function useUnlocks(): readonly string[] {
@@ -99,4 +111,15 @@ export function useUnlockNotice(): [string | null, () => void] {
     };
   }, []);
   return [notice, closeUnlockNotice];
+}
+
+/**
+ * A boss tile's mark, as words (its button's title: a computer's tooltip and a screen reader's description): "Beaten on Hard", "Beaten"
+ * (won where the difficulty isn't kept: a raid, a party, the tower, or before Dec 3), else "Not beaten yet".
+ */
+export function markLabel(id: string, marks: ReadonlyMap<string, BossDifficultyId | null> = beaten): string {
+  if (!marks.has(id)) return "Not beaten yet";
+  const d = marks.get(id);
+  const level = d ? BOSS_DIFFICULTY.find((x) => x.id === d)?.label : undefined;
+  return level ? `Beaten on ${level}` : "Beaten";
 }

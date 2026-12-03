@@ -447,17 +447,26 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
-test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
+test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot while you wait, the search still running (Dec 3)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
   const pool = poolName();
   // (`fewAfter=2`: the choice after 2 s instead of 45.)
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  // The box is there from the start (Dec 3, the first-hour review): a bot while you wait, Keep waiting greyed until the search widens;
+  // its box never moves.
   const few = a.locator(".dv-few");
+  await expect(few).toContainText("Your search keeps going if you play a bot.");
+  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
+  await expect(few.getByRole("button", { name: "Play a bot while you wait" })).toBeEnabled();
+  const box = await few.boundingBox();
   await expect(few).toContainText("Expanding the search", { timeout: 10_000 });
+  expectSameBoxes(await few.boundingBox(), box);
   await few.getByRole("button", { name: "Keep waiting" }).click();
-  await expect(few).toHaveCount(0);
+  await expect(few).toContainText("Your search keeps going if you play a bot.");
+  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
+  expectSameBoxes(await few.boundingBox(), box);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
   // Cancel: home.
   await a.getByRole("button", { name: "Cancel" }).click();
@@ -475,7 +484,7 @@ test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, 
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   // The bot arrives on the same stage: its pawn on the right platform, yours still on the left.
   const yours = await a.locator(".dv-st-you .dv-st-spot").boundingBox();
-  await a.locator(".dv-few").getByRole("button", { name: "Play a bot (unranked)" }).click();
+  await a.locator(".dv-few").getByRole("button", { name: "Play a bot while you wait" }).click();
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bot");
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-pawn")).toBeVisible();
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
@@ -490,6 +499,11 @@ test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, 
   await expect(a.locator(".dv-result-title")).toHaveText("You lost");
   await expect(a.locator(".dv-result-rank")).toHaveText("Unranked game");
   expect((await record(a)).games).toBe(0);
+  // The search went on under the bot game: someone else searching now is found, and Ann goes to that game.
+  const b = await player(browser, "Bo Found");
+  await b.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect(a.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Found", { timeout: 30_000 });
+  await expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Alone", { timeout: 30_000 });
 });
 
 // ---------------- The stage: the search and the versus moment (docs/areas/ranked.md, "The stage") ----------------
@@ -601,6 +615,13 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   await expect(sheet.locator('.rk-row[aria-current="true"]')).toContainText(/Placement\s*You/);
   await a.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // A computer's side menu out of the game: its confirm, then the ladder at its own address (#1216: a page after a game kept "/").
+  if (isComputer()) {
+    await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Ladder", exact: true }).click();
+    await a.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+    await expect(a.getByRole("heading", { name: "Ladder" })).toBeVisible();
+    await expect(a).toHaveURL(/\/ladder\?/);
+  }
 });
 
 test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longest names and ranks, no sideways scroll", async ({ browser }) => {

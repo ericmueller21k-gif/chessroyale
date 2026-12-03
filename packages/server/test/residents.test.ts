@@ -11,7 +11,8 @@ import { searchPlayers } from "../src/friends.ts";
 import { RESIDENTS_PAUSED, residentsPaused } from "../src/kill-switches.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
-import { forgetTopPlaces, topPlace } from "../src/ranked-schema.ts";
+import { ladderTop } from "../src/ladder.ts";
+import { forgetTopPlaces, rankedSummary, topPlace } from "../src/ranked-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
 import { BEAT_MAX_BYTES, SEED_MAX, handleResidents, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -168,7 +169,7 @@ describe("residents: making one and signing in", () => {
   it("an admin on the site isn't signed in as it; a banned resident gets the ban answer, no session", async () => {
     const { sql, call, make } = await world();
     const admin = await signedIn(sql, ADMIN);
-    const made = (await call("POST", { cookie: admin.cookie, origin: "https://hunchess.test" }, { name: "Admin Made" }))!;
+    const made = (await call("POST", { cookie: admin.cookie, origin: "https://hunchess.test" }, { name: "Made On Site" }))!;
     expect(made.status).toBe(200);
     expect(made.headers.get("set-cookie")).toBeNull();
     const { body } = await make("Banned Bo");
@@ -232,7 +233,7 @@ describe("residents: the report and the heartbeat", () => {
 });
 
 describe("residents: on rankings, as anyone", () => {
-  it("count in others' Top N%, 1 v 1's top places and name search (unlike test accounts)", async () => {
+  it("count in others' Top N% and name search (unlike test accounts), and in 1 v 1's top places (Dec 3, #1195's delta review M1)", async () => {
     const { sql, make } = await world();
     const ids: string[] = [];
     for (let i = 0; i < 10; i++) {
@@ -248,9 +249,38 @@ describe("residents: on rankings, as anyone", () => {
     for (const [id, ladder] of [[res.id, 3100], [ids[9]!, 3000]] as const)
       await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 2400, 60, 40, 20, 20, 0, ?, ?)", id, ladder, T0);
     forgetTopPlaces();
+    // (The resident's 3100 counts: the person at 3000 is second, as the ladder lists them.)
     expect(await topPlace(sql, 3100, T0)).toBe(1);
     expect(await topPlace(sql, 3000, T0)).toBe(2);
     expect((await searchPlayers(sql, ids[0]!, "Mossy", true)).map((p) => p.id)).toEqual([res.id]);
+  });
+
+  // The delta review's ladder-tell probe, now a test of its fix: off the ladder, a resident with a placed rank was missing from a board that
+  // covers its rank, and a pooled player whose every opponent was missing from it learned they were pooled.
+  const row = "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, ?, 60, 40, 20, 20, 0, ?, ?)";
+  it("are on the season ladder where their rank puts them: at launch, with everyone listed, a resident sits between the people around it", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const [ann, bo, kes] = await Promise.all(["Ann", "Bo", "Kestrel"].map(async (n) => (await createGuest(sql, T0, n)).user));
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", kes!.id);
+    for (const [u, ladder] of [[ann!, 1300], [bo!, 1225], [kes!, 1280]] as const) await sql.run(row, u.id, 1500, ladder, T0);
+    expect((await ladderTop(sql)).rows.map((r) => r.name)).toEqual(["Ann", "Kestrel", "Bo"]);
+    expect((await rankedSummary(sql, kes!.id)).rank.ladder).toBe(1280);
+  });
+
+  it("at the top a resident holds its own place: a resident at 3100 is first, the person at 3000 second, both listed in that order", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const ann = (await createGuest(sql, T0, "Ann")).user;
+    const kes = (await createGuest(sql, T0, "Kestrel")).user;
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", kes.id);
+    await sql.run(row, ann.id, 2700, 3000, T0);
+    await sql.run(row, kes.id, 2800, 3100, T0);
+    forgetTopPlaces();
+    expect(await topPlace(sql, 3100, T0)).toBe(1);
+    expect(await topPlace(sql, 3000, T0)).toBe(2);
+    const top = await ladderTop(sql);
+    expect(top.rows.map((r) => [r.name, r.place])).toEqual([["Kestrel", 1], ["Ann", 2]]);
   });
 });
 
