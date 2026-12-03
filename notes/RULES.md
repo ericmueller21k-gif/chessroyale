@@ -269,3 +269,5 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   ranked, Squads, battles) size to the space they have; never a fixed px cap left over from an older layout. Screens with little to show
   (the main menu) stay centered with empty room around them on a big desktop: that's fine. Upright tablets work like phones, bigger. When
   unsure which a screen is, show Eric the stills and ask. Periodic layout sweep: `npm run stills:layout` at the six sizes.
+
+- **Conflict scripts start with `set -e` (Dec 3).** A Python resolve that failed on its own check was followed by `git add/commit/push` on the next line, which pushed conflict markers to claude/ranked-audit-fixes (fixed by 40897eb6). Run a resolve and its commit in one `set -e` script, and check with `git grep -nE "^(<<<<<<< |>>>>>>> )"` before pushing (plain `<<<<<<<` matches a real handbook test).
