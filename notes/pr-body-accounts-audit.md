@@ -209,6 +209,36 @@ test. e2e `age-gate` and `landing` on the phone: 12 passed, 1 skipped (the compu
 takes a long code pasted. (Locally the project's Playwright found no browser of its build, so it ran on the container's Chromium through a
 scratch browsers folder; nothing in the repository changed for it.)
 
+### Delta review fixes
+
+The delta review (`review/accounts-audit-fixes-delta`) said ship, with one Should and three Nits. Main is merged in (it has #1197's fix for
+`crowd-play.spec.ts:328`; one conflict in `playwright.config.ts` kept both `SALES_TEST` and `SIGNIN_KEY`).
+- **S1, the owner's open code field after a stranger's attack.** The field takes either form: what's typed or pasted reads as long once it
+  has a letter or more than 6 characters without the dash and spaces, and Sign in takes 6 digits or 10 characters. A refused check answers
+  `long: true` while the address's live code is long (`codeState` replaces `codeEnded` and reads both), and the field switches. The code
+  view has "Send a new code" beside "Use a different email", greyed for 30 seconds after a send (the server's resend gap), so the lines
+  that say "send a new one" point to a real button. Turnstile's check now sits above both of the email's views, so the new send gets a
+  token too.
+- **N1.** A test for the `user.id === current.id` term: an email account's browser switching to another account's Google sign-in emails no
+  one. It fails with the term removed.
+- **N2.** The note and `accounts.md` state the real bound: a 6-digit code's guesses are 10 a day (about 1 in 100,000); a long code's are
+  bounded only by the request rate (about 1 in 1.1×10^15 each; matching the 6-digit cap would take about 130,000 a second at one
+  address). Every refused check against a live long code is counted (`signin.longWrong`) and logged on the first and every 1,000th per
+  Worker instance (`{ops: "signin-long-wrong", n}`, no address). No cap, as one would bring the lockout back.
+- **N3** (`attempts` unread) is left for later: dropping it touches the race-tested statements for no player-visible gain.
+
+**What players see:** a "Send a new code" link beside "Use a different email" in the code view (greyed for 30 seconds after a send), and a
+6-digit field that also takes a pasted long code.
+
+**Checks changed (old → new):** none changed or removed. Added: `accounts-audit` "the delta review of #1193, S1" (refusal carries `long`,
+counted), "N2" (the log line), "S3, the delta review's N1"; `landing` "the delta review of #1193, S1" (paste into the 6-digit field,
+the refusal's switch, Send a new code's gap).
+
+**Tested:** `npm run typecheck` passed. `accounts-audit` (34 tests), `accounts`, `sign-in-races`, `age-gate`, `account-data` and the app's
+unit tests passed (237 files, 3,429 tests). Undoing N1's term or the refusal's `long` fails its test. e2e on the phone: the two long-code
+checks in `landing` passed, and `age-gate`'s 4 passed (its first test failed once on a fresh local database, "no such table: users",
+before any request had made the schema, and passed on the rerun).
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRvgtNtfBoBg8tZ34KW
