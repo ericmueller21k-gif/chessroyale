@@ -6239,7 +6239,10 @@ export const FAIRPLAY = {
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
      * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
-     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1 and 2+1, by duelSpeedOf) uses blitz's for want of
+     * bullet data. The scale run's rule 4 (docs/decisions/2026-12-02-anticheat-real-scale.md) replaces them with the 1+1 fit half's own if
+     * 300 or more of its players have all seven parts; the half holds 301 players, and the count with all seven needs the sealed data, so
+     * rule 4 is unread until it's made. 2+1 would then read 1+1's numbers too, which is unmeasured.
      */
     timing: {
       calm: { bullet: 10, blitz: 20, rapid: 40 },
