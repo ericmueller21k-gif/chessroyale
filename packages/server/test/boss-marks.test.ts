@@ -53,11 +53,11 @@ describe("boss marks", () => {
     await recordResult(sql, user.id, boss("clown", true), 3000);
     await recordResult(sql, user.id, boss("gingerbread", false), 4000);
     await recordResult(sql, user.id, boss("gingerbread", null), 5000);
-    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:a", boss: "clown", level: maia("hard"), outcome: "won" }, 3000);
-    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:b", boss: "clown", level: maia("hardest"), outcome: "lost" }, 3500);
-    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:c", boss: "gingerbread", level: maia("easy"), outcome: "lost" }, 4000);
+    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:a", boss: "clown", level: maia("hard"), outcome: "won", moves: null, ms: null }, 3000);
+    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:b", boss: "clown", level: maia("hardest"), outcome: "lost", moves: null, ms: null }, 3500);
+    await recordBossBattle(sql, user.id, { kind: "alone", battle: "solo:c", boss: "gingerbread", level: maia("easy"), outcome: "lost", moves: null, ms: null }, 4000);
     // (A Solo raid's win is a win, with no difficulty: its strength is matched to you.)
-    await recordBossBattle(sql, user.id, { kind: "raid", battle: "solo:d", boss: "bigboy", level: maia("hardest"), outcome: "won" }, 2000);
+    await recordBossBattle(sql, user.id, { kind: "raid", battle: "solo:d", boss: "bigboy", level: maia("hardest"), outcome: "won", moves: null, ms: null }, 2000);
     const want = [
       { boss: "bigboy", difficulty: null },
       { boss: "clown", difficulty: "hard" },
