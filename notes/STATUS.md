@@ -1,4 +1,15 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 07:33: Fable online audit done (review/fable-online 81c7131): worst = lobby-do.ts stale core rolls a match back on a slow D1
+  read (chatPrefs on every reconnect); two accounts steer 50 v 50 judging; lone late answer stands; no socket limits. Fix helper
+  session_01JuCWRtLwmLob3jKVyeG96z (Opus xhigh, claude/online-audit-fixes, brief notes/briefs/online-audit-fixes.md; body
+  notes/pr-body-online-audit.md). Fable 5 (ranked) started: session_01JuCWRuVFNNqNZ3t9ZkZbCC -> review/fable-ranked; then crowd (3)
+  once #1186 is on main. Money fixes -> PR #1192 (main merged in dfc046e1: chess index + profile.spec imports), full-e2e; review
+  session_01JuCWRvdDsR3GfVovzpaXn3 (Opus xhigh) -> review/money-audit-fixes. (Money helper archived with "unpushed_work": its 7 fixes
+  are on the branch; anything lost was local.) #1187: delta review says merge (review/weekly-cup-delta ac7366b); e2e fixes pushed
+  (ba86b521): FOR ERIC: home-layout:91 now checks three equal cards (Boss, Auto chess, Events), per his approved Dec 3 design; not a
+  guard test, but say if he'd overrule. Menu rows 42->40 px and padding 24->16 at heights <= 700. Merge #1187 when green.
+  Queue: #1190/#1191 Shoulds follow-up (Opus) when a slot frees; ranked fixes after audit 5; issue 6 of online (1 v 1 repeat pairing)
+  goes with ranked's fixes.
 - Dec 3 07:10: run 47025261042's 306 of 525 confirmed (all 12 shards succeeded; only the merge job was cut). claude/anticheat-slow-batch
   reset to main by the Fable helper (it can't delete; the plan is on no ref now, local only). FOR ERIC: delete that branch (it's now
   main's tip, harmless); plan commits 6dc58111 and ae7c11c0 stay fetchable by SHA until GitHub collects them; only a repo owner can
