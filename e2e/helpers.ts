@@ -697,9 +697,11 @@ export async function asSignedIn(page: Page, label = "player", opts: { welcomeNo
  * answer comes (App.tsx renders the town ahead of the account's splash), so a test can get here first: `page.request` would
  * then go without the session cookie and make a second guest, and the page's own answer, landing after, would put its cookie
  * back. The email went on the other guest and the reload was a guest's (main 356dc03, town-chat.spec.ts "two signed-in
- * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks.
+ * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks. A spec reads a
+ * page's account id with this, never a `/api/me` of its own right after a `goto`: fairplay.spec.ts's did, and on #1204's CI run the
+ * app's answer landed last, so the judge took the test's games as another account's and answered "Not found" (Dec 3).
  */
-async function pageAccountId(page: Page): Promise<string> {
+export async function pageAccountId(page: Page): Promise<string> {
   // (A page that hasn't opened the app yet has no request of its own in flight: its /api/me here makes its account.)
   if (page.url() !== "about:blank")
     await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { message: "the page's own account (its session cookie)", timeout: 20_000 }).toBe(true);
