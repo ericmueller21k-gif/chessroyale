@@ -24,7 +24,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   settings.ts, core's `play-coins.ts`, server `play-coins.ts` via `xp.ts grantXp`; the storage and guards: [accounts.md](accounts.md),
   "Play coins"). 1.8 a counted minute (at most 54 a game) until 300 an XP day; a bonus past that for a win 15, a ranked draw 5, a
   50 v 50 team's top 3 +10, Squads 1st 40, 2nd 25, 3rd-4th 15, 5th-8th 5, paid by the day's steps (full, half, a quarter, none past
-  550 earned): 600 a day at most. Solo: the minutes XP paid under its solo cap, no bonus. Ranked's and Squads' own coins are gone (Squads'
+  550 earned): 600 a day at most. Solo: none since Dec 3 (`SOLO_PAY`, Eric's option 2: a game on your device, a Boss Battle party, a
+  boss raid on your own; the strip says why; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)); an online
+  game that rested on one device's word otherwise: the minutes XP paid under its solo cap, no bonus. Ranked's and Squads' own coins are gone (Squads'
   crates stay). **The coin strip** (Nov 25, PR 3; [2026-11-25-coin-strip.md](../decisions/2026-11-25-coin-strip.md);
   `components/CoinStrip.tsx`, timings `END_SCREEN.coins`, the view core's `coinStripView`): every end screen with an XP box shows the
   game's coins in one place, right under the XP bar, its width and height from the first paint. After the XP fill, coins drop into a
@@ -185,8 +187,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   tokens, or 1 token and 1 crate key) and what you have. Since round 2 (below) buying is real.
 - **Boss tokens, crate keys and buying a boss crate** (Nov 2, round 2; [2026-11-02-boss-tokens.md](../decisions/2026-11-02-boss-tokens.md);
   `BOSS_TOKENS` in core's settings, the rules in `core/boss-tokens.ts`, the server's side in `server/boss-tokens.ts`):
-  - **Earning** (Eric's rules): a boss battle (a Boss raid online, a Boss Battle party, a Solo raid, Boss alone; not the Crowd's boss
-    final), won or lost, **counts once it reaches 10 of your moves or 5 minutes**. Per account, over a **rolling 24 hours**: the first
+  - **Earning** (Eric's rules): a boss battle (a Boss raid online, a Battle Tower party floor, the Hidden Boss's room; not the Crowd's
+    boss final), won or lost, **counts once it reaches 10 of your moves or 5 minutes**. **Since Dec 3 none drops in a battle whose pay
+    rests on one device's word** (`SOLO_PAY.tokensPerDay` 0, Eric's option 2: a Solo raid, Boss alone, a boss in his home, a Boss Battle
+    party, a boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)): the solo finish
+    still counts (the town chat's line) and answers no token; the room skips `countBossBattle` for `soloPayRoom`. Per account, over a **rolling 24 hours**: the first
     counted battle with no token in the window always drops one; after that 25% a battle, up to 3 in the window. Which boss's token:
     one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not Timber while he's admins first, not one resting),
     each as likely. Where sign-in is set up, only signed-in accounts earn them (a guest's things move to the account it signs in to, so
@@ -199,7 +204,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     replacing it; each of the two asked once more a second later when it fails on the way or on the server: `askTwice`, account.ts), `POST /api/boss/solo/finish {battle, log}` from its result screen (taken off in one statement, so it's finished once): since
     Dec 3 it counts only when the server's replay takes the game (`log`, chess's `checkSoloLog`:
     [2026-12-03-solo-check.md](../decisions/2026-12-03-solo-check.md)) and 5 minutes passed between the two by the server's clock; its
-    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). The drop itself is one
+    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)); since Dec 3 it drops nothing (above). The drop itself is one
     transaction: the drop row goes in only while the window (counted in the same statement) has room, and the token with it.
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**

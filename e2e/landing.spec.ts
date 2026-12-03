@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { AGE_STEP_LINE, GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { AGE_STEP_LINE, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
@@ -132,6 +132,11 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   // FAQ answers open.
   await page.getByText("Why do I need an account to play online?").click();
   await expect(page.getByText(/ban sticks/i)).toBeVisible();
+  // The FAQ says what's true (first hour review, Dec 3): what a guest plays, that coins can be bought, the emails we send.
+  await expect(page.locator(".faq")).toContainText("the first 3 bosses and one 50 v 50 a day");
+  await expect(page.locator(".faq")).toContainText("buy them");
+  await expect(page.locator(".faq")).toContainText("only if you tick their box");
+  await expect(page.locator(".faq")).not.toContainText(/never bought|newsletters|the whole game/);
   // Legal pages: the Handbook's privacy policy (Dec 1).
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();
@@ -186,7 +191,7 @@ async function guestHome(page: Page, path = "/", me?: (body: Record<string, unkn
   });
   if (me)
     await page.route("**/api/me*", async (r) => {
-      if (r.request().method() !== "GET") return r.continue();
+      if (!readsProfile(r.request())) return r.continue();
       try {
         const res = await r.fetch();
         await r.fulfill({ response: res, json: me((await res.json()) as Record<string, unknown>) });
@@ -283,7 +288,7 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
 });
 
 test("a guest's one 50 v 50 a day (Dec 2): Solo queue first; once it's played, Solo queue and PLAY grey with their line and open the prompt; the server's refusal does the same", { tag: "@phone-only" }, async ({ page }) => {
-  // Today's played (the server's word on GET /api/me).
+  // Today's played (the server's word on the load's /api/me).
   await guestHome(page, "/", (body) => ({ ...body, guest: { crowdPlayed: true } }));
   await pickMode(page, "50 v 50");
   const solo = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Solo queue/ });
@@ -347,6 +352,60 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
     await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
     expect(await boxes(page), `${size.width}: Sign up`).toEqual(before);
   }
+});
+
+test("a long code (the review of #1193: past the address's wrong codes for the day): the field asks for it and takes it pasted, dash and all", { tag: "@phone-only" }, async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true, long: true } }));
+  const checks: unknown[] = [];
+  await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work." } })));
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const field = page.getByLabel(`${SIGN_IN.longLength}-character code`);
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await field.focus();
+  await page.keyboard.insertText("abcde");
+  await expect(signIn).toBeDisabled();
+  await page.keyboard.insertText("-fghjk");
+  await expect(field).toHaveValue("ABCDEFGHJK");
+  await signIn.click();
+  await expect.poll(() => checks).toEqual([{ email: "ivy@example.com", code: "ABCDEFGHJK" }]);
+});
+
+test("the delta review of #1193, S1: the 6-digit field takes a long code pasted, a refusal saying the code is long switches it, and Send a new code greys for the resend gap", { tag: "@phone-only" }, async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  const starts: unknown[] = [];
+  await page.route("**/api/auth/email/start", (r) => (starts.push(r.request().postDataJSON()), r.fulfill({ json: { ok: true } })));
+  const checks: unknown[] = [];
+  await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work. Check it, or send a new one.", long: true } })));
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const field = page.getByLabel("6-digit code");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const again = page.getByRole("button", { name: "Send a new code" });
+  // Just sent: Send a new code shows greyed beside Use a different email.
+  await expect(again).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Use a different email" })).toBeEnabled();
+  // A stranger's wrong codes turned the next code long: pasted into the 6-digit field, it's taken whole.
+  await field.focus();
+  await page.keyboard.insertText("abcde-fghjk");
+  await expect(field).toHaveValue("ABCDEFGHJK");
+  await expect(signIn).toBeEnabled();
+  // Typed as 6 digits instead, Sign in takes that too; the refusal says the code is long, and the field asks for one.
+  await field.fill("123456");
+  await expect(signIn).toBeEnabled();
+  await signIn.click();
+  await expect(page.getByLabel(`${SIGN_IN.longLength}-character code`)).toBeVisible();
+  expect(checks).toEqual([{ email: "ivy@example.com", code: "123456" }]);
+  // After the resend gap, Send a new code sends again.
+  await page.clock.runFor(SIGN_IN.resendSeconds * 1000 + 500);
+  await expect(again).toBeEnabled();
+  await again.click();
+  await expect.poll(() => starts.length).toBe(2);
+  await expect(again).toBeDisabled();
 });
 
 test("the email boxes (Dec 2): Sign up's under its ways in, and the age question's when a new account signs in from Sign in; the first ticked only in the US; sent with the code's check", { tag: "@phone-only" }, async ({ page }) => {

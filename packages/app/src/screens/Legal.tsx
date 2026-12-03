@@ -136,13 +136,13 @@ export function Privacy() {
           </p>
         }
         why="to run your account on every device you sign in on."
-        kept="until you delete your account."
+        kept={`until you delete your account. A guest account, one you never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
       />
       <Item
         title="Signing in"
         what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
         why="to sign you in and to stop abuse."
-        kept="a sign-in for a year or until you sign out on that device; a code for about an hour."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address."
       />
       <Item
         title="A guest's 50 v 50"
@@ -334,7 +334,8 @@ export function Privacy() {
         <li>
           <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and other countries. Like any
           web host, it sees your IP address to deliver the game. We use your IP address only for a moment, to limit abuse, and never
-          store it.
+          store it. When you ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile). That check looks at
+          your browser and your IP address, and Cloudflare uses what it sees only to run the check.
         </li>
         <li>
           <strong>Google</strong>, only if you choose "Continue with Google", tells us your account id and verified email.
@@ -446,7 +447,10 @@ export function Terms() {
 
       <h3>Your account</h3>
       <ul>
-        <li>Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we email you.</li>
+        <li>
+          Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we
+          email you. A guest account is deleted once it goes {GUEST.idleDays} days without being used.
+        </li>
         <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
       </ul>

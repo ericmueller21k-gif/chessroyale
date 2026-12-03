@@ -1,14 +1,18 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { devices, expect, type Page } from "@playwright/test";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
-import { asServerAdmin, asSignedIn, localSql, named, test, pickMode } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, localSql, named, test, pickMode, pageAccountId } from "./helpers.ts";
 
 /** The automated reviewer's token in the local Worker (playwright.config.ts). */
 const REVIEW = { authorization: "Bearer e2e-review-token-0123456789" };
 
-const myId = (page: Page) => page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { user: { id: string } }).user.id);
+/**
+ * This page's account id, once the page's own first /api/me has made its account (helpers.ts pageAccountId). A `/api/me` of the test's
+ * own right after a `goto` made a second guest, and when the app's answer landed last the page went on as the other one (#1204's CI run).
+ */
+const myId = pageAccountId;
 
 /** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll. */
 async function onlyTheBan(page: Page) {
@@ -54,8 +58,9 @@ async function emailSignIn(page: Page, email: string, code: string) {
   });
   await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
   const at = Date.now();
-  const hash = createHash("sha256").update(`${email}:${code}`).digest("hex");
-  await localSql(page, `INSERT OR REPLACE INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', ${at + 600_000}, 0, ${at}, ${at}, 1)`);
+  // (Keyed as the local server keys it: SIGNIN_KEY, this run's E2E_SIGNIN_KEY in playwright.config.ts. Any seed marks the code live.)
+  const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
+  await localSql(page, `INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', 'e2e', ${at + 600_000}, 0, ${at}, ${at}, 1)`);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);

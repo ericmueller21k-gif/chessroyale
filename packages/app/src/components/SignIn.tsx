@@ -1,6 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { AGE_STEP_LINE, MONTHS, TOO_YOUNG_LINE, birthYears } from "@chessroyale/core";
+import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
+import { useServerStatus } from "../status.ts";
+import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
   <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -202,7 +204,7 @@ function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxe
 }
 
 /**
- * Google, or a 6-digit code sent to your email; `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
+ * Google, or a code sent to your email (6 digits, or a long one: `long`); `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
  * question is answered, so either may make an account: the email boxes under them, sent with the code's check or the trip to Google.
  */
 function SignInOptions({ google, email, next, failed, verb, emails }: SignInProps & { verb: string; emails?: Boxes }) {
@@ -211,66 +213,131 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
   const [address, setAddress] = useState(note?.email ?? "");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  // (The emailed code is a long one: the server makes those past the address's wrong codes for the day, and says so as it sends one or
+  // refuses a check. The field takes either form whatever it said (the delta review of #1193, S1: a stranger's wrong codes can turn the
+  // owner's next code long while the 6-digit field is open): what's typed or pasted is read as long once it has a letter or more than 6
+  // characters without the dash and spaces, and Sign in takes 6 digits or a long code's length. Typed or pasted, dash and all.)
+  const [long, setLong] = useState(false);
+  const codeName = long ? `${SIGN_IN.longLength}-character code` : "6-digit code";
+  const readsLong = (typed: string) => long || /[a-z]/i.test(typed) || typed.replace(/[\s-]/g, "").length > 6;
+  const codeReady = /^\d{6}$/.test(code) || code.length === SIGN_IN.longLength;
+  // ("Send a new code" shows greyed for SIGN_IN.resendSeconds after a send, as the server refuses one sooner: eric.md, "nothing hidden".)
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  const resendMs = SIGN_IN.resendSeconds * 1000;
+  const inGap = sentAt !== null && Date.now() - sentAt < resendMs;
+  useEffect(() => {
+    if (sentAt === null) return;
+    const t = setTimeout(() => tick((n) => n + 1), Math.max(0, sentAt + resendMs - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [sentAt]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? "Google sign-in didn't work. Try again, or use your email." : null));
-  const run = async (fn: () => Promise<void>, ok?: string) => {
+  // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
+  // token goes with the code's start, and each try starts a new check.)
+  const paused = useServerStatus().paused.includes("signin");
+  const siteKey = account().config?.turnstile ?? null;
+  const [check, setCheck] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  // (`fn` may answer the line to show: the server's, when it sent nothing new; else `ok`.)
+  const run = async (fn: () => Promise<string | void>, ok?: string) => {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      if (ok) setMsg(ok);
+      const line = await fn();
+      if (line || ok) setMsg(line || ok!);
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  // (Email me a code, and the code view's Send a new code: the same request. A new code empties the field.)
+  const send = () =>
+    void run(async () => {
+      try {
+        const sent = await sendEmailCode(address, check);
+        setLong(sent.long);
+        setCode("");
+        setCodeSent(true);
+        setSentAt(Date.now());
+        return sent.kept ?? undefined;
+      } finally {
+        if (siteKey) setRound((r) => r + 1);
+      }
+    }, `We sent a code to ${address}. It works for ${SIGN_IN.codeMinutes} minutes.`);
+  const sendBlocked = busy || paused || (!!siteKey && !check);
   return (
     <div class="signin-options">
       {google && (
-        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next, emails?.value)}>
+        <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next, emails?.value)}>
           <GoogleG /> Continue with Google
         </button>
       )}
+      {/* (Above both of the email's views, so a new code can be sent from the code view too and switching views moves nothing.) */}
+      {email && siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
       {email &&
         (codeSent ? (
           <>
             <div class="signin-row">
               <input
-                inputMode="numeric"
+                inputMode={long || code.length > 6 || /\D/.test(code) ? "text" : "numeric"}
                 autoComplete="one-time-code"
-                placeholder="6-digit code"
-                aria-label="6-digit code"
-                maxLength={6}
+                autoCapitalize={long ? "characters" : undefined}
+                spellcheck={false}
+                placeholder={codeName}
+                aria-label={codeName}
                 value={code}
-                onInput={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))}
+                onInput={(e) => {
+                  // (Cleaned as the server reads it; set on the field too, as a character left out changes nothing to redraw.)
+                  const clean = cleanCode(e.currentTarget.value, readsLong(e.currentTarget.value));
+                  e.currentTarget.value = clean;
+                  setCode(clean);
+                }}
               />
-              <button type="button" class="btn btn-primary" disabled={busy || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}>
+              <button
+                type="button"
+                class="btn btn-primary"
+                disabled={busy || paused || !codeReady}
+                onClick={() =>
+                  void run(async () => {
+                    try {
+                      await verifyEmailCode(address, code, emails?.value);
+                    } catch (e) {
+                      if ((e as { long?: boolean }).long) setLong(true);
+                      throw e;
+                    }
+                  })
+                }
+              >
                 {verb}
               </button>
             </div>
-            <button type="button" class="link-btn" onClick={() => (setCodeSent(false), setCode(""), setMsg(null))}>
-              Use a different email
-            </button>
+            <div class="signin-links">
+              <button type="button" class="link-btn" disabled={sendBlocked || inGap} onClick={send}>
+                Send a new code
+              </button>
+              <button type="button" class="link-btn" onClick={() => (setCodeSent(false), setCode(""), setMsg(null))}>
+                Use a different email
+              </button>
+            </div>
           </>
         ) : (
-          <div class="signin-row signin-email">
-            <input type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
-            <button
-              type="button"
-              class="btn btn-secondary"
-              disabled={busy || !address.includes("@")}
-              onClick={() =>
-                void run(async () => {
-                  await sendEmailCode(address);
-                  setCodeSent(true);
-                }, `We sent a code to ${address}. It works for 10 minutes.`)
-              }
-            >
-              Email me a code
-            </button>
-          </div>
+          <>
+            <div class="signin-row signin-email">
+              <input type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                disabled={sendBlocked || !address.includes("@")}
+                onClick={send}
+              >
+                Email me a code
+              </button>
+            </div>
+          </>
         ))}
+      {paused && <p class="muted small signin-msg">{pausedLine("signin")}</p>}
       {emails && <EmailBoxes {...emails} />}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>

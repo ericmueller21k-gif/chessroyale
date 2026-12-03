@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
-import { asAdmin, named, openBossRaid, openSoloBoss, test } from "./helpers.ts";
+import { asAdmin, localSql, named, openBossRaid, openSoloBoss, test , readsProfile } from "./helpers.ts";
 import { SAY_AT, SAY_AT_DEFAULT, rowSizes } from "../packages/app/src/characters/boss-select.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
  * Hidden Boss's tile and "?". (Hard numbers here broke when he went live: 16 then 17.) */
@@ -699,7 +699,7 @@ test("home's Boss Battle card: a still portrait that moves on to the next boss y
  */
 async function rated(page: Page, rating: number, admin = false) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
@@ -813,6 +813,55 @@ test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by
   // (One line of 14 px text is about 20 px tall with its emoji; two would be over 32.)
   expect(line.height).toBeLessThan(28);
   expect(await sideways(page)).toBe(0);
+});
+
+test("each boss's tile shows whether you've beaten him and on which difficulty (Dec 3): the difficulty's color once won alone on it, gold won another way, a greyed ring until then; in the tile's corner, so nothing moves; Boss alone's menu marks him the same", async ({ page }) => {
+  test.skip(desktop(), "one run is enough: a phone");
+  await named(page, "Marker");
+  await page.goto("/?mode=raid");
+  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  const clown = tile(page, "Boingo the Clown");
+  const mark = (name: string) => tile(page, name).locator(".boss-mark");
+  // Not beaten yet: the mark's place, greyed (nothing hidden).
+  await expect(mark("Boingo the Clown")).toBeVisible();
+  await expect(mark("Boingo the Clown")).not.toHaveClass(/\bwon\b/);
+  await expect(clown).toHaveAttribute("title", "Not beaten yet");
+  const before = (await clown.boundingBox())!;
+  // What the server keeps: a Boss alone win on Hard (its result, and fair play's row with Hard's Maia rating), an online raid's win
+  // (no difficulty), a loss on Very hard.
+  await localSql(
+    page,
+    "INSERT INTO results (user_id, mode, online, placement, players, team_won, boss_id, played_at) VALUES (?, 'boss', 0, 1, 1, 1, 'clown', 1), (?, 'boss', 1, 1, 8, 1, 'gingerbread', 2), (?, 'boss', 0, 1, 1, 0, 'sawyer', 3)",
+    id,
+    id,
+    id,
+  );
+  await localSql(page, "INSERT INTO fairplay_bosses (user_id, at, kind, battle, boss, level, outcome) VALUES (?, 1, 'alone', 'e2e:a', 'clown', 2050, 'won'), (?, 3, 'alone', 'e2e:b', 'sawyer', 2500, 'lost')", id, id);
+  await page.reload();
+  await expect(clown).toHaveAttribute("title", "Beaten on Hard");
+  await expect(mark("Boingo the Clown")).toHaveClass(/\bwon\b/);
+  await expect(mark("Boingo the Clown")).toHaveAttribute("data-level", "hard");
+  // (Hard's own color, the difficulty picker's: its dark theme's or its light theme's.)
+  await expect(mark("Boingo the Clown")).toHaveCSS("background-color", /^rgb\((239, 68, 68|220, 38, 38)\)$/);
+  await expect(tile(page, "Ginger")).toHaveAttribute("title", "Beaten");
+  await expect(mark("Ginger")).toHaveCSS("background-color", "rgb(242, 193, 78)");
+  await expect(tile(page, "Sawyer")).toHaveAttribute("title", "Not beaten yet");
+  await expect(mark("Sawyer")).not.toHaveClass(/\bwon\b/);
+  // Nothing moved, and the mark is inside its tile's bottom-left corner.
+  const after = (await clown.boundingBox())!;
+  expect(boxGap(before, after)).toBeLessThan(0.5);
+  const m = (await mark("Boingo the Clown").boundingBox())!;
+  expect(m.width).toBeGreaterThanOrEqual(12);
+  expect(m.x).toBeGreaterThanOrEqual(after.x);
+  expect(m.x + m.width).toBeLessThanOrEqual(after.x + after.width / 2);
+  expect(m.y + m.height).toBeLessThanOrEqual(after.y + after.height);
+  expect(m.y).toBeGreaterThanOrEqual(after.y + after.height / 2);
+  // Boss alone's menu: the same mark on his portrait's corner, the same words.
+  await clown.click();
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  const row = page.getByRole("dialog", { name: "Boss alone" }).locator(".boss-row:not(.match)");
+  await expect(row).toHaveAttribute("title", "Beaten on Hard");
+  await expect(row.locator(".br-icon .boss-mark.won")).toHaveAttribute("data-level", "hard");
 });
 
 test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two invite circles are there, named, and nothing moves", async ({ page }) => {

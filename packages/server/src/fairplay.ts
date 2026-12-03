@@ -25,6 +25,7 @@ import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
@@ -146,6 +147,10 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     else await sql.run(insert.sql, ...insert.params);
   }
   await logCase(sql, userId, status, by, reason, now);
+  // (Banned: disqualified from any Weekly Cup they're in that's running or not yet signed off, the places worked out again: events.ts.
+  // Logged and left there if it fails: the ban itself stands.)
+  if (status === "banned" && before?.status !== "banned")
+    await disqualifyBanned(sql, userId, by, now).catch((e) => console.error(`fair play: the Weekly Cup's disqualification for ${userId} failed: ${String(e)}`));
   // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool, with the detection that pooled them (a second
   // pooling within againDays of a release: a person decides); closed as it leaves, any way but a ban undoing the pool's 1 v 1 rating
   // changes. (A ban: Rank Protection lists what they took from the games themselves, rank-protection.ts.)

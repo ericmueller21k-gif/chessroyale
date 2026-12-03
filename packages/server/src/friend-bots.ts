@@ -18,7 +18,7 @@
  */
 import { FRIEND_BOTS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, sha256, userFromToken, type Sql } from "./accounts.ts";
-import { isAdmin, type AdminEnv } from "./admin.ts";
+import { adminSession, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { deleteAccount } from "./account-data.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
@@ -128,8 +128,9 @@ async function asker(request: Request, env: FriendBotsEnv, sql: Sql, now: number
   const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
   if (!user) return null;
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) return { id: user.id, who: "e2e" };
-  if (!isAdmin(env, user)) return null;
-  if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return null;
+  // (An admin's session from the last ADMIN.sessionHours only: admin.ts adminSession, Dec 3.)
+  const session = await adminSession(sql, env, request, now);
+  if (!session || "stale" in session) return null;
   return { id: user.id, who: `admin:${user.email!.toLowerCase()}` };
 }
 

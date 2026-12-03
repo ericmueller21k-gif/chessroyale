@@ -1163,6 +1163,13 @@ export const CROWD_REWORK: Partial<Settings> = {
 export const CROWD_BEST = { cutsShare: 0.5 } as const;
 
 /**
+ * A player's first 50 v 50s coach them (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-50v50.md): in their first
+ * `matches` on this device, the status line that says "Waiting…" on their own pick says how to pick, what the reveal's score means and
+ * when the first cut comes, one line at a time (packages/app/src/crowd-coach.ts).
+ */
+export const CROWD_COACH = { matches: 2 } as const;
+
+/**
  * Crowd mode: 100 players, 50 v 50, on one board from the starting position; each team picks its side's moves. Since the
  * rework (Nov 16, CROWD_REWORK, spread in last): the move by the pick vote (Strong when nobody votes), equal cuts from each
  * side (CROWD_CUTS) down to a 1 v 1, half of each survivor's score carried at a cut, one game played to its end or the move
@@ -2449,7 +2456,7 @@ export const BOSS_POWERS = {
    *   (Eric, Nov 16: "an additional shot first that you can't move"): the clones fire once on lines that miss your king, no vote, then
    *   "Dodge the next one!" (`dodgeVolleyMs` in all, the clones aiming `dodgeAimMs` first). Then `dodgeRounds` rounds, each a
    *   `dodgeVoteMs` vote (and the server's `dodgeGraceMs` for lag), the clones teleporting at `dodgeTeleports`' times into each round's
-   *   vote (the last always 1.2 s before it closes: a unit test); LOCKED (`dodgeLockedMs`), then the beams travel from the clones'
+   *   vote (the last always 1.7 s before it closes since Dec 3, was 1.2 s: a unit test); LOCKED (`dodgeLockedMs`), then the beams travel from the clones'
    *   muzzles across the board (`dodgeTravelMs` each, `dodgeStaggerMs` apart) and hold (`dodgeHoldMs`) before the next round.
    *   `dodgeHits` hits lose: the first cracks your king and play goes on; the second, the beams keep hitting him (`dodgeKillMs`), he
    *   shatters (`dodgeShatterMs`), then the result. A bot finds the safe square with `dodgeBotHit`'s chance.
@@ -2477,7 +2484,8 @@ export const BOSS_POWERS = {
     rapidCount: 3,
     dodgeRounds: 3,
     dodgeHits: 2,
-    dodgeVoteMs: 3000,
+    /** 3,500 since Dec 3 (was 3,000; Eric: "it's a bit tough now, we should just add half a second to the reaction"). */
+    dodgeVoteMs: 3500,
     dodgeGraceMs: 300,
     dodgeTeleports: [[1200], [900, 1600], [800, 1400, 1800]] as readonly (readonly number[])[],
     dodgeScopeMs: 600,
@@ -3610,6 +3618,22 @@ export const PLAYER_COUNTS: { readonly show: boolean } = {
  */
 export const LIVE_LINE = {
   showOnline: PLAYER_COUNTS.show,
+  /**
+   * The games-today count shows only from this many (Dec 3, the first-hour review: "0 games played today" under the logo says nobody's
+   * here). Below it the line keeps its box and says "● You can start a game any time" (live.ts LIVE_FEW_GAMES): bots fill the seats.
+   */
+  minGames: 50,
+} as const;
+
+/**
+ * A new player's first hour (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-hour-fixes.md).
+ */
+export const FIRST_HOUR = {
+  /**
+   * In a player's first this many finished games, a 50 v 50 with no other people in it (bots only, a Bots game or a Solo queue the bots
+   * filled) has its bots vote Strong for how moves are picked and Normal for how it starts, so the first games are ordinary chess.
+   */
+  steadyBotGames: 3,
 } as const;
 
 /**
@@ -4938,6 +4962,46 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * The admin pages (fair play's, payments', ops') and the admin APIs (Dec 3, the accounts audit): an admin's session counts as an admin's
+ * there only for `sessionHours` after its sign-in (server admin.ts adminSession); after that the pages ask them to sign in again. The game's
+ * own admin touches (the test switches, the boss's test trigger) keep the ordinary session.
+ */
+export const ADMIN = {
+  sessionHours: 12,
+} as const;
+
+/**
+ * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
+ * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
+ * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
+ * comment to remember.
+ */
+export const LAUNCH = {
+  launched: false,
+} as const;
+
+/**
+ * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md and, since its review,
+ * 2026-12-03-long-codes.md). A code works `codeMinutes` and once. While one is live, a new request for the address emails that same code
+ * again (never a new one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the
+ * hour's last send keeps the code working until the hour is up. `wrongPerDay` wrong codes for one address in a day (24 hours from its
+ * first wrong code) are all a 6-digit code may be tried with: the last of them ends the live code, and every code emailed to the address
+ * for the rest of that day is `longLength` characters (core's sign-in-code.ts; a guess is about 1 in 10^15). A wrong code never ends a
+ * long one, so nothing a stranger does locks the owner out. `sendsPerIpMinute`: the most codes one caller's address may ask for in a
+ * minute, counted by Cloudflare at the edge (wrangler.jsonc's SIGNIN_LIMIT carries the same number; never stored).
+ */
+export const SIGN_IN = {
+  codeMinutes: 10,
+  resendSeconds: 30,
+  sendsPerHour: 5,
+  wrongPerDay: 10,
+  longLength: 10,
+  sendsPerIpMinute: 5,
+  /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
+  sessionPurgePerRun: 5000,
+} as const;
+
+/**
  * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
  * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
  * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
@@ -4948,6 +5012,13 @@ export const GUEST = {
   /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
    *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
   keepDays: 2,
+  /**
+   * A guest account (no email, no Google: never signed in) unused this many days (its `last_seen`) is erased by the Worker's 15-minute
+   * schedule as "Delete account" erases one, with everything in it (Dec 3, the accounts audit's issue 4: server account-data.ts
+   * purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). The privacy page says the days.
+   */
+  idleDays: 90,
+  purgePerRun: 100,
 } as const;
 
 /**
@@ -5054,6 +5125,13 @@ export const CAPACITY = {
     lastSeenWriteMs: 60_000,
     /** Each Worker instance tells the live hub who it has seen at most this often. */
     flushMs: 5_000,
+    /**
+     * How long a Worker instance trusts a session it read (server presence.ts cachedUserId: the heartbeat's presence, the town, the hidden
+     * room's door, friends online), so a heartbeat is usually no D1 read. A sign-out, Sign out everywhere or a deleted account reaches the
+     * other instances within this (the one that did it at once); every action as the account reads D1 and ends at once. 10 minutes until
+     * Dec 3 (the accounts audit): docs/decisions/2026-12-03-session-cache-minute.md.
+     */
+    sessionCacheMs: 60_000,
     /** A lobby tells the live hub about a change at most this often (and at least once a minute while it runs). */
     lobbyReportMs: 2_000,
   },
@@ -5551,6 +5629,24 @@ export const PLAY_COINS = {
     { upTo: 550, rate: 0.25 },
   ] as readonly { upTo: number; rate: number }[],
 } as const;
+
+/**
+ * Games whose pay rests on one device's word (Eric, Dec 3, the money review's option 2: "the pure challenge a boss from the main menu or
+ * inside their house in the town can get this new change"; docs/decisions/2026-12-03-solo-pays-little.md). Two kinds:
+ *   - **Results the device reports** (POST /api/results, /api/boss/solo/*): Solo against bots, a Solo raid, Boss alone, a boss challenged
+ *     in his home, and a Battle Tower floor played alone (until the tower's floors are played in a room).
+ *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
+ *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
+ * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach wait for the games a
+ * room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
+ * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
+ * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
+ * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
+ * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ */
+export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from
@@ -6295,7 +6391,10 @@ export const FAIRPLAY = {
      * Timing (Dec 2, real games; anticheat duelTiming): moves past move 8 with `calm` seconds or more on the clock, by speed; a slow move is
      * `slow` seconds or more; an instant one within `fastMs`. Parts need `minMoves` moves (pacing), `minScored` with a loss read
      * (time against quality), `minRecaptures` and `minSlow`. `clean`: clean real players' mean and spread of each part (in
-     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md (bullet: too few, blitz's).
+     * DUEL_TIMING_PARTS' order), by speed, from reports/anticheat-real.md. Bullet (1+1 and 2+1 alike, by duelSpeedOf) uses blitz's for
+     * want of bullet data, until a new run measures bullet. The scale run's rule 4 (docs/decisions/2026-12-02-anticheat-real-scale.md)
+     * was never read: its count needed the run's private key, which went with the scale helper's box. A note for the new run: 2+1 makes
+     * fewer instant moves than 1+1, so read 2+1 players under any 1+1 numbers before they apply to 2+1.
      */
     timing: {
       calm: { bullet: 10, blitz: 20, rapid: 40 },
@@ -7475,6 +7574,11 @@ export const WEEKLY_CUP = {
    *  for its result (ms). */
   breakMs: 60_000,
   gameCheckMs: 20 * 60_000,
+  /**
+   * A round's clocks start on the first whole minute at least this long after it's paired (seconds; the Weekly Cup audit's issue 4), so
+   * the time can be shown before it comes ("Round 3 starts at 2:47 PM") and a hidden tab's ask (pollIdleMs) finds the game in time.
+   */
+  roundStartSeconds: 90,
   /** At least this many checked in, or the week is called off; at most this many registered. */
   minEntrants: 8,
   maxEntrants: 512,
@@ -7515,4 +7619,6 @@ export const WEEKLY_CUP_TEXT = {
   paused: "Events are resting for a bit. Back soon.",
   calledOff: "Not enough players checked in this week. See you next Saturday.",
   cancelled: "This week's Weekly Cup is cancelled.",
+  /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
+  inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;

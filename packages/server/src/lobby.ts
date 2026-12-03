@@ -8,7 +8,7 @@ import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -223,6 +223,8 @@ export interface Human {
   seeded?: true;
   /** Its app answers a boss request's `step` (hello's `steps`): only such a device is asked one (never a tab left open across a deploy). */
   steps?: true;
+  /** In its first games (hello's `firstGames`, FIRST_HOUR.steadyBotGames): a lobby of only such people has its bots vote Strong and Normal. */
+  firstGames?: true;
   /**
    * Its Maia is loaded (`maiaReady`; forgotten on a reconnect, which the app answers again, and when it says its Maia failed): it may
    * check his Maia moves, and as the host play them (N1).
@@ -1286,6 +1288,8 @@ export class LobbyCore {
     // (Its app answers steps, hello's `steps`: the Durable Object passes what the app said. Unsaid, it doesn't: a step is never sent to a
     // device that might answer it with a move of his; a test of steps says it. The review's N4.)
     steps = false,
+    // (A new player's first games, hello's `firstGames`: Dec 3, the first-hour review.)
+    firstGames = false,
   ) {
     this.r.activeAt = this.io.now();
     const byToken = token ? this.r.humans.find((h) => h.token === token) : undefined;
@@ -1310,6 +1314,8 @@ export class LobbyCore {
       else delete existing.seeded;
       if (steps) existing.steps = true;
       else delete existing.steps;
+      if (firstGames) existing.firstGames = true;
+      else delete existing.firstGames;
       if (resident) existing.resident = true;
       else delete existing.resident;
       delete existing.maiaReady;
@@ -1381,6 +1387,7 @@ export class LobbyCore {
       ...(seeded ? { seeded: true as const } : {}),
       ...(resident ? { resident: true as const } : {}),
       ...(steps ? { steps: true as const } : {}),
+      ...(firstGames ? { firstGames: true as const } : {}),
     });
     if (userId) this.r.accounts = { ...(this.r.accounts ?? {}), [id]: userId };
     if (pl && admit) {
@@ -2239,13 +2246,15 @@ export class LobbyCore {
     const now = this.io.now();
     const ms = this.settings.voteSeconds * 1000;
     const bots = runner.state.players.filter((p) => p.isBot).map((p) => p.id);
+    // (Every person here is in their first games: the bots all vote Strong and Normal, so it's ordinary chess. Dec 3, the first-hour review.)
+    const steady = this.r.humans.length > 0 && this.r.humans.every((h) => h.firstGames);
     this.r.vote = {
       index,
       key: `v${index}-${++this.r.counter}`,
       startsAt: now,
       until: now + ms,
       votes: {},
-      bots: botVotes(this.rng, bots, def.options.length, ms, this.settings.voteBotSkip).map((b) => ({ id: b.id, option: b.option, at: now + b.atMs })),
+      bots: botVotes(this.rng, bots, def.options.length, ms, this.settings.voteBotSkip, steady ? steadyVoteOption(def) : undefined).map((b) => ({ id: b.id, option: b.option, at: now + b.atMs })),
       result: null,
     };
     this.r.phase = "vote";

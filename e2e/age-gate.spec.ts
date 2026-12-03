@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { AGE_STEP_LINE, TOO_YOUNG_LINE } from "@chessroyale/core";
@@ -40,10 +40,11 @@ const api = (page: Page, path: string, init?: { method: string; body?: unknown }
 /** A 6-digit code for `email` in the local database, as if it had been emailed (no email service here). */
 async function codeFor(page: Page, email: string, code: string) {
   const at = Date.now();
-  const hash = createHash("sha256").update(`${email}:${code}`).digest("hex");
+  // (Keyed as the local server keys it: SIGNIN_KEY, this run's E2E_SIGNIN_KEY in playwright.config.ts. Any seed marks the code live.)
+  const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
   await d1Write(
     page,
-    `INSERT OR REPLACE INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', ${at + 600_000}, 0, ${at}, ${at}, 1)`,
+    `INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', 'e2e', ${at + 600_000}, 0, ${at}, ${at}, 1)`,
   );
   return at;
 }
@@ -175,6 +176,21 @@ test("Sign up: the question first, then the sign-up options; the account made ke
   const [row] = await d1<{ age_ok_at: number | null }>(page, "SELECT age_ok_at FROM users WHERE email = ?", email);
   expect(row!.age_ok_at).toBeGreaterThanOrEqual(at - 60_000);
   expect((await api(page, "/api/auth/config")).body?.age).toBeUndefined();
+
+  // (The accounts audit, Dec 3: the sign-in gave a new session, and Settings' "Sign out everywhere" ends every one of the account's, this
+  // browser's and another device's, leaving this one a guest. A guest sees the row greyed and can't tap it.)
+  const [acct] = await d1<{ id: string }>(page, "SELECT id FROM users WHERE email = ?", email);
+  await d1Write(page, `INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ('other-device-${acct!.id}', '${acct!.id}', 1, 9999999999999)`);
+  expect((await d1<{ n: number }>(page, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", acct!.id))[0]!.n).toBe(2);
+  await page.goto("/settings");
+  const everywhere = page.getByRole("button", { name: /^Sign out everywhere/ });
+  await expect(everywhere).toBeEnabled();
+  // Wait for the sign-out itself: the button greys as soon as it is tapped, before the request has finished (it sends the unsent result
+  // first), so counting the sessions then raced it (Dec 3, #1195's run).
+  await Promise.all([page.waitForResponse("**/api/auth/logout/everywhere"), everywhere.click()]);
+  await expect(everywhere).toBeDisabled();
+  expect((await d1<{ n: number }>(page, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", acct!.id))[0]!.n).toBe(0);
+  expect((await api(page, "/api/me")).body!.user.signedIn).toBe(false);
 });
 
 test("Sign in on a fresh browser (Eric, Nov 12): an account that answered signs in with no question; one that never did is asked once, and its code finishes it", async ({ page }) => {

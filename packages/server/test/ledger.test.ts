@@ -463,7 +463,7 @@ describe("the backfill (backfill:v1:<ledger id>:<kind>:<asset>) and the daily ch
         env as never,
       ))!;
     expect((await call(other)).status).toBe(404);
-    expect((await call(admin, { origin: "https://elsewhere.test" })).status).toBe(404);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await call(admin, { method: "GET" })).status).toBe(404);
     expect(await (await call(admin)).json()).toEqual({ legs: 1, disagree: 0 });
     expect(await (await call(admin)).json()).toEqual({ legs: 0, disagree: 0 });

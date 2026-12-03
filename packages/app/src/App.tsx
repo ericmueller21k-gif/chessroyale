@@ -24,6 +24,7 @@ import { closeProfile, openProfile, profileBack, useProfileTarget, type ProfileT
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote } from "./ranked.ts";
@@ -43,7 +44,7 @@ import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
 import { EventPage, PastPage } from "./events/EventsUI.tsx";
-import { currentEvent, useEvents, yourLiveGame } from "./events.ts";
+import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -622,6 +623,8 @@ export function App() {
     if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
     if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
+    // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
+    if (signinParam === "paused") setSquadsNote(pausedLine("signin"));
     const q = new URLSearchParams(location.search);
     q.delete("signin");
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
@@ -645,6 +648,13 @@ export function App() {
       if (testParams().has("xp") && Number.isInteger(xp)) void setTestXp(xp).catch(() => undefined);
     });
   }, []);
+  // (A game reached its result: counted once, for a new player's first games. first-games.ts, Dec 3.)
+  const countedResult = useRef<unknown>(null);
+  useEffect(() => {
+    if (!match || match.phase.kind !== "results" || countedResult.current === match) return;
+    countedResult.current = match;
+    noteGameFinished();
+  });
   // A solo match's result goes on your profile (online results are saved by the server).
   useEffect(() => {
     if (!(isSolo(match)) || match.phase.kind !== "results" || savedResult.current === match) return;
@@ -793,12 +803,19 @@ export function App() {
     duelAwayRef.current = v;
     setDuelAwayState(v);
   };
+  /**
+   * A bot game while the 1 v 1 search goes on (Dec 3, the first-hour review: the stage's "Play a bot while you wait"): the search keeps
+   * running (no bar over the game: it would push the board down as it came); a game found ends the bot game (nothing of a bot game is
+   * recorded) with the found sound. The bot game's Play again is another, the search still going; its Home goes home with the search on.
+   */
+  const botWaitRef = useRef(false);
   /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
-    }
+    } else if (botWaitRef.current) searchFoundAlert();
+    botWaitRef.current = false;
     setDuelAway(false);
     const d = new NetDuel(code.toUpperCase());
     setDuel((old) => {
@@ -811,6 +828,7 @@ export function App() {
   };
   /** Out of the 1 v 1 queue or game: home. */
   const leaveDuel = () => {
+    botWaitRef.current = false;
     duelTown.current = null;
     setTownSearch(null);
     duelQueue?.cancel();
@@ -897,6 +915,27 @@ export function App() {
       return new BotDuel(rating);
     });
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
+  };
+  /** "Play a bot while you wait" (the search stage, Dec 3): the bot game, the search still running. */
+  const botWhileWaiting = () => {
+    const q = duelQueue;
+    if (!q || q.state.kind !== "searching") return botDuel();
+    const rating = q.botRating ?? account().profile?.rating ?? 1500;
+    botWaitRef.current = true;
+    setDuelAway(false);
+    setDuel((old) => {
+      old?.dispose();
+      return new BotDuel(rating);
+    });
+  };
+  /** A bot game over a search still running (botWhileWaiting). */
+  const botOverSearch = duel instanceof BotDuel && botWaitRef.current && duelQueue?.state.kind === "searching";
+  /** Out of that bot game home, the search going on (its Home). */
+  const botHomeSearching = () => {
+    botWaitRef.current = false;
+    duel?.dispose();
+    setDuel(null);
+    duelGoAway();
   };
   setRanked1v1Starter(() => startDuel());
 
@@ -1048,19 +1087,22 @@ export function App() {
   };
   /**
    * Your game is ready (Eric's design: it pulls you in wherever you are in the app, as a found 1 v 1 does): once per game, with the found
-   * sound and buzz, unless you're in another match or already in this game.
+   * sound and buzz, unless you're in another match or already in this game. Never out of another 1 v 1 game still being played, a ranked
+   * one or a bot's (the Weekly Cup audit's issue 2: the server refuses a ranked search while you play in the Cup, so this is the rare game
+   * begun before); asked again at each of the list's polls, so it pulls you in once that game is over. A ranked search still going is
+   * cancelled as it pulls you in, so a game it finds never replaces your Cup game.
    */
   const pulled = useRef(new Set<string>());
   const yourCupGame = yourLiveGame(eventsList);
   useEffect(() => {
     const g = yourCupGame;
-    if (!g || g.over || pulled.current.has(g.code)) return;
-    if (match || squads || (duel && duel.snapshot().code === g.code)) return;
+    if (!g || !pullNow(g, pulled.current, !!(match || squads), duel ? duel.snapshot() : null)) return;
     pulled.current.add(g.code);
+    duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
     joinDuel(g.code);
-  }, [yourCupGame?.code, yourCupGame?.over]);
+  }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
 
   // ---------------- A town bot's game (docs/areas/town-square.md, "Playing a bot") ----------------
 
@@ -2472,11 +2514,13 @@ export function App() {
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
           onCancel={leaveDuel}
-          onBot={botDuel}
+          onBot={botWhileWaiting}
           onAway={duelGoAway}
-          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : leaveDuel}
+          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : botOverSearch ? botHomeSearching : leaveDuel}
           onAgain={
-            duel?.snapshot().event
+            botOverSearch
+              ? botWhileWaiting
+              : duel?.snapshot().event
               ? () => {
                   // (A Weekly Cup game's Back to the event: its page.)
                   const id = duel!.snapshot().event!.id;

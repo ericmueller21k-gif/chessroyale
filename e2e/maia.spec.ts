@@ -2,7 +2,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { gunzipSync } from "node:zlib";
 import { type Move } from "chess.js";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
-import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { createLobbyFromHome, joinFromInvite, named, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 
 /**
@@ -17,7 +17,7 @@ import { phase, playQuiet } from "./boss-battle.ts";
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     // (A battle's result refetches your profile as it ends: the test may close the page while that's in flight.)
     try {
       const res = await route.fetch();

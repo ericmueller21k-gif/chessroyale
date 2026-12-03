@@ -153,7 +153,7 @@ describe("Chandy's sheet", () => {
     expect(S.huntLoss).toBe(1);
     expect([S.upgradeMs, S.meterEvery, S.upgradesMax, BOSS_POWERS.maxUltimates.chandy, S.dodgeAfterMoves]).toEqual([2000, 6, 5, 1, 1]);
     // (D6a: a 3 s vote and 300 ms of lag grace.)
-    expect([S.dodgeVoteMs, S.dodgeGraceMs, S.dodgeRounds]).toEqual([3000, 300, 3]);
+    expect([S.dodgeVoteMs, S.dodgeGraceMs, S.dodgeRounds]).toEqual([3500, 300, 3]);
     for (const k of Object.keys(CHANDY_FX) as (keyof typeof CHANDY_FX)[]) expect(POWER_FX[k]).toBe(CHANDY_FX[k]);
     expect(CHANDY_FX.upgrade).toBe(2000);
   });
@@ -883,17 +883,17 @@ describe("Dodge (D1-D12)", () => {
       }
   });
 
-  it("times the teleports from the settings, the last never less than 1.2 s before the vote closes (round 3's exactly); 3 s each round, 300 ms grace", () => {
+  it("times the teleports from the settings, the last never less than 1.7 s before the vote closes (round 3's exactly; Eric, Dec 3: half a second more to react); 3.5 s each round, 300 ms grace", () => {
     const tl = dodgeTimeline();
     expect(tl.rounds.length).toBe(3);
     tl.rounds.forEach((r, k) => {
-      expect(r.voteEnd - r.voteAt).toBe(3000);
+      expect(r.voteEnd - r.voteAt).toBe(3500);
       expect(r.closeAt - r.voteEnd).toBe(300);
       expect(r.teleports.length).toBe(k + 1);
-      expect(r.voteEnd - r.teleports.at(-1)!).toBeGreaterThanOrEqual(1200);
+      expect(r.voteEnd - r.teleports.at(-1)!).toBeGreaterThanOrEqual(1700);
       for (const t of r.teleports) expect(t).toBeGreaterThan(r.voteAt);
     });
-    expect(tl.rounds[2]!.voteEnd - tl.rounds[2]!.teleports.at(-1)!).toBe(1200);
+    expect(tl.rounds[2]!.voteEnd - tl.rounds[2]!.teleports.at(-1)!).toBe(1700);
     expect(S.dodgeTeleports).toEqual([[1200], [900, 1600], [800, 1400, 1800]]);
     // (Eric, Nov 16: the warning volley first, after the scope-in and the slide; each round's beams travel, then hold 2 to 3 s
     // before the next opens; two hits lose, the second's kill about 5 s.)
@@ -906,14 +906,14 @@ describe("Dodge (D1-D12)", () => {
       expect(r.end - r.hitAt).toBeLessThanOrEqual(3000);
     }
     expect([S.dodgeHits, S.dodgeKillMs]).toEqual([2, 5000]);
-    // (The whole of it: about 28 s survived, at most about 32 s when the second hit comes in the last round.)
-    expect(tl.total).toBe(28050);
+    // (The whole of it: about 29.5 s survived since Dec 3 (was 28 s), at most about 33 s when the second hit comes in the last round.)
+    expect(tl.total).toBe(29550);
     const rounds = dodgeRounds("e4", 1, 1);
     expect(dodgeEndAt({ rounds, results: [] as never[] })).toBe(tl.rounds[0]!.end);
     const hit = { placed: "a1", hit: true, votes: {} };
     const ok = { placed: "a1", hit: false, votes: {} };
     expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(tl.rounds[2]!.hitAt + S.dodgeKillMs + S.dodgeShatterMs);
-    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(31550);
+    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(33050);
   });
 
   it("the warning volley's lines miss your king: the center is the only square of the 3 x 3 they leave", () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { tooYoung } from "../account.ts";
 import { SignIn } from "../components/SignIn.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, GUEST, PAYMENTS } from "@chessroyale/core";
 import { media } from "../media";
 
 /** The 50 v 50's numbers, from its settings: its seats, the cuts (the first, and the 1 v 1 after the last), the move limit. */
@@ -12,18 +12,21 @@ const CUTS = CROWD.crowdCuts ?? [];
 const FAQ: [string, string][] = [
   [
     "Why do I need an account to play online?",
-    `Accounts keep online matches to real people. A ban sticks, your stats and rating mean something, and it's much harder to cheat. Guests can still play the whole game against ${CROWD.lobbySize - 1} bots.`,
+    `Accounts keep online matches to real people. A ban sticks, your stats and rating mean something, and it's much harder to cheat. Without one, a guest can play bots, the first ${GUEST.bosses} bosses and one 50 v 50 a day.`,
   ],
   [
     "How does 50 v 50 work?",
     `${CROWD.lobbySize} players play one game of chess as two teams of ${CROWD.lobbySize / 2}. On your team's turn, everyone on it picks a move, and before the game everyone votes on how the team's move is chosen: Strong (the best of the team's top picks), Majority (the top pick, sometimes the 2nd or 3rd) or Chaos (any pick at all). You score by picking well, even when your team goes another way. From move ${CUTS[0]?.after ?? 14}, the lowest scorers on each side are cut every few moves, until each side's last player finishes the game 1 v 1${CROWD.crowdMoveLimit ? ` (at most ${CROWD.crowdMoveLimit} moves)` : ""}. The best three finish on the podium.`,
   ],
-  ["Is it free?", "Yes. Coins and cosmetics will be earned by playing, never bought, and they never change the game."],
+  [
+    "Is it free?",
+    `Yes. You earn coins by playing, and ${PAYMENTS.live ? "you can also buy them" : "you'll also be able to buy them"}. Coins only get you cosmetics, so they never change the game.`,
+  ],
   [
     "How do you deal with cheating?",
     "Our servers check every online move, play that doesn't look human is flagged, and a person reviews each case before anyone is banned.",
   ],
-  ["What do you do with my email?", "We use it to sign you in, and to email you if we make a fair-play decision about your account. We never send newsletters, and we never sell it or share it for advertising. See the privacy policy."],
+  ["What do you do with my email?", "We use it to sign you in and to email you about your account's security or a fair-play decision on your account. We send game updates or offers only if you tick their box when you sign up, and you can turn them off in Settings. We never sell your email or share it for advertising. See the privacy policy."],
   ["Can I play on my phone?", "Yes, it's made for phones. Add it to your home screen and it opens like an app."],
 ];
 

@@ -13,7 +13,13 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   counting from 0 (`END_SCREEN` in settings.ts), lobbing into the XP bar (`XP.perLevel` a bar), which fills from your old XP to the new
   (a level: it flashes, "Level 3!", on from 0), then the quests the game moved sliding to their counts; what made it under the number
   ("Win +50": never the minutes) or why there was none in its place. Every box at its size from the first frame; a tap anywhere but a
-  button skips to the end; reduced motion: the end at once. Its sounds (Nov 20; [2026-11-20-end-screen-sounds.md](../decisions/2026-11-20-end-screen-sounds.md); `END_SCREEN.ping`, `levelUp`, `ding`): pings whose pitch follows the XP counted so far (`xpPingHz` in core's xp.ts: a smooth rise that a top game holds at its top), a level reached plays the steel pan level-up (shared with auto chess and a finished quest), the fill ends on one soft pan note. The reward card after it (Nov 22, [2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)) shows only crates and keys (`RewardBox endScreen`): centered, in the crate screens' blue window, OK and Go to inventory (your inventory as a layer over the end screen, `InventoryLayer`). The 50 v 50's middle is its podium; Classic's, its trophy. Its stage table is the column's width; with no judged move it is one line, "No moves judged this game." (Nov 25, round 2c), and the best and worst moves only with a move. The headline: "Victory!" / "Defeat" / "A draw" by your team, your place in its line. Its rules and storage: [accounts.md](accounts.md), "XP and levels".
+  button skips to the end; reduced motion: the end at once. Its sounds (Nov 20; [2026-11-20-end-screen-sounds.md](../decisions/2026-11-20-end-screen-sounds.md); `END_SCREEN.ping`, `levelUp`, `ding`): pings whose pitch follows the XP counted so far (`xpPingHz` in core's xp.ts: a smooth rise that a top game holds at its top), a level reached plays the steel pan level-up (shared with auto chess and a finished quest), the fill ends on one soft pan note. The reward card after it (Nov 22, [2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)) shows only crates and keys (`RewardBox endScreen`): centered, in the crate screens' blue window, OK and Go to inventory (your inventory as a layer over the end screen, `InventoryLayer`). The 50 v 50's middle is its podium; Classic's, its trophy. Its stage table is the column's width; with no judged move it is one line, "No moves judged this game." (Nov 25, round 2c), and the best and worst moves only with a move. The headline: "Victory!" / "Defeat" / "A draw" by your team, your place in its line; cut before the end, "Out at move 14" over "82nd of 100" (Dec 3, the first-hour review, [2026-12-03-first-50v50.md](../decisions/2026-12-03-first-50v50.md); "Defeat" stays for a team that lost with you still in). The podium has a gold Play again between your row and the table of everyone (`.pod-again`); the foot keeps Home alone. Its rules and storage: [accounts.md](accounts.md), "XP and levels".
+- **A first 50 v 50 coaches (Dec 3, the first-hour review; [2026-12-03-first-50v50.md](../decisions/2026-12-03-first-50v50.md);
+  `crowd-coach.ts`, `CROWD_COACH.matches`: 2):** in a player's first two 50 v 50s on this device (counted as each is first coached,
+  `hunchess.crowdCoached`), the status box's gray "Waiting…" on your own pick (`SlotIdle`) says one line instead: your first pick "Tap a
+  piece, then a square. Your team's picks decide.", your second "You score more the closer you get to the best move.", then "The lowest 16
+  on each side are cut after move 14." until that move has passed (from `crowdCuts[0]`). Each fits the phone's one-line box at 320 px.
+  e2e starts past it (helpers.ts `markSeen`). Guard: `e2e/crowd.spec.ts`, the opening allowance's test at 320 px.
 
 - **The board on a computer** (Oct 29; docs/decisions/2026-10-29-desktop-board-size.md, [board.md](board.md); the 50 v 50's frame since
   Nov 26, below): the window's height less 92 px, never wider than the window leaves: 984 px at 1920 × 1080, 864 at 1920 × 960; width-bound
@@ -82,10 +88,11 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   (`finalLosses`), `matchLoss` (`countedLossSum`) and final placements; **raw** losses stay for the board's draw,
   brilliance, ratings and fair play (`lossesByStage`), and a miss costs as before. Bots unchanged. The reveal says it
   in one line of plain words, one number at most (`allowanceNote` in `game.ts`; a phone's 50 v 50 reveal shortens it to
-  `allowanceShort`: "8 forgiven", "no allowance"): "1.2 forgiven · opening", "8 of 9.6
-  forgiven · opening", "no allowance · gave up material", "no allowance · missed a capture" (Crowd under the poll,
+  `allowanceShort`: "8 not counted", "counted in full"): "1.2 not counted · opening", "8 of 9.6
+  not counted · opening", "counted in full · gave up material", "counted in full · missed a capture" (Crowd under the poll,
   Classic under the round score, a boss battle as the dock's second line, shortened under 380 px: "8 of 9.6
-  forgiven", "no allowance"); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
+  not counted", "counted in full"; plain words since Dec 3, the first-hour review: "forgiven", "no allowance" and "not capped" before,
+  `ALLOWANCE_WORDS`); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
 - **50 v 50's scoring** (Eric, Oct 23; docs/decisions/2026-10-24-crowd-scoring.md; `CROWD_SCORING` in settings.ts, as
   `crowdScoring` in `CROWD_SETTINGS`, off in Classic; raids have their own, below; measured with Maia players in
   `reports/crowd-scoring.md`).
@@ -105,7 +112,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
   motion). A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
-  streak bonus" under your score, and "not capped · gave up a piece" after the allowance.
+  streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;
   `RAID_SCORING` in settings.ts, `RAID_SETTINGS.crowdScoring`; measured with Maia raids in `reports/raid-scoring.md`):
@@ -172,6 +179,12 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   `?afk=0` (solo, a lobby you create, a test pool's PLAY): misses as before, for tests that idle on purpose.
 - **Two votes during the game** (Eric, Dec 3; [2026-12-03-crowd-midgame-votes.md](../decisions/2026-12-03-crowd-midgame-votes.md); `CROWD_MIDGAME`, `midgameVote` in votes.ts, `MatchRunner.applyMidgame`): after the 1st cut "Play on or start over?" (Continue, Random opening or New shuffle, Restart), after the 6th "How much time from here?" (Same, Double, Extra time). The pre-game vote's own empty board in the game's board's place (Eric: "a fake board overlay"), the game's pieces dropping back in after; only the people still in vote (bots don't; none: no vote). A restart is a new board generation, its stage counted from its start (`crowdStageFrom`), banks refilled; Double time doubles cap, increment and banks; Extra time is 2 x 30 s each (`extraTimeAt`, both on one move; the lobby's `extraStarted` and `extraTime` message, solo's `timeUp`; the clock amber with dots). Only a player of the turn who's still in and here starts one; the turn ends once everyone here has picked or is past their time and extras (`pastExtraTime` in `roundDone`). Online the votes come as their own message, `midVote`, so an app from before them ignores them ([2026-12-03-midgame-votes-review-fixes.md](../decisions/2026-12-03-midgame-votes-review-fixes.md)); someone cut watches, the cards greyed. Report: reports/crowd-midgame.md.
   Tests: unit `core/test/crowd-midgame.test.ts`, `chess/test/crowd-midgame.test.ts`, `server/test/crowd-midgame.test.ts`, `app/test/crowd-midgame-net.test.ts`; e2e `crowd-play.spec.ts` ("the 50 v 50's votes during the game").
+- **A new player's first games (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
+  in a player's first `FIRST_HOUR.steadyBotGames` (3) finished games (`first-games.ts`: this device's count or the account's, whichever
+  is more), a 50 v 50 with no other people has its bots vote **Strong** for how moves are picked and **Normal** for how it starts
+  (`steadyVoteOption`; the clock as ever), so the first games are ordinary chess. Solo's Bots game does it itself; online the app says
+  `firstGames` in its hello and a lobby whose people all said it steers its bots (`LobbyCore.startVote`). Guards:
+  `packages/core/test/votes.test.ts`, `packages/server/test/crowd-midgame.test.ts` ("a new player's first games online").
 - **Pre-game votes (50 v 50, `augments`).** Before move 1 everyone votes by dragging their pawn into one of three zones
   on an empty board (or tapping a zone, which puts your pawn there, Eric, Nov 2; one shared piece, `VoteZoneHits`, in every pawn vote since Nov 25; or tapping a card; the zone takes the tap, never the board
   under it). The options are words only: their emoji (on the cards, the zones and the winner's banner) were deleted (Eric, Nov 2; Squads'

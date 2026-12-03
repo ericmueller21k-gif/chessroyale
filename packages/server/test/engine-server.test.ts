@@ -34,7 +34,7 @@ vi.mock("@cloudflare/containers", () => ({
 
 import { ENGINE_SERVER, RECLUSE_ONLINE } from "@chessroyale/core";
 import worker, { type Env } from "../src/index.ts";
-import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { SESSION_COOKIE } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
 import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverJudgeAt, serverScoreAt, soloCap } from "../src/engine.ts";
@@ -75,7 +75,7 @@ async function score(env: Partial<Env>, body: unknown, cookie?: string) {
   return worker.fetch(request, env as Env, ctx);
 }
 async function ping(env: Partial<Env>, cookie?: string) {
-  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
+  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { method: "POST", headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
 }
 
 /** D1 with accounts: a guest's session cookie and a signed-in account's. */
@@ -87,8 +87,10 @@ async function accountsDb() {
   const guest = await createGuest(sql, Date.now(), "Guest");
   const ann = await createGuest(sql, Date.now(), "Ann");
   await signInWithIdentity(sql, ann.user, "email", "ann@example.com", {}, Date.now());
+  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  const annToken = await createSession(sql, ann.user.id, Date.now());
   const usage = (key: string) => (db.prepare("SELECT searches FROM engine_usage WHERE day = ?").get(key) as { searches: number } | undefined)?.searches ?? 0;
-  return { sql, d1, db, usage, guest: `${SESSION_COOKIE}=${guest.token}`, ann: `${SESSION_COOKIE}=${ann.token}`, annId: ann.user.id };
+  return { sql, d1, db, usage, guest: `${SESSION_COOKIE}=${guest.token}`, ann: `${SESSION_COOKIE}=${annToken}`, annId: ann.user.id };
 }
 
 let log: ReturnType<typeof vi.spyOn>;

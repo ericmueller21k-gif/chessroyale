@@ -308,6 +308,19 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
+- **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
+  Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
+  counts there only `ADMIN.sessionHours` (12) after its sign-in (`adminSession`; older: "Sign in again", 401 for the APIs). **A new admin page
+  or `/api/admin/` route** joins the table in `server/test/accounts-audit.test.ts` ("every admin page and admin API refuses…"), which
+  fails until it does (the review of #1193 found `/admin/events` without it). `LAUNCH.launched`
+  (settings.ts) turns on `server/test/launch-flags.test.ts`, which fails while wrangler.jsonc still lets a test token in. Keeping Access on
+  `/admin/*` after launch: DEPLOY.md.
+- **The session cache** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-session-cache-minute.md)): a Worker instance trusts a
+  session it read for `CAPACITY.presence.sessionCacheMs` (a minute; 10 until Dec 3), so a heartbeat reads D1 about once a minute per
+  player per instance; a sign-out reaches the other instances within it.
+- **Logs** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-no-invocation-logs.md)): Workers Logs keep only our own lines
+  (console.log and console.error); Cloudflare's line for every request is off (`observability.logs.invocation_logs: false`), as it may hold
+  the player's IP address, which the privacy page says we never keep. A new log line never names an address or a full URL.
 - **Kill switches** (Oct 15; docs/decisions/2026-10-15-kill-switches.md): Worker runtime variables that rest one part
   of the game, set in the dashboard (how: `DEPLOY.md`, "Kill switches and the maintenance banner"). `PAUSE_<NAME>` =
   "1" rests it, deleting it brings it back: `PAUSE_CLASSIC`, `PAUSE_CROWD`, `PAUSE_RAID`, `PAUSE_SQUADS`, `PAUSE_RANKED1V1`,
@@ -321,7 +334,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
   paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
   moment.", no new checkout or band answer; a session already paid is still credited and refunds work; `PAUSE_SHOP` doesn't stop it:
-  [payments.md](payments.md)),
+  [payments.md](payments.md)), `PAUSE_SIGNIN` (Dec 3, the accounts audit: every way to sign in; no code is emailed or checked and Google's
+  start and return go back with "Signing in is paused for a moment. You can keep playing as a guest."; everyone signed in stays signed in:
+  [accounts.md](accounts.md)),
   `PAUSE_EVENTS` (Dec 3: the Weekly Cup; sign-up and its pop-up stop with "Events are resting for a bit. Back soon.", an event due to
   start is cancelled with that line, and one already running plays on: [events.md](events.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).
@@ -591,8 +606,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
   plain line each (no control, format, invisible or line-breaking characters, Unicode's tag characters included:
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
-- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart. "Still happening" at most hourly, "recovered" after two checks under. State: D1 `meta` "alerts" (D1's own page in memory).
-- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
+- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
+- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Each Weekly Cup event still waiting for its sign-off. While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
   change or a minute on, at most every `CAPACITY.presence.lobbyReportMs`) as `squads:CODE` (its codes come from the
   same letters as Crowd's: a bare code could be a Crowd lobby's) and is forgotten as it closes. It counts for the

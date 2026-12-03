@@ -179,8 +179,11 @@ describe("presence", () => {
     const now = 10_000_000;
     const g = await createGuest(sql, now, "Ann");
     const before = sql.statements.length;
-    for (let i = 0; i < 5; i++) expect(await cachedUserId(sql, g.token, now + i * 30_000)).toBe(g.user.id);
+    // (Five heartbeats within CAPACITY.presence.sessionCacheMs, a minute since Dec 3: one read; the next past it reads again.)
+    for (let i = 0; i < 5; i++) expect(await cachedUserId(sql, g.token, now + i * 10_000)).toBe(g.user.id);
     expect(sql.statements.length - before).toBe(1);
+    expect(await cachedUserId(sql, g.token, now + CAPACITY.presence.sessionCacheMs + 1)).toBe(g.user.id);
+    expect(sql.statements.length - before).toBe(2);
     expect(await cachedUserId(sql, "nope", now)).toBeNull();
     // Requests that load the account mark it seen through the hub instead of writing D1.
     const seen: string[] = [];

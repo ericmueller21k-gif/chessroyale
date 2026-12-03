@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
+import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -8,16 +8,17 @@ import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
 import { handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
+import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
 import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
-import { eraseClosed } from "./account-data.ts";
+import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
 import { eraseOldSales, retryRefunds } from "./purchases.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
@@ -120,7 +121,7 @@ export default {
 
   /**
    * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
+   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), expired sessions and idle guests (accounts.ts purgeSessions, account-data.ts purgeIdleGuests), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
    * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
@@ -143,8 +144,14 @@ export default {
         const sql = d1Sql(db);
         await ensureSchema(sql, db);
         await pruneProblems(sql, Date.now()).catch(failed("prune"));
-        // Sign-in code records an hour old (the privacy policy says an hour).
+        // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
         await purgeEmailCodes(sql, Date.now()).catch(failed("codes"));
+        // Expired sessions, and guests unused for GUEST.idleDays erased as Delete account erases them, in batches (Dec 3, the accounts
+        // audit's issue 4: accounts.ts purgeSessions, account-data.ts purgeIdleGuests; the privacy policy says how long each is kept).
+        await purgeSessions(sql, Date.now()).catch(failed("sessions"));
+        await purgeIdleGuests(sql, Date.now(), failed("guests"))
+          .then((r) => r.erased && console.log(`idle guests: ${r.erased} erased${r.kept ? `, ${r.kept} kept (back meanwhile, or failed)` : ""}`))
+          .catch(failed("guests"));
         // Guests' 50 v 50 claims past keeping (guest-crowd.ts: GUEST.keepDays).
         await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
@@ -222,6 +229,12 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const ranged = RANGED_ASSETS[url.pathname];
   if (ranged) return rangedAsset(request, rawEnv.ASSETS, ranged);
   if (!url.pathname.startsWith("/api/") && !admin) return rawEnv.ASSETS.fetch(request);
+  // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
+  // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
+  // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
+  // service token through Access), so it carries no player's cookie unasked, and goes on to its route's own checks.
+  // docs/decisions/2026-12-03-one-origin-check.md.
+  if (crossOrigin(request, url)) return json({ message: "Not from here." }, 403);
   // Load-test counters (OPS_STATS set, and the matching key): see ops.ts.
   if (url.pathname === "/api/ops/stats" && rawEnv.OPS_STATS && request.headers.get("x-ops-key") === rawEnv.OPS_STATS) {
     return json(opsStats(url.searchParams.get("reset") === "1"));
@@ -272,6 +285,13 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   if (gate && !res.headers.has(BAN_HEADER) && !res.headers.getSetCookie().some((c) => c.startsWith(`${BAN_COOKIE}=`))) out.headers.append("set-cookie", UNMARK);
   return out;
 }
+
+/** A request that changes something (not a GET or HEAD) sent by a page on another site: its Origin is there and isn't this site's. */
+export const crossOrigin = (request: Request, url: URL): boolean => {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  const origin = request.headers.get("origin");
+  return origin !== null && origin !== url.origin;
+};
 
 async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUntil): Promise<Response> {
   // POST /api/e2e/sql: the e2e tests' writes to the local database, on its one writer (e2e-sql.ts; the e2e's local server only).
@@ -330,8 +350,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const out = await serverScoreAt(env, body.fen, moves, Math.max(400_000, Math.round(SERVER_RECHECK_NODES / boards)), "solo");
       return out ? json({ moves: out }) : json({ message: "Engine server unavailable" }, 503);
     }
-    // GET /api/engine/ping: wakes the engine server (a solo game is starting). The same account rules as above.
-    if (url.pathname === "/api/engine/ping") {
+    // POST /api/engine/ping: wakes the engine server (a solo game is starting). The same account rules as above. (A POST since Dec 3: it
+    // spends one of the account's daily calls, and a GET is what a link from any site sends with your cookie. The accounts audit.)
+    if (url.pathname === "/api/engine/ping" && request.method === "POST") {
       const refused = await engineCaller(request, env, waitUntil);
       return refused ?? json({ ok: await warmEngine(env) });
     }
@@ -600,17 +621,22 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
         // taken out of line by a lockout and held by the delayed queue. A read that fails changes nothing.
         const check = isPaused(env, "leave-penalties") ? null : await leavesRecheck(request, env, waitUntil).catch(() => null);
+        // (The Weekly Cup read again too: a search begun before check-in or a round is dropped as a lockout's is, so a ranked game never
+        // runs into a Cup round. The review's S2. A read that fails changes nothing.)
+        const uid = check?.uid ?? may.uid;
+        const cup = uid ? await inCupPlay(d1Sql(env.DB), uid, Date.now()).catch(() => false) : false;
         // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
         const recheck = check
-          ? { uid: check.uid, drop: !!check.leaves.lockedUntil, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
+          ? { uid: check.uid, drop: !!check.leaves.lockedUntil || cup, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
           : may.uid
-            ? { uid: may.uid, drop: false, notBefore: null, pool: may.pooled }
+            ? { uid: may.uid, drop: cup, notBefore: null, pool: may.pooled }
             : undefined;
         const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
         if (check?.leaves.lockedUntil && !("code" in answer)) {
           countCall("ranked.locked");
           return json({ message: lockedLine(check.leaves.lock), lockedUntil: check.leaves.lockedUntil, lock: check.leaves.lock }, 403);
         }
+        if (cup && !("code" in answer)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
         return json(answer);
       }
       const me = await accountOf(request, env, waitUntil);
@@ -625,6 +651,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
         countCall("ranked.locked");
         return json({ message: lockedLine(leaves.lock), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
       }
+      // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
+      if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
       const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));

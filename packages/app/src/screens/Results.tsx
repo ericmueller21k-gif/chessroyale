@@ -86,10 +86,15 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // (A Battle Tower floor: its line in the headline, its button under the rewards.)
   const tower = useTowerEnd(match);
   const boss = bossResult && match.boss ? match.boss : null;
+  // (Cut before the end of a 50 v 50: the result leads with where you went out, "Out at move 14" and "82nd of 100"; "Defeat" is for a
+  // team that lost with you still in. Dec 3, the first-hour review.)
+  const outAt = podium && !left ? (me?.outAtMove ?? null) : null;
   // The end screen's headline (Eric, Nov 20): "Victory!" / "Defeat" and the match's line under it.
   const tone: EndTone = tower
     ? tower.tone
-    : resigned
+    : outAt !== null
+      ? "draw"
+      : resigned
       ? "loss"
       : bossResult
         ? bossResult === "crowd" ? "win" : bossResult === "boss" ? "loss" : "draw"
@@ -97,7 +102,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = afk
+  const title = outAt !== null
+    ? `Out at move ${outAt}`
+    : afk
     ? "Removed for being away"
     : resigned && !tower
       ? "You resigned"
@@ -155,7 +162,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
     ) : podium ? (
-      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} />
+      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
         {resigned ? <FlagIcon size={56} /> : placement === 1 ? "🏆" : placement <= 4 ? "🥈" : "♟️"}
@@ -316,9 +323,12 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             {homeText}
           </button>
           {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
-          <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
-            Play again
-          </button>
+          {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
+          {!podium && (
+            <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
+              Play again
+            </button>
+          )}
         </div>}
       </div>
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}

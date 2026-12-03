@@ -14,13 +14,33 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
   US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
   signed-in account. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
-- **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
-  and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
-  uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the
-  resend gap and the hour's count and records the send, so starts at once send one email
-  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)). Codes and session tokens are stored
-  hashed (SHA-256). Google's ID token comes straight from Google's token endpoint over TLS; `aud` is checked and the
-  email used only when Google marks it verified.
+- **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
+  browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
+  **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
+  browser's too (it becomes a new guest); a guest sees it greyed.
+- **Two ways to sign in:** Google, and a code sent by email (Resend). No passwords. A code works for 10 minutes and once, needs 30 s
+  between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
+  can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so
+  starts at once send one email ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
+  **Since Dec 3** (the accounts audit, [note](../decisions/2026-12-03-signin-codes.md); its review,
+  [note](../decisions/2026-12-03-long-codes.md)): while a code is live a request emails the same code again, never a new one, and the
+  hour's fifth send keeps it working until the hour is up (asked again, the answer is `{ok, sent: false, message}`: no email, the app asks
+  for the code). A code has no tries of its own: **10 wrong codes an address a day** are all a 6-digit code may be tried with, and the
+  10th ends the live one. For the rest of that day every code emailed is **long** (10 of Crockford's 32 letters, emailed as `ABCDE-FGHJK`,
+  `code_long`; the start answers `long: true` and the app's field takes it, pasted or typed), and a wrong code never ends a long one (it
+  isn't even written). The 6-digit code the 10th ended is replaced at the next request whatever the hour's count. So nothing a stranger
+  does locks the owner out. A guess at a 6-digit code is about 1 in 100,000 a day per address; a long code's guesses are bounded only by
+  the request rate (about 1 in 1.1×10^15 each), and each refused one is counted for ops (`signin.longWrong`, a log line per 1,000:
+  `longCodeRefused`). The code field takes either form (a letter, or more than 6 characters, reads as long), a refused check answers
+  `long: true` while the live code is long, and the code view has "Send a new code" (greyed for `resendSeconds` after a send). 5 requests a minute per caller's address at the
+  edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
+  rests every way in. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+  with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
+  endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
+  that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
+  still to come). **A guest signing up in place** loses its session in the batch that gives it the email or Google id, so a copied guest
+  token is never the account's.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
   (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"
@@ -78,10 +98,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   beat 1), set where the result is made (lobby.ts `formsBeaten`; solo `soloFormsBeaten`, called by App.tsx `soloResult`), held by
   `recordResult` to what the row can be (won: 3; else at most 2); NULL on every other row and his older ones (an abandoned or forfeited
   solo fight too). Tests: `accounts.test.ts`, `recluse-online.test.ts`, `app/test/solo-forms.test.ts`.
-- **A solo game left after `SOLO_ABANDON.minMoves` (10) of your own moves is a loss** (Nov 22; [2026-11-22-solo-abandon.md](../decisions/2026-11-22-solo-abandon.md)): the app says so once at that move (`POST /api/xp/solo/real`; never a tower floor or a test game); a real `solo_games` row with no result is written as a loss (last place, `abandoned`, no XP or rewards: `xp.ts abandonStatements`) at the next solo start (a second tab's, a tower floor's too: one open solo game per account; an email sign-in in a second tab too), the app's load (`GET /api/me?settle=1`, unless another tab played it in the last `liveMinutes`) or any profile read `staleHours` after it began. A guest joining an account has its real game recorded first (accounts.ts `signIn`).
+- **A solo game left after `SOLO_ABANDON.minMoves` (10) of your own moves is a loss** (Nov 22; [2026-11-22-solo-abandon.md](../decisions/2026-11-22-solo-abandon.md)): the app says so once at that move (`POST /api/xp/solo/real`; never a tower floor or a test game); a real `solo_games` row with no result is written as a loss (last place, `abandoned`, no XP or rewards: `xp.ts abandonStatements`) at the next solo start (a second tab's, a tower floor's too: one open solo game per account; an email sign-in in a second tab too), the app's load (`POST /api/me?settle=1` since Dec 3: never a GET, which a link from another site can send; unless another tab played it in the last `liveMinutes`) or any profile read `staleHours` after it began. A guest joining an account has its real game recorded first (accounts.ts `signIn`).
   Once per game (`results.solo_game` guards the loss and a late result); the mark is sent again at each turn until answered. A finished game's result is kept on the device (`brc.soloUnsent`) from the moment it's decided (`SoloMatch.decided`, worked out at every update once the runner has placed everyone, or you in Classic once you're out: before any end moment, a boss's fall, the final's last move, phase 2's end; the page going once a boss battle or a 50 v 50 is over but not yet ended (a deciding move's reveal, a strike due after it, his last move shown) ends it first: `endOnHide`), posted (`keepalive`) at the result screen and kept until a 2xx or a 4xx other than 429; sent again (`resent`: no time XP) at the next start, load, sign-in or sign-out, or before another game's result takes its place, and named to every read and start (`unsent`) so none records it as left.
   Its `at` marks a post maybe on its way (none once one fails): the load and a start don't send it again under `resendAfterMs` (15 s). A start waits for the last result's post. Tests: `server/test/solo-abandon.test.ts`, `app/test/{solo-abandon,solo-decided,solo-cut-out,account-load}.test.ts`, `e2e/xp.spec.ts`.
-- **Resume or Forfeit** (Nov 22, step 2; [2026-11-22-solo-resume.md](../decisions/2026-11-22-solo-resume.md)): a solo boss battle (Boss alone, a Solo raid; not the Hidden Boss or a test game) is kept on the device as a tower floor is (`solo-kept.ts`, `brc.soloKept`: the snapshot, your moves, your turn's time, the account, the game and battle ids) from your first move to its decision, with your move as it's accepted (in a Solo raid with the bots' picks planned by then, `pending.picks`: a rejoin plays the crowd already on screen), a power-up as it's used and a timed moment's time and your inputs (the Dodge, the Rush, Lights out: `KeptGame.moment`): kept before they show, at every update and each beat a moment shows by the clock (keep before show, `SoloMatch.show`: the third review of #885). The load names it (`GET /api/me?settle=1&resume=<id>`: never settled unless stale; `soloOpen` says if it's still open), and the card (`GameInProgress.tsx`, on the load and as Boss Battle opens) offers **Resume** (the same game id, checked again) or **Forfeit** (`POST /api/xp/solo/forfeit`, a loss past 10 moves; under it, dropped). A start with one kept asks "Forfeit your game in progress?" (a tower floor's at the clerk). Two tabs: the kept game names the tab playing it (`tab`); a Resume claims it at the tap (`takeKeptSolo`: the game as kept then), a tab that lost it stops ("Played in another tab.") at its next keep, before it shows anything new (a resign keeps first), and Resume and Forfeit are refused once its result waits unsent (never for another tab's live note: a page killed without `pagehide` leaves one behind); a card on screen follows other tabs' `storage` events. A battle decided any way (`noteEnded`) drops its kept game. A Resume tap starts the game or says why: a load that fails says "Couldn't load the game.", a second tap meanwhile is the same Resume, and a reload `stale.ts` makes for a missing file goes on in the page it loads (`noteResuming`, this tab's `brc.resuming`, taken once within a minute: never the card again; [2026-11-23-resume-race.md](../decisions/2026-11-23-resume-race.md)). Tests: `app/test/solo-resume.test.ts`, `app/test/stale.test.ts`, the server's `solo-abandon.test.ts`, `e2e/xp.spec.ts`.
+- **Resume or Forfeit** (Nov 22, step 2; [2026-11-22-solo-resume.md](../decisions/2026-11-22-solo-resume.md)): a solo boss battle (Boss alone, a Solo raid; not the Hidden Boss or a test game) is kept on the device as a tower floor is (`solo-kept.ts`, `brc.soloKept`: the snapshot, your moves, your turn's time, the account, the game and battle ids) from your first move to its decision, with your move as it's accepted (in a Solo raid with the bots' picks planned by then, `pending.picks`: a rejoin plays the crowd already on screen), a power-up as it's used and a timed moment's time and your inputs (the Dodge, the Rush, Lights out: `KeptGame.moment`): kept before they show, at every update and each beat a moment shows by the clock (keep before show, `SoloMatch.show`: the third review of #885). The load names it (`POST /api/me?settle=1&resume=<id>`: never settled unless stale; `soloOpen` says if it's still open), and the card (`GameInProgress.tsx`, on the load and as Boss Battle opens) offers **Resume** (the same game id, checked again) or **Forfeit** (`POST /api/xp/solo/forfeit`, a loss past 10 moves; under it, dropped). A start with one kept asks "Forfeit your game in progress?" (a tower floor's at the clerk). Two tabs: the kept game names the tab playing it (`tab`); a Resume claims it at the tap (`takeKeptSolo`: the game as kept then), a tab that lost it stops ("Played in another tab.") at its next keep, before it shows anything new (a resign keeps first), and Resume and Forfeit are refused once its result waits unsent (never for another tab's live note: a page killed without `pagehide` leaves one behind); a card on screen follows other tabs' `storage` events. A battle decided any way (`noteEnded`) drops its kept game. A Resume tap starts the game or says why: a load that fails says "Couldn't load the game.", a second tap meanwhile is the same Resume, and a reload `stale.ts` makes for a missing file goes on in the page it loads (`noteResuming`, this tab's `brc.resuming`, taken once within a minute: never the card again; [2026-11-23-resume-race.md](../decisions/2026-11-23-resume-race.md)). Tests: `app/test/solo-resume.test.ts`, `app/test/stale.test.ts`, the server's `solo-abandon.test.ts`, `e2e/xp.spec.ts`.
 - **XP and levels** (Nov 9; [2026-11-09-xp-rules.md](../decisions/2026-11-09-xp-rules.md), [storage](../decisions/2026-11-09-xp-storage.md),
   [the box](../decisions/2026-11-09-xp-box.md)): every counted game's XP is decided on the server (`server/xp.ts` `grantXp`, the rules in
   core's `xp.ts`, the numbers `XP` in settings.ts) and granted through the ledger (asset kind `xp`, the wallet's `xp` column), once per game
@@ -104,7 +124,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   change never counted as a move. Classic has no boards: no position may come three times among its turns, and it never pays a win (the
   review of #1192: [2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md); its delta review:
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md)). **Still open:** the check stops a record that isn't
-  shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again (payments.md, Open items). A test server's `?xpgame` game keeps the device's move count. Fair play's
+  shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again; so since Dec 3 a solo result
+  pays no coins and its levels wait (`SOLO_PAY`, below). A test server's `?xpgame` game keeps the device's move count. Fair play's
   boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent. A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
 - **Play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the rules in core's `play-coins.ts`
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s
@@ -119,7 +140,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (ranked: 3 tries at once, then the room's retry from its kept ranks; Squads and 50 v 50: held up to `MATCH_SAVE.strictMinutes`). A
   game the code before Nov 25 paid coins for (`ranked:<duel id>:<color>`, a Squads reward's coins leg) pays none again. XP's eligibility, plus none while fair play holds the
   player (review or banned: `held`). Solo (and an online game on one device's word, a Squads squad on its own party's devices' word
-  too): the minutes XP paid under its solo cap, no minimum, no bonus. The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
+  too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays none** (Dec 3,
+  Eric's option 2; `SOLO_PAY` in settings.ts, `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)):
+  every result `POST /api/results` takes (`device`: Solo, a Solo raid, Boss alone, a boss in his home, a tower floor played alone), a
+  Boss Battle party's room (`party`) and a boss raid whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the
+  room's kind, never to `unvouched` in general). Its coins answer `none` with that kind (the strip: "Games on your device don't earn
+  coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins."), so no boost minutes go either;
+  XP, the daily reward and quests as before. `SOLO_PAY.coinsPerDay` and `tokensPerDay` are 0 and only 0 is built (`satisfies 0` fails
+  the typecheck on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
   `GET /api/xp` answers it. Ranked's own coins and Squads' placement coins are gone ([ranked.md](ranked.md), [squads.md](squads.md)).
 - **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; merged, erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
@@ -129,7 +157,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   daily reward naming the game, so a grant tried again on the next XP day (a ranked room's retry, a Squads reward written again) pays
   none and answers the one it paid (Nov 25, the delta review's N1). Every other level reached (2, 4, 6, …; `XP.levelRewardEvery`, since Nov 20's levels of 500) pays a Winter Crate and a crate key
   (`XP.levelCrates`, 2 until Nov 18), every 20th (`XP.bossCrateEvery`, 10 before Nov 20) also a boss crate to pick (`wallets.boss_picks`),
-  once per level (`lvl:<n>:<ledger id>`), every paying level owed at the next counted game (at most 20 a game). The ledger's older
+  once per level (`lvl:<n>:<ledger id>`): a counted game pays the paying levels it reached and `SOLO_PAY.waitingPerGame` (2) owed from
+  before it, lowest first, less what it paid already (a replay pays nothing more; the review of #1204, S2, Dec 3; at most 20 a game).
+  **Levels wait** after a game whose pay rests on one device's word (`SOLO_PAY.levelsWait`, Dec 3): its grant doesn't call `payLevels`, so
+  they stay owed for the games that earn coins, and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read
+  as they stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns coins."
+  (core's `waitLine`), or "within your next N games" when more wait than a game pays (`wait.games`). The ledger's older
   `level:<n>` ops are levels of 1,000: counted as today's by reward, the nth crate and key and the nth pick (`paidLevels`), so none is
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
   (`results.xp_rewards`) and shown on a card once the end screen's sequence ends (`components/RewardBox.tsx`; on the end screen only the crates and keys: the bar shows the level and the rows the quests, Nov 20). Since Nov 22 the card is centered in the crate screens' blue window and pops in as a crate's reveal, the crate and key big with their counts, and waits for you: **OK** (Escape, a tap outside) and **Go to inventory**, which opens your inventory (the shop screen's own Crates, Locker and Shop tabs, `components/InventoryLayer.tsx`) as a layer over the screen you're on: nothing under it unmounts (a Battle Tower run, a party), its Back, Escape or the phone's back gesture return you there, and if that screen moves on, the layer goes with it ([2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)). `PAUSE_REWARDS` grants
@@ -173,7 +206,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   account's session counts for nothing anywhere: `userFromToken` and presence's `cachedUserId` (the town chat's reader, friends online,
   the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
   the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
-  session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
+  session before the closing keeps it for presence until its one-minute cache ends (`CAPACITY.presence.sessionCacheMs`; 10 minutes until Dec 3), as after a sign-out; those are reads, never coins.) It can't reach
   Settings, so the privacy page says it emails support for its data; an admin's **Download data** and **Erase** (the Payments tab and fair
   play's case page, for a closed or banned account; Dec 2) give support the file "Download my data" gives, or erase it as Delete account
   does. Others see a closed account as a deleted one (no profile, in nobody's friends lists or search, off the ladders, "Deleted account"
@@ -229,7 +262,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     `NO_ACCOUNT_DATA`. `account-data.test.ts` fails on a table in neither, from the schema or any `CREATE TABLE` in
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two
     lists first.
-- **Sign-in code records** go an hour after their code was sent (the Worker's 15-minute schedule, `purgeEmailCodes`). A new account is called "Player" until its owner picks
+- **Sign-in code records** go an hour after their code was sent, or a day after the address's first wrong code (the Worker's 15-minute
+  schedule, `purgeEmailCodes`). **Expired sessions** go there too (`purgeSessions`, at most `SIGN_IN.sessionPurgePerRun` a run), and so
+  do **idle guests** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-purges.md)): a guest (no email, no Google; not a test account
+  or a resident) unused `GUEST.idleDays` (90) days is erased as Delete account erases an account (`purgeIdleGuests`: its sessions and device
+  links go, its results stay under `deleted`, a fair-play file only if banned or in review), at most `GUEST.purgePerRun` (100) a run, each
+  batch refused by its guard if the guest came back meanwhile. A new account is called "Player" until its owner picks
   a name (never a Google name or the start of an email).
 - **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
   written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:
@@ -264,7 +302,7 @@ policy's "Friends" entry (`screens/Legal.tsx`) says the same in plain words.
 | `friend_limits` (user_id, kind, window_start, n) | Requests sent today, invites sent this hour (the caps) | A day |
 | `users.allow_invites` | Who may invite you: NULL everyone, "friends", "none" | With the account |
 | `users.hide_online` | 1: online and last seen hidden from everyone | With the account |
-| `users.dnd` | 1: Do Not Disturb (Nov 16): no invites or friend requests reach you | With the account |
+| `users.dnd` | 1: Do Not Disturb (Streamer mode since Dec 3): no invites or friend requests reach you, and join codes show as dots until tapped | With the account |
 
 Nothing else is stored: no friend codes, no chat between friends. The friends page's player search (Nov 11) reads names through an
 index on `users.name` (`users_name`, any case: a prefix is a range, never a scan; `searchPlayers` in `friends.ts`), nothing new kept.
@@ -301,7 +339,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 ## Settings
 
 Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`; the D1 binding `DB`. Rate limits on the API: `CAPACITY.rateLimits` (its
+`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`, `PAUSE_SIGNIN`, `SIGNIN_KEY` (optional), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+(both, or Turnstile stays off); the D1 binding `DB`; the rate limit binding `SIGNIN_LIMIT`. Sign-in codes: `SIGN_IN`. Rate limits on the API: `CAPACITY.rateLimits` (its
 `friends` burst limit); friends' caps and expiries: `FRIENDS`. The age gate: `AGE_GATE` (the minimum age, the years
 offered, how long each answer lasts).
 

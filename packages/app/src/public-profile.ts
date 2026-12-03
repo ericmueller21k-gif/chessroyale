@@ -44,8 +44,14 @@ export function seenLine(p: Pick<PublicProfile, "online" | "hidden" | "lastSeen"
   return { dot: false, text: `Last seen ${when === "Yesterday" ? "yesterday" : when} · ${joined}` };
 }
 
-/** The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). */
-export const levelLine = (level: number | undefined): string => (typeof level === "number" && level >= 1 ? `Level ${level}` : "");
+/**
+ * The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). With their
+ * best Battle Tower floor once they've won one (Dec 3, docs/decisions/2026-12-03-boss-marks.md): "Level 7 · Battle Tower floor 12".
+ */
+export const levelLine = (level: number | undefined, towerBest?: number | null): string => {
+  if (typeof level !== "number" || level < 1) return "";
+  return typeof towerBest === "number" && towerBest >= 1 ? `Level ${level} · Battle Tower floor ${towerBest}` : `Level ${level}`;
+};
 
 /** An icon of their own (a drawing, or an older account's emoji), as opposed to the default pawn: it goes behind their pawn; the default gets the theme's light yellow. */
 export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon && icon !== "♟";

@@ -366,7 +366,7 @@ describe("the page: admins only, its actions from the page only", () => {
     expect((await w.call("/admin/payments", { headers: { authorization: "Bearer test-review-token-0123456789" } }))!.status).toBe(404);
     expect((await w.call(`/admin/payments/account/${yan.id}`, { cookie: yanCookie }))!.status).toBe(404);
     expect((await w.post(yan.id, { action: "refund-all" }, yanCookie))!.status).toBe(404);
-    expect((await w.post(yan.id, { action: "refund-all" }, w.ericCookie, "https://evil.test"))!.status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect(await statusOf(w.sql, "cs_test_yan_1")).toBe("paid");
     expect(w.m.calls).toEqual([]);
     expect(await logOf(w.sql, yan.id)).toEqual([]);
