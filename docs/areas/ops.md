@@ -293,6 +293,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
+- **The session cache** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-session-cache-minute.md)): a Worker instance trusts a
+  session it read for `CAPACITY.presence.sessionCacheMs` (a minute; 10 until Dec 3), so a heartbeat reads D1 about once a minute per
+  player per instance; a sign-out reaches the other instances within it.
 - **Logs** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-no-invocation-logs.md)): Workers Logs keep only our own lines
   (console.log and console.error); Cloudflare's line for every request is off (`observability.logs.invocation_logs: false`), as it may hold
   the player's IP address, which the privacy page says we never keep. A new log line never names an address or a full URL.

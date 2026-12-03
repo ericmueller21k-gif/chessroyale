@@ -1,7 +1,7 @@
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
-import { cachedUserId, firstSighting, forgetToken, inboxOf, markSeen, rememberInbox } from "./presence.ts";
+import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
 import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
@@ -740,7 +740,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await request.json().catch(() => ({}))) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
     await deleteAccount(sql, current, now);
-    if (token) forgetToken(token);
+    forgetUser(current.id);
     if (env.LIVE) {
       await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
         .forgetAccount(current.id)
@@ -1158,8 +1158,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
   const everywhere = path === "/api/auth/logout/everywhere";
   if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
-    if (everywhere && isSignedIn(current)) await endAllSessions(sql, current.id);
-    else if (token) {
+    if (everywhere && isSignedIn(current)) {
+      forgetUser(current.id);
+      await endAllSessions(sql, current.id);
+    } else if (token) {
       forgetToken(token);
       await endSession(sql, token);
     }

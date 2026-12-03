@@ -4871,6 +4871,13 @@ export const CAPACITY = {
     lastSeenWriteMs: 60_000,
     /** Each Worker instance tells the live hub who it has seen at most this often. */
     flushMs: 5_000,
+    /**
+     * How long a Worker instance trusts a session it read (server presence.ts cachedUserId: the heartbeat's presence, the town, the hidden
+     * room's door, friends online), so a heartbeat is usually no D1 read. A sign-out, Sign out everywhere or a deleted account reaches the
+     * other instances within this (the one that did it at once); every action as the account reads D1 and ends at once. 10 minutes until
+     * Dec 3 (the accounts audit): docs/decisions/2026-12-03-session-cache-minute.md.
+     */
+    sessionCacheMs: 60_000,
     /** A lobby tells the live hub about a change at most this often (and at least once a minute while it runs). */
     lobbyReportMs: 2_000,
   },

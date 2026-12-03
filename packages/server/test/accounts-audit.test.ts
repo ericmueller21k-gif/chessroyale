@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
+import { cachedUserId } from "../src/presence.ts";
+import { CAPACITY } from "@chessroyale/core";
 import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
 import { GUEST, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
@@ -402,5 +404,28 @@ describe("section 2: \"We never keep your IP address\"", () => {
   it("Cloudflare's line for every request (which may hold the address, and Google's code in its URL) is off; our own lines stay", () => {
     const c = wranglerConfig();
     for (const o of [c.observability, c.env.staging.observability]) expect(o).toEqual({ enabled: true, logs: { enabled: true, invocation_logs: false } });
+  });
+});
+
+describe("\"Signed out on every device\": the session cache", () => {
+  it("another Worker instance's cached session ends within CAPACITY.presence.sessionCacheMs (a minute, not 10); this one's at once", async () => {
+    const s = await setUp();
+    const here = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "gil@example.com"))!;
+    const me = (await userFromToken(s.sql, here, Date.now()))!;
+    const other = await createSession(s.sql, me.id, Date.now());
+    const t = Date.now();
+    // Another instance read the other device's session a moment ago (its cache: the same module here, so the sign-out is made as that
+    // instance would see it, without this instance's forgetting).
+    expect(await cachedUserId(s.sql, other, t)).toBe(me.id);
+    await s.sql.run("DELETE FROM sessions WHERE user_id = ?", me.id);
+    expect(await cachedUserId(s.sql, other, t + CAPACITY.presence.sessionCacheMs - 1)).toBe(me.id);
+    expect(await cachedUserId(s.sql, other, t + CAPACITY.presence.sessionCacheMs + 1)).toBeNull();
+    expect(CAPACITY.presence.sessionCacheMs).toBeLessThanOrEqual(60_000);
+    // On the instance that signs out everywhere, every cached session of the account goes at once.
+    const third = await createSession(s.sql, me.id, Date.now());
+    const fresh = await createSession(s.sql, me.id, Date.now());
+    expect(await cachedUserId(s.sql, third, Date.now())).toBe(me.id);
+    expect((await s.call("/api/auth/logout/everywhere", { method: "POST", cookie: `hc_session=${fresh}` })).status).toBe(200);
+    expect(await cachedUserId(s.sql, third, Date.now())).toBeNull();
   });
 });

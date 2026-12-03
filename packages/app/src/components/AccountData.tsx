@@ -51,7 +51,8 @@ export function AccountData() {
           <strong id="fd-delete-title">Delete your account?</strong>
           <p>
             Everything about you goes: your profile, name and icon, sign-in, items, coins, friends, reports and chat lines. You're
-            signed out on every device, and this device's settings reset.
+            signed out on every device within a minute, though a game already under way on another device plays to its end. This device's
+            settings reset.
           </p>
           <p>
             Your match results stay, without your name, so the game's numbers stay right. If fair play has banned your account or

@@ -169,7 +169,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   account's session counts for nothing anywhere: `userFromToken` and presence's `cachedUserId` (the town chat's reader, friends online,
   the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
   the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
-  session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
+  session before the closing keeps it for presence until its one-minute cache ends (`CAPACITY.presence.sessionCacheMs`; 10 minutes until Dec 3), as after a sign-out; those are reads, never coins.) It can't reach
   Settings, so the privacy page says it emails support for its data; an admin's **Download data** and **Erase** (the Payments tab and fair
   play's case page, for a closed or banned account; Dec 2) give support the file "Download my data" gives, or erase it as Delete account
   does. Others see a closed account as a deleted one (no profile, in nobody's friends lists or search, off the ladders, "Deleted account"
