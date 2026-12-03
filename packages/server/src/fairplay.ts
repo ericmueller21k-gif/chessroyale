@@ -25,6 +25,7 @@ import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import type { HeldLine } from "./chat-report.ts";
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
@@ -611,11 +612,11 @@ export async function decide(
     // (A resident's, residents.ts: no automatic source opens or moves one.)
     if (user.resident === 1) return { ok: false, status: 409, message: "a resident's case is for a person" };
     if ((await latestAppeal(sql, userId))?.status === "open") return { ok: false, status: 409, message: "this player has an open appeal: a person decides" };
-    // (A reported town chat line is for a moderator to read: the reviewer never clears a case with one newer than a
-    // person's last decision on it; its own decisions, a "review" say, don't count.)
+    // (A reported town chat line, or a chat report's lines, is for a moderator to read: the reviewer never clears a case with one newer
+    // than a person's last decision on it; its own decisions, a "review" say, don't count.)
     if (status === "cleared") {
       const person = (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM fairplay_log WHERE user_id = ? AND by LIKE 'admin:%'", userId))?.at ?? 0;
-      if (await sql.first("SELECT id FROM reports WHERE target = ? AND reason = ? AND at > ?", userId, FAIRPLAY.reports.chatReason, person))
+      if (await sql.first("SELECT id FROM reports WHERE target = ? AND reason IN (?, ?) AND at > ?", userId, FAIRPLAY.reports.chatReason, FAIRPLAY.reports.typedReason, person))
         return { ok: false, status: 409, message: "a reported chat line is for a person to read" };
     }
   }
@@ -699,13 +700,25 @@ export const LINE_GONE = "That message has gone from the chat. You can still rep
  * person to read. One per reporter, player and match (`match`: the lobby code when made in a match); outside a match
  * one per player a day; FAIRPLAY.reports.perDay a day per reporter. A report of a line in the town's chat (`line`, read
  * from the room by the caller: the reporter never supplies the words) is one per line, and keeps the line's text and
- * time with the report for the moderator, as long as the report is kept.
+ * time with the report for the moderator, as long as the report is kept. A chat report (FAIRPLAY.reports.typedReason, the
+ * profile sheet's) keeps the reported player's typed lines the server held (`held`, read once the report is sure to be kept:
+ * chat-report.ts heldLines; none is an empty list), and is counted apart from the other reasons, so a report for cheating doesn't
+ * use up the one for chat.
  *
  * Reports never ban anyone. Every report opens a watch case (the player's matches are then kept as evidence), and
  * cheating reports from enough different signed-in accounts within a week put the player in review (fewer for a new
  * account). A guest's report is stored and read, but doesn't count toward a review.
  */
-export async function reportPlayer(sql: Sql, reporter: User, target: unknown, reason: unknown, match: unknown, now: number, line?: ReportedLine | null): Promise<ReportOutcome> {
+export async function reportPlayer(
+  sql: Sql,
+  reporter: User,
+  target: unknown,
+  reason: unknown,
+  match: unknown,
+  now: number,
+  line?: ReportedLine | null,
+  held?: (() => Promise<readonly HeldLine[]>) | null,
+): Promise<ReportOutcome> {
   const about = typeof target === "string" && target !== reporter.id ? await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE id = ?", target) : null;
   if (typeof target !== "string" || !about) return { ok: false, message: "No such player." };
   // (A resident's report never counts (residents.ts): nothing stored, nothing raised. The program never sends one; this is the lock.)
@@ -719,17 +732,21 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
   if (!why) return { ok: false, message: "Pick a reason." };
   if (chat && !line) return { ok: false, message: LINE_GONE };
   const code = !chat && typeof match === "string" && /^[A-Z2-9]{5}$/.test(match) ? match : null;
-  // (One report per line; otherwise one per player and match, or per player a day outside a match.)
+  const typed = why === FAIRPLAY.reports.typedReason;
+  // (One report per line; otherwise one per player and match, or per player a day outside a match: a chat report and the rest each.)
+  const kind = typed ? "reason = ?" : "reason != ?";
   const dup = chat
     ? await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND line_at = ?", reporter.id, target, line!.at)
     : code
-      ? await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND match = ?", reporter.id, target, code)
-      : await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ?", reporter.id, target, now - DAY);
+      ? await sql.first(`SELECT id FROM reports WHERE reporter = ? AND target = ? AND match = ? AND ${kind}`, reporter.id, target, code, FAIRPLAY.reports.typedReason)
+      : await sql.first(`SELECT id FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ? AND ${kind}`, reporter.id, target, now - DAY, FAIRPLAY.reports.typedReason);
   if (dup) return { ok: true, already: true };
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
   if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: "That's a lot of reports today. Try again tomorrow." };
+  // (A chat report's lines are read from the rooms only now, for a report that will be kept.)
+  const lines = typed ? ((await held?.().catch(() => [])) ?? []) : null;
   await sql.run(
-    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     reporter.id,
     target,
     why,
@@ -737,6 +754,7 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
     code,
     chat ? line!.text : null,
     chat ? line!.at : null,
+    lines ? JSON.stringify(lines.map((l) => ({ text: l.text, at: l.at, where: l.where, ...(l.n !== undefined ? { n: l.n } : {}) }))) : null,
   );
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };

@@ -5887,7 +5887,16 @@ export const FAIRPLAY = {
   },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
-    reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,
+    reasons: ["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"] as const,
+    /**
+     * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
+     * player's typed lines it still holds in the rooms the reporter reads (the global chat, the town's, and the match the profile was
+     * opened in), never words from the reporter. At most `typedLines` of them, none older than `typedWindowMs`. Only signed-in
+     * players on a device not marked too young may use it (those who may type). docs/decisions/2026-12-03-chat-report.md.
+     */
+    typedReason: "Something they typed in chat",
+    typedLines: 10,
+    typedWindowMs: 30 * 60_000,
     /**
      * A report from a line in the town square's chat (its menu's Report): it carries the line's text and time, which the
      * server reads from the room itself. Not one of the profile sheet's buttons: a report of a line needs the line.

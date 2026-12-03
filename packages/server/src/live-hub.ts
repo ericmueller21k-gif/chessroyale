@@ -236,6 +236,30 @@ export class LiveHub extends DurableObject<Env> {
     if (this.chat.dropLines(id)) await this.saveChat();
   }
 
+  /**
+   * A moderator takes one line out of the global chat (fair play's review page, admin.ts): it leaves the chat, and every reader's app
+   * drops it (its number in the chat's `gone`). Whether it was there.
+   */
+  async chatRemove(n: number, room?: string | null): Promise<boolean> {
+    const chat = room ? this.chatTest(room) : this.chat;
+    const removed = chat.remove(n);
+    if (removed && !room) await this.saveChat();
+    return removed;
+  }
+
+  /**
+   * A chat report's lines (chat-report.ts): the reported account's typed lines this hub still holds from `since` on, in the global chat
+   * (`global`: a test's own room, or the one chat) and the town's (`town`: its room's key). The server's copy, never the reporter's words.
+   */
+  async reportLines(target: string, since: number, rooms: { global?: string | null; town?: string | null } = {}): Promise<{ global: { n: number; at: number; text: string }[]; town: { at: number; text: string }[] }> {
+    countCall("hub.reportLines");
+    const now = Date.now();
+    const chat = rooms.global ? this.chatTest(rooms.global) : this.chat;
+    const global = chat.typedSince(target, since, now).map((l) => ({ n: l.n, at: l.at, text: l.text! }));
+    const town = rooms.town === null ? [] : this.townIn(rooms.town ?? TOWN_CHAT_ROOM).snapshot(now).lines.filter((l) => l.from === target && !l.sys && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
+    return { global, town };
+  }
+
   /** The chat room `room` (created on first use): the town's own, or a test's. */
   private townIn(room: string): TownChat {
     let t = this.towns.get(room);

@@ -179,6 +179,11 @@ interface ChatRecord {
   blocked?: Record<string, ChatBlock>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, and when each last typed. */
   typed?: TypedSeats;
+  /**
+   * The account of each seat that typed (Dec 3): a chat report reads a player's typed lines by account (typedLinesFor), and a seat that
+   * left the queue loses its place in `accounts`. Server-side only; gone with the lobby.
+   */
+  typedBy?: Record<string, string>;
 }
 
 export interface Human {
@@ -4980,6 +4985,8 @@ export class LobbyCore {
       const t = typedSay((c.typed ??= {}), playerId, this.chatKey(playerId), text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
       const toAll = !this.chatInLobby() && to === "all";
+      const uid = this.r.accounts?.[playerId];
+      if (uid && c.typedBy?.[playerId] !== uid) c.typedBy = { ...c.typedBy, [playerId]: uid };
       return this.chatPost({ ...this.chatLine(playerId, "", toAll ? "all" : "team", now), text: t.text });
     }
     const line = chatSay(say);
@@ -4994,6 +5001,23 @@ export class LobbyCore {
     if (!check.ok) return refuse(check.limit, check.retryAt);
     c.sent[key] = chatSent(sent, line.id, now);
     this.chatPost(this.chatLine(playerId, line.id, toAll ? "all" : "team", now));
+  }
+
+  /**
+   * A chat report's lines from this match (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` that reached
+   * account `reporter`'s channel (the lobby's, everyone's, or the reporter's team's). Nothing when the reporter has no seat here: only
+   * someone in the match can attach its words. The server's copy, never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const c = this.r.chat;
+    if (!c || target === reporter) return [];
+    const seat = Object.entries(this.r.accounts ?? {}).find(([, uid]) => uid === reporter)?.[0];
+    if (!seat) return [];
+    const side = this.chatSide(seat);
+    return c.lines
+      .filter((l) => typeof l.text === "string" && l.at >= since && (c.typedBy?.[l.from] ?? this.r.accounts?.[l.from]) === target)
+      .filter((l) => l.lobby || l.to === "all" || l.team === null || l.team === side)
+      .map((l) => ({ at: l.at, text: l.text! }));
   }
 
   /** A player's chat ban in force now (chat moderation: chatStanding), if any. */

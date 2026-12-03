@@ -505,6 +505,12 @@ export class Lobby extends DurableObject<Env> {
     return true;
   }
 
+  /** A chat report's lines from this match (LobbyCore.typedLinesFor; read only, nothing stored): none once it has closed. */
+  async reportLines(target: string, reporter: string, since: number): Promise<{ at: number; text: string }[]> {
+    if (!this.record || (await this.closeIfDue())) return [];
+    return this.core(this.record.code).typedLinesFor(target, reporter, since);
+  }
+
   /**
    * Whether this room still holds a Battle Tower party's floor `fight` (its result written or waiting to be): false once it has closed,
    * or its code is another room's now (tower.ts settleStale lets such a floor go, free).

@@ -193,6 +193,8 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,
   // Errors (the app's and the server's), one row per kind of error per hour, and the feedback sheet's reports: bugs,
@@ -288,6 +290,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // room (never from the reporter), so a moderator sees what was said. Kept as the report is.
   { table: "reports", column: "line", type: "TEXT" },
   { table: "reports", column: "line_at", type: "INTEGER" },
+  // A chat report (Dec 3, FAIRPLAY.reports.typedReason; chat-report.ts): the reported player's typed lines the server held, JSON
+  // [{text, at, where, n?}] ("[]": none held), from the rooms' memory (never from the reporter). Kept as the report is. NULL otherwise.
+  { table: "reports", column: "lines", type: "TEXT" },
   // Fair play's deep re-check (fairplay-deep.ts): 1 while a match waits for it, and 1 once its counted moves have all
   // been searched again.
   { table: "fairplay_matches", column: "deep_queued", type: "INTEGER" },

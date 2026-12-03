@@ -64,6 +64,11 @@ export interface GlobalChatSnapshot {
   n: number;
   /** The lines kept, oldest first. */
   lines: GlobalLine[];
+  /**
+   * Lines taken out (a moderator's Remove, a name reset, a deleted account), by number: the newest GLOBAL_CHAT.keep, so every app
+   * drops one it already shows. Absent when none.
+   */
+  gone?: number[];
 }
 
 export type GlobalChatOptions = { [K in keyof typeof GLOBAL_CHAT]: (typeof GLOBAL_CHAT)[K] extends number ? number : (typeof GLOBAL_CHAT)[K] } & { bots: boolean; typed?: boolean };
@@ -98,6 +103,8 @@ const isDrawing = (icon: string | null | undefined): boolean => !!icon && icon.s
 export class GlobalChat {
   private kept: GlobalLine[] = [];
   private n = 0;
+  /** Lines taken out, by number (the newest `keep`): every reader's app drops them (GlobalChatSnapshot.gone). */
+  private gone: number[] = [];
   /** Drawn icons of the lines kept, by key. */
   private drawn = new Map<string, string>();
   /** When each account last posted (only those inside the gap are kept). */
@@ -118,11 +125,12 @@ export class GlobalChat {
     if (!saved || !Array.isArray(saved.lines)) return;
     this.kept = saved.lines.slice(-this.o.keep);
     this.n = Math.max(saved.n || 0, this.kept.at(-1)?.n ?? 0);
+    this.gone = Array.isArray(saved.gone) ? saved.gone.filter((g) => typeof g === "number").slice(-this.o.keep) : [];
   }
 
-  /** What to store: the count and the lines. */
+  /** What to store: the count, the lines and those taken out. */
   saved(): GlobalChatSnapshot {
-    return { n: this.n, lines: this.kept };
+    return { n: this.n, lines: this.kept, ...(this.gone.length ? { gone: this.gone } : {}) };
   }
 
   /**
@@ -132,7 +140,7 @@ export class GlobalChat {
   snapshot(now: number): GlobalChatSnapshot {
     const shown = this.kept.filter((l) => l.at <= now);
     const waiting = this.kept.find((l) => l.at > now);
-    return { n: waiting ? waiting.n - 1 : this.n, lines: shown.filter((l) => now - l.at <= this.o.maxAgeMs) };
+    return { n: waiting ? waiting.n - 1 : this.n, lines: shown.filter((l) => now - l.at <= this.o.maxAgeMs), ...(this.gone.length ? { gone: this.gone.slice() } : {}) };
   }
 
   /** When this account may post again (now or later). */
@@ -221,6 +229,27 @@ export class GlobalChat {
     return this.kept.filter((l) => l.from === accountId && !l.bot);
   }
 
+  /**
+   * A player's typed lines shown since `since` (a chat report attaches them, chat-report.ts): the server's copy, never the reporter's.
+   * Lines still waiting in line haven't shown, so they aren't in it.
+   */
+  typedSince(accountId: string, since: number, now: number): GlobalLine[] {
+    return this.kept.filter((l) => l.from === accountId && !l.bot && typeof l.text === "string" && l.at >= since && l.at <= now);
+  }
+
+  /** A moderator takes one line out (fair play's review page): it leaves the chat, and every reader's app drops it. Whether it was there. */
+  remove(n: number): boolean {
+    const before = this.kept.length;
+    this.kept = this.kept.filter((l) => l.n !== n);
+    if (this.kept.length === before) return false;
+    this.markGone([n]);
+    return true;
+  }
+
+  private markGone(ns: number[]) {
+    this.gone = [...this.gone, ...ns].slice(-this.o.keep);
+  }
+
   /** A deleted account: its lines leave the chat (their drawn icons with them, by unusedIcons). Whether any did. */
   forgetAccount(accountId: string): boolean {
     this.lastPost.delete(accountId);
@@ -229,9 +258,11 @@ export class GlobalChat {
 
   /** A player's lines leave the chat (a moderator reset their name and icon); their wait to post again stays. Whether any did. */
   dropLines(accountId: string): boolean {
-    const before = this.kept.length;
+    const mine = this.kept.filter((l) => l.from === accountId && !l.bot).map((l) => l.n);
+    if (!mine.length) return false;
     this.kept = this.kept.filter((l) => l.from !== accountId || !!l.bot);
-    return this.kept.length !== before;
+    this.markGone(mine);
+    return true;
   }
 
   /** A drawn icon by its key (one on a line still kept). */
@@ -264,8 +295,12 @@ export class GlobalChat {
   }
 }
 
-/** The lines after `since` (all of them if `since` is ahead of the server's count: it was reset). */
-export function linesSince(snap: GlobalChatSnapshot, since: number): { n: number; lines: GlobalLine[]; reset?: true } {
-  if (!(since >= 0) || since > snap.n) return { n: snap.n, lines: snap.lines, reset: true };
-  return { n: snap.n, lines: snap.lines.filter((l) => l.n > since) };
+/**
+ * The lines after `since` (all of them if `since` is ahead of the server's count: it was reset), and the numbers of lines taken out
+ * (`gone`), so an app drops one it already shows.
+ */
+export function linesSince(snap: GlobalChatSnapshot, since: number): { n: number; lines: GlobalLine[]; reset?: true; gone?: number[] } {
+  const gone = snap.gone?.length ? { gone: snap.gone } : {};
+  if (!(since >= 0) || since > snap.n) return { n: snap.n, lines: snap.lines, reset: true, ...gone };
+  return { n: snap.n, lines: snap.lines.filter((l) => l.n > since), ...gone };
 }

@@ -25,6 +25,7 @@ import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./g
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
 import { enterOnly } from "./town-chat.ts";
+import { heldLines, matchLinesFrom, type ChatReportEnv } from "./chat-report.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
@@ -974,13 +975,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/report {target, reason, match?}: a report about a player (a profile's Report button; `match`: the lobby
   // code when made during a match). One per player per match (outside a match, one a day); see fairplay.ts.
   if (path === "/api/report" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown; chatroom?: unknown };
     // A line of the town's chat (`line`: its number): the words are read from the room, never taken from the request; only
-    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke).
+    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke). A chat report
+    // (the profile sheet's typedReason) likewise: for someone who may type, and its lines come from the rooms (chat-report.ts).
     const chatReport = b.reason === FAIRPLAY.reports.chatReason;
-    if (chatReport && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
-    const line = chatReport && env.LIVE ? await reportedLine(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), b.line, b.target, chatRoomOf(b.townroom, (env as AdminEnv).TEST_SWITCHES === "1")) : null;
-    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line);
+    const typedReport = b.reason === FAIRPLAY.reports.typedReason;
+    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
+    const tests = (env as AdminEnv).TEST_SWITCHES === "1";
+    const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
+    const line = chatReport && hub ? await reportedLine(hub, b.line, b.target, chatRoomOf(b.townroom, tests)) : null;
+    const code = typeof b.match === "string" && /^[A-Z2-9]{5}$/.test(b.match) ? b.match : null;
+    const held =
+      typedReport && typeof b.target === "string"
+        ? () => heldLines({ hub, rooms: { global: globalRoomOf(b.chatroom, tests), town: chatRoomOf(b.townroom, tests) }, match: matchLinesFrom(env as AccountEnv & ChatReportEnv) }, b.target as string, current.id, code, now)
+        : null;
+    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line, held);
     if (!r.ok) return json({ message: r.message }, 400);
     const already = typeof b.match === "string" ? "You've already reported this player in this match." : "You've already reported this player today.";
     return json({ ok: true, ...(r.already ? { already: true } : {}), message: r.already ? already : REPORT_THANKS });

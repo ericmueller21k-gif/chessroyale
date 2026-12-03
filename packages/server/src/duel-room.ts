@@ -564,6 +564,17 @@ export class DuelCore {
   }
 
   /**
+   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since`, when
+   * `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy, never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const p = this.r.players;
+    const c = p.w.uid === target && p.b.uid === reporter ? "w" : p.b.uid === target && p.w.uid === reporter ? "b" : null;
+    if (!c) return [];
+    return this.r.chat.lines.filter((l) => l.from === c && typeof l.text === "string" && l.at >= since).map((l) => ({ at: l.at, text: l.text! }));
+  }
+
+  /**
    * A line from a player: only known lines they own, within the limits (QUICK_CHAT: one every 3 s, 5 in 30 s, no
    * repeats), and never from a player with a chat ban in force. There are no teams in a 1 v 1, so every line goes to
    * both (as the lobby's chat before a match).
