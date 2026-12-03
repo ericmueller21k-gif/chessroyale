@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, JUDGES, RANKING, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, RANKING, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
 import { drawJudges, measuredNps, type JudgeCandidate } from "../src/judges.ts";
@@ -665,4 +665,193 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
     expect(Object.keys(L.core.record.unaudited!).sort()).toEqual([honestJudge, referee].sort());
     expect(L.core.record.judges!.devices[liar!]!.strikes).toBe(1);
   });
+});
+
+describe("the delta review 3 of #1194: the engine container's 8 moves, a refused request, a failed verdict with a third device out", () => {
+  /** Whether a board is a flat lie's: every move scored the same. */
+  const isFlat = (b: { bestExpected: number; expectedAfter: Record<string, number> }) => Object.values(b.expectedAfter).every((x) => Math.abs(x - b.bestExpected) < 1e-9);
+
+  it("E1 (M1): 6 phones in timed rounds, everyone picking the best (and one bystander the 10th best): audits over 8 moves go in groups the container takes and are made; no rest, nobody marked, the match vouched", async () => {
+    for (const outlier of [false, true]) {
+      const L = ringMatch({ k: 6, bystanders: 1, timed: true, pick: (best, id) => (outlier && id === "p7" ? best[Math.min(9, best.length - 1)]! : best[0]!) });
+      const start = L.now;
+      while (L.now - start < 14 * 60_000 && L.core.record.phase !== "results") {
+        await L.playOn(2_000);
+        L.serve();
+        expect(L.core.record.judges?.restUntil).toBeUndefined();
+      }
+      const audits = L.sent.filter((x) => /^(audit|owed):/.test(x.id));
+      console.log(`E1${outlier ? " (one outlier)" : ""}: requests ${L.sent.length}, audits ${audits.length}, moves ${JSON.stringify(audits.map((x) => x.moves))}, in groups ${JSON.stringify(audits.map((x) => x.groups))}`);
+      expect(audits.length).toBeGreaterThan(2);
+      if (outlier) expect(audits.some((x) => x.groups.length > 1)).toBe(true);
+      for (const x of L.sent) for (const g of x.groups) expect(g).toBeLessThanOrEqual(ENGINE_SERVER.movesMax);
+      expect(L.core.record.judges!.stats).toMatchObject({ auditMissed: 0, serverFailed: 0 });
+      if (L.core.record.phase !== "results") L.finish();
+      expect(L.core.record.unaudited).toBeUndefined();
+      expect(L.core.record.unvouched).toBeUndefined();
+    }
+  }, 60_000);
+
+  it("E2 (M1): one answer padded with every legal move can't switch the checks off: its audit asks only the moves the job decides, and audits go on being made", async () => {
+    const L = ringMatch({ k: 2, bystanders: 1, timed: true, judges: { auditShare: 1 }, pick: (best) => best[0]! });
+    let legal = 0;
+    // (Both judges list every legal move, with honest numbers: they agree, and nobody is struck.)
+    await L.judgeNext([], (r) => {
+      const fen = Object.values(L.core.record.judges!.tasks!)[0]!.job.fen;
+      const named = new Set([...r.top, ...r.extra].map((m) => m.move));
+      legal = legalMoves(fen).length;
+      return { ...r, extra: [...r.extra, ...legalMoves(fen).filter((m) => !named.has(m)).map((move) => ({ move, expected: truth(fen, move) }))] };
+    });
+    const [audit] = L.serverAsks;
+    expect(audit!.id).toMatch(/^audit:/);
+    expect(new Set(audit!.moves).size).toBeLessThan(legal);
+    L.serve();
+    const start = L.now;
+    while (L.now - start < 20 * 60_000 && L.core.record.phase !== "results") {
+      await L.playOn(2_000);
+      L.serve();
+    }
+    const made = L.sent.filter((x) => /^(audit|owed):/.test(x.id)).length;
+    console.log(`E2: after one padded answer (${legal} legal moves, its audit ${new Set(audit!.moves).size}), audits made in 20 minutes ${made}`);
+    expect(made).toBeGreaterThan(5);
+    expect(L.core.record.judges!.restUntil).toBeUndefined();
+    expect(L.core.record.judges!.stats).toMatchObject({ auditMissed: 0, auditFailed: 0, strikes: 0 });
+    expect(L.core.record.unvouched).toBeUndefined();
+  }, 60_000);
+
+  it("E3 (M2): a padded, lying answer from a device reporting the top speed, in a dispute: the engine server's verdict decides, the liar is struck, and the honest partner and third device are unmarked", async () => {
+    const L = ringMatch({ k: 3, bystanders: 1, timed: true, pick: (best) => best[0]! });
+    L.core.message("p1", { t: "speed", nps: 50_000_000 });
+    let lieJob: string | undefined;
+    /** p1, the modified app: every legal move listed, each scored as the best. */
+    const lie = (r: JudgeReport, judge: string): JudgeReport => {
+      if (judge !== "p1") return r;
+      const t = Object.values(L.core.record.judges!.tasks!).find((x) => x.judges.includes("p1"))!;
+      lieJob = t.job.id;
+      const best = Math.max(...r.top.map((m) => m.expected));
+      return { ...r, top: r.top.map((m) => ({ ...m, expected: best })), extra: legalMoves(t.job.fen).filter((m) => !r.top.some((x) => x.move === m)).map((move) => ({ move, expected: best })) };
+    };
+    for (let i = 0; i < 10 && !lieJob; i++) {
+      await L.judgeNext([], lie);
+      if (!lieJob) L.serve();
+    }
+    const t = L.core.record.judges!.tasks![lieJob!]!;
+    const partner = t.judges.find((j) => j !== "p1")!;
+    expect(t.server?.kind).toBe("verdict");
+    L.serve();
+    const rec = L.core.record;
+    expect(t.done?.how).toBe("verdict");
+    expect(isFlat(t.done!.board)).toBe(false);
+    // (With a third device on it, its answer says who's to blame.)
+    await L.answerLate(t.refereeBy!);
+    expect(rec.judges!.devices.p1!.strikes).toBe(1);
+    expect(rec.judges!.devices[partner]!.strikes).toBe(0);
+    for (const id of [partner, t.refereeBy!]) expect(unauditedFor(rec, id)).toBeUndefined();
+    expect(rec.unvouched).toBeUndefined();
+  });
+
+  it("M2: a verdict with no answer, or rejected, while the third device is still out: it settles the job two of three in its window, the liar struck, nobody marked", async () => {
+    for (const mode of ["none", "rejected"] as const) {
+      const L = ringMatch({ k: 3, judges: { auditShare: 0 } });
+      let liar: string | undefined;
+      const [job] = await L.judgeNext((judges) => {
+        liar = judges[0];
+        return [];
+      }, (r, judge) => (judge === liar ? flat(r) : r));
+      const t = L.core.record.judges!.tasks![job!.id]!;
+      const honestJudge = job!.judges.find((j) => j !== liar)!;
+      expect(t.server?.kind).toBe("verdict");
+      L.serve(mode);
+      // (Before, the fallback came at once, before the third device had searched.)
+      expect(t.server?.kind).toBe("referee");
+      expect(L.core.record.judges!.stats.fallback).toBe(0);
+      await L.answerLate(t.refereeBy!);
+      L.serve();
+      const rec = L.core.record;
+      expect(rec.judges!.stats).toMatchObject({ majority: 1, fallback: 0 });
+      expect(isFlat(t.done!.board)).toBe(false);
+      expect(rec.judges!.devices[liar!]!.strikes).toBe(1);
+      for (const id of [honestJudge, t.refereeBy!]) expect(unauditedFor(rec, id)).toBeUndefined();
+      expect(rec.unvouched).toBeUndefined();
+      // (A rejection is no blip: no rest. No answer rests the server, as before.)
+      if (mode === "rejected") expect(rec.judges!.restUntil).toBeUndefined();
+      else expect(rec.judges!.restUntil).toBeGreaterThan(L.now);
+    }
+  });
+
+  it("M2: a dispute with no verdict and no second opinion in time: the fallback's pick is the judges' random draw, whatever speed a device reports", async () => {
+    const picks: string[] = [];
+    let liarWins = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      for (const nps of [50_000_000, 10_000]) {
+        const L = ringMatch({ k: 3, judgeSeed: seed });
+        let liar: string | undefined;
+        const [job] = await L.judgeNext((judges) => {
+          liar = judges[0];
+          return [];
+        }, (r, judge) => (judge === liar ? flat(r) : r));
+        L.core.message(liar!, { t: "speed", nps });
+        const t = L.core.record.judges!.tasks![job!.id]!;
+        L.serve("none");
+        L.advance(JUDGES.refereeWaitMs + 100);
+        expect(L.core.record.judges!.stats.fallback).toBe(1);
+        const won = isFlat(t.done!.board);
+        if (nps === 10_000) expect(won ? liar : "honest").toBe(picks.at(-1));
+        else {
+          picks.push(won ? liar! : "honest");
+          if (won) liarWins++;
+        }
+      }
+    }
+    // (Before, the device reporting the higher speed won every time.)
+    expect(liarWins).toBeGreaterThan(0);
+    expect(liarWins).toBeLessThan(8);
+  });
+
+  it("M1: a request the container rejects (its 400) fails that job closed at once, with no rest and nothing owed; an owed audit rejected fails closed and the next is asked at once", async () => {
+    const L = ringMatch({ k: 2, judges: { auditShare: 1 } });
+    await L.judgeNext();
+    expect(L.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["audit"]);
+    L.serve("rejected");
+    expect(L.core.record.judges!.restUntil).toBeUndefined();
+    expect(L.core.record.judges!.owed ?? {}).toEqual({});
+    for (const id of ["p1", "p2"]) expect(unauditedFor(L.core.record, id)).toMatch(/can't search their job/);
+    // An owed audit: a blip rests the server, two audits are owed, the first is asked after the rest and rejected.
+    const M = ringMatch({ k: 2, judges: { auditShare: 1 } });
+    await M.judgeNext();
+    M.serve("none");
+    await M.judgeNext();
+    expect(Object.keys(M.core.record.judges!.owed!)).toHaveLength(2);
+    for (let i = 0; i < 1_000 && !M.serverAsks.length; i++) await M.playOn(500);
+    const [first] = M.serverAsks.map((q) => q.id);
+    expect(first).toMatch(/^owed:/);
+    M.serve("rejected");
+    expect(M.core.record.judges!.restUntil).toBeLessThanOrEqual(M.now);
+    for (const id of ["p1", "p2"]) expect(unauditedFor(M.core.record, id)).toMatch(/can't search their job/);
+    expect(M.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["owed"]);
+    expect(M.serverAsks[0]!.id).not.toBe(first);
+  });
+
+  it("M1: an owed audit is asked at most JUDGES.owedTries times with no answer, then fails closed for its pair alone, and those behind it are made", async () => {
+    const L = ringMatch({ k: 4, bystanders: 1, judges: { auditShare: 1 } });
+    await L.judgeNext();
+    const [audit] = L.serverAsks;
+    const stuck = audit!.id.replace(/^audit:/, "owed:");
+    const pair = Object.values(L.core.record.judges!.tasks!)[0]!.judges;
+    L.serve("none");
+    const asked: string[] = [];
+    const start = L.now;
+    while (L.now - start < 25 * 60_000 && L.core.record.phase !== "results") {
+      await L.playOn(2_000);
+      asked.push(...L.serverAsks.filter((q) => q.id.startsWith("owed:")).map((q) => q.id));
+      L.serve((q) => (q.id === stuck ? "none" : "honest"));
+    }
+    const rec = L.core.record;
+    console.log(`owed tries: ${stuck} asked ${asked.filter((x) => x === stuck).length} times; other owed audits made ${asked.filter((x) => x !== stuck).length}; marked ${JSON.stringify(Object.keys(rec.unaudited ?? {}))}`);
+    expect(asked.filter((x) => x === stuck)).toHaveLength(JUDGES.owedTries);
+    expect(asked.filter((x) => x !== stuck).length).toBeGreaterThan(0);
+    expect(rec.judges!.owed ?? {}).toEqual({});
+    expect(Object.keys(rec.unaudited ?? {}).sort()).toEqual([...pair].sort());
+    for (const id of pair) expect(unauditedFor(rec, id)).toMatch(/owed audit \(2 tries\)/);
+  }, 60_000);
 });
