@@ -57,8 +57,9 @@ const D = FAIRPLAY.duel;
 // READ_BARS=one/two/run reads at other bars (the fast path's one game and two in a row, the run's review), for this process only: what a
 // proposed bar would catch. Every number the read writes is then at those bars.
 if (process.env.READ_BARS) {
-  const bars = process.env.READ_BARS.split("/").map(Number);
-  if (bars.length !== 3 || !bars.every(Number.isFinite)) throw new Error(`READ_BARS is one/two/run, three numbers: ${process.env.READ_BARS}`);
+  const fields = process.env.READ_BARS.split("/");
+  const bars = fields.map(Number);
+  if (fields.length !== 3 || !fields.every((f) => /^\d+(\.\d+)?$/.test(f)) || !bars.every((b) => b > 0)) throw new Error(`READ_BARS is one/two/run, three numbers: ${process.env.READ_BARS}`);
   const [one, two, review] = bars as [number, number, number];
   Object.assign(D.fast as { one: number; two: number }, { one, two });
   Object.assign(D.levels as { review: number }, { review });
@@ -848,9 +849,11 @@ function readOne(set: SetName, list: Stored[], lab: Record<string, Label>, plant
   return rec;
 }
 
-/** `read <tag>`: every complete player-set read. READ_PART=i/n reads a fixed nth of the players (by a hash) into read-<tag>.p<i>.json, one process a core; `tables <tag>` joins the parts. */
+/** `read <tag>`: every complete player-set read. READ_PART=i/n reads a fixed nth of the players (by a hash) into read-<tag>.p<i>of<n>.json, one process a core; `tables <tag>` joins the parts. */
 function read(tag: string): void {
-  const [pi, pn] = (process.env.READ_PART ?? "0/1").split("/").map(Number) as [number, number];
+  const part = /^(\d+)\/(\d+)$/.exec(process.env.READ_PART ?? "0/1");
+  const [pi, pn] = part ? [Number(part[1]), Number(part[2])] : [NaN, NaN];
+  if (!(pn >= 1 && pi < pn)) throw new Error(`READ_PART is i/n, whole numbers with 0 ≤ i < n: ${process.env.READ_PART}`);
   const lab = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, Label>;
   const expect = JSON.parse(readFileSync(DIR + "expect.json", "utf8")) as Record<string, number>;
   const recs: Rec[] = [];
@@ -894,12 +897,18 @@ function read(tag: string): void {
 function readRecs(tag: string): Rec[] {
   const at = (f: string) => statSync(DIR + f).mtimeMs;
   const whole = existsSync(DIR + `read-${tag}.json`) ? [`read-${tag}.json`] : [];
-  const bySplit = new Map<number, string[]>();
+  // Each split's parts by index; a split is whole only with exactly the indices 0 to n−1 (a stray p5of3 or a missing p0 isn't).
+  const bySplit = new Map<number, Map<number, string>>();
   for (const f of readdirSync(DIR)) {
     const m = new RegExp(`^read-${tag}\\.p(\\d+)of(\\d+)\\.json$`).exec(f);
-    if (m) bySplit.set(Number(m[2]), [...(bySplit.get(Number(m[2])) ?? []), f]);
+    if (!m) continue;
+    const n = Number(m[2]);
+    if (!bySplit.has(n)) bySplit.set(n, new Map());
+    bySplit.get(n)!.set(Number(m[1]), f);
   }
-  const sets = [whole, ...[...bySplit].filter(([n, fs]) => fs.length === n).map(([, fs]) => fs)].filter((fs) => fs.length);
+  const wholeSplit = ([n, parts]: [number, Map<number, string>]) =>
+    parts.size === n && [...parts.keys()].every((i) => i < n);
+  const sets = [whole, ...[...bySplit].filter(wholeSplit).map(([, parts]) => [...parts.values()])].filter((fs) => fs.length);
   if (!sets.length) throw new Error(`no read-${tag} (nor a whole set of its parts from one split)`);
   const newest = sets.sort((a, b) => Math.min(...b.map(at)) - Math.min(...a.map(at)))[0]!;
   return newest.flatMap((f) => JSON.parse(readFileSync(DIR + f, "utf8")) as Rec[]);

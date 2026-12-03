@@ -418,8 +418,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
         spread of think times, each against clean real players' (`timing.clean`, by speed; bullet, 1+1 and 2+1 alike, uses blitz's until
-        the scale run's rule 4 counts 300 clean 1+1 players with all seven parts, a count that needs the sealed data; 2+1 would then read
-        1+1's numbers, unmeasured), added up; a window of mixed speeds reads the
+        a new run measures bullet: the scale run's rule 4 was never read, since its count needed the run's private key, which is gone;
+        that run should read 2+1 players under any 1+1 numbers before they apply to 2+1), added up; a window of mixed speeds reads the
         games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite
         "never" could be reached: the #1155 review's S2): over ten games on our own numbers it told marked players from clean ones too
         weakly (AUC 0.58), though on Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
