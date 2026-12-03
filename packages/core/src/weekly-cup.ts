@@ -210,10 +210,12 @@ function solve(rest: readonly SwissPlayer[], colors: boolean, flip: boolean, bud
 
 /**
  * The search's steps for one whole round, every try and every bye candidate together (the Weekly Cup audit's issue 3: a per-try budget let
- * an odd field of 261 take a minute, each bye candidate in turn spending it all). Each step looks over every player left, so the steps
+ * an odd field of 261 take over a minute, each bye candidate in turn spending it all). Each step looks over every player left, so the steps
  * scale down with the field: ROUND_WORK player-looks in all, at least MIN_STEPS steps. Past it, the fallback pairs the round (`fallback`).
+ * Measured Dec 3 (a dev container): a step is 1.4 to 2.4 µs with 261 left, so a round's whole search is at most about 0.2 s at any size
+ * (the probe's slowest round: 68.8 s before, 155 ms at most now); a tenth of this budget fell back twice as often.
  */
-const ROUND_WORK = 3_000_000;
+const ROUND_WORK = 30_000_000;
 const MIN_STEPS = 20_000;
 /** The fallback's steps, per player: the first pairing in the Dutch order with no rematch, colors as the pairs' wishes allow. */
 const FALLBACK_STEPS_PER_PLAYER = 40;
@@ -303,9 +305,10 @@ interface Strict {
  *
  * The whole round's search has one budget (roundSteps). If it runs out before a pairing is found, the fallback pairs the round: the first
  * pairing in the Dutch order with no rematch, colors as each pair's wishes allow, the bye to the lowest-ranked player who hasn't had one
- * (then anyone, lowest first), within its own few steps. So a round is paired in a bounded time whatever the field.
+ * (then anyone, lowest first), within its own few steps. So a round is paired in a bounded time whatever the field. `steps`: the search's
+ * budget instead of roundSteps' (tests).
  */
-export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1): SwissPairs {
+export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1, steps?: number): SwissPairs {
   const ranked = [...players].sort(byRank);
   if (ranked.length < 2) return { pairs: [], bye: ranked[0]?.id ?? null };
   const ahead = ranked.length <= AHEAD_UP_TO && roundsLeft > 1;
@@ -316,7 +319,7 @@ export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1): Swis
     tries.push({ colors: true, ahead: "off", secondBye }, { colors: false, ahead: "off", secondBye });
   }
   const aheadBudget = { n: AHEAD_BUDGET };
-  const budget = { n: roundSteps(ranked.length) };
+  const budget = { n: steps ?? roundSteps(ranked.length) };
   for (const strict of tries) {
     const byes: (SwissPlayer | null)[] = ranked.length % 2 ? [...ranked].reverse().filter((p) => p.hadBye === strict.secondBye) : [null];
     for (const bye of byes) {
@@ -343,7 +346,7 @@ export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1): Swis
 }
 
 /** The whole round's search steps for a field of `n` (ROUND_WORK player-looks, at least MIN_STEPS). */
-export const roundSteps = (n: number) => Math.max(MIN_STEPS, Math.floor(ROUND_WORK / Math.max(1, n)));
+const roundSteps = (n: number) => Math.max(MIN_STEPS, Math.floor(ROUND_WORK / Math.max(1, n)));
 
 const asPairs = (found: readonly Pair[]) => found.map(({ a, b, aWhite }) => (aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id }));
 
