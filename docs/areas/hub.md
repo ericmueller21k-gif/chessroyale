@@ -341,8 +341,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
     phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
     party; off your list) or Decline.
-  - **Settings → Friends:** "Invites from" (Everyone, Friends, No one), "Show when I'm online" and **Do Not Disturb** (no invites or
-    friend requests reach you, nor show, earlier ones too; senders get the "No one" words).
+  - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
+    "Show when I'm online". Do Not Disturb: no invites or friend requests reach you, nor show, earlier ones too; senders get the
+    "No one" words. While it's on, every join code of a private lobby or party you're in (the lobby's heading and big code, the
+    Squads and Boss Battle party sheets' code and link, the join sheet's heading) shows as dots until tapped, one tap showing that
+    code everywhere and another hiding it; the dots and the code share one cell, so nothing moves. Copy and share still give the
+    real link. `components/JoinCode.tsx`; docs/decisions/2026-12-03-streamer-mode.md.
   - **Fresh:** the list loads with your account and again when the live line's `inbox` grows (something new arrived
     for you). While a list is on screen (the phone's line, the computer's panel, the friends list, Invite friends) and
     you have a friend who shows when they're online, who's online in it refreshes every `FRIENDS.refreshMs`
