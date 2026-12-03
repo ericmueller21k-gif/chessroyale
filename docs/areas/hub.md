@@ -22,19 +22,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   worker precaches one file at a time at low priority and, after a deploy, copies what's unchanged from the old version's cache
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
 
-- **Pages and the history (Dec 3, [decision](../decisions/2026-12-03-history-steps.md)):** each front-door page (Settings, the shop,
-  Friends, the ladder, the Weekly Cup's pages, the Handbook, every profile, Boss Battle) is one step in the history. `front-steps.ts`
-  `syncStep` runs as App.tsx draws the front door: a new page pushes a step whose `history.state` carries the page (`front`) and the one
-  under it (`under`); the same page changes nothing; a step with no page yet (the first load, or one a game's address replaced) takes
-  this one in place, keeping its address unless that address is another screen's (the town, Auto chess, the Colosseum) or another
-  page's (so a town boss's "Challenge alone" opens Boss Battle at "/", as Eric's guard in `town-leave.spec.ts` checks). A page's Back is `pageBack`: the step before when there is one, else its old way (home, or the Handbook's way out of
-  a link). App.tsx's one popstate asks PageLayer's layers first, then the town, then shows the step's page (`showView`; an old step with
-  no page shows its address's). Home's Quests and Chat pop-ups take a step through PageLayer's `BackStep`. Addresses: `/settings`,
-  `/shop`, `/friends`, `/ladder`, `/events[/ID|/past]`, `/handbook`, `/profile[/ID]` and `/boss` (`?mode=raid`: the full screen); a
-  reload stays on the page, with its shop tab, profile name and Handbook's way back kept in the step. Home's first step still leaves
-  the site on back. No step is added in a match, a queue's stage, a game or the town, and a back there moves nothing on screen.
-  Settings from the town still leaves it (Eric's guard, `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step
-  in the history".
+- **Pages and the history (Dec 3, [decision](../decisions/2026-12-03-history-steps.md)):** each front-door page is one history step. `front-steps.ts` `syncStep` runs as App.tsx draws the front door: a new page pushes a step that stores the page (`front`) and the page under it (`under`), and a step with no page yet takes the current page in place, keeping its address unless the address belongs to another screen or page.
+  A page's Back is `pageBack`: the step before, or else its old way out. App.tsx's popstate asks PageLayer's layers first, then the town, then `showView`. Home's Quests and Chat pop-ups use PageLayer's `BackStep`.
+  A reload stays on the page, keeping its shop tab, profile and Handbook way back. Boss Battle's address is `/boss`, and `?mode=raid` opens the full screen. Home's first step still leaves the site, and no step is added in a match, a queue, a game or the town. Settings from the town still leaves the town (Eric's guard in `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step in the history".
 
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since
   phase 3: [2026-11-09-quests-screens.md](../decisions/2026-11-09-quests-screens.md); the rules and server: [accounts.md](accounts.md), "Quests"):**

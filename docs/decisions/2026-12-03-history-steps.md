@@ -1,9 +1,7 @@
 # One history step per page (Dec 3, 2026)
 
-From the flows review (branch `review/fable-flows`, problems 1 and 2): the phone's back gesture left HunChess from every menu page, and every page's Back went home.
-
-- **What changed.** Each front-door page (Settings, the shop, Friends, the ladder, the Weekly Cup's pages, the Handbook, every profile and Boss Battle) now has its own step in the history. `front-steps.ts` pushes it as the page draws. The page's Back and the back gesture both return to the page it was opened from (Profile → Settings → Back is Profile). Home's Quests and Chat pop-ups get a step through PageLayer's own hook (`useBackStep`), so the back gesture closes them.
-- **Why a page's step carries its page.** A layer's step only closes the layer, which is gone after a reload. A page has to come back from history after a reload, so its step stores the page and the page under it in `history.state`. App.tsx has one popstate: layers first, then the town, then the step's page.
-- **Addresses.** Boss Battle is now `/boss`, with `?mode=raid` for the full screen, and `/settings` and `/shop` are written as the page opens, so a reload stays on the page. The shop's tab, a profile's name and the Handbook's way back are kept in the step.
-- **Unchanged.** Back from home on the first step still leaves the site. A match, a queue or a game adds no step, and a back there changes nothing on screen, as before. With no pages open before it (the usual case), the back gesture in a game still leaves the site.
-- **Not done.** Settings from the town still asks "Leave Chess Town?", because Eric's guard test (`town-leave.spec.ts`, "a computer's side menu asks first") checks Settings there. Opening it over the town needs Eric's OK. Friends → Private lobby still opens the sheet over home; Back from there goes to Friends now. The sheet is left for the "One Friends page" PR.
+The flows review (`review/fable-flows`, problems 1 and 2) found that the phone's back gesture left HunChess from every menu page, and every page's Back went home.
+Each front-door page now has its own history step (`front-steps.ts`), so Back and the back gesture return to the page before. Home's Quests and Chat pop-ups use PageLayer's step hook.
+A page's step stores the page itself, because a reload keeps the history and the page has to come back from it. Boss Battle's new address is `/boss`.
+Home's first step still leaves the site, and games add no steps. Settings from the town still asks before leaving, because Eric's guard test checks it.
+More: [hub.md](../areas/hub.md), "Pages and the history".

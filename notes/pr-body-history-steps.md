@@ -1,30 +1,35 @@
-## One history step per page
+Title: One history step per page: Back and the back gesture return to the page before
 
-From the flows review (`review/fable-flows`, problems 1 and 2). The phone's back gesture used to leave HunChess from every menu page, and every page's Back went home.
+## What changed for players
+- The back gesture on a menu page goes to the page before it instead of leaving HunChess. This covers Settings, the shop/locker, Friends, the ladder, the Events pages, the Handbook, every profile and Boss Battle.
+- Each page's Back goes to where you came from. Profile → Settings → Back is Profile, Profile → locker → Back is Profile, and Friends → Private lobby → back is Friends.
+- The back gesture closes home's Quests and Chat pop-ups.
+- A reload on Boss Battle (new address `/boss`), Settings or the shop stays on that page.
+- There's no new text.
 
-**What changed**
-- Each front-door page now has its own step in the history: Settings, the shop, Friends, the ladder, the Weekly Cup's pages, the Handbook, every profile and Boss Battle. `packages/app/src/front-steps.ts` pushes the step as App.tsx draws the page, and the step carries the page (and the page under it) in `history.state`, so it comes back after a reload.
-- A page's Back and the back gesture both go to the page before it. Profile → Settings → Back is Profile, and back again is home.
-- Home's Quests and Chat pop-ups get a step through PageLayer's own hook (`useBackStep`, `BackStep`, taken out of `PageLayer`), so the back gesture closes them.
-- New addresses: Boss Battle is `/boss`, with `?mode=raid` for the full screen. `/settings` and `/shop` are now written as they open, so a reload stays on the page. The walkthrough opens the shop's Crates tab directly instead of rewriting the address.
-- `goHome`, the page openers, ProfilePage, Friends and the Handbook no longer write addresses themselves. Friends and the Handbook keep the step's state when they update their own address.
-
-**What stays as before**
+## What stays the same
 - Back from home on the first step leaves the site.
-- No step is added in a match, a queue's stage, a game or the town. A back there changes nothing on screen.
-- The town's own step and its layers work as before.
-- A town boss's "Challenge alone" still opens Boss Battle at "/". A step with no page keeps its own address, and the guard in `town-leave.spec.ts` checks that.
-- Settings from the town still asks "Leave Chess Town?". Eric's guard test (`town-leave.spec.ts`, "a computer's side menu asks first") checks exactly that, so changing it needs his OK.
+- A match, a queue, a game or the town adds no step, and a back there changes nothing on screen.
+- Settings from the town still asks "Leave Chess Town?", because Eric's guard (`town-leave.spec.ts`, "a computer's side menu asks first") checks it. Opening it over the town needs his OK.
+- A town boss's "Challenge alone" still opens Boss Battle at "/", which the same spec checks.
 
-**Player-visible changes**
-- The back gesture on a menu page goes to the page before it instead of leaving the site.
-- Back goes to where you came from. Profile → Settings → Back is Profile, Profile → locker → Back is Profile, and Friends → Private lobby → back is Friends.
-- A reload on Boss Battle, Settings or the shop stays there.
+## How
+- `packages/app/src/front-steps.ts` pushes each page's step as App.tsx draws it. The step stores the page and the page under it in `history.state`, so it survives a reload.
+- App.tsx's single popstate asks layers first, then the town, then shows the step's page.
+- PageLayer's step logic moved into `useBackStep` and `BackStep`, which home's Quests and Chat pop-ups now use too.
+- `goHome`, the page openers, ProfilePage, Friends and the Handbook no longer write addresses themselves.
+- The walkthrough opens the shop's Crates tab directly, still at `/shop?crates`.
 
-**Lane:** targeted, though App.tsx means the front door's specs all run. Decision: `docs/decisions/2026-12-03-history-steps.md`. Area page: `docs/areas/hub.md`, "Pages and the history".
+## Checks
+- Added one check to `e2e/home-layout.spec.ts`: "every page is a step in the history", on phone and computer.
+- `e2e/areas.json` has a new area for `front-steps.ts`.
+- Changed or removed: none. No guard test was edited.
+- Local runs: typecheck passed and the app's unit tests passed (3,348).
+  - handbook, walkthrough, town-leave and the new check: 39 passed after the last fix.
+  - home-layout, home-card, friends, public-profile, events, town-desktop and quests: 150 passed before that fix, not re-run after it.
 
-**Tests**
-- Added one check to `e2e/home-layout.spec.ts`: "every page is a step in the history". It covers Profile → Settings, back to Profile and then home, a reload on Settings followed by its Back to Profile, and a town layer's back gesture, on phone and computer.
-- `e2e/areas.json` has a new area for `front-steps.ts`, with the specs that cover pages and Back.
-- Local runs: typecheck, the app's unit tests (3,348 passed), and handbook, walkthrough, town-leave and the new check, all green after the last fix (39 passed). Before that fix, home-layout, home-card, friends, public-profile, events, town-desktop and quests had all passed (150 passed); I didn't re-run them after it.
-- No existing check was changed or removed. No guard test in `docs/rules/eric.md` covers today's Back.
+**Lane:** targeted. Decision: `docs/decisions/2026-12-03-history-steps.md`. Area page: `docs/areas/hub.md`, "Pages and the history".
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRsP3VjhTmrBDosXaXQ
