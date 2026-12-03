@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -154,6 +154,13 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("bosses");
     for (const b of BOSS_ROSTER.filter(isPlayable)) expect(t).toContain(`${b.name}: ${powersLine(b)}.`);
     for (const b of BOSS_ROSTER.filter((x) => adminFirst(x))) expect(t).not.toContain(`${b.name}:`);
+  });
+
+  it("XP's coins (the review of #1204, N4): no line says every game that earns XP earns coins, and a level that waits says how it's paid", () => {
+    const t = text("xp");
+    expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
+    expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
+    expect(t).toContain(`Each game that earns coins gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
   });
 
   it("every crate's odds (the terms promise them here)", () => {

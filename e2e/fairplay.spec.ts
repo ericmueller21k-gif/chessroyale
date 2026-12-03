@@ -3,12 +3,15 @@ import { devices, expect, type Page } from "@playwright/test";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
-import { asServerAdmin, asSignedIn, localSql, named, pageAccountId, test, pickMode } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, localSql, named, test, pickMode, pageAccountId } from "./helpers.ts";
 
 /** The automated reviewer's token in the local Worker (playwright.config.ts). */
 const REVIEW = { authorization: "Bearer e2e-review-token-0123456789" };
 
-/** The page's own account (after its session cookie: a bare /api/me racing the app's first one makes a second guest). */
+/**
+ * This page's account id, once the page's own first /api/me has made its account (helpers.ts pageAccountId). A `/api/me` of the test's
+ * own right after a `goto` made a second guest, and when the app's answer landed last the page went on as the other one (#1204's CI run).
+ */
 const myId = pageAccountId;
 
 /** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll. */

@@ -16,6 +16,7 @@
  */
 import {
   WEEKLY_CUP,
+  SOLO_PAY,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -403,7 +404,7 @@ function crates(src: HandbookSources): HandbookSection {
 **Everything here is cosmetic.** Items dress your pawn. Crates, keys and items cost coins, and only coins can be bought with real money (see [Coins and prices](#prices)).
 
 - **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
-- **Boss battles can give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Boss battles that earn coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
 
@@ -442,7 +443,9 @@ function xp(src: HandbookSources): HandbookSection {
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
-- **Games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Games against bots, boss battles you fight alone and Battle Tower floors you climb alone earn XP and your daily crate, but no coins or boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins.
+- **A level you reach in one of these games** gives its rewards in a later game that earns coins. Each game that earns coins gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };

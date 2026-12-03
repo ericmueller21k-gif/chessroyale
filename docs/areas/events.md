@@ -77,7 +77,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   an event running or not yet signed off). A struck player isn't paired again, leaves the standings, and their games count as forfeit
   wins for their opponents. Before the sign-off the places and prizes are worked out again (nothing is paid yet; a prize won again
   goes back through the checks once). That rework writes only while the event's `version` is the one it read, and reads again when
-  another write landed first, so two disqualifications at once never undo each other. **After it the prizes are final:** the places move up for the record and each paid prize's place
+  another write landed first, so two disqualifications at once never undo each other. A strike and its undo bump the `version` in the
+  same batch, so the finish (`finishEvent`) also writes nothing from a read a strike came after: the clock finishes it on its next step.
+  Rework knows its writes went in by its own line in `event_log` (`rework`, its token). **After it the prizes are final:** the places move up for the record and each paid prize's place
   follows its player, nobody is paid more, and the struck player's paid prize goes void (never listed as a winner or Paid anywhere;
   the coins stay with them until the take-back follow-up). Undo puts it back as it was; a player struck before the sign-off and cleared
   after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid, and nobody else gets
@@ -89,10 +91,11 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's
   chip counts down to the next event (or says LIVE). Its pop-up has the quests overlay's look: the countdown to the millisecond (days,
   hours, minutes, seconds and ms; written straight into the page each frame), the 1st prize as a pile of gold and the secret chest,
-  Sign up (or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the same space so
-  nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is open, unless
-  you're already in; remembered per account on the device (`hunchess.events.seen`, account → event); never over the walkthrough, a
-  search or another notice (it waits for the next home visit). A computer's side menu has Events under Ladder.
+  Enter (Sign up until Dec 3; or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the
+  same space so nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is
+  open, only for an account that can enter (the list's `refusal` is null; Dec 3) and unless you're already in; remembered per account
+  on the device (`hunchess.events.seen`, account → event); never over the walkthrough, a search or another notice, and only as home's
+  one pop-up of the visit after a first finished game (`first-games.ts`, [hub.md](hub.md); it waits for the next home visit). A computer's side menu has Events under Ladder.
 - **The event's page** (`/events/<id>`): the start in your time and the countdown, Register / Unregister (it asks first), Check in, Join
   now (greyed with its line when you can't join), I'm back, Withdraw; the prizes; the rules in plain words, with a link to the
   Handbook's official Weekly Cup rules (`#weekly-cup-rules`: HunChess LLC, the 8-player minimum and the early end, the tiebreaks in
@@ -112,12 +115,13 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   neither player there, lost by both because the game never answered, set by a person, byes, and played games' length in plies: shortest, median, under 20), and each prize's player
   (checks and their note, fair play's case or link, reports in the event, account age and rated games, their games with plies, and
   devices shared with other paid places or entrants: fair play's devices; network addresses aren't kept, as the privacy page promises),
-  Disqualify on each, Undo on each disqualified player, and Sign off and pay all. **This week and next:** Cancel (with a line players
+  Disqualify on each, Undo on each disqualified player, and Sign off and pay all. In a reopened event, a paid prize's checks read "paid"
+  with its date, and the pill counts only the prizes to pay. **This week and next:** Cancel (with a line players
   read), Move (a new start), Set prizes (this event's table; only up once sign-up opens), Pause or Resume pairing and End early (no
   prizes); while one runs, Set result (an open board: a win either way, a draw, or both lose; counted as decided without a game),
   Remove player (withdrawn, their game now lost by forfeit), Disqualify and Undo. **Signed off:** the last five weeks' paid prizes,
   each with Disqualify, and the disqualified with Undo. A refused action says why at the top of the page. Every action that changed
-  something is written to `event_log` (with the clock's line when its step fails twice in a row, which the alerts page).
+  something is written to `event_log` (with rework's line, and the clock's when its step fails twice in a row, which the alerts page).
 
 ## Where the code is
 
@@ -143,12 +147,12 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 
 | Table | What | Kept |
 | --- | --- | --- |
-| `events` | Each week: start, status (scheduled, running, checking: over and waiting for its checks and sign-off, done: signed off, called_off, cancelled), rounds, the round being played and when it starts (`round_starts_at`), an admin's prize table or note, paid places, checked-in count, the first sign-off (`signed_off_at`), and `version` (a token rework's guard reads) | For good (Past winners) |
+| `events` | Each week: start, status (scheduled, running, checking: over and waiting for its checks and sign-off, done: signed off, called_off, cancelled), rounds, the round being played and when it starts (`round_starts_at`), an admin's prize table or note, paid places, checked-in count, the first sign-off (`signed_off_at`), and `version` (a token the finish's and rework's guards read; a strike, its undo, rework, the finish, the sign-off and a reopening change it) | For good (Past winners) |
 | `event_entries` | Who signed up: name at sign-up, seed, sign-up and check-in times, paused, withdrawn, struck, final place | For good; on account deletion the row becomes "Deleted player" under a new id that names nobody (the standings stay whole) |
 | `event_games` | Each board: players, the game's code and its `ranked_1v1_games` id, result, how it ended, forfeit | For good; on account deletion the player's id is replaced the same way |
 | `event_payouts` | Each prize: place, coins, what's paid of them, chest, status (held: checks running, checked: waiting for sign-off, paid, void), the checks' note, who signed off, when | For good; on account deletion the id is replaced the same way |
 | `event_chests` | One per account: which event, when granted and opened, the ride | With the account (the ledger closes it on deletion) |
-| `event_log` | Admin actions, and the clock's lines: its step failed twice in a row, or a board's game didn't answer | For good (an account's id in it is replaced on deletion) |
+| `event_log` | Admin actions, rework's line (its token), and the clock's lines: its step failed twice in a row, or a board's game didn't answer | For good (an account's id in it is replaced on deletion) |
 | `ranked_1v1_games.event` | The event's id on its games (null for ranked games) | As the game row |
 
 ## Settings
@@ -174,8 +178,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   a person's board result and removal, the ranked refusal (`inCupPlay`, check-in minutes too), the boards' order, the list's reads (no
   writes; at most 4 for an entrant), one chest per account; the second review's probes (a disqualification during a sign-off and during
   a payment, two at once, a ban between the page and the tap, the after-sign-off rule while a cleared player waits, the hold from the
-  first ask, a Cup win needing a prize); the clock's steps (called off, cancelled while paused, rounds after the break starting on their
-  minute, a late game asked, a game object that only errors: logged once, both lose, neither paused, 8 players meeting everyone once, an
+  first ask, a Cup win needing a prize); the delta review's probes (a ban during the finish, a check that throws, rework's own line, a ban
+  past an event that throws, the card's paid rows); the clock's steps (a finish a disqualification interrupted, called off, cancelled
+  while paused, rounds after the break starting on their minute, a late game asked, a game object that only errors: logged once, both lose, neither paused, 8 players meeting everyone once, an
   early end with no pairing left).
   `alerts.test.ts`: the failing clock's page, a board not answering, the sign-off note and the digest's line. `fairplay-duel-detection.test.ts`: a game the deep
   check gave up on is unread.
@@ -196,7 +201,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   hours). It pays only the prizes on the card the person read. Prizes are final once paid. A prize needs a game played over the board
   and more than 0 points.
 - Never pay a struck player: the condition is inside every statement that pays or gives a prize, never only in the code that reads first.
-  Anything worked out from a read and written later is guarded on what it read (rework's `version`).
+  Anything worked out from a read and written later is guarded on what it read (the finish's and rework's `version`).
 - A read never writes (the cron makes the weeks), and the list stays a few reads: every entrant asks every 4 seconds while it runs.
 - Never a rematch: when none is left, the event ends. A round's pairing is bounded (one budget, then the fallback). Fair play never
   refuses an entry; a person looks before any prize is paid, and a ban disqualifies from an open event.

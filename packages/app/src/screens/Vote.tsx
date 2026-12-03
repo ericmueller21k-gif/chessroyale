@@ -15,6 +15,7 @@ import {
   voteZoneFor,
   voteZoneSpot,
   VOTE_RESET,
+  VOTE_TAGS,
   type BoardSpot,
   type ItemLook,
   type PregameVote,
@@ -23,7 +24,7 @@ import {
 import { START_FEN } from "@chessroyale/chess";
 import { Avatar } from "../components/Items.tsx";
 import { Board } from "../components/Board.tsx";
-import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
+import { TimerBar, useNowAt } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
 import { versus, type GameView, type VoteView } from "../game.ts";
@@ -75,6 +76,25 @@ function usePopDelay(popAt: number | null) {
   const [delay] = useState(() => (popAt === null ? null : popAt - Date.now()));
   return delay === null || delay <= -VOTE_RESET.popMs ? null : delay;
 }
+/**
+ * Every moment at which the vote screen's look changes (each time it compares the time with): the vote's close, each vote showing and
+ * its pawn landing, the crowd's walk to the winner and its line, the banner's and the board's cues before the next vote or the game,
+ * the "in N…" seconds, and the zone tags' show (VoteZoneTags).
+ */
+export function voteMoments(vote: VoteView, animate: boolean): number[] {
+  const out = [vote.until, vote.startsAt, vote.startsAt + VOTE_TAGS.showMs];
+  for (const v of vote.votes) out.push(v.at, v.at + GLIDE_MS);
+  const joined = vote.votes.filter((v) => v.joined);
+  const walkedAt = joined.length && animate ? Math.max(...joined.map((v) => v.at)) + GLIDE_MS : -Infinity;
+  out.push(walkedAt, Math.max(walkedAt, vote.until) + CROWD_LINE_MS);
+  const nextAt = vote.nextAt;
+  if (nextAt !== undefined && nextAt !== null && Number.isFinite(nextAt)) {
+    out.push(nextAt - RESET_MS, nextAt - LEAVE_MS, nextAt - DROP_MS);
+    for (let k = 0; k <= 120 && nextAt - k * 1000 > vote.startsAt; k++) out.push(nextAt - k * 1000);
+  }
+  return out.filter(Number.isFinite);
+}
+
 /** The class and style a popping pawn adds. */
 const popClass = (delay: number | null) => (delay === null ? "" : " fresh");
 const popStyle = (delay: number | null) => (delay === null ? {} : { animationDelay: `${delay}ms`, animationDuration: `${VOTE_RESET.popMs}ms` });
@@ -196,9 +216,11 @@ export function VoteScreen({
     off.length && given.id === "format"
       ? { ...given, options: given.options.map((o) => (o.id === "boss" ? { ...bossFinalOption(rosterWithout(off)), ...(o.disabled ? { disabled: true } : {}) } : o)) }
       : given;
-  const now = useFrameNow();
-  const computerFrame = useMedia(CROWD_FRAME) && !!frame;
+  // (Its look changes only at moments it knows: drawn again at each of them, not every frame (Dec 3, perf-battle-2: a hundred pawns
+  // drawn every frame took a slowed phone's whole main thread). `voteMoments`: every moment the code below compares the time with.)
   const animate = useBoardAnimations();
+  const now = useNowAt(voteMoments(vote, animate));
+  const computerFrame = useMedia(CROWD_FRAME) && !!frame;
   const side = match.standings().find((s) => s.isYou)?.team ?? "w";
   const orientation: Orientation = side === "w" ? "white" : "black";
   // Option to zone and back, for this screen: the options run left to right whichever side you're on (voteZoneFor).

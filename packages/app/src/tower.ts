@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -63,6 +63,8 @@ export interface TowerState {
   unlocked?: string[];
   /** The bosses unlocked whose farewell in the floor room is still to play (Nov 29: the Stranger's, once; town/Town.tsx). */
   farewell?: string[];
+  /** The bosses beaten, each with the hardest difficulty beaten alone where known (Dec 3; server boss-marks.ts): the boss tiles' marks. */
+  beaten?: { boss: string; difficulty: BossDifficultyId | null }[];
 }
 
 /** POST /api/tower/floor/start: the floor begun, or (`under`) the one already under way; `resting`: its bosses rest now (leaving is free). */

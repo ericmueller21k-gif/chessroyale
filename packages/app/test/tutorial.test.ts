@@ -92,7 +92,7 @@ describe("the crates slide and finishing", () => {
     expect(slideSpotId(slides[12])).toBe("shop");
   });
 
-  it("saves the flag only when the OK's box is ticked", () => {
+  it("saves the flag when the OK's box is ticked (it starts ticked, Dec 3)", () => {
     expect(shouldSaveSeen(true)).toBe(true);
     expect(shouldSaveSeen(false)).toBe(false);
   });

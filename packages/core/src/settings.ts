@@ -1163,6 +1163,13 @@ export const CROWD_REWORK: Partial<Settings> = {
 export const CROWD_BEST = { cutsShare: 0.5 } as const;
 
 /**
+ * A player's first 50 v 50s coach them (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-50v50.md): in their first
+ * `matches` on this device, the status line that says "Waiting…" on their own pick says how to pick, what the reveal's score means and
+ * when the first cut comes, one line at a time (packages/app/src/crowd-coach.ts).
+ */
+export const CROWD_COACH = { matches: 2 } as const;
+
+/**
  * Crowd mode: 100 players, 50 v 50, on one board from the starting position; each team picks its side's moves. Since the
  * rework (Nov 16, CROWD_REWORK, spread in last): the move by the pick vote (Strong when nobody votes), equal cuts from each
  * side (CROWD_CUTS) down to a 1 v 1, half of each survivor's score carried at a cut, one game played to its end or the move
@@ -3611,6 +3618,22 @@ export const PLAYER_COUNTS: { readonly show: boolean } = {
  */
 export const LIVE_LINE = {
   showOnline: PLAYER_COUNTS.show,
+  /**
+   * The games-today count shows only from this many (Dec 3, the first-hour review: "0 games played today" under the logo says nobody's
+   * here). Below it the line keeps its box and says "● You can start a game any time" (live.ts LIVE_FEW_GAMES): bots fill the seats.
+   */
+  minGames: 50,
+} as const;
+
+/**
+ * A new player's first hour (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-hour-fixes.md).
+ */
+export const FIRST_HOUR = {
+  /**
+   * In a player's first this many finished games, a 50 v 50 with no other people in it (bots only, a Bots game or a Solo queue the bots
+   * filled) has its bots vote Strong for how moves are picked and Normal for how it starts, so the first games are ordinary chess.
+   */
+  steadyBotGames: 3,
 } as const;
 
 /**
@@ -5496,6 +5519,24 @@ export const PLAY_COINS = {
     { upTo: 550, rate: 0.25 },
   ] as readonly { upTo: number; rate: number }[],
 } as const;
+
+/**
+ * Games whose pay rests on one device's word (Eric, Dec 3, the money review's option 2: "the pure challenge a boss from the main menu or
+ * inside their house in the town can get this new change"; docs/decisions/2026-12-03-solo-pays-little.md). Two kinds:
+ *   - **Results the device reports** (POST /api/results, /api/boss/solo/*): Solo against bots, a Solo raid, Boss alone, a boss challenged
+ *     in his home, and a Battle Tower floor played alone (until the tower's floors are played in a room).
+ *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
+ *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
+ * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach wait for the games a
+ * room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
+ * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
+ * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
+ * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
+ * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ */
+export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from

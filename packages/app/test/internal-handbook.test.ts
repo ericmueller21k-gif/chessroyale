@@ -377,9 +377,9 @@ describe("the FAQ's numbers come from the settings", () => {
   it("the opening allowance: its numbers from the settings, and both of the reveal's notes", () => {
     const t = section("scoring");
     expect(t).toContain("Through move 10, the first 8 points a move gives away don't count (less each move after that, and none from move 14)");
-    expect(t).toContain("1.2 forgiven · opening");
-    expect(t).toContain("no allowance · gave up material");
-    expect(t).toContain("no allowance · missed a capture");
+    expect(t).toContain("1.2 not counted · opening");
+    expect(t).toContain("counted in full · gave up material");
+    expect(t).toContain("counted in full · missed a capture");
     expect(t).toContain("gives up a pawn or more");
     const moved = section("scoring", { ...FAQ_DEFAULTS, allowance: { points: 5, flatThrough: 8, goneBy: 12, materialPawns: 2 } });
     expect(moved).toContain("Through move 8, the first 5 points a move gives away don't count (less each move after that, and none from move 12)");
