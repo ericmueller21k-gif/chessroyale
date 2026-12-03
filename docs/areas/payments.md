@@ -148,16 +148,18 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
-  number from `PAYMENTS` and the key's price as the shop's card charges it, `shopPrice(SHOP.prices.key)` since Dec 3, said as the price it
-  will have, since keys and crates aren't sold for coins yet; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
+  number from `PAYMENTS` and the key's price as the Shop's Crate Key card shows it and the server charges it, core's `keyPrice()`, since Dec
+  3: "A crate key costs 100 coins in the Shop, about $1.00. Crates aren't sold for coins yet."; "Coin packs aren't on sale yet" while
+  `PAYMENTS.live` is off), and in `screens/Legal.tsx`
   the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
   chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
   data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
   them (`handbook/route.ts`, `PAGE_PATHS`). A change to who may buy, refunds, the hold, closing or what purchases store changes these
   words in the same PR.
 - **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
-  USD, before tax); everything else is earned or bought with coins (keys and crates aren't sold for coins yet: the Handbook and the
-  terms say so, the review of #1192, S5). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
+  USD, before tax); everything else is earned or bought with coins. Since Dec 3 the Shop's Crate Key card is the one thing sold for coins
+  (`buyKey`, below; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)); crates aren't, and the Handbook and the
+  terms say so. Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
 - **Two ledgers underneath, in the one ledger.** Each purchase's `remaining` is a balance of asset kind `purchase` beside the wallet's
   coins ([shop.md](shop.md), [accounts.md](accounts.md), "The ledger"): the daily check, the backfill, a guest's merge and deleting
@@ -232,14 +234,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Refund is greyed (PR 9; support's email path still refunds); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
   `held_taps`, at most one a minute an account (`tapGapMs`, in each Worker instance's memory as the API's limits), never when not held
   (nor closed, nor a guest's row: its statement checks all three); answers {counted}.
-- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` today), then the oldest purchase's
+- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` and, since Dec 3, the Crate Key's `buyKey`), then the oldest purchase's
   `remaining`, then the next (core's `spendPlan`), all in the spend's own op (`spendLegs`: coins −price, purchase −take per draw). Its
   guard: drawing on no purchase, the coins are there and earned covers the price; drawing on purchases, the coins and earned are both
   as read (so bought is too) and each purchase drawn on holds what was read. A change meanwhile (a grant, a spend, a refund, a
   give-back to an older purchase) refuses it; it's planned again from a fresh read, once; refused again, "That didn't go through. Try
   again." and nothing is charged. `leg.coins` refuses a negative amount, so no spend can skip this. A spend draws on at most
   `PAYMENTS.maxDraws` (20) purchases (spendPlan throws beyond it: 3 values a draw in the guard, D1 allows 100 a statement); unreachable
-  today (3 at most).
+  today (3 at most). The Crate Key (Dec 3, `buyKey`): one key for core's `keyPrice()` coins (`SHOP_FREE` never applies), its op keyed by
+  the tap's request id (`key:<ledger id>:<request>`, reason `key`, so the day's coins line shows it apart), a retry answered as the first
+  buy before anything is planned; short, a 402 with "You need 100 coins. You have N." ([shop.md](shop.md), "The Crate Key for coins").
 - **Refundable** (`refundable`; core's `refundableCoins`): the `remaining` of purchases paid less than `PAYMENTS.refundDays` (14) days
   of 24 hours ago, never more than the coins, never below 0; with those purchases listed (each one's own `remaining`), both from one
   read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9). While the account is
@@ -289,7 +293,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | A closed account seen as a deleted one: the profile (`publicProfile`), friends (`friendsState`, `friendsOnline`, `target`, `searchSql`), the ladders (`LEFT_OUT`), 1 v 1 games (`rankedSummary`, `rankedDownload`) | `accounts.ts`, `friends.ts`, `ranked-schema.ts`, `ranked.ts` |
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |
 | The delete confirmation's refundable offer | `packages/app/src/components/AccountData.tsx` |
-| The coin shop's spend | `packages/server/src/accounts.ts` (`buyItem`) |
+| The coin shop's spend: catalog items (`buyItem`) and the Crate Key (`buyKey`, `POST /api/shop/key`, Dec 3) | `packages/server/src/accounts.ts` |
 | The download's store and deleting | `packages/server/src/account-data.ts` (store `purchases`; the ledger's store keeps the purchase rows) |
 
 ## Settings
@@ -393,7 +397,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 - `ledger.test.ts` (the static guard: no file but ledger.ts writes a balance table, except the writes it lists, purchases.ts's six:
   the pending row, the payment and its status, a pending checkout marked expired, and a refund's, a support refund's and a chargeback's
   status (PR 9; their `remaining` moves only through `takeBackLegs`)), `account-data.test.ts` (the columns pinned), `shop-buy.test.ts` (the coin shop
-  through the spend).
+  through the spend; since Dec 3 the Crate Key too: enough, short, a retry, two taps at once, a buy from another device between the read
+  and the write, no request id, a failed write).
 
 ## Rules for this area
 
