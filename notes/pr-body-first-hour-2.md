@@ -32,7 +32,10 @@ box follows).
   and the one gold Play again between your row and the table.
 - `packages/app/test/internal-handbook.test.ts`: the allowance's three phrases, in the new words.
 - `e2e/helpers.ts`: contexts that skip the walkthrough start past the coach (`hunchess.crowdCoached` = 99); a test of the coach sets "0".
-- `e2e/areas.json`: `crowd-coach.ts` in the Crowd area.
+- `e2e/areas.json`: `crowd-coach.ts` in the Crowd area; `e2e/desktop-board.spec.ts` added to the Ranked 1 v 1 area's specs (it reaches the
+  duel through the search stage's bot button, so a change to `Duel.tsx` must run it).
+- `e2e/desktop-board.spec.ts` (duel setup only, line 79): taps "Play a bot while you wait" (was "Play a bot (unranked)"). No check of the
+  board's size changed; the old label had made the duel's two tests time out on CI. `scripts/frames-versus.mjs`: the same label.
 
 **Proof:** `npm run typecheck`; the app's unit tests and core's votes; e2e locally: `crowd.spec.ts` (both projects) and
 `ranked-1v1.spec.ts`'s "nobody to play".
