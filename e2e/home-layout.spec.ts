@@ -88,7 +88,7 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
   expect(await sideways(page)).toBe(0);
 });
 
-test("computer: the play column in the phone's order (the RANKED row, its panel, PLAY, Chess Town's button, Other modes with Boss Battle and Auto chess at the bottom); the panel greyed (none selected, not tappable) and PLAY dimmed until a mode is picked; no Shop, Profile or Play with friends buttons", async ({ page }) => {
+test("computer: the play column in the phone's order (the RANKED row, its panel, PLAY, Chess Town's button, Other modes with Boss Battle, Auto chess and Events at the bottom); the panel greyed (none selected, not tappable) and PLAY dimmed until a mode is picked; no Shop, Profile or Play with friends buttons", async ({ page }) => {
   test.skip(!desktop(), "the computer's layout");
   await named(page, "Columned");
   const main = page.getByRole("main");
@@ -119,11 +119,13 @@ test("computer: the play column in the phone's order (the RANKED row, its panel,
     await expect(menu.getByRole("button", { name: "Play with friends" })).toBeVisible();
     // Top to bottom, as on a phone (Eric, Oct 19: chess first): the RANKED row, its panel (matchmaking), the line above PLAY
     // (Oct 28) and PLAY, then Chess Town's button (PLAY's size; Nov 1, in the old Boss Arena card's place), "Other modes" (Oct 24),
-    // and Boss Battle and Auto chess side by side at the bottom (Eric, Oct 26: half width each).
+    // and Boss Battle and Auto chess side by side at the bottom (Eric, Oct 26: half width each; since Dec 3, Eric's Weekly Cup design:
+    // "scrunch boss and auto chess and put a reserved button to the far right", Events, so a third each).
     const box = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
     const town = await box(main.getByRole("button", { name: "Chess Town", exact: true }));
     const solo = await box(main.getByRole("button", { name: /^Boss Battle/ }));
     const auto = await box(main.getByRole("button", { name: /^Auto chess/ }));
+    const events = await box(main.locator(".fd-events-card"));
     const modes = await box(main.getByRole("radiogroup", { name: "RANKED" }));
     const types = await box(main.getByRole("radiogroup", { name: "Matchmaking" }));
     const p = await box(play);
@@ -138,8 +140,13 @@ test("computer: the play column in the phone's order (the RANKED row, its panel,
     expect(town.y, `${w}: Chess Town below PLAY`).toBeGreaterThanOrEqual(p.y + p.height);
     expect(solo.y, `${w}: the pair under Chess Town (no Other modes heading, Nov 22)`).toBeGreaterThanOrEqual(town.y + town.height);
     expect(Math.abs(solo.y - auto.y), `${w}: Boss Battle and Auto chess side by side`).toBeLessThan(2);
-    expect(Math.abs(solo.width - auto.width), `${w}: the two half cards the same width`).toBeLessThan(2);
-    expect(Math.abs(solo.width * 2 + 10 - town.width), `${w}: two half cards and their gap are Chess Town's width`).toBeLessThan(2);
+    expect(Math.abs(solo.y - events.y), `${w}: Events beside them`).toBeLessThan(2);
+    expect(events.x, `${w}: Events at the far right`).toBeGreaterThan(auto.x + auto.width);
+    expect(Math.abs(solo.width - auto.width), `${w}: the three cards the same width`).toBeLessThan(2);
+    expect(Math.abs(events.width - auto.width), `${w}: the three cards the same width`).toBeLessThan(2);
+    const gap = events.x - (auto.x + auto.width);
+    expect(Math.abs(auto.x - (solo.x + solo.width) - gap), `${w}: the two gaps equal`).toBeLessThan(2);
+    expect(Math.abs(solo.width * 3 + gap * 2 - town.width), `${w}: three cards and their gaps are Chess Town's width`).toBeLessThan(2);
     await expect(page.locator(".fd-hint")).toHaveText(/Starts within|Usually about|Start at once/);
     if (w >= 1280) {
       // Beside your card: the Boss raid card ends level with your card's bottom, and the room above is free (for a live
@@ -809,12 +816,12 @@ test("quests (Nov 9, phase 3; real quests set by ?quests=): the Quests entry ope
   await quests.getByRole("button", { name: "Got it" }).click();
   await expect(quests).toHaveCount(0);
   // The entry: in the top bar on a phone (1 px from the shop's row); on a computer (1024 px and up) "Daily Quests" in the side menu,
-  // between Play with friends and Shop & crates (the season ladder's Ladder above it since Nov 25), and nothing on your card (Eric, Nov 10).
+  // between Play with friends and Shop & crates (the season ladder's Ladder and the Weekly Cup's Events above it since Nov 25 and Dec 3), and nothing on your card (Eric, Nov 10).
   const computer = await page.evaluate(() => innerWidth >= 1024);
   await expect(page.locator(".fd-hero button.fd-quests-btn, .fd-hero [aria-label=Quests]")).toHaveCount(0);
   if (computer) {
     await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(0);
-    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
+    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
   } else await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(1);
   await entry.click();
   await expect(quests).toBeVisible();

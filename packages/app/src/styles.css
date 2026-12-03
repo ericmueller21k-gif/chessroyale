@@ -14414,11 +14414,12 @@ button.fd-seat {
   .fd-menu-crest {
     margin: -3px;
   }
-  /* (A short window, a laptop's: the menu's rows 42 px, not 48, so the column fits with the Handbook's row (Dec 1); 48 px is a phone's tap
-     target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over.) */
+  /* (A short window, a laptop's: the menu's rows 40 px, not 48, so the column fits with the Handbook's row (Dec 1) and Events' (Dec 3); 48 px
+     is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over with 48 px rows and ten items, and 9 px
+     over with 42 px rows and eleven; 40 px leaves it 13 px to spare.) */
   @media (max-height: 700px) {
     .fd-menu-item {
-      min-height: 42px;
+      min-height: 40px;
     }
   }
   /* The right column (RightPanel, Eric's mockup of Nov 7): the window's height, never scrolling as a whole (its chat's lines scroll). */
