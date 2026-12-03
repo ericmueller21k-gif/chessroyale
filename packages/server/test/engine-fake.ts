@@ -44,14 +44,19 @@ export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "mo
   return { ms: end - at, inTime: end - at <= ENGINE_SERVER.requestMs, nodes };
 }
 
-/** A test's clock for serveAll: the container's queue, and when each request was sent (LobbyIO.serverScore's time). */
+/**
+ * A test's clock for serveAll: the container's queue, when each request was sent (LobbyIO.serverScore's time), and the harness's way to
+ * move its clock on to when an answer comes (its `advance`, which runs the lobby's alarms on the way). An answer delivered before its time
+ * would let the lobby ask its next request early, as no container could answer, and pile them up on the queue.
+ */
 export interface Clock {
   queue: ContainerQueue;
   at: (req: ServerScoreRequest) => number;
+  advanceTo?: (t: number) => void;
 }
 
 /** A harness's engine server on a clock: `ask` is its LobbyIO.serverScore (it notes when), `clock` goes to serveAll. */
-export function clockedAsks(now: () => number): { asks: ServerScoreRequest[]; ask: (req: ServerScoreRequest) => void; clock: Clock } {
+export function clockedAsks(now: () => number, advanceTo?: (t: number) => void): { asks: ServerScoreRequest[]; ask: (req: ServerScoreRequest) => void; clock: Clock } {
   const asks: ServerScoreRequest[] = [];
   const sentAt = new WeakMap<ServerScoreRequest, number>();
   return {
@@ -60,7 +65,7 @@ export function clockedAsks(now: () => number): { asks: ServerScoreRequest[]; as
       sentAt.set(req, now());
       asks.push(req);
     },
-    clock: { queue: new ContainerQueue(), at: (req) => sentAt.get(req) ?? now() },
+    clock: { queue: new ContainerQueue(), at: (req) => sentAt.get(req) ?? now(), ...(advanceTo ? { advanceTo } : {}) },
   };
 }
 
@@ -107,7 +112,8 @@ interface Scored {
  * Answers every request in `asks` (emptied first, so answers that ask again wait for the next call) as lobby-do.ts serve does: `mode` for
  * all, or per request. A request the split can't make fit (none can) is rejected, as the container's 400. With `clock`, an honest answer
  * comes only if the request's groups end within engine.ts's 12 s on the container's queue (onQueue); else it's no answer in time (null:
- * the lobby rests). Returns what it served.
+ * the lobby rests). Each comes when the container would give it (its end, or its 12 s), the harness's clock moved on to then
+ * (Clock.advanceTo). Returns what it served.
  */
 export function serveAll(core: Scored, asks: ServerScoreRequest[], score: Score, mode: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest", clock?: Clock): Served[] {
   const out: Served[] = [];
@@ -116,6 +122,7 @@ export function serveAll(core: Scored, asks: ServerScoreRequest[], score: Score,
     const groups = judgeGroups(req.moves);
     const timed = clock && m === "honest" ? onQueue(clock.queue, req, clock.at(req)) : undefined;
     out.push({ id: req.id, moves: new Set(req.moves).size, groups: groups.map((g) => g.length), ...(timed ? { nodes: timed.nodes, ms: timed.ms } : {}) });
+    if (timed) clock!.advanceTo?.(clock!.at(req) + Math.min(timed.ms, ENGINE_SERVER.requestMs));
     if (m !== "honest") core.serverScored(req.id, null, m === "refused", m === "rejected");
     else if (timed && !timed.inTime) core.serverScored(req.id, null);
     else {

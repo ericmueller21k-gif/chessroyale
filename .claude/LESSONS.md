@@ -439,6 +439,14 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     it so. Lower the browsers, never raise the server: raising needs SYS_NICE, and Chromium then raises its own threads too (a page's
     script went unanswered for 55 s on CI).
 
+- **A fake engine container with no limits, twice** (Dec 3, #1194, [story](../docs/history/lessons.md#a-fake-engine-container-with-no-limits-twice-dec-3-2026)):
+  - A fake of the engine container models its limits: the moves one search takes (`ENGINE_SERVER.movesMax`), the time each search costs
+    by its nodes, and the one queue every lobby shares, with a request's 12 s from when it's sent (`ENGINE_SERVER.requestMs`). Every test
+    and sim that answers for it goes through the one shared fake (`packages/server/test/engine-fake.ts`: `serveAll` with a clock,
+    `ContainerQueue`), and a limit the container gains is added there first. A rule the fake doesn't hold is a rule no test can see.
+  - Two lists that must name the same things are one function both use (`jobMoves`: what a judge's board carries and what the engine
+    server is asked). A test of one list checks the other too.
+
 ## Eric's rules hold
 
 - **A God King move that moved the whole page** (Dec 2, [story](../docs/history/lessons.md#a-god-king-move-that-moved-the-whole-page-dec-2-2026)):

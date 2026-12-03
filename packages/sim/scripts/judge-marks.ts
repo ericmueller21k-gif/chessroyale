@@ -47,7 +47,7 @@ type Picks = "random" | "best";
 async function match(devices: Device[], seed: number, rounds: number, mode: Mode, timed?: Picks) {
   let now = 1_000_000;
   const inbox = new Map<string, ServerMessage[]>();
-  const server = clockedAsks(() => now);
+  const server = clockedAsks(() => now, (t) => advance(Math.max(0, t - now)));
   const asks = server.asks;
   const core = new LobbyCore(
     newLobbyRecord("MARKS", now),

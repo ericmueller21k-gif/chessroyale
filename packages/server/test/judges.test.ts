@@ -51,7 +51,7 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
-  const server = clockedAsks(() => now);
+  const server = clockedAsks(() => now, (t) => advance(Math.max(0, t - now)));
   const serverAsks = server.asks;
   const make = (seed: number) =>
     new LobbyCore(
