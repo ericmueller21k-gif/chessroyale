@@ -16,6 +16,7 @@ the bank's loudness for the same notes (LEVEL, measured).
 """
 import numpy as np
 
+import sung
 from synth import SR
 
 TAU = 2 * np.pi
@@ -131,6 +132,8 @@ def stem(notes, program, secs, swell=None, bend=None, tail=6.0, bank=0, bend_ran
     """As sampled.stem: (start s, length s, MIDI note, loudness 1-127) -> stereo, `secs + tail` long; `swell` the
     expression over time [(s, 0-127)], `bend` the pitch [(s, half steps)]. (`bank`, `bend_range`, `tune`: the bank's
     own; the made voices are in tune already.)"""
+    if program in (sung.SOLO_VOX, sung.CHOIR_AAH) and sung.available():  # her recorded voice (sung.py), when VOICE_DIR has it
+        return sung.stem(notes, program, secs, swell=swell, bend=bend, tail=tail)
     want = int(round((secs + tail) * SR))
     out = np.zeros(want)
     rng = np.random.default_rng(program * 101 + len(notes))
