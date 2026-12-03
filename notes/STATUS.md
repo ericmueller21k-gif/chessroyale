@@ -1,4 +1,7 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 ~14:10: ERIC decided the money review's issue 1: option 2 for device-word boss games (Boss alone, town-house challenge, Solo raid):
+  little pay past a small cap. Battle Tower (solo too) and the Hidden Boss to be played on the server, with better payouts. Brief:
+  notes/briefs/solo-pay-server-bosses.md (xhigh, full lane, design first). Starts when the xhigh slot frees (after online delta2).
 - Dec 3 14:05: #1198's keyed read is impossible (the scale run's key was on the archived scale helper's box; the Fable helper holds only
   the slow total's key). Squashed #1198's final tree into one commit (ba269fd5) on claude/anticheat-real-scale-squashed -> #1200
   (full-e2e); #1198 closed. #1200's delta review waits for the xhigh slot (online delta2 running). Lesson: a helper holding a sealing key
