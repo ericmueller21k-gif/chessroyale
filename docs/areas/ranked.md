@@ -235,9 +235,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     player's loss to a new account (fewer than `newAccounts.games` rated games) costs `newAccounts.lossShare` (half) of its points,
     rounded toward less, and since Dec 3 their win over one gains `newAccounts.winShare` (half), rounded down; a new account's own games
     count in full (core `lossToNew`, `gainFromNew`; Rank Protection, Dec 2; the ranked audit's issue 3); the hidden rating moves as ever.
-    All new accounts together give an established player at most `newAccounts.pointsPerDay` (80) within the pair's `windowHours`
-    (`newCapped`; `server/ranked.ts newToday` sums their gains against opponents new at the time, from each game's `pre`; #1195's review S5,
-    [decision](../decisions/2026-12-03-new-accounts-cap.md)).
+    An established player nets at most `newAccounts.pointsPerDay` (80) from all new accounts together within the pair's `windowHours`
+    (`newCapped`; `server/ranked.ts newToday` sums their points, losses included, against opponents new at the time, from each game's
+    `pre`; #1195's review S5 and its delta review's M2, [decision](../decisions/2026-12-03-new-accounts-cap.md)). A farm of throwaway
+    accounts is bounded at 80 RP a day, not closed.
     **The same two accounts** (Dec 3, `RANKED_1V1.pair`, [decision](../decisions/2026-12-03-ranked-farming.md)): past `gamesPerDay` (3)
     rated games against each other within `windowHours` (24) their games are unranked (the row kept for fair play with `unrated` 1, nothing
     of either rank moved, a leave marked with no fee, the outcome `unranked`: "Unranked game"), and neither gains more than `pointsPerDay`
@@ -267,8 +268,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     emblem's main color, 4.5:1 or better on both themes.
 - **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }` (`total` not shown while `PLAYER_COUNTS.show` is off, Nov 29)
   (core's `LadderAnswer`, numbers in `LADDER`): the top 200 read in order from `ranked_1v1_board`, places shared by equal ladders, their looks in one read; `total` and your place from
-  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts, closed accounts (Dec 2: seen as deleted ones), and since Dec 3 residents) is left out of the list, the count and every place, the top tiers'
-  too. The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
+  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts and closed accounts (Dec 2: seen as deleted ones)) is left out of the list, the count and every place, the top tiers'
+  too. Residents are on the ladder like anyone ([decision](../decisions/2026-12-03-residents-on-ladder.md)). The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
   in review stays in the kept list (and `topPlace`) up to that minute. 50 v 50 (`?mode=50v50`) and Squads (`?mode=squads`): their own ladders while each mode's rank is recorded (else 404; "Mode ranks" below). No seasons are stored: "Season 1" is all, and the Handbook says so ("It has no end date yet, and your rank stays where it is while
   you're away"; Dec 3). A season's end and inactivity decay are Eric's design call (the ranked audit: today a top-100 place is kept by
   never playing again).
@@ -593,9 +594,10 @@ kill switch `PAUSE_MODE_RANKS`.
 
 - Ranks are worked out on the server from the game object's own record, never from anything an app sends. A game
   against a bot never moves a rank. Residents are the exception, and players are told: the Handbook and the terms say the
-  ranked queue includes computer practice players we run, which move your rank like any opponent. A resident's game is rated for
-  everyone, so no result card or profile tells a resident from a person or shows who is pooled; residents are off the
-  ladder and the top tiers' counts (`LEFT_OUT`). [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the review's M1).
+  ranked queue includes computer practice players we run, which move your rank like any opponent and appear on the ladder. A
+  resident's game is rated for everyone, and residents are on the ladder and in the top tiers' counts, so no result card, profile or
+  ladder tells a resident from a person or shows who is pooled. [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the
+  review's M1); [the ladder](../decisions/2026-12-03-residents-on-ladder.md) (its delta review's M1).
 - Every number in `RANKED_1V1`; the FAQ quotes them from there. A change to the rating, the points, placements or
   pairing is measured with the simulation first (the ranked lane's rule).
 - The search and the versus moment are the same `DuelStage` element under the same component (`DuelFront`), so Preact

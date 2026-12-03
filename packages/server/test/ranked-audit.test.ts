@@ -188,6 +188,55 @@ describe("issue 3: the same two accounts' day (RANKED_1V1.pair)", () => {
     // The window moves on past the first wins: a new account gives points again.
     expect((await recordDuel(sql, duel(a.id, await fresh(99), "1-0", T0 + (RANKED_1V1.pair.windowHours + 1) * HOUR)))!.w.change!.points).toBeGreaterThan(0);
   });
+
+  it("the cap is on the net, losses to new accounts counted (#1195's delta review, M2 and its probe): a day of 60% wins against new accounts gains rank", async () => {
+    const { sql, a } = await pair();
+    // The review's probe: Ann (Paragon V, 1225) meets 30 fresh accounts in a day, one every half hour, and wins 3 of every 5. Counting
+    // only her gains, the cap stopped her wins at 80 RP while her losses still cost, and she ended the day at 1197.
+    const pattern: FinishedDuel["result"][] = ["1-0", "1-0", "0-1", "1-0", "0-1"];
+    const points: number[] = [];
+    for (let i = 0; i < 30; i++) points.push((await recordDuel(sql, duel(a.id, (await createGuest(sql, T0, `New${i}`)).user.id, pattern[i % 5]!, T0 + i * 1_800_000)))!.w.change!.points!);
+    expect(points.filter((p, i) => pattern[i % 5] === "1-0" && p <= 0)).toEqual([]);
+    const net = points.reduce((x, y) => x + y, 0);
+    expect(net).toBeGreaterThan(0);
+    expect(net).toBeLessThanOrEqual(RANKED_1V1.newAccounts.pointsPerDay);
+    expect((await rankedRecordOf(sql, a.id)).record.ladder).toBe(1225 + net);
+  });
+
+  it("a loss to a new account makes room again, and the farm's bound holds: what Ann nets from new accounts in the window stays at most the cap", async () => {
+    const { sql, a } = await pair();
+    const N = RANKED_1V1.newAccounts;
+    const fresh = async (i: number) => (await createGuest(sql, T0, `New${i}`)).user.id;
+    const won: number[] = [];
+    for (let i = 0; i < 20; i++) won.push((await recordDuel(sql, duel(a.id, await fresh(i), "1-0", T0 + i * 600_000)))!.w.change!.points!);
+    expect(won.reduce((x, y) => x + y, 0)).toBe(N.pointsPerDay);
+    const lost = (await recordDuel(sql, duel(a.id, await fresh(50), "0-1", T0 + 4 * HOUR)))!.w.change!.points!;
+    expect(lost).toBeLessThan(0);
+    // The next win over a new account earns back up to what was lost, never more.
+    const back = (await recordDuel(sql, duel(a.id, await fresh(51), "1-0", T0 + 5 * HOUR)))!.w.change!.points!;
+    expect(back).toBeGreaterThan(0);
+    expect(back).toBeLessThanOrEqual(-lost);
+    expect(won.reduce((x, y) => x + y, 0) + lost + back).toBeLessThanOrEqual(N.pointsPerDay);
+  });
+
+  it("only games against accounts that were new count toward the cap: an opponent with exactly newAccounts.games games is established (newToday's `< ?5`)", async () => {
+    const { sql, a } = await pair();
+    const N = RANKED_1V1.newAccounts;
+    const ten = (await createGuest(sql, T0, "Ten")).user.id;
+    await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, ?, 5, 5, 0, 1225, ?)", ten, N.games, T0);
+    expect((await recordDuel(sql, duel(a.id, ten, "1-0", T0)))!.w.change!.points).toBeGreaterThan(0);
+    const gains: number[] = [];
+    for (let i = 0; i < 20; i++) gains.push((await recordDuel(sql, duel(a.id, (await createGuest(sql, T0, `New${i}`)).user.id, "1-0", T0 + (i + 1) * 600_000)))!.w.change!.points!);
+    expect(gains.reduce((x, y) => x + y, 0)).toBe(N.pointsPerDay);
+  });
+
+  it("a game recorded late counts only the games against new accounts that ended before it (newToday's `ended_at <= ?3`)", async () => {
+    const { sql, a } = await pair();
+    const fresh = async (i: number) => (await createGuest(sql, T0, `New${i}`)).user.id;
+    for (let i = 0; i < 20; i++) await recordDuel(sql, duel(a.id, await fresh(i), "1-0", T0 + 2 * HOUR + i * 600_000));
+    // Ended before all of them, recorded after (its room kept trying while D1 failed): it earns, as the day's first win over a new account.
+    expect((await recordDuel(sql, duel(a.id, await fresh(99), "1-0", T0 + HOUR)))!.w.change!.points).toBeGreaterThan(0);
+  });
 });
 
 describe("section 2: promises the code keeps (Dec 3)", () => {
@@ -317,5 +366,19 @@ describe("#1195's review, S6: the mutations no test caught", () => {
     const rated = await recordDuel(sql, game("R0", a, b, T0));
     expect(rated!.w.unranked).toBeUndefined();
     expect(rated!.w.change).toMatchObject({ points: null, placed: false });
+  });
+
+  it("a retried recording goes by the row even when the pair's count has changed since (#1195's delta review, nit 1: `row.unrated`)", async () => {
+    const { sql, a, b } = await two();
+    const P = RANKED_1V1.pair;
+    // The pair's last rated game of the day, then a game that ended before it, recorded late (rated: fewer ended before it).
+    for (let i = 0; i < P.gamesPerDay; i++) await recordDuel(sql, game(`Q${i}`, a, b, T0 + 2 * i * HOUR));
+    expect((await recordDuel(sql, game("LATE", a, b, T0 + (2 * P.gamesPerDay - 3) * HOUR)))!.w.unranked).toBeUndefined();
+    // The last one's answer was lost and it's tried again: worked out now, gamesPerDay games ended before it, but it was recorded rated.
+    const last = `Q${P.gamesPerDay - 1}`;
+    expect((await sql.first<{ unrated: number | null }>("SELECT unrated FROM ranked_1v1_games WHERE id = ?", last))?.unrated).toBeNull();
+    const again = await recordDuel(sql, game(last, a, b, T0 + 2 * (P.gamesPerDay - 1) * HOUR));
+    expect(again!.w.unranked).toBeUndefined();
+    expect(again!.w.change).toMatchObject({ points: null, placed: false });
   });
 });

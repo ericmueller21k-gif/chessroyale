@@ -136,6 +136,10 @@ export class Matchmaker extends DurableObject<Env> {
         .catch(() => null);
       if (status && status.phase !== "over") return { playing: open };
       this.forgetPlaying(uid, open);
+      // (Seated in a newer game while the old one was asked, from a ticket still in line on another device: that game, just made, is open.
+      // #1195's delta review, nit 1.)
+      const newer = this.q.playingOf(uid);
+      if (newer) return { playing: newer };
     }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
   }

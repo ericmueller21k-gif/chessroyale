@@ -457,7 +457,7 @@ export function Terms() {
           Don't let engines, bots, other devices or other people help pick your moves in online matches. Our testers' practice mode
           is allowed, because it's marked and never counts toward a ranking.
         </li>
-        <li>The ranked 1 v 1 queue includes computer practice players we run, and they can move your rank like any opponent.</li>
+        <li>The ranked 1 v 1 queue includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.</li>
         <li>No second accounts to get around a ban, and no arranging results with other players.</li>
         <li>Don't exploit bugs. Report them.</li>
         <li>

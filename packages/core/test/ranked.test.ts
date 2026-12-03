@@ -436,6 +436,9 @@ describe("farming between accounts (Dec 3, the ranked audit's issue 3): new acco
     expect(newCapped(12, { games: 40 }, { games: N.games }, N.pointsPerDay)).toBe(12);
     expect(newCapped(12, { games: 3 }, { games: 0 }, N.pointsPerDay)).toBe(12);
     expect(newCapped(-12, { games: 40 }, { games: 0 }, N.pointsPerDay)).toBe(-12);
+    // (A net, the delta review's M2: what was lost to new accounts makes room again; after a bad run, more than pointsPerDay.)
+    expect(newCapped(12, { games: 40 }, { games: 0 }, N.pointsPerDay + 10 - 20)).toBe(10);
+    expect(newCapped(N.pointsPerDay + 30, { games: 40 }, { games: 0 }, -20)).toBe(N.pointsPerDay + 20);
     const half = rankedGame(me, opp(3), 1, 0).change.points!;
     expect(half).toBeGreaterThan(2);
     expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 0, gained: 0, fromNew: N.pointsPerDay - 2 }).change.points).toBe(2);

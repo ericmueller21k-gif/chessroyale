@@ -141,6 +141,21 @@ describe("reports", () => {
     await reportPlayer(sql, d, target.id, "Cheating", "ZXCVB", 10_002);
     expect((await caseOf(sql, target.id))?.status).toBe("review");
   });
+
+  it("a 50 v 50 counts as shared whichever result was recorded first (#1195's delta review, nit 1: the range's lower bound)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const target = await player(sql, "Target");
+    const [a, b] = [await player(sql, "Ann"), await player(sql, "Bo")];
+    // A new account needs two reporters: Ann played them 1 v 1; Bo was in their 50 v 50, the target's result recorded before Bo's.
+    await sharedGame(sql, a.id, target.id);
+    await recordResult(sql, target.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "POIUY", ranked: true }, 9000);
+    await recordResult(sql, b.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "POIUY", ranked: true }, 9500);
+    await reportPlayer(sql, a, target.id, "Cheating", "POIUY", 10_000);
+    expect((await caseOf(sql, target.id))?.status).toBe("watch");
+    await reportPlayer(sql, b, target.id, "Cheating", "POIUY", 10_001);
+    expect((await caseOf(sql, target.id))?.status).toBe("review");
+  });
 });
 
 describe("review holds results off ranking", () => {

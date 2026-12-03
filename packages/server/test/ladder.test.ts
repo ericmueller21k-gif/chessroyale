@@ -109,7 +109,7 @@ describe("the ladder's top", () => {
     expect(top.rows[2]!.rank.label).toBe("Gold III – 40");
   });
 
-  it("banned players, players under review, the engine pool, test accounts and residents (Dec 3) are left out of the list, the count and everyone's place; the rest stay", async () => {
+  it("banned players, players under review, the engine pool and test accounts are left out of the list, the count and everyone's place; the rest stay, residents too", async () => {
     const { sql } = await setup();
     const [banned, reviewed, pooled, test, a, resident, b] = await players(sql, [3100, 3050, 3000, 2950, 2900, 2875, 2850]);
     await setCase(sql, banned!, "banned", "admin:x@example.com", "engine", T0);
@@ -117,15 +117,17 @@ describe("the ladder's top", () => {
     await setCase(sql, reviewed!, "review", "admin:x@example.com", "engine", T0);
     await setCase(sql, pooled!, "pool", "admin:x@example.com", "engine", T0);
     await sql.run("UPDATE users SET test = 1 WHERE id = ?", test);
-    // (A resident (residents.ts), a program on an account: off the ladder since Dec 3, ranked.md's rule that bots never move a rank.)
+    // (A resident (residents.ts), a program on an account: on the ladder like anyone, Dec 3, #1195's delta review M1. Off it, a resident
+    // missing from a board that covers its rank told a pooled player they were pooled.)
     await sql.run("UPDATE users SET resident = 1 WHERE id = ?", resident);
     const top = await ladderTop(sql);
-    expect(top.rows.map((r) => r.uid)).toEqual([a, b]);
-    expect(top.rows.map((r) => r.place)).toEqual([1, 2]);
-    expect(top.total).toBe(2);
+    expect(top.rows.map((r) => r.uid)).toEqual([a, resident, b]);
+    expect(top.rows.map((r) => r.place)).toEqual([1, 2, 3]);
+    expect(top.total).toBe(3);
     // The top tiers' place counts the same players (since Nov 25, banned and reviewed ones left out too): the list's place and the tier agree.
     expect(await topPlace(sql, 2900, T0)).toBe(1);
-    expect(await topPlace(sql, 2850, T0)).toBe(2);
+    expect(await topPlace(sql, 2875, T0)).toBe(2);
+    expect(await topPlace(sql, 2850, T0)).toBe(3);
   });
 
   it("a stray case with no account id (a TEXT key may hold NULL) never empties the list", async () => {

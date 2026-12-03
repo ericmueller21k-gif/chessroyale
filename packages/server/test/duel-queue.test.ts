@@ -296,7 +296,17 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
  */
 function duels(throws = 0) {
   const made = new Map<string, { w: DuelPlayerView; b: DuelPlayerView; testSeconds: number | null }>();
-  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>(), phase: new Map<string, string>(), townTold: [] as string[][] };
+  const D = {
+    made,
+    ns: {} as unknown,
+    calls: 0,
+    told: [] as string[],
+    over: new Set<string>(),
+    phase: new Map<string, string>(),
+    townTold: [] as string[][],
+    /** Each `status()` waits for the next of these, while any are left (a game slow to answer). */
+    statusGates: [] as Promise<void>[],
+  };
   D.ns = {
     idFromName: (name: string) => name,
     get: (code: string) => ({
@@ -309,6 +319,8 @@ function duels(throws = 0) {
         return made.has(code);
       },
       async status() {
+        const gate = D.statusGates.shift();
+        if (gate) await gate;
         return made.has(code) ? { phase: D.over.has(code) ? "over" : (D.phase.get(code) ?? "play") } : null;
       },
       async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: { testSeconds?: number | null }) {
@@ -403,6 +415,36 @@ describe("the Matchmaker's 1 v 1 queue", () => {
       D.phase.set(game, phase);
       expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
     }
+  });
+
+  it("two devices ask while the old game is slow to answer: the first is seated in a new game, the second hears it, and its key stays (#1195's delta review, nit 1)", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>();
+    const mm = matchmaker(D.ns, undefined, store);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const first = "code" in bob ? bob.code : "";
+    await mm.duelNext(ticketOf(ann));
+    // That game ends, and Cy is in line. Ann presses PLAY on two devices at once; the old game answers each in its own time.
+    D.over.add(first);
+    expect("searching" in (await mm.duelNext(null, info("cy", 1500)))).toBe(true);
+    const open: (() => void)[] = [];
+    D.statusGates.push(new Promise<void>((r) => open.push(r)), new Promise<void>((r) => open.push(r)));
+    const a = mm.duelNext(null, info("ann", 1500));
+    const b = mm.duelNext(null, info("ann", 1500));
+    open[0]!();
+    const seated = await a;
+    const second = "code" in seated ? seated.code : "";
+    expect(second && second !== first).toBeTruthy();
+    open[1]!();
+    // The old game is over, but Ann is in the new one: the second device hears it (never a search, never a third game), and the new
+    // game's key stays for a restart.
+    expect(await b).toEqual({ playing: second });
+    expect(D.made.size).toBe(2);
+    expect(store.get("playing:ann")).toMatchObject({ code: second });
+    const restarted = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(await restarted.duelNext(null, info("ann", 1500))).toEqual({ playing: second });
   });
 
   it("a stored game older than three hours counts as gone, and its key is deleted", async () => {

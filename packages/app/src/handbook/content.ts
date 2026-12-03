@@ -211,7 +211,7 @@ function ranked(src: HandbookSources): HandbookSection {
     id: "ranked",
     title: "1 v 1 · Ranked chess",
     body: `
-**1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run, and they can move your rank like any opponent.
+**1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.
 
 - **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
 - **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.
@@ -220,7 +220,7 @@ function ranked(src: HandbookSources): HandbookSection {
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
 - **Rank you can win from one person is limited.** Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked, and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP.
-- **New accounts move your rank less.** Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose. Wins over such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day.
+- **New accounts move your rank less.** Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose. Games against such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day, counting what you lose to them.
 - **Leaving early costs rank points.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout of up to ${lockoutWords(Math.max(...locks))}. Quitting in the first moves costs ${n(L.leaveRp, "RP", "RP")} on top of the loss.
 - **If your connection drops,** reopen the app to get back in.
 `,

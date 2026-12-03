@@ -84,7 +84,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   keeps its place in line; the answers say `delayMs`; since Dec 3 its wait for the pairing range counts from `notBefore`). One game at a time (Dec 3, the ranked audit's issue 4): the queue remembers each
   account's latest game (`QueueCore.playingOf`, three hours at most; kept in the object's storage too, `playing:<uid>`, and read back as
   it starts, so an eviction or a deploy forgets nothing: #1195's review, S1), and a first ask while that game is open (another tab or device;
-  `DuelGame.status`, not "over") is answered `playing`, never put in line; the Worker answers 409 with `ALREADY_PLAYING`, which the app
+  `DuelGame.status`, not "over") is answered `playing`, never put in line; so is one whose account was seated in a newer game while the
+  old one was asked (two devices at once; #1195's delta review, nit 1). The Worker answers 409 with `ALREADY_PLAYING`, which the app
   shows as the search's refusal.
 - **Ranking today** (other modes) is the rating on your profile (its rank, chart and "Top N%"). A match
   counts for ranking only if at least `RANKING.rankedMinHumanShare` (30%) of its seats are real players

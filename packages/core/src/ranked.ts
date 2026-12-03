@@ -314,8 +314,9 @@ export function gainFromNew(points: number, me: Pick<RankedRecord, "games">, opp
 
 /**
  * The same two accounts today (RANKED_1V1.pair; Dec 3): `games`, their rated games against each other in the last `windowHours`; `gained`,
- * the rank points this side gained from the other in them. `fromNew` (#1195's review, S5): the rank points this side gained in the same
- * window from every account that was new when they played (newAccounts.pointsPerDay; missing: none).
+ * the rank points this side gained from the other in them. `fromNew` (#1195's review, S5): the rank points this side netted in the same
+ * window from every account that was new when they played, losses taken off (its delta review, M2; newAccounts.pointsPerDay; missing:
+ * none). Below 0 after a bad run, it leaves more than `pointsPerDay` of room.
  */
 export interface PairToday {
   games: number;
@@ -328,7 +329,9 @@ export const pairUnranked = (pair: PairToday, s: Settings = RANKED_1V1): boolean
 
 /**
  * An established player's gain from a new account within the daily cap on all new accounts together (#1195's review, S5: one-game
- * throwaways, each a new pair): at most what's left of `newAccounts.pointsPerDay` after `fromNew`. A loss, or any other game, as it is.
+ * throwaways, each a new pair): at most what's left of `newAccounts.pointsPerDay` after `fromNew`, their net from new accounts (its delta
+ * review, M2: a cap on gains alone made an honest player who met many new accounts lose rank while winning). The farm's bound is the same:
+ * a farmer who wins every game nets what they gain, and a loss thrown to make room costs what it frees. A loss, or any other game, as it is.
  */
 export function newCapped(points: number, me: Pick<RankedRecord, "games">, opp: Pick<RankedRecord, "games">, fromNew: number, s: Settings = RANKED_1V1): number {
   return points > 0 && !isNewAccount(me.games, s) && isNewAccount(opp.games, s) ? Math.min(points, Math.max(0, s.newAccounts.pointsPerDay - fromNew)) : points;
