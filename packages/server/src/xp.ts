@@ -496,7 +496,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const coins: PlayCoins =
     settled.none || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
   // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless SOLO_PAY's reason says it already.)
-  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || coins.none ? coins : { ...coins, none: "limit" as const } };
+  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || game.soloPay ? coins : { ...coins, none: "limit" as const } };
   // (The levels owed at the XP it reached: paid once each, their legs naming this game, so its result answers them; then this
   // game's rewards as the ledger has them, so a replay answers the same.)
   // (A failure here leaves the levels owed (paid at the next game, never twice) and must not cost the box this game's XP, already in:
