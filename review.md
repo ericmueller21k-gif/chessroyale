@@ -1,6 +1,7 @@
 # Review of PR #1192: the money audit's fixes
 
-Branch `claude/money-audit-fixes` at `dfc046e`, Dec 3, 2026. Full lane, read-only. Probes: `probes/probe-review.test.ts` on this branch
+Branch `claude/money-audit-fixes` at `dfc046e`, re-checked at `23189b2` (the director's merge of main with the Weekly Cup: no change to the
+PR's money code), Dec 3, 2026. Full lane, read-only. Probes: `probes/probe-review.test.ts` on this branch
 (copy it to `packages/server/test/` on the PR branch and run `npx vitest run packages/server/test/probe-review.test.ts`: 7 tests, each
 states what an outsider expects, and all 7 fail on the PR's head).
 
@@ -13,8 +14,9 @@ passes, and the PR's own test helper, used as the script's game, collects exactl
 token 30 times faster to farm, and a crafted record costs the Worker about 0.8 s of CPU. Merge the rest as it is; the solo check needs
 either its cheap holes closed or its claim cut back to what it does (Must 1).
 
-What I ran on the PR head: the server and core unit suites (157 files, 2,523 tests), `solo-check.test.ts` (30), the app's
-`coin-screen` and `handbook` tests and the boss kit (92): all pass. CI's `unit` and the e2e shards were still running when I wrote this.
+What I ran: at `dfc046e`, the server and core unit suites (157 files, 2,523 tests), `solo-check.test.ts` (30), the app's `coin-screen`
+and `handbook` tests and the boss kit (92); at `23189b2`, the server and core suites and `solo-check.test.ts` again (161 files, 2,609
+tests). All pass, and the 7 probes fail the same way at both. CI's `unit` and the e2e shards were still running when I wrote this.
 
 | The audit's issue | Fixed? |
 | --- | --- |
@@ -113,7 +115,8 @@ sale for coins soon.
 1. Two comments say the opposite of `salesOpen`: `settings.ts:4387` ("A test server (TEST_SWITCHES: local, the e2e, staging) sells
    through its stand-in checkout whatever this says") and core `payments.ts:194` ("or a test server's stand-in sales where TEST_SWITCHES
    is on"). Only `SALES_TEST` opens sales, and staging stays closed.
-2. `Legal.tsx:16`: `UPDATED` still says December 2, though the terms and the privacy policy changed on Dec 3.
+2. `Legal.tsx:16`: `UPDATED` still says December 2, though the terms and the privacy policy changed on Dec 3 (main's Weekly Cup lines
+   too, after the merge).
 3. `eraseOldSales` erases refunds and log rows 7 years after their own day, not the sale's, while the privacy page says "from each sale"
    (a refund comes at most weeks later, so it's days). It runs every 15 minutes (`index.ts:161`) though nothing can be due for 7 years:
    once a day, with the ledger check, is enough.
