@@ -1,4 +1,6 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 08:01: MERGED #1191 (2bda3bb8), #1179 splash logo (d1eb2398), #1190 slow total (015a1343). Open: #1186 (CI on 48a13a86),
+  #1192 (money round 2 running). Queued for a free Opus slot: #1190/#1191 Shoulds S1-S7 (review/anticheat-slow-total) and events N1.
 - Dec 3 07:51: MERGED #1188 (43ab1a12) and #1187 Weekly Cup (cd39c034). Main 02758e7d's full run green. Main merged into #1192
   (23189b2e) and #1186 (48a13a86): handbook test imports, ops.md schedule. #1192 review: FIX FIRST (review/money-audit-fixes 423f058):
   Must = the solo check doesn't close the farm (Classic one-move x30 wins; boss board of bases). Round 2 helper
