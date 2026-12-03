@@ -21,6 +21,11 @@ import { memoryDb } from "./memory-db.ts";
 
 // (The ops page and the Worker import the engine server's Container, which needs the Workers runtime.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return { ...real, PAYMENTS: { ...real.PAYMENTS, live: true } };
+});
 afterEach(() => vi.useRealTimers());
 
 const DAY = 86_400_000;
@@ -54,8 +59,8 @@ async function closed(sql: Sql, email: string, at = T0) {
   const tag = email.split("@")[0]!;
   await buy(sql, u, 200, `cs_test_${tag}_1`, at - 5);
   await buy(sql, u, 200, `cs_test_${tag}_2`, at - 4);
-  await chargeback(sql, { session: `cs_test_${tag}_1` }, at - 1);
-  expect(await chargeback(sql, { session: `cs_test_${tag}_2` }, at)).toMatchObject({ closed: true });
+  await chargeback(sql, { session: `cs_test_${tag}_1` }, at - 1, null, at - 1);
+  expect(await chargeback(sql, { session: `cs_test_${tag}_2` }, at, null, at)).toMatchObject({ closed: true });
   return u;
 }
 const exists = async (sql: Sql, id: string) => !!(await sql.first("SELECT 1 AS ok FROM users WHERE id = ?", id));
@@ -650,8 +655,8 @@ describe("a closed account's email can't buy again (Eric, Dec 2; docs/decisions/
     expect(await answerBand(sql, g.id, "18+", "US", T0 - 20)).toMatchObject({ ok: true });
     await buy(sql, g, 200, "cs_test_gee_1", T0 - 5);
     await buy(sql, g, 200, "cs_test_gee_2", T0 - 4);
-    await chargeback(sql, { session: "cs_test_gee_1" }, T0 - 1);
-    expect(await chargeback(sql, { session: "cs_test_gee_2" }, T0)).toMatchObject({ closed: true });
+    await chargeback(sql, { session: "cs_test_gee_1" }, T0 - 1, null, T0 - 1);
+    expect(await chargeback(sql, { session: "cs_test_gee_2" }, T0, null, T0)).toMatchObject({ closed: true });
     expect(await eraseAccount(sql, ERIC, g.id, T0 + DAY)).toMatchObject({ erased: true });
     expect((await kept(sql)).map((r) => r.kind)).toEqual(["email", "google"]);
     // The same Google account, or the email alone, signs up again: can't buy.

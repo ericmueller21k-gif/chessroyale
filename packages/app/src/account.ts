@@ -4,7 +4,7 @@ import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
-import type { ChatBlock } from "@chessroyale/chess";
+import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
  * Your account, as the screens see it: a guest account made the first time
@@ -794,9 +794,14 @@ async function askTwice<T>(ask: () => Promise<T>): Promise<T> {
  * time after a moment when the first try fails on the way or on the server (a hiccup shouldn't cost a token): the server takes the
  * battle off in one statement, so it's never counted twice.
  */
-export async function finishSoloBossBattle(battle: string, end: { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null = null): Promise<{ counted: boolean; token: string | null }> {
-  // (`end`: how it ended and your moves, for the town's chat when it was a challenge from the town: "Ann beat Alfil in 34 moves!".)
-  return askTwice(() => api<{ counted: boolean; token: string | null }>("/api/boss/solo/finish", { method: "POST", body: JSON.stringify(end ? { battle, ...end } : { battle }) }));
+export async function finishSoloBossBattle(
+  battle: string,
+  end: { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null = null,
+  log: SoloLog | null = null,
+): Promise<{ counted: boolean; token: string | null }> {
+  // (`end`: how it ended and your moves, for the town's chat when it was a challenge from the town: "Ann beat Alfil in 34 moves!".
+  // `log`: the game, which the server replays before it counts (Dec 3, SoloMatch.soloLog).)
+  return askTwice(() => api<{ counted: boolean; token: string | null }>("/api/boss/solo/finish", { method: "POST", body: JSON.stringify({ battle, ...(end ?? {}), ...(log ? { log } : {}) }) }));
 }
 
 /** The token an online boss battle (its lobby code) dropped you, if the server has counted it yet. */
@@ -1034,6 +1039,8 @@ export async function recordSoloResult(r: {
   test?: boolean;
   /** A Battle Tower floor: XP and the profile as any boss battle, never the boss quests (Eric, Nov 20; core soloQuestMode). */
   tower?: boolean;
+  /** The game, for the server's replay before it pays anything (Dec 3; SoloMatch.soloLog, chess's checkSoloLog). */
+  log?: SoloLog;
 }): Promise<XpGrant | null> {
   if (!state.profile) return null;
   // (A game you finished is never recorded as left (SOLO_ABANDON): its result is kept on the device before it's posted, so a page closed
@@ -1069,8 +1076,11 @@ const sendAgain = (e: unknown): boolean => {
   return !status || status === 429 || status >= 500;
 };
 
-/** A solo game begins (XP, Nov 9): the server notes when, by its own clock; its id goes back with the result. Null: no account yet. */
-export async function startSoloGame(body: { xpgame?: number }): Promise<string | null> {
+/**
+ * A solo game begins (XP, Nov 9): the server notes when, by its own clock, and its mode (Dec 3: its result must name the same); its id
+ * goes back with the result. Null: no account yet.
+ */
+export async function startSoloGame(body: { xpgame?: number; mode: "classic" | "crowd" | "boss" }): Promise<string | null> {
   if (!state.profile) return null;
   // (A start records the open game as left if it's real (SOLO_ABANDON): a finished game's result that couldn't be sent goes first, and
   // if it still can't be, the start names it (`unsent`) so its game is never recorded as left.)

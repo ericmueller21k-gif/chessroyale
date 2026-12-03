@@ -24,6 +24,7 @@ import {
 import { handleAccountApi, isSignedIn, signInRequired } from "../src/api.ts";
 import { deleteLockerItems, equipLocker, lockerState, looksOf, openCrate } from "../src/locker.ts";
 import { stockCrates } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 // node:sqlite through require (Vite doesn't know it as a built-in yet).
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -285,12 +286,13 @@ describe("account API", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(t);
     };
-    const result = (env: object, cookie: string | undefined, body: object) =>
-      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, ...body }), cookie });
+    // (With the game itself as the app sends it, its turns as many as the moves it says: the server replays it before it pays, Dec 3.)
+    const result = (env: object, cookie: string | undefined, body: { moves?: number } & Record<string, unknown>) =>
+      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, log: soloLog(body.moves ?? 0, "classic"), ...body }), cookie });
     const start = async (env: object, cookie: string | undefined, body: object = {}) =>
-      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify(body), cookie })).body.game as string;
+      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify({ mode: "classic", ...body }), cookie })).body.game as string;
 
-    it("M1: no server-timed game earns nothing (time or win), however many times; a win needs XP.soloWinMinMinutes of the server's time", async () => {
+    it("M1: no server-timed game earns nothing (time or win), however many times; a win needs XP.soloWinMinMinutes of the server's time (and a board that shows it: never Classic's)", async () => {
       const env = { DB: memoryD1() };
       at(T);
       const me = await call(env, "/api/me?name=Solo");
@@ -305,13 +307,24 @@ describe("account API", () => {
       const b = await start(env, me.cookie);
       at(T + 1_000 + (XP.soloWinMinMinutes - 1) * 60_000 + 59_000);
       expect((await result(env, me.cookie, { game: b, won: true, moves: 10 })).body.xp.parts).toEqual([{ label: `${XP.soloWinMinMinutes - 1} min`, xp: (XP.soloWinMinMinutes - 1) * XP.perMinute }]);
-      const c = await start(env, me.cookie);
+      // (At the floor, a boss battle its board shows won (a mate): both. Classic's win is the device's word, so never paid: the review of
+      // #1192, Must 1.)
+      // (A quest these games complete adds its own part: the account's quests are a random draw, so they're left out of the comparison.)
+      type Part = { label: string; xp: number };
+      const noQuest = (parts: Part[]) => parts.filter((p) => p.label !== "Quest");
+      const c = await start(env, me.cookie, { mode: "boss" });
       at(Date.now() + XP.soloWinMinMinutes * 60_000);
-      expect((await result(env, me.cookie, { game: c, won: true, moves: 10 })).body.xp.parts).toEqual([
+      const won = (await result(env, me.cookie, { game: c, won: true, moves: 10, mode: "boss", players: 1, log: soloLog(10, "boss", true) })).body.xp.parts as Part[];
+      expect(noQuest(won)).toEqual([
         { label: `${XP.soloWinMinMinutes} min`, xp: XP.soloWinMinMinutes * XP.perMinute },
         { label: "Win", xp: XP.win },
       ]);
-      expect((await call(env, "/api/me", { cookie: me.cookie })).body.xp).toBe((2 * XP.soloWinMinMinutes - 1) * XP.perMinute + XP.win);
+      const d = await start(env, me.cookie);
+      at(Date.now() + XP.soloWinMinMinutes * 60_000);
+      const classic = (await result(env, me.cookie, { game: d, won: true, moves: 10 })).body.xp.parts as Part[];
+      expect(noQuest(classic)).toEqual([{ label: `${XP.soloWinMinMinutes} min`, xp: XP.soloWinMinMinutes * XP.perMinute }]);
+      const quests = [...won, ...classic].filter((p) => p.label === "Quest").reduce((n, p) => n + p.xp, 0);
+      expect((await call(env, "/api/me", { cookie: me.cookie })).body.xp).toBe((3 * XP.soloWinMinMinutes - 1) * XP.perMinute + XP.win + quests);
     });
 
     it("m6: a game the device ended for idling (left) answers \"left\"; an app from before XP stores its moves as NULL", async () => {

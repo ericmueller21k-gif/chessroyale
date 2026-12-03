@@ -1,4 +1,5 @@
 import { BOSS_TIERS, SOLO_ABANDON, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
 import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./ledger.ts";
@@ -69,18 +70,22 @@ export const SOLO_TESTED = -1;
 /** A solo game's id: 18 hex characters. */
 const SOLO_GAME = /^[0-9a-f]{18}$/;
 
+/** A solo game's mode as the device names it at its start (null: none, or not one: its result then pays nothing, SOLO_CHECK). */
+export const soloModeOf = (x: unknown): SoloMode | null => (x === "classic" || x === "crowd" || x === "boss" ? x : null);
+
 /**
- * A solo game begins (any solo game: Solo, a Solo raid, Boss alone, a Battle Tower floor): the server notes when, by its own clock.
- * Answers its id. It replaces the one open before it, and that one, if real (past SOLO_ABANDON.minMoves) and still without its result,
- * is recorded as a loss in the same transaction (abandonStatements), unless it's `unsent`: the device's finished game whose result it
- * still has to send (then that result, when it comes, is recorded, with no XP).
+ * A solo game begins (any solo game: Solo, a Solo raid, Boss alone, a Battle Tower floor): the server notes when, by its own clock, and
+ * the mode the device says it is (`mode`, Dec 3: its result must say the same to pay, SOLO_CHECK; a mark keeps it). Answers its id. It
+ * replaces the one open before it, and that one, if real (past SOLO_ABANDON.minMoves) and still without its result, is recorded as a
+ * loss in the same transaction (abandonStatements), unless it's `unsent`: the device's finished game whose result it still has to send
+ * (then that result, when it comes, is recorded, with no XP).
  */
-export async function startSoloGame(sql: Sql, userId: string, now: number, testMinutes: number | null = null, unsent: string | null = null): Promise<string> {
+export async function startSoloGame(sql: Sql, userId: string, now: number, testMinutes: number | null = null, unsent: string | null = null, mode: SoloMode | null = null): Promise<string> {
   const id = newId(9);
   await sql.batch([
     ...abandonStatements(userId, unsent ? { except: unsent } : {}),
     st("DELETE FROM solo_games WHERE user_id = ?", userId),
-    st(`INSERT INTO solo_games (user_id, id, started_at, test_minutes) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`, userId, id, now, testMinutes, userId),
+    st(`INSERT INTO solo_games (user_id, id, started_at, test_minutes, mode) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`, userId, id, now, testMinutes, mode, userId),
   ]);
   return id;
 }
@@ -114,12 +119,13 @@ export function soloRealOf(b: unknown): SoloReal | null {
 /**
  * The game is real (POST /api/xp/solo/real, sent once by the app at your SOLO_ABANDON.minMoves-th own move): left now, it would be
  * recorded as a loss. Only the account's open game, once, and never an admin's test game where test switches are off (SOLO_TESTED);
- * the app never sends it for a Battle Tower floor or a game with a test switch on. False: no such game open (finished, replaced).
+ * the app never sends it for a Battle Tower floor or a game with a test switch on. The mode its start named stays (Dec 3); a start that
+ * named none takes the mark's. False: no such game open (finished, replaced).
  */
 export async function markSoloGame(sql: Sql, userId: string, game: unknown, real: SoloReal, now: number): Promise<boolean> {
   if (!soloGameKey(game)) return false;
   const row = await sql.first<{ id: string }>(
-    `UPDATE solo_games SET real_at = ?, mode = ?, players = ?, team = ?, boss_id = ?, boss_elo = ?, boss_level = ?
+    `UPDATE solo_games SET real_at = ?, mode = COALESCE(mode, ?), players = ?, team = ?, boss_id = ?, boss_elo = ?, boss_level = ?
      WHERE user_id = ? AND id = ? AND real_at IS NULL AND (test_minutes IS NULL OR test_minutes <> ${SOLO_TESTED}) RETURNING id`,
     now,
     real.mode,
@@ -240,15 +246,20 @@ export const soloGameKey = (game: unknown): string | null => (typeof game === "s
 const st = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 
 /**
- * A solo game's end, as its result comes in: its time by the server's clock (and the test switch's minutes), once. Null: unknown,
- * or finished already. (Taken off before its XP is granted: if the grant then throws, that game's time is lost and a retry can't
- * get it back, as its result is answered "no XP". Rare (a failed write), and the safe way round: never paid twice.)
+ * A solo game's end, as its result comes in: its time by the server's clock (and the test switch's minutes), and the mode its start
+ * named (Dec 3), once. Null: unknown, or finished already. (Taken off before its XP is granted: if the grant then throws, that game's
+ * time is lost and a retry can't get it back, as its result is answered "no XP". Rare (a failed write), and the safe way round: never
+ * paid twice.)
  */
-export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: number): Promise<{ id: string; ms: number; testMinutes: number | null } | null> {
+export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: number): Promise<{ id: string; ms: number; testMinutes: number | null; mode: SoloMode | null } | null> {
   const id = soloGameKey(game);
   if (!id) return null;
-  const row = await sql.first<{ started_at: number; test_minutes: number | null }>("DELETE FROM solo_games WHERE user_id = ? AND id = ? RETURNING started_at, test_minutes", userId, id);
-  return row ? { id, ms: Math.max(0, now - row.started_at), testMinutes: row.test_minutes } : null;
+  const row = await sql.first<{ started_at: number; test_minutes: number | null; mode: string | null }>(
+    "DELETE FROM solo_games WHERE user_id = ? AND id = ? RETURNING started_at, test_minutes, mode",
+    userId,
+    id,
+  );
+  return row ? { id, ms: Math.max(0, now - row.started_at), testMinutes: row.test_minutes, mode: soloModeOf(row.mode) } : null;
 }
 
 /** How the win bonus is capped for this game. */

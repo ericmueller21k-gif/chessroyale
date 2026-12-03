@@ -1,5 +1,5 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { ITEM_DEFS, rankView } from "@chessroyale/core";
+import { ITEM_DEFS, PAYMENTS, rankView } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
@@ -684,6 +684,24 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
   await expect(page.locator(".coins-lead")).toHaveText(leftLine);
   await expect(page.locator(".coin-checkout")).toHaveCount(0);
+  await page.unroute("**/api/buy");
+
+  // Not on sale (PAYMENTS.live off, the server's switch, Dec 3; production's answer until purchases open): every pack drawn and greyed,
+  // never hidden, its line in the box, and a tap shows it with no band question and no checkout.
+  const notOnSale = "Coin packs aren't on sale yet. You can earn coins by playing.";
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: { line: notOnSale, askBand: false, held: false, leftCents: null, headsUp: false, packs: PAYMENTS.packs.map((p) => ({ ...p, line: notOnSale })) },
+    }),
+  );
+  await layer.getByRole("button", { name: "Close" }).click();
+  await pill.click();
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(PAYMENTS.packs.length);
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  await expect(page.locator(".coins-lead")).toHaveText(notOnSale);
+  await page.locator(".coins-pack[data-pack='coins-520'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText(notOnSale);
+  await expect(page.locator(".coin-checkout, .coin-band")).toHaveCount(0);
   await page.unroute("**/api/buy");
 
   // The server's packs, never the app's (review M2): a deploy changed the first pack (250 coins for $2.49) and dropped the last; this
