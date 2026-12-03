@@ -7459,4 +7459,6 @@ export const WEEKLY_CUP_TEXT = {
   paused: "Events are resting for a bit. Back soon.",
   calledOff: "Not enough players checked in this week. See you next Saturday.",
   cancelled: "This week's Weekly Cup is cancelled.",
+  /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
+  inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;

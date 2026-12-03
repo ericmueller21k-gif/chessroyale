@@ -51,6 +51,17 @@ export function yourLiveGame(l: CupList | null = list): CupYourGame | null {
   return null;
 }
 
+/**
+ * Whether the app pulls you into your Cup game now (App.tsx): a game not over and not pulled before, unless you're in a crowd match or
+ * Squads (`busy`), already in it, or in another 1 v 1 game still being played (a ranked game or a bot's: the Weekly Cup audit's issue 2,
+ * a Cup game never ends another game). `onScreen`: the 1 v 1 game on screen now, if any.
+ */
+export function pullNow(g: CupYourGame | null, pulled: ReadonlySet<string>, busy: boolean, onScreen: { code: string | null; phase: string } | null): boolean {
+  if (!g || g.over || pulled.has(g.code) || busy) return false;
+  if (onScreen && (onScreen.code === g.code || onScreen.phase !== "over")) return false;
+  return true;
+}
+
 /** You in the current event (null: not signed up). */
 export function youNow(l: CupList | null = list): CupYou | null {
   const e = currentEvent(l);

@@ -317,6 +317,23 @@ export async function withdraw(sql: Sql, userId: string, id: string, now: number
   return { ok: true };
 }
 
+/**
+ * Whether a ranked 1 v 1 search would clash with a Weekly Cup game (the Weekly Cup audit's issue 2): the account is in a running event
+ * (checked in, not paused, withdrawn or disqualified) and either its game this round is still on or more rounds are to be paired. A player
+ * who has finished their last round's game, is paused, or withdrew may play ranked.
+ */
+export async function inCupPlay(sql: Sql, userId: string): Promise<boolean> {
+  const row = await sql.first(
+    `SELECT 1 FROM event_entries e JOIN events v ON v.id = e.event_id
+     WHERE e.user_id = ?1 AND v.status = 'running' AND e.checked_in_at IS NOT NULL AND e.paused = 0 AND e.withdrawn_at IS NULL AND e.struck = 0
+       AND (v.round < COALESCE(v.rounds, ?2) OR EXISTS (SELECT 1 FROM event_games g WHERE g.event_id = v.id AND g.round = v.round AND g.result IS NULL AND g.black_id IS NOT NULL AND (g.white_id = ?1 OR g.black_id = ?1)))
+     LIMIT 1`,
+    userId,
+    WEEKLY_CUP.rounds,
+  );
+  return !!row;
+}
+
 // ---------------- Rounds ----------------
 
 export const entriesOf = (sql: Sql, id: string) => sql.all<EntryRow>("SELECT * FROM event_entries WHERE event_id = ? ORDER BY registered_at", id);

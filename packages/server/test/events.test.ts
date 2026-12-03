@@ -16,6 +16,7 @@ import {
   eventsList,
   finishEvent,
   gamesOf,
+  inCupPlay,
   openChest,
   pagePublic,
   pastEvents,
@@ -504,6 +505,31 @@ describe("a small Weekly Cup played through", () => {
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM event_chests WHERE user_id = ?", ps[0]!.id))?.n).toBe(1);
     expect((await sql.first<{ event_id: string }>("SELECT event_id FROM event_chests WHERE user_id = ?", ps[0]!.id))?.event_id).toBe("wc-2026-11-28");
     expect(await coinsOf(sql, ps[0]!.id)).toBe(24_000);
+  });
+
+  it("a ranked search is refused while you play in the Cup: your game on, or rounds still to pair; not paused, withdrawn or after your last game (the audit's issue 2)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 8);
+    await startEvent(sql, 2);
+    const a = ps[0]!.id;
+    expect(await inCupPlay(sql, "nobody")).toBe(false);
+    // (Started, round 1 not paired yet: rounds still to pair.)
+    expect(await inCupPlay(sql, a)).toBe(true);
+    const plan = planRound(await entriesOf(sql, ID), await gamesOf(sql, ID))!;
+    const boards = plan.pairs.map((p, i) => ({ board: i + 1, white: p.white, black: p.black, code: `C1${i}` }));
+    await startRound(sql, ID, 1, boards, null, START);
+    expect(await inCupPlay(sql, a)).toBe(true);
+    for (const b of boards) await applyResult(sql, ID, { round: 1, board: b.board, code: b.code, result: "1-0", reason: "resign", gameId: null, endedAt: START + 1000, seen: { w: true, b: true } });
+    // (Between rounds: another is still to be paired.)
+    expect(await inCupPlay(sql, a)).toBe(true);
+    await playRound(sql, START + 600_000);
+    // (The last round's game over: free to play ranked.)
+    expect(await inCupPlay(sql, a)).toBe(false);
+    await sql.run("UPDATE events SET round = 1 WHERE id = ?", ID);
+    await sql.run("UPDATE event_entries SET paused = 1 WHERE event_id = ? AND user_id = ?", ID, a);
+    expect(await inCupPlay(sql, a)).toBe(false);
+    await sql.run("UPDATE event_entries SET paused = 0, withdrawn_at = ? WHERE event_id = ? AND user_id = ?", START, ID, a);
+    expect(await inCupPlay(sql, a)).toBe(false);
   });
 
   it("a stuck board: a person sets its result (decided without a game); a person removes a player, their game now lost by forfeit (the audit's issue 6)", async () => {
