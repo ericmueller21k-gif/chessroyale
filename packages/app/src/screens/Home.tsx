@@ -12,6 +12,7 @@ import type { ComponentChildren } from "preact";
 import { StreakStrip, homeStreak } from "../components/StreakStrip.tsx";
 import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
 import { ChatSheet } from "../components/ChatSheet.tsx";
+import { BackStep } from "../components/PageLayer.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
 import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
@@ -683,7 +684,8 @@ export function HomeScreen({
   /** "Chess first ⓘ" under a phone's wordmark: the Handbook at Chess first (a computer's is under the side menu's). */
   onChessFirst?: () => void;
   /** The phone's shop icon in the top bar. */
-  onShop: () => void;
+  /** The shop (`crates`: on its Crates tab, the walkthrough's way there). */
+  onShop: (tab?: "crates") => void;
   /** "LADDER ›" at the end of the RANKED label: the season ladder (/ladder). */
   onLadder: () => void;
   /** The Weekly Cup (docs/areas/events.md): an event's page (/events/ID), and Past winners (/events/past). */
@@ -1089,7 +1091,14 @@ export function HomeScreen({
       <ChargebackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp} home />
-      {chatSheet && !computer && <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />}
+      {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
+      {chatSheet && !computer && (
+        <>
+          <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />
+          <BackStep onClose={() => setChatSheet(false)} />
+        </>
+      )}
+      {quests.open && quests.answer && !queueing && <BackStep onClose={quests.close} />}
       {quests.open && quests.answer && !queueing && (
         <QuestsOverlay
           quests={quests.answer.quests}
@@ -1450,7 +1459,7 @@ export function HomeScreen({
             data-tour="shop"
             aria-label="Shop & crates"
             title={onlineLocked ? GUEST_LINES.shop : undefined}
-            onClick={onShop}
+            onClick={() => onShop()}
           >
             <ShopIcon />
           </button>

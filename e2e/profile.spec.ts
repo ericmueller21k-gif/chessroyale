@@ -78,10 +78,12 @@ test("your profile: tap your pawn; the same structure as anyone's, with your own
   await page.getByLabel("Your name").fill("Hunter");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByRole("heading", { name: "Hunter" })).toBeVisible();
-  // Settings from here, and back home.
+  // Settings from here: its Back returns to the profile (Dec 3, one history step per page), and the profile's Back goes home.
   await page.getByRole("button", { name: "Settings" }).first().click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Hunter" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await expect(page.locator(".fd-hero-name")).toHaveText("Hunter");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
@@ -267,9 +269,8 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   const pic = () => riding.first().innerHTML();
   const first = await pic();
   await expect.poll(pic, { timeout: 5_000 }).not.toBe(first);
-  // Your profile: your pawn rides it, and Wearing lists it with its slot. (The locker's Back goes home.)
+  // Your profile: your pawn rides it, and Wearing lists it with its slot. (The locker's Back returns to the profile it was opened from, Dec 3.)
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
-  await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await expect(page.locator('.fd-card .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
   await expect(page.locator(".fd-item").filter({ hasText: "Riding Chirp" })).toContainText("Ride · Cobalt · 60% pure");
   // Off again: the pawn alone, in the same boxes.

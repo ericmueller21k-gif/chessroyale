@@ -903,9 +903,9 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await harder.click({ force: true });
   await seen("Very hard", 4);
   expect(colors.size, "each level its own color").toBe(5);
-  // Remembered by its stored id: a reload keeps it.
+  // Remembered by its stored id: a reload keeps it. (A reload stays on Boss Battle since Dec 3: one history step per page.)
   await page.reload();
-  await openSoloBoss(page);
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await expect(page.locator(".bs-level")).toHaveText("Very hard");
 });
 

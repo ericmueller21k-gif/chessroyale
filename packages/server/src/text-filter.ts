@@ -325,16 +325,29 @@ const EMAIL_RE = new RegExp(`[\\w.+-]+\\s*@\\s*[\\w-]+[.。｡][a-z]{2,}|\\b(?:g
 const APPS = "snap|snapchat|sc|ig|insta|instagram|dc|discord|tiktok|tt|fb|facebook|twitter|steam|psn|xbox|kik|tg|telegram|whatsapp|wa|yt|youtube|twitch|roblox";
 const HANDLE_RE = new RegExp(`(?:^|[^a-z0-9])(?:${APPS})\\s*[:=]`);
 /**
- * A handle after an app's name or short name with no colon ("ig joey_2011", "snap @joey", "dc joey#1234", "sc bob99", "ig is joey_2011"):
+ * A handle after an app's name or short name with no colon ("ig joey_2011", "snap @joey", "dc joey#1234", "sc bob99", "ig is joey_2011"),
+ * also with a dash, an arrow or a dot between ("snap - joey_2011", "ig→joey_2011", "snap.joey_2011") or "@" straight after ("ig@joey"):
  * the next word shaped like a handle (`handleShaped`), so "snap decision", "insta mate" and "ig Nf3 was better" pass.
  */
-const HANDLE_AFTER_RE = new RegExp(`(?<![a-z0-9])(?:${APPS})\\s+(?:is\\s+|its\\s+)?(?=(@?[\\w#.]+))`, "g");
+const HANDLE_AFTER_RE = new RegExp(`(?<![a-z0-9])(?:${APPS})(?:\\s*[-–—>→.]+\\s*|\\s+|(?=@))(?:is\\s+|its\\s+)?(?=(@?[\\w#.]+))`, "g");
+/** A handle before " on " and an app's name ("joey_2011 on ig"); "e4 on ig" and "gg on tt" pass (`handleShaped`). */
+const HANDLE_BEFORE_RE = new RegExp(`(?<!\\S)(@?[\\w#.]+)\\s+on\\s+(?:${APPS})(?![a-z0-9])`, "g");
 /** A chess move ("nf3", "qxf7#", "o-o"), never a handle. */
 const MOVE_RE = /^(?:[kqrbn]?[a-h]?[1-8]?x?[a-h][1-8](?:=[qrbn])?[+#]?|o-o(?:-o)?)$/;
-/** Shaped like a handle: "@" first, an underscore beside letters, a tag ("joey#1234"), or letters and then two digits or more ("bob99"). */
+/** A game word run into a number ("game10", "move20", "elo1500", "lvl50"): game chat, never a handle. */
+const GAME_WORD = /^(?:move|game|round|top|mate|elo|gm|im|fm|cm|nm|lvl|level|rank|rating|blitz|rapid|bullet|ply|depth|season|day|week|best)\d+$/;
+/**
+ * Shaped like a handle: "@" first, an underscore beside letters in a word of 4 characters or more (not a face: "T_T", "o_o", "T__T"),
+ * a tag ("joey#1234"), or letters and then two digits or more ("bob99"; not a game word: "game10").
+ */
 const handleShaped = (word: string) =>
-  !MOVE_RE.test(word) && (/^@[a-z0-9_]/.test(word) || (word.includes("_") && /[a-z]/.test(word)) || /[a-z0-9]#\d/.test(word) || /^[a-z]{2,}\d{2,}$/.test(word));
-const handleAfter = (plain: string) => [...plain.matchAll(HANDLE_AFTER_RE)].some((m) => handleShaped(m[1]!.replace(/\.+$/, "")));
+  !MOVE_RE.test(word) &&
+  (/^@[a-z0-9_]/.test(word) ||
+    (word.includes("_") && /[a-z]/.test(word) && word.length >= 4 && !/^(.)_+\1$/.test(word)) ||
+    /[a-z0-9]#\d/.test(word) ||
+    (/^[a-z]{2,}\d{2,}$/.test(word) && !GAME_WORD.test(word)));
+const handleNear = (plain: string) =>
+  [...plain.matchAll(HANDLE_AFTER_RE), ...plain.matchAll(HANDLE_BEFORE_RE)].some((m) => handleShaped(m[1]!.replace(/\.+$/, "")));
 /** Digits written as words ("five five five one two three four"): counted with the digits for a phone number. */
 const NUMBER_WORDS = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g;
 /**
@@ -372,7 +385,7 @@ function refusal(text: string, max: number, chat: boolean): "list" | "contact" |
   const digits = said.normalize("NFKC").replace(/\P{Nd}/gu, "");
   if (NUMBERS.some((n) => digits.includes(n)) || SYMBOLS.some((c) => said.includes(c)) || AGE_RE.test(plain) || (chat && mixedScript(said))) return "list";
   const numberWords = (plain.match(NUMBER_WORDS) ?? []).length;
-  if (contact || (chat ? LINK_RE : NAME_LINK_RE).test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || handleAfter(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
+  if (contact || (chat ? LINK_RE : NAME_LINK_RE).test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || handleNear(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
   return null;
 }
 
@@ -456,12 +469,19 @@ export function nameRefusal(name: string, staff = false): string | null {
   return null;
 }
 
+/** At most 16 characters, never half of an emoji: half a pair and a joiner left at the end go (an emoji sequence keeps its first emoji). */
+export const cut16 = (name: string) =>
+  name
+    .slice(0, 16)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .replace(/\u200D$/, "")
+    .trim();
 /**
  * The name a device asks to sit under in a lobby or a Squads party: spaces tidied, at most 16 characters, else `fallback` ("Player N")
  * when it's empty or can't be taken (nameRefusal).
  */
 export function seatName(name: unknown, fallback: string, admin = true): string {
-  const typed = (typeof name === "string" ? name : "").replace(/\s+/g, " ").trim().slice(0, 16);
+  const typed = cut16((typeof name === "string" ? name : "").replace(/\s+/g, " ").trim());
   // (`admin` false: a device-typed name from someone known not to be staff, so staff's words in it are refused too: isReservedName.)
   return typed && !nameRefusal(typed, admin) ? typed : fallback;
 }
