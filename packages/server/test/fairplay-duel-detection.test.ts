@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
@@ -10,6 +10,13 @@ import { acceptJudging, checkDuelGames, duelDigestLine, eventDeepCheck, duelFlag
 import { lockPool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (These tests play dozens of games between the same two accounts within minutes, to test fair play's reading of them. The same pair's
+// daily limit (RANKED_1V1.pair, Dec 3) would leave most of them unranked, which isn't what they test: lifted for this file, then put back.)
+const pairLimit = RANKED_1V1.pair as { gamesPerDay: number; pointsPerDay: number };
+const pairWas = { ...pairLimit };
+beforeAll(() => Object.assign(pairLimit, { gamesPerDay: Infinity, pointsPerDay: Infinity }));
+afterAll(() => Object.assign(pairLimit, pairWas));
 
 /**
  * Ranked 1 v 1's automatic checks (fairplay-duel.ts; Eric, Dec 1; simplified the same day): both players' devices score a finished game,
