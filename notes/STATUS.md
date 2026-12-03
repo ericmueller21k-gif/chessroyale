@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 16:45: ERIC on chat: cheap model (24 h retention, report -> hold -> Claude scan -> recommendation, chat mutes 30/90/180/indef, no bans,
+  bigger name list); chat brief updated. ERIC needs: ANTHROPIC_API_KEY Worker secret (for the scan), uptime secrets. #1203 OPENED (uptime
+  check, light; red until UPTIME_WEBHOOK, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET are set; then re-run). Started: boss host verify-after
+  design (session_01JuCWRsgp5a6Qzo6RrpkTYW), streamer mode (session_01JuCWRu7h5LgWUSxpxvbK6u).
 - Dec 3 16:35: ERIC: (1) boss host spend OK, but wants cheaper at 10k players -> design revision "verify after" (notes/briefs/boss-host-verify-after.md);
   (2) branches: later; (3) defaults stay on (invites everyone, online status on); (4) streamer mode yes -> notes/briefs/streamer-mode.md;
   (5) tower prizes: he'll look again; (6) ALERT_WEBHOOK is set (Discord reported). Outside uptime check still his to sign up.

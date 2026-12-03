@@ -5,6 +5,25 @@ each probe becomes a real test in `packages/server/test/` as it passes. Five PRs
 PRs 1-3 touch stored data or safety: full lane (`full-e2e` label, an independent review), effort xhigh. PRs 4-5: targeted, high.
 Anything touching `lobby-do.ts` starts after #1194 merges.
 
+## ERIC, Dec 3 (replaces the calls below where they differ): "go cheap for chat"
+- Typed lines in a 50 v 50 go to the team only (yes).
+- **Chat is kept a day at most**, everywhere (every typed line, server side, 24 h, then gone).
+- **A report holds the reported player's last day of lines** (with the lines around them) and sends them to Claude for a quick scan
+  (claude-opus-5-5 through the Anthropic SDK, from the Worker; the key is Eric's, a Worker secret `ANTHROPIC_API_KEY`; about 3 cents a
+  report). Claude returns a recommendation (no action / mute 30 / 90 / 180 days / indefinite, with the lines it rests on) to the
+  moderator's queue; a person applies it. Held lines are deleted when the report is closed (or after 30 days). The privacy page says so.
+- **No account bans for chat:** a chat mute (can't send typed lines) for 30, 90, 180 days or indefinite. It follows the account and
+  survives deleting it (a hashed email record). Earned typing (account age and games before typing to strangers) stays: it's cheap and
+  it's what makes a new account a poor way round a mute.
+- **Names: a much bigger list of disallowed names and phrases** (the slur list plus self-harm, sexual, contact-handle and staff words,
+  generated across the filter's look-alike spellings), the same list for chat and names; reserved staff words; invisible and
+  direction-override characters refused; a moderator's reset the player can't undo. Mind innocent names (a list that's too broad
+  blocks "Kyson"): test the list against a few thousand common names. Drop the rename cooldown unless it's one line.
+- Defaults stay on (invites from everyone, online status on).
+So PRs 1, 2 and 4 merge into: (1) the shared path with the 24 h store, report → hold → Claude scan → moderator, mutes, pause switch,
+repeat rule, earned typing, team-only in 50 v 50; (2) the list for names and chat, staff words, characters, the moderator's reset.
+PR 3 keeps only block on the server and mute that survives deletion; PR 5 (promises) as before.
+
 ## The director's calls
 - **Typed chat stays on before launch** (the review's "one change first" was to switch it off). `main` deploys to Eric alone, so nobody
   is exposed today, and typed chat everywhere is Eric's approved design (Nov 7). PR 1 is a launch blocker instead: typed chat outside
