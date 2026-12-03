@@ -4366,6 +4366,14 @@ export const PAYMENTS = {
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
   commentMax: 500,
   /**
+   * A refund whose money failed to send (its row `pending`) is sent again by the Worker's 15-minute schedule for this many hours after it
+   * was made (Dec 3, the money review's issue 5; purchases.ts retryRefunds): inside Stripe's 24 hours, while the same idempotency key
+   * still can't refund twice. After that it waits for support, and a chargeback on it doesn't count (the terms' carve-out).
+   */
+  refundRetryHours: 23,
+  /** At most this many pending refunds sent again a run. */
+  refundRetryPerRun: 20,
+  /**
    * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
    * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
    * earned). No time limit, and no money moves, so they don't count toward the hold.

@@ -34,7 +34,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   purchase's unspent coins to 0 (ledger.ts `takeBackLegs`), marks it `refunded` (the whole pack) or `part_refunded` with
   `refunded_cents` (before tax), writes the refunds row (kind `coins`, pending) and counts toward the hold (`holdCount`), guarded on the
   read (read again once); then the money through the server's seam **`SendRefund`** (`standInRefund` until PR 8: a `fake_` session's is
-  sent at once; key `<session>:<kind>`, never a ref). A purchase is refunded once. Opened items stay. Then the refund message (Eric's
+  sent at once; key `<session>:<kind>`, never a ref). A purchase is refunded once. **Money that failed to send is sent again** (Dec 3, the
+  money review's issue 5; [2026-12-03-unsent-refunds.md](../decisions/2026-12-03-unsent-refunds.md); `retryRefunds`): the Worker's 15-minute
+  schedule sends each `pending` row again by the same key, for `PAYMENTS.refundRetryHours` (23) after it was made (inside Stripe's 24 hours,
+  so it can't refund twice), at most `refundRetryPerRun` (20) a run; later ones wait for support. Opened items stay. Then the refund message (Eric's
   words; **`POST /api/buy/refund/comment`** {order, comment}: Submit greyed until there's text, kept once, `commentMax`). Refunds work
   while paused (`PAUSE_PAYMENTS`). **While held, Refund is greyed** with `REFUND_LINES.held` (no reason, no date) and refused, the write
   guarded on it too (Eric, Dec 2: "abuse quietly greys refunds (the hold)"); support's email path still refunds. **The refund flow's

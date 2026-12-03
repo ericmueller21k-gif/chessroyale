@@ -1021,6 +1021,27 @@ async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: nu
 }
 
 /**
+ * Refunds whose money failed to send, sent again (Dec 3, the money review's issue 5; the Worker's 15-minute schedule, index.ts): each
+ * `pending` refunds row of the player's or support's (never a chargeback's), made less than PAYMENTS.refundRetryHours ago, its purchase
+ * not disputed (a chargeback voids it), the oldest first, at most PAYMENTS.refundRetryPerRun a run. The same `send` and key as the first
+ * try (`<session>:<kind>`), so inside Stripe's 24 hours it can't refund twice. Answers how many went. Later ones wait for support (PR 8
+ * lists the payment intent's refunds before any retry past 24 hours: docs/areas/payments.md, "For PR 8, from PR 9").
+ */
+export async function retryRefunds(sql: Sql, now: number, send: SendRefund = standInRefund): Promise<number> {
+  const rows = await sql.all<Own & { op_id: string; kind: string; refund_cents: number }>(
+    `SELECT r.op_id, r.kind, r.cents AS refund_cents, ${OWN_COLS.split(", ").map((c) => `p.${c}`).join(", ")}
+     FROM refunds r JOIN purchases p ON p.session_id = r.session_id
+     WHERE r.status = 'pending' AND r.kind != 'chargeback' AND r.created_at > ? AND p.status != 'disputed'
+     ORDER BY r.created_at, r.op_id LIMIT ?`,
+    now - PAYMENTS.refundRetryHours * 3_600_000,
+    PAYMENTS.refundRetryPerRun,
+  );
+  let sent = 0;
+  for (const r of rows) if (await sendMoney(sql, r.op_id, r, r.kind, r.refund_cents, send)) sent++;
+  return sent;
+}
+
+/**
  * The player's Refund (POST /api/buy/refund {order}; Eric, Nov 17: "Refunds should be hassle free"; the design's section 3): one of
  * the account's own purchases, by its order number, paid less than PAYMENTS.refundDays days ago and still `paid` (never refunded or
  * charged back before), while the account isn't held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"; support's email path,
@@ -1216,7 +1237,11 @@ export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: tr
  * event changes nothing). With no account (deleted, so the kept row has no `ref`; or a payment never credited, `unclaimed`): only the
  * row's record. `dispute`: Stripe's dispute id (kept as the refunds row's `stripe_ref`). Others then see the account as a deleted one
  * (Dec 2: its profile, lists, ladders and games read only an open account's); its caller (PR 8's webhook), on `closed`, has the live hub
- * forget it too (its chat lines and presence: liveHub forgetAccount), as Delete account's route does.
+ * forget it too (its chat lines and presence: liveHub forgetAccount), as Delete account's route does. A dispute on a purchase refunded in
+ * full, or on one whose refund's money hasn't gone yet (a refunds row still `pending`: Dec 3, the money review's issue 5; the terms: "if
+ * you charged back because we ... didn't refund what we owed you, it doesn't count against you"), isn't a chargeback: it's recorded, the
+ * purchase marked disputed and the pending refund `void` (the bank gave the money back; nothing may send it again), with no coins taken,
+ * no count, no hold, no message and never closing.
  */
 export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null = null): Promise<Chargeback> {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -1226,15 +1251,24 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     );
     if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
     if (p.status === "disputed" || (p.ref && (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", chargebackOpId(p.ref))))) return { ok: true, before: true };
-    if (p.status === "refunded" && p.ref) {
+    // (Our refund's money not sent yet (Dec 3, the money review's issue 5): its refunds row still pending, the seam having failed and no
+    // retry having sent it (retryRefunds).)
+    const unsent = !!p.ref && p.status === "part_refunded" && !!(await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending'", p.session_id));
+    if ((p.status === "refunded" || unsent) && p.ref) {
       // (Refunded in full already, by the player or support: the bank takes the price back a second time and we accept the loss (Eric:
       // never fight one). It's recorded and the purchase marked disputed, but it isn't a chargeback: no coins to take, no count, no
-      // hold, no message and never closing (the director's call, Dec 2; the review's finding 1). A part refund's dispute still counts.)
+      // hold, no message and never closing (the director's call, Dec 2; the review's finding 1). A part refund's dispute still counts,
+      // unless its money never went (`unsent`): then it's ours that failed, and the same (the terms' carve-out). Any refund still pending
+      // is void: the bank has given the money back, and Stripe refuses a refund on a disputed charge.)
       const opId = chargebackOpId(p.ref);
+      const as =
+        p.status === "refunded"
+          ? "status = 'refunded'"
+          : "status = 'part_refunded' AND EXISTS (SELECT 1 FROM refunds WHERE session_id = purchases.session_id AND kind != 'chargeback' AND status = 'pending')";
       await sql.batch([
         stmt(
           `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
-           SELECT ?, ?, ?, 'chargeback', ?, 0, ?, 'lost', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'refunded')
+           SELECT ?, ?, ?, 'chargeback', ?, 0, ?, 'lost', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND ${as})
            ON CONFLICT (op_id) DO NOTHING`,
           opId,
           p.session_id,
@@ -1244,9 +1278,12 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
           now,
           p.session_id,
         ),
-        disputed(p.session_id, cond("status = 'refunded' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId)),
+        disputed(p.session_id, cond(`${as} AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, opId)),
+        stmt("UPDATE refunds SET status = 'void' WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", p.session_id, opId),
       ]);
-      return { ok: true, taken: 0, closed: false };
+      if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, taken: 0, closed: false };
+      // (Not written: the refund was sent meanwhile (a retry): read again once, as a counted one.)
+      continue;
     }
     const money = Math.max(0, p.cents - p.refunded_cents);
     const credited = p.status !== "unclaimed" && !!p.ref;
