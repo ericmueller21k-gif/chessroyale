@@ -89,6 +89,46 @@ round start line.
 `e2e/events.spec.ts` (the Cup: `events.ts`, `EventsUI.tsx`, the server's events files), plus whatever `e2e/areas.json` maps for
 `App.tsx`, `Duel.tsx`, `index.ts` and `fairplay.ts`; with `full-e2e`, everything.
 
+### Review fixes (`review.md` on `review/events-audit-fixes`: FIX FIRST)
+
+The independent review found that a disqualified player could still be paid (M1) and that the sign-off paid what was waiting at the
+tap rather than what the person saw (S1), plus S2 and seven nits. All are fixed on top (commit `899d5138` onward), with the director's
+calls from `notes/briefs/events-review-fixes.md`. The calls made building them are section 9 of the decision note.
+
+- **M1: never pay a struck player.** The condition is inside the statements: the payment's guard, the reworked prizes' upsert (its
+  SELECT and its `DO UPDATE`) and a cleared player's owed prize. Reworking the places writes only while the event's version (a new
+  `events.version` token, replaced by every write it's worked out from) is the one it read, and reads and writes again on a miss, so two
+  disqualifications at once never undo each other. A sign-off that finds a struck player's prize that isn't void works the places out
+  again and asks for another look.
+- **S1: pay what the person saw.** The card carries its prizes (player, coins, chest) in a hidden field; a sign-off whose prizes changed
+  since pays nothing and says "The prizes changed since you opened the page. Look again." Each prize is paid at the card's coins and chest.
+- **S2:** the ranked refusal starts at check-in (until 15 minutes after the start if the event hasn't started, so nobody is stranded), and
+  a search's later asks check it again, dropping the ticket as a lockout does.
+- **N1:** new `events.signed_off_at`; once signed off the prizes stay final, also while a cleared player's own sign-off is pending.
+  **N2:** the 72-hour hold counts from a prize's first ask. **N3:** the schema's comments. **N4:** any `person` prize becomes `checked`,
+  once, in the new column's migration. **N5:** the page's two rule lines say what the Handbook says. **N6:** a board with no answer at its
+  check writes one `event_log` line, which the alerts page; 2 hours on both lose it (`no_answer`) and neither is paused. **N7:** a Cup win
+  on a profile needs a prize that isn't void.
+
+**What players see:** the event page's rules read "To win a prize you must finish at least one game played over the board and score more
+than 0 points." and "…it ends early when no pairing without a rematch is left." A checked-in player who starts a ranked search before
+round 1 gets the Cup's line. Players on a stuck board are no longer paused.
+
+**New D1 columns** (additive, through `EVENT_COLUMNS`): `events.signed_off_at`, `events.version`.
+
+**Checks changed (old → new).** None guards a rule in `docs/rules/eric.md`.
+- `events.test.ts`, the admin page test: Sign off posted with no fields and paid → a bare post is refused with the line and pays nothing,
+  the card's confirm counts only the prizes to pay, and the post with the card's hidden field pays.
+- `events.test.ts`, the ranked refusal test: `inCupPlay(sql, uid)` → `inCupPlay(sql, uid, now)` (same claims).
+- `events-do.test.ts`, the stuck object: `reason: "no_show"`, both paused → `reason: "no_answer"`, neither paused, one log line.
+- `account-data.test.ts`: the pinned `events` columns gain `signed_off_at` and `version`.
+
+**New tests:** the review's probes as tests (S1 through the real admin route; M1a; M1b; S2, now passing the time; N1; the reference),
+plus a strike landing during a payment, a cleared player struck again, the N2 hold, N7, a board not answering (the clock and the alerts).
+Each of the six fixes was checked by removing it: its test, and only its test, fails.
+
+**Proof:** typecheck clean; server and app unit tests 5,496 passed (361 files); `e2e/events.spec.ts` 8 passed (phone and desktop).
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRvDoTRsvnZsqph2JyY
