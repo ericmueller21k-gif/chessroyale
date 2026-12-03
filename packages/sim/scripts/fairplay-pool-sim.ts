@@ -118,7 +118,7 @@ interface Player {
   settledAt: number | null;
   n: number;
   phase: Phase;
-  window: Rec[]; // the newest normal games read (since the start, or their last release)
+  window: Rec[]; // the newest normal games read (since the start, or their last release): the window's and the slow total's
   watchFrom: boolean; // at watch: their new games are deep-checked
   floor: number | null; // after a release: the top of their rating then (core duelAnchor's floor)
   // The pool.
@@ -481,7 +481,7 @@ export function runPool(lib: PoolLib): void {
               if (opp && !opp.kind.honest && delta < 0) me.lostToCheats -= delta;
               if (!me.kind.honest && me.released > 0 && me.phase === "normal") me.normalAfterRelease++;
               me.window.push(rec);
-              if (me.window.length > D.windowGames) me.window.shift();
+              if (me.window.length > Math.max(D.windowGames, D.slow.games)) me.window.shift();
             }
           }
         }

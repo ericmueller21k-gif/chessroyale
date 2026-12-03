@@ -99,6 +99,21 @@ export function namesLine(ids: readonly string[], match: Pick<GameView, "isYou" 
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
+/**
+ * Crowd 50 v 50's Extra time (CROWD_MIDGAME): the player of the side to move whose extra 30 s the board waits for now, and the seconds
+ * left (online: GameView.extraWait). Null: nobody's.
+ */
+export function useExtraWait(match: GameView): { name: string; secs: number } | null {
+  const w = match.extraWait ?? null;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!w) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [w?.key, w?.until]);
+  return w && w.until > now ? { name: w.name, secs: Math.ceil((w.until - now) / 1000) } : null;
+}
+
 /** Crowd 50 v 50: the other team is choosing (or their votes are being counted). You watch. */
 export function WatchScreen({
   match,
@@ -115,6 +130,7 @@ export function WatchScreen({
 }) {
   const side = sideToMove(board.fen);
   const team = myTeam(match) ?? (side === "w" ? "b" : "w");
+  const extraWait = useExtraWait(match);
   // The moves of this board you haven't seen replay first, as on your own turn (Play): a board you first see watching
   // plays out from its start, with the opening (Eric, Oct 25). The replay marks the board seen; nothing else does, so
   // the replay isn't skipped as already seen (before, this screen marked it seen and the opening never played).
@@ -162,8 +178,8 @@ export function WatchScreen({
               <i />
             </span>
             <span>
-              <strong>{counting ? "Counting the votes…" : `${sideName(side)} is voting.`}</strong>{" "}
-              {counting ? "" : spectating ? "You're watching." : "Your team moves next."}
+              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is voting.`}</strong>{" "}
+              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : "Your team moves next."}
             </span>
             {choosing.length > 0 && (
               <span class="waiting-count">

@@ -275,6 +275,7 @@
         "packages/app/src/components/KingAttack.tsx",
         "packages/app/src/components/WipPreview.tsx",
         "packages/app/src/speech.tsx",
+        "packages/app/src/speech-place.ts",
         "packages/app/src/paced-line.ts"
       ],
       "specs": [
@@ -743,6 +744,19 @@
         "packages/server/src/presence.ts"
       ],
       "specs": ["e2e/friends.spec.ts", "e2e/global-chat.spec.ts", "e2e/home-layout.spec.ts", "e2e/live-window.spec.ts"]
+    },
+    "the Weekly Cup (Dec 3: the Events card, its pop-up, the event's page, its server, its games)": {
+      "paths": [
+        "e2e/events.spec.ts",
+        "packages/app/src/events.ts",
+        "packages/app/src/events/**",
+        "packages/server/src/events.ts",
+        "packages/server/src/events-api.ts",
+        "packages/server/src/events-cron.ts",
+        "packages/server/src/event-do.ts",
+        "packages/app/src/components/LiveWindow.tsx"
+      ],
+      "specs": ["e2e/events.spec.ts", "e2e/home-layout.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town square (/town)": {
       "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],

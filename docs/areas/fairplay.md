@@ -28,10 +28,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set
-    from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them). Against the live
+    from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them; for a player pooled
+    before their first ranked 1 v 1 game, the settled record whose top is the pool's level stands in: the delta review's S1). Against the live
     rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
     top, a pooled climber on the engine every move was never locked in 30 pool games.
-  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars, the 2nd/3rd check's too (the
+  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars over the newest ten
+    (the slow total pools, it doesn't lock: `duelLockSettings` leaves it out, Dec 3), the 2nd/3rd check's too (the
     #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
@@ -223,6 +225,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   why, the evidence, how they do there (hints: in-pool engine play first; "crushed" only from 1 v 1 against the pool; a strength drop), Release,
   a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
+- **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
+  1 v 1's checks read them. No prize is paid before the deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's
+  `advancePayouts`); 1st place, anyone in a case or linked, anyone reported on an event game, games the deep check gave up on, and checks
+  over 72 hours go to a person. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup review's
+  M5); only an account sharing a device with an entrant (30 days) is refused. Disqualify on `/admin/events` strikes the player, paid or
+  not, and pays whoever moves up the difference; taking back a banned player's paid prize is a follow-up.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
@@ -372,6 +380,15 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       read, its watch at the anchored level (an honest improver's rating trails them; Fable's point 5, Dec 2: before, a review didn't read
       an anchored game at all, so a climb of 150 put an every-move engine user out of a review's reach); never with fewer than `minGames`
       games of `minCounted`+ priced moves.
+    - **The slow total** (Fable's 1.1, Dec 3; [2026-12-02-anticheat-slow-total.md](../decisions/2026-12-02-anticheat-slow-total.md),
+      numbers in `reports/anticheat-slow.md`; anticheat `duelSlowTotal`, `signals.slow`): that run goes on past the window, to the
+      newest `slow.games` (30) of the last `slow.days` (90) since the case's last decision, read as the run is (within Maia's range, an
+      anchored game at the top of their rating for a review), so engine help on a third of the moves adds up. Each game past the
+      newest `windowGames` allows `slow.step` (0.3) of evidence; the bars are the run's own. Up to ten games nothing changed. On real
+      games it reviewed no clean player today's rules don't (320 of them) and takes the engine on 30% of moves from 43% to 62%
+      reviewed within 30 games. The sims' honest people, the upper bound, pay: steady held-out people reviewed 87 per 1,000 within 30
+      games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones. Results
+      as evidence were measured and left out (they reviewed an honest improver wherever they added catch): a fact on the case page.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their
@@ -467,10 +484,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   can't tell memorized engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
   If deep preparation is a kind of player to keep, leave out moves that repeat the player's own earlier games past theory (the report's
   "Anchored improvers"). The pool sim at the shipped bars: without the theory skip, the lock holds 128 of 525 prepared players
-  (`reports/anticheat-pool.md`).
+  (`reports/anticheat-pool.md`). The slow total reads more of it: on fresh real players four prepared moves a game are reviewed 838
+  per 1,000, from 706 (`reports/anticheat-slow.md`).
 - **Fable's whole look (Dec 2; `review.md` on `review/fable-anticheat-whole`), written down, not built:**
-  - 1.1: a second, slow total over every game since the last decision, with results as evidence (the 10-game window lets an engine on a
-    third of moves through: 3.7% of them pooled in the pool sim at the shipped bars).
+  - 1.1: built Dec 3 without the results (the slow total, above). Open: results as evidence, which need a larger improver sample
+    to show they don't cost honest improvers (`reports/anticheat-slow.md`, "Results as evidence").
   - 1.3: past 2380, deep-check every game there from the first (the 4 points the real-games report calls spare); 67% of every-move
     engine users there are still free after 21 days in the pool sim at the shipped bars.
   - 1.4: a new account made on a pooled account's device cookie or network starts at watch with tier-0 deep checks, and ranked opens
@@ -563,7 +581,12 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   the two-game bar at the top, a pool game anchored against the pooled record, games from before the second pricing not counted as
   waiting), server `fairplay-duel-detection.test.ts` (a deep read without the top's prices refused, the list still asking for the top
   once every side has its level's prices, the level held while the top waits and prices at another level not read, a pooled player
-  whose rating rose locked, pooled while anchored) and `residents-human.test.ts` (the loop posting `topPrices`)),
+  whose rating rose locked, pooled while anchored, pooled before any ranked 1 v 1 game and never anchored by the live rating) and
+  `residents-human.test.ts` (the loop posting `topPrices`); the slow total:
+  anticheat `duel-fairplay.test.ts` (the total and its allowance, engine help every other game a review only past the window, a
+  person's games and results never, a small surplus not adding up, the games and days read), `decide.test.ts` (the lock reads the
+  newest ten pool games only) and server `fairplay-duel-detection.test.ts` (never pooled over ten games alone,
+  pooled once the older games add up, the case page's level the same)),
   `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
   and guests passing, test accounts); app `ban.test.ts` (the ban screen's asks); `rank-protection.test.ts` (points back: exactly each lost

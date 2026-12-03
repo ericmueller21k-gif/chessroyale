@@ -460,8 +460,9 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     <div ref={box} class={`boss-char place-${place} ch-${ch.id}${kit.tall ? " tall" : ""}${kit.wide ? " wide" : ""}${kit.heads ? " bc-heads" : ""}${facing.mirror ? " bc-mirror" : ""}`} data-anim={beat.anim} data-faces={facing.faces} aria-hidden="true" style={{ "--bc-w": ch.w, "--bc-h": ch.h, "--bc-fx": ch.foot[0], "--bc-fy": ch.foot[1], ...barSize }}>
       <canvas ref={cv} class="boss-char-sprite" width={ch.w} height={ch.h} />
       {/* Its words: a pixel text box beside it that types itself out and fades at the end (like the God King's). In the
-          boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. */}
-      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" />}
+          boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. Beside the board, placed
+          by his head (speech-place.ts: above it where there's room, Eric, Dec 2); on the results, centered above him (its CSS, Nov 7). */}
+      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" ? ".boss-char-sprite" : undefined} />}
       {children}
     </div>
   );

@@ -76,6 +76,8 @@ export interface PlayerState {
    * Either way the seat is never the best player (bestPlayer's `left`): its record isn't one player's whole match.
    */
   leftAt?: number;
+  /** Crowd 50 v 50's Extra time (CROWD_MIDGAME): the extra 30 s this player has left (none: not won). */
+  extraTimes?: number;
   /** Crowd 50 v 50 (CrowdScoring): strong moves in a row now, and the streak bonus earned over the match. */
   streak?: number;
   streakPoints?: number;
@@ -479,6 +481,17 @@ export interface RoundPlayerOutcome {
  */
 export function allowedMs(p: Pick<PlayerState, "bankMs">, settings: Settings = DEFAULT_SETTINGS, move = 1): number {
   return Math.min(moveClockAt(settings, move) * 1000, p.bankMs + settings.timeIncrementSeconds * 1000);
+}
+
+/**
+ * Crowd 50 v 50's Extra time (CROWD_MIDGAME): a player who hasn't picked when their move's time runs out (`deadline`) goes on with
+ * an extra `extraMs`, then their next, while they have any (`left`), so both may go on one move. By `now`: how many have started
+ * (`used`) and the deadline they give (`until`). Before the deadline: none, and the deadline as it was. Lobby and solo both use it.
+ */
+export function extraTimeAt(deadline: number, left: number, now: number, extraMs: number): { used: number; until: number } {
+  if (now < deadline || left <= 0) return { used: 0, until: deadline };
+  const used = Math.min(left, Math.floor((now - deadline) / extraMs) + 1);
+  return { used, until: deadline + used * extraMs };
 }
 
 /**
