@@ -28,8 +28,8 @@ Anything touching `lobby-do.ts` starts after #1194 merges.
    and location asks, contact handles (snap, ig, discord look-alikes, whatsapp, phone numbers in words or split across messages: a
    per-player window). Keep the list in data; cut the cleverness that guards little (the review's section 3) only where it simplifies.
 5. **Promises and defaults** (`claude/chat-promises`): Terms, Handbook and Privacy say what's true after 1-4 (writing.md); "Show when I'm
-   online: Off" also hides you in the town; `GET /api/live` chat and town lines need a session; new accounts default to invites from
-   friends only and online status off; `docs/areas/chat.md` brought up to date (guests' reading, the Moderation section).
+   online: Off" also hides you in the town; `GET /api/live` chat and town lines need a session; defaults stay as they are (ERIC, Dec 3: invites from everyone and online
+   status on, "Keep both on"); `docs/areas/chat.md` brought up to date (guests' reading, the Moderation section).
 Not now: the global chat's bots (already go at launch); a second moderator (Eric's to staff).
 
 Push at each step; `notes/pr-body-chat-<n>.md` on claude/director-notes; report in 5 lines. Commits end only with a `Claude-Session:` line.
