@@ -50,10 +50,11 @@ export function madeUpGame(turns: number, mate = false): { history: string[]; mi
 /**
  * A longer made-up game, `turns` moves a side (the move cap's tests): a walk that never comes to the same position twice and never
  * ends the game (no mate, stalemate, fifty moves or too little material), pawns pushed first so the fifty-move count keeps starting
- * again, pieces moved while none can go, a capture only when nothing else is left. Its moves vary with `seed`.
+ * again, pieces moved while none can go, a capture only when nothing else is left. Its moves vary with `seed`; it starts from `start`
+ * (a standard position, White to move: `mine` are White's turns).
  */
-export function longGame(turns: number, seed = 1): { history: string[]; mine: [string, string][] } {
-  const game = new Chess();
+export function longGame(turns: number, seed = 1, start = START_FEN): { history: string[]; mine: [string, string][] } {
+  const game = new Chess(start);
   const place = () => game.fen().split(" ", 4).join(" ");
   const seen = new Set([place()]);
   const history: string[] = [];

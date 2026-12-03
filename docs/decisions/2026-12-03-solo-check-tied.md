@@ -7,5 +7,8 @@ there); a base never counts as a move; no move after the board's game ended (the
 counted as `gameEndWith` counts them, through a Revision's `from`); a power's change of the pieces never brings back a position of the
 game since the latest base, and a Revision must be the position it names; Classic sends no boards, so no position may come three times
 among its turns (the third repetition ends a game) and it never pays a win. The boss kit plays every boss's battle through it with the crowd's real picks, to the move cap.
-**Still open:** a chess program can make up a legal game that passes, and the test helper does exactly that. Closing it needs the
+**Classic** stays as it is until its rework: its record is any list of positions with a legal move in each and none three times,
+and its minutes pay on it. **Still open:** the check stops a record that isn't shaped like a game. Any record that passes can be sent
+again, whether a chess program made it up (the test helper does exactly that) or it was recorded from a real game. Closing it needs the
 server to play the bosses' moves, or solo paying no coins, crates, keys or tokens past a small cap: Eric's call before PR 12 opens sales.
+The delta review's fixes: [2026-12-03-solo-check-delta.md](2026-12-03-solo-check-delta.md).

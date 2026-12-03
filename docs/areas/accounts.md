@@ -96,12 +96,15 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   the start names its mode (`solo_games.mode`; a mark keeps it), the result carries `log` (SoloMatch's `soloLog`: your turns, and for a
   50 v 50 or a boss battle every board it was played on and your side), and the server pays nothing ("No XP: we couldn't check this
   game.", `XpNone` "unchecked": no XP, coins, daily reward, levels, quests, and a result row with 0 moves, so no Welcome Crate) unless every
-  move is legal, no move follows the board's game's end (the third repetition, fifty moves, too little material), no power's change brings
-  back a position the game had, the mode is the start's and the server's clock allows `SOLO_CHECK.minMsPerTurn` a turn. Your moves count
-  where a board holds their position (one turn a position); a win stands where a board shows your mate or the battle's move cap (a 50 v
-  50's limit), a power's change never counted as a move. Classic has no boards: no position may come three times among its turns, and it never
-  pays a win (the review of #1192: [2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md)). **Still open:** a chess
-  program's made-up legal game passes (payments.md, Open items). A test server's `?xpgame` game keeps the device's move count. Fair play's
+  move is legal, no move follows the board's game's end (the third repetition, fifty moves, too little material; in a Chess960 game as
+  `gameEnd960` ends it), no power's change brings back a position the game had, no base leaves the pieces and the side to move as they
+  were (a pass keeps the repetition count going through it), the mode is the start's and the server's clock allows
+  `SOLO_CHECK.minMsPerTurn` a turn. Your moves count where a board holds their position (one turn a position); a win stands where a
+  board shows your mate or the battle's move cap (a 50 v 50's limit, after Black's move 60 counted from the plies played), a power's
+  change never counted as a move. Classic has no boards: no position may come three times among its turns, and it never pays a win (the
+  review of #1192: [2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md); its delta review:
+  [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md)). **Still open:** the check stops a record that isn't
+  shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again (payments.md, Open items). A test server's `?xpgame` game keeps the device's move count. Fair play's
   boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent. A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
 - **Play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the rules in core's `play-coins.ts`
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s

@@ -1260,15 +1260,19 @@ export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: tr
  * (Dec 2: its profile, lists, ladders and games read only an open account's); its caller (PR 8's webhook), on `closed`, has the live hub
  * forget it too (its chat lines and presence: liveHub forgetAccount), as Delete account's route does. A dispute on a purchase refunded in
  * full isn't a chargeback: it's recorded and the purchase marked disputed, with no coins taken, no count, no hold, no message and never
- * closing. One on a purchase whose refund's money hasn't gone yet, a refund pressed before the dispute opened (`opened`: Stripe's
- * `dispute.created`, PR 8's webhook passes it; a refunds row still `pending` made before it: Dec 3, the money review's issue 5; the
+ * closing. One on a purchase whose refund's money hasn't gone yet, a refund pressed before the dispute opened (a refunds row still
+ * `pending` made before `opened`: Dec 3, the money review's issue 5; the
  * terms: "if you charged back because we ... didn't refund what we owed you, it doesn't count against you"), takes back the coins the
  * purchase still holds, spent ones too, as a chargeback does (the bank repaid the whole price), but doesn't count: no count, no hold, no
  * message and never closing. A refund pressed after the dispute opened failed because of it (Stripe refuses a refund on a disputed
  * charge), so the dispute is a chargeback as any other (the review of #1192, S3). Either way a refund still pending is `void`: the bank
  * gave the money back, and nothing may send it again.
+ *
+ * `opened`: when the dispute opened, in **milliseconds** (as `now` and every `created_at`). Required, so no caller can leave it out and
+ * turn every pending refund into one pressed "before" (the delta review of #1192, S2). Stripe's `dispute.created` is in seconds: PR 8's
+ * webhook passes `dispute.created * 1000`.
  */
-export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null = null, opened: number = now): Promise<Chargeback> {
+export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null, opened: number): Promise<Chargeback> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const p = await sql.first<{ session_id: string; ref: string | null; user_id: string; status: string; coins: number; remaining: number; cents: number; refunded_cents: number }>(
       `SELECT session_id, ref, user_id, status, coins, remaining, cents, refunded_cents FROM purchases WHERE ${"session" in by ? "session_id" : "payment_intent"} = ?`,
@@ -1281,7 +1285,10 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
     // because of it).)
     const pendingBefore = "SELECT 1 FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND created_at < ?";
     const unsent = !!p.ref && p.status === "part_refunded" && !!(await sql.first(pendingBefore, p.session_id, opened));
-    if (p.status === "refunded" && p.ref) {
+    // (A Refund in full pressed at or after the dispute opened failed because of it too: a chargeback as any other, taking 0 coins (the
+    // delta review of #1192, Nit 1).)
+    const pressedAfter = !!p.ref && !!(await sql.first("SELECT 1 FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND created_at >= ?", p.session_id, opened));
+    if (p.status === "refunded" && p.ref && !pressedAfter) {
       // (Refunded in full already, by the player or support: the bank takes the price back a second time and we accept the loss (Eric:
       // never fight one). It's recorded and the purchase marked disputed, but it isn't a chargeback: no coins to take, no count, no
       // hold, no message and never closing (the director's call, Dec 2; the review's finding 1).)
@@ -1307,7 +1314,9 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
       if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, taken: 0, closed: false };
       continue;
     }
-    const money = Math.max(0, p.cents - p.refunded_cents);
+    // (The money the bank took back: the price less the refunds that went; one still pending is voided below (the delta review's Nit 3).)
+    const went = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(cents), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback' AND status NOT IN ('pending', 'void')", p.session_id))?.n ?? 0;
+    const money = Math.max(0, p.cents - went);
     const credited = p.status !== "unclaimed" && !!p.ref;
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;
     if (!me || !p.ref) {

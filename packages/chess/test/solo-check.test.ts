@@ -46,11 +46,12 @@ describe("what the check takes", () => {
     expect(boss({ turns: short.mine, boards: [{ history: short.history }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves - 1, won: false });
     const capped = longGame(DEFAULT_SETTINGS.bossMaxMoves);
     expect(boss({ turns: capped.mine, boards: [{ history: capped.history }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves, won: true });
-    // (A 50 v 50: its move limit, by the last position's move number.)
+    // (A 50 v 50: its move limit, after Black's move crowdMoveLimit as the runner ends it (crowdLimitReached), the move number counted
+    // from the plies played (the delta review of #1192, D3 and Nit 2).)
     const limit = CROWD_SETTINGS.crowdMoveLimit!;
     const crowd = (n: number) => checkSoloLog({ turns: [], boards: [{ history: longGame(n).history }], side: "w" }, { mode: "crowd", won: true, ms: null });
-    expect(crowd(limit - 2)).toMatchObject({ ok: true, won: false });
-    expect(crowd(limit - 1)).toMatchObject({ ok: true, won: true });
+    expect(crowd(limit - 1)).toMatchObject({ ok: true, won: false });
+    expect(crowd(limit)).toMatchObject({ ok: true, won: true });
   });
 
   it("a power's change between moves (a base) is followed, as the runner builds the board: a burned piece, a Chess960 start", () => {
@@ -127,6 +128,70 @@ describe("what the check refuses", () => {
     // (A power's change starts the count again, as boardEnd counts from the latest base: Grex's fire on a pawn as the start came a
     // third time.)
     expect(boss({ turns: [], boards: [{ history: [...knights(4), "g1f3", "g8f6"], bases: [{ ply: 8, fen: withoutPiece(START_FEN, "a7") }] }], side: "w" })).toMatchObject({ ok: true });
+  });
+
+  it("a move after fifty moves or too little material ended the board's game (the delta review of #1192, S3)", () => {
+    // (Fifty moves: the count at 99 in a base, one more move of no pawn and no capture ends it.)
+    const fifty = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 99 50";
+    expect(boss({ turns: [], boards: [{ history: ["g1f3"], bases: [{ ply: 0, fen: fifty }] }], side: "w" })).toMatchObject({ ok: true });
+    expect(boss({ turns: [], boards: [{ history: ["g1f3", "g8f6"], bases: [{ ply: 0, fen: fifty }] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    // (Too little material: the king takes the last rook, and the game is over.)
+    const rook = "8/8/8/4k3/8/8/3r4/4K3 w - - 0 1";
+    expect(boss({ turns: [], boards: [{ history: ["e1d2"], bases: [{ ply: 0, fen: rook }] }], side: "w" })).toMatchObject({ ok: true });
+    expect(boss({ turns: [], boards: [{ history: ["e1d2", "e5e4"], bases: [{ ply: 0, fen: rook }] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+  });
+
+  it("a Chess960 stretch ends where gameEnd960 ends it: the third repetition, fifty moves, too little material (the delta review of #1192, D2)", () => {
+    // (The usual start written with castling rights by file: Chess960's rules.)
+    const start960 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1";
+    const on = (history: string[], fen = start960) => boss({ turns: [], boards: [{ history, bases: [{ ply: 0, fen }] }], side: "w" });
+    expect(on(knights(4))).toMatchObject({ ok: true });
+    expect(on([...knights(4), "g1f3"])).toEqual({ ok: false, why: "an illegal board" });
+    // (D2: the knights out and back to the cap, claimed as a won boss battle.)
+    const shuffle = knights(60);
+    expect(boss({ turns: whiteTurns(shuffle, start960), boards: [{ history: shuffle, bases: [{ ply: 0, fen: start960 }] }], side: "w" }, true, 60 * MIN)).toEqual({ ok: false, why: "an illegal board" });
+    expect(on(["g1f3"], "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 99 50")).toMatchObject({ ok: true });
+    expect(on(["g1f3", "g8f6"], "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 99 50")).toEqual({ ok: false, why: "an illegal board" });
+    // (The rook takes the knight and the king takes the rook: two kings left.)
+    const rook = "k7/n7/8/8/8/8/8/RK6 w A - 0 1";
+    expect(on(["a1a7", "a8a7"], rook)).toMatchObject({ ok: true });
+    expect(on(["a1a7", "a8a7", "b1c2"], rook)).toEqual({ ok: false, why: "an illegal board" });
+  });
+
+  it("a base that changes nothing, or a pass that would start the repetition count again (the delta review of #1192, D1)", () => {
+    // (D1: the knights out and back to the cap, a base every 8 plies that is the position the board is already in.)
+    const shuffle = knights(60);
+    const same = Array.from({ length: 15 }, (_, k) => ({ ply: (k + 1) * 8, fen: START_FEN }));
+    expect(boss({ turns: whiteTurns(shuffle), boards: [{ history: shuffle, bases: same }], side: "w" }, true, 60 * MIN)).toEqual({ ok: false, why: "an illegal board" });
+    expect(boss({ turns: [], boards: [{ history: knights(2), bases: [{ ply: 2, fen: line(knights(1)).fen }] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    // (A pass every 8 plies (the same pieces, the other side to move), the knights then out and back from the other side: the count
+    // goes through each pass, so the start comes a third time by the second pass.)
+    const black = START_FEN.replace(" w ", " b ");
+    const segment = (k: number) => (k % 2 ? ["g8f6", "g1f3", "f6g8", "f3g1"] : ["g1f3", "g8f6", "f3g1", "f6g8"]);
+    const passing = Array.from({ length: 15 }, (_, k) => [...segment(k), ...segment(k)]).flat();
+    const passes = Array.from({ length: 14 }, (_, k) => ({ ply: (k + 1) * 8, fen: k % 2 ? START_FEN : black }));
+    expect(boss({ turns: [], boards: [{ history: passing.slice(0, 16), bases: passes.slice(0, 1) }], side: "w" })).toMatchObject({ ok: true });
+    expect(boss({ turns: [], boards: [{ history: passing, bases: passes }], side: "w" }, true, 60 * MIN)).toEqual({ ok: false, why: "an illegal board" });
+  });
+
+  it("a base never counts as a move of yours: 59 of your moves and a base or two don't show the cap's win (the delta review of #1192, S3)", () => {
+    const cap = DEFAULT_SETTINGS.bossMaxMoves;
+    const short = longGame(cap - 1);
+    expect(boss({ turns: short.mine, boards: [{ history: short.history, bases: [{ ply: 0, fen: START_FEN }] }], side: "w" })).toEqual({ ok: true, turns: cap - 1, won: false });
+    // (A burn after 1.e4 e5, then 58 more of your moves.)
+    const burned = withoutPiece(line(["e2e4", "e7e5"]).fen, "f7");
+    const after = longGame(cap - 2, 1, burned);
+    const history = ["e2e4", "e7e5", ...after.history];
+    expect(boss({ turns: [], boards: [{ history, bases: [{ ply: 0, fen: START_FEN }, { ply: 2, fen: burned }] }], side: "w" })).toEqual({ ok: true, turns: 0, won: false });
+    const capped = longGame(cap);
+    expect(boss({ turns: capped.mine, boards: [{ history: capped.history, bases: [{ ply: 0, fen: START_FEN }] }], side: "w" })).toEqual({ ok: true, turns: cap, won: true });
+  });
+
+  it("a 50 v 50's move limit counts the plies played, never a base's move number (the delta review of #1192, D3)", () => {
+    // (D3: a base at ply 0 at move 60, then 15 moves of the tests' made-up game.)
+    const game = madeUpGame(15);
+    const log: SoloLog = { turns: game.mine, boards: [{ history: game.history, bases: [{ ply: 0, fen: START_FEN.replace(/ 1$/, " 60") }] }], side: "w" };
+    expect(checkSoloLog(log, { mode: "crowd", won: true, ms: 30 * MIN })).toEqual({ ok: true, turns: 15, won: false });
   });
 
   it("a power's change that puts the board back to a position its game already had (the review of #1192, R2); a Revision says so", () => {

@@ -356,6 +356,45 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     for (let i = 0; i < 4; i++) expect((await b.played(30, { mode: "boss" }, { log: knightsGame(), bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
     expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
   });
+
+  // The delta review of #1192 (S1; its probes D1 to D3): fixed lists a script sends as they are, with no chess program behind them.
+  /** The knights out and back, 120 plies from `start` (60 of White's moves: the boss cap), and White's turns along them. */
+  const shuffle = (start = START_FEN) => {
+    const history = Array.from({ length: 120 }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4]!);
+    const turns: [string, string][] = [];
+    let fen = start;
+    history.forEach((m, i) => {
+      if (i % 2 === 0) turns.push([fen, m]);
+      fen = applyMove(fen, m);
+    });
+    return { history, turns };
+  };
+
+  it("D1: the knights out and back to the cap, kept going by a base every 8 plies that changes nothing", async () => {
+    const b = await bot("noop@example.com");
+    const { history, turns } = shuffle();
+    const log: SoloLog = { turns, boards: [{ history, bases: Array.from({ length: 15 }, (_, k) => ({ ply: (k + 1) * 8, fen: START_FEN })) }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("D2: the same on a Chess960 board (the usual start with castling rights by file)", async () => {
+    const b = await bot("shuffle960@example.com");
+    const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1";
+    const { history, turns } = shuffle(start);
+    const log: SoloLog = { turns, boards: [{ history, bases: [{ ply: 0, fen: start }] }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("D3: a 50 v 50 whose base at ply 0 says move 60 pays no Win (the move limit counts the plies played)", async () => {
+    const b = await bot("crowd@example.com");
+    const game = soloLog(15, "crowd");
+    game.boards![0]!.bases = [{ ply: 0, fen: START_FEN.replace(/ 1$/, " 60") }];
+    const labels = (await b.played(30, { mode: "crowd" }, { mode: "crowd", players: 100, log: game })).xp?.parts.map((p) => p.label) ?? [];
+    expect(labels[0]).toBe("30 min");
+    expect(labels).not.toContain("Win");
+  });
 });
 
 describe("level rewards through a guest's merge (the outside review of Nov 10)", () => {

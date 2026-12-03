@@ -87,8 +87,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
   hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts,
   unless its refund's money never went (a refunds row still `pending`, made before the dispute opened: `chargeback`'s `opened`, Stripe's
-  `dispute.created`): then the coins the purchase still holds come back, spent ones too, but it doesn't count (no count, hold, message or
-  closing; the terms' carve-out). A Refund pressed after the dispute opened failed because of it and counts as any chargeback
+  `dispute.created`, in milliseconds): then the coins the purchase still holds come back, spent ones too, but it doesn't count (no count,
+  hold, message or closing; the terms' carve-out). A Refund pressed after the dispute opened failed because of it and counts as any
+  chargeback, a Refund in full too (it takes 0 coins); the chargeback's row records the price less the refunds whose money went
   ([2026-12-03-refund-after-dispute.md](../decisions/2026-12-03-refund-after-dispute.md)). A refund still pending is `void` either way.
 - **The email path** (PR 9; Eric, Dec 2): the Handbook's Refunds chapter asks players to email support with their order number. Support refunds
   that purchase in full, any age, no review: **`POST /api/admin/payments/refund`** {order} (admins only, ops-admin.ts; `claimRefund`): all
@@ -416,15 +417,19 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 ## Open items
 
 - **Before PR 12 opens sales: solo play paid on a made-up game (the money review's issue 1, still open).** Since Dec 3 a solo result and
-  a solo boss finish pay only on a record the server replays and finds to be a game the runner could have played: no record, one
-  position sent over and over, a board put back to the start by a power's change, or a game played past a repetition's draw pays
-  nothing, and a solo boss token waits for 5 minutes of the server's clock
+  a solo boss finish pay only on a record the server replays, and a solo boss token waits for 5 minutes of the server's clock
   ([2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md),
-  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). **A legal game that a chess program makes up still
-  pays like a real one** (the tests' own `solo-games.ts` makes one): the day's solo caps are the only limit, about 216 coins, 1,900 XP,
-  3 crates, 2 keys and 3 boss tokens a day for a script. What closes it is Eric's call: the server plays the bosses' moves (solo boss
-  battles run on the server, as online ones do), or solo pays no coins, crates, keys or tokens past a small cap. Either must land before
-  coins can be bought, since bought coins and farmed ones buy the same things.
+  [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md),
+  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). **The check stops a record that isn't shaped like a
+  game:** no record, an illegal move, one position sent over and over, a board put back by a power's change, a base that changes
+  nothing, a move after the board's game ended by the rules (a Chess960 game's too), or a move limit a base's move number claims. **Any
+  record that passes can be sent again**, whether a chess program made it up (the tests' own `solo-games.ts` makes one) or it was
+  recorded from a real game, so no stricter check can close this. Classic's check stays as it is until Classic's rework: its record is
+  any list of positions with a legal move in each and none three times, and its minutes pay on it. The day's solo caps are the only
+  limit, about 216 coins, 2,200 XP, 3 crates, 2 keys and 3 boss tokens a day for a script (the delta review of #1192). What closes it
+  is Eric's call: the server plays the bosses' moves (solo boss battles run on the server, as online ones do), or solo pays no coins,
+  crates, keys or tokens past a small cap. Either closes every one of these records, and either must land before coins can be bought,
+  since bought coins and farmed ones buy the same things.
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).
@@ -463,9 +468,10 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   purchase back to its status before) and alert ops. **Void a pending refund when its purchase is disputed** (done Dec 3:
   `chargeback()` marks it `void` in its batch, and that dispute doesn't count). Record Stripe's own disputed
   amount on the chargeback's row (`dispute.amount`) in place of ours; call `chargeback()` on
-  `charge.dispute.created` with the payment intent, the dispute id and its `created` time (`opened`: without it a Refund pressed after
-  the dispute opened would pass as our unsent one) (a dispute closed won: give the coins back, and it doesn't count:
-  not built); Dashboard refunds (`charge.refunded` for a refund we didn't send: kind `dashboard`, the coins back as a refund's, its
+  `charge.dispute.created` with the payment intent, the dispute id and its `created` time as `opened`, in milliseconds:
+  **`dispute.created * 1000`** (Stripe's is in seconds; passed raw, no refund would ever count as made before the dispute, and an honest
+  player whose refund failed would be counted). `opened` is required since the delta review of #1192 (S2). (A dispute closed won: give
+  the coins back, and it doesn't count: not built); Dashboard refunds (`charge.refunded` for a refund we didn't send: kind `dashboard`, the coins back as a refund's, its
   `refunded_cents` the pre-tax part of Stripe's amount, which includes tax; dedupe on `stripe_ref`, a UNIQUE index). Closing an account or
   starting a hold should expire its open checkout (as deleting does). The Payments tab's Refunds list names kind `dashboard` already.
 - **Done in PR 10:** the Payments tab's Refund in full (support's route), Refund everything, Lift hold, and Reopen within the 90 days.

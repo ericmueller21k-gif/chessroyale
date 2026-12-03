@@ -134,7 +134,7 @@ describe("Refund everything (claims): every purchase in full, at any age, spent 
     await buy(sql, quin, 520, "cs_test_quin_4", T0 + 3);
     expect(await refundCoins(sql, quin.id, o1, T0 + 4, money().send)).toMatchObject({ ok: true });
     expect(await refundCoins(sql, quin.id, o2, T0 + 5, money().send)).toMatchObject({ ok: true });
-    expect(await chargeback(sql, { session: "cs_test_quin_3" }, T0 + 6)).toMatchObject({ ok: true, taken: 200 });
+    expect(await chargeback(sql, { session: "cs_test_quin_3" }, T0 + 6, null, T0 + 6)).toMatchObject({ ok: true, taken: 200 });
     // (Three counted already: held. Refund everything still refunds, as support's path does while held.)
     expect((await countsOf(sql, quin.id))?.refund_count).toBe(3);
     const r = await refundEverything(sql, quin.id, ERIC, T0 + 7, money().send);
@@ -314,8 +314,8 @@ describe("Lift hold and Reopen", () => {
       const u = await signedIn(sql, email);
       await buy(sql, u, 200, `cs_test_${email[0]}_1`);
       await buy(sql, u, 200, `cs_test_${email[0]}_2`, T0 + 1);
-      await chargeback(sql, { session: `cs_test_${email[0]}_1` }, T0 + 2);
-      expect(await chargeback(sql, { session: `cs_test_${email[0]}_2` }, T0 + 3)).toMatchObject({ closed: true });
+      await chargeback(sql, { session: `cs_test_${email[0]}_1` }, T0 + 2, null, T0 + 2);
+      expect(await chargeback(sql, { session: `cs_test_${email[0]}_2` }, T0 + 3, null, T0 + 3)).toMatchObject({ closed: true });
       return u;
     };
     const wes = await closeOne("wes@example.com");
@@ -410,9 +410,9 @@ describe("the page: admins only, its actions from the page only", () => {
     const amy = await signedIn(w.sql, "amy@example.com", now);
     const [a1] = [await buy(w.sql, amy, 200, "cs_test_amy_1", now - 5000), await buy(w.sql, amy, 200, "cs_test_amy_2", now - 4000), await buy(w.sql, amy, 200, "cs_test_amy_3", now - 3000)];
     expect(await refundCoins(w.sql, amy.id, a1, now - 2500, money().send)).toMatchObject({ ok: true });
-    await chargeback(w.sql, { session: "cs_test_amy_1" }, now - 2000);
-    await chargeback(w.sql, { session: "cs_test_amy_2" }, now - 1000);
-    await chargeback(w.sql, { session: "cs_test_amy_3" }, now - 500);
+    await chargeback(w.sql, { session: "cs_test_amy_1" }, now - 2000, null, now - 2000);
+    await chargeback(w.sql, { session: "cs_test_amy_2" }, now - 1000, null, now - 1000);
+    await chargeback(w.sql, { session: "cs_test_amy_3" }, now - 500, null, now - 500);
     const html = await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text();
     const cb = html.slice(html.indexOf('id="chargebacks"'), html.indexOf('id="holds"'));
     const which = [...cb.matchAll(/<td>(1st|2nd|not counted)<\/td><td>(?:<b class="banned">)?(open|closed)/g)].map((x) => `${x[1]} ${x[2]}`);
@@ -533,8 +533,8 @@ describe("the log and the account's data", () => {
     for (let i = 2; i <= 4; i++) await buy(sql, gil, 200, `cs_test_gil_${i}`, T0 + i);
     // Held (a refund and two chargebacks: 3 counted) and closed (the 2nd chargeback); then Lift hold, Reopen and Refund everything.
     expect(await refundCoins(sql, gil.id, o1, T0 + 10, money().send)).toMatchObject({ ok: true });
-    await chargeback(sql, { session: "cs_test_gil_2" }, T0 + 11);
-    expect(await chargeback(sql, { session: "cs_test_gil_3" }, T0 + 12)).toMatchObject({ closed: true });
+    await chargeback(sql, { session: "cs_test_gil_2" }, T0 + 11, null, T0 + 11);
+    expect(await chargeback(sql, { session: "cs_test_gil_3" }, T0 + 12, null, T0 + 12)).toMatchObject({ closed: true });
     const until = (await countsOf(sql, gil.id))!.hold_until!;
     expect(await liftHold(sql, ERIC, gil.id, T0 + 3_600_000)).toMatch(/^Hold lifted/);
     expect(await reopen(sql, ERIC, gil.id, T0 + 3_600_001)).toMatch(/^Reopened/);

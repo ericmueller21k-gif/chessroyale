@@ -11,5 +11,7 @@ never refuse an honest win, and anyone who can make plausible boss moves can run
 on every win. A made-up but legal game still pays like a real one; the real limits are the daily caps, and fair play's boss results guard.
 **Changed the same day by the review of #1192** ([2026-12-03-solo-check-tied.md](2026-12-03-solo-check-tied.md)): turns count only where
 a board holds their position, a base never counts as a move, a board's game ends where the runner ends it, Classic never pays a win, and
-a solo token waits for the server's 5 minutes again. This check stops records that aren't games of chess; a made-up legal game still
-pays, and that stays open before PR 12 (payments.md, Open items).
+a solo token waits for the server's 5 minutes again. **What the check stops** is a record that isn't shaped like a game. Any record
+that passes, made up by a chess program or recorded from a real game, can be sent again and pays each time up to the daily caps, so no
+stricter check closes that: it stays open before PR 12 (payments.md, Open items). Classic's check stays as it is until its rework.
+Changed again by the delta review ([2026-12-03-solo-check-delta.md](2026-12-03-solo-check-delta.md)).

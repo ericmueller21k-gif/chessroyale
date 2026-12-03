@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, SOLO_CHECK } from "@chessroyale/core";
-import { isChess960Fen } from "./chess960.ts";
-import { applyMove, gameEndWith, legalMoves, moveNumber, sideToMove, START_FEN, type Base } from "./rules.ts";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, SOLO_CHECK, crowdLimitReached } from "@chessroyale/core";
+import { isChess960Fen, position960 } from "./chess960.ts";
+import { applyMove, gameEndWith, legalMoves, sideToMove, START_FEN, type Base } from "./rules.ts";
 
 /**
  * A solo game's check before it pays (Dec 3, the money review's issue 1 and the review of #1192; SOLO_CHECK in core's settings;
@@ -99,7 +99,10 @@ interface Replayed {
   sidePlies: number;
   /** Checkmate given by your side. */
   yourMate: boolean;
-  /** The move number of its last position (the 50 v 50's move limit). */
+  /**
+   * The move number its moves reach (the 50 v 50's move limit, crowdLimitReached): counted from the plies played, a base's own move
+   * number never read (a base could name any; the delta review of #1192, D3).
+   */
   lastMove: number;
 }
 
@@ -127,9 +130,11 @@ function basesOf(raw: unknown, plies: number): Bases | null {
  * Replays a board, noting each position your side had to move in (`spots`). Null when it isn't a game the runner could have played:
  * a move the position doesn't allow; a move after the board's game ended (boardEnd's rules: a mate or a stalemate leave no legal move,
  * and the third repetition, fifty moves or too little material end it, counted from the latest base, and through a Revision's `from`
- * as gameEndWith counts it); a Revision (`from`) that isn't the position it goes back to; or a power's change of the pieces that puts
- * the board back to a position its game already had since the latest base (no power undoes moves but the Revision, which says so).
- * A Chess960 stretch (castling rights by file) is replayed by its own rules, and only a mate or a stalemate end it here.
+ * as gameEndWith counts it, and through a pass); a Revision (`from`) that isn't the position it goes back to; a power's change of the
+ * pieces that puts the board back to a position its game already had since the latest base (no power undoes moves but the Revision,
+ * which says so); or a base that changes neither the pieces nor the side to move (no power writes one).
+ * A Chess960 stretch (castling rights by file) is replayed by its own rules and ended as gameEnd960 ends it (position960: its
+ * repetition key, too little material, fifty moves; the delta review of #1192, D2).
  */
 function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots: Map<string, Spot>): Replayed | null {
   const note = (fen: string, move: string | null) => {
@@ -151,6 +156,8 @@ function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots
   };
   let fen = START_FEN;
   let game: Chess | null = null;
+  /** Where `game` is null (a Chess960 stretch): the position as gameEnd960 judges it. */
+  let here960: { key: string; drawn: boolean } | null = null;
   let counts = new Map<string, number>();
   let start = 0;
   let sidePlies = 0;
@@ -161,15 +168,23 @@ function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots
         const was = fen;
         fen = base?.fen ?? START_FEN;
         game = isChess960Fen(fen) ? null : new Chess(fen);
-        const key = game ? game.hash() : placeOf(fen);
+        here960 = game ? null : position960(fen);
+        const key = game ? game.hash() : here960!.key;
         if (base?.from !== undefined && base.from < i) {
           // (A Revision: the position after ply `from`, the game counted through it, as gameEndWith counts it.)
           if (placeOf(fen) !== places[base.from]) return null;
           counts = new Map();
           for (const k of line(base.from)) counts.set(k, (counts.get(k) ?? 0) + 1);
+        } else if (i > 0 && was.split(" ", 1)[0] === fen.split(" ", 1)[0]) {
+          // (The pieces as they were. No power writes a base that also leaves the side to move as it was (the boss kit, Dec 3): one
+          // would only start the repetition count again, so it's refused. A pass (the other side to move: powers of Hollow's, Chub &
+          // Chirp's, the gardener's, Dash's and Chandy's pass a turn so) keeps the count going through it, where boardEnd starts it
+          // again: else a pass every few moves would let the same positions come forever (the delta review of #1192, D1).)
+          if (sideToMove(was) === sideToMove(fen)) return null;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
         } else {
           // (A power that changed the pieces (a burn, a bounce, a move of his) never brings back a position of the game so far.)
-          if (i > 0 && was.split(" ", 1)[0] !== fen.split(" ", 1)[0] && counts.has(key)) return null;
+          if (i > 0 && counts.has(key)) return null;
           counts = new Map([[key, 1]]);
         }
         start = i;
@@ -185,18 +200,23 @@ function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots
       if (move === undefined) break;
       // (The board's game over before this move (a third repetition, fifty moves, too little material; after a mate or a stalemate no
       // move is legal): the runner ends the battle there, so no move can follow.)
-      if (game && ((counts.get(keys[i]!) ?? 0) >= 3 || game.isDrawByFiftyMoves() || game.isInsufficientMaterial())) return null;
+      if ((counts.get(keys[i]!) ?? 0) >= 3 || (game ? game.isDrawByFiftyMoves() || game.isInsufficientMaterial() : here960!.drawn)) return null;
       if (game) {
         // (chess.js throws on a move the position doesn't allow, as applyMove does when the runner plays one.)
         game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
         fen = game.fen();
-      } else fen = applyMove(fen, move);
-      const key = game ? game.hash() : placeOf(fen);
+      } else {
+        fen = applyMove(fen, move);
+        here960 = position960(fen);
+      }
+      const key = game ? game.hash() : here960!.key;
       keys[i + 1] = key;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     const mate = game ? game.isCheckmate() : gameEndWith(history, bases.list) === "checkmate";
-    return { sidePlies, yourMate: mate && sideToMove(fen) !== side, lastMove: moveNumber(fen) };
+    // (Its move number from the plies played: from the position at ply 0, move 1, a Black move ending each move.)
+    const first = bases.at.get(0)?.fen ?? START_FEN;
+    return { sidePlies, yourMate: mate && sideToMove(fen) !== side, lastMove: 1 + Math.floor((history.length + (sideToMove(first) === "b" ? 1 : 0)) / 2) };
   } catch {
     return null;
   }
@@ -205,14 +225,13 @@ function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots
 /**
  * Whether a win stands on these boards: a mate given by your side, or a board where the battle's move cap could have ended it (a boss
  * battle's verdict at DEFAULT_SETTINGS.bossMaxMoves of your moves on a board, a power's change never counted as one) or the 50 v 50's
- * move limit (its verdict after Black's move CROWD_SETTINGS.crowdMoveLimit). One by the engine's verdict at the cap is the device's
- * word past that point.
+ * move limit (its verdict after Black's move CROWD_SETTINGS.crowdMoveLimit: crowdLimitReached, as the runner ends it). One by the
+ * engine's verdict at the cap is the device's word past that point.
  */
 function winShown(boards: readonly Replayed[], mode: SoloMode): boolean {
   if (boards.some((b) => b.yourMate)) return true;
   if (mode === "boss") return boards.some((b) => b.sidePlies >= DEFAULT_SETTINGS.bossMaxMoves);
-  const limit = CROWD_SETTINGS.crowdMoveLimit;
-  return limit !== undefined && boards.some((b) => b.lastMove >= limit);
+  return boards.some((b) => crowdLimitReached(CROWD_SETTINGS, b.lastMove));
 }
 
 /** The check (the module's comment). */
