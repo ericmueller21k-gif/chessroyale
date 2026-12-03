@@ -25,6 +25,7 @@ import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { media } from "../media";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -82,7 +83,7 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const el = root.current;
       if (!el) return;
       const frame = anchor.current?.closest<HTMLElement>(".fd-root.framed");
-      const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
+      const wide = typeof matchMedia === "function" && matchMedia(media("(min-width: 1024px)")).matches;
       const cs = frame && wide ? getComputedStyle(frame) : null;
       const side = (v: string | undefined) => (v && v.trim() ? v.trim() : "0px");
       el.style.left = cs ? side(cs.getPropertyValue("--fd-menu")) : "0px";

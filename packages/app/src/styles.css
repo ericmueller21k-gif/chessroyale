@@ -412,6 +412,14 @@ p {
   --board-size: var(--board-width, 100%);
 }
 
+/* An upright tablet (a touch screen taller than wide, 700 px wide and up; Eric, Dec 2: "the same as mobile"): the phone's layout at the
+   window's full width, so the board and everything under it grow with the screen (media.ts; docs/decisions/2026-12-02-tablet-portrait.md). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  :root {
+    --col: 100vw;
+  }
+}
+
 /* On a phone, size the main board so the controls below it stay on screen. */
 .board-area {
   justify-items: center;
@@ -10526,6 +10534,13 @@ body:has(.fd-root) {
   width: min(100%, 560px);
   margin: 0 auto;
 }
+/* An upright tablet: the front door's pages (home, the shop, the profile, …) keep the phone's widest column, 560 px in the middle; only a
+   game's screens take the window's full width there (media.ts). A screen in the column is as wide as the column, as on a phone. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .fd-center {
+    --col: min(100vw, 560px);
+  }
+}
 .fd-splash {
   display: grid;
   place-items: center;
@@ -13658,6 +13673,13 @@ a.fd-row-link {
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
    the text ellipsed if it is too long, so the board under it never moves. */
+/* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
+   column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .breakdown.inline {
+    width: min(calc(100vw - 32px), 380px);
+  }
+}
 .breakdown.inline .bm-step {
   height: 36px;
   width: 100%;
@@ -19999,6 +20021,13 @@ button.sq-tiny {
      squeeze in 6 or 7". A short phone's least, 360 × 560 with its bars, keeps everything on screen.) */
   width: min(100%, calc(var(--app-h) - 392px));
   min-width: 240px;
+}
+/* An upright tablet (the phone's layout at its full width): the tiny boards keep the phone's largest size (as at the 560 px column), so the
+   strip over the board is a phone's height and the board under it the rest (media.ts). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .sq-boards {
+    --col: 560px;
+  }
 }
 .sq-clockline {
   display: inline-flex;
