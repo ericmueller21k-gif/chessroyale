@@ -255,7 +255,7 @@ None guards a rule in `docs/rules/eric.md`.
 
 ### Tests (delta review 2 fixes)
 
-Typecheck (every package). The touched server tests (six files, 98 tests). Mutations: the review's two N1 survivors and 15 of this
+Typecheck (every package). Unit tests of server, core, chess and anticheat: 4,686 passed (the touched six files: 98). Mutations: the review's two N1 survivors and 15 of this
 round's changes (the bench off, by seat, owed not counted, never lifted; a rest's audit failing closed again; owed never paid, re-asked
 while one is out, not failed closed at the end, its lie never struck, its refusal staying owed, asked during the rest; the dispute
 unvouching again, missing the referee, failing closed in a friends' lobby): 17 of 17 caught, three of them after a test was added. The
