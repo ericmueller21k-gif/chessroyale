@@ -1,4 +1,7 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 17:04: #1202 review FIX FIRST (M1 struck player paid in a race; S1 sign-off pays what's waiting, not what was seen; S2 ranked lock
+  misses check-in) -> fixes session_01JuCWRraHtr72FLaXgvJZBU. #1204 OPENED (solo pays little, full-e2e) + review session_01JuCWRvwMXc8U6q1CVx4boo.
+  #1205 OPENED (streamer mode, targeted), stills sent to Eric. Archived: streamer, solo-pay 1, Cup review helpers. Check-in trig_01RXRetFPVrzcBDqwZe419rs (18:04).
 - Dec 3 17:00: ERIC: Haiku+Opus key later ("keep going"). Started: chat PR 2 names/list (session_01JuCWRvNueZhKjvwzSnatoe, xhigh, full lane,
   claude/chat-names), app PR 2 timeouts (session_01JuCWRvkAps9jW3WyHcFK6t, high, claude/app-timeouts). Running also: #1194 round 5, #1202 review,
   solo-pay PR 1, verify-after design, perf-battle, perf-town, streamer mode, Fable first-hour.
