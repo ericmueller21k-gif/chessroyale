@@ -1,5 +1,5 @@
 import { devices, expect } from "@playwright/test";
-import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test } from "./helpers.ts";
+import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -176,7 +176,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
     });
   const first = await foot();
   // Side by side, Spectate on the left, both whole on the screen.
-  expect(first.spectate.y).toBe(first.leave.y);
+  expectSameBoxes(first.spectate.y, first.leave.y);
   expect(first.spectate.x + first.spectate.w).toBeLessThanOrEqual(first.leave.x);
   expect(first.leave.x + first.leave.w).toBeLessThanOrEqual(page.viewportSize()!.width);
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
@@ -407,7 +407,7 @@ test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows w
   // The cap's rows, as many as before, filled top down, the rest skeleton; the box, the board and the scoreboard where they were.
   expect(after.rows).toHaveLength(before.rows.length);
   expect(after.rows.join(" ")).toMatch(/^f\S+( f\S+)*( s\S+)*$/);
-  expect([after.box, after.board, after.under]).toEqual([before.box, before.board, before.under]);
+  expectSameBoxes([after.box, after.board, after.under], [before.box, before.board, before.under]);
   // The rows at the same places, and the power-up row on top through the reveal (a phone's; a computer's too since its frame, Nov 26).
   expect(after.rows.map((r) => r.slice(1))).toEqual(before.rows.map((r) => r.slice(1)));
   expect(after.nav, computer ? "a computer: the power-ups row atop the column" : "a phone").toBe(before.nav);

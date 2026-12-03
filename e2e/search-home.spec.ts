@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { FRONT_DOOR, SQUADS } from "@chessroyale/core";
-import { named, pickMode, test } from "./helpers.ts";
+import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Searching while you browse (Eric, Nov 10; docs/decisions/2026-11-10-search-on-home.md; the approved mockup v2): a lobby's
@@ -75,7 +75,7 @@ test("50 v 50: Exit keeps you queued; home's rows show the search in their own b
   await expect(row.locator(".fd-search-detail")).toHaveText("Solo queue · 1 of 100 in the lobby");
   await expect(acts(page).getByRole("button")).toHaveText(ACTIONS);
   expect(new URL(page.url()).pathname).toBe("/");
-  expect(await boxes(page)).toEqual(before);
+  expectSameBoxes(await boxes(page), before);
   const t0 = seconds(await row.locator(".fd-search-time").textContent());
   await expect.poll(async () => seconds(await row.locator(".fd-search-time").textContent())).toBeGreaterThan(t0);
   // Greyed in place and not tappable: the RANKED label, the line and PLAY, Chess Town, Other modes and its cards. Lit: the top, your card.
@@ -91,7 +91,7 @@ test("50 v 50: Exit keeps you queued; home's rows show the search in their own b
   await acts(page).getByRole("button", { name: /^Cancel/ }).click();
   await expect(acts(page).locator(".fd-search-ask")).toHaveText("Stop search?are you sure");
   await expect(acts(page).getByRole("button")).toHaveText(["Yesstop", "Nokeep searching"]);
-  expect(await boxes(page)).toEqual(before);
+  expectSameBoxes(await boxes(page), before);
   await acts(page).getByRole("button", { name: /^No/ }).click();
   await expect(acts(page).getByRole("button")).toHaveText(ACTIONS);
   // Asked and left: back by itself after FRONT_DOOR.searchAskMs.
@@ -117,7 +117,7 @@ test("50 v 50: Exit keeps you queued; home's rows show the search in their own b
   await expect(page.getByRole("radiogroup", { name: "RANKED" })).toBeVisible();
   await expect(play(page)).toBeEnabled();
   expect(await page.evaluate(() => [localStorage.getItem("brc.current"), sessionStorage.getItem("hunchess.awaySearch")])).toEqual([null, null]);
-  expect(await boxes(page)).toEqual(before);
+  expectSameBoxes(await boxes(page), before);
 });
 
 test("50 v 50: Lobby goes back to the same lobby; Start with bots asks (Play bots? ends your search) and Yes plays you and 99 bots at once", { tag: "@phone-only" }, async ({ page }) => {

@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, floorBossCount } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -860,7 +860,7 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
   at = await parts();
   expect(at.toMove).not.toBe(was);
   await settled(at.toMove);
-  expect(await boardBox()).toEqual(board);
+  expectSameBoxes(await boardBox(), board);
   // A folded part tapped: it opens, the boss to move folds (his TO MOVE tag stays); tapped again: back to the boss to move.
   const other = at.parts.find((p) => !p.open)!.id;
   await page.locator(`.tw-part[data-boss="${other}"]`).click();
@@ -875,8 +875,8 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 2, { timeout: 90_000 }).toBe(true);
   at = await parts();
   await settled(at.toMove);
-  expect(await boardBox()).toEqual(board);
-  expect(await page.locator(".tw-bar").boundingBox()).toEqual(bar);
+  expectSameBoxes(await boardBox(), board);
+  expectSameBoxes(await page.locator(".tw-bar").boundingBox(), bar);
   if (desk) return await still(page, "accordion");
   // A folded boss's words (a phone's): drawn over the bar beside his window, whole (no box around them cuts them), his part still folded.
   const quiet = at.parts.find((p) => !p.open)!.id;

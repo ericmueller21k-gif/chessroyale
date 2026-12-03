@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { BOARD_SEL, named, test } from "./helpers.ts";
+import { BOARD_SEL, named, test, expectSameBoxes } from "./helpers.ts";
 import { QUICK_CHAT } from "../packages/app/src/autochess/chat.ts";
 import {
   phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, watchErrors, root, openAutoChess, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
@@ -198,7 +198,7 @@ test("layouts: the short words of every message fit over the board's foot at 320
   expect(sb.height).toBeGreaterThanOrEqual(44);
   expect(sb.width).toBeGreaterThanOrEqual(44);
   const after = await where();
-  expect(after).toEqual(before);
+  expectSameBoxes(after, before);
   expect(errors).toEqual([]);
 });
 
@@ -293,7 +293,7 @@ test("Income (Nov 8): '+N' in green, a tap opens the breakdown (base, interest, 
   expect(b.y).toBeGreaterThanOrEqual(frame.y);
   expect(Math.abs(b.x - dock.x)).toBeLessThanOrEqual(4);
   expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  expect(await place()).toEqual(before);
+  expectSameBoxes(await place(), before);
   await income.click();
   await expect(box).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -310,7 +310,7 @@ test("a computer (Nov 8): the left menu and the right column stand where home ha
     const home = await sides();
     await openAutoChess(page, PLAIN);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
-    expect(await sides(), `${w}×${h}: the menu and the column`).toEqual(home);
+    expectSameBoxes(await sides(), home, `${w}×${h}: the menu and the column`);
     await expect(page.locator(".rc-slot .rc-h")).toHaveText("AUTO CHESS");
     await expect(page.locator(".rc-slot .ac-slot-line")).toHaveText("Round 1 · Planning phase");
     await expect(page.locator(".ac-title")).toBeHidden();
