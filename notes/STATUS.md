@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 15:50: #1201 (Chandy +0.5 s) MERGED at 0a3ca68d; main's full run watched (br01396px; covers 7d441301 too).
 - Dec 3 15:45: #1194 round 4 DONE and green (42e0dea5; M1 rule (b) out at 2nd unchecked job; rest audits owed; S2 fails closed for
   its devices); body updated; helper archived. Delta review 3 started: session_01JuCWRsb5nuDhhGMUtG7DJZ -> review/online-audit-fixes-delta3
   (watcher bmawieysx). ERIC: spent-day budget call (each 1,000 more audits/day ~30 cents/day; a spent day pays ~3/4 of a 30-phone lobby as solo).
