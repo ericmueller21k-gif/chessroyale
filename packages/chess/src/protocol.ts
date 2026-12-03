@@ -1,7 +1,7 @@
 import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook } from "@chessroyale/core";
-import type { Augment, DrawRule, MaterialSlip } from "@chessroyale/core";
+import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
 import type { CarrotRace } from "./bosses/carrots.ts";
@@ -637,6 +637,15 @@ export interface NetVote {
    * shuffled back rows): the pieces that drop in after the last vote. Unset: the usual starting position.
    */
   start?: string;
+  /**
+   * A vote during a 50 v 50 (`id` "restart" or "time", CROWD_MIDGAME): the game's position under it, and once counted, the settings
+   * the winner changed (MatchRunner.applyMidgame: a restart's stage count, the doubled clock, Extra time), so every app agrees. After
+   * a restart, `start` is the new game's start (the pieces that drop in). Only these votes have them, and they come in their own
+   * message, `midVote`, never `vote`: an app from before them doesn't know their ids and would show its first pre-game vote instead
+   * and take that vote's settings (the review of #1186, S3).
+   */
+  fen?: string;
+  patch?: Partial<Settings>;
 }
 
 /**
@@ -913,7 +922,14 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Dash's stall skit's beat under way (a reconnect mid-skit; its message: "stall"). Optional: older servers don't send it. */
       stall?: NetStall;
+      /** Crowd 50 v 50's Extra time (CROWD_MIDGAME): this player's extra 30 s left as the move begins (only once it won). */
+      extras?: number;
     }
+  /**
+   * Crowd 50 v 50's Extra time: a player's move time ran out with no pick, and their next extra started (sent to everyone, so the
+   * board shows whose time it waits for): their deadline is now `until` (server time), with `left` extras after it.
+   */
+  | { t: "extraTime"; key: string; playerId: string; until: number; left: number }
   /** A human has made their move this round (sent to everyone, for the leaderboard). */
   | { t: "moved"; key: string; playerId: string }
   | { t: "locked"; key: string }
@@ -1020,6 +1036,11 @@ export type ServerMessage = { now: number } & (
   | { t: "final"; final: NetFinal; standings: NetStanding[]; slots: BoardSlot[] }
   /** A pre-game vote: sent when it opens (with the bots' votes and their moments) and with its result. */
   | { t: "vote"; vote: NetVote; standings: NetStanding[] }
+  /**
+   * A vote during a 50 v 50 (CROWD_MIDGAME), as `vote`: sent when it opens and with its result. Its own message, so an app from
+   * before these votes ignores it (it would read one as its first pre-game vote) and stays on the cut's screen until the next move.
+   */
+  | { t: "midVote"; vote: NetVote; standings: NetStanding[] }
   /** A human's vote in the open vote. */
   | { t: "voteCast"; key: string; playerId: string; option: number; at: number; side: "w" | "b" }
   /**
