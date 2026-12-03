@@ -250,12 +250,16 @@ function baseBoard(job: JudgeJob, report: JudgeReport, bots: { picks: string[]; 
   if (![...report.top, ...report.extra].every((m) => okScore(m, legal))) return null;
   const top = judgeCandidates(job, report.top, report.extra);
   if (!top.length) return null;
-  const expectedAfter: Record<string, number> = Object.fromEntries(top.map((m) => [m.move, m.expected]));
-  for (const m of report.extra) if (expectedAfter[m.move] === undefined) expectedAfter[m.move] = m.expected;
-  // Every pick (people's and bots', with the look and without) must be scored.
   const plain = swap ? judgeBotPicks(job, report.top, report.extra) : null;
+  // (The job's moves alone (jobMoves): any other move a report lists is junk, dropped, so it neither starts a dispute nor rides into a
+  // verdict from this board. The delta review 4 of #1194, B1.)
+  const keep = new Set(movesOf(job, top, bots.picks, plain?.picks ?? []));
+  const extra = report.extra.filter((m) => keep.has(m.move));
+  const expectedAfter: Record<string, number> = Object.fromEntries(top.map((m) => [m.move, m.expected]));
+  for (const m of extra) if (expectedAfter[m.move] === undefined) expectedAfter[m.move] = m.expected;
+  // Every pick (people's and bots', with the look and without) must be scored.
   if (![...job.picks, ...bots.picks, ...(plain?.picks ?? [])].every((m) => expectedAfter[m] !== undefined)) return null;
-  const { replies, mates } = repliesFrom([top, report.extra]);
+  const { replies, mates } = repliesFrom([top, extra]);
   return {
     bestMove: top[0]!.move,
     bestExpected: top[0]!.expected,
@@ -379,22 +383,43 @@ export function boardsAgree(x: JudgedBoard, y: JudgedBoard, tolerance = 0): { ag
   return { agree: same && diff <= tolerance + 1e-12, diff };
 }
 
+/** The job's moves from a report's candidates and bots' picks (jobMoves): its picks, escapes and offers, then those. */
+function movesOf(job: JudgeJob, candidates: readonly MoveScore[], bots: readonly string[], plain: readonly string[]): string[] {
+  return [...new Set([...job.picks, ...jobEscapes(job), ...jobOffers(job), ...candidates.map((m) => m.move), ...bots, ...plain])];
+}
+
 /**
- * Every move the engine server should score to settle a disagreement or check a job: the moves the job itself names (every pick, the
- * escapes and offers its boss power adds), each board's best and bots' picks (with and without a look past the Saw Swap), and each report's
- * top moves as the bots see them (judgeCandidates: at most botCandidateMoves). Never any other move a report lists: an honest report
- * names no other, and a padded one decided the request's size (the delta review 3 of #1194, M1: a modified app listing every legal move
- * made its job's check too long for the engine container). Its numbers for those moves score nobody (bestOf reads only picks).
+ * The one list of a job's moves for a report (the delta review 4 of #1194, B1): what a board from it carries (baseBoard) and what the
+ * engine server is asked to score for it (verdictMoves). The job's picks, the escapes and offers its boss power adds, the report's top
+ * moves as the bots see them (judgeCandidates: at most botCandidateMoves; a boss power that left none of them open, every allowed move
+ * the report scored, which the job's `allowed` bounds), and its bots' picks, with and without a look past the Saw Swap. Any other move a
+ * report lists is junk: no board carries it and no request names it, so a padded report can neither set a request's size nor put a number
+ * in a verdict. An honest report lists no other move, so its board is the same as before. Moves that aren't legal, or a number that isn't a
+ * chance, are left out (a report that didn't hold together still names a bounded list).
+ */
+export function jobMoves(job: JudgeJob, report: Pick<JudgeReport, "top" | "extra" | "swap">): string[] {
+  const legal = new Set(legalMoves(job.fen));
+  const listed = (l: unknown) => (Array.isArray(l) ? (l as MoveScore[]).filter((m) => okScore(m, legal)) : []);
+  const top = listed(report?.top).slice(0, job.rules.botCandidateMoves);
+  const extra = listed(report?.extra);
+  const swap = reportSwap(job, report ?? {}) ?? undefined;
+  const bots = top.length ? judgeBotPicks(job, top, extra, swap).picks : [];
+  const plain = top.length && swap ? judgeBotPicks(job, top, extra).picks : [];
+  return movesOf(job, judgeCandidates(job, top, extra), bots, plain);
+}
+
+/**
+ * Every move the engine server should score to settle a disagreement or check a job: each report's job moves (jobMoves) and every move
+ * each board carries (a board carries only its report's job moves, so a request with no reports, a late answer's spot check, names them
+ * too). verdictBoard takes no number from a judge's board but a pick or a bot's pick the server left out, so every move a board carries
+ * is asked (the delta review 4 of #1194, B1: a padded move a board carried but no request named rode into the verdict from the judge's
+ * board). The job decides the size, never a report (the delta review 3, M1).
  */
 export function verdictMoves(job: JudgeJob, reports: readonly (JudgeReport | null)[], boards: readonly (JudgedBoard | null)[]): string[] {
   const legal = new Set(legalMoves(job.fen));
   const moves = new Set<string>([...job.picks, ...jobEscapes(job), ...jobOffers(job)]);
-  const listed = (l: unknown) => (Array.isArray(l) ? (l as MoveScore[]).filter((m) => m && legal.has(m.move)) : []);
-  for (const r of reports) {
-    if (!r) continue;
-    for (const m of judgeCandidates(job, listed(r.top), listed(r.extra)).slice(0, job.rules.botCandidateMoves)) moves.add(m.move);
-  }
-  for (const b of boards) if (b) for (const m of [b.bestMove, ...b.botPicks, ...(b.plainBots?.picks ?? [])]) moves.add(m);
+  for (const r of reports) if (r) for (const m of jobMoves(job, r)) moves.add(m);
+  for (const b of boards) if (b) for (const m of [b.bestMove, ...Object.keys(b.expectedAfter), ...b.botPicks, ...(b.plainBots?.picks ?? [])]) moves.add(m);
   if (job.barred && moves.size > 1) moves.delete(job.barred);
   // A boss power: only the moves it allows (the best is the best of those).
   return [...moves].filter((m) => legal.has(m) && (!job.allowed || jobAllows(job, m))).sort();
@@ -403,7 +428,9 @@ export function verdictMoves(job: JudgeJob, reports: readonly (JudgeReport | nul
 /**
  * The board from the engine server's deep search (its verdict): its numbers for every move, its best as the best.
  * The bots' picks come from `bots`, the judge closer to the verdict (whose own report held together, so its picks
- * follow from its top moves). A move the server left out keeps that judge's number, moved by the same shift.
+ * follow from its top moves). A pick or a bot's pick the server left out (it answers every one it's asked: verdictMoves) keeps that
+ * judge's number, moved by the same shift and never above the server's best; no other number comes from a judge (the delta review 4 of
+ * #1194, B1).
  */
 export function verdictBoard(job: JudgeJob, deep: readonly MoveScore[], bots: JudgedBoard): JudgedBoard | null {
   const all = legalMoves(job.fen);
@@ -415,7 +442,10 @@ export function verdictBoard(job: JudgeJob, deep: readonly MoveScore[], bots: Ju
   const best = scored.reduce((a, b) => (b.expected > a.expected ? b : a));
   const anchor = expectedAfter[bots.bestMove];
   const shift = anchor === undefined ? 0 : anchor - bots.bestExpected;
-  for (const [m, e] of Object.entries(bots.expectedAfter)) if (expectedAfter[m] === undefined) expectedAfter[m] = Math.min(1, Math.max(0, e + shift));
+  for (const m of [...job.picks, ...bots.botPicks, ...(bots.plainBots?.picks ?? [])]) {
+    const e = bots.expectedAfter[m];
+    if (expectedAfter[m] === undefined && e !== undefined) expectedAfter[m] = Math.min(best.expected, Math.max(0, e + shift));
+  }
   const { replies, mates } = repliesFrom([scored]);
   return {
     bestMove: best.move,

@@ -3570,8 +3570,6 @@ export class LobbyCore {
     }
     this.r.scoreRequest = { key: this.r.round.key, jobs };
     for (const h of this.r.humans) this.io.send(h.id, { t: "locked", key: this.r.round.key });
-    // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again.)
-    this.payOwed();
     // Many judges: two devices score each board, and the lobby compares their answers.
     if (this.judging()) return this.startJudging();
     const host = this.hostNow();
@@ -3667,6 +3665,9 @@ export class LobbyCore {
     this.noteFeats(report);
     this.noteFair(report, lastMoves, alone);
     this.r.scoreRequest = null;
+    // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
+    // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)
+    this.payOwed();
     // Crowd 50 v 50: a miss past CrowdMisses.allowed (the 4th in the game) is removed for being away, as leaving the match
     // ("afk": a loss, out in the last place still open, a bot in the seat where one takes it). Nobody left: it ends now.
     for (const id of report.away ?? []) {
@@ -4314,13 +4315,17 @@ export class LobbyCore {
   }
 
   /**
-   * The audits owed, one at a time, once the engine server can be asked again. One asked over a minute ago with no answer is taken as lost:
-   * a try (owedMissed), asked again while it has tries left.
+   * The audits owed, one at a time, once the engine server can be asked again, and only between rounds: a round being scored waits for its
+   * own audits, and the container is one queue for every lobby, so an owed audit asked as the round locks (or as the one before it is
+   * answered) went ahead of them, and both could run out of time (the delta review 4 of #1194, M1). The next goes once the round's scores
+   * are in (applyScores). One asked over a minute ago with no answer is taken as lost: a try (owedMissed), asked again while it has tries
+   * left.
    */
   private payOwed() {
     const now = this.io.now();
     if (!this.checksOn) return;
     for (const [id, o] of Object.entries(this.r.judges?.owed ?? {})) if (o.at !== undefined && now - o.at >= 60_000) this.owedMissed(id);
+    if (this.r.scoreRequest) return;
     const owed = Object.entries(this.r.judges?.owed ?? {});
     if (owed.some(([, o]) => o.at !== undefined)) return;
     const [id, o] = owed[0] ?? [];

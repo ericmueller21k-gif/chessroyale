@@ -396,7 +396,7 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
     expect(Number(/unique\.length > (\d+)/.exec(src)?.[1])).toBe(ENGINE_SERVER.movesMax);
   });
 
-  it("up to 8 moves: one search, as asked. More: groups the container takes, each with the anchor (the first move), near-equal, at the full node count, counted once, merged on the first group's scale", async () => {
+  it("up to 8 moves: one search, as asked. More: groups the container takes, each with the anchor (the first move), near-equal, sharing ENGINE_SERVER.splitSearches searches' nodes, counted once, merged on the first group's scale", async () => {
     const { d1, usage } = await accountsDb();
     const env = { ENGINE: {} as never, DB: d1 };
     const day = new Date().toISOString().slice(0, 10);
@@ -413,25 +413,27 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
     const out = await serverJudgeAt(env, START_FEN, [anchor, ...all.filter((m) => m !== anchor)], 2_000_000, "audit");
     expect(sent.map((x) => x.moves.length)).toEqual([8, 7, 7]);
     for (const x of sent) expect(x.moves[0]).toBe(anchor);
-    expect(failing.nodes.slice(1)).toEqual([2_000_000, 2_000_000, 2_000_000]);
+    expect(failing.nodes.slice(1)).toEqual([1_000_000, 1_000_000, 1_000_000]);
     expect(usage(`${day}:audit`)).toBe(2);
     expect(out!.map((m) => m.move).sort()).toEqual([...all].sort());
     for (const m of out!) expect(m.expected).toBeCloseTo(truth(m.move), 9);
   });
 
-  it("more than ENGINE_SERVER.fullGroups groups share that many searches' nodes; a group unanswered is no answer, nothing more sent", async () => {
+  it("any number of groups share ENGINE_SERVER.splitSearches searches' nodes, all sent at once; a group unanswered is no answer", async () => {
     const all = legalMoves(ITALIAN);
     expect(all.length).toBe(33);
     const env = { ENGINE: {} as never };
     expect(await serverJudgeAt(env, ITALIAN, all, 2_000_000, "match")).toHaveLength(33);
     // (32 others: 5 groups of the anchor and 7, 7, 6, 6 and 6.)
     expect(sent.map((x) => x.moves.length)).toEqual([8, 8, 7, 7, 7]);
-    expect(new Set(failing.nodes)).toEqual(new Set([Math.round((2_000_000 * ENGINE_SERVER.fullGroups) / 5)]));
+    expect(new Set(failing.nodes)).toEqual(new Set([Math.round((2_000_000 * ENGINE_SERVER.splitSearches) / 5)]));
+    expect(failing.nodes.reduce((a, n) => a + n, 0)).toBeCloseTo(2_000_000 * ENGINE_SERVER.splitSearches, -2);
     sent.length = 0;
     failing.calls = 0;
     failing.at.add(1);
     expect(await serverJudgeAt(env, ITALIAN, all, 2_000_000, "match")).toBeNull();
-    expect(failing.calls).toBe(2);
+    // (Sent together: every group went, the second unanswered.)
+    expect(failing.calls).toBe(5);
   });
 
   it("`rejected`: the container's 400 (more than its 8 moves) or a position never sent, and only those; no answer isn't one", async () => {

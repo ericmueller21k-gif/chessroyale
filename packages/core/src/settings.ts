@@ -4983,11 +4983,16 @@ export const ENGINE_SERVER = {
    */
   movesMax: 8,
   /**
-   * A judges' request over `movesMax` moves goes in groups, one search each, one after another: up to this many groups search at the
-   * request's full node count (each about 2.5 s at 2M nodes on the container); more share that many searches' nodes, so no request
-   * takes longer than this many searches (about 7.5 s, inside the lobby's 14 s wait and the container's 12 s). 3 groups hold 22 moves.
+   * A judges' request over `movesMax` moves goes in groups, one search each, sent together so nothing queues between them: they share
+   * this many searches' nodes (2 groups 1.5M nodes each, 3 groups 1M each, at the full 2M), so a split request takes about 4 s of the
+   * container (a plain one about 2.6 s). The container is one queue for every lobby (engine/server.mjs `serial`), and a request has
+   * `requestMs` from when it's sent: two split requests at once both fit (about 8 s); a third behind them runs out. Was 3 (each group at
+   * the full count, up to three searches, about 7.8 s), and two at once both failed (the delta review 4 of #1194, M1). The loss in the
+   * numbers: packages/sim/scripts/group-nodes.ts (docs/decisions/2026-12-03-judges-delta4-fixes.md).
    */
-  fullGroups: 3,
+  splitSearches: 1.5,
+  /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
+  requestMs: 12_000,
 } as const;
 
 /**

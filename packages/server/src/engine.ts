@@ -2,7 +2,7 @@ import { Container, getContainer } from "@cloudflare/containers";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { legalMoves, recheckCloseCalls, stockfishRefuses, type EngineLike, type MoveScore, type RecheckSettings } from "@chessroyale/chess";
 import { moveGroups } from "./fairplay-deep.ts";
-import { groupNodes, judgeGroups, mergeGroups } from "./judges.ts";
+import { SERVER_NODES, groupNodes, judgeGroups, mergeGroups } from "./judges.ts";
 
 /**
  * The engine server: native Stockfish 17.1 (the full network) in a Cloudflare Container (engine/Dockerfile).
@@ -28,8 +28,8 @@ export interface EngineEnv {
 const engineOn = (env: EngineEnv) => !!env.ENGINE && env.ENGINE_OFF !== "1";
 
 /** The server's re-check budget per search (about 3 s on one core, depth ~30). */
-export const SERVER_RECHECK_NODES = 2_000_000;
-const TIMEOUT_MS = 12_000;
+export const SERVER_RECHECK_NODES = SERVER_NODES;
+const TIMEOUT_MS = ENGINE_SERVER.requestMs;
 
 let tableReady = false;
 
@@ -234,10 +234,12 @@ export async function serverScoreAt(
 /**
  * The judges' search (lobby-do.ts serve: a verdict, an audit, a lone check, a re-check, a late answer's check), `moves[0]` its anchor (the
  * board's best). Up to ENGINE_SERVER.movesMax moves: one search, as serverScoreAt. More (the delta review 3 of #1194, M1: the container
- * answers 400 to them): in groups it takes, every one with the anchor (judges.ts judgeGroups), one after another, all within TIMEOUT_MS
- * of the first, the whole request counted once against `pool` (as serverAllMovesAt counts a position), up to ENGINE_SERVER.fullGroups
- * groups at `nodes` each and more sharing that many searches' nodes (groupNodes); the answers put on the first group's scale through the
- * anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as serverScoreAt's.
+ * answers 400 to them): in groups it takes, every one with the anchor (judges.ts judgeGroups), the whole request counted once against `pool`
+ * (as serverAllMovesAt counts a position), the groups sharing ENGINE_SERVER.splitSearches searches' nodes (groupNodes), and sent together,
+ * each with TIMEOUT_MS from now: the container searches one at a time for every lobby, so another request's searches never queue between a
+ * request's groups, and two split requests at once both fit (the delta review 4 of #1194, M1). The answers put on the first group's scale
+ * through the anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as
+ * serverScoreAt's.
  */
 export async function serverJudgeAt(
   env: EngineEnv,
@@ -254,15 +256,8 @@ export async function serverJudgeAt(
   const budget = await takeBudget(env, pool);
   if (budget === false) refused?.();
   if (!budget) return null;
-  const end = Date.now() + TIMEOUT_MS;
   const each = groupNodes(nodes, groups.length);
-  const answers: MoveScore[][] = [];
-  for (const group of groups) {
-    const left = end - Date.now();
-    const got = left > 0 ? await containerScore(env, "engine-1", fen, group, each, left, rejected) : null;
-    if (!got) return null;
-    answers.push(got);
-  }
+  const answers = await Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected)));
   return mergeGroups(groups[0]![0], answers);
 }
 

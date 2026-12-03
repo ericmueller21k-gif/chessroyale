@@ -324,7 +324,18 @@ export function mergeGroups(anchor: string | undefined, answers: readonly (reado
   return out;
 }
 
-/** Each group's node count: the request's, up to ENGINE_SERVER.fullGroups groups; past that, those searches' nodes shared among them. */
+/**
+ * Each group's node count: one search, the request's; split, ENGINE_SERVER.splitSearches searches' nodes shared among the groups, so a
+ * split request's time on the container stays well under half its 12 s (the delta review 4 of #1194, M1).
+ */
 export function groupNodes(nodes: number, groups: number): number {
-  return groups <= ENGINE_SERVER.fullGroups ? nodes : Math.round((nodes * ENGINE_SERVER.fullGroups) / groups);
+  return groups <= 1 ? nodes : Math.round((nodes * ENGINE_SERVER.splitSearches) / groups);
+}
+
+/** The engine server's search for the judges and the re-checks: 2M nodes (engine.ts SERVER_RECHECK_NODES). */
+export const SERVER_NODES = 2_000_000;
+
+/** A judges' request's node count (lobby-do.ts serve): the server's search shared among the round's boards, at least 400k. */
+export function serveNodes(boards: number): number {
+  return Math.max(400_000, Math.round(SERVER_NODES / Math.max(1, boards)));
 }
