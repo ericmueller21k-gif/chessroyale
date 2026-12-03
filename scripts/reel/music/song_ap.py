@@ -76,6 +76,7 @@ import numpy as np
 
 import ours
 import sampled
+import sung
 from song_r import beats, notes
 from synth import SR, Mix, n, write_wav
 
@@ -583,11 +584,17 @@ def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
     return out + sum(got.values())
 
 
-def main(out: str, voice: str = "both", made: bool = False) -> None:
-    if made:  # every part made in code (ours.py), the same notes, times and levels: no sound bank
+def main(out: str, voice: str = "both", made: str = "") -> None:
+    """`made`: "" the bank for every recorded part; "her" the bank, but her recorded voice (sung.py, VOICE_DIR) for its two voices;
+    "ours" every part in code (ours.py), her voice for the two voices when VOICE_DIR has it."""
+    bank = sampled.stem
+    if made == "ours":
         sampled.stem = ours.stem
+    elif made == "her":
+        sampled.stem = lambda notes, program, secs, **kw: (sung.stem(notes, program, secs, swell=kw.get("swell"), bend=kw.get("bend"), tail=kw.get("tail", 6.0))
+                                                         if program in (sung.SOLO_VOX, sung.CHOIR_AAH) else bank(notes, program, secs, **kw))
     write_wav(out, render(voice))
 
 
-if __name__ == "__main__":  # song_ap.py <out.wav> [vox|choir] [ours]
-    main(sys.argv[1], next((v for v in ("vox", "choir") if v in sys.argv[2:]), "both"), "ours" in sys.argv[2:])
+if __name__ == "__main__":  # song_ap.py <out.wav> [vox|choir] [ours|her]
+    main(sys.argv[1], next((v for v in ("vox", "choir") if v in sys.argv[2:]), "both"), next((m for m in ("ours", "her") if m in sys.argv[2:]), ""))
