@@ -34,6 +34,7 @@ shop.spec "the Shop tab's page" (with the lost answer) and "the shop has no Shop
 - `shop.spec.ts`: "50% off during beta" → the new line; ribbons, struck prices and the clock → none; new: the key's buy (short, bought,
   Keys × 1) and both answers lost (the line, coins read again, the retry under the same id: "You have 2 crate keys.", charged once).
 - `xp-rewards.spec.ts`: the daily card gains the key; the level-up account gets an earlier daily; the no-key line → the new one.
+- **Main merged (#1204, Dec 3; `905e8dc6`):** `xp.ts` (server, core) keeps both imports and both reward fields (`dailyKeys`, `wait`); `e2e/helpers.ts` keeps `setCoins` and `hadDailyBefore` beside main's `showSoloCoins` (one `pageAccountId`); `xp-rewards.spec` runs #1204's levels-wait test from an account with a daily before, with the Shop's no-key line; the Handbook keeps "the Shop sells keys for coins" and "Boss battles that earn coins…"; `rewards.test.ts` #1204's levels-wait and S2 tests: keys 0 → `XP.firstDailyKeys` (a device game still pays the daily, so a new account's first key too). Typecheck, 15 unit files and 5 e2e on phone pass.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
