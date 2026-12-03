@@ -268,7 +268,7 @@ describe("alerts to Discord", () => {
 describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)", () => {
   it("one quiet line when new chat reports came in: how many wait and the link, never the words; a person's decision clears it", async () => {
     const { sql, posts, check } = await setup();
-    const report = (target: string, at: number, reason = FAIRPLAY.reports.typedReason) =>
+    const report = (target: string, at: number, reason: string = FAIRPLAY.reports.typedReason) =>
       sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, at, JSON.stringify([{ text: "secret words", at, where: "global" }]));
     await check(NOW);
     expect(posts).toEqual([]);
