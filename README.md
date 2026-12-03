@@ -27,3 +27,11 @@ Drawn in the real app from made-up data (branch `claude/weekly-tournament`, `?ev
 
 Measured: home's boxes (PLAY, Chess Town, the row, your card) are the same to the pixel as today's at 390 × 844, 360 × 640,
 320 × 568, 1440 × 900 and 1280 × 720, in every state of the Events card.
+
+## built/ (Phase 2, Dec 3: the real screens on the local server)
+
+`phone-*` at 390 × 844, `desktop-*` at 1280 × 800, a test event with 10 players (the times read in UTC, the test browser's zone):
+01 home's row, 02 the pop-up, 03 its payouts, 04 the event's page, 05 registered, 06 your game (Round 1 · Board 5, the first-move
+countdown), 07 the end of a forfeit win (no rank slot), 08 the live page (standings, Round 1's games), 09 home with the card LIVE
+(a computer's live window on board 1). The live page's "After round 0" in 08 now reads "Live, round 1", and its line says when the
+next round comes (fixed after these stills).
