@@ -231,8 +231,8 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   unchecked: "No coins: we couldn't check this game.",
   // (SOLO_PAY, Dec 3.)
   device: "Games on your device don't earn coins.",
-  party: "Boss battles with only friends don't earn coins.",
-  alone: "Boss raids nobody else joins don't earn coins.",
+  party: "Boss battles with friends don't earn coins.",
+  alone: "Boss raids on your own don't earn coins.",
 };
 
 /** What the coin strip shows for a game's grant: the total and its parts (in the order they're counted), the day's play, or why none. */

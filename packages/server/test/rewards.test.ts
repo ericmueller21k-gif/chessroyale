@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XP, bossCrateOf, isPickableBossCrate, pickableBossCrates, xpDayStart } from "@chessroyale/core";
+import { XP, bossCrateOf, isPickableBossCrate, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
 import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -286,6 +286,46 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     return { sql, me, post, played, got };
   }
 
+  it("probe 1 (the money review, Dec 3; SOLO_PAY, Eric's option 2): the tests' own game posted all day, as a script would: XP, the daily crate and quests as ever; no coins, boss token, level crate or key; the levels it reached wait, and the next game that earns coins pays them once", async () => {
+    const b = await bot("farm@example.com");
+    // (A coin boost running: a device game spends none of its minutes.)
+    const acct = (await ledgerAccount(b.sql, b.me.id))!;
+    await applyOp(b.sql, acct, { id: `boost-test:${acct.account}`, reason: "test", now: Date.now(), legs: [leg.boostMinutes(b.me.id, 120)] });
+    const waited: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      // The boss battle's own start and finish too (its token's path), 6 minutes apart by the server's clock: counted, no token.
+      const { battle } = (await b.post("/api/boss/solo/start", {})) as { battle: string };
+      await b.sql.run("UPDATE solo_battles SET started_at = started_at - ? WHERE user_id = ?", 6 * MIN, b.me.id);
+      expect(await b.post("/api/boss/solo/finish", { battle, log: soloLog(30, "boss", true) })).toEqual({ counted: true, token: null });
+      const r = (await b.played(30, { mode: "boss" }, { log: soloLog(30, "boss", true) })).xp as XpGrant | null;
+      expect(r?.coins).toMatchObject({ play: 0, bonus: 0, none: "device" });
+      waited.push(...(r?.rewards?.wait?.levels ?? []));
+    }
+    const got = await b.got();
+    // XP as before: the day's 120 solo minutes, 5 wins and the daily reward (and any quest the games finished).
+    expect(got.xp).toBeGreaterThanOrEqual(XP.soloMinutesPerDay * XP.perMinute + XP.soloWinsPerDay * XP.win + XP.dailyBonus);
+    expect(got.coins).toBe(0);
+    // Nothing a script could farm went in: no play coins, bonus, boost, boss token, level reward or Crate Bonus.
+    expect(await b.sql.all("SELECT reason, COUNT(*) AS n FROM ledger WHERE reason IN ('play', 'play-bonus', 'coin-boost', 'drop', 'level', 'crate-bonus') GROUP BY reason")).toEqual([]);
+    expect((await b.sql.first<{ boost_minutes: number }>("SELECT boost_minutes FROM wallets WHERE user_id = ?", b.me.id))?.boost_minutes).toBe(120);
+    // The daily reward's crate is there (quests may add theirs); each paying level the day reached was told as waiting, once.
+    expect((await lockerState(b.sql, b.me.id)).seriesCrates["winter-1"]).toBeGreaterThanOrEqual(XP.dailyCrates);
+    const reached = Array.from({ length: Math.floor(levelOf(got.xp) / XP.levelRewardEvery) }, (_, i) => (i + 1) * XP.levelRewardEvery);
+    expect(reached.length).toBeGreaterThan(0);
+    expect(waited).toEqual(reached);
+    // The next game a room records pays them all, once (with its own level, if its 120 XP reach a paying one). (No Crate Bonus a quest
+    // may have dropped, 4% a daily: the counts below are the levels' own.)
+    const bonus = (await b.sql.first<{ n: number | null }>("SELECT crate_bonus AS n FROM wallets WHERE user_id = ?", b.me.id))?.n ?? 0;
+    if (bonus > 0) await applyOp(b.sql, acct, { id: `bonus-test:${acct.account}`, reason: "test", now: Date.now(), legs: [leg.crateBonus(b.me.id, -bonus)] });
+    const room = await grantXp(b.sql, b.me.id, game("lobby:ROOMA:1", 20, { now: Date.now() }));
+    const paying = Array.from({ length: Math.floor((room?.levelAfter ?? 0) / XP.levelRewardEvery) }, (_, i) => (i + 1) * XP.levelRewardEvery);
+    expect(paying.slice(0, reached.length)).toEqual(reached);
+    expect(room?.rewards).toMatchObject({ levels: paying, crates: paying.length * XP.levelCrates, keys: paying.length * XP.levelKeys });
+    expect(room?.coins?.play).toBeGreaterThan(0);
+    expect((await grantXp(b.sql, b.me.id, game("lobby:ROOMB:1", 20, { now: Date.now() })))?.rewards?.levels ?? []).toEqual([]);
+    expect(await ledgerMismatches(b.sql, b.me.id)).toEqual([]);
+  });
+
   it("a script that only calls start, waits and posts a result earns nothing: no XP, coins, crates or keys", async () => {
     const b = await bot("bot@example.com");
     // Four "games" of 30 minutes: no board, no moves sent, no engine, only a number in the body (the probe's).
@@ -300,7 +340,7 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
   });
 
-  it("a game the server's replay takes pays as ever; a win its board doesn't show pays as a game, not a win", async () => {
+  it("a game the server's replay takes pays XP as ever (no coins since Dec 3: SOLO_PAY); a win its board doesn't show pays as a game, not a win", async () => {
     const b = await bot("ann@example.com");
     // Won by mate: the minutes and the win (and the day's reward, and a quest it completed).
     expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss", true) })).xp?.parts.map((p) => p.label).slice(0, 3)).toEqual(["12 min", "Win", "Daily reward"]);
@@ -313,7 +353,8 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     expect((await b.played(12, { mode: "boss" }, { log: soloLog(XP.minMoves - 1, "boss", true), moves: 30 })).xp).toMatchObject({ none: "short" });
     const now = await b.got();
     expect(now.xp).toBeGreaterThan(0);
-    expect(now.coins).toBeGreaterThan(0);
+    // (Until Dec 3, coins too: SOLO_PAY, Eric's option 2.)
+    expect(now.coins).toBe(0);
   });
 
   // The review of #1192 (Must 1; its probes R1 to R3): records that aren't games of chess, sent as 30-minute wins, pay nothing.
@@ -394,6 +435,57 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     const labels = (await b.played(30, { mode: "crowd" }, { mode: "crowd", players: 100, log: game })).xp?.parts.map((p) => p.label) ?? [];
     expect(labels[0]).toBe("30 min");
     expect(labels).not.toContain("Win");
+  });
+});
+
+describe("levels reached in a game whose pay rests on one device's word wait for a game that earns coins (SOLO_PAY.levelsWait, Dec 3)", () => {
+  /** A game the device reported (POST /api/results' grant), or a room's with nobody to check the boss. */
+  const device = (key: string, now = T0, soloPay: XpGame["soloPay"] = "device") => game(key, 20, { cap: "solo", soloPay, now });
+
+  it("the level a device's game reaches is told as waiting, never paid there; the next room game pays it, once; a replay tells what still waits", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await setTestXp(sql, ann.id, 490, T0);
+    // 490 + 120 + the daily 200: level 2. The daily's crate is paid; the level's crate and key wait; no coins.
+    const first = await grantXp(sql, ann.id, device("solo:a"));
+    expect(first).toMatchObject({ levelBefore: 1, levelAfter: 2, coins: { play: 0, bonus: 0, none: "device" } });
+    expect(first?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, crates: 0, keys: 0, bossPicks: 0, levels: [], wait: { levels: [2], crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0 } });
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": XP.dailyCrates }, keys: 0, picks: 0 });
+    // Its replay: the same.
+    expect((await grantXp(sql, ann.id, device("solo:a")))?.rewards).toEqual(first?.rewards);
+    // Another device game that reaches no level: nothing told, level 2 still unpaid.
+    expect((await grantXp(sql, ann.id, device("solo:b", T0 + 60 * MIN)))?.rewards).toBeUndefined();
+    expect((await holdings(sql, ann.id)).keys).toBe(0);
+    // The next room game (no SOLO_PAY): level 2 paid, named by it; the one after pays nothing more.
+    const room = await grantXp(sql, ann.id, game("lobby:AAAAA:1", 20, { now: T0 + 2 * 60 * MIN }));
+    expect(room?.rewards).toEqual({ crate: "winter-1", daily: 0, crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, levels: [2] });
+    expect(room?.coins?.play).toBeGreaterThan(0);
+    expect((await grantXp(sql, ann.id, game("lobby:BBBBB:1", 20, { now: T0 + 3 * 60 * MIN })))?.rewards).toBeUndefined();
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": XP.dailyCrates + XP.levelCrates }, keys: XP.levelKeys, picks: 0 });
+    // The device game's replay now: nothing waits (paid since).
+    expect((await grantXp(sql, ann.id, device("solo:a")))?.rewards?.wait).toBeUndefined();
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a Boss Battle party's room and a lone raid's the same; a 20th level's boss crate waits with its crate and key", async () => {
+    const { sql } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    // 9,200 XP; a room game of 14 moves (120 XP, under the daily's 15) pays levels 2 to 18; then a party's game, 120 + the daily 200,
+    // reaches level 20.
+    await setTestXp(sql, bo.id, 9_200, T0);
+    expect((await grantXp(sql, bo.id, game("lobby:CCCCC:1", 14, { now: T0 })))?.rewards?.levels).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18]);
+    const party = await grantXp(sql, bo.id, device("lobby:DDDDD:1", T0 + MIN, "party"));
+    expect(party?.levelAfter).toBe(20);
+    expect(party?.coins?.none).toBe("party");
+    expect(party?.rewards?.wait).toEqual({ levels: [20], crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 1 });
+    expect(waitLine(party?.rewards?.wait)).toBe("The crate, key and boss crate from leveling up come with your next game that earns coins.");
+    // A lone raid's game after it: level 20 still waits, but this game didn't reach it, so it isn't told again.
+    const alone = await grantXp(sql, bo.id, device("lobby:EEEEE:1", T0 + 2 * MIN, "alone"));
+    expect([alone?.coins?.none, alone?.rewards?.wait]).toEqual(["alone", undefined]);
+    expect((await holdings(sql, bo.id)).picks).toBe(0);
+    // A room's game: level 20 paid, its boss crate pick with it.
+    expect((await grantXp(sql, bo.id, game("lobby:FFFFF:1", 14, { now: T0 + 3 * MIN })))?.rewards).toMatchObject({ levels: [20], bossPicks: 1 });
+    expect((await holdings(sql, bo.id)).picks).toBe(1);
   });
 });
 

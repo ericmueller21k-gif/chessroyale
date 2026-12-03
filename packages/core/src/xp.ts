@@ -109,7 +109,7 @@ export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
   !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length || !!r.wait?.levels.length);
 
 /**
- * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "Your level-up crate and key come with your next game
+ * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
  * that earns coins." Null: none wait.
  */
 export function waitLine(w: LevelsWaiting | undefined): string | null {
@@ -122,7 +122,7 @@ export function waitLine(w: LevelsWaiting | undefined): string | null {
   if (!things.length) return null;
   const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
   const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
-  return `Your level-up ${list} ${one ? "comes" : "come"} with your next game that earns coins.`;
+  return `The ${list} from leveling up ${one ? "comes" : "come"} with your next game that earns coins.`;
 }
 
 /** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */

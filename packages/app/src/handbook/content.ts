@@ -433,7 +433,8 @@ function xp(src: HandbookSources): HandbookSection {
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
 - **Games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
-- **Games played on your device earn XP and your daily crate, but no coins or boss tokens.** These are games against bots, boss battles you fight alone and Battle Tower floors you climb alone. A boss battle with only your friends, or a boss raid nobody else joins, earns the same way. A level you reach in one of these games gives its rewards in your next game that earns coins.
+- **Games against bots, boss battles you fight alone and Battle Tower floors you climb alone earn XP and your daily crate, but no coins or boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins.
+- **A level you reach in one of these games** gives its rewards in your next game that earns coins.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };

@@ -295,6 +295,56 @@ describe("each match room's XP", () => {
     expect(x().facts.resigned).toBe(true);
   });
 
+  it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party and a raid with one person pay as a device's game; a tower party, the Hidden Boss's room, a raid of two and an honest room that lost its checker don't", async () => {
+    const { newLobbyRecord } = await import("../src/lobby.ts");
+    const { lobbyXpGame, soloPayRoom } = await import("../src/lobby-do.ts");
+    const human = (id: string) => ({ id, name: id, token: `t${id}`, connected: true, device: "phone" as const });
+    const raid = (...ids: string[]) => {
+      const rec = newLobbyRecord("ABCDE", T0);
+      rec.startedAt = T0;
+      rec.overrides = { raid: true };
+      rec.humans = ids.map(human);
+      rec.accounts = Object.fromEntries(ids.map((id) => [id, `u-${id}`]));
+      return rec;
+    };
+    const party = (extra: Partial<NonNullable<ReturnType<typeof raid>["party"]>> = {}) => {
+      const rec = raid("p1", "p2");
+      rec.party = { admits: {}, size: 2, bots: 0, leaderSeat: 0, startBy: T0, seats: { p1: 0, p2: 1 }, partyCode: "PARTY", startId: 1, ...extra };
+      return rec;
+    };
+    const gameOf = (rec: ReturnType<typeof raid>) => lobbyXpGame(rec, { playerId: "p1", placement: 1, teamWon: true }, "u-p1", { moves: 12, ms: 9 * MIN }, "boss", ["p2"], true, T0);
+    // A Boss Battle party: its friends only, never a checker.
+    expect(soloPayRoom(party())).toBe("party");
+    expect(gameOf(party()).soloPay).toBe("party");
+    // Its Battle Tower floors and the Hidden Boss's room: not these (our server will play their bosses).
+    expect(soloPayRoom(party({ tower: { fight: "f1" } }))).toBeNull();
+    expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBeNull();
+    // A raid of one person, one who left included, or one account on two devices: alone.
+    expect(soloPayRoom(raid("p1"))).toBe("alone");
+    expect(gameOf(raid("p1")).soloPay).toBe("alone");
+    const twoSeats = raid("p1", "p2");
+    twoSeats.accounts = { p1: "u-p1", p2: "u-p1" };
+    expect(soloPayRoom(twoSeats)).toBe("alone");
+    const leftAlone = raid("p1");
+    leftAlone.left = [{ id: "p1b", name: "p1b", token: "t", how: "resigned", at: T0, result: null }];
+    leftAlone.accounts = { p1: "u-p1", p1b: "u-p1" };
+    expect(soloPayRoom(leftAlone)).toBe("alone");
+    // Two people (one left early counts too): not alone; and a room that ended on one device's word (a blip) keeps XP's solo cap only.
+    expect(soloPayRoom(raid("p1", "p2"))).toBeNull();
+    const left = raid("p1");
+    left.left = [{ id: "p2", name: "p2", token: "t", how: "early", at: T0, result: null }];
+    left.accounts = { p1: "u-p1", p2: "u-p2" };
+    expect(soloPayRoom(left)).toBeNull();
+    const blip = raid("p1", "p2");
+    blip.unvouched = "the checker didn't answer: the boss's move with no second device to check it";
+    expect(gameOf(blip)).toMatchObject({ cap: "solo" });
+    expect(gameOf(blip)).not.toHaveProperty("soloPay");
+    // Not a raid: a 50 v 50 or Classic lobby of one is neither.
+    const crowd = raid("p1");
+    crowd.overrides = { mode: "crowd" };
+    expect(soloPayRoom(crowd)).toBeNull();
+  });
+
   it("squads-do: XP with the result row, once, whatever the retries; a test lobby's (not recorded) none", async () => {
     const { writeReward } = await import("../src/squads-do.ts");
     const { sql } = await world();

@@ -138,19 +138,21 @@ describe("what counts as a battle: 10 of your moves or 5 minutes, whichever come
     expect(battleCounts({ moves: 0, ms: 5 * MIN })).toBe(true);
   });
 
-  it("solo: by the server's clock (its moves the device's word), once its replay takes the game; counted once", async () => {
-    const { sql, id } = await account();
+  it("solo: by the server's clock (its moves the device's word), once its replay takes the game; counted once; never a token (SOLO_PAY, Dec 3)", async () => {
+    const { sql, db, id } = await account();
     // (A game of one turn of yours: counted by the clock. Since Dec 3 a finish carries the game, replayed first.)
     const game = soloLog(1);
     // Under 5 minutes: not counted, and the battle is closed (asking again later counts nothing).
     const short = (await startSoloBattle(sql, id, T0, false))!;
     expect(await finishSoloBattle(sql, id, short, T0 + 5 * MIN - 1, { rng: UNLUCKY }, game)).toEqual({ counted: false, token: null });
     expect(await finishSoloBattle(sql, id, short, T0 + 10 * MIN, { rng: UNLUCKY }, game)).toEqual({ counted: false, token: null });
-    // 5 minutes: counted (the window's first: a token).
+    // 5 minutes: counted, and no token, though it would be the window's first (SOLO_PAY.tokensPerDay 0, Eric's option 2, Dec 3: until
+    // then the window's first always dropped one).
     const long = (await startSoloBattle(sql, id, T0 + 20 * MIN, false))!;
-    const done = await finishSoloBattle(sql, id, long, T0 + 25 * MIN, { rng: UNLUCKY }, game);
-    expect(done.counted).toBe(true);
-    expect(done.token).not.toBeNull();
+    const done = await finishSoloBattle(sql, id, long, T0 + 25 * MIN, { rng: LUCKY }, game);
+    expect(done).toEqual({ counted: true, token: null });
+    expect(drops(db, id)).toBe(0);
+    expect((await tokenHoldings(sql, id)).tokens).toEqual({});
     // Finishing twice at once: one finish counts.
     const twice = (await startSoloBattle(sql, id, T0 + 30 * MIN, false))!;
     const both = await Promise.all([finishSoloBattle(sql, id, twice, T0 + 40 * MIN, { rng: LUCKY }, game), finishSoloBattle(sql, id, twice, T0 + 40 * MIN, { rng: LUCKY }, game)]);
