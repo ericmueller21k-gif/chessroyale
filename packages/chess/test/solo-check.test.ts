@@ -230,12 +230,22 @@ describe("what the check refuses", () => {
       boards: Array.from({ length: 12 }, () => ({ history: shuffle, bases: Array.from({ length: 200 }, (_, k) => ({ ply: k * 4, fen: START_FEN })) })),
       side: "w",
     };
+    // (The delta review's D8: 8 Chess960 boards of the knights out and back, a base that changes nothing every 4 plies.)
+    const start960 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1";
+    const per = SOLO_CHECK.maxAllPlies / SOLO_CHECK.maxBoards;
+    const d8: SoloLog = {
+      turns: Array.from({ length: SOLO_CHECK.maxTurns }, () => [start960, "b1c3"] as [string, string]),
+      boards: Array.from({ length: SOLO_CHECK.maxBoards }, () => ({ history: knights(per / 2), bases: Array.from({ length: per / 4 }, (_, k) => ({ ply: k * 4, fen: start960 })) })),
+      side: "w",
+    };
     const t = performance.now();
     expect(boss(r5, true, 60 * MIN)).toMatchObject({ ok: false });
+    expect(boss(d8, true, 60 * MIN)).toEqual({ ok: false, why: "an illegal board" });
     expect(performance.now() - t).toBeLessThan(100);
     // (The worst a record within the limits costs: a chess.js move for every ply and every turn's pick, about 0.1 ms each, so about
-    // 100 ms at most (measured Dec 3: 85 to 110 ms for 800 plies with a power's change at every one and 150 picks not played). A real
-    // boss battle's record costs 10 to 20 ms.)
+    // 100 ms at most (measured Dec 3: 85 to 110 ms for 800 plies with a power's change at every one and 150 picks not played; 60 to
+    // 130 ms for 8 Chess960 boards of 100 plies each with no position twice, ended as gameEnd960 ends them, and 150 picks not played).
+    // A real boss battle's record costs 10 to 20 ms.)
     expect(SOLO_CHECK.maxAllPlies + SOLO_CHECK.maxTurns).toBeLessThanOrEqual(1000);
   });
 });

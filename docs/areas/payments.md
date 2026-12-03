@@ -426,7 +426,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   record that passes can be sent again**, whether a chess program made it up (the tests' own `solo-games.ts` makes one) or it was
   recorded from a real game, so no stricter check can close this. Classic's check stays as it is until Classic's rework: its record is
   any list of positions with a legal move in each and none three times, and its minutes pay on it. The day's solo caps are the only
-  limit, about 216 coins, 2,200 XP, 3 crates, 2 keys and 3 boss tokens a day for a script (the delta review of #1192). What closes it
+  limit, about 216 coins, 1,900 XP, 3 crates, 2 keys and 3 boss tokens a day for a script. What closes it
   is Eric's call: the server plays the bosses' moves (solo boss battles run on the server, as online ones do), or solo pays no coins,
   crates, keys or tokens past a small cap. Either closes every one of these records, and either must land before coins can be bought,
   since bought coins and farmed ones buy the same things.
