@@ -426,8 +426,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   earns coins (`SOLO_PAY`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
   "The daily reward and level rewards"). That covers every result the device reports, a Boss Battle party's room and a boss raid on
   your own. What's left a script can farm on a device a day: XP under the solo caps (about 1,650 to 1,900), the daily reward's crate, the
-  quests (Boss Hunter's crate when dealt, the weekly's crate and key once a week) and levels that pay only once a room game is played
-  (at most 20 at a time). The money review's probe 1 is now a passing test (`server/test/rewards.test.ts`). Next (the design
+  quests (Boss Hunter's crate when dealt, the weekly's crate and key once a week) and levels that pay only as room games are played,
+  2 a game beside the game's own (about 1.65 a device day at the solo caps, so a room game per 1.2 device days cashes them all). The money review's probe 1 is now a passing test (`server/test/rewards.test.ts`). Next (the design
   `notes/design-solo-pay-server-bosses.md` on `claude/director-notes`, PRs 2 to 7): the Battle Tower and the Hidden Boss played on our
   server, which then pay by online rules with prizes.
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's

@@ -157,11 +157,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   daily reward naming the game, so a grant tried again on the next XP day (a ranked room's retry, a Squads reward written again) pays
   none and answers the one it paid (Nov 25, the delta review's N1). Every other level reached (2, 4, 6, …; `XP.levelRewardEvery`, since Nov 20's levels of 500) pays a Winter Crate and a crate key
   (`XP.levelCrates`, 2 until Nov 18), every 20th (`XP.bossCrateEvery`, 10 before Nov 20) also a boss crate to pick (`wallets.boss_picks`),
-  once per level (`lvl:<n>:<ledger id>`), every paying level owed at the next counted game (at most 20 a game). **Levels wait** after a
-  game whose pay rests on one device's word (`SOLO_PAY.levelsWait`, Dec 3): its grant doesn't call `payLevels`, so they stay owed for
-  the next game that earns coins, and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read as they
-  stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns coins." (core's
-  `waitLine`). The ledger's older
+  once per level (`lvl:<n>:<ledger id>`): a counted game pays the paying levels it reached and `SOLO_PAY.waitingPerGame` (2) owed from
+  before it, lowest first, less what it paid already (a replay pays nothing more; the review of #1204, S2, Dec 3; at most 20 a game).
+  **Levels wait** after a game whose pay rests on one device's word (`SOLO_PAY.levelsWait`, Dec 3): its grant doesn't call `payLevels`, so
+  they stay owed for the games that earn coins, and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read
+  as they stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns coins."
+  (core's `waitLine`), or "within your next N games" when more wait than a game pays (`wait.games`). The ledger's older
   `level:<n>` ops are levels of 1,000: counted as today's by reward, the nth crate and key and the nth pick (`paidLevels`), so none is
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
   (`results.xp_rewards`) and shown on a card once the end screen's sequence ends (`components/RewardBox.tsx`; on the end screen only the crates and keys: the bar shows the level and the rows the quests, Nov 20). Since Nov 22 the card is centered in the crate screens' blue window and pops in as a crate's reveal, the crate and key big with their counts, and waits for you: **OK** (Escape, a tap outside) and **Go to inventory**, which opens your inventory (the shop screen's own Crates, Locker and Shop tabs, `components/InventoryLayer.tsx`) as a layer over the screen you're on: nothing under it unmounts (a Battle Tower run, a party), its Back, Escape or the phone's back gesture return you there, and if that screen moves on, the layer goes with it ([2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)). `PAUSE_REWARDS` grants

@@ -138,6 +138,7 @@ test("every 20th level: reached in a game on your device, its card says its crat
   await expect(toast).toContainText("Level 20!");
   await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
   await expect(toast).not.toContainText("Already in your inventory.");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/level20-wait-${testInfo.project.name}.png` });
   expect(await locker(page)).toMatchObject({ bossPicks: 0, keys: 0 });
   // The pick, as a game that earns coins pays it (the local database: unit tests have that game, rewards.test.ts).
   const user = ((await (await page.request.get("/api/me")).json()) as { user: { id: string } }).user.id;
