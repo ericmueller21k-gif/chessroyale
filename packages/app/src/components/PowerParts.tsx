@@ -15,6 +15,7 @@ import { Avatar } from "./Items.tsx";
 import { pawnLook } from "../looks.ts";
 import type { Priority } from "../speech.tsx";
 import { play, type SoundName } from "../sound.ts";
+import { media } from "../media";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -235,7 +236,7 @@ export function InPlace({ runKey, anims, since }: { runKey: string; anims: reado
 }
 
 /** Whether the screen is a computer's (the boss stands by the board's bottom-left corner, not in a phone's bar). One query, read as it's drawn. */
-const computer = typeof matchMedia === "function" ? matchMedia(COMPUTER_LAYOUT) : null;
+const computer = typeof matchMedia === "function" ? matchMedia(media(COMPUTER_LAYOUT)) : null;
 export const onComputer = () => !!computer?.matches;
 
 /**

@@ -525,6 +525,13 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-11-15-pogo-boings.md](../decisions/2026-11-15-pogo-boings.md)): no loop, no fade; each step your walker begins (its `onStep`,
   `rideStep`) plays the next of its 4 boings (low, mid, low, high) as its own one-shot, so they overlap, on the audio clock at the hop's
   take-off (`on`; the ride's move frames play once a step: take-off 22.5 ms into a 90 ms step). A tap (2 squares) is 2 boings.
+  **Every ride sounds** (Dec 2, Eric: "get sound bites for all the [riders] that don't have any yet";
+  [2026-12-02-ride-sounds-all.md](../decisions/2026-12-02-ride-sounds-all.md)). Moon's Ride, Hollow's Smog (`hollow-bulb`), Giraffe
+  Gallop, Rodeo Bull and the Log Roller are loops. Brush Ride (two strokes, from each step's start: `on: "start"`), Cheetah Shoes (a tap
+  as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
+  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
+  Paper Crane are made but silent until Eric OKs them (the test's `WAITING`). The test holds every ride's file under the loudest Eric
+  has OK'd, with nothing over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
   animation, frame and view the last frame drew, which way it faced, your box, foot and head on screen, your step's time, your trail's
@@ -611,7 +618,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     this device's Stockfish paused, Maia loaded alone, at most `loadGateMs`; the same `maiaAllowed` rule; Stockfish at the
     bot's rating until Maia is ready, or if it can't run), then the bot game's vote (Bullet, Blitz or Rapid) and its clock;
     Maia plays at the bot's rating. Colors at random. Casual: "Casual game", no rank change, no coins, nothing sent to the
-    server. The gear has Leave (before the first moves) or Resign.
+    server. The gear has Leave (before the first moves) or Resign. A draw offer is answered within about a second (the bot game's
+    rule, [ranked.md](ranked.md), "The bot game"; Dec 2).
   - **Back to town**: the result's "Back to town", the back button, or a reload (the game's address is
     `/town?at=<table>.<stool>.<bot>`, a step of its own in the history) open the town with you on your stool at that table
     and the bot across, its card closed (`createTown`'s `seat`); the bot gets up and wanders off after
@@ -662,7 +670,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   only its `seeThru` pieces where it lists them: Rolling Dough's doors and near walls, never its table, Nov 11). Its roof: dark stone
   and stalactites (`roof: "cave"`, the mockup's). **The Shopkeeper:** Hollow's dog (`characters/sidekicks/hollowdog.ts`, baked as
   the others; not a town bot: Glim stays Hollow's kid in the town) on (5, 2) and (6, 2) behind the 30 px counter, drawn at (5.5, 2.4);
-  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Bulb; the chat's
+  "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
@@ -966,6 +974,19 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   figure (`tower-floor.ts floorArrow`, `arrowBlink`, its sizes in `TOWER_FLOOR_FEEL`; reduced motion: held full). battle-tower.md.
   [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md).
 - e2e `town-street.spec.ts` ("the Battle Tower"), `battle-tower.spec.ts`. [2026-11-19-tower-building.md](../decisions/2026-11-19-tower-building.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md)
+
+## The shop (Dec 2; everyone's town)
+
+- **Front** (`shop-front.ts`, 95 x 157): an emerald storefront with a gold "SHOP" sign on a false front, two lit display windows (crates, a
+  boss crate, a pawn in a top hat, coins) and open double doors with an "OPEN" card. It stands on Colosseum Row's north side, the second
+  front west of Boingo's Funhouse. It is that row's look-alike drawn as the shop (`rows.ts` `RowSide.shop`, `LookSpec.store`), at the
+  look-alike's own width and depth, so no other front moves. Its lights are its sign's letters, the shop's back wall, its doorway and two
+  brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
+- **The place** (`world.ts` `SHOP_PLACE`, `onShop`): no boss, no figure, no floating name and no chip. A tap on its front, side or roof
+  (`render.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
+  ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and opens Shop & crates over
+  the town (`pages.shop`, the same as the bar's button). The test plan's copy of it is a plain front.
+- Test hooks: `__townAt("shop")`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
 

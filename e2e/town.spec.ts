@@ -69,6 +69,8 @@ test("the town square at /town: the world is drawn and fills its box under the b
   await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect(await colors(page), "the world is drawn, not blank").toBeGreaterThan(40);
+  // No "Save image as" on the world (Eric, Dec 2): a right-click on the canvas is the game's, never the browser's image menu.
+  expect(await canvas(page).evaluate((el) => !el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))).toBe(true);
 
   // The world fills the rest of the screen under the bar: the whole screen's width on a phone, the front door's center column's on a
   // computer (Oct 29: the town sits in the frame, between the menu and the live panel; its box is tested in town-desktop.spec.ts).
@@ -726,7 +728,7 @@ async function tapMove(p: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await p.mouse.click(at(sq).x, at(sq).y);
 }
 /** The game against the town bot: past Maia's loading step and the vote, one move each, then resign (the gear). */
-async function playAndResign(p: Page, bot: string) {
+async function playAndResign(p: Page, bot: string, opts: { offer?: boolean } = {}) {
   const game = p.locator(".duel-screen");
   await expect(game).toBeVisible({ timeout: 15_000 });
   // The gear (Eric's rule: on every screen with a chessboard).
@@ -742,6 +744,19 @@ async function playAndResign(p: Page, bot: string) {
   if ((await sideOf(p)) === "b") await expect(p.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
   await tapMove(p, (await sideOf(p)) === "w" ? "e2e4" : "e7e5");
   await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  if (opts.offer) {
+    // A draw offered to the bot (Eric, Dec 2: "locked out of the game while I wait for it to accept"; RANKED_1V1.bot.draw): it
+    // answers within about a second, in the opening a decline, said in the offer's place until your next move; that move plays
+    // (g1f3 / g8f6: legal after any first moves), and the offer is greyed for a few moves.
+    await p.getByRole("button", { name: "Offer a draw" }).click();
+    await expect(p.locator(".dv-draw-sent")).toHaveText("Draw offered");
+    await expect(p.locator(".dv-draw-sent")).toHaveText(`${bot} declined the draw`, { timeout: 5000 });
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toHaveCount(0);
+    await tapMove(p, (await sideOf(p)) === "w" ? "g1f3" : "g8f6");
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
+    await expect(p.locator(".dv-draw-sent")).toHaveCount(0);
+    await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  }
   await p.getByRole("button", { name: "Match options" }).click();
   await p.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
@@ -785,7 +800,7 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   await expect(page).toHaveURL(/\/town\?.*at=\d+\.[01]\.\d+/);
   const seat = new URL(page.url()).searchParams.get("at")!.split(".").map(Number) as [number, number, number];
   expect(seat[2]).toBe(i);
-  await playAndResign(page, "Tempo Tess (bot)");
+  await playAndResign(page, "Tempo Tess (bot)", { offer: true });
   // Back to town: at that table, on your stool, the bot across; its card closed.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -891,7 +906,7 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
   await expect(face).toBeVisible();
   expect(await face.getAttribute("src")).toMatch(/^data:image\/png/);
   expect(await face.evaluate((img: HTMLImageElement) => img.naturalWidth > 10 && img.naturalHeight > 10)).toBe(true);
-  await playAndResign(page, "Glim (bot)");
+  await playAndResign(page, "Glim (bot)", { offer: true });
   // Back to town: at that table, on your stool, Glim across in its sit.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -1635,9 +1650,9 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await rideNow(page)).you.ready, { message: "your shoes' frames are ready", timeout: 30_000 }).toBe(true);
   expect([(await rideNow(page)).you.ride, (await rideNow(page)).you.stepMs]).toEqual(["cheetah-shoes", 45]);
-  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes have none, so walking on them is silent; Sawyer's
-  // Dozer plays one looping source from its first step, and standing still it stops (holdMs after the last step; a hard stop since
-  // Nov 16, no fade).
+  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes tap once a square (a `steps` ride since Dec 2,
+  // as the pogo), never a loop; Sawyer's Dozer plays one looping source from its first step, and standing still it stops (holdMs after
+  // the last step; a hard stop since Nov 16, no fade).
   // (Each ride line of the sound log with its time, as the app writes it: ride-sound.ts.)
   const logRides = () =>
     page.evaluate(() => {
@@ -1658,7 +1673,10 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await ride([24, 25]);
   await ride([24, 29]);
   await page.waitForTimeout(400);
-  expect(await rideLog(), "Cheetah Shoes walk silently").toEqual([]);
+  // (Their taps come once their file is in: the town fetches it after its first frame, so by the second walk at the latest.)
+  const taps = (await rideLog()).map(([l]) => l);
+  expect(taps.length, "Cheetah Shoes tap as they walk").toBeGreaterThan(0);
+  expect(taps.filter((l) => !/^ride:boing:cheetah-shoes:[0-3]$/.test(l)), "only their taps: no loop").toEqual([]);
   expect((await rideNow(page)).you.sound).toMatchObject({ ride: null, live: 0 });
   await wearItem(page, "ride", dozer!);
   await page.goto("/town?sky=day");

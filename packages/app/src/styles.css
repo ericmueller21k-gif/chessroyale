@@ -407,6 +407,39 @@ p {
   --board-size: var(--board-width, 100%);
 }
 
+/* An upright tablet (a touch screen taller than wide, 700 px wide and up; Eric, Dec 2: "the same as mobile"): the phone's layout at the
+   window's full width, so the board and everything under it grow with the screen (media.ts; docs/decisions/2026-12-02-tablet-portrait.md). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  :root {
+    --col: 100vw;
+    /* The phone's pages, scaled up (Eric, Dec 2: "the same as mobile", just bigger; "fill up a good chunk of the screen ... not edge to
+       edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
+       phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
+       1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
+    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+  }
+  /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
+     legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
+     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     keeps its phone width (560 px, zoomed), the page the window's height. */
+  .fd-center,
+  .screen.landing,
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    zoom: var(--tz);
+    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+  }
+  /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
+  .screen.landing {
+    --col: min(calc(100vw / var(--tz)), 560px);
+    margin-inline: auto;
+  }
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    --col: calc(100vw / var(--tz));
+    /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
+    --es-col: 520px;
+  }
+}
+
 /* On a phone, size the main board so the controls below it stay on screen. */
 .board-area {
   justify-items: center;
@@ -4278,6 +4311,17 @@ button.history-label {
   gap: 12px;
   align-content: start;
 }
+/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
+   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
+@media (max-width: 899px) {
+  .demo-frame {
+    order: 1;
+  }
+  .landing .faq,
+  .landing-foot {
+    order: 2;
+  }
+}
 .landing-signin h2 {
   font-size: 18px;
 }
@@ -6969,6 +7013,59 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
     padding: 34px 28px 18px 16px;
   }
 }
+.shop-cards-room {
+  container: shop-cards / inline-size;
+}
+/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
+   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
+   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 540px) {
+    .shop-cards {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shop-cards .shop-card {
+      padding: 24px 5px 10px;
+    }
+    .shop-cards .shop-card-art {
+      width: 80px;
+      height: 74px;
+    }
+    .shop-cards .shop-card strong {
+      font-size: 15px;
+    }
+    .shop-cards .shop-card-line {
+      font-size: 12px;
+    }
+    .shop-cards .shop-price {
+      gap: 4px;
+      min-height: 34px;
+      padding: 4px 6px;
+      font-size: 15px;
+    }
+    .shop-cards .shop-price s {
+      font-size: 11px;
+    }
+    .shop-cards .shop-price .coin-icon {
+      width: 18px;
+      height: 18px;
+    }
+    .shop-cards .shop-ribbon {
+      padding: 3px 8px 3px 14px;
+      font-size: 11px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
+    }
+    .shop-cards .shop-clock {
+      width: 34px;
+      height: 34px;
+    }
+    .shop-cards .shop-clock svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
 .shop-card {
   position: relative;
   display: grid;
@@ -7653,8 +7750,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 6px;
   padding: 8px 0 4px;
 }
+/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+   sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
-  width: min(260px, 72vw);
+  width: min(100%, calc(var(--app-h, 100vh) - 150px));
   aspect-ratio: 1;
 }
 .bm-board p {
@@ -9297,6 +9396,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .locker-tabs {
   flex-wrap: wrap;
 }
+/* (The tabs share the row equally, so their side padding only counts toward their least width: 4 px keeps the six on one row at 360 px,
+   where 10 px wrapped "Ride" alone onto a second row. The layout sweep, Dec 2.) */
+.locker-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
+}
 /* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
    wider screen; never a lone stretched tab. Without it, the layout above, as before. */
 .locker-tabs.with-outfit {
@@ -10439,6 +10544,13 @@ body:has(.fd-root) {
 .fd-center {
   width: min(100%, 560px);
   margin: 0 auto;
+}
+/* An upright tablet: the front door's pages (home, the shop, the profile, …) keep the phone's widest column, 560 px in the middle; only a
+   game's screens take the window's full width there (media.ts). A screen in the column is as wide as the column, as on a phone. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .fd-center {
+    --col: min(100vw, 560px);
+  }
 }
 .fd-splash {
   display: grid;
@@ -11657,6 +11769,24 @@ button.fd-logo {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       overflow: hidden;
+    }
+    /* (Your name beside the pawn has about 115 px on a 360 px phone: it wraps and shows whole (the layout audit's item 14, Dec 2: "Layout
+       St…"). Sixteen M's, the widest a name can be, take three lines at 360 px; three is the most, so under 360 px only such a name ends
+       in "…". The card's height is its container's, so nothing moves.) */
+    .fd-hero-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 20px;
+    }
+  }
+  /* (A short card that isn't very short: the tag is centered in the room above "View profile" (bottom right), so a name on two or three
+     lines never meets its words.) */
+  @container fd-hero (min-height: 111px) and (max-height: 189px) {
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-bottom: 36px;
     }
   }
   /*
@@ -13554,6 +13684,13 @@ a.fd-row-link {
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
    the text ellipsed if it is too long, so the board under it never moves. */
+/* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
+   column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .breakdown.inline {
+    width: min(calc(100vw - 32px), 380px);
+  }
+}
 .breakdown.inline .bm-step {
   height: 36px;
   width: 100%;
@@ -13607,10 +13744,27 @@ a.fd-row-link {
   .boss-results > .results-review {
     min-width: 0;
   }
-  /* The review's board: about double (the column's width, 680 px at most), and no taller than the window leaves room for the
-     stepper, the board and its text (no scroll; 184: the page's own padding too, Nov 25: 180 left a 4 px scroll at 1280 x 600). */
+  /* (The review is the taller column once its board fills the window's height: the result's column sits in the middle beside it.) */
+  .boss-results > .results-top:has(~ .results-review) {
+    align-self: center;
+  }
+  /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
+     it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
+     no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. The app's height (--app-h), not the
+     window's: a bar over the page (the queue's, a maintenance banner) takes its share (the layout sweep, Dec 2). */
   .breakdown.inline {
-    width: min(680px, 100%, calc(100vh - 184px));
+    --bm-room: 200px;
+    width: min(100%, calc(var(--app-h) - var(--bm-room)));
+  }
+  .breakdown.inline:has(> .brilliant-line) {
+    --bm-room: 234px;
+  }
+  /* The caption under the board keeps two lines' height whatever its length, so stepping never changes the column's height (which
+     would move the page as it re-centers). */
+  .breakdown.inline .bm-text {
+    height: 32px;
+    line-height: 16px;
   }
 }
 .fd-bar {
@@ -13774,6 +13928,25 @@ a.fd-row-link {
     font-size: 14px;
     font-weight: 700;
     color: var(--fd-sub);
+  }
+}
+/*
+ * A short phone (under 800 px tall: 360 × 740, 390 × 664): the seats a quarter less tall than wide, so the lobby's chat under Exit is
+ * whole on screen and the page doesn't scroll (the layout audit's item 15, Dec 2: 57 px at 360 × 740). A seat's dot and pawn keep their
+ * shape, sized by the seat's height.
+ */
+@media (max-width: 1023px) and (max-height: 799px) {
+  .fd-seat {
+    aspect-ratio: 4 / 3;
+  }
+  .fd-seat.empty::before,
+  .fd-seat.pop::before {
+    width: auto;
+    aspect-ratio: 1;
+  }
+  .fd-seat .fd-pawn-seat {
+    width: auto;
+    aspect-ratio: 1;
   }
 }
 .fd-queue-chat {
@@ -19861,6 +20034,13 @@ button.sq-tiny {
   width: min(100%, calc(var(--app-h) - 392px));
   min-width: 240px;
 }
+/* An upright tablet (the phone's layout at its full width): the tiny boards keep the phone's largest size (as at the 560 px column), so the
+   strip over the board is a phone's height and the board under it the rest (media.ts). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .sq-boards {
+    --col: 560px;
+  }
+}
 .sq-clockline {
   display: inline-flex;
   align-items: center;
@@ -22878,6 +23058,8 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
+    zoom: var(--dv-z, 1);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -22895,7 +23077,9 @@ button.sq-tiny {
      took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
      earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.6px, calc((var(--app-h) - 285px) / 525), 1px);
+    /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
+       scaled, so it sits as the laptop's does.) */
+    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;
@@ -25501,7 +25685,7 @@ body.mo-on .mm-scrim {
 /* ---- The boss screens: the move list, and the panel it shares with the scoreboard (Eric, Oct 25;
    docs/decisions/2026-10-25-board-layout.md; components/MovePanel.tsx) ---- */
 
-/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes. */
+/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes (a phone's panel in the light theme: below, Dec 2). */
 .mv-box {
   min-height: 0;
   overflow: hidden;
@@ -25761,6 +25945,45 @@ body.mo-on .mm-scrim {
 .bp-sheet .mv-pc {
   width: 20px;
   height: 20px;
+}
+/* The light theme: the phone's panel and its full-size sheet take the theme's surface (the audit's item 7, Dec 2: a black
+   box under the board read as a hole in a light screen). The scoreboard and chat inside keep their own colors. */
+:root[data-theme="light"] :is(.bp, .bp-sheet) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-theme="light"] .bp-sheet {
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme="light"] :is(.bp-tabs, .bp-sheet-head) {
+  background: var(--surface-2);
+}
+:root[data-theme="light"] .bp-tab {
+  color: var(--muted);
+}
+:root[data-theme="light"] .bp-tab.on {
+  background: var(--surface);
+  color: var(--text);
+}
+:root[data-theme="light"] .bp-x {
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-box {
+  background: transparent;
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-row:nth-child(even) {
+  background: var(--bg);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-no, .mv-picks, .mv-time, .mv-opening, .mv-empty) {
+  color: var(--muted);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-x, .mv-boss .mv-sq) {
+  color: var(--bad);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-king .mv-sq {
+  color: #a86b00;
 }
 
 /* A phone upright: under the row, one strip, the board's width: the panel, then the God King at its far right (his ⚡ and 🐟
@@ -30590,82 +30813,334 @@ piece.bd-smashed {
   font-size: 18px;
   line-height: 1;
 }
-.coins-page {
-  width: min(640px, 100%);
-  margin-inline: auto;
+/* The coin pop-up (Eric, Dec 2: "a whole screen pop up with an X in the top right ... the same blue style that you did for the crates";
+   screens/Coins.tsx CoinsPopup). Most of the screen over the page, a dimmed back around it; the crate room's blue in light mode too, as
+   the crate room is. Scrolls inside itself on a short screen; nothing under it scrolls. On a computer, the five packs in one row and the
+   card as tall as its content. */
+.coins-scrim {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  background: rgba(4, 5, 14, 0.62);
 }
-.coins-page .fd-page-head h1 {
-  flex: 1;
+.coins-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  height: 100%;
+  max-height: 780px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 12px 12px 10px;
+  color: #eef0ff;
+  font-family: Archivo, system-ui, sans-serif;
+  border: 3px solid #f4f4f4;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 18px 50px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(130% 48% at 50% 8%, color-mix(in srgb, #2a3a9a 92%, #fff) 0%, color-mix(in srgb, #2a3a9a 55%, #070814) 50%, #0a0b18 100%);
 }
-.coins-earn .fd-sub,
-.coins-notes p {
-  line-height: 1.45;
+.coins-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
 }
-.coins-notes p {
-  margin: 0 0 4px;
-  font-size: 14px;
-  color: var(--fd-sub);
+.coins-pop-head .ff-title {
+  margin: 0 0 0 4px;
+  font-size: 13px;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+}
+.coins-balance {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: -6px;
+}
+.coins-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-earn {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c8ccf2;
+  text-align: center;
 }
 /* (One line box above the packs, always there: the account's line, the month's money left, or what a tap said. Two lines' room, its
    words centered, so a short line or none never moves the packs.) */
 .coins-lead {
   display: grid;
   place-items: center;
-  min-height: 42px;
+  min-height: 34px;
   margin: 0;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--fd-panel);
-  color: var(--fd-sub);
+  padding: 0 8px;
+  color: #ffe08a;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
   line-height: 1.3;
 }
 .coins-packs {
   display: grid;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 .coins-pack {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  padding: 8px 12px;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 8px 10px;
   border-radius: 14px;
-  background: var(--fd-panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  /* (2 px like Best value's gold, so a new Best value changes a color and never a size.) */
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+/* (A pile of the game's coin, bigger with the pack, on a soft gold glow.) */
+.coins-pile {
+  position: relative;
+  width: 96px;
+  height: 66px;
+}
+.coins-pile::before {
+  content: "";
+  position: absolute;
+  inset: -6px -14px;
+  background: radial-gradient(closest-side, rgba(255, 206, 77, 0.38), transparent);
+}
+.coins-pile .coin-icon {
+  position: absolute;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.coins-pile.n6 {
+  width: 110px;
+  height: 70px;
+}
+.coins-pile.n1 .coin-icon:nth-child(1) { left: 28px; top: 19px; }
+.coins-pile.n2 .coin-icon:nth-child(1) { left: 14px; top: 22px; }
+.coins-pile.n2 .coin-icon:nth-child(2) { left: 42px; top: 16px; }
+.coins-pile.n3 .coin-icon:nth-child(1) { left: 4px; top: 24px; }
+.coins-pile.n3 .coin-icon:nth-child(2) { left: 28px; top: 14px; }
+.coins-pile.n3 .coin-icon:nth-child(3) { left: 52px; top: 24px; }
+.coins-pile.n4 .coin-icon:nth-child(1) { left: 0; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(2) { left: 20px; top: 14px; }
+.coins-pile.n4 .coin-icon:nth-child(3) { left: 40px; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(4) { left: 58px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(1) { left: 0; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(2) { left: 18px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(3) { left: 36px; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(4) { left: 54px; top: 14px; }
+.coins-pile.n6 .coin-icon:nth-child(5) { left: 70px; top: 28px; }
+.coins-pile.n6 .coin-icon:nth-child(6) { left: 35px; top: 4px; }
 .coins-pack-text {
   display: grid;
-  gap: 2px;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  text-align: center;
 }
-.coins-pack-text strong {
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
+.coins-pack-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c8ccf2;
 }
-.coins-pack-text span {
-  font-size: 13px;
-  color: var(--fd-muted);
+.coins-pack-n strong {
+  margin-right: 4px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-pack-play {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #aab1e2;
+}
+.coins-more {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #7ee08f;
+  color: #0b2a12;
+  font-size: 11px;
+  font-weight: 800;
 }
 .coins-buy {
-  min-width: 84px;
-  background: var(--fd-gold);
-  color: var(--fd-gold-ink);
-  font-weight: 800;
+  width: 100%;
+  max-width: 150px;
+  height: 40px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 12px;
+  color: #2a1a00;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 18px rgba(255, 204, 77, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Best value (computed: payments.ts bestValue): gold-edged, its ribbon on the top edge. */
+.coins-pack.best {
+  border-color: #ffd24a;
+  background: linear-gradient(180deg, rgba(255, 210, 74, 0.22), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    0 0 22px rgba(255, 210, 74, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+/* A phone's last card alone on its row (today the 6,000, Best value): the whole width, its pile on the left, its words over its price
+   on the right (the words wrap, so nothing overlaps from 320 px up). */
+.coins-pack.wide {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  justify-items: start;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 22px 14px 14px;
+}
+.coins-pack.wide .coins-pile {
+  grid-row: 1 / 3;
+}
+.coins-pack.wide .coins-pack-text {
+  justify-items: start;
+  text-align: left;
+}
+.coins-pack.wide .coins-buy {
+  max-width: 180px;
+  margin-top: 0;
+}
+.coins-pack.best .coins-more {
+  top: 18px;
+}
+.coins-ribbon {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 12px 5px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 1px 1px 0 #5a0016;
+  background: linear-gradient(#ff5f7e, #d8264f);
+  border: 2px solid #fff;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 3px 0 #0b0b1a;
 }
 /* (Greyed, never removed: a tap still shows why. Eric, Nov 18.) */
-.coins-pack.greyed .coins-buy {
-  background: var(--fd-panel-2);
-  color: var(--fd-dim);
-}
-.coins-pack.greyed .coin-icon {
+.coins-pack.greyed {
   filter: grayscale(1);
-  opacity: 0.6;
+  opacity: 0.55;
+}
+.coins-pack.greyed .coins-buy {
+  background: linear-gradient(#5a5e74, #43465a);
+  color: #c9cce0;
+  box-shadow: 0 4px 0 #2a2c3a;
 }
 .coins-tax {
+  margin: 2px 0 0;
   text-align: center;
+  font-size: 11.5px;
+  color: #9097c8;
+}
+.coins-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.coins-foot-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #cfd3ff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .coins-scrim {
+    padding: 40px;
+  }
+  .coins-pop {
+    height: auto;
+    gap: 12px;
+    padding: 18px 22px 14px;
+  }
+  .coins-packs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .coins-pack,
+  .coins-pack.wide {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    justify-items: center;
+    row-gap: 4px;
+    padding: 18px 8px 14px;
+  }
+  .coins-pack.wide .coins-pile {
+    grid-row: auto;
+  }
+  .coins-pack.wide .coins-pack-text {
+    justify-items: center;
+    text-align: center;
+  }
+  .coins-pack.wide .coins-buy {
+    max-width: 150px;
+    margin-top: 4px;
+  }
+  .coins-foot {
+    margin-top: 14px;
+  }
 }
 .coin-dialog-back {
   z-index: 70;
@@ -30920,4 +31395,15 @@ piece.bd-smashed {
   top: calc(var(--tail-at, 50%) - 10px) !important;
   border-right: 3px solid #1a1406 !important;
   border-top: 3px solid #1a1406 !important;
+}
+/* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
+   birth-date selects in the card's own colors, light and dark. */
+.refund-card .coin-never,
+.refund-card .coin-checkout-pack {
+  justify-content: center;
+}
+.refund-card .coin-born select {
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  border: 1px solid var(--fd-line);
 }

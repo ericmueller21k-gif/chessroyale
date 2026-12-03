@@ -2,6 +2,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
+import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -73,16 +74,20 @@ test("the row is exactly the board's width under its edges at every width; the G
     // (Eric's iPhone 14 Plus, Nov 11: the strip tall enough for the two, one above the other; the bar collapsed and not.)
     { name: "428x746", viewport: { width: 428, height: 746 }, phone: true, king: "stack" },
     { name: "428x926", viewport: { width: 428, height: 926 }, phone: true, king: "stack" },
-    { name: "768", viewport: { width: 768, height: 1024 }, phone: false, king: "stack" },
+    // (A touch screen here, as the phone project's browser is: an upright tablet. Since Dec 2 its board is the window's full width less the
+    // gutters (694 px; 532 before, in the phone's 560 px column), so the strip under it is too short to stack: side by side. media.ts.)
+    { name: "768", viewport: { width: 768, height: 1024 }, phone: false, king: "under" },
     { name: "844x390", viewport: { width: 844, height: 390 }, phone: true, king: "beside" },
     { name: "1024", viewport: { width: 1024, height: 768 }, phone: false, king: "corner" },
     { name: "1280", viewport: { width: 1280, height: 800 }, phone: false, king: "corner" },
+    // (An upright tablet works like the phone, at its full width (Eric, Dec 2; media.ts): the board across the window, the dock under it.)
+    { name: "tablet 1024x1366", viewport: { width: 1024, height: 1366 }, phone: true, king: "stack", tablet: true },
   ] as const;
   for (const s of sizes) {
     // (A phone on its side is covered by the "turn upright" panel since Nov 11, so the battle is entered upright and the phone is
     // turned after; the layout is measured the same.)
     const upright = s.phone && s.viewport.width > s.viewport.height ? { width: 390, height: 664 } : s.viewport;
-    const ctx = await browser.newContext(s.phone ? { ...devices["iPhone 13"], viewport: upright } : { viewport: s.viewport });
+    const ctx = "tablet" in s ? await viewportContext(browser, VIEWPORTS.tablet) : await browser.newContext(s.phone ? { ...devices["iPhone 13"], viewport: upright } : { viewport: s.viewport });
     const page = await ctx.newPage();
     await intoBattle(page);
     if (upright !== s.viewport) {
@@ -128,6 +133,15 @@ test("the row is exactly the board's width under its edges at every width; the G
     } else {
       expect(b.king!.x, `${s.name}: by the board's corner`).toBeGreaterThanOrEqual(b.board!.r);
       expect(b.king!.b, `${s.name}: his feet by the board's bottom edge`).toBeLessThanOrEqual(b.row!.y);
+    }
+    if ("tablet" in s) {
+      // The phone's layout scaled to the width (the computer's side columns left it 464 px wide, the bottom 55% empty: the Dec 2 audit):
+      // the board at least 90% of the window's width, and the dock under it reaching the bottom fifth of the window, inside it.
+      const { width: w, height: h } = s.viewport;
+      expect(b.board!.r - b.board!.x, `${s.name}: the board's width share`).toBeGreaterThanOrEqual(0.9 * w);
+      const bottom = Math.max(b.row!.b, b.panel!.b, b.pawn!.b);
+      expect(bottom, `${s.name}: no empty bottom half`).toBeGreaterThanOrEqual(0.8 * h);
+      expect(bottom, `${s.name}: the dock on the screen`).toBeLessThanOrEqual(h);
     }
     // Everything in view across (nothing past the screen's edges).
     expect(b.king!.r, `${s.name}: the God King in view`).toBeLessThanOrEqual(s.viewport.width);

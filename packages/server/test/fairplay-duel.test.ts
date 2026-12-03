@@ -58,6 +58,29 @@ describe("the deep check's group and read", () => {
     expect(r.prices["8"]![0]).toBeCloseTo(near, 4);
     expect(r.prices["8"]![1]).toBeCloseTo(good, 4);
     expect(r.prices["8"]![2]).toBeCloseTo(p[LINE[8]!] ?? 0, 4);
+    expect(r.topPrices).toBeUndefined();
+  });
+
+  it("an anchored side (`top`, Fable's point 5): the same group priced at the top of their rating too, Maia asked at that level", async () => {
+    const levels: number[] = [];
+    const maia = {
+      candidates: async (fen: string, level: number) => {
+        levels.push(level);
+        const legal = legalMoves(fen);
+        // (A stronger person puts more on the first move.)
+        const ps = level > 2000 ? [0.6, 0.2, 0.1, 0.05, 0.05] : [0.4, 0.3, 0.15, 0.1, 0.05];
+        return { best: legal[0]!, moves: legal.slice(0, 5).map((m, i) => ({ move: m, p: ps[i]! })), ms: 1 };
+      },
+    } as unknown as HumanUciEngine;
+    const engine = { scoreMoves: async (_fen: string, moves: readonly string[]) => moves.map((m, i) => ({ move: m, expected: 0.6 - 0.05 * i })) };
+    const r = await deepSide(maia, engine, { game: "g", side: "w", moves: LINE, level: 1800, top: 2100, plies: [{ ply: 8, best: null }] });
+    expect(levels).toEqual([1800, 2100]);
+    expect(Object.keys(r.topPrices!)).toEqual(["8"]);
+    // (Only the group's best is near it: each level's chance on that one move.)
+    const legal = legalMoves(duelPositions(LINE)[8]!);
+    const first = (ps: number[]) => ps[legal.slice(0, 5).indexOf(LINE[8]!)] ?? 0;
+    expect(r.prices["8"]![0]).toBeCloseTo(first([0.4, 0.3, 0.15, 0.1, 0.05]), 4);
+    expect(r.topPrices!["8"]![0]).toBeCloseTo(first([0.6, 0.2, 0.1, 0.05, 0.05]), 4);
   });
 });
 

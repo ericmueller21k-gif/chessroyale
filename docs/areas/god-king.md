@@ -67,6 +67,10 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   they keep him off only when they take away the boss's reply the judge fears, as the blocks will stand for that reply (a
   topple's scattered blocks too), or when that reply isn't known; docs/decisions/2026-11-18-bigboy-powerturn.md. The test
   switch `?laststand=1` still calls him on any board.
+- **The Last Stand's warning sound** (`gkWarn`, as the blundered move lands; Eric, Dec 2): ours, made in code
+  (`characters/god-king-sounds.ts`, made ahead in the sound worker's table). It copies the CC0 alarm it replaced (four short beeps
+  warbling between 1,000 and 880 Hz over an impact) at half its loudness, with nothing above 6 kHz; `GOD_KING_WARN.level` sets how
+  loud. docs/decisions/2026-12-02-own-god-king-warning.md.
 - **The Last Stand on screen** (`LAST_STAND` in `boss-timing.ts`, `LastStand.tsx`): the warning, the freeze, his dive
   onto the piece's square, his cut-in, the piece sliding back, the blow meant for it, his stagger, collapse and fade.
   The blow is 25 red slashes with red numbers; against a boss whose kit has a `kingAttack` (Hollow, Eric, Oct 10;
@@ -145,16 +149,19 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 | His lines | `packages/app/src/godKing.ts` (against the Hidden Boss: `characters/recluse-lines.ts`) |
 | Power tips (the boss and he explaining a power) | `packages/app/src/power-tips.ts`, said from `useMomentSpeech` in `components/BossPowers.tsx` |
 | The boss screens | `packages/app/src/screens/Boss.tsx`, the boss parts of `Crowd.tsx` and `Play.tsx` |
-| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't"): `src/characters/god-king-sounds.ts` |
+| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't" and his Last Stand warning): `src/characters/god-king-sounds.ts`; his menu's open, close and select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (select D; which open/close pair, G, H or I; how loud) |
 
 ## Settings
 
 `packages/core/src/settings.ts`: the `king*` keys (`kingChargesMax`, `kingPowerUpsPerCharge`, `kingStrikeLoss`,
 `kingStrikeMs`, `kingBotLoss`, `kingBotFollow`, `kingOnBoard`: the old summon-onto-the-board style, kept off), the
-`lastStand*` keys, `KING_SPEECH`, and `POWER_TIPS` (the tips' schedule and his reply's beat).
+`lastStand*` keys, `KING_SPEECH`, `POWER_TIPS` (the tips' schedule and his reply's beat), and `GOD_KING_WARN` (the Last Stand
+warning's loudness).
 
 ## Tests and tools
 
+- His Last Stand warning: unit `packages/app/test/god-king.test.ts` (made in code with no file left, the old alarm's four
+  warbling beeps, nothing above 6 kHz, under a move's knock).
 - His "can't" (no charges left): unit `packages/app/test/god-king.test.ts` (under a move's loudness, the same every
   time, in the sound worker's table); e2e `e2e/recluse.spec.ts` (the sound and the shake, no menu).
 - Against the Hidden Boss: unit `packages/chess/test/recluse.test.ts` (blocked; a try spends its charge, the Last Stand

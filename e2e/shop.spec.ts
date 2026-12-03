@@ -490,7 +490,7 @@ test("Dash's Kicks (Nov 3): in an admin's town only; its card is its name and Go
   expect(errors).toEqual([]);
 });
 
-test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Bulb", async ({ page }) => {
+test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Smog", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -562,7 +562,7 @@ test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mou
   const crate = page.getByRole("dialog", { name: "Hollow's Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("3 Hollow tokens, or 1 Hollow token + 1 crate key");
-  await expect(crate).toContainText("Hollow's Bulb");
+  await expect(crate).toContainText("Hollow's Smog");
   await expect(crate).toContainText("You have 0 Hollow tokens and 0 crate keys.");
   await expect(crate.getByRole("button", { name: "Buy with 3 Hollow tokens" })).toBeDisabled();
   await still("crate");
@@ -1792,6 +1792,11 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
   await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
+  // The six on one row, also on the small phone (the layout sweep, Dec 2: at 360 px "Ride" wrapped to a row of its own).
+  const size = page.viewportSize()!;
+  if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
+  await expect.poll(() => page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(1);
+  await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
   await expect(page.locator(".locker-preview piece.pawn.white")).toHaveCount(1);
@@ -1875,10 +1880,10 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md), look only: the line under the tabs, the special
  * offer (its tab, the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) with the discount's ribbon
  * and its full price struck through beside the discounted one (from SHOP), the gold clock on the limited ones only, whose tap opens its
- * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 4.
+ * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (phone 390 light and dark, top and scrolled; 320; the computer).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 4 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -1908,10 +1913,32 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   // The clock on the limited items only.
   await expect(page.locator(".shop-card:has(.shop-clock)")).toHaveCount(SHOP.limited.length);
   for (const id of ["boss", "hunchess", "key"]) await expect(page.locator(`.shop-card[data-offer="${id}"] .shop-clock`)).toHaveCount(0);
-  // 2 a row on a phone, 4 on a computer.
-  const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  const perRow = tops.filter((t) => t === tops[0]).length;
-  expect(perRow, "cards a row").toBe(computer ? 4 : 2);
+  // 2 a row on a phone; on a computer 5 where the cards' room is 540 px or more (the 1366 × 768 laptop), else 4 (this project's 1280 ×
+  // 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
+  // card's pill and ribbon inside it, the ribbon clear of the clock's icon, and the whole row in the window.
+  const perRow = () => cards.evaluateAll((els) => els.filter((e) => Math.round(e.getBoundingClientRect().top) === Math.round(els[0]!.getBoundingClientRect().top)).length);
+  expect(await perRow(), "cards a row").toBe(computer ? 4 : 2);
+  if (computer) {
+    const vp = page.viewportSize()!;
+    await page.setViewportSize({ width: 1366, height: 768 });
+    expect(await perRow(), "cards a row at 1366 × 768").toBe(5);
+    const fit = await cards.evaluateAll((els) =>
+      els.flatMap((c) => {
+        const b = c.getBoundingClientRect();
+        const bad: string[] = [];
+        for (const sel of [".shop-price", ".shop-ribbon", ".shop-card-art", "strong"]) {
+          const r = c.querySelector(sel)!.getBoundingClientRect();
+          if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+        }
+        const clock = c.querySelector(".shop-clock svg")?.getBoundingClientRect();
+        if (clock && clock.right > c.querySelector(".shop-ribbon")!.getBoundingClientRect().left) bad.push(`${c.getAttribute("data-offer")} ribbon over the clock`);
+        if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
+        return bad;
+      }),
+    );
+    expect(fit, "the five cards fit at 1366 × 768").toEqual([]);
+    await page.setViewportSize(vp);
+  }
   // The pop-ups: the clock's words, then a price's; nothing moves while either shows.
   const boxes = () => page.locator(".shop-offer, .shop-card, .area-tabs, .shop-line").evaluateAll((els) =>
       els.map((e) => {

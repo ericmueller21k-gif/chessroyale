@@ -23,6 +23,7 @@ import { seenFen } from "../camo.ts";
 import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../characters/side-size.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
+import { media } from "../media";
 
 /**
  * A raid boss as a character (if it has one: see characters/kits.ts), standing across the board from the God King: on a
@@ -668,7 +669,7 @@ function fitSides(side: HTMLElement | null, name: string) {
   if (!side || !screen) return;
   const vars = ["--side-s", "--side-d", "--side-lift", "--side-room", "--king-k", "--first-d", "--king-room"];
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
-  if (!matchMedia(SIDES).matches) {
+  if (!matchMedia(media(SIDES)).matches) {
     for (const v of vars) at.removeProperty(v);
     return;
   }

@@ -12,6 +12,7 @@ import { ChatText, EmojiPicker } from "../chat-emoji.tsx";
 import { chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
+import { media } from "../media";
 
 /**
  * Quick chat in a match: preset lines and emoji only (see DECISIONS.md, "Quick chat in matches"). It never covers
@@ -27,9 +28,10 @@ const ROOMY = "(min-width: 900px) and (min-height: 600px)";
 export const LOCKED_PHONE = "(max-width: 899px) and (min-height: 520px)";
 
 export function useMedia(query: string): boolean {
-  const [on, setOn] = useState(() => matchMedia(query).matches);
+  // (Every width with the upright-tablet rule: media.ts.)
+  const [on, setOn] = useState(() => matchMedia(media(query)).matches);
   useEffect(() => {
-    const mq = matchMedia(query);
+    const mq = matchMedia(media(query));
     const fn = () => setOn(mq.matches);
     mq.addEventListener("change", fn);
     fn();

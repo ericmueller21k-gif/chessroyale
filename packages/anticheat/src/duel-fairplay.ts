@@ -47,6 +47,12 @@ export interface DuelMove {
    * program; missing until it has priced the position (an unpriced move isn't read).
    */
   human?: readonly [number, number];
+  /**
+   * In a game anchored below the top of their rating (duelGameAnchored), Maia's chances as `human`'s for a person at that top (the game's
+   * review level, duelReviewTop): a review reads the game there, as everyone else's games are read (Fable's point 5, Dec 2). A second
+   * pricing, for anchored games only; missing until our residents' program has priced it (the game then counts toward a watch only).
+   */
+  humanTop?: readonly [number, number];
   /** Maia's chance a person at that level plays the move played (the case page's "a person finds this 3% of the time"). */
   humanPlayed?: number;
   /** Times the player switched away from the game's page during this move (Dec 1, Fable's point 8): the case page only, never scored. */
@@ -106,6 +112,24 @@ export interface DuelGameInput {
    * worked out from the game's rating (duelGameAbove).
    */
   above?: boolean;
+  /**
+   * An anchored game's review level (duelReviewTop: the top of their rating at the game, the level an unanchored game is read at) and
+   * whether that's past Maia's range, where its moves' `humanTop` were priced. Missing: worked out from the game's rating.
+   */
+  top?: number | null;
+  topAbove?: boolean;
+  /**
+   * The 1 v 1 record the game's level was set from, when it isn't the game's own rating: a pooled player's record when pooled (their pool
+   * games are read as who they were then, so the anchor's test, the review level and the drift past the range read it too, as the pool sim
+   * does: the #1157 review's S2). Missing: the game's own rating and deviation.
+   */
+  record?: { r: number; rd: number } | null;
+}
+
+/** The rating and deviation a game is read from: its `record` when it has one (a pool game's), else its own before the game (null: not known). */
+function readFrom(g: Pick<DuelGameInput, "rating" | "rd" | "record">): { r: number; rd: number } | null {
+  if (g.record) return g.record;
+  return g.rating === null ? null : { r: g.rating, rd: g.rd ?? RANKED_1V1.rating.startRd };
 }
 
 export type DuelSettings = typeof FAIRPLAY.duel;
@@ -232,16 +256,32 @@ export function duelGameAbove(g: Pick<DuelGameInput, "above" | "level" | "rating
 
 /**
  * The game's level is anchored below who they are now (the v2 review's S5): lower than the top of their rating before it (rating +
- * `rdTimes` deviations, within Maia's range), because their rating `anchor.games` games before held it down. The game counts toward a
- * watch only (the director's call, Dec 1: an honest improver's rating trails them, and the anchor reads them further below who they are
- * now).
+ * `rdTimes` deviations, within Maia's range), because their rating `anchor.games` games before held it down. At that level the game counts
+ * toward a watch only (the director's call, Dec 1: an honest improver's rating trails them, and the anchor reads them further below who
+ * they are now); a review reads it at the top of their rating (duelReviewTop, Fable's point 5, Dec 2).
  */
-export function duelGameAnchored(g: Pick<DuelGameInput, "level" | "rating" | "rd">, d: DuelSettings = FAIRPLAY.duel): boolean {
-  if (typeof g.level !== "number" || g.rating === null) return false;
+export function duelGameAnchored(g: Pick<DuelGameInput, "level" | "rating" | "rd" | "record">, d: DuelSettings = FAIRPLAY.duel): boolean {
+  const from = readFrom(g);
+  if (typeof g.level !== "number" || !from) return false;
   // (Read with a settled deviation, as N1 reads `above`: a deviation widened by a break stays wide for games after the first back, and
   // with it every one read as anchored put an engine user out of a review's reach. The final delta review's B1, Dec 1.)
-  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
+  const top = from.r + d.human.anchor.rdTimes * Math.min(from.rd, RANKED_1V1.rating.minRd);
   return g.level < clamp(top, d.human.levelMin, d.human.levelMax) - 0.5;
+}
+
+/**
+ * The level a review reads an anchored game at (Fable's point 5, Dec 2): the top of their rating at the game, as everyone else's games
+ * are read (duelAnchor with nothing anchoring it), and whether that's past Maia's range (then only the bars past the range read it for a
+ * review). The anchored level stays the watch's. Null for a game that isn't anchored: its one level reads it for both. The top is read
+ * with a settled deviation, as duelGameAnchored reads it: the level at which the game stops being anchored (the #1157 review's S3: with
+ * the live deviation, a player back from a break who had climbed 200 was read for a review 170 points more leniently than one who had
+ * climbed 140, whose game isn't anchored).
+ */
+export function duelReviewTop(g: Pick<DuelGameInput, "level" | "rating" | "rd" | "top" | "topAbove" | "record">, d: DuelSettings = FAIRPLAY.duel): { level: number; above: boolean } | null {
+  if (!duelGameAnchored(g, d)) return null;
+  if (typeof g.top === "number") return { level: g.top, above: !!g.topAbove };
+  const from = readFrom(g)!;
+  return duelAnchor({ r: from.r, rd: Math.min(from.rd, RANKED_1V1.rating.minRd) }, null, d);
 }
 
 /**
@@ -274,7 +314,7 @@ export interface DuelRatio {
   priced: boolean;
   /** From a game read past Maia's range (duelGameAbove): only its own bars read it (`above`). */
   above: boolean;
-  /** From a game anchored below who they are now (duelGameAnchored): toward a watch only (the director's call, Dec 1). */
+  /** From a game anchored below who they are now (duelGameAnchored), read at its anchored level: toward a watch only (the director's call, Dec 1). */
   anchored: boolean;
 }
 
@@ -388,7 +428,7 @@ export function duelMixture(rs: readonly DuelRatio[]): DuelMixture {
 }
 
 /** What reading a game's moves needs: its moves, level, rating, whether it's past the range, and whether these are the deep check's. */
-export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above"> & { deepRead?: boolean };
+export type DuelGameRead = Pick<DuelGameInput, "moves" | "level" | "rating" | "rd" | "above" | "top" | "topAbove" | "record"> & { deepRead?: boolean };
 
 /** A game's counted moves (duelSkip). */
 const countedMoves = (g: Pick<DuelGameInput, "moves">): DuelMove[] => g.moves.filter((m) => duelSkip(m) === null);
@@ -406,8 +446,18 @@ export function duelRatios(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): Du
     .map((m) => ({ ...duelMoveRatio(m, level, d), above, anchored }));
 }
 
-/** What a review over the games reads: games within Maia's range (V2), not anchored (Dec 1). */
-const reviewable = (r: DuelRatio) => !r.above && !r.anchored;
+/**
+ * A game's counted moves as a review reads them: an anchored game's at the top of their rating (duelReviewTop, its moves' `humanTop`:
+ * those priced there; flagged `above` when that's past Maia's range), as everyone else's games are read (Fable's point 5, Dec 2; until
+ * then, Dec 1, a review didn't read an anchored game at all); any other game's as duelRatios reads them.
+ */
+export function duelReviewRatios(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): DuelRatio[] {
+  const t = duelReviewTop(g, d);
+  if (!t) return duelRatios(g, d);
+  return countedMoves(g)
+    .filter((m) => m.humanTop)
+    .map((m) => ({ ...duelMoveRatio({ ...m, human: m.humanTop }, t.level, d), above: t.above, anchored: false }));
+}
 
 /** Mistakes made against those a person at the level makes, over some moves: the count, the expected count and how far apart (a z-score). */
 export function duelMistakes(rs: readonly DuelRatio[]): { made: number; expected: number; z: number | null } {
@@ -497,28 +547,32 @@ export function duelStrengths(games: readonly Pick<DuelGameInput, "moves" | "rat
 
 /** The fast path's read of one game. */
 export interface DuelFastGame {
-  /** Evidence and priced counted moves toward a review (none when the game is read past Maia's range or anchored). */
+  /**
+   * Evidence and priced counted moves toward a review (none when the game is read past Maia's range; an anchored game's at the top of
+   * their rating, duelReviewRatios: none when that's past the range or not priced yet).
+   */
   evidence: number;
   counted: number;
   /** The game is read past Maia's range (only its own bars), or anchored below who they are now (a watch from `fast.one`). */
   above: boolean;
   anchored: boolean;
-  /** Over every priced move, whatever the game: a watch reads it. */
+  /** Over every priced move at the game's level, whatever the game: a watch reads it. */
   all: number;
   allCounted: number;
-  /** The level it's measured against, and the engine share it reads. */
+  /** The level a review measures it against (an anchored game's top within the range, else the game's level), and the engine share it reads. */
   level: number;
   p: number;
 }
 
-/** One game as the fast path reads it: the human-move check against the game's level (who they were going in). */
+/** One game as the fast path reads it: the human-move check against the game's level (who they were going in); a review's at duelReviewTop. */
 export function duelFastGame(g: DuelGameRead, d: DuelSettings = FAIRPLAY.duel): DuelFastGame {
   const rs = duelRatios(g, d);
   const above = duelGameAbove(g, d);
   const anchored = duelGameAnchored(g, d);
   const a = duelMixture(rs);
-  const v = above || anchored ? duelMixture([]) : a;
-  return { evidence: v.evidence, counted: v.moves, above, anchored, all: a.evidence, allCounted: a.moves, level: duelGameLevel(g, d), p: a.p };
+  const top = anchored ? duelReviewTop(g, d) : null;
+  const v = above || top?.above ? duelMixture([]) : top ? duelMixture(duelReviewRatios(g, d)) : a;
+  return { evidence: v.evidence, counted: v.moves, above, anchored, all: a.evidence, allCounted: a.moves, level: top && !top.above ? top.level : duelGameLevel(g, d), p: top && !top.above ? v.p : a.p };
 }
 
 /** A bar past Maia's range for a run of `games` in a row: its start, and its step for each game past the first. */
@@ -528,9 +582,10 @@ export const duelAboveBar = (b: { start: number; step: number }, games: number):
  * What a run past Maia's range allows for the player's strength (`above.drift`): `per100` a game for each 100 the top of their rating
  * (rating plus `anchor.rdTimes` settled deviations) at the run's newest game is past `from`.
  */
-export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd">, games: number, d: DuelSettings = FAIRPLAY.duel): number {
-  if (g.rating === null) return 0;
-  const top = g.rating + d.human.anchor.rdTimes * Math.min(g.rd ?? RANKED_1V1.rating.startRd, RANKED_1V1.rating.minRd);
+export function duelAboveDrift(g: Pick<DuelGameInput, "rating" | "rd" | "record">, games: number, d: DuelSettings = FAIRPLAY.duel): number {
+  const from = readFrom(g);
+  if (!from) return 0;
+  const top = from.r + d.human.anchor.rdTimes * Math.min(from.rd, RANKED_1V1.rating.minRd);
   return round2((games * d.above.drift.per100 * Math.max(0, top - d.above.drift.from)) / 100);
 }
 
@@ -692,7 +747,8 @@ export interface DuelVerdict {
     counted: number;
     /**
      * The human-move check's evidence: the strongest run of the newest games within Maia's range (`runGames` of them, at least `minRun`
-     * or all there are), anchored games included (a watch reads it), and over the games a review reads (`reviewEvidence`: not anchored).
+     * or all there are), anchored games included (a watch reads it), and as a review reads them (`reviewEvidence`: an anchored game at the
+     * top of their rating, Fable's point 5).
      */
     evidence: number;
     reviewEvidence: number;
@@ -729,7 +785,7 @@ export interface DuelVerdict {
     /** Games the deep check read, and which read gave the level ("deep" only when it's higher than the devices'). */
     deep: number;
     read: "devices" | "deep";
-    /** Games read past Maia's range (only their own bars), games anchored below who they are now (a watch only), and the newest anchored. */
+    /** Games read past Maia's range (only their own bars), games anchored below who they are now (a review reads them at the top of their rating), and the newest anchored. */
     above: number;
     anchoredGames: number;
     anchored: boolean;
@@ -748,7 +804,7 @@ export interface DuelVerdict {
     disputes: number;
     /**
      * Dec 2, real games (reports/anticheat-real.md): the mixture against an engine's 2nd or 3rd choice over the window's counted, priced
-     * moves within Maia's range (`second`: over every game, its watch's; `reviewEvidence` over the games not anchored, its review's), on
+     * moves within Maia's range (`second`: over every game, its watch's; `reviewEvidence` as a review reads them, its review's), on
      * the read the main check takes there; hard finds past move `finds.from`, against the number a person at the level finds (`finds`);
      * and timing (`timing`). Hard finds and timing are facts while their bars are null.
      */
@@ -773,22 +829,24 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 const round2 = (x: number) => Math.round(x * 100) / 100;
 const RANK: Record<DuelLevel, number> = { none: 0, watch: 1, review: 2 };
 
-/** The strongest run of the newest games (the newest `minRun` or more), every move and a review's moves, each its own strongest. */
-function strongestRun(games: readonly DuelRatio[][], d: DuelSettings): { all: DuelMixture; review: DuelMixture; games: number } {
+/**
+ * The strongest run of the newest games (the newest `minRun` or more), every move (`games`, a watch's) and a review's moves (`review`, the
+ * same games as a review reads them: duelReviewRatios), each its own strongest.
+ */
+function strongestRun(games: readonly DuelRatio[][], review: readonly DuelRatio[][], d: DuelSettings): { all: DuelMixture; review: DuelMixture; games: number } {
   let all = duelMixture([]);
-  let review = duelMixture([]);
+  let rev = duelMixture([]);
   let at = 0;
   for (let k = Math.max(1, Math.min(d.minRun, games.length)); k <= games.length; k++) {
-    const rs = games.slice(0, k).flat();
-    const a = duelMixture(rs);
+    const a = duelMixture(games.slice(0, k).flat());
     if (!at || a.evidence > all.evidence) {
       all = a;
       at = k;
     }
-    const r = duelMixture(rs.filter(reviewable));
-    if (r.evidence > review.evidence) review = r;
+    const r = duelMixture(review.slice(0, k).flat());
+    if (r.evidence > rev.evidence) rev = r;
   }
-  return { all, review, games: at };
+  return { all, review: rev, games: at };
 }
 
 type Hit = { evidence: number; bar: number; counted: number; games: 1 | 2; level: number; p: number; at: number[] };
@@ -798,12 +856,16 @@ type Run = { evidence: number; bar: number; watch: number; games: number; counte
 function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSettings) {
   const read = recent.map((g) => (deep && g.deep?.length ? { ...g, moves: g.deep, deepRead: true } : { ...g, deepRead: false }));
   const ratios = read.map((g) => duelRatios(g, d));
+  // (A review reads an anchored game at the top of their rating, as everyone else's games are read; its watch keeps the anchored level.
+  // Fable's point 5, Dec 2: before, a review didn't read it at all, so a climb of 150 put a full engine user out of a review's reach.)
+  const rev = read.map((g, i) => (duelGameAnchored(g, d) ? duelReviewRatios(g, d) : ratios[i]!));
   // (The games' bars never read a game past Maia's range: it has its own bars. V2, the delta review's §2.)
   const inRange = ratios.map((rs) => rs.filter((r) => !r.above));
+  const revIn = rev.map((rs) => rs.filter((r) => !r.above));
   const solid = inRange.filter((rs) => rs.length >= d.minCounted).length;
-  const solidReview = ratios.filter((rs) => rs.filter(reviewable).length >= d.minCounted).length;
+  const solidReview = revIn.filter((rs) => rs.length >= d.minCounted).length;
   // The strongest run of the newest games: an account that starts copying an engine is read from when it started (as CUSUM finds a change).
-  const run = strongestRun(inRange, d);
+  const run = strongestRun(inRange, revIn, d);
   // The fast path: each game alone, and each two in a row (newest first).
   const f = d.fast;
   const fg = read.map((g) => duelFastGame(g, d));
@@ -818,7 +880,7 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
     const tries: Hit[] = [];
     if (one.counted >= f.minCounted) tries.push({ evidence: one.evidence, bar: f.one, counted: one.counted, games: 1, level: one.level, p: one.p, at: [i] });
     if (pair && one.counted + pair.counted >= f.minCounted) {
-      const both = duelMixture([...ratios[i]!, ...ratios[i + 1]!].filter(reviewable));
+      const both = duelMixture([...revIn[i]!, ...revIn[i + 1]!]);
       tries.push({ evidence: both.evidence, bar: f.two, counted: both.moves, games: 2, level: Math.max(one.level, pair.level), p: both.p, at: [i, i + 1] });
     }
     const watchTries: { evidence: number; bar: number; games: 1 | 2 }[] = [];
@@ -837,8 +899,11 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   }
   // Past Maia's range: every run of their games there in a row (1 to all of them; a short game between two others is passed over, never a
   // break), their moves together, against a bar that grows with the run (`above`: the deep check's when it read every game of the run).
+  // (An anchored game whose review level, the top of their rating, is past the range is read there too, as everyone else's games are, by
+  // the review bar and the watch bar there: Fable's point 5. Its anchored level, within the range, still counts toward a watch there.)
   const A = d.above;
-  const aboveAt = read.map((_, i) => i).filter((i) => fg[i]!.above && ratios[i]!.length >= d.minCounted);
+  const past = rev.map((rs) => rs.filter((r) => r.above));
+  const aboveAt = read.map((_, i) => i).filter((i) => past[i]!.length >= d.minCounted);
   let aboveRun: Run | null = null;
   let aboveReview = false;
   // (The run furthest past its watch bar: a watch past the range can come from a run other than `aboveRun`, the one nearest its review bar.)
@@ -846,7 +911,7 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
   for (let k = 1; k <= aboveAt.length; k++) {
     for (let s0 = 0; s0 + k <= aboveAt.length; s0++) {
       const at = aboveAt.slice(s0, s0 + k);
-      const rs = at.flatMap((i) => ratios[i]!);
+      const rs = at.flatMap((i) => past[i]!);
       if (rs.length < f.minCounted) continue;
       const m = duelMixture(rs);
       const all = deep && at.every((i) => read[i]!.deepRead);
@@ -950,9 +1015,10 @@ function strongestReason(
  * is to play it than a person at the game's level (who they were going in: duelAnchorLevel), as a mixture (a share of the moves an
  * engine's, critical moments with their own share). The evidence alone decides (Dec 1, simplified); three ways to a flag:
  *   - **Over the games:** the strongest run of the newest games (`minRun` or more) within Maia's range: a watch from `levels.watch`, a
- *     review from `levels.review` over the games not anchored below who they are now. Never with fewer than `minGames` solid games.
+ *     review from `levels.review` over the games as a review reads them (an anchored game at the top of their rating: duelReviewRatios,
+ *     Fable's point 5). Never with fewer than `minGames` solid games.
  *   - **The fast path** (`fast`): one game with `fast.one` evidence or more over `fast.minCounted` counted moves, or the newest two in a
- *     row with `fast.two` (an anchored game: a watch).
+ *     row with `fast.two` (an anchored game at its anchored level: a watch; at the top of their rating: a review).
  *   - **Past Maia's range** (`above`, V2): every run of their games there in a row against its own bar (`above.review`, `above.deep` when
  *     the deep check read each of them; `above.watch`); at watch there, the newest game it hasn't read goes to it (`deepFirst`).
  * Within the range the deep check's numbers replace the devices' for the games it read (`deep.inRange`, the #1127 review's S2); past it a
@@ -979,18 +1045,23 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   // Dec 2, real games: an engine's 2nd or 3rd choice and hard finds over the window's games within Maia's range, on the read the main
   // check takes there (the deep check's numbers where it read a game, so the deep check, "Weigh now" and the deep-read release can lower
   // them too: the #1155 review's S3); timing over every game, on the devices' think times. As the main check's games: an anchored game
-  // counts toward the 2nd/3rd check's watch only (the #1155 review's M2: an honest improver's rating trails them).
+  // counts toward the 2nd/3rd check's watch at its anchored level (the #1155 review's M2: an honest improver's rating trails them), and
+  // toward its review at the top of their rating within Maia's range (Fable's point 5).
   const inRange = inR.read.filter((g) => !duelGameAbove(g, d));
   const secondAll: number[] = [];
   const secondRev: number[] = [];
   for (const g of inRange) {
     const level = duelGameLevel(g, d);
-    const anchoredGame = duelGameAnchored(g, d);
+    const top = duelReviewTop(g, d);
     for (const m of countedMoves(g)) {
       const x = duelSecondRatio(m, level, d);
-      if (x === null) continue;
-      secondAll.push(x);
-      if (!anchoredGame) secondRev.push(x);
+      if (x !== null) secondAll.push(x);
+      if (!top) {
+        if (x !== null) secondRev.push(x);
+      } else if (!top.above && m.humanTop) {
+        const y = duelSecondRatio({ ...m, human: m.humanTop }, top.level, d);
+        if (y !== null) secondRev.push(y);
+      }
     }
   }
   const sec = mixtureFit(secondAll);
@@ -1028,6 +1099,9 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const away = recent.reduce((t, g) => t + g.moves.reduce((s, m) => s + (m.away ?? 0), 0), 0);
   const aboveGames = inR.fg.filter((g) => g.above).length;
   const anchoredGames = inR.fg.filter((g) => g.anchored).length;
+  // (Anchored games with counted moves none of which our residents' program has priced at the top of their rating yet: no review read.
+  // Only games that kept their review level: one settled before the second pricing never gets it (the #1157 review's N1).)
+  const anchoredUnpriced = inR.read.filter((g) => typeof g.top === "number" && duelGameAnchored(g, d) && countedMoves(g).length && !countedMoves(g).some((m) => m.humanTop)).length;
   const anchored = recent.length ? duelGameAnchored(recent[0]!, d) : false;
   // (At watch past Maia's range, short of a review: the newest game there the deep check hasn't read, once a watch: none while one has.)
   const deepFirst =
@@ -1089,9 +1163,13 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
       ? [`${aboveR.aboveRun.games === 1 ? "one game" : `${aboveR.aboveRun.games} games in a row`} past Maia's range ${aboveR.aboveRun.games === 1 ? "reads" : "read"} as an engine's: evidence ${aboveR.aboveRun.evidence} over ${aboveR.aboveRun.counted} counted moves (the bar ${aboveR.aboveRun.bar}${aboveR.aboveRun.deep ? ", the deep check's" : ""}), an engine's on ${Math.round(100 * aboveR.aboveRun.p)}% of moves (ended ${aboveR.aboveRun.at.map((i) => when(recent[i]!.at)).join(", ")} UTC)`]
       : []),
     ...(deepFirst.length ? ["their newest game past Maia's range goes to the deep check, which tells an engine's moves from a strong player's far better than the devices' numbers"] : []),
-    ...(anchoredGames ? [`${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating, held down by their rating ${h.anchor.games} games before: ${anchoredGames === 1 ? "it counts" : "they count"} toward a watch only (an honest improver's rating trails them)`] : []),
+    ...(anchoredGames
+      ? [
+          `${anchoredGames} of these games ${anchoredGames === 1 ? "is" : "are"} read below the top of their rating for a watch, held down by their rating ${h.anchor.games} games before (an honest improver's rating trails them). A review reads ${anchoredGames === 1 ? "it" : "them"} at the top of their rating, as everyone's games are read${anchoredUnpriced ? `; ${anchoredUnpriced} not priced there yet` : ""}.`,
+        ]
+      : []),
     ...(secondWatch || secondReview
-      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves${second.reviewEvidence !== second.evidence ? ` (${second.reviewEvidence} over the ${second.reviewMoves} moves of the games a review reads, not anchored)` : ""} (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
+      ? [`their moves read as an engine's 2nd or 3rd choice: evidence ${second.evidence} over ${second.moves} moves${second.reviewEvidence !== second.evidence ? ` (${second.reviewEvidence} over the ${second.reviewMoves} moves a review reads, an anchored game's at the top of their rating)` : ""} (the bars ${d.second.watch} for a watch, ${d.second.review} for a review), on ${Math.round(100 * second.p)}% of moves`]
       : []),
     ...(findsWatch
       ? [`past move ${Math.round(d.finds.from / 2)} they found ${rareFinds.finds} moves near the engine's best where a person at their level finds about ${rareFinds.expected} (z ${rareFinds.z}; the bar ${d.finds.watch}, a watch)`]
@@ -1120,6 +1198,11 @@ export function duelDeepGroup(played: string, best: string | null, maia: readonl
 export interface DuelDeepCandidate {
   /** Named in a report, or a player in it is in review (a person is waiting). */
   reported: boolean;
+  /**
+   * The player may be a pooled player's new account (Fable 1.4: server fairplay.ts banCheck's link, a watch): every game of theirs first,
+   * as a reported one.
+   */
+  linked?: boolean;
   /** The tier it was asked at (kept on the row: a player at watch's new game 0, the verdict's ask past Maia's range 1). */
   asked?: number | null;
   /** The player is at watch: their other games tier 1 (the delta review, D2). */
@@ -1137,14 +1220,15 @@ export interface DuelDeepCandidate {
 }
 
 /**
- * The deep check's tier: 0 reported games (and a player in review's) and the new games of a player at watch or review; 1 a player at
- * watch's other games, the verdict's ask past Maia's range, and upsets (a win over someone `upsetGap` or more above); 2 new accounts
- * (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3 the rest (never asked for).
+ * The deep check's tier: 0 reported games (and a player in review's), a possible new account of a pooled player's (`linked`), and the new
+ * games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win over
+ * someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3
+ * the rest (never asked for).
  */
 export function duelDeepTier(c: DuelDeepCandidate, d: DuelSettings = FAIRPLAY.duel): 0 | 1 | 2 | 3 {
   const s = d.deep;
   const own = (): 0 | 1 | 2 | 3 => {
-    if (c.reported) return 0;
+    if (c.reported || c.linked) return 0;
     if (c.watch) return 1;
     if (c.won && c.rating !== null && c.opp !== null && c.opp - c.rating >= s.upsetGap) return 1;
     if ((c.games !== null && c.games < s.newGames) || (c.rise !== null && c.rise >= s.riseGap)) return 2;

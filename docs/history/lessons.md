@@ -1357,3 +1357,67 @@ held install made it happen every time: 12 of 12 stuck before the fix.
 **The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
 16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
 
+
+## A server starved by the browsers beside it (Dec 2, 2026)
+
+**What happened:** main's run on cbd12ee6 went red on a retry-only pass of `live-window.spec.ts:24`: PLAY wasn't on home 5 s after the
+page opened. Home was waiting for the local server, which took 4.7 s to answer anything in that window and then dropped its
+connections. Nov 11's batch had seen the same stall fail three autochess tests in a row and left it unread.
+
+**Why:** the e2e server shares the machine's CPU with two browsers, and a page drawing the town (WebGL, drawn on the CPU) takes most
+of it. In a helper's container Linux splits the CPU between sessions before threads, and Playwright gives each browser a session of its
+own, so the server sat ready to run with no CPU at all for up to 16 s. On CI the container has one cgroup and the server got a thin
+share: stalls of 2 to 4 s on every rerun of the shard, and longer ones now and then.
+
+**How it was found:** a probe asked the server for `/api/status` every 100 ms beside the real specs, and `/proc` was sampled every half
+second for each process's CPU, state and priority. During each stall the server's thread was runnable and barely ran. Raising its
+nice alone did nothing in the container (it counts only inside the session's group); dropping Chromium's own boosts made it worse;
+raising the server's session group fixed it locally, and lowering the browsers fixed it on CI too. The same files in Playwright's image on GitHub's runners gave CI's numbers.
+
+**The fix:** Chromium starts a step below the server, at nice +10 and in a session group at +10, which needs no privilege. Raising
+the server instead was tried first and dropped: on CI it needs SYS_NICE, Chromium used that too, and a page's own script went
+unanswered for 55 s. docs/decisions/2026-12-02-e2e-server-autogroup.md.
+
+## A God King move that moved the whole page (Dec 2, 2026)
+
+Eric, on a computer: when the God King played a move, the side menu, the board and his dock all moved, and the move list shrank. The Nov 26
+frame (`bf-frame`) was meant for "every screen of the battle", and each screen opts in with its own class. Boss alone's plain move never
+reaches the crowd's reveal, so the screen his move (and his Last Stand) plays in was missed, and no test drove that path on a computer.
+**The fix:** the reveal takes the frame; `e2e/formats.spec.ts` drives his move at 1920 × 1080 and compares every frame's boxes with the
+first. docs/decisions/2026-12-02-gk-banner-no-shift.md.
+
+## A 15-second wait raced by the test (Dec 2, 2026)
+
+**What happened:** `town-chat.spec.ts:1075` failed on 3 of 6 of GitHub's runners after #1158. A "too soon" try showed no gray line, or
+a second try didn't replace the first. The game was right: the try came after the 15 s wait and went.
+
+**Why:** the test sent a message, checked that typing closed, tapped to open it again and tried to send, all on real time. Those ten or so
+round trips to a page drawing the town took 2 to 4 s on a quiet machine, 11 to 14 s with the CPU busy, and more than 15 on a slow runner.
+An earlier fix (main 65902dc3) moved the tries forward, which only narrowed the race.
+
+**How it was found:** the failures' messages on the batch runners, then the test run with its timings printed, quiet and beside four busy
+loops. The first fix paused the page's clock; the first line then went from the log under load, because a paused clock also stops the
+live line and the local server forgot the room after about 10 s without a request.
+
+**The fix:** the page's date stands still (`setFixedTime`) while its timers run, and the test moves it, so the checks are exact (15, 12,
+1 second, then sent at 15 s). docs/decisions/2026-12-02-town-chat-wait-clock.md.
+
+## Don Dough's music that never started (Dec 2, 2026)
+
+**What happened:** main's run on 2e4c6caa went red on a retry-only pass of `zebra-home.spec.ts:285`: Don Dough's battle was on screen
+and his theme had neither started with his splash nor been carried into the battle (`music:splash`, `music:carry` both missing).
+
+**Why:** Eric's Nov 29 rule was that a boss's theme starts downloading the moment you challenge him. The street's door, the boss menu
+and the splash each did that, but Don's Challenge card in his back room did not: his theme was first fetched by his splash, about
+20 s later, after his beat and the walk-out. On a busy runner the 2 MB loop then decoded after the splash had gone (2 s at most), and
+the splash's music code dropped any theme decoded after its end, even with his battle already on. Silence lasted until the battle's
+"START!". A slow phone on a first visit got the same silent splash.
+
+**How it was found:** the failed attempt kept no trace, but the retry's showed the theme's two requests only at the splash, 32 s after
+the Challenge tap. The same spec with the loop's download held 4 s (the service worker blocked so the hold applied) failed 3 of 3 with
+CI's exact `[]`.
+
+**The fix:** the Challenge card starts the download as it's tapped (ShopRoom.tsx, `roomMusicLoad`), and a theme decoded after the splash
+is gone is carried on by its battle if that battle is on (`splashMusic`). The spec now checks both pieces are fetched by the end of his
+beat. The held-download copy passed 4 of 4 and the real spec 4 of 4 (plus the whole spec, both projects).
+docs/decisions/2026-12-02-don-theme-on-challenge-tap.md.
