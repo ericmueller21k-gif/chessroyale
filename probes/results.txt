@@ -1,0 +1,65 @@
+# load.cjs 4 slow4g
+a phone 390 x 844, CPU 4x, network slow4g
+1. first visit (nothing kept): committed 176 ms, first paint 1944 ms, home 4620 ms; 746 kB in 10 requests; long tasks 2, total 215 ms, longest 153 ms
+   the match's screens were in at 9222 ms (the page's own requests throttled; the service worker's precache is not)
+   the service worker kept 174 files, 9.9 MB (unpacked) on the device
+2. return visit (service worker): committed 33 ms, first paint 168 ms, home 695 ms; 1 kB in 10 requests; long tasks 5, total 464 ms, longest 166 ms
+3. return visit, offline: committed 28 ms, first paint 172 ms, home 466 ms; 0 kB in 7 requests; long tasks 4, total 418 ms, longest 179 ms
+4. offline, Boss Battle then START, 25 s on: a board is on screen; "BOSS · move 1 Hollow LVL 52 Level 52 60 moves left 8 7 6 5 4 3 2 1 A B C D E F G H Your move. 9:51 No moves yet. 👑👑👑"
+5. return visit, the connection silent (lie-fi): committed never ms, first paint none ms, home not in 30 s ms; 0 kB in 0 requests; long tasks 0, total 0 ms, longest 0 ms; on screen: "(no page)"
+
+# blip.cjs 20
+an online raid (a lobby on the server), your move, 19.9 s on the clock
+the connection goes silent: blackhole (2 open)
+  +0 s: phase "scoring", your pick a2a3, the move's clock n/a, a word about the connection on screen: none; socket open
+  +5 s: phase "scoring", your pick a2a3, the move's clock n/a, a word about the connection on screen: none; socket open
+  +10 s: phase "scoring", your pick a2a3, the move's clock n/a, a word about the connection on screen: none; socket open
+  +15 s: phase "scoring", your pick a2a3, the move's clock n/a, a word about the connection on screen: none; socket open
+the connection is back (the dead socket reset): pass (0 open)
+  +20 s: phase "scoring", your pick a2a3
+  +21 s: phase "play", your pick null
+  +22 s: phase "reveal", your pick null
+  +26 s: phase "boss", your pick null
+sockets: /api/lobby/FJ59C/ws closed after 39 s; /api/lobby/FJ59C/ws open
+
+# session.cjs 2
+home, first load                   heap   12 MB, nodes   394, listeners   100, idle main thread   4% (script 0%, 0 layouts/s, 60 style recalcs/s); workers: 1 x stockfish-19-lite-single.js
+round 1: in a solo boss battle     heap   23 MB, nodes   610, listeners   111, idle main thread  10% (script 1%, 61 layouts/s, 66 style recalcs/s); workers: 1 x sound-worker.js, 1 x maia-worker.js, 3 x stockfish-19-lite-single.js
+round 1: home again (a reload)     heap   12 MB, nodes   523, listeners   100, idle main thread   4% (script 0%, 0 layouts/s, 60 style recalcs/s); workers: 1 x stockfish-19-lite-single.js
+round 1: Chess Town, standing still heap   24 MB, nodes  3425, listeners   124, idle main thread 100% (script 11%, 0 layouts/s, 0 style recalcs/s); workers: 1 x sound-worker.js
+round 1: home after the town       heap   25 MB, nodes   912, listeners   105, idle main thread   4% (script 0%, 0 layouts/s, 60 style recalcs/s); workers: 1 x sound-worker.js, 1 x stockfish-19-lite-single.js
+round 2: in a solo boss battle     heap   30 MB, nodes   885, listeners   110, idle main thread   9% (script 1%, 61 layouts/s, 65 style recalcs/s); workers: 1 x sound-worker.js, 1 x maia-worker.js, 3 x stockfish-19-lite-single.js
+round 2: home again (a reload)     heap   12 MB, nodes   910, listeners   100, idle main thread   4% (script 0%, 0 layouts/s, 60 style recalcs/s); workers: 1 x stockfish-19-lite-single.js
+round 2: Chess Town, standing still heap   24 MB, nodes  3425, listeners   124, idle main thread 100% (script 11%, 0 layouts/s, 0 style recalcs/s); workers: 1 x sound-worker.js
+round 2: home after the town       heap   25 MB, nodes   912, listeners   105, idle main thread   4% (script 0%, 0 layouts/s, 60 style recalcs/s); workers: 1 x sound-worker.js, 1 x stockfish-19-lite-single.js
+
+# layouts.cjs (dev server)
+"BOSS · move 1 Big Boy LVL 54 Level 54 60 moves left 8 7 6 5 "
+183 layouts in 3 s at rest; by what asked for them:
+  195 UpdateLayoutTree: (no script: a CSS animation, or the frame's own layout)
+  183 Layout: (no script: a CSS animation, or the frame's own layout)
+running animations at rest: 1
+    1 you-bob on span.you-pawn-bob
+
+# chunk-fail.cjs
+5 s after PLAY (bots): <div class="fd-root framed fd-on-home"> with 3 children; words on screen: "HunChess™ Chess first 1 game played today ♟ LVL 1 Player Unranked View profile RANKED LADDER 50 v 50 Crowd chess 1 v 1 Classic chess Squads "
+25 s after: <div class="fd-root framed fd-on-home"> with 3 children; words on screen: "HunChess™ Chess first 1 game played today ♟ LVL 1 Player Unranked View profile RANKED LADDER 50 v 50 Crowd chess 1 v 1 Classic chess Squads "
+the chunk was asked for 5 times; page errors: none
+
+# entry-contents.mjs (the entry's static closure, esbuild, minified)
+=== static closure: 51 chunks, 1652 kB min, 345 modules
+--- by folder
+   380 ../chess
+   343 src/*
+   229 src/characters
+   218 src/components
+   141 src/screens
+   121 ../core
+    55 ../..
+    33 src/town
+    23 src/board
+    23 src/crate-open
+    21 src/events
+    17 src/home-art
+     3 src/autochess
+     2 src/emblems
