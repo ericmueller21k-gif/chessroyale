@@ -58,9 +58,10 @@ realize, organize, meter, canceled, traveled. Don't rename existing code identif
 - For stills or measurements that need a live server, run them as a Playwright spec or script under that same webServer.
 - If a port still won't free after one `fuser -k`, stop and tell the director the port. Don't retry in a loop or hold /tmp/claude-0/e2e.lock while waiting.
 
-**Hand-off files must be committed and pushed (Nov 28):** `.pr-body.md` and `.done` (and `.done2`, `.mockup`) are how the director knows
-you've finished: `git add -f` them, commit and push. A `.done` left in your working tree is never seen (Nov 28: a finished flake fix sat
-unseen for 90 minutes while main stayed red). Check with `git ls-remote` / `git show origin/<branch>:.done` before you stop.
+**Hand-off (Dec 3, replacing Nov 28's `.done` files):** write the PR body to `notes/pr-body-<name>.md` on `claude/director-notes`
+(`git pull --rebase` first; others push there too), push it, then report to the director in a few lines. Never commit `notes/`, `.done`,
+`.pr-body.md` or stills on your work branch: they end up in the PR's diff (Dec 3: four branches carried them and the director had to strip
+them). Check with `git ls-remote` that both pushes landed before you stop.
 
 **Load first, then show (Eric, Nov 27-28, many times):** a screen that draws a world (the town, a battle, an entrance) stays behind its
 loading screen until everything it draws at the start is loaded, uploaded to the GPU and warmed, and frames under the curtain run smooth.
