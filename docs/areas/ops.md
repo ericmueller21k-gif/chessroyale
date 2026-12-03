@@ -42,7 +42,11 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   build on the server (a dropped connection) just fails, for its caller to try again (Nov 25,
   [decision](../decisions/2026-11-25-stale-reload-only-for-a-deploy.md); it had thrown the Boss Battle screen back to home). A second
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
-  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). A new worker
+  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
+  only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
+  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
+  `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
   its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
   ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). The API never goes through the worker (Dec 2): as it installs,

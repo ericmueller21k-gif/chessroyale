@@ -57,7 +57,7 @@ const tab = (entry: string | null) => ({
  * The worker of version `current`, with `caches` as the device has them and `tabs` open; the network has nothing (`net`, else 404; an
  * Error: no answer at all, the fetch fails as it does offline).
  */
-function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>[], net: (path: string) => Response | Error | null = () => null, townFiles: string[] = [], files: string[] = []) {
+function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>[], net: (path: string) => Response | Error | null | Promise<Response> = () => null, townFiles: string[] = [], files: string[] = []) {
   const code = readFileSync(new URL("../sw-template.js", import.meta.url), "utf8")
     .replace("__VERSION__", current)
     .replace("__FILES__", JSON.stringify(files))
@@ -68,6 +68,8 @@ function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>
     .replace("__TOWN_FILE_PATH__", String(TOWN_FILE_PATH))
     .replace("__MAIA__", "brc-maia-new")
     .replace("__KEEP_VERSIONS__", "3")
+    // (The page's wait for the network: 30 ms here, not 3 s.)
+    .replace("__PAGE_WAIT_MS__", "30")
     // (A tab that doesn't answer is given up on in 20 ms here, not 1.5 s.)
     .replace("const ASK_MS = 1500;", "const ASK_MS = 20;");
   const on = new Map<string, (e: unknown) => void>();
@@ -80,7 +82,7 @@ function worker(current: string, store: FakeCaches, tabs: ReturnType<typeof tab>
   const fetch = async (req: string | { url: string }) => {
     const p = pathOf(req);
     fetched.push(p);
-    const answer = net(p);
+    const answer = await net(p);
     if (answer instanceof Error) throw answer;
     return answer ?? new Response("", { status: 404 });
   };
@@ -316,6 +318,24 @@ describe("a page opened: the network's answer, or the saved app only offline (No
     const c = V("c");
     const sw = worker(c, await deviceWithApp(c), [], () => new TypeError("Failed to fetch"));
     expect(await (await sw.open("/lobby/ABCD"))!.text()).toBe("saved app");
+  });
+
+  it("a connection that has stopped answering (Dec 3): the saved app once the network has had its moment, never a wait with no end", async () => {
+    const c = V("c");
+    const sw = worker(c, await deviceWithApp(c), [], () => new Promise<Response>(() => {}));
+    const t = Date.now();
+    expect(await (await sw.open("/"))!.text()).toBe("saved app");
+    expect(Date.now() - t).toBeGreaterThanOrEqual(25);
+  });
+
+  it("an answer inside that moment is the network's (an update shows on this open), and a first visit with nothing saved waits for it", async () => {
+    const c = V("c");
+    const quick = worker(c, await deviceWithApp(c), [], (p) => (p === "/" ? new Response("new app", { headers: { "content-type": "text/html" } }) : null));
+    expect(await (await quick.open("/"))!.text()).toBe("new app");
+    const slow = worker(c, await device([c]), [], (p) =>
+      p === "/" ? new Promise<Response>((ok) => setTimeout(() => ok(new Response("first app", { headers: { "content-type": "text/html" } })), 80)) : null,
+    );
+    expect(await (await slow.open("/"))!.text()).toBe("first app");
   });
 });
 

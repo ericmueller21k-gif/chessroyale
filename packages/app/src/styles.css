@@ -2478,6 +2478,12 @@ p {
 .crash .btn {
   flex: none;
 }
+/* (A screen that didn't load, lazy.tsx: its Try again a phone's width on a computer, not the whole screen's.) */
+.load-failed .btn {
+  width: 100%;
+  max-width: 360px;
+  align-self: center;
+}
 /* ---- The feedback sheet (components/Problems.tsx): over any screen, a match's included ---- */
 .rp-scrim {
   z-index: 75;

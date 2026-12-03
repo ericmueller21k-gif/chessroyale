@@ -309,7 +309,10 @@ index on `users.name` (`users_name`, any case: a prefix is a range, never a scan
 Who's online, who's in a match and what they're doing (`?doing=`) stay in the live hub's memory (never written).
 
 - **When your account doesn't load** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md); Eric's Profile sat on "Loading…"):
-  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`),
+  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`; the
+  splash waits only `FRONT_DOOR.splashWaitMs`, 4 s, then shows home as offline while the load carries on and fills the account in if it
+  answers; every other `api()` request has `FRONT_DOOR.apiTimeoutMs`, 15 s, unless it passes its own `signal`: Dec 3,
+  [decision](../decisions/2026-12-03-never-wait-forever.md)),
   `"server"` (our error, after the profile's one retry), or `"gate"` (before launch, signed out of the site's Cloudflare Access: every
   `/api/*` answered by a 302 to its login). `api()` asks with `redirect: "manual"`, so the gate's redirect reads as the gate
   (`site-gate.ts`, `gateAnswered`; also a 401/403 naming `Cloudflare-Access`) instead of failing like offline. The app plays on without
