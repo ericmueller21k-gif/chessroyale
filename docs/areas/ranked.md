@@ -56,8 +56,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   established, and so is a resident's; a pooled ticket keeps its games). Two new accounts meet within the range plus `widen` (300); a new account and an established player meet only when
   neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. A resident takes a pooled new
   account after `crossAfterMs` too, whatever else the resident could do (queue.ts `residentTakes`, core pairUp's `anyKind`): the pooled
-  meet nobody else, so the usual test would strand them in a busy queue, and no wait would be a tell (#1139's delta 2 review). Never two accounts on one device (fair play's
-  device cookie, hashed, on the ticket). A ticket is only made with its player: one being seated (its game opening) is
+  meet nobody else, so the usual test would strand them in a busy queue, and no wait would be a tell (#1139's delta 2 review). Two accounts on one browser never meet (fair play's device
+  cookie, hashed, on the ticket); it's a cookie the browser sends, so another browser, a private window or cleared cookies get past it
+  (Dec 3: the page said "one device"). A ticket is only made with its player: one being seated (its game opening) is
   still known, so its ask waits for the game; a game that couldn't be opened (`create` answered no, or the call threw)
   puts the pair back at the front of the line at once, still searching, and the next batch tries again (a second later,
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
@@ -180,7 +181,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     at most (`dodgeLockoutMin`), from that dodge;
   - **The last 20** (`marksInWindow`): marks among your latest `window` (20) ranked games and dodges (each mark keeps the
     player's game count then, so every clean game pushes the oldest out). 3-4: each search waits 2 minutes before it can be
-    paired; 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
+    paired (its wait for the range counts from when the delay ends, Dec 3: `PAIR_BY_RATING`); 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
     `lockHours` (24) from the latest mark. Not built yet: the second 8+ in a season (7 days and a fair-play case: phases S1
     and A1);
   - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`); the
@@ -260,9 +261,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     emblem's main color, 4.5:1 or better on both themes.
 - **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }` (`total` not shown while `PLAYER_COUNTS.show` is off, Nov 29)
   (core's `LadderAnswer`, numbers in `LADDER`): the top 200 read in order from `ranked_1v1_board`, places shared by equal ladders, their looks in one read; `total` and your place from
-  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts, closed accounts (Dec 2: seen as deleted ones); residents count) is left out of the list, the count and every place, the top tiers'
+  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts, closed accounts (Dec 2: seen as deleted ones), and since Dec 3 residents) is left out of the list, the count and every place, the top tiers'
   too. The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
-  in review stays in the kept list (and `topPlace`) up to that minute. 50 v 50 (`?mode=50v50`) and Squads (`?mode=squads`): their own ladders while each mode's rank is recorded (else 404; "Mode ranks" below). No seasons are stored: "Season 1" is all.
+  in review stays in the kept list (and `topPlace`) up to that minute. 50 v 50 (`?mode=50v50`) and Squads (`?mode=squads`): their own ladders while each mode's rank is recorded (else 404; "Mode ranks" below). No seasons are stored: "Season 1" is all, and the Handbook says so ("It has no end date yet, and your rank stays where it is while
+  you're away"; Dec 3). A season's end and inactivity decay are Eric's design call (the ranked audit: today a top-100 place is kept by
+  never playing again).
 - **Mode ranks (50 v 50, Squads; designed Nov 27, recorded since PRs 3 and 4, Nov 30, off for players):** a rank each on these tiers,
   from placement and engine score against the lobby (Squads: placement alone); [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md). The
   math is core `mode-ranks.ts` (`MODE_RANKS`); how it's stored: "Mode ranks" below; the screens are PR 5. Bots never count: a
@@ -583,7 +586,8 @@ kill switch `PAUSE_MODE_RANKS`.
 ## Rules for this area
 
 - Ranks are worked out on the server from the game object's own record, never from anything an app sends; bots never
-  move a rank.
+  move a rank (residents included since Dec 3: a resident's game with a person outside the engine pool is unranked for both,
+  `residentMeetsPerson`, and residents are off the ladder and the top tiers' counts, `LEFT_OUT`).
 - Every number in `RANKED_1V1`; the FAQ quotes them from there. A change to the rating, the points, placements or
   pairing is measured with the simulation first (the ranked lane's rule).
 - The search and the versus moment are the same `DuelStage` element under the same component (`DuelFront`), so Preact

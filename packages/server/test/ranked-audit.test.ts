@@ -3,6 +3,7 @@ import { RANKED_1V1, rankView } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { caseOf, reportPlayer, setCase } from "../src/fairplay.ts";
+import { PAIR_BY_RATING } from "../src/queue.ts";
 import { marksOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { DuelCore, newDuelRecord, type DuelIO } from "../src/duel-room.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -151,5 +152,42 @@ describe("issue 3: the same two accounts' day (RANKED_1V1.pair)", () => {
     expect(gains.reduce((x, y) => x + y, 0)).toBe(Math.min(P.pointsPerDay, gains.reduce((x, y) => x + y, 0)));
     expect(gains.reduce((x, y) => x + y, 0)).toBeLessThanOrEqual(P.pointsPerDay);
     expect(gains.at(-1)).toBeLessThan(gains[0]!);
+  });
+});
+
+describe("section 2: promises the code keeps (Dec 3)", () => {
+  it("a resident never moves a person's rank: unranked for both; a pooled player's game with one counts as played (the silent pool)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const [res, ann, pooled] = [(await createGuest(sql, T0, "Res")).user, (await createGuest(sql, T0, "Ann")).user, (await createGuest(sql, T0, "Pia")).user];
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", res.id);
+    for (const u of [res, ann, pooled]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u.id, T0);
+    await setCase(sql, pooled.id, "pool", "detection", "test", T0);
+    const g = (w: string, b: string, at: number): FinishedDuel => ({ id: `R${at}`, players: { w, b }, control: "blitz", result: "1-0", reason: "resign", moves: ["e2e4"], times: [1000], startedAt: at - 60_000, endedAt: at });
+    const out = await recordDuel(sql, g(res.id, ann.id, T0 + 1000));
+    expect(out!.b).toEqual({ change: null, coins: 0, unranked: true });
+    expect((await rankedRecordOf(sql, ann.id)).record).toMatchObject({ games: 40, ladder: 1225 });
+    expect((await rankedRecordOf(sql, res.id)).record).toMatchObject({ games: 40, ladder: 1225 });
+    const pool = await recordDuel(sql, g(res.id, pooled.id, T0 + 2000));
+    expect(pool!.b.change!.points).toBeLessThan(0);
+    expect(pool!.b.unranked).toBeUndefined();
+  });
+
+  it("a delayed ticket's wait counts from when its delay ends: it comes out at the narrow range, never the widest", () => {
+    const t0 = T0;
+    const delayMs = 5 * 60_000;
+    const ticket = (id: string, rating: number, at: number, notBefore?: number) => ({
+      id,
+      at,
+      seenAt: t0 + delayMs,
+      info: { uid: id, rating, rd: 60, games: 50, player: { uid: id, name: id, look: null, rank: null }, ...(notBefore ? { notBefore } : {}) },
+    });
+    const now = t0 + delayMs + 1_000;
+    // 700 apart: within the widest range (1000), far outside the narrow one a fresh wait has.
+    const late = ticket("leaver", 1500, t0, t0 + delayMs);
+    const other = ticket("other", 2200, now);
+    expect(PAIR_BY_RATING.group([late, other], now)).toEqual([]);
+    // Without the delay, the same first press long ago meets them at once.
+    expect(PAIR_BY_RATING.group([ticket("leaver", 1500, t0), other], now)).toHaveLength(1);
   });
 });

@@ -129,7 +129,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(d.admit(T0, 0, PAIR_BY_RATING)).toHaveLength(1);
   });
 
-  it("ranked's delayed queue (L1): a ticket with `notBefore` waits for it, keeping its place; then it pairs as usual", () => {
+  it("ranked's delayed queue (L1): a ticket with `notBefore` waits for it, keeping its place; then it pairs as usual, its wait counted from then (Dec 3)", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     const a = q.enqueue(null, T0, { ...info("a", 1500), notBefore: T0 + 120_000 });
     const b = q.enqueue(null, T0, info("b", 1500));
@@ -140,7 +140,8 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     const d = q.enqueue(null, T0 + 60_000, info("d", 1500));
     for (const t of [a, d]) q.enqueue(t.id, T0 + 110_000);
     expect(q.admit(T0 + 119_999, 0, PAIR_BY_RATING)).toEqual([]);
-    expect(q.admit(T0 + 120_000, 0, PAIR_BY_RATING)[0]!.tickets.map((t) => t.info?.uid)).toEqual(["a", "d"]);
+    // (d has waited longer: a's wait counts from its delay's end, the ranked audit's section 2.)
+    expect(q.admit(T0 + 120_000, 0, PAIR_BY_RATING)[0]!.tickets.map((t) => t.info?.uid)).toEqual(["d", "a"]);
     expect(b).toBeTruthy();
   });
 

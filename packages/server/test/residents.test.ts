@@ -234,7 +234,7 @@ describe("residents: the report and the heartbeat", () => {
 });
 
 describe("residents: on rankings, as anyone", () => {
-  it("count in others' Top N%, 1 v 1's top places and name search (unlike test accounts)", async () => {
+  it("count in others' Top N% and name search (unlike test accounts); off 1 v 1's top places since Dec 3 (bots never move a rank)", async () => {
     const { sql, make } = await world();
     const ids: string[] = [];
     for (let i = 0; i < 10; i++) {
@@ -250,8 +250,8 @@ describe("residents: on rankings, as anyone", () => {
     for (const [id, ladder] of [[res.id, 3100], [ids[9]!, 3000]] as const)
       await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 2400, 60, 40, 20, 20, 0, ?, ?)", id, ladder, T0);
     forgetTopPlaces();
-    expect(await topPlace(sql, 3100, T0)).toBe(1);
-    expect(await topPlace(sql, 3000, T0)).toBe(2);
+    // (The resident's 3100 is left out of the count: the person at 3000 is first.)
+    expect(await topPlace(sql, 3000, T0)).toBe(1);
     expect((await searchPlayers(sql, ids[0]!, "Mossy", true)).map((p) => p.id)).toEqual([res.id]);
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -89,6 +89,14 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
   });
 });
 
+describe("Rank Protection says what's true (Dec 3, the ranked audit's section 2)", () => {
+  it("points come back from a player later banned for cheating, never a promise about every rating point", () => {
+    const t = text("chess-first");
+    expect(t).toContain("If you lose rank points to a player who is later banned for cheating, you get every point back.");
+    expect(t).not.toContain("we later confirm was cheating");
+  });
+});
+
 describe("the Handbook's numbers come from the settings", () => {
   it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
     const t = text("ranked");
@@ -98,6 +106,8 @@ describe("the Handbook's numbers come from the settings", () => {
     const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
     expect(o).toContain("a dodge: 7 RP, then 9 RP");
     expect(o).toContain("costs 12 RP on top of the loss");
+    // (Season 1 as it is today, Dec 3: no seasons are stored, nothing ends or fades yet.)
+    expect(t).toContain(`This is Season ${LADDER.season}. It has no end date yet`);
     // (The same person's daily limit and new accounts' half, Dec 3: RANKED_1V1.pair, newAccounts.)
     expect(t).toContain(`Only your first ${RANKED_1V1.pair.gamesPerDay} games a day against the same person are ranked`);
     expect(t).toContain(`more than ${RANKED_1V1.pair.pointsPerDay} RP`);

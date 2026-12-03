@@ -81,7 +81,7 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   the ratings' deviations), each pair a game object of its own (`DuelGame`). Its own rank and tiers; routes under
   `/api/1v1/`. Ranked's leave rules (L1, Nov 9; [ranked.md](ranked.md), "Leaving early"): a locked-out player's first ask is
   refused with when; one in the delayed queue gets a ticket with `notBefore` that `PAIR_BY_RATING` won't pair before (it
-  keeps its place in line; the answers say `delayMs`). One game at a time (Dec 3, the ranked audit's issue 4): the queue remembers each
+  keeps its place in line; the answers say `delayMs`; since Dec 3 its wait for the pairing range counts from `notBefore`). One game at a time (Dec 3, the ranked audit's issue 4): the queue remembers each
   account's latest game (`QueueCore.playingOf`, three hours at most), and a first ask while that game is open (another tab or device;
   `DuelGame.status`, not "over") is answered `playing`, never put in line; the Worker answers 409 with `ALREADY_PLAYING`, which the app
   shows as the search's refusal.

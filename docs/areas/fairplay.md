@@ -102,7 +102,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     to decide for.
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
-- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
+- **Rank Protection's points back** (Eric, Dec 1 and 2; since Dec 3 the players' line says what's true: "If you lose rank points to a
+  player who is later banned for cheating, you get every point back", `RANK_PROTECTION_TEXT.cheaters`; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
   the review's fixes [2026-12-02-rank-protection-fixes.md](../decisions/2026-12-02-rank-protection-fixes.md); `rank-protection.ts`, table
   `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag, the pool, evasion or a guest's
   merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a ranked match, at any age (a 1 v 1

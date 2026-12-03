@@ -16,6 +16,7 @@
  */
 import {
   WEEKLY_CUP,
+  LADDER,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -78,6 +79,8 @@ export interface HandbookSources {
   crowdVotes: readonly PregameVote[];
   crowdPartyMax: number;
   ranked: typeof RANKED_1V1;
+  /** The season shown (LADDER.season: none is stored yet, Dec 3). */
+  season: number;
   leaves: typeof LEAVES;
   squads: SquadsSettings;
   roster: readonly BossDef[];
@@ -110,6 +113,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   crowdVotes: CROWD_VOTES,
   crowdPartyMax: CROWD_PARTY_MAX,
   ranked: RANKED_1V1,
+  season: LADDER.season,
   leaves: LEAVES,
   squads: SQUADS,
   timeout: TIMEOUT_MOVE,
@@ -206,6 +210,7 @@ function ranked(src: HandbookSources): HandbookSection {
 
 - **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
 - **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.
+- **This is Season ${src.season}.** It has no end date yet, and your rank stays where it is while you're away.
 
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
