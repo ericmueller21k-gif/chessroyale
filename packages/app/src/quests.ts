@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { QUESTS, questCountdown, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
 import { testParams } from "./test-switches.ts";
+import { popupFree, takePopup } from "./first-games.ts";
 import { TUTORIAL_SEEN_KEY } from "./tutorial.ts";
 
 /**
@@ -178,10 +179,12 @@ export function useQuests(on: boolean, busy = false, manual = false) {
         const moved = questsMoved(lastShown(user), a);
         const pop = Object.keys(moved).length > 0 && !popsOff();
         const due = questsDueToday(a);
-        const free = !busyNow.current && !otherNoticeUp();
+        // (Home's one pop-up a visit, after a first finished game: first-games.ts. Chess Town's card is opened by a tap.)
+        const free = !busyNow.current && !otherNoticeUp() && (manual || popupFree("quests"));
         const waits = !manual && autoOpenWaits(questsClosedAt(user), Date.now());
         if ((due || pop) && free && !waits) {
           if (due) markQuestsSeen(a);
+          if (!manual) takePopup("quests");
           setFrom(pop ? moved : null);
           setOpen(true);
         }

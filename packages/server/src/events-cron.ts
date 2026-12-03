@@ -9,7 +9,8 @@ const WAKE_BEFORE_MS = 30 * 60_000;
 /**
  * The Weekly Cup's part of the 15-minute cron (docs/areas/events.md): this week's and next week's rows made; each live or coming event's
  * clock (event-do.ts) woken from WAKE_BEFORE_MS before its start (it then sets its own alarm for the start, each round and the end; a wake
- * here also mends one lost to an eviction); and the held prizes moved on (events.ts advancePayouts: fair play's checks first).
+ * here also mends one lost to an eviction); and the held prizes' checks moved on (events.ts advancePayouts: fair play's checks; nothing is
+ * paid until a person signs the event off on /admin/events).
  */
 export async function eventsCron(env: Env, sql: Sql, now: number): Promise<void> {
   await ensureSchema(sql);
@@ -20,5 +21,5 @@ export async function eventsCron(env: Env, sql: Sql, now: number): Promise<void>
     }
   }
   const r = await advancePayouts(sql, now, eventDeepCheck);
-  if (r.paid || r.person) console.log(`weekly cup: ${r.paid} prizes paid, ${r.person} to a person`);
+  if (r.checked) console.log(`weekly cup: ${r.checked} prizes checked, waiting for a person's sign-off`);
 }

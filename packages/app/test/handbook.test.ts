@@ -122,18 +122,28 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).toContain(`${SQUADS.tokens.perMatch} same-move tokens`);
   });
 
-  it("the Weekly Cup's official rules (the legal call; review S4): who runs it, the tiebreaks in order, payment in 72 hours, no cash value, cancel or move, public results; the event's page links to them", () => {
+  it("the Weekly Cup's official rules (the legal call; review S4; the audit's promises, Dec 3): who runs it, the minimum and the early end, the tiebreaks in order, the prize floor, prizes that never go down, payment after the checks and a person's review, disqualification, no cash value, cancel or move (a running one too), public results; the event's page links to them", () => {
     expect(handbookAnchors(page)).toContain("weekly-cup-rules");
     const t = text("weekly-cup");
     for (const claim of [
       "HunChess LLC runs the Weekly Cup",
+      `At least ${WEEKLY_CUP.minEntrants} players must check in`,
+      "An event ends early when no pairing without a rematch is left.",
       "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
-      `within ${WEEKLY_CUP.holdHours} hours of the end`,
+      "To win a prize you must finish at least one game played over the board and score more than 0 points.",
+      "The prizes never go down once sign-up opens.",
+      `Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results. The checks take up to ${WEEKLY_CUP.holdHours} hours.`,
+      "once paid, they stay as they were paid",
       "no cash value",
-      "We may cancel or move a week's event",
+      "We may cancel or move a week's event before it starts",
+      "a cancelled event pays no prizes",
+      `You can offer a draw from move ${WEEKLY_CUP.drawFromMove}. A game can still end in a draw sooner by repetition`,
       "show publicly on the event's standings and in Past winners",
     ])
       expect(t).toContain(claim);
+    // (No time is promised that a person's sign-off can't keep: the old "within 72 hours of the end" and "usually within a day" are gone.)
+    expect(t).not.toContain("hours of the end");
+    expect(t).not.toContain("within a day");
     const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
     const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
     expect(ui).toContain("Read the full Weekly Cup rules");

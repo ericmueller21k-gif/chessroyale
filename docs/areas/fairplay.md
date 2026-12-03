@@ -221,11 +221,14 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
 - **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
-  1 v 1's checks read them. No prize is paid before the deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's
-  `advancePayouts`); 1st place, anyone in a case or linked, anyone reported on an event game, games the deep check gave up on, and checks
-  over 72 hours go to a person. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup review's
-  M5); only an account sharing a device with an entrant (30 days) is refused. Disqualify on `/admin/events` strikes the player, paid or
-  not, and pays whoever moves up the difference; taking back a banned player's paid prize is a follow-up.
+  1 v 1's checks read them. The deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's `advancePayouts`), and
+  then nothing is paid until a person signs the whole event off on `/admin/events` (the audit's look, then pay, Dec 3): its card shows
+  each prize player's case or link, reports on their event games, games the deep check gave up on or didn't finish in 72 hours, and
+  devices shared with other entrants. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup
+  review's M5); only an account sharing a device with an entrant (30 days) is refused. **A ban disqualifies** from any event running or
+  not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
+  page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
+  banned player's paid prize is a follow-up.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
@@ -451,7 +454,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
-    `alertHours` past its time.
+    `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
+    re-reading the player's window and their level, about 5 ms a player.
   - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
     earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).

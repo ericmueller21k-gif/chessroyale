@@ -1594,6 +1594,10 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   changes with time inside the header, the boss's figure, the chat or the dock draws itself (its own `useFrameNow`,
   a timer, or a CSS animation), or, for the dock's words, joins the dock's list of clock-read values in `Boss.tsx`;
   otherwise it waits up to 200 ms for the next `useStillKey` tick.
+- Nothing renders or lays the page out every frame at rest (Dec 3, perf-battle-1): the move clock's bar shrinks as one compositor
+  animation (`TimerBar`, `transform: scaleX`) and renders only when its seconds or color change. A value that moves smoothly with time
+  is a compositor animation (transform, opacity) or a timer to its next change, not a `width` written each frame (`e2e/perf.spec.ts`,
+  layouts at rest under 15 a second).
 - Tables keyed by a closed set (powers, events) are typed by it (`Record<PowerId, …>`).
 - Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, outside the speech box.
 - A boss's words go into its voice (`speech.tsx`), never into a box a screen or a moment owns: a line lives as long as

@@ -56,10 +56,10 @@ function Step({ p, place, titles }: { p: Standing | undefined; place: 1 | 2 | 3;
 /**
  * The 50 v 50 rework's results (C3; mockup crowd-podium, the design's rule 6): the headline, the podium (1st tallest in the
  * middle, 2nd left, 3rd right), a fixed line naming the best player, your row (place, out at move, points a move; RP's spot greyed
- * until the ranks come, C5) and the chart of everyone in a fixed box that scrolls inside, your row pinned at its foot. Every box
+ * until the ranks come, C5), a gold Play again (Dec 3) and the chart of everyone in a fixed box that scrolls inside, your row pinned at its foot. Every box
  * has its size from the first frame: nothing moves as it fills (Eric's rules).
  */
-export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; titles: PodiumTitles; gameWinner?: "w" | "b" | null }) {
+export function CrowdPodium({ match, titles, gameWinner, onAgain }: { match: GameView; titles: PodiumTitles; gameWinner?: "w" | "b" | null; onAgain?: () => void }) {
   const s = match.settings;
   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
   const at = (place: number) => rows.find((r) => r.placement === place);
@@ -123,6 +123,12 @@ export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; ti
           <span class="small">ranks soon</span>
         </span>
       </div>
+      {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
+      {onAgain && (
+        <button type="button" class="fd-btn primary pod-again" onClick={onAgain}>
+          Play again
+        </button>
+      )}
       <div class="pod-chart" ref={box} role="table" aria-label={`All ${rows.length}`}>
         <div class="pod-row pod-title" role="row">
           <span>All {rows.length}</span>
