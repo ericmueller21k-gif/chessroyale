@@ -31,8 +31,8 @@ evidence 118 against a review bar of 14 and stayed at watch. The anchor was buil
 - A second Maia pricing for anchored games only, and one more Maia call a ply in the deep check of an anchored side.
 
 **Calls made here.** The top is the top of their rating at the game (`duelAnchor` with no anchor: rating plus 2 deviations), the level
-an unanchored game is read at. In the pool the server anchors a game against the live rating and the pool sim against the rating when
-pooled (written down as an open item, not changed). Nothing was tuned: the bars are main's.
+an unanchored game is read at. In the pool the server anchored a game against the live rating and the pool sim against the rating
+when pooled; the fix round's S2, below, made the server's the sim's. Nothing was tuned: the bars are main's.
 
 ## The review's fix round (Dec 2; `review.md` on `review/anticheat-anchored-review`: no must, five shoulds, five nits)
 
@@ -65,13 +65,18 @@ Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a 
     games, 241 anchored): none reviewed (0 to 88 per 1,000), highest run 8.6. So on real players the steep kind doesn't read as the
     sim's does; 60 players can't rule out a rate under about 60 per 1,000.
   - The pool sim now has that steep kind (500 over 50 games; its improvers before climbed 300 in 60), one batch run (46944142496,
-    `reports/anticheat-pool.md`): 36.2 per 1,000 of them pooled in 21 days (19 of 525; 95% range 23.3 to 55.8), against 33.8 for the
-    milder improvers and 25.2 for steady settled players; none locked, none pooled twice, 6 released after a median 29 pool games and
-    13 still pooled at the end. The sim's people read more like an engine than real players do, so this is an upper bound.
+    `reports/anticheat-pool.md`): 36.2 per 1,000 of them pooled in 21 days (19 of 525; 95% range 23.3 to 55.8). **That is a 21-day
+    floor, not the kind's rate** (the delta review's S2): the median steep improver plays about 42 games in the sim's 21 days, and
+    the 1 v 1 sim reviews the same kind 16 per 1,000 within 10 games and **590 within 100**, once the rating trails the climb. Of the
+    19 pooled, 6 were released after a median 29 pool games and 13 were still pooled at the end; none was pooled twice. "None
+    locked" for them is 0 of 19, which bounds little; the lock's evidence is the population's: **0 of 15,888 honest players locked
+    at 2 times the bars and at 1.5 times**. A pooled steep climber keeps improving in the pool while the top stays at the pooled
+    record, so they can stay pooled past 21 days, and the sim doesn't see those stays. A pool-sim run long enough for the kind to
+    reach 100 games (about 60 days) is the director's ask; it waits for runners.
   - A falsely pooled steep climber loses the pool games' climb at the release (`closePool` puts rating and rank back; a median 30
     games), is then read further below their strength, and a second pooling within 90 days goes to a person.
   - Prepared players pooled went from 9.5 to 17.1 per 1,000 in the pool sim with the anchored review, and honest players locked at
-    1 times the bars from 2 to 8 (the shipped lock is 2 times: none; 1.5 times was not rerun).
+    1 times the bars from 2 to 8 (the shipped lock is 2 times: none; at 1.5 times none either, in the fix round's run).
   - **Mixed speeds under one rating is an open item, not measured.** Both real reads took each player's main speed. Our 1 v 1 rating
     is one across every clock, so a player who climbs by moving from bullet to rapid is read for a review at the top of a bullet-made
     rating, and the watch-only anchor was their cushion. Lichess keeps a rating a speed, so no real player can be read that way.
@@ -84,3 +89,16 @@ Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a 
   toward a watch only. N4: tests pin the hold while the top's prices wait and that prices taken at another level aren't read. N5: the
   comments and the area page say what the code does past the range (an anchored game is read at its top by the review bar and the
   watch bar there).
+
+## The delta review's follow-up (Dec 3; `review.md` on `review/anticheat-anchored-delta`: no must)
+
+- **S1, a player pooled before their first ranked 1 v 1 game** (by the crowd or a person) had no record to keep, so their pool
+  games were still anchored against the live rating: climbing in the pool from 1,500 past about 2,080 moved their review level with
+  the climb (2,220, 2,320, 2,420, then past Maia's range). Now the settled record whose top is the pool's level stands in
+  (`R` = the level less 2 settled deviations, with a settled deviation; no schema change), so their pool games are never anchored
+  and both reads take the pool's level. The reviewer's probe is the test. With it, "the sim's lock numbers are the server's rule"
+  holds for every pooled player.
+- **S2, the steep kind's numbers read as what they are:** above.
+- **S3, the real improvers cut by climb:** above (0 of 60 who climbed 350 or more reviewed).
+- **Nits.** N1 and N2: the two lines above that contradicted the fix round. N3: the case page says "the top of their record when
+  pooled" for a pool game, and "not priced there yet" until the top's prices come (it read "engine share p 0% over 0 moves").
