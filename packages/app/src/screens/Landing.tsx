@@ -231,16 +231,18 @@ export function LandingScreen({
           <section class="lp-card signin landing-signin">
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
                 an account", no sign-in.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay steady />
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay
+              steady
+              after={
+                <div class="lp-guest">
+                  <button type="button" class="lp-guest-link" onClick={guest}>
+                    Play as a guest
+                  </button>
+                  <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
+                </div>
+              }
+            />
           </section>
-          {/* (The one other way in, kept quiet: a plain link under the card, its note beside it. Its place is fixed under the card, whose
-              size never changes.) */}
-          <div class="lp-guest">
-            <button type="button" class="lp-guest-link" onClick={guest}>
-              Play as a guest
-            </button>
-            <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
-          </div>
         </div>
         <div class="lp-promises">
           <Promises />

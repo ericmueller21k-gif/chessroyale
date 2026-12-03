@@ -9,14 +9,15 @@ import { LANDING_SLIDES, SOUND_CREDIT } from "../packages/app/src/landing-slides
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
 
 /**
- * The sign-in box's size and where the guest line under it sits (from the box's top, so a tap that scrolls the page doesn't count),
+ * The sign-in box's size and where the footer under it sits (from the box's top, so a tap that scrolls the page doesn't count),
  * read a few painted frames apart once they hold still.
  */
 async function boxes(page: Page) {
   const read = () =>
     page.evaluate(() => {
       const box = document.querySelector(".landing-signin")!.getBoundingClientRect();
-      const guest = document.querySelector(".lp-guest .landing-note")!.getBoundingClientRect();
+      // (What's under the box: the footer, on a phone and a computer; the guest line is inside the box since Dec 3.)
+      const guest = document.querySelector(".lp-foot")!.getBoundingClientRect();
       const r = Math.round;
       return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)] });
     });

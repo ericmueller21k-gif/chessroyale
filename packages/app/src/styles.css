@@ -31566,9 +31566,11 @@ body:has(.lp) {
 /* "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): a plain link in the muted color, no fill,
    44 px tall to tap, its note beside it. */
 .lp-guest {
-  display: flex;
-  align-items: center;
-  gap: 4px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  margin-top: 6px;
+  text-align: center;
 }
 .lp-guest-link {
   flex: none;
@@ -31585,7 +31587,12 @@ body:has(.lp) {
 }
 .lp .landing-note {
   margin: 0;
-  text-align: left;
+  max-width: 36ch;
+  text-align: center;
+}
+.lp .landing-signin .signin-title {
+  justify-self: center;
+  text-align: center;
 }
 .lp-chess {
   --lp-accent: var(--lp-gold);
@@ -31768,14 +31775,38 @@ body:has(.lp) {
   .lp-desk-a .lp-foot {
     justify-self: center;
   }
+  /* The wordmark, the sign-in and the footer one block, centered against the demo's height (Eric: "we don't want any empty space where
+     the sign up is"): spacer rows above and below it. */
   .lp-desk-b {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
+      "stage ."
       "stage head"
       "stage side"
       "stage foot"
+      "stage ."
       "prom  prom";
+  }
+  .lp-desk-b .lp-foot {
+    align-self: start;
+    margin-top: 10px;
+  }
+  /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so the row of promises keeps
+     each point on one line and everything fits. */
+  @media (max-height: 800px), (max-width: 1359px) {
+    .lp-desk-a .lp-points li,
+    .lp-desk-b .lp-points li {
+      font-size: 13px;
+    }
+    .lp-desk-a .lp-promises,
+    .lp-desk-b .lp-promises {
+      gap: 28px;
+    }
+    .screen.landing.lp {
+      padding-top: 14px;
+      padding-bottom: 14px;
+    }
   }
   /* B (Eric's pick, Dec 3): the wordmark much bigger ("Hun Chess be bigger no matter what"), it and the sign-in centered in their column. */
   .lp-desk-b .lp-head {
@@ -31784,23 +31815,15 @@ body:has(.lp) {
     padding: 8px 0 6px;
   }
   .lp-desk-b .lp-logo .fd-logo {
-    font-size: 66px;
+    font-size: 72px;
     letter-spacing: -2px;
   }
-  .lp-desk-b .landing-signin .signin-title {
-    text-align: center;
-  }
+
   .lp-desk-b .lp-signin,
   .lp-desk-b .lp-foot {
     text-align: center;
   }
-  .lp-desk-b .lp-guest {
-    justify-content: center;
-  }
-  .lp-desk-b .lp .landing-note,
-  .lp-desk-b .landing-note {
-    text-align: left;
-  }
+
   .lp-desk-c {
     grid-template-columns: minmax(0, 1fr) 380px 380px;
     grid-template-rows: auto auto minmax(0, 1fr);

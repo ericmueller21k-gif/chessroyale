@@ -24,8 +24,11 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
  * layouts, the whole window recorded at 1x, to reports/landing/<scene>-<theme>-wide/.
  */
 const WIDE = !!process.env.LP_WIDE;
-const SCREEN = WIDE ? ({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } as const) : PHONE;
-const CLIP = WIDE ? { x: 0, y: 0, width: 1280, height: 720, scale: 1 } : { x: 0, y: 0, width: 390, height: 700, scale: 2 };
+// (LP_WIDE_W: a wider window, the 1280 × 720 frame taken from LP_WIDE_X across: the 50 v 50's computer layout fills its height only
+// when wider than 16:9, so it records at 1440 × 720 from x 96, past the side menu.)
+const WIDE_W = Number(process.env.LP_WIDE_W ?? 1280);
+const SCREEN = WIDE ? ({ viewport: { width: WIDE_W, height: 720 }, deviceScaleFactor: 1 } as const) : PHONE;
+const CLIP = WIDE ? { x: Number(process.env.LP_WIDE_X ?? 0), y: 0, width: 1280, height: 720, scale: 1 } : { x: 0, y: 0, width: 390, height: 700, scale: 2 };
 const sfx = () => `${theme()}${WIDE ? "-wide" : ""}`;
 
 /** Frames of `page`'s top 390 × 700 from now until `stop()`, as JPEGs with their times; `mark(name)` notes a moment (as record-reel.ts). */

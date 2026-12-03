@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
@@ -32,6 +33,11 @@ type SignInProps = {
    * Google and the emailed code already make an account for someone new, asking the age question first (AGE_STEP_LINE).
    */
   oneWay?: boolean;
+  /**
+   * Under the ways in, inside the view (the landing's "Play as a guest", Dec 3): it shares the kept room with the age question, so the
+   * box has no empty space under the ways in and the step after moves nothing. Shown on the first step and to a device too young to sign in.
+   */
+  after?: ComponentChildren;
 };
 
 /**
@@ -73,6 +79,7 @@ export function SignIn(props: SignInProps) {
         <p class="signin-young" role="status">
           {TOO_YOUNG_LINE}
         </p>
+        {props.after}
       </>
     );
   }
@@ -110,6 +117,7 @@ export function SignIn(props: SignInProps) {
           ) : (
             <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
           )}
+          {!ask && props.after}
           {props.steady && !props.oneWay && switchRow}
         </div>
         {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} />}
