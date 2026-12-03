@@ -24,12 +24,13 @@ async function sized(page: Page) {
 const boardBox = (page: Page) => page.locator(`.board-area ${BOARD_SEL.wrap}`).first().boundingBox();
 
 /**
- * Every shown tower row: its height, its name cell's width, the fire's box and tier on the rank square (inside the row,
+ * Every shown row of the list (your own row in its place), and apart from them the row pinned over row 1 in a 50 v 50
+ * (RaceTower `pin`; null without one). Each row: its height, its name cell's width, the fire's box and tier on the rank square (inside the row,
  * clear of the rank and of the name's cell), and whether its points spill; and the header's gap between "Player" and "Pts".
  */
 const rows = (page: Page, scope: string) =>
   page.evaluate((scope) => {
-    const list = [...document.querySelectorAll<HTMLElement>(`${scope} .tower-row:not(.out)`)].map((row) => {
+    const read = (row: HTMLElement) => {
       const r = row.getBoundingClientRect();
       const fire = row.querySelector<HTMLElement>(".streak-fire");
       const f = fire?.getBoundingClientRect();
@@ -54,13 +55,15 @@ const rows = (page: Page, scope: string) =>
             : null,
         ptsSpill: pts.scrollWidth - pts.clientWidth,
       };
-    });
+    };
+    const list = [...document.querySelectorAll<HTMLElement>(`${scope} .tower-row:not(.out):not(.tower-pin)`)].map(read);
+    const pinned = document.querySelector<HTMLElement>(`${scope} .tower-row.tower-pin:not(.empty)`);
     const [, player, pts] = [...document.querySelectorAll<HTMLElement>(`${scope} .tower-head span`)];
     const range = document.createRange();
     range.selectNodeContents(player!);
     const right = range.getBoundingClientRect().right;
     range.selectNodeContents(pts!);
-    return { list, headGap: range.getBoundingClientRect().left - right };
+    return { list, pin: pinned ? read(pinned) : null, headGap: range.getBoundingClientRect().left - right };
   }, scope);
 
 /** The test switch's streaks (?streaks=1: 3 to 9 in a row by seat), on or off, and the scoreboard redrawn. */
@@ -72,24 +75,30 @@ const streaks = (page: Page, on: boolean) =>
   }, on);
 
 /**
- * One scoreboard checked: rows one height, no points spilling, every fire on its rank square, inside its row and clear of
+ * One scoreboard checked: rows one height (the pinned row too, and it is your row with your fire), no points spilling, every fire on its rank square, inside its row and clear of
  * the rank and the name; the header's labels apart; and each name's cell as wide with the fires as without them.
  */
 async function checkTower(page: Page, scope: string, label: string) {
   // (Read once the rows hold still: after a resize the phone's scoreboard picks how many rows fit from a ResizeObserver, a
   // frame or so later, so a read straight after it can catch the last width's rows (Nov 26: 3 with the fire, 2 without).)
-  const { list, headGap } = await settled(page, () => rows(page, scope));
+  const { list, pin, headGap } = await settled(page, () => rows(page, scope));
   expect(new Set(list.map((r) => r.height)).size, label).toBe(1);
   expect(headGap, `${label}: "Player" runs into "Pts"`).toBeGreaterThanOrEqual(4);
-  for (const r of list) {
+  if (pin) {
+    expect(pin.height, `${label}: the pinned row's height`).toBe(list[0]!.height);
+    const mine = list.find((r) => r.you);
+    if (mine) expect(pin, `${label}: the pinned row`).toMatchObject({ id: mine.id, you: true, fire: { count: mine.fire?.count, tier: mine.fire?.tier } });
+  }
+  for (const r of pin ? [...list, pin] : list) {
     expect(r.ptsSpill, label).toBeLessThanOrEqual(0);
     if (r.fire) expect(r.fire, `${label}: ${r.id}`).toMatchObject({ onRank: true, inRow: true, clear: true });
   }
   expect(list.filter((r) => r.fire).length, label).toBeGreaterThan(0);
   await streaks(page, false);
   await expect(page.locator(`${scope} .streak-fire`)).toHaveCount(0);
-  const bare = (await settled(page, () => rows(page, scope))).list;
-  expectSameBoxes(bare.map((r) => r.name), list.map((r) => r.name), `${label}: a name's room with and without the fire`);
+  const bare = await settled(page, () => rows(page, scope));
+  expectSameBoxes(bare.list.map((r) => r.name), list.map((r) => r.name), `${label}: a name's room with and without the fire`);
+  if (pin) expectSameBoxes([bare.pin!.name], [pin.name], `${label}: the pinned name's room with and without the fire`);
   await streaks(page, true);
   await expect(page.locator(`${scope} .streak-fire`).first()).toBeVisible();
   return list;
@@ -114,7 +123,7 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
   const phone = test.info().project.name === "phone";
   // A phone: the scoreboard under the board, then all of it in the leaderboard sheet. A computer: the tower beside it.
   const scope = phone ? ".mini-tower" : ".tower-side";
-  await expect(page.locator(`${scope} .tower-row.you .streak-fire`)).toBeVisible();
+  await expect(page.locator(`${scope} .tower-row.you:not(.tower-pin) .streak-fire`)).toBeVisible();
   const mine = (await rows(page, scope)).list.find((r) => r.you)!;
   expect(mine.fire).toMatchObject({ count: String(CROWD_SCORING.streakFrom), tier: "t1", onRank: true, anim: "sf-flicker" });
   for (const width of phone ? [320, 360, 390, 428] : [1280]) {
@@ -142,7 +151,7 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
   await named(still, "Maximilian Wolfe");
   await still.goto("/?debug&pace=quick&mode=crowd&augments=0&streaks=1");
   await soloFromHome(still);
-  await expect(still.locator(`${scope} .tower-row.you .streak-fire`)).toBeVisible({ timeout: 60_000 });
+  await expect(still.locator(`${scope} .tower-row.you:not(.tower-pin) .streak-fire`)).toBeVisible({ timeout: 60_000 });
   expect((await rows(still, scope)).list.find((r) => r.you)!.fire?.anim).toBe("none");
   if (shots) await still.locator(scope).first().screenshot({ path: `${shots}/tower-dark-${test.info().project.name}.png` });
 });
