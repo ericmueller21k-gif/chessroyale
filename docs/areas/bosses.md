@@ -726,7 +726,8 @@ below):
   nothing around it has to be drawn again for it. **Where a figure's words stand** (Eric, Dec 2; `speech-place.ts`, one placement for
   the boss beside the board and the God King in the dock, phone and computer; docs/decisions/2026-12-02-bubbles-above-heads.md): his
   head is read from his canvas as drawn now, and the box stands above it, its tail pointing down, when the room up to the next panel
-  (the board, the bars, the dock's row, the top tools, the side panels, your pawn) or the screen's top holds it; else beside him on the
+  (the board, the bars, the dock's row, the top tools, the side panels and the chat, your pawn and a party's teammates with their checks,
+  their room down to where its pop-in starts, 6 px lower) or the screen's top holds it, up to 24 px higher when that spot is taken; else beside him on the
   side with more room, its tail at his head; narrowed (its words wrapped, at least 96 px, then the 8 px font) before it gives up; never
   over his head, the board's squares, the bars or the menu. A line keeps its place for its whole life, across the screens it outlives,
   and is placed again only when that place stops fitting (his head come up into it or gone 40 px further from its tail, off the
