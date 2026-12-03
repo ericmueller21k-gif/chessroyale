@@ -302,6 +302,10 @@ function duels(throws = 0) {
       async delivered(uid: string) {
         D.told.push(`${code}:${uid}`);
       },
+      async townSeated() {
+        D.told.push(`${code}:town`);
+        return made.has(code);
+      },
       async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: { testSeconds?: number | null }) {
         if (++D.calls <= throws) throw new Error("Durable Object reset because its code was updated.");
         if (made.has(c)) return false;
@@ -386,7 +390,7 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(D.made.size).toBe(0);
   });
 
-  it("a search begun at a town's table (Nov 27): the game is made with the town's flag, and the town is told the pair, the longer search first, before either hears the code", async () => {
+  it("a search begun at a town's table (Nov 27): the town is told the pair, the longer search first, before either hears the code; the game is a town game only on the town's word (Dec 3)", async () => {
     const events: string[] = [];
     const D = duels();
     const created: Record<string, unknown>[] = [];
@@ -420,8 +424,10 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     const bob = await mm.duelNext(null, info("bob", 1500));
     events.push("code");
     expect("code" in bob && bob.code).toBeTruthy();
-    expect(created[0]).toMatchObject({ town: true });
+    expect(created[0]).not.toHaveProperty("town");
     expect(events).toEqual(["created", "town ann:black,bob:white", "code"]);
+    // (The town seated it: the game hears so, and becomes a town game, DuelGame.townSeated.)
+    expect(D.told.filter((t) => t.endsWith(":town"))).toHaveLength(1);
     expect("code" in (await mm.duelNext(ticketOf(first)))).toBe(true);
     // (Neither from a table: no flag, the town never asked.)
     const D2 = duels();
@@ -638,7 +644,7 @@ describe("the town's tables in the 1 v 1 queue (#1027's review: S2, S4, N1)", ()
     expect(made[2]! - made[0]!).toBeLessThan(TOWN_TABLES.seatWaitMs + 300);
   });
 
-  it("S4: Cancel pressed while the pair is being seated waits for the seating and answers the game (the Worker calls it off for them: never a dodge)", async () => {
+  it("S4: Cancel pressed while the pair is being seated waits for the seating and answers the game (the Worker hands it to the game: called off, or their dodge once they were told of it, Dec 3)", async () => {
     const { D, mm } = townQueue(hung);
     const first = await mm.duelNext(null, { ...info("ann", 1500), town: true });
     mm.hold(5000);

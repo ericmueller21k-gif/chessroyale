@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { rankView } from "@chessroyale/core";
+import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { caseOf, reportPlayer, setCase } from "../src/fairplay.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { DuelCore, newDuelRecord, type DuelIO } from "../src/duel-room.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -11,8 +13,7 @@ import { memoryDb } from "./memory-db.ts";
 const T0 = 1_800_000_000_000;
 async function signedInUser(sql: Sql, name: string) {
   const g = await createGuest(sql, T0, name);
-  const r = await signInWithIdentity(sql, g.user, "email", `${name}@example.com`, {}, T0);
-  return (r as { user: typeof g.user }).user ?? g.user;
+  return signInWithIdentity(sql, g.user, "email", `${name}@example.com`, {}, T0);
 }
 
 describe("probe 1: an account in review is no rank-point faucet, and strangers' reports can't put it there", () => {
@@ -55,5 +56,44 @@ describe("probe 1: an account in review is no rank-point faucet, and strangers' 
     expect(h!.rating).toBeLessThan(2400);
     // 50 thrown games don't put the friend at the top tiers' floor (2800). Before: about 2868.
     expect(f!.ladder).toBeLessThan(2800);
+  });
+});
+
+describe("probe 2: Cancel after the code was delivered, having looked at the opponent, is a dodge", () => {
+  const player = (uid: string, name: string): DuelPlayerView => ({ uid, name, look: null, rank: rankView(null) });
+  const game = (town: boolean) => {
+    let now = T0;
+    const conn: Record<Color, boolean> = { w: false, b: false };
+    const io: DuelIO = { now: () => now, send: () => undefined, connected: (c) => conn[c] };
+    const record = newDuelRecord("ABCDE", now, { w: player("attacker", "Picky"), b: player("victim", "Strong Player") }, { town });
+    return { record, core: () => new DuelCore(record, io), conn, later: (ms: number) => (now += ms) };
+  };
+
+  it("a player who was told the game's code, read it as a watcher (now refused for a player) and cancelled is charged a dodge", () => {
+    const { record, core, conn, later } = game(true);
+    // The queue answered the attacker's ask with the code (Matchmaker.told -> DuelGame.delivered).
+    core().delivered("w");
+    // The victim connects and waits on the versus stage.
+    conn.b = true;
+    core().connect("b");
+    // A watcher's view (another account's: the game's own players are refused, duel-do.ts) names the opponent.
+    later(2_000);
+    expect((core().welcomeWatcher() as { game: { players: Record<Color, DuelPlayerView> } }).game.players.b.name).toBe("Strong Player");
+    // They don't like the pairing: the queue's Cancel.
+    later(1_000);
+    core().cancelled("w");
+    expect(core().end).toMatchObject({ result: "aborted", reason: "abort", by: "w" });
+    expect(record.excused).toBeUndefined();
+    expect(record.conduct).toEqual({ w: "dodge" });
+    expect(core().toRecord()).toBe(true);
+  });
+
+  it("pressed before the code reached them (never told, never connected): called off, nobody's dodge, as before", () => {
+    const { record, core, conn } = game(false);
+    conn.b = true;
+    core().connect("b");
+    core().cancelled("w");
+    expect(record.excused).toBe(true);
+    expect(record.conduct).toEqual({});
   });
 });

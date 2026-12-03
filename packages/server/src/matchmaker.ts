@@ -402,10 +402,10 @@ export class Matchmaker extends DurableObject<Env> {
     const coin = () => (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) === 1;
     const [w, b] = firstGetsWhite(colorsOf(tickets[0]!), colorsOf(tickets[1]!), coin) ? [tickets[0]!, tickets[1]!] : [tickets[1]!, tickets[0]!];
     const testSeconds = [w, b].map((t) => Number(t.info?.testSeconds)).find((x) => Number.isFinite(x) && x > 0) ?? null;
-    // (A search begun at a town's table, either of them: the game tells the town when it's over, Nov 27.)
+    // (A search begun at a town's table, either of them, as the app says: only the town's own word makes it a town game, below.)
     const town = tickets.some((t) => t.info?.town === true);
     countCall("mm.duel");
-    const code = await openLobbyCode(async (c) => this.env.DUELS.get(this.env.DUELS.idFromName(c)).create(c, { w: view(w), b: view(b) }, { testSeconds, ...(town ? { town } : {}) }));
+    const code = await openLobbyCode(async (c) => this.env.DUELS.get(this.env.DUELS.idFromName(c)).create(c, { w: view(w), b: view(b) }, { testSeconds }));
     if (!code) {
       countCall("mm.createFailed");
       return false;
@@ -414,12 +414,20 @@ export class Matchmaker extends DurableObject<Env> {
     // townMatch, town-tables.ts found): the one who searched from the town (#1027's review, N1: never the table of a device left sitting
     // there while its player searched from home), then the one who searched longer. Before they hear the code: once they do, their towns
     // close and say they've left, and a table is seated only where the town still has one of them sitting. Until the batch's deadline at
-    // most (`townBy`, TOWN_TABLES.seatWaitMs from its start): the game is theirs whatever the town says.
+    // most (`townBy`, TOWN_TABLES.seatWaitMs from its start): the game is theirs whatever the town says. The game is a town game only once
+    // the town has seated it (Dec 3, the ranked audit's issue 2: `town=1` was the app's word alone, and a town game takes watchers): then
+    // DuelGame.townSeated, even after the deadline; a game already gone frees its table at once.
     if (town && this.env.LIVE) {
+      const hub = liveHub(this.env);
       const seat = (t: Ticket): TableSeat => ({ uid: view(t).uid, name: view(t).name, look: view(t).look ?? null, pawn: pawnColorOf(t.info?.pawn as string | undefined) });
       const fromTown = (t: Ticket) => (t.info?.town === true ? 0 : 1);
       const [first, second] = [...tickets].sort((x, y) => fromTown(x) - fromTown(y) || x.at - y.at);
-      const told = liveHub(this.env).townMatch(code, [seat(first!), seat(second!)]).catch(() => false);
+      const told = hub
+        .townMatch(code, [seat(first!), seat(second!)])
+        .then(async (seated) => {
+          if (seated && !(await this.env.DUELS.get(this.env.DUELS.idFromName(code)).townSeated())) await hub.townMatchOver(code);
+        })
+        .catch(() => undefined);
       const left = townBy - Date.now();
       if (left > 0) await Promise.race([told, sleep(left)]);
     }

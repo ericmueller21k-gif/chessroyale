@@ -261,7 +261,7 @@ export class DuelGame extends DurableObject<Env> {
    * A new game under this code (false: the code is in use), between these two players (White first). Both must be
    * there: a seat without a player is refused (an error, never a game nobody can open).
    */
-  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {}): Promise<boolean> {
+  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; event?: DuelRecord["event"] } = {}): Promise<boolean> {
     if (!validPlayer(players?.w) || !validPlayer(players?.b) || players.w.uid === players.b.uid) throw new Error("DuelGame.create: a seat without its player");
     if (this.record && !(await this.closeIfDue())) return false;
     this.record = newDuelRecord(code, Date.now(), players, opts);
@@ -306,6 +306,17 @@ export class DuelGame extends DurableObject<Env> {
     await this.change(core, () => core.cancelled(c));
   }
 
+  /**
+   * The town seated this game at a park table (matchmaker.ts seatDuel, after the hub's townMatch said so; Dec 3): it becomes a town game
+   * (watchers; the town told when it ends) and both players count as told of it. False: no such game any more (the caller frees the table).
+   */
+  async townSeated(): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const core = this.core();
+    await this.change(core, () => core.townSeated());
+    return true;
+  }
+
   /** The queue handed this player the game's code (ranked's leave rules, L1: from then a no-show is their dodge). */
   async delivered(uid: string): Promise<void> {
     if (!this.record || (await this.closeIfDue())) return;
@@ -332,9 +343,14 @@ export class DuelGame extends DurableObject<Env> {
     // an account with the code (the Worker turns a guest away, S6), at most TOWN_TABLES.watchersMax at once; it hears the game as both
     // players do and nothing it sends reaches the game (webSocketMessage answers only its one hello). Refused: the socket is opened and
     // closed at once with why (#1027's review, S5: a refused upgrade says nothing, and the app tried again for as long as the game lasted).
+    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    const players = this.record.players;
+    const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
     if (new URL(request.url).searchParams.get("watch") === "1") {
       // (A Weekly Cup game too, Dec 3: every one can be watched from its event's page.)
       if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
+      // (Never by its own players, Dec 3: the ranked audit's issue 2, a player reading their opponent before connecting.)
+      if (color) return refusedSocket(WATCH_REFUSED.notAllowed, "You're playing in this game.");
       if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, "Too many are watching this game.");
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
@@ -342,9 +358,6 @@ export class DuelGame extends DurableObject<Env> {
       countCall("duel.watch");
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
-    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
-    const players = this.record.players;
-    const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
     if (!color) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];

@@ -32,10 +32,13 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   devices can't queue there; banned players can't either. (A guest's one 50 v 50 a day, Dec 2, is never read into the mode ranks:
   [accounts.md](accounts.md), "What a guest may play".)
 - **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
-  paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start), the
-  game is made with `town` and tells the hub when it ends (its close's last try after the close, never awaited); only such a game takes
-  watchers, signed in (`/ws?watch=1`: the game's messages, never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`).
-  Cancel while the pair is being seated waits for it and answers the game, so the Worker calls it off (never a dodge).
+  paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start).
+  The game is a town game only on the town's word (Dec 3, [decision](../decisions/2026-12-03-ranked-free-dodge.md); `town=1` is only the
+  app's hint): once the hub has seated the pair, `DuelGame.townSeated` marks it (both players then count as told of it: everyone in that
+  town sees them seated), and it tells the hub when it ends (its close's last try after the close, never awaited; a game already gone
+  frees its table at once). Only such a game takes watchers, signed in and never its own players (`/ws?watch=1`: the game's messages,
+  never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`). Cancel while the pair is being seated waits for it and
+  answers the game, which the Worker hands to the game (called off, or their dodge once they were told of it).
 - **Its kill switch:** `PAUSE_RANKED1V1` ([ops.md](ops.md) "Kill switches"): the queue answers 503 with "1 v 1 is resting
   for a bit. Back soon."; games already running finish.
 - **The queue** (`matchmaker.ts`'s duel mode, `queue.ts` `PAIR_BY_RATING`, core's `pairUp`): the Matchmaker object for
@@ -59,7 +62,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
   comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
-  never connected to it (pressed the moment it was found), else their own Abort or Resign ("Leaving early", below). After `fewPlayersSeconds` (45) the app offers "Expanding the search" with Keep waiting and
+  never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
+  early", below). After `fewPlayersSeconds` (45) the app offers "Expanding the search" with Keep waiting and
   Play a bot (unranked).
 - **Colors** (Eric, Nov 25; [2026-11-25-duel-color-balance.md](../decisions/2026-11-25-duel-color-balance.md)): as a pair is seated, core's
   `firstGetsWhite` from each player's colors in their last ranked games (`recentColors`, read with the ticket): never a third in a row on one
@@ -155,7 +159,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       nobody's). Abort or a missed first move with exactly one player gone: the one who's gone (they left first); neither
       gone (within the grace too): the one it's about; both gone: nobody (a server that dropped both looks the same). Before
       the game began (still waiting for both), Abort is the presser's. The queue's Cancel (`DuelGame.abandon` → the room's
-      `cancelled`) is nobody's only from a player who never connected to the game (`seen`); otherwise it's their Abort or Resign;
+      `cancelled`) is nobody's only from a player who never connected to the game (`seen`) and wasn't told of it (`delivered`: the code,
+      or the town seating them; Dec 3, as a no-show); otherwise it's their Abort or Resign;
     - a **leave** (after): resigning before your `quickResignMoves`th move (3), or a flag while you were gone and your
       opponent wasn't (abandoning: in 1 v 1 your clock is the hold). A flag that's a draw isn't one;
   - **What it costs** (`recordDuel`, `recordDodges` in `server/src/ranked.ts`): a dodge: no hidden-rating change, the game

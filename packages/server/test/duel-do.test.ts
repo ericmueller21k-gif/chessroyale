@@ -484,7 +484,8 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     const game = await rt.make();
     const sql = d1Sql(rt.d1);
     const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
-    expect(await game.create("ABCDE", players, town ? { town: true } : {})).toBe(true);
+    expect(await game.create("ABCDE", players)).toBe(true);
+    if (town) expect(await game.townSeated()).toBe(true);
     const closeAt = () => (rt.store.get("game") as { closeAt: number }).closeAt;
     const told = () => (rt.store.get("game") as { townTold?: boolean } | undefined)?.townTold === true;
     return { rt, game, players, closeAt, told };
@@ -581,6 +582,31 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     }
     await watch();
     expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4029, "Too many are watching this game."]);
+  });
+
+  it("a game's own players can't watch it (Dec 3, the ranked audit's issue 2): 4003 with why; an account not in it can", async () => {
+    const { rt, game } = await townGame();
+    const sql = d1Sql(rt.d1);
+    const watchAs = async (uid: string) =>
+      game.fetch(new Request("https://x/api/1v1/game/ABCDE/ws?watch=1", { headers: { Upgrade: "websocket", cookie: `hc_session=${await createSession(sql, uid, Date.now())}` } }));
+    await watchAs(rt.ann.id);
+    expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4003, "You're playing in this game."]);
+    const cy = (await createGuest(sql, Date.now(), "Cy")).user;
+    await watchAs(cy.id);
+    expect(pair[1]!.closed).toBeNull();
+  });
+
+  it("a town game only on the town's word (Dec 3): made plain, townSeated makes it one and both players told of it; a game gone answers false", async () => {
+    const { rt, game } = await townGame({}, false);
+    const rec = () => rt.store.get("game") as { town?: boolean; delivered?: Record<string, boolean> };
+    expect(rec().town).toBeUndefined();
+    expect(await game.townSeated()).toBe(true);
+    expect(rec()).toMatchObject({ town: true, delivered: { w: true, b: true } });
+    // Told of it and never connected: the queue's Cancel is their dodge.
+    await game.abandon(rt.bob.id);
+    expect(rt.store.get("game")).toMatchObject({ conduct: { b: "dodge" } });
+    const none = await (await runtime()).make();
+    expect(await none.townSeated()).toBe(false);
   });
 
   it("watching needs an account (S6): a guest's watch is refused at the Worker, 4003 with why, never asking the game; an account's goes to it", async () => {

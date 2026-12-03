@@ -224,14 +224,21 @@ describe("1 v 1's room: who left early (ranked's leave rules, L1)", () => {
     expect(r.core().end).toBeNull();
     expect(r.record.conduct ?? {}).toEqual({});
   });
-  it("the queue's Cancel the moment it was paired (never connected to it): called off, and nobody's dodge (nothing to record)", () => {
+  it("the queue's Cancel the moment it was paired (never connected, never told the code): called off, and nobody's dodge (nothing to record)", () => {
     const r = room();
     r.come("w");
-    r.core().delivered("b");
     r.core().cancelled("b");
     expect(r.core().end).toMatchObject({ result: "aborted", reason: "abort", by: "b" });
     expect(r.record.conduct).toEqual({});
     expect(r.core().takeFinished()).toBeNull();
+  });
+  it("the queue's Cancel after the code was delivered, never connected: their dodge, as a no-show is (Dec 3, the ranked audit's issue 2)", () => {
+    const r = room();
+    r.come("w");
+    r.core().delivered("b");
+    r.core().cancelled("b");
+    expect(r.record.conduct).toEqual({ b: "dodge" });
+    expect(r.core().takeFinished()).toMatchObject({ result: "aborted", reason: "abort", conduct: { b: "dodge" } });
   });
   it("the queue's Cancel from a player who saw the game is their own Abort or Resign: waiting, the versus moment and vote, after moves", () => {
     // Waiting: Black connected (and left again) before White came: Black's dodge.
