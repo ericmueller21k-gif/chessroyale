@@ -31612,6 +31612,14 @@ body:has(.lp) {
 .lp-foot a {
   color: inherit;
 }
+/* The sound credit (Eric, Dec 3): small, muted, plain, under the links. */
+.lp-credit {
+  max-width: 46ch;
+  margin: 6px auto 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fd-muted);
+}
 /* No boxes (Eric, Dec 3: "I don't even think white backgrounds are needed for any layout period, it would be cleaner ... keeping the tan
    background"): every section sits on the page's own ground, set apart by space, its heading and colored badge, and a thin rule. */
 .lp-points {

@@ -7,7 +7,7 @@ import { useMedia } from "../components/QuickChat.tsx";
 import { useTheme, type Theme } from "../theme.ts";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, FRONT_DOOR } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
-import { LANDING_SLIDES, type LandingSlide } from "../landing-slides.ts";
+import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slides.ts";
 
 /** The 50 v 50's numbers, from its settings. */
 const CROWD = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
@@ -248,6 +248,8 @@ export function LandingScreen({
       </div>
       <footer class="landing-foot lp-foot">
         <a href="/handbook">Handbook</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/copyright">Copyright</a>
+        {/* (Eric, Dec 3: a quiet line at the foot. True once every sound is our own: the sounds PR, claude/own-sounds-all.) */}
+        <p class="lp-credit">{SOUND_CREDIT}</p>
       </footer>
     </div>
   );

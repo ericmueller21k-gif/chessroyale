@@ -3,7 +3,7 @@ import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
 import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
-import { LANDING_SLIDES } from "../packages/app/src/landing-slides.ts";
+import { LANDING_SLIDES, SOUND_CREDIT } from "../packages/app/src/landing-slides.ts";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
@@ -207,6 +207,9 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   expect(col.off, "tablet: centered").toBeLessThanOrEqual(2);
   expect(col.across, "tablet: nothing sideways").toBeLessThanOrEqual(0);
   await page.setViewportSize(vp);
+  // The sound credit (Eric, Dec 3), word for word, the page's last line.
+  await expect(page.locator(".lp-foot .lp-credit")).toHaveText(SOUND_CREDIT);
+  expect(await page.evaluate(() => [...document.querySelectorAll(".lp-head, .lp-carousel, .lp-signin, .lp-chess, .lp-anticheat, .lp-rank")].every((e) => e.getBoundingClientRect().bottom <= document.querySelector(".lp-credit")!.getBoundingClientRect().top))).toBe(true);
   // The links at the foot: the Handbook, then the legal pages: its privacy policy (Dec 1).
   await expect(page.locator(".lp-foot").getByRole("link", { name: "Handbook" })).toHaveAttribute("href", "/handbook");
   await page.getByRole("link", { name: "Privacy" }).click();

@@ -50,3 +50,5 @@ export const LANDING_SLIDES: LandingSlide[] = [
   },
 ];
 
+/** Eric, Dec 3, word for word: the landing's last line. */
+export const SOUND_CREDIT = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
