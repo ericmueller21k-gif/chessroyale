@@ -12096,12 +12096,168 @@ button.fd-logo {
     }
   }
   /*
-   * A short card (under 200 px: a 360 × 640 phone's is about 75): the block is one row of 28 px, the flame and the count, then the 7
-   * days without their names (today's still ringed, its prize drawn), and your pawn steps aside for it (the director's call, Dec 3):
-   * your tag and "View profile" share the row under it.
+   * A short card (under 200 px: 375 × 667's is 95, 360 × 740's 139, 360 × 780's 179): the block keeps everything, smaller (the review of
+   * #1221, M3: Eric's "nothing hidden"). One row of 22 px holds the flame, the words and the ⓘ, with today's line at its right (the saved
+   * streak's on two small lines); under it the 7 days of 26 px with their names. 57 px in all. Your pawn, smaller, stands beside your tag
+   * in the room under it, and "View profile" stays in the card's bottom right.
    */
   @container fd-hero (max-height: 199px) {
     .fd-hero.has-streak .fd-streak {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: 22px var(--fd-streak-cell);
+      grid-template-areas: "head line" "row row";
+      column-gap: 8px;
+      row-gap: 3px;
+      padding: 6px 10px 0;
+      --fd-streak-cell: 26px;
+    }
+    .fd-hero.has-streak .fd-streak-head {
+      grid-area: head;
+      justify-content: flex-start;
+      gap: 6px;
+      height: 22px;
+    }
+    .fd-hero.has-streak .fd-streak-count.streak-fire {
+      gap: 4px;
+      font-size: 12px;
+    }
+    .fd-hero.has-streak .fd-streak-count svg {
+      width: 11px;
+      height: 15px;
+    }
+    .fd-hero.has-streak.fd-hero .fd-streak.off .fd-streak-days {
+      font-size: 11px;
+    }
+    .fd-hero.has-streak .fd-streak-info {
+      width: 14px;
+      height: 14px;
+    }
+    .fd-hero.has-streak .fd-streak-line {
+      grid-area: line;
+      justify-content: flex-end;
+      gap: 3px;
+      height: 22px;
+      font-size: 10px;
+      line-height: 11px;
+    }
+    .fd-hero.has-streak .fd-streak-art {
+      width: 14px;
+      height: 14px;
+    }
+    .fd-hero.has-streak .fd-streak-saved {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      text-align: right;
+      text-wrap: balance;
+    }
+    .fd-hero.has-streak .fd-streak-row {
+      grid-area: row;
+      gap: 3px;
+    }
+    .fd-hero.has-streak .fd-streak-day {
+      gap: 0;
+      border-radius: 7px;
+    }
+    .fd-hero.has-streak .fd-streak-label {
+      font-size: 8px;
+      line-height: 9px;
+    }
+    .fd-hero.has-streak .fd-streak-pic {
+      width: 14px;
+      height: 14px;
+    }
+    .fd-hero.has-streak .fd-streak-check {
+      right: -2px;
+      bottom: -2px;
+      width: 11px;
+      height: 11px;
+    }
+    /* (Your tag beside your pawn, centered in the room over "View profile", which sits at the card's bottom edge with its words at the foot
+       of its box; the icon at the tag's foot, so "LVL 12" over it clears the days. The pawn is at most 72 px, so a name of sixteen M's
+       shows whole on two lines from 360 px; on a narrower card it ends in "…" on its first. The row takes back the card's 10 px gap,
+       which a card's own query can't change.) */
+    .fd-hero.has-streak .fd-hero-in,
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
+      gap: 12px;
+      margin-top: -10px;
+      padding: 0 8px;
+    }
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
+      margin-bottom: 16px;
+    }
+    .fd-hero.has-streak .fd-hero-icon {
+      align-self: flex-end;
+    }
+    .fd-hero.has-streak .fd-pawn-hero {
+      flex: none;
+      align-self: center;
+      height: clamp(30px, calc(100cqh - 57px - 4px), 72px);
+    }
+    .fd-hero.has-streak .fd-hero-name {
+      -webkit-line-clamp: 2;
+    }
+    .fd-hero.has-streak .fd-hero-profile {
+      bottom: 0;
+      align-items: flex-end;
+      padding-bottom: 4px;
+    }
+  }
+  @container fd-hero (max-height: 199px) and (max-width: 299px) {
+    .fd-hero.has-streak .fd-hero-name {
+      -webkit-line-clamp: 1;
+    }
+  }
+  /* (Under 111 px (375 × 667's 95, 390 × 664's 93): the days are 24 px, so the room under the block is a row of 40 px: your pawn, then your
+     tag at its foot, clear of "View profile", its icon 30 px with "LVL 12" just above it, clear of the days.) */
+  @container fd-hero (max-height: 110px) {
+    .fd-hero.has-streak .fd-streak {
+      --fd-streak-cell: 24px;
+    }
+    .fd-hero.has-streak .fd-streak-pic {
+      width: 13px;
+      height: 13px;
+    }
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
+      align-self: flex-end;
+      margin-bottom: 0;
+    }
+    .fd-hero.has-streak .fd-hero-icon {
+      width: 30px;
+      height: 30px;
+      font-size: 24px;
+    }
+    .fd-hero.has-streak .fd-level {
+      bottom: calc(100% + 1px);
+      font-size: 8px;
+      line-height: 8px;
+    }
+    .fd-hero.has-streak .fd-hero-in,
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 0 112px 0 10px;
+    }
+    .fd-hero.has-streak .fd-pawn-hero {
+      height: calc(100cqh - 55px - 4px);
+    }
+    /* (One line of name in the 38 px row: a name too long for it ends in "…".) */
+    .fd-hero.has-streak .fd-hero-name {
+      -webkit-line-clamp: 1;
+    }
+  }
+  /*
+   * A very short card (under 90 px: 360 × 640's is 73), where the block above and your tag don't both fit: one row of 28 px, the flame
+   * and the words, then the 7 days without their names (today's still ringed, its prize drawn). Today's line, the names, the ⓘ and your
+   * pawn don't fit here (they need about 95 px): the director's call, Dec 3, kept for this size only, which the review of #1221 (M3)
+   * takes to Eric. Your tag and "View profile" share the row under it.
+   */
+  @container fd-hero (max-height: 89px) {
+    .fd-hero.has-streak .fd-streak {
+      display: flex;
       flex-direction: row;
       align-items: center;
       gap: 8px;
@@ -12112,19 +12268,23 @@ button.fd-logo {
       flex: none;
       height: 28px;
     }
+    .fd-hero.has-streak .fd-streak-count.streak-fire,
+    .fd-hero.has-streak.fd-hero .fd-streak.off .fd-streak-days {
+      font-size: 10px;
+    }
     .fd-hero.has-streak .fd-streak-line,
     .fd-hero.has-streak .fd-streak-info,
-    .fd-hero.has-streak .fd-streak-label,
-    .fd-hero.has-streak .fd-streak-long {
+    .fd-hero.has-streak .fd-streak-label {
       display: none;
     }
     .fd-hero.has-streak .fd-streak-row {
       flex: 1;
-      gap: 4px;
+      min-width: 0;
+      gap: 3px;
     }
     .fd-hero.has-streak .fd-streak-pic {
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
     }
     .fd-hero.has-streak .fd-streak-check {
       width: 12px;
@@ -12133,14 +12293,9 @@ button.fd-logo {
     .fd-hero.has-streak .fd-pawn-hero {
       display: none;
     }
-    /* (Your tag keeps clear of "View profile" in the card's bottom right: a name on three lines never runs under it.) */
     .fd-hero.has-streak .fd-hero-in,
     .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
-      justify-content: flex-start;
-      padding: 4px 124px 6px 12px;
-    }
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
-      margin-bottom: 0;
+      padding: 0 124px 0 12px;
     }
   }
 }
