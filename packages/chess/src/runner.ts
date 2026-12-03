@@ -2,6 +2,9 @@ import {
   alivePlayers,
   isTeamMatch,
   openingPlies,
+  CROWD_MIDGAME,
+  CROWD_START,
+  type MidgameVoteId,
   allowedMs,
   applyRound,
   startBanks,
@@ -676,6 +679,80 @@ export class MatchRunner {
     if (patch.timeBankSeconds !== undefined) this.state = startBanks(this.state, this.settings);
     // (The start vote: the board set up afresh from the start that won, before move 1.)
     if (patch.crowdStart !== undefined) this.setUpStart();
+  }
+
+  /**
+   * The 50 v 50's votes during the game (CROWD_MIDGAME; their words: midgameVote in votes.ts): the winning option's change, made now,
+   * and the settings it changed (the lobby keeps them and sends them with the vote's result, so every app agrees). Continue and
+   * Same time change nothing.
+   */
+  applyMidgame(vote: MidgameVoteId, option: string): Partial<Settings> {
+    if (vote === "restart") return option === "random" || option === "restart" ? this.restartGame(option) : {};
+    if (option === "double") return this.doubleClock();
+    if (option === "extra") return this.grantExtraTime();
+    return {};
+  }
+
+  /**
+   * "Play on or start over?": a new game on the board (a new generation, so every device replays it from its start). Restart: this
+   * game's own start (the usual position, the same Freestyle shuffle or the same opening, played out again). Random opening: a new
+   * balanced named opening, `CROWD_START.randomOpeningMoves` a side in, never one this match has had (a Freestyle game: a new
+   * shuffle). The cuts stay at their move numbers on the new board (crowdStageFrom: this stage counts from its start), so the
+   * opening allowance applies again by itself; scores, streaks, power-ups and misses stay; every bank refills, as at move 1.
+   */
+  private restartGame(kind: "random" | "restart"): Partial<Settings> {
+    const id = this.state.boards[0]!;
+    const old = this.boards.get(id)!;
+    const generation = old.generation + 1;
+    const freestyle = old.opening.id === FREESTYLE_OPENING.id;
+    if (kind === "restart") {
+      const start = baseAt(0, old.bases).fen;
+      this.boards.set(id, freestyle ? freestyleBoard(id, start, generation) : newBoard(id, old.opening, old.openingPlies, generation));
+    } else if (freestyle) {
+      // (Another shuffle than this one: a second draw in the rare case the first is the same.)
+      const first = freestyleStart(this.opts.rng).fen;
+      this.boards.set(id, freestyleBoard(id, first === baseAt(0, old.bases).fen ? freestyleStart(this.opts.rng).fen : first, generation));
+    } else {
+      const plies = 2 * CROWD_START.randomOpeningMoves;
+      const [opening] = pickOpenings(this.opts.rng, this.opts.library, { classic: 1, unusual: 0 }, plies, this.settings.openingBalance, this.usedFamilies);
+      const chosen = opening ?? this.opts.library.find((o) => o.id !== old.opening.id && o.expected[plies] !== undefined && !startsInCheck(o, plies)) ?? this.opts.library[0]!;
+      this.usedFamilies.add(chosen.family);
+      this.boards.set(id, newBoard(id, chosen, plies, generation));
+    }
+    const patch: Partial<Settings> = { crowdStageFrom: { stage: this.state.stage, move: Math.floor(this.boards.get(id)!.openingPlies / 2) } };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    const bank = this.settings.timeBankSeconds * 1000;
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: bank } : p)) };
+    return patch;
+  }
+
+  /** Double time: from here on every clock is doubled (the move's limit, the seconds added each move, every bank), never less. */
+  private doubleClock(): Partial<Settings> {
+    const by = (this.settings.crowdMidgame ?? CROWD_MIDGAME).doubleBy;
+    const patch: Partial<Settings> = { moveClockSeconds: this.settings.moveClockSeconds * by, timeIncrementSeconds: this.settings.timeIncrementSeconds * by, moveClockSteps: [] };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: p.bankMs * by } : p)) };
+    return patch;
+  }
+
+  /** Extra time: each player still in gets their extra 30 s (CROWD_MIDGAME.extraTimes; extraTimeAt says when one starts). */
+  private grantExtraTime(): Partial<Settings> {
+    const n = (this.settings.crowdMidgame ?? CROWD_MIDGAME).extraTimes;
+    const patch: Partial<Settings> = { crowdExtraTime: true };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, extraTimes: n } : p)) };
+    return patch;
+  }
+
+  /** A player's extra 30 s left (none unless the time vote's Extra time won). */
+  extraTimesLeft(id: string): number {
+    return this.settings.crowdExtraTime ? (this.state.players.find((p) => p.id === id)?.extraTimes ?? 0) : 0;
+  }
+
+  /** The extra time each player started on this move (the lobby's round, solo's), spent. */
+  spendExtraTimes(used: Readonly<Record<string, number>>): void {
+    if (!Object.keys(used).length) return;
+    this.state = { ...this.state, players: this.state.players.map((p) => (used[p.id] ? { ...p, extraTimes: Math.max(0, (p.extraTimes ?? 0) - used[p.id]!) } : p)) };
   }
 
   private replaceBoard(id: number): void {
