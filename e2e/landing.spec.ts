@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { AGE_STEP_LINE, GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { AGE_STEP_LINE, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
@@ -347,6 +347,25 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
     await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
     expect(await boxes(page), `${size.width}: Sign up`).toEqual(before);
   }
+});
+
+test("a long code (the review of #1193: past the address's wrong codes for the day): the field asks for it and takes it pasted, dash and all", { tag: "@phone-only" }, async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true, long: true } }));
+  const checks: unknown[] = [];
+  await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work." } })));
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const field = page.getByLabel(`${SIGN_IN.longLength}-character code`);
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await field.focus();
+  await page.keyboard.insertText("abcde");
+  await expect(signIn).toBeDisabled();
+  await page.keyboard.insertText("-fghjk");
+  await expect(field).toHaveValue("ABCDEFGHJK");
+  await signIn.click();
+  await expect.poll(() => checks).toEqual([{ email: "ivy@example.com", code: "ABCDEFGHJK" }]);
 });
 
 test("the email boxes (Dec 2): Sign up's under its ways in, and the age question's when a new account signs in from Sign in; the first ticked only in the US; sent with the code's check", { tag: "@phone-only" }, async ({ page }) => {
