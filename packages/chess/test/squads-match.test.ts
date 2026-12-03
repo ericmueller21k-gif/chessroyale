@@ -120,7 +120,7 @@ describe("Squads boards", () => {
       let b = newSquadsBoard(0, { fen: START_FEN, openingId: null }, 0);
       while (!b.result && b.moves.length < 300) {
         const legal = squadsLegalMoves(b.fen);
-        // The guard on chess.js's internals: the same moves, in the same order, as the public API.
+        // (The same moves, in the same order, as legalMoves; rules.test.ts holds both to chess.js's public API.)
         if (b.moves.length % 3 === 0) expect(legal).toEqual(legalMoves(b.fen));
         const move = legal[Math.floor(rng() * legal.length)]!;
         if (b.moves.length % 7 === 0) expect(allowsMateInOne(b.fen, move)).toBe(allowsMateInOneSlow(b.fen, move));
