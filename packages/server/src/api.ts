@@ -34,6 +34,7 @@ import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayM
 import {
   checkName,
   buyItem,
+  buyKey,
   cleanEmail,
   createGuest,
   createSession,
@@ -805,7 +806,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
-  if ((path === "/api/shop/buy" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
+  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
     return pausedResponse("shop");
   // POST /api/shop/claw {boss, request, seed?}: Boingo's claw machine (Nov 6; claw.ts, playClaw): one of the boss's tokens in, and a
   // chance (CLAW.winChance) at its Boss Crate, into your inventory unopened. The server rolls it now, in one transaction with the
@@ -826,6 +827,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await request.json().catch(() => ({}))) as { crate?: unknown; way?: unknown; request?: unknown };
     const r = await buyBossCrate(sql, current.id, b?.crate, b?.way, now, admin, requestId(b?.request));
     return r.ok ? json(r) : json({ message: r.message }, 400);
+  }
+  // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
+  // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
+  if (path === "/api/shop/key" && request.method === "POST") {
+    const b = (await request.json().catch(() => ({}))) as { request?: unknown };
+    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
+    return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
   }
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {
     const { item } = (await request.json().catch(() => ({}))) as { item?: unknown };

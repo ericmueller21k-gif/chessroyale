@@ -10,6 +10,7 @@ import {
   FISCHER,
   XP,
   everyLevel,
+  keyPrice,
   levelOf,
   ITEM_COLORS,
   GOD_KING_SHOP,
@@ -768,7 +769,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
         ? crate.id === MYTHIC_CRATE.id
           ? "You have none. None can be earned yet: it will come with the shop's bundles."
           : "You have none. Leveling up and the daily reward give you crates."
-        : `You need a crate key to open one: ${everyLevel(XP.levelRewardEvery)} gives you one.`;
+        : `You need a crate key to open one. ${everyLevel(XP.levelRewardEvery).replace(/^e/, "E")} gives you one, and the Shop sells them for ${keyPrice()} coins.`;
   const [opening, setOpening] = useState(!!resume);
   // The pop-up a tap on the crate's art asks first (Open this crate?), shown only when the crate can open.
   const [askOpen, setAskOpen] = useState(false);

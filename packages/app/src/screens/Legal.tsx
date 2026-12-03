@@ -494,7 +494,7 @@ export function Terms() {
         <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
         <li>
           Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by
-          playing or bought with coins. Crate keys and crates aren't on sale yet.
+          playing or bought with coins. Crate keys are sold for coins in the Shop. Crates aren't on sale yet.
         </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>
