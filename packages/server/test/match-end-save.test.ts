@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, MATCH_SAVE, RAID_SETTINGS, mulberry32, type Settings 
 import { legalMoves, type BoardScore, type ServerMessage } from "@chessroyale/chess";
 import { grantWelcomeCrate } from "../src/welcome.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { emptyStats } from "../src/judges.ts";
 import { library } from "./lobby-fixture.ts";
 import { createGuest, d1Sql, ensureSchema, recordResult, signInWithIdentity } from "../src/accounts.ts";
 import { opsStats } from "../src/ops.ts";
@@ -191,6 +192,25 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     expect(w.rec.saveQueue).toHaveLength(10);
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     expect({ results: w.count("results"), fair: w.count("fairplay_matches"), ledger: w.count("ledger") }).toEqual(rows);
+  }, 60_000);
+
+  it("a judge's strikes go on its account's fair-play record with the results: a watch case by \"judges\", once (the outside review of Dec 3, issue 3)", async () => {
+    const w = await world(3);
+    const [judge, other] = w.ids as [string, string];
+    w.rec.judges = { devices: { [judge]: { nps: 250_000, strikes: 1, jobs: 4, answered: 4, why: ["failed audit on 1-3-12/0: the agreed numbers 61.0 points off the engine server's"] } }, stats: emptyStats() };
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    const caseOf = (uid: string) => w.db.prepare("SELECT status FROM fairplay_cases WHERE user_id = ?").get(uid) as { status: string } | undefined;
+    const lines = (uid: string) => w.db.prepare("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? AND by = 'judges'").all(uid) as { action: string; reason: string }[];
+    expect(caseOf(w.rec.accounts![judge]!)?.status).toBe("watch");
+    expect(lines(w.rec.accounts![judge]!)).toEqual([{ action: "watch", by: "judges", reason: expect.stringContaining("failed audit on 1-3-12/0") }]);
+    expect(caseOf(w.rec.accounts![other]!)).toBeUndefined();
+    // Written again (a restart before `resultsSaved` was stored): no second line.
+    w.rec.resultsSaved = false;
+    w.rec.saveQueue = [];
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    expect(lines(w.rec.accounts![judge]!)).toHaveLength(1);
   }, 60_000);
 
   it("a match that rested on one device's word (unvouched) writes its results but no fair-play rows (the review of #611, m4)", async () => {

@@ -3651,7 +3651,7 @@ export interface JudgeConfig {
   blameMargin: number;
   soloBlame: number;
   strikes: number;
-  spotCheckShare: number;
+  auditShare: number;
   graceMs: number;
   graceFactor: number;
   speedWeight: number;
@@ -3661,6 +3661,8 @@ export interface JudgeConfig {
   pairClassShare: number;
   benchNodes: number;
   defaultNps: number;
+  speedSamples: number;
+  jobNodes: number;
   deepOnDevices: boolean;
   deepNodes: number;
   deepWindowMs: number;
@@ -3692,24 +3694,32 @@ export const JUDGES: JudgeConfig = {
    * reports/judge-determinism.md), so only a gross lie is caught this way.
    */
   soloBlame: 50,
-  /** Strikes before a device is given no more jobs this match. */
+  /**
+   * Strikes before a device is given no more jobs this match. Each strike also goes on the account's fair-play record with the match's
+   * results: a watch case, a person to look (lobby-do.ts writeResult; the outside review of Dec 3, issue 3).
+   */
   strikes: 2,
   /**
-   * Share of jobs answered by one judge only, the other gone without answering (dropped, timed out), that the engine
-   * server checks afterwards. (A late judge's answer is compared with the one used when it comes, instead.)
+   * The audit (the outside review of Dec 3, issue 2: two accounts on the same modified app always agree): this share of the jobs two
+   * devices settled together (agreed, or two of three) in a public match goes to the engine server too, and the round waits for it. Its
+   * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
+   * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
+   * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
    */
-  spotCheckShare: 0.25,
+  auditShare: 0.2,
   /**
    * After the first judge answers, how long the lobby waits for the second (ms), at least, or this fraction of the
-   * time the first took, whichever is longer, before using the first answer alone (so a round is never held up by a
-   * slow phone). The late answer is still compared when it comes, for blame (the scores used stand).
+   * time the first took, whichever is longer. Then the first answer goes to the engine server, and the late answer can
+   * still settle it first by matching it (one device's word never stands on its own: the outside review of Dec 3, issue 3);
+   * with no engine server it's used alone and the match pays as a solo game (`unvouched`).
    */
   graceMs: 150,
   graceFactor: 0.25,
   /**
-   * Choosing judges: weight = (nodes per second) ^ speedWeight, so a computer judges more often than a phone. 2 (was 3,
-   * then 1): the speed is the device's own word until it's measured, so the cap below keeps what a claim buys small,
-   * while computers still mostly judge with computers (2026-11-10-judge-pairing.md).
+   * Choosing judges: weight = (nodes per second) ^ speedWeight, so a faster device judges more often. The speed is the lobby's own
+   * measure of the device's time on its jobs (`speedSamples`, `jobNodes`), never the device's word (the outside review of Dec 3:
+   * claiming the top speed got a pair drawn together 36% of the time among 8 phones); a device that hasn't answered a job yet counts as
+   * `defaultNps`. 2 (was 3, then 1): 2026-11-10-judge-pairing.md.
    */
   speedWeight: 2,
   /** The fastest a device's claimed speed counts (nodes/s; a fast desktop's real engine is about 2 to 3 million). */
@@ -3730,8 +3740,16 @@ export const JUDGES: JudgeConfig = {
   pairClassShare: 0.1,
   /** A device's speed check on joining: one search of this many nodes, timed. */
   benchNodes: 150_000,
-  /** A device that hasn't reported its speed yet counts as this fast (nodes/s): a typical phone. */
+  /** A device whose time on jobs isn't measured yet counts as this fast (nodes/s): a typical phone. */
   defaultNps: 250_000,
+  /** A device's measured speed: the median of its last this many answer times (a job sent to its answer). */
+  speedSamples: 7,
+  /**
+   * The work a job's answer takes, in nodes, to turn an answer time into a speed: about one search at engineNodes (the top-moves
+   * search runs while players think, from the prefetch; what's left is the search over picks outside it). Only the ratio between
+   * devices matters for the draw.
+   */
+  jobNodes: 250_000,
   /**
    * Deep checks on players' computers (DECISIONS.md, "Deep checks on players' computers"): with two capable devices
    * judging a board, they re-check its close calls themselves, and the engine server is asked only when they
@@ -4824,6 +4842,13 @@ export const ENGINE_SERVER = {
   perAccountDaily: 200,
   soloDailySearches: 1000,
   soloShare: 1 / 3,
+  /**
+   * The judges' audits (JUDGES.auditShare; the outside review of Dec 3): at most this many a day, never more than `auditShare` of the day's
+   * ENGINE_DAILY_SEARCHES, so verdicts and re-checks always keep the rest (about 30 cents a day at most). Past it, the day's audits stop
+   * and the agreed numbers stand, as before the audit.
+   */
+  auditDailySearches: 1000,
+  auditShare: 1 / 3,
   /**
    * A search group's second try (a container still waking, serverAllMovesAt) goes only with at least this much of the try's time
    * left. A timeout can fire a moment before the clock reads the deadline; without this it sent a pointless 1 ms search (Nov 14).

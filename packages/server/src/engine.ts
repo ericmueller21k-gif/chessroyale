@@ -38,12 +38,16 @@ let tableReady = false;
  * (ENGINE_SERVER.soloDailySearches, the row "<day>:solo") and the day's budget, so however busy solo is, matches always keep the
  * rest of the day (the outside review of Nov 10, finding 4). His are never refused (they're bounded by the fights, and a refusal
  * would end a fight with no result: the review of #683, M2): each position is counted on his own row alone ("<day>:recluse", the
- * health view), never the day's budget, so the judges can't starve him and he can't starve them.
+ * health view), never the day's budget, so the judges can't starve him and he can't starve them. The judges' audits ("audit": a share of
+ * agreed jobs in public matches) are counted as solo's are, on their own row ("<day>:audit", ENGINE_SERVER.auditDailySearches and
+ * auditShare) and the day's (the outside review of Dec 3).
  */
-export type EnginePool = "match" | "solo" | "recluse";
+export type EnginePool = "match" | "solo" | "recluse" | "audit";
 
 /** Solo's share of a day's `cap`: ENGINE_SERVER.soloDailySearches, and never more than `soloShare` of it (a lowered cap, staging). */
 export const soloCap = (cap: number): number => Math.min(ENGINE_SERVER.soloDailySearches, Math.floor(cap * ENGINE_SERVER.soloShare));
+/** The judges' audits' share of a day's `cap`, as solo's: ENGINE_SERVER.auditDailySearches, never more than `auditShare` of it. */
+export const auditCap = (cap: number): number => Math.min(ENGINE_SERVER.auditDailySearches, Math.floor(cap * ENGINE_SERVER.auditShare));
 
 /** Today's day (UTC), the key of the day's rows in engine_usage. */
 const today = () => new Date().toISOString().slice(0, 10);
@@ -75,6 +79,7 @@ async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<b
     }
     const cap = Number(env.ENGINE_DAILY_SEARCHES ?? 3000);
     if (pool === "solo" && ((await bump(env, `${day}:solo`)) ?? Infinity) > soloCap(cap)) return false;
+    if (pool === "audit" && ((await bump(env, `${day}:audit`)) ?? Infinity) > auditCap(cap)) return false;
     return ((await bump(env, day)) ?? 0) <= cap;
   } catch {
     return pool === "recluse";

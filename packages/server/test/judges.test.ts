@@ -280,9 +280,9 @@ describe("many judges: the lobby", () => {
     expect(rev.expectedAfter[worst]).toBeCloseTo(truth(job.fen, worst), 9);
   });
 
-  it("a late judge: the first answer is used after the grace time; the late answer is still compared, and a judge that never answers brings a spot check now and then", async () => {
+  it("a late judge (the outside review of Dec 3, issue 3): after the grace the first answer goes to the engine server; the late answer can still settle it first; else the server's numbers score it", async () => {
     // (No cut for a while: the people's first picks mustn't put them out before their next turn.)
-    const L = setup({ server: true, judges: { spotCheckShare: 1, graceMs: 300, graceFactor: 0.5 }, settings: { firstStageRounds: 20 } });
+    const L = setup({ server: true, judges: { graceMs: 300, graceFactor: 0.5 }, settings: { firstStageRounds: 20 } });
     L.begin(4);
     L.pickAll(4);
     const [first, late] = L.judgesOf() as [string, string];
@@ -291,49 +291,72 @@ describe("many judges: the lobby", () => {
     expect(L.core.record.phase).toBe("scoring");
     // Grace: the longer of 300 ms and half the first's time (500 ms).
     L.advance(450);
-    expect(L.core.record.phase).toBe("scoring");
+    expect(L.serverAsks.some((r) => r.id.startsWith("lone:"))).toBe(false);
     L.advance(100);
-    L.serve(); // (any re-check of close calls)
-    expect(L.core.record.phase).toBe("reveal");
-    expect(L.core.record.judges!.stats).toMatchObject({ single: 1, serverSpot: 0 });
-    // The late answer arrives after all: compared (it agrees), and the reveal stands.
+    // One answer never stands on its own: the engine server is asked, and the round waits.
+    expect(L.serverAsks.some((r) => r.id.startsWith("lone:"))).toBe(true);
+    expect(L.core.record.phase).toBe("scoring");
+    // The late answer comes before the server's: the two agree, and settle it as two answers do.
     expect(await L.answer(late)).toBe(1);
-    expect(L.core.record.judges!.stats.lateAgreed).toBe(1);
+    L.serve(); // (the lone check's answer, now ignored, and any re-check of close calls)
     expect(L.core.record.phase).toBe("reveal");
-    // The people's next turn: the late judge drops out without answering: a spot check (share 1 here) on the one answer used.
+    expect(L.core.record.judges!.stats).toMatchObject({ serverLone: 1, agreed: 1, single: 0, serverVerdict: 0 });
+    expect(L.core.record.unvouched).toBeUndefined();
+    // The people's next turn: the late judge never answers: the engine server's numbers score the job, and nothing rests on one device.
     await L.nextTurn();
     L.pickAll(4);
     const [f2, l2] = L.judgesOf() as [string, string];
+    const job = L.last(f2, "judge")!.jobs[0]!;
     L.advance(1000);
     await L.answer(f2);
     L.advance(600);
+    expect(L.core.record.phase).toBe("scoring");
     L.serve();
-    expect(L.serverAsks.some((r) => r.id.startsWith("spot:"))).toBe(false);
+    expect(L.core.record.phase).toBe("reveal");
+    const rev = L.last(f2, "reveal")!;
+    for (const m of job.picks) expect(rev.expectedAfter[m]).toBeCloseTo(deep(job.fen, [m])[0]!.expected, 9);
+    expect(L.core.record.judges!.stats).toMatchObject({ serverLone: 2, single: 0 });
     L.core.disconnect(l2);
-    expect(L.serverAsks.some((r) => r.id.startsWith("spot:"))).toBe(true);
-    L.serve();
-    expect(L.core.record.judges!.stats.serverSpot).toBe(1);
+    expect(L.core.record.unvouched).toBeUndefined();
   });
 
-  it("a cheater whose honest partner was late is caught when the late answer comes", async () => {
-    const L = setup({ server: true, judges: { spotCheckShare: 0 } });
+  it("a late judge with no engine server: the first answer is used alone, and the match pays as a solo game (engine.md's promise)", async () => {
+    const L = setup({ server: false, judges: { graceMs: 300, graceFactor: 0.5 } });
+    L.begin(3);
+    L.pickAll(3);
+    const [first] = L.judgesOf() as [string, string];
+    L.advance(1000);
+    await L.answer(first);
+    L.advance(600);
+    expect(L.core.record.phase).toBe("reveal");
+    expect(L.core.record.judges!.stats).toMatchObject({ single: 1, serverLone: 0 });
+    expect(L.core.record.unvouched).toMatch(/alone/);
+  });
+
+  it("a cheater whose honest partner was late: its lie never scores the job (the outside review's issue 3), and it's caught when the late answer comes", async () => {
+    const L = setup({ server: true });
     L.begin(3);
     L.pickAll(3);
     const [liar, honestOne] = L.judgesOf() as [string, string];
     const job = L.last(liar, "judge")!.jobs[0]!;
-    // The liar lifts the worst pick to the best.
+    // The liar lifts the worst pick to the best, answering at once.
     const worst = [...job.picks].sort((x, y) => truth(job.fen, x) - truth(job.fen, y))[0]!;
     await L.answer(liar, cheat(worst));
     L.advance(5000);
-    L.serve(); // (any re-check of close calls)
+    L.serve(); // (the engine server scores it from the one answer)
     expect(L.core.record.phase).not.toBe("scoring");
+    const rev = L.last(liar, "reveal")!;
+    // The server's number for the worst pick, never the liar's (its true loss stands).
+    expect(rev.expectedAfter[worst]).toBeCloseTo(deep(job.fen, [worst])[0]!.expected, 9);
     await L.answer(honestOne);
     expect(L.core.record.judges!.stats.lateDisagreed).toBe(1);
     // The third device's second opinion, and the server, settle the blame.
     for (const id of ["p1", "p2", "p3"]) await L.answer(id);
     L.serve();
-    expect(L.core.record.judges!.devices[liar]!.strikes).toBe(1);
+    expect(L.core.record.judges!.devices[liar]!.strikes).toBeGreaterThanOrEqual(1);
     expect(L.core.record.judges!.devices[honestOne]!.strikes).toBe(0);
+    // Each strike goes on the account's record with the match's results: kept here with why.
+    expect(L.core.record.judges!.devices[liar]!.why?.length).toBe(L.core.record.judges!.devices[liar]!.strikes);
   });
 
   it("a device with a strike is never trusted alone: the job waits for its partner; a benched host stops hosting", async () => {

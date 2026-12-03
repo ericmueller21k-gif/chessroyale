@@ -1338,9 +1338,10 @@ describe("Sawyer online", () => {
     expect(both.loss.p2).toBeCloseTo(10, 6);
     expect(both.asked.map((q) => q.moves)).toEqual([[QUIETM, OTHER]]);
     expect(both.strikes).toEqual(noStrikes);
-    // A lone judge (its partner silent): its look is one device's word, which nothing can check: plain chess (the fork the best).
+    // A lone judge (its partner silent): its look is one device's word, which nothing can check: plain chess (the fork the best). Since
+    // Dec 3 its answer goes to the engine server, which scores the job as a verdict does (the outside review's issue 3): plain chess too.
     const lone = await turn(["honest", "silent"]);
-    expect(lone.how).toEqual(["single"]);
+    expect(lone.how).toEqual(["verdict"]);
     expect(lone.loss.p1).toBe(0);
     expect(lone.loss.p2).toBeCloseTo(40, 6);
     // Two devices only, one lying about the look (the fork at 0.95 after the swap): the engine server's verdict, plain chess's, and the

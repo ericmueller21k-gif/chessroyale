@@ -15,7 +15,7 @@ import { SERVER_RECHECK_NODES, countRecluseNoResult, serverAllMovesAt, serverRec
 import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
-import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay } from "./fairplay.ts";
+import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
 import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
@@ -356,11 +356,14 @@ export class Lobby extends DurableObject<Env> {
     else await this.ctx.storage.deleteAlarm();
   }
 
-  /** One deep search for the judges (a verdict, a re-check, a spot check); its answer goes back to the lobby. */
+  /**
+   * One deep search for the judges (a verdict, a re-check, an audit, a check after the fact); its answer goes back to the lobby. An audit
+   * on the audits' own share of the day's searches (engine.ts auditCap).
+   */
   private async serve(req: ServerScoreRequest) {
     const nodes = Math.max(400_000, Math.round(SERVER_RECHECK_NODES / Math.max(1, req.boards)));
     const t = Date.now();
-    const moves = await serverScoreAt(this.env, req.fen, req.moves, nodes).catch(() => null);
+    const moves = await serverScoreAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match").catch(() => null);
     console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
     if (!this.record) return;
     const core = this.core(this.record.code);
@@ -1018,6 +1021,10 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (A match that rested on one device's word (unvouched) builds no fair-play case: its numbers are that device's alone.)
   const moves = rec.unvouched ? [] : (rec.fair?.[p.playerId] ?? []);
   if (moves.length) await soft("fairPlay", recordFairPlay(c.sql, p.userId, { lobby: rec.code, mode: c.mode, moves, since }, p.at, c.mail), null);
+  // Their strikes as a judge (a failed audit, an answer alone far off the engine server's, …) on their fair-play record: a watch case
+  // (the outside review of Dec 3, issue 3). Once per match.
+  const strikes = rec.judges?.devices[p.playerId]?.why;
+  if (strikes?.length) await soft("judgeStrikes", recordJudgeStrikes(c.sql, p.userId, `${rec.code}:${since}`, strikes, p.at), undefined);
   // (No result (the Hidden Boss's phase 2 couldn't go on: his move never came from the engine server): fair play from before it, and
   // nothing else: no XP, no result row (no win or loss, no rank), no Welcome Crate, no token. Eric, Nov 13: "nothing counts".)
   if (p.result.noResult) return;

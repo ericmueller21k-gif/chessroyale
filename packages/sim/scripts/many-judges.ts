@@ -467,6 +467,9 @@ async function playMatch(sc: Scenario, seed: number, mode: Mode, honest: Honest,
     core.message(id, { t: "speed", nps: CHEATS.includes(d.kind) ? 3_000_000 : d.nps });
   }
   core.message("p1", { t: "start" });
+  // (A public 50 v 50, as PLAY's, once it has begun: a share of its agreed jobs is audited on the engine server too, JUDGES.auditShare;
+  // Dec 3. Set on the record: the queue's own start isn't what's measured.)
+  core.record.auto = { fillAt: null };
   let guard = 0;
   while (!finished && guard++ < 200_000) {
     const alarm = core.nextAlarm;
