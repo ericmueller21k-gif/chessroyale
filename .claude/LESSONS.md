@@ -420,6 +420,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `e2e/helpers.ts` (win, loss or draw, through the battle's real end); only a test of playing a battle plays it to its end. A spec that
     plays real moves to reach a screen assumes how long the battle lasts, and any engine or boss change ends it a move early or late.
   - A test of playing that needs the battle to last N moves plays strong moves (the engine's best, as xp.spec's `playOwnMoves`), not quiet ones.
+  - In a raid with bots, their votes pick the crowd's move, so no pick of the test's keeps the battle going. A test that needs the battle to
+    reach a move plays another battle when one ends first (grex.spec's char test, Dec 3).
 
 - **A trigger pulled into a Slam already on its way** (Nov 21, [story](../docs/history/lessons.md#a-trigger-pulled-into-a-slam-already-on-its-way-nov-21-2026)):
   - A test that pulls the test trigger (`triggerUltimate`) states that it took (`powers.ultNext`): it's refused while an ultimate is
@@ -563,3 +565,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   (`getBoundingClientRect`) inside a scrolled element is moved by the scroll. A size or padding worked out from it, and written back into
   that scroller, chases the player's scroll at every render. Measure the laid-out place (add `scrollTop`), or put the scroll inside the box
   you measure; check any measured layout scrolled, not only at rest.
+- **A pick at the clock's edge waits for the game's moment, not the screen's** (Dec 3, [story](../docs/history/lessons.md#a-pick-inside-the-late-pick-grace-dec-3-2026)):
+  the game takes a pick up to `lateGraceMs` (300 ms) past a deadline as made in time, so what starts at the deadline on screen (an amber
+  clock, Extra time) starts for the game only that much later. A test that needs the later state waits in the page for
+  `Date.now() > deadline + lateGraceMs` before it acts.
