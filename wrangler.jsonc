@@ -17,7 +17,7 @@
     "not_found_handling": "single-page-application",
     // (Every /admin/* path reaches the Worker first; index.ts's own list of admin pages decides which are its, the rest are the app's, so
     // a new admin page needs only that list: the Payments tab, Dec 2, was served the app until it was added here too.)
-    "run_worker_first": ["/api/*", "/admin/*", "/sounds/colosseum/ambient.mp3"]
+    "run_worker_first": ["/api/*", "/admin/*"]
   },
   "durable_objects": {
     "bindings": [

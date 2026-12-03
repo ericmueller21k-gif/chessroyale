@@ -11,9 +11,8 @@
  * the pixel set; ten draw calls), 3D (eight) or 2D (three); nothing allocated a frame, the crowd still but for its jump (a
  * queen taken). No WebGL 2: a still of the stands in its place, everything else the same.
  *
- * Sound: Eric's hour of arena ambience (ambient.ts), streamed while the gear's "Ambient crowd noise" is Normal or Low; each
- * floor move's piece sound, as a played game's; a crowd's cheer with the jump when a queen is taken (those two under the
- * game's Sound, not the ambient's level).
+ * Sound: each floor move's piece sound, as a played game's, under the game's Sound. The arena has no crowd noise (Eric, Dec 3:
+ * docs/decisions/2026-12-03-no-colosseum-crowd.md).
  *
  * Test hooks (e2e, with the test switches on): `window.__colosseum` (`state()`, `seat(i)`, `flag()`, `jump()`, `sample()`,
  * `pieces(style)`, `freeze()`, and for stills `lens(view)` and `place(pieces)`), and `?fast` makes the bots move at once and
@@ -28,7 +27,6 @@ import { play, type SoundName } from "../sound.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { COLISEUM_PLACE, isSprite } from "../town/world.ts";
 import { BLACK_VIEW, BOARD, SEAT_VIEWS, project, squareXZ, VIEWS, otherSeat, railPitch, seats, turnLimits, viewFor, viewsFor, type View } from "./arena.ts";
-import { AMBIENT_LEVELS, AMBIENT_LEVEL_NAME, Ambient, ambientLevelOf, type AmbientLevel } from "./ambient.ts";
 import { ArenaGL, PIECE_STYLES, PIECE_STYLE_NAME, SLIDE_S, buildCrowd, pieceStyleOf, type FloorPiece, type PieceStyle } from "./arena-gl.ts";
 import { PIECE_URL, RAIL, crowdArt, propArt, railingArt, sceneArt } from "./art.ts";
 import { floorEngine, type FloorEngine } from "./floor-engine.ts";
@@ -38,8 +36,6 @@ import "./colosseum.css";
 import { chunk } from "../stale.ts";
 import { media } from "../media";
 
-/** Ambient crowd noise (ambient.ts: Eric's arena ambience, streamed): Normal, Low or Off, remembered on this device; Normal by default. */
-const AMBIENT_KEY = "colosseum-ambient";
 /**
  * The gear's Pieces (Nov 1; it replaces Oct 30's "3D pieces" on/off, Eric: "a toggle … for 3D vs 2D pieces players can
  * choose"): Pixel (the default), 3D or 2D, remembered on this device. Anyone who had "3D pieces" on keeps 3D.
@@ -64,13 +60,6 @@ export const colosseumAnimations = (): boolean => {
     return localStorage.getItem(ANIM_KEY) === "1";
   } catch {
     return false;
-  }
-};
-const ambientLevel = (): AmbientLevel => {
-  try {
-    return ambientLevelOf(localStorage.getItem(AMBIENT_KEY));
-  } catch {
-    return "normal";
   }
 };
 
@@ -122,17 +111,6 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
   const frozenAt = useRef<number | null>(null);
   const [portraits, setPortraits] = useState<Map<number, string>>(new Map());
   const [viewers, setViewers] = useState(() => seats().length);
-  const [ambient, setAmbient] = useState(ambientLevel);
-  const ambience = useRef<Ambient | null>(null);
-  // The ambience while this screen is open (it waits for a tap if the browser won't start it).
-  useEffect(() => {
-    const a = new Ambient(ambientLevel());
-    ambience.current = a;
-    return () => {
-      a.dispose();
-      ambience.current = null;
-    };
-  }, []);
   const [pieces, setPieces] = useState(pieceStyle);
   const [anim, setAnim] = useState(colosseumAnimations);
   /** The railing's strip (arena-railing), drawn once. */
@@ -333,7 +311,6 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
           plies: s?.moves.length ?? 0,
           status: s?.status ?? "waiting",
           fen: s?.fen ?? "",
-          ambient: ambience.current?.state() ?? null,
         };
       },
       seat: (i) => testSwitchesAllowed() && setView(i),
@@ -480,40 +457,22 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
             },
           }}
           extra={
-            <>
-              <CycleRow
-                icon="♟"
-                label="Pieces"
-                value={PIECE_STYLE_NAME[pieces]}
-                lit
-                onClick={() => {
-                  const next = PIECE_STYLES[(PIECE_STYLES.indexOf(pieces) + 1) % PIECE_STYLES.length]!;
-                  setPieces(next);
-                  arenaRef.current?.setPieceStyle(next);
-                  try {
-                    localStorage.setItem(PIECES_KEY, next);
-                  } catch {
-                    // (Not remembered: private mode.)
-                  }
-                }}
-              />
-              <CycleRow
-                icon="📣"
-                label="Ambient crowd noise"
-                value={AMBIENT_LEVEL_NAME[ambient]}
-                lit={ambient !== "off"}
-                onClick={() => {
-                  const next = AMBIENT_LEVELS[(AMBIENT_LEVELS.indexOf(ambient) + 1) % AMBIENT_LEVELS.length]!;
-                  setAmbient(next);
-                  ambience.current?.set(next);
-                  try {
-                    localStorage.setItem(AMBIENT_KEY, next);
-                  } catch {
-                    // (Not remembered: private mode.)
-                  }
-                }}
-              />
-            </>
+            <CycleRow
+              icon="♟"
+              label="Pieces"
+              value={PIECE_STYLE_NAME[pieces]}
+              lit
+              onClick={() => {
+                const next = PIECE_STYLES[(PIECE_STYLES.indexOf(pieces) + 1) % PIECE_STYLES.length]!;
+                setPieces(next);
+                arenaRef.current?.setPieceStyle(next);
+                try {
+                  localStorage.setItem(PIECES_KEY, next);
+                } catch {
+                  // (Not remembered: private mode.)
+                }
+              }}
+            />
           }
         />
       </header>

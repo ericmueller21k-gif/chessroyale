@@ -107,7 +107,6 @@ const SAMPLE_FILES = {
   gkLastGrunt2: "/sounds/god-king/last-grunt2.mp3",
   gkLastGroan: "/sounds/god-king/last-groan.mp3",
   bannerStart: "/sounds/banner/start.mp3",
-  queenGasp: "/sounds/banner/queen-gasp.mp3",
 } as const;
 
 /**
@@ -211,7 +210,7 @@ export function unlockAudio() {
  * then), and the first tap or key after that (`wakeAudio`; iOS only starts sound inside one) checks the context: running with its
  * clock moving, all is well; anything else, a new context and master chain are made inside that tap (the old one closed), the
  * boss sounds made for it again (`warmSounds`' cache is by sample rate; the recorded files' decoded buffers serve any context),
- * `onAudioRebuilt` listeners hear of it (the Colosseum's streamed ambience), and that tap's own sound plays as it wakes.
+ * `onAudioRebuilt` listeners hear of it (the music, the rides), and that tap's own sound plays as it wakes.
  * Nothing waits to play on the way back: a sound asked for while the page is hidden is dropped (`play`).
  */
 let back: { at: number; t: number } | null = null;
@@ -230,7 +229,7 @@ const warmed = new Set<SoundName>();
  */
 type RebuiltListener = (old: AudioContext | null) => number | void;
 const rebuiltListeners = new Set<RebuiltListener>();
-/** Calls `fn` whenever the audio context is replaced (`mediaGain`'s elements then need a new element). */
+/** Calls `fn` whenever the audio context is replaced. */
 export function onAudioRebuilt(fn: RebuiltListener): () => void {
   rebuiltListeners.add(fn);
   return () => rebuiltListeners.delete(fn);
@@ -448,29 +447,6 @@ function fileSample(url: string, at: number, level = 1) {
   const buf = decoded.get(url);
   if (buf) return startBuffer(buf, at, level, 1);
   void loadFile(url).then((b) => b && ctx && !muted && startBuffer(b, Math.max(at, ctx.currentTime), level, 1));
-}
-
-/**
- * A media element (the Colosseum's streamed ambience) played through the game's sound: its own gain into the master
- * (the same 6 kHz softening as every sound), so it can fade (iOS ignores an element's `volume`). Made once an element;
- * null without audio. The element plays silently until the context runs (the first tap wakes it).
- */
-const mediaGains = new WeakMap<HTMLMediaElement, GainNode>();
-export function mediaGain(el: HTMLMediaElement): { ctx: AudioContext; gain: GainNode } | null {
-  try {
-    ensureContext();
-  } catch {
-    return null;
-  }
-  if (!ctx || !master) return null;
-  let g = mediaGains.get(el);
-  if (!g) {
-    g = ctx.createGain();
-    g.gain.value = 0;
-    ctx.createMediaElementSource(el).connect(g).connect(master);
-    mediaGains.set(el, g);
-  }
-  return { ctx, gain: g };
 }
 
 /** The God King's sword-raise shouts, one at random each time (`gkHyuah`). */
@@ -861,7 +837,6 @@ export type SoundName =
   | "gkLastGrunt2"
   | "gkLastGroan"
   | "bannerStart"
-  | "queenGasp"
   | "menuOpen"
   | "menuClose"
   | "menuSelect"
@@ -1329,8 +1304,6 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   gkLastGrunt2: (t) => sample("gkLastGrunt2", t, 0.9),
   gkLastGroan: (t) => sample("gkLastGroan", t, 0.95),
   bannerStart: (t) => sample("bannerStart", t, 0.9),
-  // A woman's short gasp, quieter than a move. Unused for now (Eric, Oct 11: the queen banners are silent; it sounded wrong).
-  queenGasp: (t) => sample("queenGasp", t, 0.9),
   // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): they were cuts from a CC0 8-bit pack, turned
   // down on Nov 27 and 28 and still sharp. Which open/close pair plays and how loud all three are: settings.ts MENU_SOUND.
   menuOpen: menuPlay("open"),

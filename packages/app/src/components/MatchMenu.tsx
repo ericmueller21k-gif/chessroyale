@@ -268,7 +268,7 @@ export interface OwnAnimations {
 /**
  * The control at the right end of a match screen's top line: a gear, opening the list in the middle of the screen. `exit`
  * null: nothing to leave right now. `crowd`: the match is a crowd match (Crowd, a raid), which adds the Motion trail row
- * (Animations is in every mode). `extra`: a screen's own rows, after Animations (the Colosseum's Ambient crowd noise).
+ * (Animations is in every mode). `extra`: a screen's own rows, after Animations.
  * `animations`: a screen's own Animations setting, shown in that row in place of Settings → Board's (the Colosseum's).
  */
 export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: MatchExit | null; crowd?: boolean; extra?: ComponentChildren; animations?: OwnAnimations }) {
