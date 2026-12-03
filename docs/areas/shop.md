@@ -46,9 +46,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
   You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
   (accounts.ts, `POST /api/shop/key`): core's `keyPrice()` (never `SHOP_FREE`), `applySpend`, op `key:<ledger id>:<request>`; short is a 402.
+  The pop-up keeps one request id until the server answers (`buyCrateKey(request)`): after a lost answer it says "We couldn't reach the
+  server. Tap Buy to try again.", reads the coins again, and the next tap is the same buy (`test/key-buy.test.ts`; the review of #1218, M1).
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
-  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, refunds' and chargebacks' take-backs, erases).
+  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).
   A guest's merge shows on both sides. A farm shows there within a day.
 - **The daily ledger check** (`ledgerCheck`, the 15-minute cron at 09:00 UTC, [ops.md](ops.md)): each account whose balances and ledger
   disagree, in full in the Workers logs (`"ops":"ledger"`: user, ledger id, each asset's difference), one error on /admin/ops and, since Nov 28,

@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, keyPrice, pausedLine, shopItem, shopOffersPack, shopPrice, shortOfCoins, discountLabel, wornFromLocker, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopItem } from "../account.ts";
+import { account, buyCrateKey, buyShopItem, newRequestId } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -337,8 +337,10 @@ type KeyStep = { at: "ask" } | { at: "busy" } | { at: "done"; keys: number } | {
  * coins?" with Buy and Cancel; short of coins, "You need 100 coins. You have 40." with Buy grayed. Buy sends one request (buyCrateKey:
  * the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does nothing, and a close asked
  * for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, and the pop-up says how many keys you have,
- * with Go to Crates and Done. Refused: the server's line and nothing moved. The pop-up keeps its size: its words sit in a two-line box
- * and its two buttons change in place.
+ * with Go to Crates and Done. Refused: the server's line and nothing moved. An answer that never came: "We couldn't reach the server.
+ * Tap Buy to try again.", the coins read again, and Buy asks about the same buy (one request id while the pop-up is open, made new only
+ * once the server has answered), so the server answers the first buy and never charges a second (PR #1218's review, M1). The pop-up
+ * keeps its size: its words sit in a two-line box and its two buttons change in place.
  */
 function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => void }) {
   const { profile } = useAccount();
@@ -347,6 +349,7 @@ function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => vo
   const [step, setStep] = useState<KeyStep>({ at: "ask" });
   const sending = useRef(false);
   const closeAfter = useRef(false);
+  const request = useRef(newRequestId());
   const busy = step.at === "busy";
   // (Short as the pop-up asks: once Buy is out, the coins the answer brings back don't change its words before they say it's bought.)
   const short = step.at === "refused" ? step.short : step.at === "ask" && coins < price;
@@ -355,10 +358,13 @@ function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => vo
     sending.current = true;
     setStep({ at: "busy" });
     try {
-      await buyCrateKey();
+      await buyCrateKey(request.current);
+      request.current = newRequestId();
       play("sell");
       setStep({ at: "done", keys: account().profile?.locker?.keys ?? 0 });
     } catch (e) {
+      // (Kept after an answer that never came: the next tap is the same buy. Answered, bought or refused: a new buy is a new id.)
+      if (!(e as { lost?: boolean }).lost) request.current = newRequestId();
       setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: (e as { status?: number }).status === 402 });
     } finally {
       sending.current = false;

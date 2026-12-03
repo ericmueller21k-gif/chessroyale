@@ -1886,7 +1886,7 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (Eric's phone, 428; phone 390 light and dark, top and scrolled; 320; the computer; each with the
  * key's pop-up too).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\", the Crate Key bought for coins (short refused, then coins drop and keys rise); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\", the Crate Key bought for coins (short refused, then coins drop and keys rise; a lost answer's retry is the same buy); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -2017,6 +2017,35 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Crates", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".crates").getByText("Keys × 1")).toBeVisible();
+  // Both tries' answers lost on the way (the buy went through; the phone never heard: PR #1218's review, M1): a plain line, the coins
+  // read again, and Buy asks about the same buy (the same request id), which the server answers without a second key or charge.
+  await setCoins(page, price + 50);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 50} coins. Get coins`);
+  const sent: string[] = [];
+  let lose = 2;
+  await page.route("**/api/shop/key", async (route) => {
+    sent.push((route.request().postDataJSON() as { request: string }).request);
+    const answer = await route.fetch();
+    await (lose-- > 0 ? route.abort("failed") : route.fulfill({ response: answer }));
+  });
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("We couldn't reach the server. Tap Buy to try again.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeEnabled();
+  expect(await keysHeld()).toBe(2);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 2 crate keys.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  expect(await keysHeld()).toBe(2);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent).size).toBe(1);
+  await page.unroute("**/api/shop/key");
+  await pop.getByRole("button", { name: "Done" }).click();
+  await expect(pop).toHaveCount(0);
   // The stills, at deviceScaleFactor 2, in a context of their own (the same account), from the computer's run.
   const shots = process.env.SHOP_PAGE_SHOTS;
   if (shots && computer) {

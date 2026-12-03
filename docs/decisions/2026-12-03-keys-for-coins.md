@@ -1,9 +1,10 @@
-# Crate keys sell for earned coins (Dec 3, 2026)
+# Crate keys sell for coins (Dec 3, 2026)
 
 The economy review: "Put one working card in the Shop: Crate Key, 100 coins, earned coins only, no ribbon", and "the first reward should open". Details: [shop.md](../areas/shop.md).
 
 - One price, core's `keyPrice()`; `SHOP_FREE` stays for the hidden catalog and never applies to keys.
 - `SHOP.discount` 0: a struck price never charged is deceptive (FTC, 16 CFR 233.1). `SHOP.limited` []: nothing rotates.
-- One buy per tap's request id; a double tap lands on Go to Crates.
+- One buy per request id; a double tap lands on Go to Crates. The pop-up keeps its id after a lost answer, so the next tap is the same buy (the review of #1218, M1).
+- Bought coins pay for keys too once packs sell (Eric's payments design: earned first, then bought). "Earned coins only" holds only while `PAYMENTS.live` is off.
 - A new account's first daily crate gets a key; older accounts don't.
 - The solo farm can now buy about 2 more keys a day; it waits for the same fix.

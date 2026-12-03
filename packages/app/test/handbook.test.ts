@@ -200,6 +200,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     const t = text("refunds");
     expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
     expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
+    // (A crate key bought with coins is spent coins, never an item return: the review of #1218, S2.)
+    expect(t).toContain("and get those coins back. Crate keys can't be returned.");
     expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
     expect(P.hold.after).toBe(3);
     expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
