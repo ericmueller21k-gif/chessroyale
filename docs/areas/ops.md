@@ -239,8 +239,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   its first failure) and shows on the ops page as a server error (`Lobby.saveResults`; `Lobby.resultsLost` if it gave up).
 - **Costs and guards:** engine server re-checks capped by `ENGINE_DAILY_SEARCHES` (3000 a day, D1 `engine_usage`; solo at most
   `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' checks (audits and lone checks) a third of the day on their own
-  row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed: `judges.auditRefused`,
-  `lobby.unaudited` on the ops page); the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
+  row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed for its pair: `judges.auditRefused`,
+  `lobby.unaudited` on the ops page, one a player); the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
   answered), bounded by the fights, about 1.5 cents a long fight: [engine.md](engine.md));
   fair play's deep re-checks by `FAIRPLAY.deep.dailySearches` (D1 `fairplay_budget`) on their own instance; the
   deep re-check's cron runs every 15 minutes (`triggers.crons`). Suggested budget alert: $20/month. The engine server
